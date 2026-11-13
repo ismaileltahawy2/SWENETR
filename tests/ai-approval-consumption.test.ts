@@ -126,10 +126,10 @@ describe("atomic AI human approval consumption", () => {
     }
   });
 
-  test("consumption evidence cannot be updated or deleted", () => {
+  test("consumption evidence cannot be updated or deleted", async () => {
     const { sqlite, db } = createDatabase();
     try {
-      expect(consumeTaskBoundHumanApproval(db, input)).resolves.toMatchObject({ consumed: true });
+      await expect(consumeTaskBoundHumanApproval(db, input)).resolves.toMatchObject({ consumed: true });
       const update = () => sqlite.query(
         "UPDATE ai_human_approval_consumptions SET consumed_at='2026-11-13T10:06:00Z'",
       ).run();
