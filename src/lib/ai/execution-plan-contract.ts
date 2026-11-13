@@ -34,6 +34,7 @@ export type ExecutionPlanDecision =
   | { accepted: false; reason:
       | "invalid_task"
       | "task_mode_not_supported"
+      | "plan_outside_task_window"
       | "capability_out_of_task_scope"
       | "resource_version_mismatch"
       | "invalid_plan"
@@ -91,6 +92,10 @@ export async function validateAiExecutionPlan(
   if (plan.taskId !== task.taskId) return { accepted: false, reason: "task_identity_mismatch" };
   if (plan.tenantId !== task.tenantId || plan.policyVersion !== task.policyVersion) {
     return { accepted: false, reason: "tenant_or_policy_mismatch" };
+  }
+  const planCreatedAt = Date.parse(plan.createdAt);
+  if (planCreatedAt < Date.parse(task.createdAt) || planCreatedAt > Date.parse(task.expiresAt)) {
+    return { accepted: false, reason: "plan_outside_task_window" };
   }
 
   const resources = new Map(task.resourceScope.map((resource) => [`${resource.type}:${resource.id}`, resource]));
