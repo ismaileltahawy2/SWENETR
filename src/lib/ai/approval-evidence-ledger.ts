@@ -5,31 +5,51 @@ import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
 
 type Database = Pick<D1Database, "prepare">;
 
+type PersistedTaskRow = { envelope_json: string };
+
 export type RecordHumanApprovalOutcome =
   | { recorded: true; approvalId: string; taskId: string }
   | { recorded: false; reason: "invalid_task_or_approval" | "approver_identity_mismatch" | "approval_preflight_rejected" | "task_not_awaiting_approval" | "approval_already_recorded" };
 
 /**
- * Persists immutable approval evidence for an exact task.
- *
- * authenticatedApproverId must come from a server-verified human session,
- * never from request JSON, model output, or a client-controlled field.
- * This is a persistence boundary, not an authentication mechanism.
- * Migration 0191 independently checks task, tenant, policy and resource.
+ * Persists immutable approval evidence for the exact task envelope read from
+ * the database. authenticatedApproverId must come from a server-verified
+ * human session, never request JSON or model output.
  */
 export async function recordTaskHumanApproval(
   db: Database,
   input: {
-    task: unknown;
+    taskId: string;
     approval: unknown;
     authenticatedApproverId: string;
     actionDigest: string;
     now: string;
   },
 ): Promise<RecordHumanApprovalOutcome> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(input.task);
+  if (!input.taskId.trim() || !input.authenticatedApproverId.trim()) {
+    return { recorded: false, reason: "invalid_task_or_approval" };
+  }
+
+  let persistedTask: PersistedTaskRow | null;
+  try {
+    persistedTask = await db.prepare(
+      "SELECT envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+    ).bind(input.taskId).first<PersistedTaskRow>();
+  } catch {
+    return { recorded: false, reason: "task_not_awaiting_approval" };
+  }
+  if (!persistedTask) return { recorded: false, reason: "task_not_awaiting_approval" };
+
+  let taskInput: unknown;
+  try {
+    taskInput = JSON.parse(persistedTask.envelope_json);
+  } catch {
+    return { recorded: false, reason: "invalid_task_or_approval" };
+  }
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
   const parsedApproval = humanApprovalEvidenceSchema.safeParse(input.approval);
-  if (!parsedTask.success || !parsedApproval.success) {
+  if (!parsedTask.success || !parsedApproval.success ||
+      parsedTask.data.taskId !== input.taskId) {
     return { recorded: false, reason: "invalid_task_or_approval" };
   }
   const task = parsedTask.data;
