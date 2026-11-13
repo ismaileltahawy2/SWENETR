@@ -48,8 +48,9 @@ const CAPABILITY_POLICY: Record<AiUserCapability, {
 
 /**
  * Builds the complete task envelope from trusted server session data.
- * Browser input supplies only a registered capability identifier; it cannot
- * choose the task/principal/tenant IDs, scope, policy version or validity.
+ * Browser input supplies a registered capability identifier and, only for a
+ * customer timeline read, the target order ID. Principal, tenant, policy,
+ * validity and all other resource scope remain server-derived.
  */
 export function createSessionBoundAiTask(input: {
   actor: { id: string; role: AiSessionRole };
