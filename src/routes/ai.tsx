@@ -23,6 +23,11 @@ const FIELD_LABELS: Record<string, string> = {
   currency_minor_digits: "دقة العملة", currencyMinorDigits: "دقة العملة",
   stock: "المخزون", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
   createdAt: "تاريخ الإنشاء", merchantName: "التاجر",
+  "catalog.public.read": "استعراض الكتالوج",
+  "orders.customer.read-own": "متابعة طلبات العميل",
+  "orders.merchant.read-own": "متابعة طلبات المتجر",
+  "inventory.merchant.read-own": "مراجعة المخزون",
+  "supplier.workspace.prepare": "تجهيز مساحة المورد",
 };
 
 function formatTaskValue(key: string, value: unknown, record: Record<string, unknown>) {
