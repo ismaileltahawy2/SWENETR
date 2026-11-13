@@ -1033,3 +1033,6 @@ The public storefront navigation now checks the current session and presents a d
 The customer order-history slice is implemented and exact-HEAD CircleCI `verify` succeeded on `4d7f0240bb420fb8feef0fda1790bf98cd444b79`. It is authenticated, scoped by `customer_user_id`, read-only and excludes phone/address from its response.
 
 Supplier is currently present as a registration/account role, but the inspected commerce API has no supplier-specific operations and no supplier workspace route. The next supplier task is domain-contract discovery, not assumed workflow implementation.
+
+
+Customer order visibility now includes a per-order lifecycle timeline. The timeline exposes only the four customer-facing lifecycle event types and filters by both authenticated customer ID and order ID; internal guard, referral, commission and free-text note fields are not exposed. New tests cover these boundaries. Both `/orders` and `/orders/$orderId` are registered in the checked-in route tree. No order mutation or financial operation was added.
