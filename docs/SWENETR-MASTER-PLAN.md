@@ -1011,3 +1011,15 @@ The first bounded CORE-08 implementation is committed: public catalog listing no
 Added `src/lib/commerce/merchant-dashboard-queries.ts` and moved the existing merchant product/order/statistics read projection behind it. `getMerchantDashboard` still performs server-side merchant authentication before invoking the query module. All three original merchant-scoped SQL queries are preserved. Added `tests/merchant-dashboard-queries.test.ts` to assert that all reads bind the authenticated merchant ID and reject an empty scope.
 
 This is a read-only module boundary; no database, order, inventory or financial writer changed. Tests are authored, not yet marked passed.
+
+
+### Third bounded architecture implementation — customer order history
+
+Added the first customer-facing workspace slice:
+- A customer-scoped, read-only order history query bounded to the authenticated `customer_user_id`.
+- A primary-session authenticated server function that denies non-customer access.
+- A new `/orders` route with loading, error and empty states and order status/value snapshots.
+- Customer login/session redirects to `/orders`; merchant redirects remain unchanged.
+- A dedicated test covers SQL ownership binding, minimized personal data projection and empty-scope rejection.
+
+The response deliberately excludes phone and delivery address. No order status mutation, cancellation, refund, payment or financial write was added. CI verification is pending.
