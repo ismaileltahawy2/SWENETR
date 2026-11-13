@@ -957,7 +957,17 @@ describe("PDSE read-only impact analyzer", () => {
         edge_kind: "commerce-read-projection",
         confidence: "confirmed",
       }));
-    const appliedConstraints = plan.architecture_dependency_graph.workstream_crosswalk.applied_constraints;
+    const crosswalk = plan.architecture_dependency_graph.workstream_crosswalk;
+    expect(crosswalk.edges).toContainEqual(expect.objectContaining({
+      from: "L2",
+      to: "L9",
+      kind: "commerce-read-projection",
+      confidence: "confirmed",
+    }));
+    const appliedConstraints = crosswalk.applied_constraints;
+    expect(appliedConstraints.some((constraint) =>
+      constraint.from_layer === "L6" || constraint.to_layer === "L7"
+    )).toBe(false);
     expect(appliedConstraints).toEqual(expect.arrayContaining([
       expect.objectContaining({
         from_layer: "L9", to_layer: "L10", from_workstream: "API",
@@ -1711,6 +1721,43 @@ describe("PDSE generated plan artifact verifier", () => {
     ui.dependencies = ui.dependencies.filter((dependency) => dependency !== "API");
     expect(verifyPdsePlanArtifact(plan)).toContain(
       "applied architecture constraint API -> UI is not enforced by parallel_batches",
+    );
+  });
+
+  test("rejects applied scheduler constraints that are not backed by a confirmed graph edge", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance", "commerce_backend"],
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+    });
+    const constraint = plan.architecture_dependency_graph.workstream_crosswalk.applied_constraints
+      .find((item) => item.edge_kind === "commerce-read-projection");
+    constraint.edge_kind = "unverified-commerce-edge";
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "applied architecture constraint BE -> API is not backed by its confirmed graph edge",
+    );
+  });
+
+  test("rejects applied constraints that promote unresolved layer ownership", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance", "commerce_backend"],
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+    });
+    const crosswalk = plan.architecture_dependency_graph.workstream_crosswalk;
+    crosswalk.applied_constraints.push({
+      from_layer: "L6",
+      to_layer: "L7",
+      from_workstream: "FIN",
+      to_workstreams: ["FIN"],
+      edge_kind: "source-entitlement-aggregation",
+      confidence: "confirmed",
+      evidence_refs: crosswalk.edges.find((edge) => edge.from === "L6" && edge.to === "L7").evidence_refs,
+    });
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "applied architecture constraint FIN -> FIN uses an unconfirmed workstream mapping",
     );
   });
 
