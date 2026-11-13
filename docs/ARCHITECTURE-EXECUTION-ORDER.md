@@ -1038,3 +1038,16 @@ The map is a target design. Existing routes/components/server handlers still req
 ### Core architecture baseline completion checkpoint
 
 CORE-01 through CORE-09 now have draft architecture artifacts. This completes the **first target-architecture documentation pass**, not source validation or implementation. Next phase is a focused source-to-architecture reconciliation: enumerate current routes, server actions, D1 migrations, aggregate writes, authorization checks, event/idempotency behavior and existing UI surfaces; mark each journey implemented/partial/missing/unverified. Then choose one bounded non-financial vertical slice and implement domain contract plus UI together. Do not add more architecture engines or PDSE features absent a concrete dependency.
+
+
+## CORE-10 — initial source-to-architecture reconciliation — 2026-11-13
+
+**Status: PARTIAL; static source inspection only.** Added:
+- `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`
+- `schemas/swenetr-core-source-reconciliation-v1.json`
+
+Directly inspected current-branch source for server commerce functions, D1 bindings, the initial commerce migration, route conventions, public storefront, login and merchant dashboard. Confirmed session-cookie lookup, customer/merchant/supplier role enum, server-side merchant checks, owner-only Budget Surplus read gate, UUID-idempotent order replay, guarded D1 order/stock/event batch, route snapshots, cancellation stock restoration and primary readback.
+
+Important correction to the target design assumptions: order placement already has meaningful idempotency/readback and route-snapshot protections. Preserve them; do not replace them with a generic command framework. Conversely, the `order_events` table and writes do not establish a general transactional outbox or event bus. Delegated memberships, complete role journeys and production agent runtime remain unverified/target-only.
+
+**Next execution order:** (P0) inventory all migrations and reconcile current D1 schema; (P0) trace order placement/cancel/fulfillment invariants and tests; (P0) trace financial writes through allocation/reserve/ledger/settlement; (P1) enumerate all routes and auth gates; (P1) reconcile event semantics and delegated identity; then select a bounded non-financial vertical slice. This is evidence work, not another PDSE expansion. No runtime or database changes authorized.
