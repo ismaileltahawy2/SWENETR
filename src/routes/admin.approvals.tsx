@@ -107,6 +107,7 @@ function AdminAiApprovalsPage() {
                   <div><dt style={{ opacity: 0.65 }}>إصدار السياسة</dt><dd style={{ margin: "4px 0" }}>{task.policyVersion}</dd></div>
                   <div><dt style={{ opacity: 0.65 }}>انتهاء صلاحية المهمة</dt><dd style={{ margin: "4px 0" }}>{new Date(task.expiresAt).toLocaleString("ar-EG")}</dd></div>
                 </dl>
+                <p><a href={"/admin/ai-tasks/" + task.taskId}>فتح سجل المهمة الكامل</a></p>
                 <p style={{ fontSize: 13, opacity: 0.7 }}>الموافقة تسجل هوية المراجع من جلسة الخادم. انتقال المهمة إلى «التنفيذ» لا يعني تشغيل الإجراء التجاري؛ لا يوجد منفّذ إجراءات مفعّل.</p>
                 <button
                   type="button"
