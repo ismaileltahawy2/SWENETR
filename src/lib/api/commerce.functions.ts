@@ -584,6 +584,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData };
     };
 
+    try {
     switch (capabilityId) {
       case "catalog.public.read":
         if (resource.type !== "public_catalog_product") {
@@ -616,6 +617,23 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           reasonCode: "capability_denied", now: new Date().toISOString(),
         });
         return { ok: false as const, reason: "capability_denied" as const };
+    }
+    } catch {
+      const current = await db.prepare(
+        "SELECT state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
+      ).bind(data.taskId).first<{ state: string; version: number }>();
+      if (current && (current.state === "policy_checked" || current.state === "dispatched")) {
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId,
+          from: current.state,
+          to: "rejected",
+          expectedVersion: current.version,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "read_adapter_failed",
+          now: new Date().toISOString(),
+        });
+      }
+      return { ok: false as const, reason: "read_adapter_failed" as const };
     }
   });
 
