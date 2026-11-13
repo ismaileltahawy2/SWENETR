@@ -206,6 +206,34 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
+  test("SQL rejects action manifests without an expected resource version", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
+        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
+      });
+      expect(() => sqlite.prepare(`INSERT INTO ai_action_manifests
+        (manifest_id,task_id,tenant_id,requester_id,capability_id,action_type,
+         resource_type,resource_id,expected_version,policy_version,payload_json,manifest_digest,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          manifestProposal.manifestId, task.taskId, task.tenantId, task.principal.id,
+          task.capabilityIds[0], manifestProposal.actionType, manifestProposal.resourceType,
+          manifestProposal.resourceId, null, task.policyVersion, JSON.stringify(manifestProposal.payload),
+          digest, manifestProposal.createdAt,
+        )).toThrow("NOT NULL constraint failed");
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("SQL rejects a manifest that targets a different persisted resource", async () => {
     const { sqlite, db } = createDatabase();
     try {
