@@ -184,6 +184,24 @@ describe("validateMoneyAmountContext", () => {
     ).toThrow();
   });
 
+  test("accepts a complete legacy wire record with a null prototype", () => {
+    const legacy = Object.assign(Object.create(null), {
+      state: "legacy_unknown",
+      currency: "EGP",
+      minorDigits: null,
+      definitionReleaseId: "release-1",
+      reason: "legacy_missing_precision",
+    });
+
+    expect(validateMoneyAmountContext(legacy)).toEqual({
+      state: "legacy_unknown",
+      currency: "EGP",
+      minorDigits: null,
+      definitionReleaseId: "release-1",
+      reason: "legacy_missing_precision",
+    });
+  });
+
   test("preserves partial legacy context without upgrading it to verified", () => {
     expect(
       validateMoneyAmountContext({
