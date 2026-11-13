@@ -98,6 +98,7 @@ function AiWorkspacePage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [selectedTaskResult, setSelectedTaskResult] = useState<StoredTaskResult | null>(null);
   const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
+  const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -154,15 +155,23 @@ function AiWorkspacePage() {
     setBusy(true);
     setMessage("");
     setResult(null);
-    const requestId = crypto.randomUUID();
+    const requestId = pendingRequestIds[capability] ?? crypto.randomUUID();
+    setPendingRequestIds((current) => ({ ...current, [capability]: requestId }));
     try {
       const response = capability === "supplier.workspace.prepare"
         ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare", requestId } })
         : await readAiCommerceResource({ data: { capabilityId: capability, requestId } });
       setResult(response);
+      setPendingRequestIds((current) => {
+        const next = { ...current };
+        delete next[capability];
+        return next;
+      });
       if (!response.ok) setMessage("لم تُنفّذ المهمة: " + response.reason);
     } catch {
-      setMessage("تعذر إكمال المهمة. راجع سجل المهمة إذا تم إنشاء سجل لها.");
+      // Keep the same key after an ambiguous network failure. The next click
+      // retries the same logical request instead of creating a duplicate task.
+      setMessage("تعذر تأكيد نتيجة الطلب. أعد المحاولة؛ سيُستخدم مفتاح الطلب نفسه.");
     } finally {
       setBusy(false);
       void refreshTaskHistory();
