@@ -25,7 +25,7 @@ const FIELD_LABELS: Record<string, string> = {
   unitPriceMinor: "سعر الوحدة", totalMinor: "الإجمالي", currency: "العملة",
   currency_minor_digits: "دقة العملة", currencyMinorDigits: "دقة العملة",
   stock: "المخزون", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
-  createdAt: "تاريخ الإنشاء", merchantName: "التاجر",
+  createdAt: "تاريخ الإنشاء", merchantName: "التاجر", event_type: "نوع الحدث",
   "catalog.public.read": "استعراض الكتالوج",
   "orders.customer.read-own": "متابعة طلبات العميل",
   "orders.merchant.read-own": "متابعة طلبات المتجر",
@@ -72,7 +72,7 @@ function TaskResultView({ data }: { data: unknown }) {
       <p style={{ margin: 0, opacity: 0.72 }}>عدد السجلات: {records.length}</p>
       {records.map((record, index) => (
         <article key={String(record.id ?? index)} style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? ("سجل رقم " + (index + 1)))}</h3>
+          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? (record.event_type ? formatTaskValue("event_type", record.event_type, record) : "سجل رقم " + (index + 1)))}</h3>
           <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
             {Object.entries(record).filter(([key]) => key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
               <div key={key} style={{ minWidth: 0 }}>
@@ -98,7 +98,7 @@ function AiWorkspacePage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [selectedTaskResult, setSelectedTaskResult] = useState<StoredTaskResult | null>(null);
   const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
-  const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});
+  const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});\n  const [timelineOrderId, setTimelineOrderId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -150,7 +150,7 @@ function AiWorkspacePage() {
     }
   }
 
-  async function runCapability(capability: "catalog.public.read" | "orders.customer.read-own" | "orders.merchant.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
+  async function runCapability(capability: "catalog.public.read" | "orders.customer.read-own" | "orders.customer.timeline.read-own" | "orders.merchant.read-own" | "orders.merchant.timeline.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
     if (!account || busy) return;
     setBusy(true);
     setMessage("");
@@ -160,7 +160,7 @@ function AiWorkspacePage() {
     try {
       const response = capability === "supplier.workspace.prepare"
         ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare", requestId } })
-        : await readAiCommerceResource({ data: { capabilityId: capability, requestId } });
+        : await readAiCommerceResource({ data: { capabilityId: capability, requestId, ...((capability === "orders.customer.timeline.read-own" || capability === "orders.merchant.timeline.read-own") ? { orderId: timelineOrderId.trim() } : {}) } });
       setResult(response);
       if (response.ok || response.reason !== "task_in_progress") {
         setPendingRequestIds((current) => {
@@ -186,8 +186,8 @@ function AiWorkspacePage() {
 
   const actions = [
     { id: "catalog.public.read" as const, title: "استعراض كتالوج المنتجات", description: "قراءة العروض العامة المتاحة.", roles: ["customer", "merchant", "supplier"] },
-    { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },
-    { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },
+    { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },\n    { id: "orders.customer.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.", roles: ["customer"], needsOrderId: true },
+    { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },\n    { id: "orders.merchant.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب تابع لمتجرك فقط.", roles: ["merchant"], needsOrderId: true },
     { id: "inventory.merchant.read-own" as const, title: "مراجعة المخزون", description: "قراءة مخزون التاجر الحالي دون أي تعديل.", roles: ["merchant"] },
     { id: "supplier.workspace.prepare" as const, title: "تجهيز مساحة المورد", description: "تجهيز عرض لحالة الحساب والمتطلبات؛ دون إنشاء عروض توريد.", roles: ["supplier"] },
   ];
@@ -216,12 +216,12 @@ function AiWorkspacePage() {
               <strong>الحساب الحالي:</strong> {account.full_name} · {account.role}
               <p style={{ marginBottom: 0, opacity: 0.7 }}>تُحدد الخوادم الهوية والصلاحيات من جلسة الحساب؛ لا يعتمد التفويض على اختيار الواجهة.</p>
             </section>
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
+            {account.role === "customer" || account.role === "merchant" ? (\n              <label style={{ display: "grid", gap: 6 }}>رقم الطلب لعرض سجل أحداثه\n                <input value={timelineOrderId} onChange={(event) => setTimelineOrderId(event.target.value)} maxLength={120} placeholder="أدخل رقم الطلب" autoComplete="off" />\n              </label>\n            ) : null}\n            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
               {actions.filter((action) => action.roles.includes(account.role)).map((action) => (
                 <article key={action.id} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{action.title}</h2>
                   <p style={{ margin: 0, opacity: 0.75 }}>{action.description}</p>
-                  <button type="button" className="sw-button sw-button-gold" disabled={busy} onClick={() => void runCapability(action.id)}>
+                  <button type="button" className="sw-button sw-button-gold" disabled={busy || ("needsOrderId" in action && action.needsOrderId && !timelineOrderId.trim())} onClick={() => void runCapability(action.id)}>
                     {busy ? "جارٍ تنفيذ المهمة…" : "بدء المهمة"}
                   </button>
                 </article>
