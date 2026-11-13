@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 import { transitionAiTaskRun } from "./task-state-ledger";
 
@@ -81,7 +82,7 @@ export async function recoverPersistedAiTaskCompletion(
     return { recovered: false, reason: "invalid_persisted_task" };
   }
 
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(rawTask);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(rawTask));
   if (!parsedTask.success || parsedTask.data.taskId !== input.taskId) {
     return { recovered: false, reason: "invalid_persisted_task" };
   }
