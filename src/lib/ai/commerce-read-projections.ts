@@ -1,5 +1,5 @@
 import type { PublicCatalogOffer } from "../commerce/catalog-queries";
-import type { MerchantDashboardOrder } from "../commerce/merchant-dashboard-queries";
+import type { MerchantOrderSummary } from "../commerce/merchant-order-queries";
 import type { MerchantInventoryItem } from "../commerce/merchant-inventory-queries";
 import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
 import type { PublicMerchantSummary } from "../commerce/public-merchant-queries";
@@ -77,7 +77,7 @@ export type AiMerchantInventoryProjection = {
  * are intentionally excluded even though the source dashboard query contains them.
  */
 export function projectAiMerchantOrder(
-  order: MerchantDashboardOrder,
+  order: MerchantOrderSummary,
 ): AiMerchantOrderProjection {
   return {
     id: order.id,
