@@ -33,6 +33,9 @@ export type ExecutionPlanDecision =
   | { accepted: true; plan: AiExecutionPlan; dispatchable: false; reason: "planning_only" }
   | { accepted: false; reason:
       | "invalid_task"
+      | "task_mode_not_supported"
+      | "capability_out_of_task_scope"
+      | "resource_version_mismatch"
       | "invalid_plan"
       | "task_identity_mismatch"
       | "tenant_or_policy_mismatch"
@@ -82,18 +85,27 @@ export async function validateAiExecutionPlan(
 
   const task = parsedTask.data;
   const plan = parsedPlan.data;
+  if (task.mode !== "read" && task.mode !== "prepare") {
+    return { accepted: false, reason: "task_mode_not_supported" };
+  }
   if (plan.taskId !== task.taskId) return { accepted: false, reason: "task_identity_mismatch" };
   if (plan.tenantId !== task.tenantId || plan.policyVersion !== task.policyVersion) {
     return { accepted: false, reason: "tenant_or_policy_mismatch" };
   }
 
-  const resources = new Set(task.resourceScope.map((resource) => `${resource.type}:${resource.id}`));
+  const resources = new Map(task.resourceScope.map((resource) => [`${resource.type}:${resource.id}`, resource]));
+  const taskCapabilities = new Set(task.capabilityIds);
   const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
   if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
 
   for (const step of plan.steps) {
-    if (!resources.has(`${step.resourceType}:${step.resourceId}`)) {
-      return { accepted: false, reason: "resource_out_of_scope" };
+    const resource = resources.get(`${step.resourceType}:${step.resourceId}`);
+    if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
+    if (!taskCapabilities.has(step.capabilityId)) {
+      return { accepted: false, reason: "capability_out_of_task_scope" };
+    }
+    if ((step.expectedVersion ?? null) !== (resource.expectedVersion ?? null)) {
+      return { accepted: false, reason: "resource_version_mismatch" };
     }
     const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
     if (!capability) return { accepted: false, reason: "unknown_capability" };
