@@ -519,3 +519,10 @@ The preflight now accepts only `principal.kind='human'` and requires its ID to e
 A second approval preflight, `src/lib/ai/task-approval-authorization.ts`, already required execute mode and a single resource but did not independently reject `principal.kind='agent'`. The newer task-bound approval path did reject non-human requesters, and the main session authorization now requires a human principal until verified agent delegation exists. The legacy preflight is now aligned: it returns `non_human_requester` for agent principals because it has no independently verified delegation context. A regression was added to `tests/ai-task-approval-authorization.test.ts`.
 
 This is a fail-closed consistency correction only. It does not create an agent delegation mechanism, grant execution capability, consume approval, or dispatch a command. The helper's runtime call-site status was not established by this focused change. The updated test has not been run locally; exact-head CircleCI is pending.
+
+
+### AI action-manifest canonicalization boundary — 2026-11-13
+
+A source review found that the exported payload canonicalizer enumerated object keys and then read properties directly. Accessor-backed fields could therefore execute caller code during digest preparation, and the validator invoked Zod before converting task/manifest inputs into inert data. The canonicalizer now accepts only finite JSON primitives, ordinary arrays with dense enumerable data indices, and plain/null-prototype objects with enumerable own data properties. It rejects symbols, accessors, inherited/custom-prototype objects, sparse or extended arrays, non-finite numbers, and unsupported values. Task and manifest inputs are first copied into this inert canonical representation before schema parsing.
+
+Regression coverage verifies that accessor getters are not invoked and that symbol/inherited object data is rejected. This protects proposal validation and digest construction; it does not grant dispatch permission or change the intentionally empty command allow-list. Tests have not been run locally. Exact-head CI must be checked separately.
