@@ -55,13 +55,24 @@ export async function listPublicStockoutRouteOptions(
           AND (
             (prefix.sequence_no=1 AND prefix.parent_hop_id IS NOT NULL)
             OR (prefix.sequence_no>1 AND
-                (parent.id IS NULL OR parent.sequence_no<>prefix.sequence_no-1))
+                (parent.id IS NULL
+                 OR parent.sequence_no<>prefix.sequence_no-1
+                 OR parent.receiving_product_id<>prefix.source_product_id
+                 OR parent.receiving_merchant_id<>prefix.source_merchant_id))
           )
       )
      JOIN stockout_route_chains ch
        ON ch.id=l.chain_id
       AND ch.canonical_product_id=r.canonical_product_id
       AND ch.manufacturing_year=r.manufacturing_year
+      AND ch.root_product_id=(
+        SELECT root.source_product_id FROM stockout_route_hops root
+        WHERE root.chain_id=ch.id AND root.sequence_no=1 LIMIT 1
+      )
+      AND ch.root_merchant_id=(
+        SELECT root.source_merchant_id FROM stockout_route_hops root
+        WHERE root.chain_id=ch.id AND root.sequence_no=1 LIMIT 1
+      )
      JOIN products receiving
        ON receiving.id=r.receiving_product_id
       AND receiving.owner_id=r.receiving_merchant_id
