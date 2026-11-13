@@ -27,7 +27,7 @@ const result = {
   warnings: [],
   producedAt: "2026-11-13T10:02:00.000Z",
   sideEffectsPerformed: false as const,
-  output: { orders: [{ id: "order-1" }] },
+  output: { orders: [{ id: "order-1", productId: "product-1", productTitle: "Item", merchantName: "Merchant", quantity: 1, unitPriceMinor: 100, totalMinor: 100, currency: "EGP", currencyMinorDigits: 2, status: "pending", createdAt: "2026-11-13T10:01:00.000Z" }] },
 };
 const input = {
   requestedTask: task,
@@ -133,6 +133,7 @@ describe("AI task idempotency replay", () => {
     const timelineResult = {
       ...result,
       evidence: [{ resourceType: "customer_order", resourceId: "order-123" }],
+      output: { events: [{ id: "event-1", eventType: "created", createdAt: "2026-11-13T10:01:00.000Z" }] },
     };
     const timelineInput = {
       ...replayInput,
@@ -148,6 +149,11 @@ describe("AI task idempotency replay", () => {
     expect(evaluateAiTaskIdempotencyReplay({
       ...timelineInput,
       request: { ...timelineInput.request, resourceId: "order-456" },
+    })).toEqual({ replayed: false, reason: "capability_mismatch" });
+    const { resourceId: _omitted, ...withoutResourceId } = timelineInput.request;
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...timelineInput,
+      request: withoutResourceId,
     })).toEqual({ replayed: false, reason: "capability_mismatch" });
   });
 
