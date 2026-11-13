@@ -21,6 +21,7 @@ const request = {
   resourceType: approval.resourceType,
   resourceId: approval.resourceId,
   requesterId: approval.requesterId,
+  policyVersion: approval.policyVersion,
   now: "2026-11-13T10:05:00.000Z",
 };
 
@@ -43,6 +44,13 @@ describe("SWENETR exact-action human approval evidence", () => {
       ...request,
       resourceId: "policy-02",
     })).toEqual({ allowed: false, reason: "resource_mismatch" });
+  });
+
+  test("rejects approval issued under a different policy version", () => {
+    expect(evaluateHumanApproval({
+      ...request,
+      policyVersion: "policy-v2",
+    })).toEqual({ allowed: false, reason: "policy_mismatch" });
   });
 
   test("rejects approval issued for a different requester", () => {
