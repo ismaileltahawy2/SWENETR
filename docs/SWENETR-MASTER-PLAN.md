@@ -896,3 +896,11 @@ The foundational architecture work now also includes:
 - Order, route and inventory lifecycle architecture: `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` plus its structured state-machine model. It preserves the currently enforced order state machine and distinguishes it from proposed route-execution and reservation lifecycles.
 
 The next active architecture deliverable is the identity, business-membership, delegated-role and scoped-authorization matrix. These are design artifacts only; no runtime behavior or database schema has been changed.
+
+
+### Identity and lifecycle architecture artifacts — 2026-11-13
+
+- Identity/business membership/authorization: `docs/SWENETR-IDENTITY-BUSINESS-MEMBERSHIP-AUTHORIZATION-ARCHITECTURE-20261113.md` and `schemas/swenetr-identity-authorization-model-v1.json`.
+- Order/route/inventory lifecycle: `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`.
+
+These proposals distinguish current source-confirmed states from target states and unresolved decisions. No role expansion, auth behavior change, migration or runtime write has been made. The next core architecture deliverable is the financial source-of-truth and ledger-family model.
