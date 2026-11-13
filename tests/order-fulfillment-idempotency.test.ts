@@ -499,6 +499,7 @@ test("fulfilled-order success and recovery reject duplicate commission audit eve
   // the same cardinality before a successful fulfillment can commit.
   expect(count("AND e.actor_user_id=?)=1")).toBe(2);
   expect(count("exact_events.event_type='commission_allocated' AND exact_events.actor_user_id=?)=1")).toBe(1);
+  expect(source).toContain("e.event_type='commission_allocated' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events");
 });
 
 
