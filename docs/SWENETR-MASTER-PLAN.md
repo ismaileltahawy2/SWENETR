@@ -937,3 +937,16 @@ Each integration is modeled as a typed, disabled-by-default capability with expl
 No connector has been activated and no account, credential, webhook or provider has been connected by this work. Existing Worker/D1 infrastructure is not evidence of external integration readiness.
 
 CORE-07 is DRAFTED. Next: CORE-08 internal command/query/event contracts, then CORE-09 role-specific journeys and synchronized UI surfaces. PDSE remains maintenance-only.
+
+
+### Internal command/query/event contracts — CORE-08 — 2026-11-13
+
+Added:
+- `docs/SWENETR-INTERNAL-COMMAND-QUERY-EVENT-CONTRACTS-20261113.md`
+- `schemas/swenetr-internal-contracts-v1.json`
+
+The draft establishes separate contracts for commands, side-effect-free queries and immutable committed events; one write owner per aggregate; authorization at the owning boundary; exact idempotency/concurrency semantics; transaction and cross-domain workflow boundaries; consumer deduplication; transactional outbox as the preferred target; stable error categories; and read-model/source-of-truth separation.
+
+The existing master-plan evidence lists D1 entities for users, sessions, products, orders and order events, plus UUIDs and an event log, but explicitly leaves full idempotency review pending. This is not proof of a durable outbox or exactly-once processing. Source-level inventory and transaction verification remain required. No runtime refactor or migration has been made.
+
+CORE-08 is DRAFTED. Next: CORE-09 role-specific user journeys and synchronized UI surface map. Afterward reconcile the full target architecture with actual source before choosing a bounded implementation slice. PDSE remains maintenance-only.
