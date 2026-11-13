@@ -94,7 +94,7 @@ export function verifyPdseP0AFinancialLineageMap(map, sourceMap, { repositoryRoo
             if (fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
               errors.push(`${label} node ${node.node_id} source path escapes the repository root`);
             } else {
-              const lineCount = readFileSync(actualPath, "utf8").split(/\\r?\\n/).length;
+              const lineCount = readFileSync(actualPath, "utf8").split(/\r?\n/).length;
               if (node.line_end > lineCount) {
                 errors.push(`${label} node ${node.node_id} line range exceeds its pinned source file`);
               }
