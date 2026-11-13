@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiExecutionPlan, type ExecutionPlanDecision } from "./execution-plan-contract";
 
 type Database = Pick<D1Database, "prepare">;
@@ -34,7 +35,7 @@ export async function persistAiExecutionPlan(
   } catch {
     return { persisted: false, reason: "invalid_persisted_task" };
   }
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(rawTask);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(rawTask));
   if (!parsedTask.success || parsedTask.data.taskId !== input.taskId) {
     return { persisted: false, reason: "invalid_persisted_task" };
   }
