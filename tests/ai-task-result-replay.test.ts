@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskResultReplay } from "../src/lib/ai/task-result-replay";
+import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay, evaluateAiTaskResultReplay } from "../src/lib/ai/task-result-replay";
 
 const task = {
   schemaVersion: 1 as const,
@@ -116,6 +116,75 @@ describe("AI task idempotency replay", () => {
     expect(evaluateAiTaskIdempotencyReplay({
       ...replayInput,
       state: "dispatched",
+    })).toEqual({ replayed: false, reason: "result_not_replayable" });
+  });
+});
+
+describe("AI task prepare replay", () => {
+  const prepareTask = {
+    schemaVersion: 1 as const,
+    taskId: "33333333-3333-4333-8333-333333333333",
+    parentTaskId: null,
+    principal: { kind: "human" as const, id: "supplier-1" },
+    tenantId: "supplier-1",
+    intent: "supplier.workspace.prepare",
+    mode: "prepare" as const,
+    resourceScope: [{ type: "supplier_workspace", id: "supplier-1", tenantId: "supplier-1" }],
+    capabilityIds: ["supplier.workspace.prepare"],
+    idempotencyKey: "supplier-prepare-123",
+    policyVersion: "commerce-ai-v1",
+    correlationId: "44444444-4444-4444-8444-444444444444",
+    createdAt: "2026-11-13T10:00:00.000Z",
+    expiresAt: "2026-11-13T10:05:00.000Z",
+  };
+  const prepareResult = {
+    schemaVersion: 1 as const,
+    taskId: prepareTask.taskId,
+    tenantId: prepareTask.tenantId,
+    status: "needs_input" as const,
+    summary: "Profile-only supplier preparation.",
+    evidence: [{ resourceType: "supplier_workspace", resourceId: "supplier-1" }],
+    warnings: ["Supplier commercial capabilities remain blocked."],
+    producedAt: "2026-11-13T10:02:00.000Z",
+    sideEffectsPerformed: false as const,
+  };
+  const prepareInput = {
+    request: {
+      idempotencyKey: "supplier-prepare-123",
+      capabilityId: "supplier.workspace.prepare",
+      principalId: "supplier-1",
+      tenantId: "supplier-1",
+    },
+    storedTask: prepareTask,
+    storedResult: prepareResult,
+    state: "succeeded",
+  };
+
+  test("replays only the completed metadata-only prepare result", () => {
+    const decision = evaluateAiTaskPrepareReplay(prepareInput);
+    expect(decision.replayed).toBe(true);
+    if (decision.replayed) expect(decision.taskId).toBe(prepareTask.taskId);
+  });
+
+  test("rejects wrong capability, identity, tenant and non-terminal state", () => {
+    expect(evaluateAiTaskPrepareReplay({
+      ...prepareInput,
+      request: { ...prepareInput.request, capabilityId: "orders.customer.read-own" },
+    })).toEqual({ replayed: false, reason: "capability_mismatch" });
+    expect(evaluateAiTaskPrepareReplay({
+      ...prepareInput,
+      request: { ...prepareInput.request, principalId: "other-supplier" },
+    })).toEqual({ replayed: false, reason: "idempotency_scope_mismatch" });
+    expect(evaluateAiTaskPrepareReplay({
+      ...prepareInput,
+      state: "policy_checked",
+    })).toEqual({ replayed: false, reason: "result_not_replayable" });
+  });
+
+  test("rejects a prepare result containing a payload output", () => {
+    expect(evaluateAiTaskPrepareReplay({
+      ...prepareInput,
+      storedResult: { ...prepareResult, output: { unsafe: true } },
     })).toEqual({ replayed: false, reason: "result_not_replayable" });
   });
 });
