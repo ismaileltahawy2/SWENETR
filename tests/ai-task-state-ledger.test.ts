@@ -114,20 +114,10 @@ describe("durable AI task state ledger", () => {
     }
   });
 
-  test("read tasks can time out only after their persisted deadline", async () => {
+  test("pre-dispatch timeout is not a general task transition", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await createAiTaskRun(db, { task, now, actor });
-      const early = await transitionAiTaskRun(db, {
-        taskId: task.taskId,
-        from: "queued",
-        to: "timed_out",
-        expectedVersion: 0,
-        actor: { kind: "system", id: "timeout" },
-        reasonCode: "task_deadline_expired_without_result",
-        now: "2026-11-13T10:04:59.000Z",
-      });
-      expect(early).toEqual({ ok: false, reason: "state_conflict" });
       expect(await transitionAiTaskRun(db, {
         taskId: task.taskId,
         from: "queued",
@@ -135,12 +125,10 @@ describe("durable AI task state ledger", () => {
         expectedVersion: 0,
         actor: { kind: "system", id: "timeout" },
         reasonCode: "task_deadline_expired_without_result",
-        now: "2026-11-13T10:05:00.000Z",
-      })).toEqual({
-        ok: true, taskId: task.taskId, state: "timed_out", version: 1, repeated: false,
-      });
+        now: "2026-11-13T10:06:00.000Z",
+      })).toEqual({ ok: false, reason: "invalid_transition" });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
-        .get(task.taskId)).toEqual({ state: "timed_out", version: 1 });
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
     } finally {
       sqlite.close();
     }
