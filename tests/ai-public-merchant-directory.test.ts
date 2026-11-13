@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("public merchant directory is connected through the registered read-only AI path", () => {
+  const registry = read("src/lib/ai/capability-registry.ts");
+  const factory = read("src/lib/ai/server-task-factory.ts");
+  const authorization = read("src/lib/ai/task-authorization.ts");
+  const api = read("src/lib/api/commerce.functions.ts");
+  const query = read("src/lib/commerce/public-merchant-queries.ts");
+  const projection = read("src/lib/ai/commerce-read-projections.ts");
+  const workspace = read("src/routes/ai.tsx");
+
+  expect(registry).toContain('id: "merchants.public.directory.read"');
+  expect(factory).toContain('input.capabilityId === "merchants.public.directory.read" ? "merchants"');
+  expect(authorization).toContain('resource.type !== "public_merchant_summary"');
+  expect(api).toContain('"merchants.public.directory.read"');
+  expect(api).toContain("listPublicMerchantSummaries(db)");
+  expect(api).toContain(".map(projectAiPublicMerchantSummary)");
+  expect(query).toContain("users.role='merchant'");
+  expect(query).toContain("users.full_name");
+  expect(query).toContain("COUNT(products.id) AS product_count");
+  expect(projection).toContain("displayName: merchant.full_name");
+  expect(projection).toContain("activeProductCount: merchant.product_count");
+  expect(workspace).toContain('id: "merchants.public.directory.read"');
+  expect(workspace).toContain("Array.isArray(value.merchants)");
+});
