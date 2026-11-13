@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 const boundedId = z.string().trim().min(1).max(128);
 const isoTimestamp = z.string().datetime({ offset: true });
@@ -55,10 +56,10 @@ export function validateAiTaskResult(
   taskInput: unknown,
   resultInput: unknown,
 ): AiTaskResultDecision {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(taskInput));
   if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
 
-  const parsedResult = aiTaskResultSchema.safeParse(resultInput);
+  const parsedResult = aiTaskResultSchema.safeParse(snapshotPlainData(resultInput));
   if (!parsedResult.success) return { accepted: false, reason: "invalid_result" };
 
   const task = parsedTask.data;
