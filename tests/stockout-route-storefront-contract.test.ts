@@ -136,3 +136,16 @@ test("stockout candidate UI ignores stale responses when the origin product chan
   expect(dashboard).toContain("!candidateLoading && candidateProducts.length === 0");
   expect(dashboard).toContain("return () => { candidateRequestVersion.current += 1; }");
 });
+
+
+test("stockout referral retries reuse the idempotency key for the same route intent", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(dashboard).toContain("referralIdempotencyKeys = useRef(new Map<string, string>())");
+  expect(dashboard).toContain("JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null])");
+  expect(dashboard).toContain("referralIdempotencyKeys.current.get(requestIdentity)");
+  expect(dashboard).toContain("referralIdempotencyKeys.current.set(requestIdentity, idempotencyKey)");
+  expect(dashboard).toContain("idempotencyKey,");
+  expect(dashboard).toContain("referralIdempotencyKeys.current.delete(requestIdentity)");
+  expect(dashboard).not.toContain("idempotencyKey: crypto.randomUUID()");
+  expect(dashboard).toContain("required disabled={busy}");
+});
