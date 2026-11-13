@@ -21,6 +21,13 @@ describe("validateCanonicalMinorAmount", () => {
     }
   });
 
+  test("rejects malformed runtime options instead of coercing them", () => {
+    for (const options of [null, [], "allow", { allowNegative: "true" }, { allowNegative: true, extra: 1 }]) {
+      expect(() => validateCanonicalMinorAmount("-1", options as never)).toThrow();
+    }
+    expect(() => validateCanonicalMinorAmount("-1", Object.create({ allowNegative: true }) as never)).toThrow();
+  });
+
   test("allows signed canonical values only with an explicit domain option", () => {
     expect(validateCanonicalMinorAmount("-12", { allowNegative: true })).toBe("-12");
     expect(() => validateCanonicalMinorAmount("-12")).toThrow();
