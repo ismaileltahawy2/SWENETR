@@ -34,6 +34,9 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 function formatTaskValue(key: string, value: unknown, record: Record<string, unknown>) {
+  if (key === "event_type" && typeof value === "string") {
+    return ({ created: "تم إنشاء الطلب", accepted: "تم قبول الطلب", fulfilled: "تم إتمام الطلب", cancelled: "تم إلغاء الطلب" } as Record<string, string>)[value] ?? "حدث طلب";
+  }
   if (value === null || value === undefined || value === "") return "—";
   if (["price_minor", "priceMinor", "unitPriceMinor", "totalMinor"].includes(key) && typeof value === "number") {
     const currency = typeof record.currency === "string" ? record.currency : "";
@@ -58,7 +61,8 @@ function getResultRecords(data: unknown): Record<string, unknown>[] {
   const value = data as Record<string, unknown>;
   const collection = Array.isArray(value.products) ? value.products
     : Array.isArray(value.orders) ? value.orders
-      : Array.isArray(data) ? data : null;
+      : Array.isArray(value.events) ? value.events
+        : Array.isArray(data) ? data : null;
   if (!collection) return [];
   return collection.filter((item): item is Record<string, unknown> =>
     Boolean(item) && typeof item === "object" && !Array.isArray(item));
@@ -98,7 +102,8 @@ function AiWorkspacePage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [selectedTaskResult, setSelectedTaskResult] = useState<StoredTaskResult | null>(null);
   const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
-  const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});\n  const [timelineOrderId, setTimelineOrderId] = useState("");
+  const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});
+  const [timelineOrderId, setTimelineOrderId] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -186,8 +191,10 @@ function AiWorkspacePage() {
 
   const actions = [
     { id: "catalog.public.read" as const, title: "استعراض كتالوج المنتجات", description: "قراءة العروض العامة المتاحة.", roles: ["customer", "merchant", "supplier"] },
-    { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },\n    { id: "orders.customer.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.", roles: ["customer"], needsOrderId: true },
-    { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },\n    { id: "orders.merchant.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب تابع لمتجرك فقط.", roles: ["merchant"], needsOrderId: true },
+    { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },
+    { id: "orders.customer.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.", roles: ["customer"], needsOrderId: true },
+    { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },
+    { id: "orders.merchant.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب تابع لمتجرك فقط.", roles: ["merchant"], needsOrderId: true },
     { id: "inventory.merchant.read-own" as const, title: "مراجعة المخزون", description: "قراءة مخزون التاجر الحالي دون أي تعديل.", roles: ["merchant"] },
     { id: "supplier.workspace.prepare" as const, title: "تجهيز مساحة المورد", description: "تجهيز عرض لحالة الحساب والمتطلبات؛ دون إنشاء عروض توريد.", roles: ["supplier"] },
   ];
@@ -216,7 +223,12 @@ function AiWorkspacePage() {
               <strong>الحساب الحالي:</strong> {account.full_name} · {account.role}
               <p style={{ marginBottom: 0, opacity: 0.7 }}>تُحدد الخوادم الهوية والصلاحيات من جلسة الحساب؛ لا يعتمد التفويض على اختيار الواجهة.</p>
             </section>
-            {account.role === "customer" || account.role === "merchant" ? (\n              <label style={{ display: "grid", gap: 6 }}>رقم الطلب لعرض سجل أحداثه\n                <input value={timelineOrderId} onChange={(event) => setTimelineOrderId(event.target.value)} maxLength={120} placeholder="أدخل رقم الطلب" autoComplete="off" />\n              </label>\n            ) : null}\n            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
+            {account.role === "customer" || account.role === "merchant" ? (
+              <label style={{ display: "grid", gap: 6 }}>رقم الطلب لعرض سجل أحداثه
+                <input value={timelineOrderId} onChange={(event) => setTimelineOrderId(event.target.value)} maxLength={120} placeholder="أدخل رقم الطلب" autoComplete="off" />
+              </label>
+            ) : null}
+            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 14 }}>
               {actions.filter((action) => action.roles.includes(account.role)).map((action) => (
                 <article key={action.id} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{action.title}</h2>
