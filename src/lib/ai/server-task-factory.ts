@@ -40,7 +40,8 @@ export function createSessionBoundAiTask(input: {
   const resource = {
     type: resourceType,
     id: input.capabilityId === "catalog.public.read" ? "catalog"
-      : requiresOrderId ? input.resourceId!.trim() : input.actor.id,
+      : input.capabilityId === "merchants.public.directory.read" ? "merchants"
+        : requiresOrderId ? input.resourceId!.trim() : input.actor.id,
     tenantId: input.actor.id,
   };
   const mode = policy.mode;
