@@ -63,7 +63,7 @@ The static acceptance matrix now has a machine-readable companion:
 - `scripts/verify-pdse-p0a-financial-lineage-map.mjs`
 - `tests/pdse-p0a-financial-lineage-map.test.ts`
 
-The map records seven independently traceable flows: public storefront price, customer checkout/order snapshot, merchant inventory/order list, merchant sales KPI, owner Budget Surplus, TAHAWY aggregation claim/status, and authenticated FX reporting conversion. Each flow links API projections or writers to route consumers and existing test sources, with source line ranges checked against pinned repository files, evidence references, and explicit gaps. Missing or unverified runtime sources are represented as gap nodes with no invented file path or line number.
+The map records eight independently traceable flows: public storefront price, customer checkout/order snapshot, merchant inventory/order list, merchant sales KPI, owner Budget Surplus, TAHAWY aggregation claim/status, authenticated FX reporting conversion, and order-to-commission-allocation/reward-descendant precision inheritance. Each flow links API projections or writers to route consumers and existing test sources, with source line ranges checked against pinned repository files, evidence references, and explicit gaps. Missing or unverified runtime sources are represented as gap nodes with no invented file path or line number.
 
 The impact analyzer now includes only flows intersecting the impacted domain layers and fingerprints the lineage map. The plan verifier reconstructs the projection from the canonical map; dispatch readiness carries the affected flows into human review tasks. CircleCI runs `bun run pdse:verify-p0a-lineage`.
 
