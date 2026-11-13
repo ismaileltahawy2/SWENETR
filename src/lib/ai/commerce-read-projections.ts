@@ -3,7 +3,7 @@ import type {
   MerchantDashboardOrder,
   MerchantDashboardProduct,
 } from "../commerce/merchant-dashboard-queries";
-import type { CustomerOrderSummary, CustomerOrderTimelineEvent } from "../commerce/customer-order-queries";
+import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
 
 export type AiPublicCatalogProjection = {
   id: string;
@@ -94,16 +94,22 @@ export function projectAiMerchantInventory(
   };
 }
 
-export type AiCustomerOrderTimelineProjection = {
+type OrderTimelineEventSource = {
+  id: string;
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  created_at: string;
+};
+
+export type AiOrderTimelineProjection = {
   id: string;
   eventType: "created" | "accepted" | "fulfilled" | "cancelled";
   createdAt: string;
 };
 
 /** Customer-visible lifecycle events only; internal event details remain private. */
-export function projectAiCustomerOrderTimeline(
-  event: CustomerOrderTimelineEvent,
-): AiCustomerOrderTimelineProjection {
+export function projectAiOrderTimelineEvent(
+  event: OrderTimelineEventSource,
+): AiOrderTimelineProjection {
   return {
     id: event.id,
     eventType: event.event_type,
