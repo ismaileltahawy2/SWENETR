@@ -161,6 +161,35 @@ describe("persisted AI task result recovery", () => {
     }
   });
 
+  test("concurrent recovery attempts converge on one succeeded state", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      await seedPersistedReadResult(db);
+      const request = {
+        taskId: readTask.taskId,
+        request: {
+          idempotencyKey: readTask.idempotencyKey,
+          capabilityId: readTask.capabilityIds[0],
+          principalId: readTask.principal.id,
+          tenantId: readTask.tenantId,
+          mode: "read" as const,
+        },
+        now: "2026-11-13T10:03:00.000Z",
+      };
+      const results = await Promise.all([
+        recoverPersistedAiTaskCompletion(db, request),
+        recoverPersistedAiTaskCompletion(db, request),
+      ]);
+      expect(results.every((result) => result.recovered)).toBe(true);
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(readTask.taskId)).toEqual({ state: "succeeded", version: 3 });
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(readTask.taskId)).toEqual({ count: 4 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("recovers metadata-only supplier preparation without producing a workspace write", async () => {
     const { sqlite, db } = makeDatabase();
     const prepareTask = {
