@@ -332,3 +332,8 @@ The public stockout route-options regression test previously searched for requir
 ## 15. Public route options require exact chain-hop evidence — 2026-11-13
 
 A further read-path audit found that the public route-options query could project a legacy route row without proving its required compatibility link to a sequential chain hop. The order-placement handler requires that link and hop before it can create the immutable order route snapshot, so such a choice could be shown in the storefront and then rejected at submission. The public query now joins the legacy link, exact hop and chain, matching source/receiver product and merchant IDs, canonical identity and manufacturing year. Historical or malformed route rows without this evidence fail closed and are not presented as order choices. A source-contract test asserts these joins and identity predicates. Read-only projection change; no backfill, route rewrite, migration or financial mutation. Exact-head CI pending.
+
+
+## 16. Public stockout route prefix completeness — 2026-11-13
+
+The public route-options projection now verifies not only the selected legacy route-to-hop link, but also the complete chain prefix ending at that hop. The selected sequence must be within the supported 1–3 hop range; every sequence position from 1 through the selected hop must exist; the first hop must have no parent; and each subsequent hop must reference the immediately preceding hop in the same chain. This prevents malformed or discontinuous chain data from appearing as a selectable storefront route when the order-placement snapshot validator would reject it. Added source-contract assertions. Read-only filtering; no chain repair, migration, order mutation or financial writer change. Exact-head CI pending.
