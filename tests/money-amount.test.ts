@@ -29,6 +29,28 @@ describe("validateCanonicalMinorAmount", () => {
   });
 
 
+  test("does not execute an accessor while validating runtime options", () => {
+    let getterCalled = false;
+    const options = Object.defineProperty({}, "allowNegative", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("allowNegative getter must not execute");
+      },
+    });
+
+    expect(() => validateCanonicalMinorAmount("-1", options as never)).toThrow();
+    expect(getterCalled).toBe(false);
+  });
+
+  test("accepts empty and explicit options records with a null prototype", () => {
+    const emptyOptions = Object.create(null);
+    const signedOptions = Object.assign(Object.create(null), { allowNegative: true });
+
+    expect(validateCanonicalMinorAmount("1", emptyOptions)).toBe("1");
+    expect(validateCanonicalMinorAmount("-1", signedOptions)).toBe("-1");
+  });
+
   test("rejects symbol, accessor and non-enumerable option properties", () => {
     const symbolOption = { allowNegative: true, [Symbol("hidden")]: true };
     const accessorOption = Object.defineProperty({}, "allowNegative", {
