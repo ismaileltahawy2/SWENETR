@@ -6,16 +6,20 @@ test("storefront exposes only verified, available stockout route choices", () =>
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
 
+  const publicOptionsStart = api.indexOf("export const listPublicStockoutRouteOptions");
+  const publicOptionsEnd = api.indexOf("export const createProduct", publicOptionsStart);
+  const publicOptions = api.slice(publicOptionsStart, publicOptionsEnd);
+
   expect(api).toContain("export const listPublicStockoutRouteOptions");
-  expect(api).toContain("receiving.stock>0");
-  expect(api).toContain("c.verification_status='verified'");
-  expect(api).toContain("origin.stock=0");
-  expect(api).toContain("terminal.original_product_id=r.original_product_id");
-  expect(api).toContain("terminal.route_status='listing_hidden'");
-  expect(api).toContain("r.route_status IN ('restock_notified','listing_hidden')");
-  expect(api).toContain("receiving.canonical_product_id=r.canonical_product_id");
-  expect(api).toContain("origin.canonical_product_id=r.canonical_product_id");
-  expect(api).toContain("origin.owner_id=r.original_merchant_id");
+  expect(publicOptions).toContain("receiving.stock>0");
+  expect(publicOptions).toContain("c.verification_status='verified'");
+  expect(publicOptions).toContain("origin.stock=0");
+  expect(publicOptions).toContain("terminal.original_product_id=r.original_product_id");
+  expect(publicOptions).toContain("terminal.route_status='listing_hidden'");
+  expect(publicOptions).toContain("r.route_status IN ('restock_notified','listing_hidden')");
+  expect(publicOptions).toContain("receiving.canonical_product_id=r.canonical_product_id");
+  expect(publicOptions).toContain("origin.canonical_product_id=r.canonical_product_id");
+  expect(publicOptions).toContain("origin.owner_id=r.original_merchant_id");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
   expect(storefront).toContain('stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined');
