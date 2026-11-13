@@ -1,4 +1,5 @@
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 
 export type AiTaskReplayDecision =
@@ -17,8 +18,8 @@ export function evaluateAiTaskResultReplay(input: {
   principalId: string;
   tenantId: string;
 }): AiTaskReplayDecision {
-  const requested = aiTaskEnvelopeSchema.safeParse(input.requestedTask);
-  const stored = aiTaskEnvelopeSchema.safeParse(input.storedTask);
+  const requested = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.requestedTask));
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
   if (!requested.success || !stored.success) {
     return { replayed: false, reason: "invalid_task" };
   }
@@ -69,7 +70,7 @@ export function evaluateAiTaskIdempotencyReplay(input: {
   storedResult: unknown;
   state: string;
 }): AiTaskIdempotencyReplayDecision {
-  const stored = aiTaskEnvelopeSchema.safeParse(input.storedTask);
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
   if (!stored.success || !input.request.idempotencyKey.trim()
     || !input.request.capabilityId.trim()) {
     return { replayed: false, reason: "invalid_request" };
@@ -117,7 +118,7 @@ export function evaluateAiTaskPrepareReplay(input: {
   storedResult: unknown;
   state: string;
 }): AiTaskPrepareReplayDecision {
-  const stored = aiTaskEnvelopeSchema.safeParse(input.storedTask);
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
   if (!stored.success || !input.request.idempotencyKey.trim()
     || !input.request.capabilityId.trim()) {
     return { replayed: false, reason: "invalid_request" };
