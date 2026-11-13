@@ -45,6 +45,13 @@ describe("plain-data input snapshot", () => {
     expect(snapshotPlainData({ [Symbol("hidden")]: true })).toBeNull();
   });
 
+  test("rejects non-finite numbers at every nesting level", () => {
+    expect(snapshotPlainData(Number.NaN)).toBeNull();
+    expect(snapshotPlainData(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(snapshotPlainData({ amount: Number.NEGATIVE_INFINITY })).toBeNull();
+    expect(snapshotPlainData([1, Number.NaN])).toBeNull();
+  });
+
   test("rejects cyclic and over-deep structures", () => {
     const cyclic: { self?: unknown } = {};
     cyclic.self = cyclic;
