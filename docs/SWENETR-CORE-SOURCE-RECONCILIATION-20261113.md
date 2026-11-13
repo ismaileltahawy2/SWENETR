@@ -252,3 +252,18 @@ Added `tests/account-workspace-routing.test.ts` for all three role mappings and 
 
 
 Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CONTEXT-DECISION-BRIEF-20261113.md`. It records the merchant-only stockout recipient database trigger and distinguishes supply offers, assigned fulfillment, and direct supplier selling. No supplier write path or schema migration is authorized until the initial operating model and sale/fulfillment responsibilities are decided.
+
+
+## 7. Currency-precision read-model correction — 2026-11-13
+
+A bounded merchant stockout-candidate display slice now carries `products.currency_minor_digits` from the server query into the UI and formats the integer minor-unit amount using that recorded precision. The shared helper rejects unknown/invalid precision rather than silently assuming two decimal places; the candidate UI labels such legacy values as precision-unknown instead of displaying a potentially incorrect amount.
+
+Files:
+- `src/lib/commerce/format-minor-currency.ts`
+- `src/lib/api/commerce.functions.ts` — candidate projection includes `currency_minor_digits`
+- `src/routes/dashboard.tsx` — candidate offer display uses the precision-aware formatter
+- `tests/format-minor-currency.test.ts`
+
+**Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
+
+**Scope limitation:** This does not resolve the broader merchant sales KPI aggregation across currency contexts, nor does it replace the shared storefront/checkout/merchant formatter. Those remain separate P0-A work items requiring currency-definition release and aggregation review. No financial writer, order snapshot, migration, ledger, commission, or payout behavior changed.
