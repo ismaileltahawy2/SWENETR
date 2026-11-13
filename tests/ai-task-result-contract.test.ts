@@ -1,0 +1,75 @@
+import { describe, expect, test } from "bun:test";
+import { validateAiTaskResult } from "../src/lib/ai/task-result-contract";
+
+const task = {
+  schemaVersion: 1 as const,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "owner-1" },
+  tenantId: "tenant-1",
+  intent: "read_customer_orders",
+  mode: "read" as const,
+  resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
+  capabilityIds: ["orders.customer.read-own"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+
+const result = {
+  schemaVersion: 1 as const,
+  taskId: task.taskId,
+  tenantId: task.tenantId,
+  status: "completed" as const,
+  summary: "One order matched the requested scope.",
+  evidence: [{ resourceType: "customer_order", resourceId: "order-1", observedVersion: "v3" }],
+  warnings: [],
+  producedAt: "2026-11-13T10:02:00.000Z",
+  sideEffectsPerformed: false as const,
+};
+
+describe("AI task result contract", () => {
+  test("accepts a result bound to the task and its resource scope", () => {
+    expect(validateAiTaskResult(task, result).accepted).toBe(true);
+  });
+
+  test("rejects a result from another task or tenant", () => {
+    expect(validateAiTaskResult(task, { ...result, taskId: "33333333-3333-4333-8333-333333333333" }))
+      .toEqual({ accepted: false, reason: "task_identity_mismatch" });
+    expect(validateAiTaskResult(task, { ...result, tenantId: "tenant-2" }))
+      .toEqual({ accepted: false, reason: "tenant_mismatch" });
+  });
+
+  test("rejects evidence outside the task resource scope", () => {
+    expect(validateAiTaskResult(task, {
+      ...result,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-secret" }],
+    })).toEqual({ accepted: false, reason: "resource_out_of_scope" });
+  });
+
+  test("rejects timestamps outside the task validity window", () => {
+    expect(validateAiTaskResult(task, {
+      ...result,
+      producedAt: "2026-11-13T10:06:00.000Z",
+    })).toEqual({ accepted: false, reason: "result_timestamp_outside_task_window" });
+  });
+
+  test("rejects any claimed side effect and any unrecognized result fields", () => {
+    expect(validateAiTaskResult(task, { ...result, sideEffectsPerformed: true }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(task, { ...result, executedPayment: true }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
+  test("does not accept execute-mode tasks through the read/prepare result contract", () => {
+    const executeTask = {
+      ...task,
+      mode: "execute" as const,
+      idempotencyKey: "stable-key-0001",
+      approvalRef: "approval-1",
+    };
+    expect(validateAiTaskResult(executeTask, result))
+      .toEqual({ accepted: false, reason: "execution_mode_unsupported" });
+  });
+});
