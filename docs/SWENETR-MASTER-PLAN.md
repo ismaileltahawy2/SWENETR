@@ -1041,3 +1041,15 @@ Customer order visibility now includes a per-order lifecycle timeline. The timel
 ### Supplier account entry point
 
 The supplier role now has an authenticated `/supplier` landing page and registration/session redirects lead there. The page makes the current capability boundary explicit: supplier offers, capacity management and supplier-specific orders remain unimplemented. Merchant product and inventory capabilities are not exposed as supplier substitutes. Supplier domain operations remain blocked on explicit business rules and authorization design.
+
+
+### Account workspace routing consolidation — 2026-11-13
+
+Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mapping:
+- merchant → `/dashboard`
+- customer → `/orders`
+- supplier → `/supplier`
+
+Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
+
+Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
