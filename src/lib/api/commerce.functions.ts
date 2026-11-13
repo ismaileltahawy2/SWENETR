@@ -31,7 +31,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiCustomerOrderTimeline, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
@@ -745,7 +745,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return await completeRead("merchant_order_timeline", {
           events: (await listMerchantOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiCustomerOrderTimeline),
+            .map(projectAiOrderTimelineEvent),
         });
       case "orders.customer.timeline.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
@@ -753,7 +753,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return await completeRead("customer_order_timeline", {
           events: (await listCustomerOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiCustomerOrderTimeline),
+            .map(projectAiOrderTimelineEvent),
         });
       case "orders.customer.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order") {
