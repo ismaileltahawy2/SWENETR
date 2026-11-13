@@ -90,5 +90,39 @@
     "owner_governance": "partial",
     "ai_agent_workspace": "target_only"
   },
-  "non_authorization": true
+  "non_authorization": true,
+  "repository_inventory": {
+    "migration_files": 189,
+    "migration_numeric_span": {
+      "first": "0001",
+      "highest": "0184"
+    },
+    "route_files": 13,
+    "test_directory_entries": 101,
+    "duplicate_numeric_prefixes": [
+      "0116",
+      "0117",
+      "0118",
+      "0119",
+      "0122",
+      "0123",
+      "0180"
+    ],
+    "ordering_review_required": true
+  },
+  "selected_migration_evidence": [
+    "0060_order_request_idempotency.sql",
+    "0108_stockout_referral_routes.sql",
+    "0146_stockout_route_chains_and_order_snapshots.sql",
+    "0151_commission_rate_250bp_versioned.sql",
+    "0164_financial_ledgers_no_replace.sql",
+    "0184_product_order_currency_precision_snapshot.sql"
+  ],
+  "selected_test_evidence": [
+    "order-placement-idempotency.test.ts",
+    "order-stock-concurrency.test.ts",
+    "order-fulfillment-idempotency.test.ts",
+    "d1-batch-readback.test.ts",
+    "fulfillment-batch-recovery.test.ts"
+  ]
 }
