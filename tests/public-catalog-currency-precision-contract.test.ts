@@ -7,7 +7,7 @@ test("public storefront preserves catalog currency precision through its product
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
 
   expect(catalog).toContain("currency_minor_digits: number | null");
-  expect(catalog).toContain("currency_minor_digits FROM products");
+  expect(catalog).toContain("currency_minor_digits,stock,status,created_at FROM products");
   expect(storefront).toContain("currency_minor_digits?: number | null;");
   expect(storefront).toContain("product.currency_minor_digits");
   expect(storefront).toContain("formatMinorCurrency(");
