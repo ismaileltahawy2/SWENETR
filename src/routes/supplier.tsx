@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getAccount, logoutAccount } from "@/lib/api/commerce.functions";
+import { getAccount, logoutAccount, prepareAiSupplierWorkspace } from "@/lib/api/commerce.functions";
 import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 
 export const Route = createFileRoute("/supplier")({ component: SupplierWorkspacePage });
@@ -9,6 +9,8 @@ function SupplierWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
+  const [preparation, setPreparation] = useState<Awaited<ReturnType<typeof prepareAiSupplierWorkspace>> | null>(null);
+  const [preparationError, setPreparationError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -22,7 +24,33 @@ function SupplierWorkspacePage() {
         window.location.replace(workspacePathForRole(user.role));
         return;
       }
-      setLoading(false);
+      const createdAt = new Date();
+      const expiresAt = new Date(createdAt.getTime() + 5 * 60 * 1000);
+      try {
+        const proposal = await prepareAiSupplierWorkspace({
+          data: {
+            schemaVersion: 1,
+            taskId: crypto.randomUUID(),
+            parentTaskId: null,
+            principal: { kind: "human", id: user.id },
+            tenantId: user.id,
+            intent: "supplier.workspace.prepare",
+            mode: "prepare",
+            resourceScope: [{ type: "supplier_workspace", id: user.id, tenantId: user.id }],
+            capabilityIds: ["supplier.workspace.prepare"],
+            policyVersion: "supplier-workspace-v1",
+            correlationId: crypto.randomUUID(),
+            createdAt: createdAt.toISOString(),
+            expiresAt: expiresAt.toISOString(),
+          },
+        });
+        if (!active) return;
+        if (proposal.ok) setPreparation(proposal);
+        else setPreparationError("تعذر تجهيز مقترح مساحة المورد: " + proposal.reason);
+      } catch {
+        if (active) setPreparationError("تعذر الاتصال بخدمة تجهيز مساحة المورد.");
+      }
+      if (active) setLoading(false);
     }).catch(() => {
       if (active) {
         setError("تعذر التحقق من جلسة الحساب. حاول تحديث الصفحة.");
@@ -67,6 +95,20 @@ function SupplierWorkspacePage() {
             <p>حسابك مسجل بدور المورد، لكن عمليات عروض التوريد وإدارة الطاقة والطلبات المخصصة للمورد لم تُفعّل بعد.</p>
             <p>لن نعرض لك أدوات بيع التاجر أو مخزونه باعتبارها أدوات توريد؛ فهما مساران مختلفان ويحتاج كل منهما إلى صلاحيات وقواعد مستقلة.</p>
             <p>سيتم إظهار وظائف المورد هنا بعد اعتماد دورة التوريد وحدود المسؤولية والتحقق المطلوبة.</p>
+            {preparationError ? <p role="status">{preparationError}</p> : null}
+            {preparation?.ok ? (
+              <section aria-labelledby="supplier-readiness-title">
+                <h3 id="supplier-readiness-title">حالة جاهزية المساحة</h3>
+                <p>الحالة: {preparation.workspace.readiness === "profile_only" ? "بيانات الحساب الأساسية فقط" : preparation.workspace.readiness}</p>
+                <p>المتاح حاليًا: مراجعة بيانات الحساب.</p>
+                <h3>ما لم يتم تفعيله بعد</h3>
+                <ul>
+                  {preparation.workspace.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
+                </ul>
+                <p>الأدوات التالية محجوبة حاليًا: {preparation.workspace.blockedActions.join("، ")}.</p>
+                <p>هذا مقترح تحضيري غير محفوظ؛ لم يتم إنشاء عروض أو تعديل مخزون أو قبول طلبات.</p>
+              </section>
+            ) : null}
             <a className="sw-button sw-button-gold" href="/">استكشاف المتجر</a>
           </section>
         ) : null}
