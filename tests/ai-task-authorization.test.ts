@@ -125,6 +125,25 @@ describe("SWENETR AI task authorization preflight", () => {
     }, context)).toEqual({ allowed: false, reason: "execution_disabled" });
   });
 
+  test("authorizes a customer timeline only against an explicitly resolved owned order", () => {
+    const timelineTask = {
+      ...task,
+      intent: "orders.customer.timeline.read-own",
+      resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
+      capabilityIds: ["orders.customer.timeline.read-own"],
+    };
+    expect(authorizeAiTask(timelineTask, {
+      ...context,
+      role: "customer",
+      resourceOwners: { "customer_order:order-1": "user-1" },
+    })).toMatchObject({ allowed: true, effect: "read" });
+    expect(authorizeAiTask(timelineTask, {
+      ...context,
+      role: "customer",
+      resourceOwners: {},
+    })).toEqual({ allowed: false, reason: "resource_owner_unresolved" });
+  });
+
   test("allows supplier preparation only for its own supplier workspace", () => {
     const supplierTask = {
       ...task,
