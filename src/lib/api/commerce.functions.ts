@@ -26,6 +26,7 @@ import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/custo
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
+import { projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -561,17 +562,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return { ok: true as const, taskId: data.taskId, resource: "merchant_orders" as const,
           // Keep customer contact and delivery PII out of the AI-facing projection.
-          data: (await getMerchantDashboardReadModel(db, actor.id)).orders.map((order) => ({
-            id: order.id,
-            productTitle: order.product_title,
-            quantity: order.quantity,
-            unitPriceMinor: order.unit_price_minor,
-            totalMinor: order.total_minor,
-            currency: order.currency,
-            currencyMinorDigits: order.currency_minor_digits,
-            status: order.status,
-            createdAt: order.created_at,
-          })) };
+          data: (await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder) };
 
       case "inventory.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
@@ -579,16 +570,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return { ok: true as const, taskId: data.taskId, resource: "merchant_inventory" as const,
           // Expose operational fields only; omit owner and verification internals.
-          data: (await getMerchantDashboardReadModel(db, actor.id)).products.map((product) => ({
-            id: product.id,
-            title: product.title,
-            category: product.category,
-            priceMinor: product.price_minor,
-            currency: product.currency,
-            currencyMinorDigits: product.currency_minor_digits,
-            stock: product.stock,
-            status: product.status,
-          })) };
+          data: (await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory) };
 
       default:
         return { ok: false as const, reason: "capability_denied" as const };
