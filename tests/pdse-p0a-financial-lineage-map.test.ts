@@ -9,12 +9,9 @@ const sourceMap = JSON.parse(readFileSync(new URL("../schemas/pdse-domain-source
 const map = JSON.parse(readFileSync(new URL("../schemas/pdse-p0a-financial-lineage-map.json", import.meta.url), "utf8"));
 
 describe("PDSE P0-A financial source-to-consumer lineage", () => {
-  test("validates the four audited monetary flows without granting implementation authority", () => {
+  test("validates the seven audited monetary flows without granting implementation authority", () => {
     expect(verifyPdseP0AFinancialLineageMap(map, sourceMap)).toEqual([]);
     expect(map.flows.map((flow) => flow.flow_id)).toEqual([
-      "P0A-PUBLIC-STOREFRONT-PRICE",
-      "P0A-MERCHANT-SALES-KPI",
-      "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
@@ -41,6 +38,9 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "P0A-FX-REPORTING-CONVERSION",
     ]);
     expect(finance.implementation_authorized).toBe(false);
     expect(finance.writes_authorized).toBe(false);
@@ -54,6 +54,9 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "P0A-FX-REPORTING-CONVERSION",
     ]);
   });
 
