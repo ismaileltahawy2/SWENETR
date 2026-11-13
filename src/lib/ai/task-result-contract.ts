@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { aiTaskEnvelopeSchema } from "./task-contract";
+
+const boundedId = z.string().trim().min(1).max(128);
+const isoTimestamp = z.string().datetime({ offset: true });
+
+export const aiTaskResultSchema = z.object({
+  schemaVersion: z.literal(1),
+  taskId: z.string().uuid(),
+  tenantId: boundedId,
+  status: z.enum(["completed", "needs_input", "blocked", "failed"]),
+  summary: z.string().trim().min(1).max(4_000),
+  evidence: z.array(z.object({
+    resourceType: boundedId,
+    resourceId: boundedId,
+    observedVersion: z.string().trim().min(1).max(128).optional(),
+  }).strict()).max(50),
+  warnings: z.array(z.string().trim().min(1).max(500)).max(20),
+  producedAt: isoTimestamp,
+  sideEffectsPerformed: z.literal(false),
+}).strict();
+
+export type AiTaskResult = z.infer<typeof aiTaskResultSchema>;
+
+export type AiTaskResultDecision =
+  | { accepted: true; result: AiTaskResult }
+  | { accepted: false; reason:
+      | "invalid_task"
+      | "invalid_result"
+      | "task_identity_mismatch"
+      | "tenant_mismatch"
+      | "resource_out_of_scope"
+      | "execution_mode_unsupported"
+      | "result_timestamp_outside_task_window" };
+
+/**
+ * Validates untrusted model output against the persisted task's identity and
+ * declared resource scope. This is a result-integrity check, not proof that
+ * evidence is true and not an authorization to perform side effects.
+ */
+export function validateAiTaskResult(
+  taskInput: unknown,
+  resultInput: unknown,
+): AiTaskResultDecision {
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
+
+  const parsedResult = aiTaskResultSchema.safeParse(resultInput);
+  if (!parsedResult.success) return { accepted: false, reason: "invalid_result" };
+
+  const task = parsedTask.data;
+  const result = parsedResult.data;
+
+  if (task.mode === "execute") {
+    return { accepted: false, reason: "execution_mode_unsupported" };
+  }
+  if (result.taskId !== task.taskId) {
+    return { accepted: false, reason: "task_identity_mismatch" };
+  }
+  if (result.tenantId !== task.tenantId) {
+    return { accepted: false, reason: "tenant_mismatch" };
+  }
+
+  const producedAt = Date.parse(result.producedAt);
+  if (producedAt < Date.parse(task.createdAt) || producedAt > Date.parse(task.expiresAt)) {
+    return { accepted: false, reason: "result_timestamp_outside_task_window" };
+  }
+
+  const allowedResources = new Set(
+    task.resourceScope.map((resource) => `${resource.type}:${resource.id}`),
+  );
+  if (result.evidence.some((item) =>
+    !allowedResources.has(`${item.resourceType}:${item.resourceId}`),
+  )) {
+    return { accepted: false, reason: "resource_out_of_scope" };
+  }
+
+  return { accepted: true, result };
+}
