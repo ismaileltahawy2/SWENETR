@@ -579,8 +579,28 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
         state: "proposed",
       }))
     : [];
+  const architectureDesignReviewTasks = manifest.domains.includes("architecture")
+    ? [{
+        task_id: "ARCH-DESIGN-SYSTEM-IMPACT",
+        workstream: "DSN",
+        task_type: "architecture_design_review",
+        target: "shared_design_system",
+        evidence_refs: [
+          "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#design-system-constraints",
+          "schemas/pdse-ui-surface-contract.json",
+        ],
+        required_checks: [...SURFACE_CONTRACT.default_review_checks],
+        roles: [],
+        acceptance: [
+          "Assess whether the architecture change affects shared design tokens, typography, components, responsive behavior, RTL/LTR, accessibility or reduced motion.",
+          "Record an evidence-backed impact or explicitly state that no shared design-system change is required; do not modify shared tokens in this review task.",
+        ],
+        state: "proposed",
+      }]
+    : [];
   const mappingGapTasks = [
     ...workstreamOwnershipReviewTasks,
+    ...architectureDesignReviewTasks,
     ...unmappedSurfaceDomains.map((domain) => ({
       task_id: `MAP-SURFACE-${domain.toUpperCase()}`,
       workstream: "UI",
