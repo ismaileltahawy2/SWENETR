@@ -1,0 +1,147 @@
+{
+  "architecture_id": "SWENETR-FINANCIAL-SOURCE-OF-TRUTH",
+  "version": "0.1.0",
+  "status": "baseline_owner_review_required",
+  "date": "2026-11-13",
+  "commercial_policy": {
+    "rate_basis_points": 250,
+    "rate_version": "commission-rate-v2-250bp",
+    "basis": "eligible_gross_sale_value",
+    "commission_borne_by": "buyer",
+    "merchant_listed_price_unchanged": true,
+    "split_percent": {
+      "project": 50,
+      "registration_referral": 20,
+      "transaction_referral": 20,
+      "association": 10
+    },
+    "split_version": "commission-split-v2-50-20-20-10",
+    "auction_replaces_base_commission": true,
+    "historical_policy_recalculation": false
+  },
+  "contexts": [
+    {
+      "id": "pricing_currency",
+      "scope": "currency definitions, precision, price snapshots and FX provenance",
+      "invariant": "immutable monetary tuple; no historical metadata lookup",
+      "status": "partially_present"
+    },
+    {
+      "id": "commission_policy",
+      "scope": "rate, basis, split, auction and effective policy versions",
+      "invariant": "rate and split versions pinned independently",
+      "status": "partially_present"
+    },
+    {
+      "id": "registration_attribution",
+      "scope": "verified registration ancestry and vertical contribution",
+      "invariant": "not inferred from transaction route or free-text",
+      "status": "partially_present"
+    },
+    {
+      "id": "transaction_attribution",
+      "scope": "merchant-only horizontal route contribution",
+      "invariant": "customer horizontal referral prohibited; executor excluded",
+      "status": "partially_present"
+    },
+    {
+      "id": "commission_allocation",
+      "scope": "commission basis and exact component split",
+      "invariant": "allocation is not reserve release or payout",
+      "status": "partially_present"
+    },
+    {
+      "id": "reserve_liability",
+      "scope": "held reserve components and lifecycle",
+      "invariant": "held is not payable; component conservation",
+      "status": "partially_present"
+    },
+    {
+      "id": "financial_ledgers",
+      "scope": "append-only source-family accounting facts",
+      "invariant": "no rewrite; source-specific idempotency and reversal",
+      "status": "partially_present"
+    },
+    {
+      "id": "merchant_association",
+      "scope": "exact-product cohort, paired rewards and remainder disposition",
+      "invariant": "exact identity; seller excluded; stockout does not earn Association",
+      "status": "partially_present"
+    },
+    {
+      "id": "tahawy",
+      "scope": "non-cash unit source entries and aggregation claims",
+      "invariant": "separate ledger; no live currency conversion or direct spend",
+      "status": "partially_present"
+    },
+    {
+      "id": "budget_surplus",
+      "scope": "separate project surplus and owner review",
+      "invariant": "not mixed with TAHAWY or beneficiary balances",
+      "status": "partially_present"
+    },
+    {
+      "id": "fx_gold_reference",
+      "scope": "immutable reference quotes for display/reporting",
+      "invariant": "not part of commission reports or historical order accounting",
+      "status": "partially_present"
+    },
+    {
+      "id": "settlement_gateway",
+      "scope": "future provider payout/refund/escrow instructions",
+      "invariant": "disabled until separate legal/provider/owner gates",
+      "status": "not_authorized"
+    },
+    {
+      "id": "independent_finance_assurance",
+      "scope": "reconciliation, audit and anomaly review",
+      "invariant": "independent review and evidence lineage",
+      "status": "target_architecture"
+    }
+  ],
+  "lineage": [
+    "currency_definition_release",
+    "product_price_snapshot",
+    "immutable_order_snapshot",
+    "commission_policy_snapshot_and_attribution_evidence",
+    "commission_allocation",
+    "source_family_reserve_and_liability",
+    "source_family_ledger_entries",
+    "role_scoped_read_model",
+    "separately_authorized_settlement_instruction"
+  ],
+  "ledger_families": [
+    "project_share",
+    "registration_referral",
+    "transaction_referral",
+    "merchant_association_minor",
+    "merchant_association_tahawy",
+    "tahawy_aggregation",
+    "budget_surplus",
+    "fx_reference_reporting",
+    "future_settlement"
+  ],
+  "invariants": [
+    "Allocation conserves exact commission amount.",
+    "Held reserve is not beneficiary payout.",
+    "No source is consumed twice.",
+    "Reversals are append-only compensating facts.",
+    "Budget Surplus is separate from TAHAWY and beneficiary ledgers.",
+    "FX reporting never mutates commission or historical order amounts.",
+    "Historical orders retain original price, currency, precision, policy and attribution snapshots.",
+    "No settlement without separate legal/provider/security/reconciliation and owner approval."
+  ],
+  "gaps": [
+    "Currency-definition release ID is not proven across all amount-bearing descendants.",
+    "Commission allocation row lacks explicit precision/release tuple in inspected writer.",
+    "Transaction referral reward precision/release tuple is not explicit.",
+    "Some domain ownership remains unresolved.",
+    "Reserve-to-ledger transition must avoid double counting.",
+    "Association paired reward and TAHAWY compensation compatibility need separate contracts."
+  ],
+  "implementation_authorized": false,
+  "schema_migrations_authorized": false,
+  "financial_writes_authorized": false,
+  "settlement_authorized": false,
+  "production_release_authorized": false
+}
