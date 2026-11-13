@@ -1,7 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-import { deriveAiTaskActionDigest } from "./task-action-digest";
+
 import {
   evaluateTaskBoundHumanApproval,
   type TaskBoundApprovalDecision,
@@ -10,6 +10,7 @@ import {
 type Database = Pick<D1Database, "prepare">;
 
 type PersistedTaskRow = { envelope_json: string };
+type PersistedManifestRow = { manifest_digest: string; task_id: string };
 
 type PersistedApprovalRow = {
   approval_id: string;
@@ -105,7 +106,18 @@ export async function consumeApprovalAndAdvanceAiTask(
     };
   }
 
-  const actionDigest = await deriveAiTaskActionDigest(task);
+  let manifest: PersistedManifestRow | null;
+  try {
+    manifest = await db.prepare(
+      "SELECT manifest_digest,task_id FROM ai_action_manifests WHERE task_id=? LIMIT 1",
+    ).bind(task.taskId).first<PersistedManifestRow>();
+  } catch {
+    return { advanced: false, reason: "approval_evidence_missing" };
+  }
+  if (!manifest || manifest.task_id !== task.taskId) {
+    return { advanced: false, reason: "approval_evidence_missing" };
+  }
+  const actionDigest = manifest.manifest_digest;
   const decision = evaluateTaskBoundHumanApproval({
     task,
     approval: parsedApproval.data,
