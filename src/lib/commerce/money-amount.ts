@@ -52,15 +52,15 @@ function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptio
     throw new TypeError("canonical integer options must be a plain object");
   }
 
-  const options = value as Record<string, unknown>;
-  const keys = Reflect.ownKeys(options);
-  assertExactKeys(
-    options,
+  const rawOptions = value as Record<string, unknown>;
+  const keys = Reflect.ownKeys(rawOptions);
+  const options = assertExactKeys(
+    rawOptions,
     keys.length === 0 ? [] : ["allowNegative"],
     "canonical integer options",
   );
 
-  // Read only an own data property; never fall through to a polluted prototype.
+  // Read the validated descriptor snapshot, never the caller's object.
   const hasAllowNegative = Object.prototype.hasOwnProperty.call(options, "allowNegative");
   const allowNegative = hasAllowNegative ? options.allowNegative : false;
   if (typeof allowNegative !== "boolean") {
@@ -92,7 +92,10 @@ function assertNonEmptyString(value: unknown, field: string): asserts value is s
   }
 }
 
-function assertPlainDataRecord(value: Record<string, unknown>, label: string): void {
+function assertPlainDataRecord(
+  value: Record<string, unknown>,
+  label: string,
+): Record<string, unknown> {
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) {
     throw new TypeError(`${label} must be a plain object`);
@@ -103,25 +106,31 @@ function assertPlainDataRecord(value: Record<string, unknown>, label: string): v
     throw new TypeError(`${label} contains unsupported symbol fields`);
   }
 
+  // Copy only validated own data descriptors. Subsequent validation reads this
+  // inert snapshot, so caller-defined getters and Proxy get traps are not run.
+  const snapshot: Record<string, unknown> = Object.create(null);
   for (const key of ownKeys as string[]) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${label} fields must be enumerable data properties`);
     }
+    snapshot[key] = descriptor.value;
   }
+  return snapshot;
 }
 
 function assertExactKeys(
   value: Record<string, unknown>,
   expected: readonly string[],
   label: string,
-): void {
-  assertPlainDataRecord(value, label);
-  const actual = (Reflect.ownKeys(value) as string[]).sort();
+): Record<string, unknown> {
+  const snapshot = assertPlainDataRecord(value, label);
+  const actual = (Reflect.ownKeys(snapshot) as string[]).sort();
   const allowed = [...expected].sort();
   if (actual.length !== allowed.length || actual.some((key, index) => key !== allowed[index])) {
     throw new TypeError(`${label} contains missing or unsupported fields`);
   }
+  return snapshot;
 }
 
 /** Validate and return a canonical base-10 integer string without numeric coercion. */
@@ -179,11 +188,9 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
     throw new TypeError("money context must be an object");
   }
 
-  const context = value as Record<string, unknown>;
-  // Validate descriptors before reading the discriminant so an untrusted
-  // getter cannot execute during runtime validation. Require an own state
-  // field so validation never consults a potentially polluted Object.prototype.
-  assertPlainDataRecord(context, "money context");
+  const context = assertPlainDataRecord(value as Record<string, unknown>, "money context");
+  // Require an own state field. All subsequent reads use the inert descriptor
+  // snapshot rather than caller-controlled property access.
   if (!Object.prototype.hasOwnProperty.call(context, "state")) {
     throw new TypeError("money context requires an own state field");
   }
