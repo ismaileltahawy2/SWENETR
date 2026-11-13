@@ -935,3 +935,28 @@ The design proposal now specifies the held-liability disposition lifecycle as an
 ### Association held-liability authority alignment — 2026-11-09
 
 Reconciled the Association held-liability proposal with the owner-approved `OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`. The general request/approval/execution/independent-audit role separation is already approved and authoritative; it is not an open decision. Only Association-specific accounting classification and any permitted later disposition/release remain unresolved. The referral-reserve exception destination is source-family-specific and must not be generalized to Association TAHAWY. No implementation or financial transition is authorized.
+
+## Owner priority direction — 2026-11-13: core product architecture takes precedence
+
+The owner explicitly directed that the team must spend its main effort on SWENETR's foundational product/system architecture and must not spend a large share of time expanding the Parallel Development Engine (PDSE).
+
+**Priority adjustment:**
+1. Core SWENETR system architecture is now the active architecture workstream.
+2. PDSE is a supporting verification/planning utility. Its feature expansion is paused; only maintenance strictly required to protect existing evidence or validate a core-architecture deliverable is allowed.
+3. Do not create more PDSE layers, analyzers, schedulers, lineage maps, or review-task generators unless a concrete core-architecture dependency requires them.
+4. Work from the product architecture outward: context boundaries → canonical entities/aggregates → identity/authority → order and route lifecycle → inventory and fulfillment → financial source-of-truth boundaries → agent operating model → integration gateway → read models and user journeys.
+5. Every architecture artifact must distinguish owner-approved policy, source-confirmed implementation, proposed target design, and unresolved owner decision. A proposed design is not silently frozen or implemented.
+6. Reconcile this work with the existing governance rule to preserve the approved vision and sequence implementation by dependency. No deployment, production writes, payouts, financial activation, or paid dependencies are authorized.
+
+**Active deliverables and exit gates:**
+- CORE-01: system context, planes and bounded-context catalog — baseline created in SWN-ARCH-CORE-001; needs owner review and source reconciliation.
+- CORE-02: canonical entity/aggregate catalog, ownership and immutable identifiers — next.
+- CORE-03: identity, business roles, delegated staff and authorization matrix.
+- CORE-04: order, route, inventory reservation, fulfillment, cancellation and consent state machines.
+- CORE-05: financial source-of-truth and separate ledger-family map, preserving all current money rules.
+- CORE-06: AI agent roles, autonomy tiers, approval and independent assurance model.
+- CORE-07: integration capability gateway and jurisdiction/legal gate.
+- CORE-08: command/query/event contracts, modular-monolith module boundaries and database write ownership.
+- CORE-09: role-specific user journeys and synchronized UI surface map.
+
+The next deliverable must be CORE-02, not another PDSE enhancement.
