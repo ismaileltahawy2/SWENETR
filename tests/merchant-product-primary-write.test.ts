@@ -59,3 +59,25 @@ test("logout revokes the session on the primary database", () => {
   expect(handler).toContain("DELETE FROM sessions WHERE id=?");
   expect(handler).not.toContain("requireDb().prepare(");
 });
+
+
+test("authenticated notification and stockout read/write handlers share primary sessions", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const markers = [
+    ["export const getAccount", "export const listProducts"],
+    ["export const getMerchantDashboard", "export const updateOrderStatus"],
+    ["export const listStockoutReferralCandidates", "export const listMyStockoutReferrals"],
+    ["export const listMyStockoutReferrals", "export const listMyNotifications"],
+    ["export const listMyNotifications", "export const markMyNotificationRead"],
+    ["export const markMyNotificationRead", "export const settleMyFulfilledReferralReserve"],
+  ];
+  for (const [startMarker, endMarker] of markers) {
+    const start = api.indexOf(startMarker);
+    const end = api.indexOf(endMarker, start);
+    const handler = api.slice(start, end);
+    expect(handler).toContain("first-primary");
+    expect(handler).toContain("currentUser(");
+    expect(handler).not.toContain("currentUser()");
+    expect(handler).not.toContain("requireDb().prepare(");
+  }
+});
