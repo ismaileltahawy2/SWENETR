@@ -190,4 +190,57 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+
+  test("rejects malformed runtime transition metadata before touching the database", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      const base = {
+        taskId: task.taskId,
+        from: "queued" as const,
+        to: "policy_checked" as const,
+        expectedVersion: 0,
+        actor,
+        reasonCode: "policy_preflight_passed",
+        now,
+      };
+      const malformed = [
+        { ...base, taskId: "   " },
+        { ...base, reasonCode: null },
+        { ...base, actor: { kind: "robot", id: "worker" } },
+        { ...base, actor: { kind: "system", id: "   " } },
+        { ...base, now: "not-a-timestamp" },
+        { ...base, expectedVersion: Number.MAX_SAFE_INTEGER },
+        { ...base, allowDeadlineTimeout: "yes" },
+      ];
+      for (const candidate of malformed) {
+        expect(await transitionAiTaskRun(db, candidate as never))
+          .toEqual({ ok: false, reason: "invalid_transition" });
+      }
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects invalid task creation actor and timestamp before inserting rows", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      expect(await createAiTaskRun(db, {
+        task, now: "invalid-date", actor,
+      })).toEqual({ ok: false, reason: "invalid_task" });
+      expect(await createAiTaskRun(db, {
+        task, now, actor: { kind: "unknown", id: "worker" } as never,
+      })).toEqual({ ok: false, reason: "invalid_task" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
 });
