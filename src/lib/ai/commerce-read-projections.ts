@@ -1,8 +1,6 @@
 import type { PublicCatalogOffer } from "../commerce/catalog-queries";
-import type {
-  MerchantDashboardOrder,
-  MerchantDashboardProduct,
-} from "../commerce/merchant-dashboard-queries";
+import type { MerchantDashboardOrder } from "../commerce/merchant-dashboard-queries";
+import type { MerchantInventoryItem } from "../commerce/merchant-inventory-queries";
 import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
 import type { PublicMerchantSummary } from "../commerce/public-merchant-queries";
 
@@ -96,7 +94,7 @@ export function projectAiMerchantOrder(
 
 /** Allow-list only operational listing fields; omit owner and identity-verification internals. */
 export function projectAiMerchantInventory(
-  product: MerchantDashboardProduct,
+  product: MerchantInventoryItem,
 ): AiMerchantInventoryProjection {
   return {
     id: product.id,
