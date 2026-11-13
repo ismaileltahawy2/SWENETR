@@ -244,8 +244,10 @@ describe("durable AI task state ledger", () => {
         now,
       };
       expect(await createAiTaskRun(db, {
-        task, now: "November 13, 2026", actor,
-      })).toEqual({ ok: false, reason: "task_conflict" }).not;
+        task: { ...task, taskId: "77777777-7777-4777-8777-777777777777" },
+        now: "November 13, 2026",
+        actor,
+      })).toEqual({ ok: false, reason: "invalid_task" });
       expect(await transitionAiTaskRun(db, {
         ...base, now: "November 13, 2026",
       })).toEqual({ ok: false, reason: "invalid_transition" });
