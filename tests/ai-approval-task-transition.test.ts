@@ -87,7 +87,7 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
     expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
   });
   const recorded = await recordTaskHumanApproval(db, {
-    task, approval, authenticatedApproverId: approval.approverId, actionDigest: digest, now,
+    taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, actionDigest: digest, now,
   });
   expect(recorded.recorded).toBe(true);
 }
