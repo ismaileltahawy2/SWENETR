@@ -58,6 +58,18 @@ export const AGENT_CAPABILITIES = {
     executionEnabled: false,
     description: "Read orders belonging to the authenticated customer.",
   }),
+  merchantOrderTimelineReadOwn: capability({
+    id: "orders.merchant.timeline.read-own",
+    version: 1,
+    domain: "orders",
+    mode: "read",
+    risk: "low",
+    scope: "same_tenant",
+    resourceTypes: ["merchant_order"],
+    allowedRoles: ["merchant"],
+    executionEnabled: false,
+    description: "Read customer-visible lifecycle events for an order owned by the authenticated merchant.",
+  }),
   merchantOrdersReadOwn: capability({
     id: "orders.merchant.read-own",
     version: 1,
