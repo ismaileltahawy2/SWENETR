@@ -35,7 +35,7 @@ function AdminAiTaskAuditPage() {
   if (!audit) {
     return <main className="sw-page" dir="rtl" style={{ minHeight: "100vh", padding: 32 }}>
       <p role="status">{message}</p>
-      <a href="/admin/ai-tasks">كل المهام</a> · <a href="/admin/ai-tasks">كل المهام</a> · <a href="/admin/approvals">العودة إلى قائمة الموافقات</a>
+      <a href="/admin/ai-tasks">كل المهام</a> · <a href="/admin/approvals">العودة إلى قائمة الموافقات</a>
     </main>;
   }
 
