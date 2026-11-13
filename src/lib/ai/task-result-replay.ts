@@ -55,9 +55,9 @@ export type AiTaskIdempotencyReplayDecision =
   | { replayed: false; reason: "invalid_request" | "idempotency_scope_mismatch" | "capability_mismatch" | "result_not_replayable" };
 
 /**
- * Resolves a retry by its stable request key. Since read requests carry no
- * mutable business payload, the registered capability plus authenticated
- * principal/tenant is the complete request identity for this endpoint.
+ * Resolves a retry by its stable request key. The capability and authenticated
+ * principal/tenant identify collection reads; resource-scoped reads also bind
+ * the exact requested resource ID so a key cannot replay another order.
  */
 export function evaluateAiTaskIdempotencyReplay(input: {
   request: {
