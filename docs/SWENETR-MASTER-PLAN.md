@@ -974,3 +974,16 @@ Static inspection of current-branch files confirms the TanStack file-route conve
 The inspection also identified a critical distinction: existing `order_events` writes are not proof of a general transactional outbox/event bus. Business memberships/delegated roles and several future journeys remain unverified. Existing order idempotency and stock/route guards must be preserved during future refactoring.
 
 This is partial static source evidence, not runtime or concurrency verification. Next: full migration/D1 reconciliation; complete order and financial writer lineage; route/auth inventory; event semantics; then one bounded non-financial vertical slice. No production write, migration, financial action or deployment is authorized.
+
+
+### Financial writer source trace — 2026-11-13
+
+Added:
+- `docs/SWENETR-FINANCIAL-WRITER-SOURCE-TRACE-20261113.md`
+- `schemas/swenetr-financial-writer-source-trace-v1.json`
+
+Direct inspection traced merchant fulfillment through current 2.5% commission calculation, 50/20/20/10 split, exact TAHAWY component accruals, Association eligibility and write-time rechecks, held reserves, Budget Surplus, guarded allocation/fulfillment batch, primary readback recovery and the separate verified referral settlement writer. The latter creates immutable held destinations and audit evidence; it does not perform cash payout.
+
+The main architectural constraint is that fulfillment and allocation are currently coupled in one guarded D1 batch. Future modularization must preserve the atomic transaction, conservation, idempotency and ambiguous-acknowledgement recovery behavior. The historical 1% helper remains deprecated compatibility; new allocation admission is guarded to 250bp and 50/20/20/10.
+
+Test sources are present, but execution is not claimed by this static review. No financial runtime or schema was changed.
