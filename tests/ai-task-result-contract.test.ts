@@ -72,6 +72,8 @@ describe("AI task result contract", () => {
     };
     expect(validateAiTaskResult(versionedTask, result))
       .toEqual({ accepted: false, reason: "resource_version_mismatch" });
+    expect(validateAiTaskResult(versionedTask, { ...result, evidence: [] }))
+      .toEqual({ accepted: false, reason: "resource_version_mismatch" });
     expect(validateAiTaskResult(versionedTask, {
       ...result,
       evidence: [{ resourceType: "customer_order", resourceId: "order-1", observedVersion: "v4" }],
