@@ -108,7 +108,7 @@ export async function consumeApprovalAndAdvanceAiTask(
     return {
       advanced: false,
       reason: "approval_preflight_rejected",
-      decision: { allowed: false, reason: "invalid_evidence" },
+      decision: { allowed: false, reason: "approval_rejected" },
     };
   }
 
@@ -126,13 +126,17 @@ export async function consumeApprovalAndAdvanceAiTask(
   if (!manifest || manifest.task_id !== task.taskId) {
     return { advanced: false, reason: "approval_evidence_missing" };
   }
+  let manifestPayload: unknown;
+  try { manifestPayload = JSON.parse(manifest.payload_json); } catch {
+    return { advanced: false, reason: "approval_preflight_rejected", decision: { allowed: false, reason: "approval_rejected" } };
+  }
   const manifestDecision = await validateAiActionManifest(task, {
     schemaVersion: 1, manifestId: manifest.manifest_id, taskId: manifest.task_id,
     tenantId: manifest.tenant_id, requesterId: manifest.requester_id,
     capabilityId: manifest.capability_id, actionType: manifest.action_type,
     resourceType: manifest.resource_type, resourceId: manifest.resource_id,
     expectedVersion: manifest.expected_version, policyVersion: manifest.policy_version,
-    payload: JSON.parse(manifest.payload_json), createdAt: manifest.created_at,
+    payload: manifestPayload, createdAt: manifest.created_at,
     manifestDigest: manifest.manifest_digest,
   });
   if (!manifestDecision.accepted) {
