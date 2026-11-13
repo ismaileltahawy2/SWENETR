@@ -203,3 +203,17 @@ All 13 entries in `src/routes/` were enumerated; the application-facing routes w
 **Important product gap:** the `/app` route is not a unified workspace; it redirects to the merchant dashboard. Supplier workspace, customer order history, delegated staff workspace, support case workspace and a complete owner governance surface are not represented by dedicated routes in this 13-entry route directory. The developer page itself describes several owner modules as awaiting data wiring. Do not count placeholder labels as implemented product functionality.
 
 The four public information routes share `PublicInfoPage`; their detailed data/content and access behavior were not audited in this pass. The route list does not establish public HTTP availability or deployment readiness.
+
+
+## 2.11 Customer order-history vertical slice and supplier-role gap
+
+The current branch now contains a bounded customer order-history slice:
+- `src/lib/commerce/customer-order-queries.ts` reads only rows whose `orders.customer_user_id` equals the authenticated customer ID.
+- `getMyCustomerOrders` authenticates from a primary-backed session and rejects non-customer roles by returning no order rows.
+- `src/routes/orders.tsx` provides the customer order-history workspace.
+- Customer login/session redirects now lead to `/orders`; the storefront exposes a session-aware **My orders** link for customer accounts.
+- The read projection omits phone and delivery address. It is read-only; no cancellation/refund/payment/status mutation is exposed.
+
+A test file covers owner binding, projection minimization and empty identity rejection. Exact-HEAD CircleCI `verify` is reported successful for commit `4d7f0240bb420fb8feef0fda1790bf98cd444b79`; this establishes workflow success for that commit, not production deployment or live-data verification.
+
+**Supplier gap confirmed by source search:** `supplier` appears in the account-role enum and registration validation, but the inspected commerce API contains no supplier-specific operations and the route directory has no supplier workspace. This is an account type without an evidenced supplier domain workflow in the inspected branch. Do not create supplier catalog, procurement, stock-feed, purchase-order or fulfillment semantics by assumption. The supplier bounded context needs a separate domain contract and business-rule decision before implementation.
