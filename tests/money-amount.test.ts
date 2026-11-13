@@ -82,6 +82,19 @@ describe("validateCanonicalMinorAmount", () => {
     }
   });
 
+  test("validates option values without invoking a Proxy get trap", () => {
+    let getTrapCalled = false;
+    const options = new Proxy({ allowNegative: true }, {
+      get() {
+        getTrapCalled = true;
+        throw new Error("option get trap must not execute");
+      },
+    });
+
+    expect(validateCanonicalMinorAmount("-5", options)).toBe("-5");
+    expect(getTrapCalled).toBe(false);
+  });
+
   test("allows signed canonical values only with an explicit domain option", () => {
     expect(validateCanonicalMinorAmount("-12", { allowNegative: true })).toBe("-12");
     expect(() => validateCanonicalMinorAmount("-12")).toThrow();
@@ -140,6 +153,29 @@ describe("validateMoneyAmountContext", () => {
       state: "invalid",
       reason: "source_conflict",
     });
+  });
+
+  test("validates provenance without invoking a Proxy get trap", () => {
+    let getTrapCalled = false;
+    const context = new Proxy({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+    }, {
+      get() {
+        getTrapCalled = true;
+        throw new Error("context get trap must not execute");
+      },
+    });
+
+    expect(validateMoneyAmountContext(context)).toEqual({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+    });
+    expect(getTrapCalled).toBe(false);
   });
 
   test("requires the complete verified tuple", () => {
