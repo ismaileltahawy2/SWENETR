@@ -122,9 +122,9 @@ test("identity, lifecycle and financial architecture documents do not authorize 
 });
 
 test("internal contracts distinguish command, query and event without enabling an outbox implementation", () => {
-  expect(internalContracts.contract_kinds).toEqual(
-    expect.arrayContaining(["command", "query", "event"]),
-  );
+  expect(internalContracts.contract_kinds.includes("command")).toBe(true);
+  expect(internalContracts.contract_kinds.includes("query")).toBe(true);
+  expect(internalContracts.contract_kinds.includes("event")).toBe(true);
   expect(internalContracts.invariants).toContain(
     "Commands express intent; events record committed facts",
   );
