@@ -1,6 +1,21 @@
 import { evaluateHumanApproval, type ApprovalDecision } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 
+function snapshotApprovalEvidence(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  const keys = Reflect.ownKeys(value);
+  if (keys.some((key) => typeof key !== "string")) return value;
+  const snapshot: Record<string, unknown> = Object.create(null);
+  for (const key of keys as string[]) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return value;
+    snapshot[key] = descriptor.value;
+  }
+  return snapshot;
+}
+
 export type TaskBoundApprovalDecision =
   | { allowed: true; taskId: string; resourceType: string; resourceId: string; approvalId: string; approverId: string }
   | { allowed: false; reason:
@@ -46,7 +61,7 @@ export function evaluateTaskBoundHumanApproval(input: {
 
   const resource = task.resourceScope[0];
   const decision = evaluateHumanApproval({
-    approval: input.approval,
+    approval: approvalSnapshot,
     actionDigest: input.actionDigest,
     resourceType: resource.type,
     resourceId: resource.id,
