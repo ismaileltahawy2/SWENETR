@@ -5,7 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { consumeApprovalAndAdvanceAiTask } from "../src/lib/ai/approval-task-transition";
 import { recordTaskHumanApproval } from "../src/lib/ai/approval-evidence-ledger";
-import { deriveAiTaskActionDigest } from "../src/lib/ai/task-action-digest";
+
 
 const task = {
   schemaVersion: 1 as const,
@@ -24,7 +24,7 @@ const task = {
   createdAt: "2026-11-13T10:01:00.000Z",
   expiresAt: "2026-11-13T10:06:00.000Z",
 };
-const digest = await deriveAiTaskActionDigest(task);
+const digest = `sha256:${"a".repeat(64)}`;
 const approval = {
   schemaVersion: 1,
   approvalId: "approval-transition-001",
@@ -52,6 +52,7 @@ function createDatabase() {
     "0189_ai_task_result_ledger.sql",
     "0190_ai_task_result_persisted_window_guard.sql",
     "0191_ai_human_approval_evidence_ledger.sql",
+    "0201_ai_action_manifest_ledger.sql",
   ]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
   }
@@ -87,6 +88,15 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
     taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
     expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
   });
+  await db.prepare(`INSERT INTO ai_action_manifests
+    (manifest_id,task_id,tenant_id,requester_id,capability_id,action_type,
+     resource_type,resource_id,expected_version,policy_version,payload_json,manifest_digest,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+      "66666666-6666-4666-8666-666666666666", task.taskId, task.tenantId,
+      task.principal.id, task.capabilityIds[0], "merchant.policy.update",
+      task.resourceScope[0].type, task.resourceScope[0].id, null, task.policyVersion,
+      JSON.stringify({ policy: "new-value" }), digest, "2026-11-13T10:02:00.000Z",
+    ).run();
   const recorded = await recordTaskHumanApproval(db, {
     taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, now,
   });
