@@ -79,6 +79,13 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       task.implementation_authorized === false &&
       task.dispatch_allowed === false
     )).toBe(true);
+    const referralOwnership = ownership.find((task) => task.task_id === "MAP-WORKSTREAM-L5");
+    expect(referralOwnership.source_file_candidates.map((file) => file.file_id)).toEqual(
+      expect.arrayContaining(["SRC-REFERRAL-ATTRIBUTION", "SRC-REFERRAL-SNAPSHOT"]),
+    );
+    expect(projection.source_file_candidate_count).toBeGreaterThan(0);
+    expect(projection.source_evidence.implementation_authorized).toBe(false);
+    expect(projection.source_evidence.writes_authorized).toBe(false);
     expect(projection.review_tasks).toContainEqual(expect.objectContaining({
       task_id: "MAP-SURFACE-ARCHITECTURE",
       workstream: "UI",
@@ -103,6 +110,9 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     );
     expect(designReview.required_checks.length).toBeGreaterThan(0);
     expect(designReview.acceptance.length).toBeGreaterThan(0);
+    expect(designReview.source_file_candidates.map((file) => file.file_id)).toEqual(
+      expect.arrayContaining(["UI-STOREFRONT", "UI-MERCHANT-DASHBOARD", "UI-OWNER-DEVELOPER"]),
+    );
     expect(projection.execution_authorized).toBe(false);
     expect(projection.dispatch_allowed).toBe(false);
     expect(projection.write_operations).toBe(false);
