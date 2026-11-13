@@ -65,6 +65,21 @@ describe("SWENETR agent capability registry", () => {
     expect(result).toMatchObject({ allowed: true, effect: "read" });
   });
 
+  test("allows a merchant to read only its own order timeline", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      resourceType: "merchant_order",
+      capabilityId: AGENT_CAPABILITIES.merchantOrderTimelineReadOwn.id,
+    });
+    expect(result).toMatchObject({ allowed: true, effect: "read" });
+    expect(authorizeAgentCapability({
+      ...base,
+      role: "customer",
+      resourceType: "merchant_order",
+      capabilityId: AGENT_CAPABILITIES.merchantOrderTimelineReadOwn.id,
+    })).toEqual({ allowed: false, reason: "role_not_allowed" });
+  });
+
   test("allows a supplier to prepare a proposal but never execute it", () => {
     const result = authorizeAgentCapability({
       ...base,
