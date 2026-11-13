@@ -128,4 +128,23 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+
+  test("SQL guards reject lifecycle bypasses and fabricated transition events", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      expect(() => sqlite.query(
+        "UPDATE ai_task_runs SET state='succeeded',version=1 WHERE task_id=?",
+      ).run(task.taskId)).toThrow("transition is not permitted");
+      expect(() => sqlite.query(
+        `INSERT INTO ai_task_state_events
+          (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+         VALUES ('forged-event',?,1,'queued','succeeded','system','system','forged','2026-11-13T10:02:00Z')`,
+      ).run(task.taskId)).toThrow("must match the committed state transition");
+      expect(() => sqlite.query("DELETE FROM ai_task_runs WHERE task_id=?").run(task.taskId))
+        .toThrow("retained for audit");
+    } finally {
+      sqlite.close();
+    }
+  });
 });
