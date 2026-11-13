@@ -217,3 +217,16 @@ The current branch now contains a bounded customer order-history slice:
 A test file covers owner binding, projection minimization and empty identity rejection. Exact-HEAD CircleCI `verify` is reported successful for commit `4d7f0240bb420fb8feef0fda1790bf98cd444b79`; this establishes workflow success for that commit, not production deployment or live-data verification.
 
 **Supplier gap confirmed by source search:** `supplier` appears in the account-role enum and registration validation, but the inspected commerce API contains no supplier-specific operations and the route directory has no supplier workspace. This is an account type without an evidenced supplier domain workflow in the inspected branch. Do not create supplier catalog, procurement, stock-feed, purchase-order or fulfillment semantics by assumption. The supplier bounded context needs a separate domain contract and business-rule decision before implementation.
+
+
+### Customer order activity timeline — source reconciliation addendum
+
+The customer order-history slice has been extended with a detail timeline:
+- `GET getMyCustomerOrderTimeline(orderId)` authenticates against the primary-backed session and requires the `customer` role.
+- `listCustomerOrderTimeline` filters by both `orders.customer_user_id = authenticated user ID` and exact order ID.
+- The projection allowlists only `created`, `accepted`, `fulfilled`, and `cancelled`; it excludes internal guard, commission, referral and operational event types, and excludes free-text `order_events.note`.
+- The timeline is rendered at `/orders/$orderId`, linked from `/orders`.
+- The checked-in `src/routeTree.gen.ts` includes both routes; the build script also regenerates TanStack routes before TypeScript compilation.
+- Tests cover owner/order binding, allowlisted lifecycle event types, note exclusion and blank-scope rejection.
+
+The timeline is a read-only projection of existing order events, not a new event contract. It does not add customer cancellation, refund, payment, dispute, or any order-state mutation capability.
