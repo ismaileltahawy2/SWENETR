@@ -61,7 +61,7 @@ export async function getMerchantDashboardReadModel(
 
   const [products, orders, stats, salesByCurrency] = await Promise.all([
     db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_digits,p.stock,p.status,p.created_at,p.canonical_product_id,
-        (SELECT COUNT(*) FROM orders o WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
+        CASE WHEN p.canonical_product_id IS NOT NULL THEN (SELECT COUNT(*) FROM orders o WHERE o.merchant_id=p.owner_id AND o.canonical_product_id=p.canonical_product_id AND o.status='fulfilled') ELSE 0 END AS fulfilled_sales,
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
         (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
         FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(merchantId).all<MerchantDashboardProduct>(),
