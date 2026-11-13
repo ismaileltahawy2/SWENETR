@@ -1,5 +1,6 @@
 import { authorizeAgentCapability, type SwenetrRole } from "./capability-registry";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export interface AiTaskAuthorizationContext {
   authenticated: boolean;
@@ -36,7 +37,7 @@ export function authorizeAiTask(
   input: unknown,
   context: AiTaskAuthorizationContext,
 ): AiTaskAuthorizationDecision {
-  const parsed = aiTaskEnvelopeSchema.safeParse(input);
+  const parsed = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input));
   if (!parsed.success) return { allowed: false, reason: "invalid_task" };
 
   const task = parsed.data;
