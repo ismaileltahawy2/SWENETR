@@ -124,3 +124,15 @@ test("stockout referral candidate and write paths enforce receiver's three prior
   expect(create).toContain("prior.merchant_id=p.owner_id");
   expect(create).toContain("prior.canonical_product_id=p.canonical_product_id");
 });
+
+
+test("stockout candidate UI ignores stale responses when the origin product changes", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(dashboard).toContain("const candidateRequestVersion = useRef(0)");
+  expect(dashboard).toContain("const requestVersion = ++candidateRequestVersion.current");
+  expect(dashboard).toContain("if (requestVersion !== candidateRequestVersion.current) return");
+  expect(dashboard).toContain("setCandidateLoading(Boolean(originalProductId))");
+  expect(dashboard).toContain("disabled={!routeOriginId || candidateLoading}");
+  expect(dashboard).toContain("!candidateLoading && candidateProducts.length === 0");
+  expect(dashboard).toContain("return () => { candidateRequestVersion.current += 1; }");
+});
