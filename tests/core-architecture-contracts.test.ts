@@ -31,6 +31,7 @@ type JourneyMap = {
     actors: string[];
     surfaces: string[];
     implemented_evidence?: string[];
+    missing_or_unverified?: string[];
   }>;
 };
 
