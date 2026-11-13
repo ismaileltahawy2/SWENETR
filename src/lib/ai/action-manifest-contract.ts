@@ -132,20 +132,21 @@ export function canonicalizeAiActionPayload(payload: Record<string, unknown>): s
 export async function deriveAiActionManifestDigest(
   manifest: Omit<AiActionManifest, "manifestDigest">,
 ): Promise<string> {
+  const snapshot = canonicalValue(manifest) as Omit<AiActionManifest, "manifestDigest">;
   const canonical = JSON.stringify({
-    schemaVersion: manifest.schemaVersion,
-    manifestId: manifest.manifestId,
-    taskId: manifest.taskId,
-    tenantId: manifest.tenantId,
-    requesterId: manifest.requesterId,
-    capabilityId: manifest.capabilityId,
-    actionType: manifest.actionType,
-    resourceType: manifest.resourceType,
-    resourceId: manifest.resourceId,
-    expectedVersion: manifest.expectedVersion,
-    policyVersion: manifest.policyVersion,
-    payload: canonicalValue(manifest.payload),
-    createdAt: manifest.createdAt,
+    schemaVersion: snapshot.schemaVersion,
+    manifestId: snapshot.manifestId,
+    taskId: snapshot.taskId,
+    tenantId: snapshot.tenantId,
+    requesterId: snapshot.requesterId,
+    capabilityId: snapshot.capabilityId,
+    actionType: snapshot.actionType,
+    resourceType: snapshot.resourceType,
+    resourceId: snapshot.resourceId,
+    expectedVersion: snapshot.expectedVersion,
+    policyVersion: snapshot.policyVersion,
+    payload: canonicalValue(snapshot.payload),
+    createdAt: snapshot.createdAt,
   });
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return `sha256:${Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("")}`;
