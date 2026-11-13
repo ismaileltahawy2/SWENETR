@@ -63,10 +63,15 @@ export async function recoverPersistedAiTaskCompletion(
     now: string;
   },
 ): Promise<RecoverPersistedAiTaskCompletionOutcome> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { recovered: false, reason: "request_mismatch" };
+  }
+  const requestInput = safeInput as typeof input;
   let row: PersistedTaskResultRow | null;
   try {
     row = await loadTaskResult(
-      db, input.taskId, input.request.tenantId, input.request.principalId,
+      db, requestInput.taskId, requestInput.request.tenantId, requestInput.request.principalId,
     );
   } catch {
     return { recovered: false, reason: "task_missing" };
@@ -84,27 +89,27 @@ export async function recoverPersistedAiTaskCompletion(
   }
 
   const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(rawTask));
-  if (!parsedTask.success || parsedTask.data.taskId !== input.taskId) {
+  if (!parsedTask.success || parsedTask.data.taskId !== requestInput.taskId) {
     return { recovered: false, reason: "invalid_persisted_task" };
   }
   const task = parsedTask.data;
-  const requiresResourceId = input.request.capabilityId === "orders.customer.timeline.read-own"
-    || input.request.capabilityId === "orders.merchant.timeline.read-own";
-  if (row.tenant_id !== input.request.tenantId
+  const requiresResourceId = requestInput.request.capabilityId === "orders.customer.timeline.read-own"
+    || requestInput.request.capabilityId === "orders.merchant.timeline.read-own";
+  if (row.tenant_id !== requestInput.request.tenantId
     || row.principal_kind !== "human"
-    || row.principal_id !== input.request.principalId
+    || row.principal_id !== requestInput.request.principalId
     || task.principal.kind !== "human"
-    || task.principal.id !== input.request.principalId
-    || task.tenantId !== input.request.tenantId
+    || task.principal.id !== requestInput.request.principalId
+    || task.tenantId !== requestInput.request.tenantId
     || task.resourceScope.length !== 1
-    || (requiresResourceId && !input.request.resourceId?.trim())
-    || (!requiresResourceId && input.request.resourceId !== undefined)
-    || (input.request.resourceId !== undefined && task.resourceScope[0].id !== input.request.resourceId)
-    || task.mode !== input.request.mode
-    || task.idempotencyKey !== input.request.idempotencyKey
+    || (requiresResourceId && !requestInput.request.resourceId?.trim())
+    || (!requiresResourceId && requestInput.request.resourceId !== undefined)
+    || (requestInput.request.resourceId !== undefined && task.resourceScope[0].id !== requestInput.request.resourceId)
+    || task.mode !== requestInput.request.mode
+    || task.idempotencyKey !== requestInput.request.idempotencyKey
     || task.capabilityIds.length !== 1
-    || task.capabilityIds[0] !== input.request.capabilityId
-    || task.intent !== input.request.capabilityId) {
+    || task.capabilityIds[0] !== requestInput.request.capabilityId
+    || task.intent !== requestInput.request.capabilityId) {
     return { recovered: false, reason: "request_mismatch" };
   }
 
@@ -136,7 +141,7 @@ export async function recoverPersistedAiTaskCompletion(
       expectedVersion: version,
       actor: { kind: "system", id: "swenetr-ai-result-recovery" },
       reasonCode: "persisted_result_recovery_dispatched",
-      now: input.now,
+      now: requestInput.now,
     });
     if (dispatched.ok) {
       state = "dispatched";
@@ -144,7 +149,7 @@ export async function recoverPersistedAiTaskCompletion(
     } else {
       try {
         row = await loadTaskResult(
-          db, input.taskId, input.request.tenantId, input.request.principalId,
+          db, requestInput.taskId, requestInput.request.tenantId, requestInput.request.principalId,
         );
       } catch {
         return { recovered: false, reason: "state_conflict" };
@@ -166,7 +171,7 @@ export async function recoverPersistedAiTaskCompletion(
     expectedVersion: version,
     actor: { kind: "system", id: "swenetr-ai-result-recovery" },
     reasonCode: "persisted_result_recovery_succeeded",
-    now: input.now,
+    now: requestInput.now,
   });
   if (succeeded.ok) {
     return { recovered: true, task, result: validated.result, state: "succeeded" };
@@ -174,7 +179,7 @@ export async function recoverPersistedAiTaskCompletion(
 
   try {
     row = await loadTaskResult(
-      db, input.taskId, input.request.tenantId, input.request.principalId,
+      db, requestInput.taskId, requestInput.request.tenantId, requestInput.request.principalId,
     );
   } catch {
     return { recovered: false, reason: "state_conflict" };
