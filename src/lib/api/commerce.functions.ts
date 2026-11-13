@@ -1796,7 +1796,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
     }
     const db = requireDb();
     const origin = await db.prepare(
@@ -1820,7 +1820,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
-      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
     }
     if (data.routeChainId) {
       const chain = await db.prepare(
@@ -1841,7 +1841,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
         || chain.last_receiving_merchant_id !== actor.id
         || chain.canonical_product_id !== origin.canonical_product_id
         || chain.manufacturing_year !== origin.manufacturing_year) {
-        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
     } else {
       const existingLineage = await db.prepare(
@@ -1853,12 +1853,12 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          LIMIT 1`,
       ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
       if (existingLineage) {
-        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
       }
     }
 
     const rows = await db.prepare(
-      `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
+      `SELECT p.id,p.title,p.price_minor,p.currency,p.currency_minor_digits,p.stock
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.canonical_product_id=? AND p.owner_id<>?
@@ -1875,7 +1875,7 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
          ))
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
     ).bind(origin.canonical_product_id,actor.id,origin.id,data.routeChainId ?? null,data.routeChainId ?? null).all<{
-      id:string;title:string;price_minor:number;currency:string;stock:number;
+      id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
   });
