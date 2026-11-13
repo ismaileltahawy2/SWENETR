@@ -1089,3 +1089,8 @@ The stockout storefront contract test now isolates the public route-options hand
 - Source/receiver product and merchant IDs, canonical identity and manufacturing year must match the route record.
 - Rows lacking complete chain evidence are hidden before selection, matching the order-placement snapshot contract.
 - Added source-contract assertions; read-only change, no historical backfill or financial mutation. CI pending.
+
+
+### 2026-11-13 — Public route prefix completeness
+
+Public route options now validate the complete prefix through the selected hop: supported sequence range, no missing sequence positions, null parent on hop one, and exact previous-hop parent linkage thereafter. This prevents invalid chain paths from appearing selectable before order placement. Test assertions added; read-only query only, CI pending.
