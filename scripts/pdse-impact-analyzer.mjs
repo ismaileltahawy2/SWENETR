@@ -1036,13 +1036,24 @@ export function buildImpactPlan(manifest) {
         sha256: evidenceHashes.domain_workstream_crosswalk_sha256,
         mappings: DOMAIN_WORKSTREAM_PROJECTION,
         unresolved_layer_ids: DOMAIN_WORKSTREAM_PROJECTION.filter((mapping) => mapping.mapping_status !== "confirmed").map((mapping) => mapping.layer_id),
-        scheduling_constraints_applied: nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")),
-        applied_constraints: nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")) ? [{
-          from_layer: "L1", to_layer: "L10", from_workstream: "SEC",
-          to_workstreams: ["DSN", "UX", "UI"].filter((id) => nodes.get(id)?.dependencies.includes("SEC")),
-          edge_kind: "role-gated-journeys", confidence: "confirmed",
-          evidence_refs: ["docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#hard-gates-and-no-go-conditions"],
-        }] : [],
+        scheduling_constraints_applied: [
+          nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")),
+          nodes.has("BE") && nodes.get("API")?.dependencies.includes("BE"),
+        ].some(Boolean),
+        applied_constraints: [
+          ...(nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")) ? [{
+            from_layer: "L1", to_layer: "L10", from_workstream: "SEC",
+            to_workstreams: ["DSN", "UX", "UI"].filter((id) => nodes.get(id)?.dependencies.includes("SEC")),
+            edge_kind: "role-gated-journeys", confidence: "confirmed",
+            evidence_refs: ["docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#hard-gates-and-no-go-conditions"],
+          }] : []),
+          ...(nodes.has("BE") && nodes.get("API")?.dependencies.includes("BE") ? [{
+            from_layer: "L2", to_layer: "L9", from_workstream: "BE",
+            to_workstreams: ["API"],
+            edge_kind: "commerce-read-projection", confidence: "confirmed",
+            evidence_refs: ["docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#api-projection-migration-inventory"],
+          }] : []),
+        ],
       },
       execution_authorized: false,
       writes_authorized: false,
