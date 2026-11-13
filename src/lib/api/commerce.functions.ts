@@ -2618,7 +2618,7 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
   if (!actor) return { ok: false as const, reason: "unauthenticated" as const, tasks: [] };
 
   const rows = await db.prepare(
-    `SELECT r.task_id,r.mode,r.state,r.version,r.created_at,r.updated_at,
+    `SELECT r.task_id,r.mode,r.state,r.version,r.created_at AS task_created_at,r.updated_at,
             json_extract(r.envelope_json,'$.intent') AS intent,
             x.status AS result_status
      FROM ai_task_runs r
@@ -2656,7 +2656,7 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
 
     const row = await db.prepare(
-      `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,x.result_json
+      `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
        FROM ai_task_runs r
        LEFT JOIN ai_task_results x
          ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
@@ -2665,11 +2665,13 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
        LIMIT 1`,
     ).bind(data.taskId, actor.id, actor.id).first<{
       envelope_json: string; tenant_id: string; principal_kind: string;
-      principal_id: string; result_json: string | null;
+      principal_id: string; state: string; result_json: string | null;
     }>();
 
     if (!row) return { ok: false as const, reason: "task_not_found" as const };
-    if (!row.result_json) return { ok: false as const, reason: "result_not_available" as const };
+    if (row.state !== "succeeded" || !row.result_json) {
+      return { ok: false as const, reason: "result_not_available" as const };
+    }
 
     try {
       const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
