@@ -44,6 +44,29 @@ export type ExecutionPlanDecision =
       | "plan_digest_mismatch"
       | "execution_disabled" };
 
+export async function deriveAiExecutionPlanDigest(plan: Omit<AiExecutionPlan, "planDigest">): Promise<string> {
+    const canonical = JSON.stringify({
+      schemaVersion: plan.schemaVersion,
+      planId: plan.planId,
+      taskId: plan.taskId,
+      tenantId: plan.tenantId,
+      policyVersion: plan.policyVersion,
+      steps: plan.steps.map((step) => ({
+        stepId: step.stepId,
+        capabilityId: step.capabilityId,
+        operation: step.operation,
+        resourceType: step.resourceType,
+        resourceId: step.resourceId,
+        expectedVersion: step.expectedVersion ?? null,
+        dependsOn: [...step.dependsOn].sort(),
+        rationale: step.rationale,
+      })),
+      createdAt: plan.createdAt,
+    });
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return `sha256:${Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /**
  * Validates a declarative plan only. This contract intentionally cannot
  * authorize dispatch: every registered capability remains execution-disabled.
@@ -106,26 +129,15 @@ export async function validateAiExecutionPlan(
     if (!visit(step.stepId)) return { accepted: false, reason: "dependency_cycle" };
   }
 
-  const canonical = JSON.stringify({
+  const actual = await deriveAiExecutionPlanDigest({
     schemaVersion: plan.schemaVersion,
     planId: plan.planId,
     taskId: plan.taskId,
     tenantId: plan.tenantId,
     policyVersion: plan.policyVersion,
-    steps: plan.steps.map((step) => ({
-      stepId: step.stepId,
-      capabilityId: step.capabilityId,
-      operation: step.operation,
-      resourceType: step.resourceType,
-      resourceId: step.resourceId,
-      expectedVersion: step.expectedVersion ?? null,
-      dependsOn: [...step.dependsOn].sort(),
-      rationale: step.rationale,
-    })),
+    steps: plan.steps,
     createdAt: plan.createdAt,
   });
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
-  const actual = `sha256:${Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("")}`;
   if (actual !== plan.planDigest) return { accepted: false, reason: "plan_digest_mismatch" };
 
   return { accepted: true, plan, dispatchable: false, reason: "planning_only" };
