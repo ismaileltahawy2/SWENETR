@@ -64,6 +64,7 @@ export async function transitionAiTaskRun(
     actor: Actor;
     reasonCode: string;
     now: string;
+    allowDeadlineTimeout?: boolean;
   },
 ): Promise<TaskLedgerResult> {
   if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0
@@ -71,7 +72,10 @@ export async function transitionAiTaskRun(
     || !input.actor.id.trim() || input.actor.id.length > 128) {
     return { ok: false, reason: "invalid_transition" };
   }
-  if (!canTransitionAiTask(input.from, input.to)) {
+  const deadlineTimeout = input.allowDeadlineTimeout === true
+    && input.to === "timed_out"
+    && (input.from === "queued" || input.from === "policy_checked");
+  if (!canTransitionAiTask(input.from, input.to) && !deadlineTimeout) {
     return { ok: false, reason: "invalid_transition" };
   }
 
