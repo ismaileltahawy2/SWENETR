@@ -61,7 +61,7 @@ describe("AI task result replay", () => {
   test("does not replay an unfinished task or a result without stored output", () => {
     expect(evaluateAiTaskResultReplay({ ...input, state: "dispatched" }))
       .toEqual({ replayed: false, reason: "task_in_progress" });
-    const { output: _output, ...metadataOnly } = result;
+    const metadataOnly = Object.fromEntries(Object.entries(result).filter(([key]) => key !== "output"));
     expect(evaluateAiTaskResultReplay({ ...input, storedResult: metadataOnly }))
       .toEqual({ replayed: false, reason: "result_not_replayable" });
   });
