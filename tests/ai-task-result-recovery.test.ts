@@ -300,4 +300,32 @@ describe("persisted AI task result recovery", () => {
       sqlite.close();
     }
   });
+  test("rejects accessor-backed recovery requests without invoking getters", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      let getterCalls = 0;
+      const hostileRequest = Object.defineProperty({
+        idempotencyKey: readTask.idempotencyKey,
+        capabilityId: readTask.capabilityIds[0],
+        principalId: readTask.principal.id,
+        tenantId: readTask.tenantId,
+        mode: "read" as const,
+      }, "tenantId", {
+        enumerable: true,
+        get() { getterCalls += 1; return readTask.tenantId; },
+      });
+      const outcome = await recoverPersistedAiTaskCompletion(db, {
+        taskId: readTask.taskId,
+        request: hostileRequest,
+        now,
+      });
+      expect(outcome).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(getterCalls).toBe(0);
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });
