@@ -50,6 +50,7 @@ export type ApprovalDecision =
       | "requester_mismatch"
       | "self_approval"
       | "not_approved"
+      | "not_yet_valid"
       | "expired"
       | "invalid_clock" };
 
@@ -76,7 +77,11 @@ export function evaluateHumanApproval(request: ApprovalCheckRequest): ApprovalDe
   if (approval.status !== "approved") {
     return { allowed: false, reason: "not_approved" };
   }
-  if (Date.parse(approval.expiresAt) <= Date.parse(request.now)) {
+  const now = Date.parse(request.now);
+  if (Date.parse(approval.approvedAt) > now + 60_000) {
+    return { allowed: false, reason: "not_yet_valid" };
+  }
+  if (Date.parse(approval.expiresAt) <= now) {
     return { allowed: false, reason: "expired" };
   }
 
