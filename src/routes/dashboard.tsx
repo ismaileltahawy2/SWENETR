@@ -72,6 +72,7 @@ function DashboardPage() {
   const [customCategory, setCustomCategory] = useState(false);
   const hasLoadedData = useRef(false);
   const candidateRequestVersion = useRef(0);
+  const referralIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -228,6 +229,12 @@ function DashboardPage() {
       return;
     }
     const routeChainId = activeChainIds[0];
+    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null]);
+    let idempotencyKey = referralIdempotencyKeys.current.get(requestIdentity);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      referralIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -236,11 +243,12 @@ function DashboardPage() {
           originalProductId: routeOriginId,
           receivingProductId: routeReceiverId,
           ...(routeChainId ? { routeChainId } : {}),
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey,
         },
       });
       setMessage(result.ok ? result.message ?? "تم تسجيل الإحالة." : result.message);
       if (result.ok) {
+        referralIdempotencyKeys.current.delete(requestIdentity);
         setRouteOriginId("");
         setRouteReceiverId("");
         await refresh();
@@ -444,7 +452,7 @@ function DashboardPage() {
                 <form className="sw-form" onSubmit={createReferral}>
                   <label>
                     المنتج النافد من متجرك
-                    <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required>
+                    <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required disabled={busy}>
                       <option value="">اختر المنتج</option>
                       {(data.products ?? []).filter((product) => product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).map((product) => (
                         <option key={product.id} value={product.id}>{product.title}</option>
@@ -453,7 +461,7 @@ function DashboardPage() {
                   </label>
                   <label>
                     التاجر المستقبِل — منتج مطابق متوفر
-                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId || candidateLoading}>
+                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={busy || !routeOriginId || candidateLoading}>
                       <option value="">{candidateLoading ? "جارٍ البحث عن منتجات مطابقة..." : "اختر المنتج المطابق"}</option>
                       {candidateProducts.map((product) => (
                         <option key={product.id} value={product.id}>{product.title} — {formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</option>
