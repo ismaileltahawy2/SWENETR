@@ -264,7 +264,7 @@ Files:
 - `src/routes/dashboard.tsx` — candidate offer display uses the precision-aware formatter
 - `src/routes/orders.tsx` — customer order history uses the same helper and does not default unknown historical precision to two digits; non-customer sessions use the shared role-to-workspace router
 - `src/lib/commerce/catalog-queries.ts` and `src/routes/index.tsx` — public catalog cards and selected-product detail use the same precision-aware formatter
-- `tests/format-minor-currency.test.ts`
+- `tests/format-minor-currency.test.ts` and updated `tests/catalog-queries.test.ts` fixture
 
 **Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
 
