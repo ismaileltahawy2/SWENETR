@@ -33,6 +33,7 @@ export function verifyPdsePlanArtifact(plan) {
               (task.workstream !== "ARC" || task.state !== "proposed" ||
                 !/^L(?:[0-9]|1[0-2])$/.test(task.layer_id ?? "") ||
                 typeof task.domain !== "string" || !task.domain.trim() ||
+                typeof task.decision_focus !== "string" || !task.decision_focus.trim() ||
                 !Array.isArray(task.candidate_workstreams) || task.candidate_workstreams.length === 0 ||
                 task.candidate_workstreams.some((id) => typeof id !== "string" || !id.trim()) ||
                 !Array.isArray(task.evidence_refs) || task.evidence_refs.length === 0 ||
