@@ -63,12 +63,17 @@ export function verifyPdseDomainWorkstreamCrosswalk(crosswalk) {
         errors.push(`${path}.${key} must contain unique known workstream IDs`);
       }
     }
+    const requiredValid = isUniqueStringArray(mapping.required_workstreams);
+    const supportingValid = isUniqueStringArray(mapping.supporting_workstreams);
+    const candidatesValid = isUniqueStringArray(mapping.candidate_workstreams);
     if (mapping.mapping_status === "confirmed" &&
-        (mapping.required_workstreams.length === 0 || mapping.candidate_workstreams.length > 0)) {
+        (!requiredValid || mapping.required_workstreams.length === 0 ||
+          !candidatesValid || mapping.candidate_workstreams.length > 0)) {
       errors.push(`${path} confirmed mappings require at least one required workstream and no candidates`);
     }
     if (mapping.mapping_status === "requires_architecture_decision" &&
-        (mapping.required_workstreams.length > 0 || mapping.supporting_workstreams.length > 0)) {
+        ((!requiredValid || mapping.required_workstreams.length > 0) ||
+          (!supportingValid || mapping.supporting_workstreams.length > 0))) {
       errors.push(`${path} unresolved mappings cannot impose required or supporting workstreams`);
     }
     if (!isUniqueStringArray(mapping.evidence_refs) || mapping.evidence_refs.length === 0) {
