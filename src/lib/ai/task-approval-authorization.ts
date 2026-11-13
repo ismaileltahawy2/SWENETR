@@ -26,6 +26,11 @@ export function evaluateTaskBoundHumanApproval(input: {
   if (task.mode !== "execute") {
     return { allowed: false, reason: "task_not_executable" };
   }
+  // Agent principals need a separately verified delegation identity. This
+  // legacy preflight has no such context, so only a human requester is valid.
+  if (task.principal.kind !== "human") {
+    return { allowed: false, reason: "non_human_requester" };
+  }
   if (task.resourceScope.length !== 1) {
     return { allowed: false, reason: "task_resource_scope_invalid" };
   }
