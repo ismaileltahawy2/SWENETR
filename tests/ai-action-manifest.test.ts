@@ -47,10 +47,10 @@ const digest = await deriveAiActionManifestDigest(unsigned);
 const manifest = { ...unsigned, manifestDigest: digest };
 
 describe("immutable AI action manifest contract", () => {
-  test("validates the canonical proposal digest before capability eligibility", async () => {
+  test("validates the canonical proposal digest before requiring a registered command", async () => {
     await expect(validateAiActionManifest(task, manifest)).resolves.toEqual({
       accepted: false,
-      reason: "capability_not_executable",
+      reason: "unknown_action_type",
     });
   });
 
