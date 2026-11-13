@@ -93,11 +93,7 @@ function assertNonEmptyString(value: unknown, field: string): asserts value is s
   }
 }
 
-function assertExactKeys(
-  value: Record<string, unknown>,
-  expected: readonly string[],
-  label: string,
-): void {
+function assertPlainDataRecord(value: Record<string, unknown>, label: string): void {
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) {
     throw new TypeError(`${label} must be a plain object`);
@@ -108,17 +104,24 @@ function assertExactKeys(
     throw new TypeError(`${label} contains unsupported symbol fields`);
   }
 
-  const actual = (ownKeys as string[]).sort();
-  const allowed = [...expected].sort();
-  if (actual.length !== allowed.length || actual.some((key, index) => key !== allowed[index])) {
-    throw new TypeError(`${label} contains missing or unsupported fields`);
-  }
-
-  for (const key of actual) {
+  for (const key of ownKeys as string[]) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
     if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
       throw new TypeError(`${label} fields must be enumerable data properties`);
     }
+  }
+}
+
+function assertExactKeys(
+  value: Record<string, unknown>,
+  expected: readonly string[],
+  label: string,
+): void {
+  assertPlainDataRecord(value, label);
+  const actual = (Reflect.ownKeys(value) as string[]).sort();
+  const allowed = [...expected].sort();
+  if (actual.length !== allowed.length || actual.some((key, index) => key !== allowed[index])) {
+    throw new TypeError(`${label} contains missing or unsupported fields`);
   }
 }
 
@@ -178,6 +181,9 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
   }
 
   const context = value as Record<string, unknown>;
+  // Validate descriptors before reading the discriminant so an untrusted
+  // getter cannot execute during runtime validation.
+  assertPlainDataRecord(context, "money context");
 
   if (context.state === "verified") {
     assertExactKeys(context, ["state", "currency", "minorDigits", "definitionReleaseId"], "verified context");
