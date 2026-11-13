@@ -98,6 +98,31 @@ describe("immutable AI action manifest contract", () => {
     expect(getterCalled).toBe(false);
   });
 
+  test("rejects direct command-binding accessor payloads without invoking getters", () => {
+    let getterCalls = 0;
+    const hostilePayload = Object.defineProperty({}, "status", {
+      enumerable: true,
+      get() { getterCalls += 1; return "ready"; },
+    });
+    const capability = {
+      id: "orders.merchant.fulfill", version: 1 as const, domain: "orders" as const,
+      mode: "execute" as const, risk: "material" as const, scope: "same_tenant" as const,
+      resourceTypes: ["merchant_order"], allowedRoles: ["merchant"] as const,
+      executionEnabled: false as const, description: "Test-only command capability",
+    };
+    const command = {
+      actionType: "orders.fulfillment.prepare", capabilityId: capability.id,
+      resourceTypes: ["merchant_order"], risk: "material" as const,
+      payloadSchema: z.object({ status: z.enum(["ready", "held"]) }).strict(),
+      requiresFreshResourceVersion: true as const, executionEnabled: false as const,
+    };
+    expect(validateAiActionCommandBinding({
+      capabilityId: capability.id, resourceType: "merchant_order",
+      expectedVersion: "v7", payload: hostilePayload,
+    }, command, capability)).toBe("command_payload_invalid");
+    expect(getterCalls).toBe(0);
+  });
+
   test("validates the canonical proposal digest before requiring a registered command", async () => {
     await expect(validateAiActionManifest(task, manifest)).resolves.toEqual({
       accepted: false,
