@@ -1094,3 +1094,12 @@ The stockout storefront contract test now isolates the public route-options hand
 ### 2026-11-13 — Public route prefix completeness
 
 Public route options now validate the complete prefix through the selected hop: supported sequence range, no missing sequence positions, null parent on hop one, and exact previous-hop parent linkage thereafter. This prevents invalid chain paths from appearing selectable before order placement. Test assertions added; read-only query only, CI pending.
+
+
+### 2026-11-13 — Core architecture restart and validated implementation batch
+
+The product architecture path is now ordered around the commerce core rather than PDSE expansion: canonical contexts and aggregates; identity/authorization; order, inventory and route lifecycle; financial source-of-truth and retroactive policy; typed command/query/event contracts; AI/integration gates; role journeys and UI surfaces; then end-to-end vertical slices.
+
+Source changes in this batch include the customer order-history/timeline read surfaces, supplier role-isolated landing, shared workspace routing, precision-aware merchant/owner projections, stockout route prefix validation and extraction of the public stockout route query into its own read-only commerce module. The architecture model now has automated structural tests for seven planes, fifteen contexts, twenty-nine aggregates, authority-disabled architecture flags, role-journey references and the retroactive commission policy boundary. SQLite tests exercise valid and malformed stockout chain prefixes.
+
+CircleCI verify passed on exact source/test checkpoint 87814d76e1ca6d1752c16551c662a832eaa6962d. This includes the full Bun test suite, lint, typecheck, local D1 migration smoke test, Worker/security checks and production build. This does not verify production data, external legal readiness, live money movement or public deployment. PR #74 remains a draft and unmerged; the repository's branch/PR stack remains unresolved and is not silently consolidated.
