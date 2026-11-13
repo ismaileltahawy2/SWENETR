@@ -65,6 +65,19 @@ describe("AI task result contract", () => {
       .toEqual({ accepted: false, reason: "tenant_mismatch" });
   });
 
+  test("rejects evidence whose observed version differs from the task snapshot", () => {
+    const versionedTask = {
+      ...task,
+      resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v4" }],
+    };
+    expect(validateAiTaskResult(versionedTask, result))
+      .toEqual({ accepted: false, reason: "resource_version_mismatch" });
+    expect(validateAiTaskResult(versionedTask, {
+      ...result,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-1", observedVersion: "v4" }],
+    }).accepted).toBe(true);
+  });
+
   test("rejects evidence outside the task resource scope", () => {
     expect(validateAiTaskResult(task, {
       ...result,
