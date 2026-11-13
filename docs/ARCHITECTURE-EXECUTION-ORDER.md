@@ -3,7 +3,7 @@
 **Plan date:** 2026-10-27  
 **Last reconciled:** 2026-11-13  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Current review branch:** `docs/parallel-development-engine-20261110` (refresh exact reviewed head after the current architecture validation batch). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
+**Current review branch:** `docs/parallel-development-engine-20261110` (source/test-verified checkpoint: `87814d76e1ca6d1752c16551c662a832eaa6962d`; later documentation-only commits must be revalidated on their own exact head). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Non-negotiable project guardrails
@@ -1227,3 +1227,8 @@ The public stockout route projection now lives in src/lib/commerce/stockout-rout
 The repository currently exposes 74 branches and 54 open pull requests, all drafts. The active work branch is docs/parallel-development-engine-20261110 and PR #74 is stacked on PR #72, which is stacked on PR #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a sibling/parallel path from the #66 base. This stack explains why branch-level green checks cannot be treated as an integrated mainline acceptance. No branch was merged, closed or rebased in this work. The architecture delivery path remains on the selected branch until the owner approves a consolidation strategy.
 
 PDSE is not the product architecture workstream. Keep its current CI safety checks only; do not expand PDSE feature scope while core commerce architecture, source ownership, order lifecycle, finance provenance and role journeys remain incomplete.
+
+
+### Exact-head validation result — source/test checkpoint
+
+CircleCI verify passed on commit 87814d76e1ca6d1752c16551c662a832eaa6962d. The configured job completed frozen-lockfile installation, UI and adaptation checks, ESLint, TypeScript typecheck, the smarter-test invocation, the complete Bun test suite, local D1 migration smoke test, PDSE read-only integrity checks, Cloudflare Worker build, server-transport check, HTTP/RPC security fault test and production build. This is a CI result for the exact checkpoint above, not a production deployment, production database inspection, legal review or payout acceptance.
