@@ -162,3 +162,28 @@ No decision is inferred from the target design. These items require explicit rev
 ## 14. Non-authorization statement
 
 This artifact does not authorize an AI runtime, autonomous financial action, role expansion, database migration, production write, payout, deployment, public publication, paid provider, or release of held funds.
+
+## 15. Repository implementation checkpoint — 2026-11-13
+
+**Classification:** Source-confirmed implementation on branch `docs/parallel-development-engine-20261110`; not production acceptance.
+
+The following bounded infrastructure is now present in the repository:
+
+- Server-derived task envelopes for the authenticated commerce read and supplier-prepare endpoints. The browser submits only a capability ID and stable request UUID; principal, tenant, resource scope, policy version and task identity are derived server-side.
+- An initial capability registry with four scoped read capabilities and one supplier prepare capability. Every capability remains `executionEnabled: false`; no write/dispatch capability is registered.
+- An immutable task envelope/state ledger and append-only transition events with optimistic versions and database transition guards.
+- A result ledger for read/prepare tasks. Read results may carry bounded field-filtered output; prepare results are metadata-only. Stored results are immutable and bound to the persisted task window and resource scope.
+- Idempotent retry handling that replays the original persisted task result. If result persistence succeeded but the terminal state transition was interrupted, the retry path validates the stored task/result and repairs only the missing `policy_checked → dispatched → succeeded` or `dispatched → succeeded` transitions. It does not rerun the commerce adapter.
+- Abandoned read/prepare tasks without a persisted result become `timed_out` only after the immutable task deadline. Database guards serialize this against result persistence so a timed-out task cannot later acquire a result, and a committed result cannot be paired with a timeout.
+- Immutable human approval evidence and one-time consumption are present for execute-mode task records, but approval currently binds to the immutable task envelope only. It is **not** a digest of a typed executable action manifest. The `executing` state is an authorization/state transition only; no business dispatcher exists.
+- Declarative execution plans are persisted only for read/prepare tasks and are explicitly non-dispatchable. TypeScript and SQLite enforce task mode, capability grant, capability/resource-type pairing, resource version, dependency graph, bounded step shape, timestamp window and immutable plan content.
+
+**Current evidence and limitations:**
+
+- Relevant implementation: `src/lib/ai/`, `src/lib/api/commerce.functions.ts`, `src/routes/ai.tsx`, `src/routes/admin.approvals.tsx`, `src/routes/admin.ai-tasks.$taskId.tsx`.
+- Relevant migrations: `0185`–`0200`, with the AI-specific task/result/approval/plan/timeout boundaries beginning at `0185`.
+- SQLite-backed tests cover task lifecycle, result persistence/replay/recovery, concurrent recovery, plan integrity and deadline/race handling.
+- CircleCI `ci/circleci: verify` is successful for source head `266ef5e5c4991e6c0f0d4f6d1c93b1ad9f21d57e`. This records CI status only; no local Bun test run is claimed.
+- No production migration, deployment, public publication, autonomous execution, financial action or capability enablement is authorized or claimed.
+
+**Next implementation gate:** define a typed immutable action-manifest contract for a real, explicitly allow-listed domain command, bind human approval and consumption to that manifest digest, and add owning-domain revalidation. Do not enable a dispatcher or execute capability until that contract and its domain-specific tests exist.
