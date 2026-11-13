@@ -115,7 +115,7 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
 }
 
 describe("atomic approval consumption and task lifecycle binding", () => {
-  test("manifest persistence fails closed without a registered execute capability", async () => {
+  test("manifest persistence fails closed without a registered domain command", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await createAiTaskRun(db, { task, now, actor });
@@ -132,7 +132,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
         actionType: "merchant.policy.update", payload: { policy: "new-value" },
         now: "2026-11-13T10:02:00.000Z",
         createId: () => manifestProposal.manifestId,
-      })).resolves.toEqual({ persisted: false, reason: "capability_not_executable" });
+      })).resolves.toEqual({ persisted: false, reason: "manifest_rejected" });
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests").get())
         .toEqual({ count: 0 });
     } finally {
@@ -140,7 +140,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
-  test("a proposal cannot be approved while no execute capability is registered", async () => {
+  test("a proposal cannot be approved while no domain command is registered", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
@@ -179,7 +179,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
-  test("a stored manifest still cannot authorize an unregistered execute capability", async () => {
+  test("a stored manifest still cannot authorize an unregistered action type", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
