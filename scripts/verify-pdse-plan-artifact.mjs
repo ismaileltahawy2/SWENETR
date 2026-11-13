@@ -67,6 +67,21 @@ export function verifyPdsePlanArtifact(plan) {
         )) {
           errors.push("architecture workstream crosswalk contains an invalid or binding unresolved mapping");
         }
+        if (crosswalk.applied_constraints?.some((constraint) =>
+          !constraint || typeof constraint !== "object" ||
+          !/^L(?:[0-9]|1[0-2])$/.test(constraint.from_layer ?? "") ||
+          !/^L(?:[0-9]|1[0-2])$/.test(constraint.to_layer ?? "") ||
+          typeof constraint.from_workstream !== "string" || !constraint.from_workstream.trim() ||
+          !Array.isArray(constraint.to_workstreams) || constraint.to_workstreams.length === 0 ||
+          constraint.to_workstreams.some((id) => typeof id !== "string" || !id.trim()) ||
+          new Set(constraint.to_workstreams).size !== constraint.to_workstreams.length ||
+          typeof constraint.edge_kind !== "string" || !constraint.edge_kind.trim() ||
+          constraint.confidence !== "confirmed" ||
+          !Array.isArray(constraint.evidence_refs) || constraint.evidence_refs.length === 0 ||
+          constraint.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim())
+        )) {
+          errors.push("architecture workstream crosswalk contains a malformed or unsupported applied constraint");
+        }
       }
     }
   }
