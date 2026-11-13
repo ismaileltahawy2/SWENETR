@@ -99,7 +99,9 @@
       "domain": "commerce_core",
       "coverage_status": "partial",
       "source_file_ids": [
+        "MIG-PRODUCT-ORDER-PRECISION",
         "SRC-COMMERCE-API",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT"
       ],
       "limitations": [
@@ -111,8 +113,11 @@
       "domain": "currency_provenance",
       "coverage_status": "partial",
       "source_file_ids": [
+        "MIG-PRODUCT-ORDER-PRECISION",
+        "MIG-TAHAWY-PRECISION-SNAPSHOT",
         "SRC-CURRENCY-CONVERSION",
         "SRC-CURRENCY-MINOR-UNITS",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT"
       ],
       "limitations": [
@@ -162,11 +167,13 @@
       "domain": "tahawy_association",
       "coverage_status": "partial",
       "source_file_ids": [
-        "SRC-COMMISSION-TAHAWY",
         "MIG-ASSOCIATION-PAIRED-GUARD",
         "MIG-ASSOCIATION-SELLER-GUARD",
         "MIG-TAHAWY-NO-REPLACE",
-        "TEST-ASSOCIATION-POOL"
+        "MIG-TAHAWY-PRECISION-SNAPSHOT",
+        "SRC-COMMISSION-TAHAWY",
+        "TEST-ASSOCIATION-POOL",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL"
       ],
       "limitations": [
         "The paired-reversal migration is a fail-closed guard, not proof of a paired compensation writer. Association writer/readback completeness remains open."
@@ -221,6 +228,7 @@
         "TEST-CURRENCY-MINOR",
         "TEST-FULFILLMENT-RECOVERY",
         "TEST-MERCHANT-DASHBOARD",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-ORDER-PLACEMENT",
         "TEST-PARTIAL-REVERSAL",
         "TEST-TAHAWY-CURRENCY"
@@ -296,6 +304,21 @@
       "scope": "No-REPLACE controls for financial ledgers."
     },
     {
+      "file_id": "MIG-PRODUCT-ORDER-PRECISION",
+      "path": "migrations/0184_product_order_currency_precision_snapshot.sql",
+      "git_blob_sha": "4546163e1dcc6a8fa01b5e5e5c174e258128e146",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L2",
+        "L3"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md#1-current-source-facts",
+        "docs/CURRENCY-PRECISION-CONTRACT.md#2026-11-12-implementation-checkpoint--partial-numeric-snapshot-only"
+      ],
+      "scope": "Adds numeric product/order precision snapshots, EGP-only evidence-backed legacy backfill, order-to-product matching and immutability guards; no currency-definition release identity."
+    },
+    {
       "file_id": "MIG-TAHAWY-NO-REPLACE",
       "path": "migrations/0165_tahawy_component_and_surplus_no_replace.sql",
       "git_blob_sha": "525bf4ce3428f369b7d571278601b1689449b1e1",
@@ -307,6 +330,20 @@
         "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
       ],
       "scope": "No-REPLACE controls for TAHAWY components and surplus."
+    },
+    {
+      "file_id": "MIG-TAHAWY-PRECISION-SNAPSHOT",
+      "path": "migrations/0183_tahawy_source_currency_precision_snapshot.sql",
+      "git_blob_sha": "a8f6da89b27e8f22ed0150906822576323449956",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L3",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/CURRENCY-PRECISION-CONTRACT.md#2026-11-12-implementation-checkpoint--partial-numeric-snapshot-only"
+      ],
+      "scope": "Adds immutable numeric source_minor_digits snapshots to Association minor-unit rewards, Association TAHAWY rewards and Referral Tree rewards; does not persist a currency-definition release ID."
     },
     {
       "file_id": "SRC-COMMERCE-API",
@@ -503,6 +540,22 @@
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
       "scope": "Merchant dashboard attribution SQL shape; not mixed-currency/release-aware aggregation proof."
+    },
+    {
+      "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
+      "path": "tests/migration-historical-backfill.test.ts",
+      "git_blob_sha": "ef3c0d6948f826af7f6d5ea7242f63fc932522da",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L7",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md#5-required-acceptance-tests"
+      ],
+      "scope": "Contains the 0184 populated-database snapshot test and a populated Association/TAHAWY migration-tail preservation test; does not establish currency-definition release provenance."
     },
     {
       "file_id": "TEST-ORDER-PLACEMENT",
