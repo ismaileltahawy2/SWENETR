@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AGENT_CAPABILITIES } from "./capability-registry";
+import { getAiActionCommand } from "./action-command-registry";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 
 const bounded = z.string().trim().min(1).max(160);
@@ -44,6 +45,10 @@ export type AiActionManifestDecision =
       | "resource_scope_mismatch"
       | "capability_not_granted"
       | "capability_not_executable"
+      | "unknown_action_type"
+      | "command_capability_mismatch"
+      | "command_resource_mismatch"
+      | "command_payload_invalid"
       | "manifest_outside_task_window"
       | "payload_not_canonical"
       | "manifest_digest_mismatch" };
@@ -147,6 +152,17 @@ export async function validateAiActionManifest(
   });
   if (digest !== manifest.manifestDigest) {
     return { accepted: false, reason: "manifest_digest_mismatch" };
+  }
+  const command = getAiActionCommand(manifest.actionType);
+  if (!command) return { accepted: false, reason: "unknown_action_type" };
+  if (command.capabilityId !== manifest.capabilityId) {
+    return { accepted: false, reason: "command_capability_mismatch" };
+  }
+  if (!command.resourceTypes.includes(manifest.resourceType)) {
+    return { accepted: false, reason: "command_resource_mismatch" };
+  }
+  if (!command.payloadSchema.safeParse(manifest.payload).success) {
+    return { accepted: false, reason: "command_payload_invalid" };
   }
   const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
   if (!capability || capability.mode !== "execute") {
