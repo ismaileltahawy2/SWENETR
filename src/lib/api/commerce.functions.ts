@@ -31,7 +31,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
@@ -520,6 +520,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
   .validator(z.object({
     capabilityId: z.enum([
       "catalog.public.read",
+      "merchants.public.directory.read",
       "orders.customer.read-own",
       "orders.customer.timeline.read-own",
       "orders.merchant.timeline.read-own",
@@ -570,7 +571,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const resource = data.resourceScope[0];
     const capabilityId = data.capabilityIds[0];
     const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
-      : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
+      : resource.type === "public_merchant_summary" ? "merchants"
+        : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
     if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
@@ -670,7 +672,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           };
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
-          : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
+          : capabilityId === "merchants.public.directory.read" ? "public_merchants"
+            : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
             : capabilityId === "orders.merchant.timeline.read-own" ? "merchant_order_timeline"
               : capabilityId === "orders.customer.read-own" ? "customer_orders"
             : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
@@ -738,6 +741,14 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         const catalog = await listPublicCatalogOffers(db);
         return await completeRead("public_catalog", {
           products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
+      case "merchants.public.directory.read":
+        if (resource.type !== "public_merchant_summary") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("public_merchants", {
+          merchants: (await listPublicMerchantSummaries(db)).merchants
+            .map(projectAiPublicMerchantSummary),
         });
       case "orders.merchant.timeline.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
