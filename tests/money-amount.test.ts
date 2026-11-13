@@ -267,6 +267,20 @@ describe("validateMoneyAmountContext", () => {
   });
 
 
+  test("does not execute an accessor used as the provenance discriminant", () => {
+    let getterCalled = false;
+    const context = Object.defineProperty({}, "state", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("state getter must not execute");
+      },
+    });
+
+    expect(() => validateMoneyAmountContext(context)).toThrow();
+    expect(getterCalled).toBe(false);
+  });
+
   test("rejects symbol, accessor and inherited provenance fields", () => {
     const symbolContext = {
       state: "verified",
