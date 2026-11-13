@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
+import { deriveAiTaskActionDigest } from "./task-action-digest";
 
 type Database = Pick<D1Database, "prepare">;
 
@@ -22,7 +23,6 @@ export async function recordTaskHumanApproval(
     taskId: string;
     approval: unknown;
     authenticatedApproverId: string;
-    actionDigest: string;
     now: string;
   },
 ): Promise<RecordHumanApprovalOutcome> {
@@ -58,10 +58,11 @@ export async function recordTaskHumanApproval(
   if (approval.approverId !== input.authenticatedApproverId) {
     return { recorded: false, reason: "approver_identity_mismatch" };
   }
+  const actionDigest = await deriveAiTaskActionDigest(task);
   const decision = evaluateTaskBoundHumanApproval({
     task,
     approval,
-    actionDigest: input.actionDigest,
+    actionDigest,
     now: input.now,
   });
   if (!decision.allowed) {
@@ -78,7 +79,7 @@ export async function recordTaskHumanApproval(
     ).bind(
       approval.approvalId, task.taskId, task.tenantId, task.principal.id,
       input.authenticatedApproverId, approval.resourceType, approval.resourceId,
-      approval.actionDigest, approval.policyVersion, approval.approvedAt, approval.expiresAt,
+      actionDigest, approval.policyVersion, approval.approvedAt, approval.expiresAt,
     ).run();
 
     if (result.meta.changes !== 1) {
