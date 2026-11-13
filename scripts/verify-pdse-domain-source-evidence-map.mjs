@@ -165,6 +165,51 @@ export function verifyPdseDomainSourceEvidenceMap(map, { repositoryRoot = ROOT }
   return errors;
 }
 
+export function buildPdseDomainSourceEvidenceProjection(map, domains, mapSha256) {
+  const errors = verifyPdseDomainSourceEvidenceMap(map);
+  if (errors.length > 0) throw new Error(`Invalid PDSE domain source evidence map: ${errors.join("; ")}`);
+  if (!Array.isArray(domains) || domains.some((domain) => !MANIFEST_DOMAINS.has(domain))) {
+    throw new TypeError("Source evidence projection requires known manifest domains");
+  }
+  if (!/^[a-f0-9]{64}$/.test(mapSha256 ?? "")) {
+    throw new TypeError("Source evidence projection requires a SHA-256 map digest");
+  }
+  const affectedLayerIds = [...new Set(domains.flatMap((domain) =>
+    map.manifest_domain_layer_scope[domain] ?? []
+  ))].sort();
+  const affectedSourceFileIds = new Set(affectedLayerIds.flatMap((layerId) =>
+    map.layers.find((layer) => layer.layer_id === layerId)?.source_file_ids ?? []
+  ));
+  return {
+    map_id: map.map_id,
+    version: map.version,
+    status: map.status,
+    source_revision: map.source_revision,
+    sha256: mapSha256,
+    affected_layers: map.layers
+      .filter((layer) => affectedLayerIds.includes(layer.layer_id))
+      .map((layer) => ({
+        layer_id: layer.layer_id,
+        coverage_status: layer.coverage_status,
+        source_file_ids: [...layer.source_file_ids],
+        limitations: [...layer.limitations],
+      })),
+    candidate_files: map.files
+      .filter((file) => affectedSourceFileIds.has(file.file_id))
+      .map((file) => ({
+        file_id: file.file_id,
+        path: file.path,
+        git_blob_sha: file.git_blob_sha,
+        evidence_kind: file.evidence_kind,
+        layer_ids: [...file.layer_ids],
+        evidence_refs: [...file.evidence_refs],
+        scope: file.scope,
+      })),
+    implementation_authorized: false,
+    writes_authorized: false,
+  };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const mapPath = resolve(ROOT, process.argv[2] ?? "schemas/pdse-domain-source-evidence-map.json");
   let map;
