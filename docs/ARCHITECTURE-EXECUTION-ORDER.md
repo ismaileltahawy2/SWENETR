@@ -997,3 +997,16 @@ The model defines the orchestrator boundary, specialist registry, typed task env
 **Acceptance gates:** source inventory; identity/principal contract alignment; task/capability contract; read-only orchestrator prototype; tenant-isolation/default-deny/approval-separation tests; prompt-injection and untrusted-output tests; audit/replay/idempotency/timeout/emergency-stop tests. A2 remains disabled until a bounded action and owner approval are explicit. A3/A4 remain disabled/prohibited.
 
 **Next priority: CORE-07 — integration capability gateway**, including typed connector capabilities, provider/jurisdiction gates, credential isolation, manual fallback and per-tenant consent. CORE-08 internal command/query/event contracts follows, then synchronized role journeys and UI surfaces. CORE-06 does not authorize runtime changes, migrations, financial actions, paid providers, deployment or publication.
+
+
+## CORE-07 — integration capability gateway — 2026-11-13
+
+**Status: DRAFTED; target design only.** Added:
+- `docs/SWENETR-INTEGRATION-CAPABILITY-GATEWAY-20261113.md`
+- `schemas/swenetr-integration-capability-gateway-v1.json`
+
+The gateway defines typed provider capabilities, owning context, tenant/resource scope, consent, data classification, jurisdiction/legal status, secret isolation, quotas, idempotency, webhook verification, lifecycle states, manual fallback and emergency suspension. Unknown or incomplete capabilities fail closed; no connector is enabled by this document.
+
+The current application baseline references Cloudflare Worker bindings and D1, but that is not proof of any external provider integration. A source inventory of SDKs, environment bindings, webhook routes, secret references and outbound network usage is required before implementation.
+
+**Next priority: CORE-08 — internal command/query/event contracts**, including ownership, authorization, idempotency, transaction boundaries, event delivery and read-model projections. After CORE-08, reconcile CORE-09 role journeys and synchronized UI surfaces. Payment/financial rails remain disabled pending separate legal, security, accounting and owner approval.
