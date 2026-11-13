@@ -103,6 +103,25 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
 
   const all = [...readinessById.values()];
   const count = (readiness) => all.filter((item) => item.readiness === readiness).length;
+  const reviewTasks = (plan.surface_impacts?.review_batches ?? []).flatMap((batch) =>
+    batch.tasks.map((task) => ({
+      task_id: task.task_id,
+      task_type: task.task_type,
+      target: task.target,
+      workstream: task.workstream,
+      batch: batch.batch,
+      readiness: "awaiting_human_review",
+      next_action: task.task_type === "workstream_ownership_review"
+        ? "human_review_of_domain_workstream_ownership"
+        : "human_review_of_surface_or_journey_impact",
+      evidence_refs: Array.isArray(task.evidence_refs) ? [...task.evidence_refs] : [],
+      candidate_workstreams: Array.isArray(task.candidate_workstreams)
+        ? [...task.candidate_workstreams]
+        : [],
+      implementation_authorized: false,
+      dispatch_allowed: false,
+    }))
+  );
   return {
     engine: "SWENETR-PDSE",
     projection: "human-review-readiness",
@@ -110,6 +129,10 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
     change_id: plan.change_id,
     source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint,
     package_count: all.length,
+    review_task_count: reviewTasks.length,
+    ownership_review_task_count: reviewTasks.filter((task) =>
+      task.task_type === "workstream_ownership_review"
+    ).length,
     summary: {
       accepted: count("accepted"),
       awaiting_human_review: count("awaiting_human_review"),
@@ -118,6 +141,7 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
       blocked_by_upstream_gate: count("blocked_by_upstream_gate"),
     },
     batches: projectedBatches,
+    review_tasks: reviewTasks,
     execution_authorized: false,
     dispatch_allowed: false,
     write_operations: false,
