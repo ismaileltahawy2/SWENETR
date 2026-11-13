@@ -162,12 +162,16 @@ function AiWorkspacePage() {
         ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare", requestId } })
         : await readAiCommerceResource({ data: { capabilityId: capability, requestId } });
       setResult(response);
-      setPendingRequestIds((current) => {
-        const next = { ...current };
-        delete next[capability];
-        return next;
-      });
-      if (!response.ok) setMessage("لم تُنفّذ المهمة: " + response.reason);
+      if (response.ok || response.reason !== "task_in_progress") {
+        setPendingRequestIds((current) => {
+          const next = { ...current };
+          delete next[capability];
+          return next;
+        });
+      }
+      if (!response.ok) setMessage(response.reason === "task_in_progress"
+        ? "المهمة نفسها ما زالت قيد المعالجة؛ أعد المحاولة بعد قليل."
+        : "لم تُنفّذ المهمة: " + response.reason);
     } catch {
       // Keep the same key after an ambiguous network failure. The next click
       // retries the same logical request instead of creating a duplicate task.
