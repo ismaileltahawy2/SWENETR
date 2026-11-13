@@ -187,3 +187,18 @@ The following bounded infrastructure is now present in the repository:
 - No production migration, deployment, public publication, autonomous execution, financial action or capability enablement is authorized or claimed.
 
 **Next implementation gate:** define a typed immutable action-manifest contract for a real, explicitly allow-listed domain command, bind human approval and consumption to that manifest digest, and add owning-domain revalidation. Do not enable a dispatcher or execute capability until that contract and its domain-specific tests exist.
+
+## 16. Immutable action-manifest boundary — 2026-11-13
+
+**Status:** Implemented as a proposal-integrity and approval-binding boundary; no action executor or execute capability is enabled.
+
+- `src/lib/ai/action-manifest-contract.ts` defines a strict, versioned manifest with task/tenant/requester identity, capability ID, action type, one exact resource, expected resource version, policy version, canonical bounded JSON payload, creation time and SHA-256 digest.
+- `src/lib/ai/action-manifest-ledger.ts` loads the persisted task and writes one immutable manifest. It fails closed unless the task is awaiting approval, has one exact human-owned resource, and the referenced capability is explicitly registered as an execute capability.
+- Migration `0201_ai_action_manifest_ledger.sql` adds an append-only manifest table. SQL checks task state, mode, principal, tenant, policy, exact resource/version, granted capability and task time window. Additional triggers require both approval recording and approval consumption to carry the exact stored manifest digest.
+- Human approval recording and consumption now reload the manifest from storage, parse its payload, recompute its digest, and bind approval evidence to that digest. The former task-envelope-only digest is no longer used by these approval paths.
+- The administrator approval queue displays the proposed action type, capability, exact digest and payload. Approval is disabled unless the capability registry contains an execute capability for that proposal. The task audit page exposes the same immutable manifest and clearly marks it non-dispatchable.
+- Tests cover canonical payload/digest integrity, task/tenant/requester/policy/resource/version mismatches, deadline checks, SQL immutability, SQL task/resource binding, and fail-closed behavior when no execute capability is registered.
+
+**Important current limit:** the capability registry still contains only read/prepare capabilities and keeps `executionEnabled=false`. Therefore no action manifest can currently become approval-eligible through the application writer; the existing execute-mode approval lifecycle remains deliberately closed. No generic command schema has been mistaken for a real SWENETR domain command. The next gate is to select one bounded, non-financial domain command, define its owning-domain contract and version/revalidation rules, then register that capability as proposal-only before any dispatcher is considered.
+
+**Verification:** source and test changes are committed to the work branch. CI status for the final head is pending verification; no local Bun test run is claimed. No production migration, deployment, merge, financial operation or public publication has occurred.
