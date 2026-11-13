@@ -93,6 +93,16 @@ describe("AI declarative execution plan", () => {
     });
   });
 
+  test("digest derivation rejects accessor-backed plans without invoking getters", async () => {
+    let getterCalls = 0;
+    const hostilePlan = Object.defineProperty({ ...planBase }, "planId", {
+      enumerable: true,
+      get() { getterCalls += 1; return planBase.planId; },
+    });
+    await expect(deriveAiExecutionPlanDigest(hostilePlan as typeof planBase)).rejects.toThrow();
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects accessor-backed task and plan inputs without invoking getters", async () => {
     let taskGetterCalls = 0;
     let planGetterCalls = 0;
