@@ -38,7 +38,7 @@ function setup() {
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0189_ai_task_result_ledger.sql",
     "migrations/0190_ai_task_result_persisted_window_guard.sql",
-    "migrations/0192_ai_task_result_output_guard.sql",
+    "migrations/0194_ai_task_result_output_guard.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
