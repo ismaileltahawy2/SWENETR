@@ -55,6 +55,19 @@ describe("task-bound human approval preflight", () => {
     });
   });
 
+  test("rejects accessor-backed approval evidence without invoking getters", () => {
+    let getterCalls = 0;
+    const accessorApproval = Object.defineProperty({ ...approval }, "approvalId", {
+      enumerable: true,
+      get() { getterCalls += 1; return approval.approvalId; },
+    });
+    expect(evaluateTaskBoundHumanApproval({
+      ...input,
+      approval: accessorApproval,
+    })).toEqual({ allowed: false, reason: "approval_reference_mismatch" });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects a different approval reference", () => {
     expect(evaluateTaskBoundHumanApproval({
       ...input,
