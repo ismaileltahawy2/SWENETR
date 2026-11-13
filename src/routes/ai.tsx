@@ -42,15 +42,8 @@ function formatTaskValue(key: string, value: unknown, record: Record<string, unk
   if (["price_minor", "priceMinor", "unitPriceMinor", "totalMinor"].includes(key) && typeof value === "number") {
     const currency = typeof record.currency === "string" ? record.currency : "";
     const digitsValue = record.currency_minor_digits ?? record.currencyMinorDigits;
-    const digits = typeof digitsValue === "number" && Number.isInteger(digitsValue) && digitsValue >= 0 && digitsValue <= 6 ? digitsValue : 2;
-    const amount = value / (10 ** digits);
-    try {
-      return currency
-        ? new Intl.NumberFormat("ar-EG", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)
-        : new Intl.NumberFormat("ar-EG", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
-    } catch {
-      return amount.toFixed(digits) + (currency ? " " + currency : "");
-    }
+    const digits = typeof digitsValue === "number" ? digitsValue : null;
+    return formatAiTaskMinorCurrency(value, currency, digits);
   }
   if (typeof value === "boolean") return value ? "نعم" : "لا";
   if (typeof value === "object") return "تفاصيل إضافية";
