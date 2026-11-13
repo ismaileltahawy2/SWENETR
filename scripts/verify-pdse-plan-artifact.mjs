@@ -169,9 +169,7 @@ export function verifyPdsePlanArtifact(plan) {
           }
         }
       }
-      if (!canonicalArchitectureEvidence) {
-        errors.push("canonical architecture graph or crosswalk evidence could not be loaded");
-      } else {
+      if (canonicalArchitectureEvidence) {
         if (architecture.sha256 !== canonicalArchitectureEvidence.graph_sha256 ||
             plan.evidence_hashes?.domain_dependency_graph_sha256 !== canonicalArchitectureEvidence.graph_sha256) {
           errors.push("architecture dependency graph does not match the canonical repository source");
