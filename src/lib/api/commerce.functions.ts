@@ -2189,3 +2189,42 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
   }
   return { ok: true as const, approvalId: recorded.approvalId, taskId: recorded.taskId };
 });
+
+
+/** Admin-only queue of executable tasks waiting for human approval. */
+export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
+  }
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.envelope_json,r.created_at,r.updated_at
+     FROM ai_task_runs r
+     LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
+     WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
+     ORDER BY r.created_at ASC LIMIT 100`,
+  ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string }>();
+  const tasks = rows.results.flatMap((row) => {
+    try {
+      const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
+      if (!parsed.success || parsed.data.resourceScope.length !== 1 || !parsed.data.approvalRef) return [];
+      const resource = parsed.data.resourceScope[0];
+      return [{
+        taskId: row.task_id,
+        approvalId: parsed.data.approvalRef,
+        requesterId: parsed.data.principal.id,
+        intent: parsed.data.intent,
+        resourceType: resource.type,
+        resourceId: resource.id,
+        policyVersion: parsed.data.policyVersion,
+        expiresAt: parsed.data.expiresAt,
+        createdAt: row.created_at,
+      }];
+    } catch {
+      return [];
+    }
+  });
+  return { ok: true as const, tasks };
+});
