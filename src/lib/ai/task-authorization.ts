@@ -41,8 +41,10 @@ export function authorizeAiTask(
 
   const task = parsed.data;
   if (!context.authenticated) return { allowed: false, reason: "unauthenticated" };
-  if (!context.actorId || task.principal.id !== context.actorId ||
-      (task.principal.kind !== "human" && task.principal.kind !== "agent")) {
+  // Agent principals require a separately verified delegation identity.
+  // Until that trust path exists, only the authenticated human may own a task.
+  if (!context.actorId || task.principal.kind !== "human" ||
+      task.principal.id !== context.actorId) {
     return { allowed: false, reason: "identity_mismatch" };
   }
   if (!context.tenantId || task.tenantId !== context.tenantId) {
