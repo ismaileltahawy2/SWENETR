@@ -67,6 +67,7 @@ function setup() {
     "migrations/0194_ai_task_result_output_guard.sql",
     "migrations/0198_ai_read_prepare_expiry_transitions.sql",
     "migrations/0199_ai_result_requires_active_task.sql",
+    "migrations/0200_ai_timeout_requires_expiry_and_no_result.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
