@@ -149,6 +149,9 @@ test("role journey map uses declared actors, unique journeys and real source pat
     expect(journey.actors.length).toBeGreaterThan(0);
     expect(journey.surfaces.length).toBeGreaterThan(0);
     for (const actor of journey.actors) expect(actorIds.has(actor)).toBe(true);
+    expect(new Set(journey.missing_or_unverified ?? []).size).toBe(
+      (journey.missing_or_unverified ?? []).length,
+    );
 
     for (const evidence of journey.implemented_evidence ?? []) {
       if (evidence.startsWith("src/")) {
