@@ -430,6 +430,51 @@ export function validateChangeManifest(manifest) {
   return errors;
 }
 
+function deriveAppliedArchitectureConstraints(nodes) {
+  const mappingByLayer = new Map(
+    DOMAIN_WORKSTREAM_PROJECTION.map((mapping) => [mapping.layer_id, mapping]),
+  );
+  const constraints = [];
+
+  for (const edge of DOMAIN_DEPENDENCY_GRAPH.edges) {
+    if (edge.confidence !== "confirmed") continue;
+    const sourceMapping = mappingByLayer.get(edge.from);
+    const targetMapping = mappingByLayer.get(edge.to);
+    if (sourceMapping?.mapping_status !== "confirmed" ||
+        targetMapping?.mapping_status !== "confirmed") continue;
+
+    const sourceWorkstreams = unique([
+      ...sourceMapping.required_workstreams,
+      ...sourceMapping.supporting_workstreams,
+    ]).filter((id) => nodes.has(id));
+    const targetWorkstreams = unique([
+      ...targetMapping.required_workstreams,
+      ...targetMapping.supporting_workstreams,
+    ]).filter((id) => nodes.has(id));
+
+    for (const fromWorkstream of sourceWorkstreams) {
+      const toWorkstreams = targetWorkstreams.filter((id) =>
+        nodes.get(id)?.dependencies.includes(fromWorkstream)
+      );
+      if (toWorkstreams.length === 0) continue;
+      constraints.push({
+        from_layer: edge.from,
+        to_layer: edge.to,
+        from_workstream: fromWorkstream,
+        to_workstreams: toWorkstreams.sort(),
+        edge_kind: edge.kind,
+        confidence: edge.confidence,
+        evidence_refs: [...edge.evidence_refs],
+      });
+    }
+  }
+  return constraints.sort((left, right) =>
+    left.from_layer.localeCompare(right.from_layer) ||
+    left.to_layer.localeCompare(right.to_layer) ||
+    left.from_workstream.localeCompare(right.from_workstream)
+  );
+}
+
 function buildWorkstreamNodes(manifest) {
   const selected = new Set(["GOV", "ARC", "QA", "DOC", "INT"]);
   for (const domain of manifest.domains) {
@@ -891,6 +936,7 @@ export function buildImpactPlan(manifest) {
     }
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
+  const appliedArchitectureConstraints = deriveAppliedArchitectureConstraints(nodes);
   const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
   // Place every review-only task into exactly one deterministic dependency
   // layer. Missing or multiply assigned tasks are surfaced as integrity errors.
@@ -1098,52 +1144,9 @@ export function buildImpactPlan(manifest) {
         sha256: evidenceHashes.domain_workstream_crosswalk_sha256,
         mappings: DOMAIN_WORKSTREAM_PROJECTION,
         unresolved_layer_ids: DOMAIN_WORKSTREAM_PROJECTION.filter((mapping) => mapping.mapping_status !== "confirmed").map((mapping) => mapping.layer_id),
-        scheduling_constraints_applied: [
-          nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")),
-          nodes.has("BE") && nodes.get("API")?.dependencies.includes("BE"),
-          nodes.has("API") && nodes.get("UI")?.dependencies.includes("API"),
-          nodes.has("API") && nodes.get("QA")?.dependencies.includes("API"),
-          nodes.has("SEC") && nodes.get("QA")?.dependencies.includes("SEC"),
-          nodes.has("QA") && nodes.get("REL")?.dependencies.includes("QA"),
-        ].some(Boolean),
-        applied_constraints: [
-          ...(nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")) ? [{
-            from_layer: "L1", to_layer: "L10", from_workstream: "SEC",
-            to_workstreams: ["DSN", "UX", "UI"].filter((id) => nodes.get(id)?.dependencies.includes("SEC")),
-            edge_kind: "role-gated-journeys", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#hard-gates-and-no-go-conditions"],
-          }] : []),
-          ...(nodes.has("BE") && nodes.get("API")?.dependencies.includes("BE") ? [{
-            from_layer: "L2", to_layer: "L9", from_workstream: "BE",
-            to_workstreams: ["API"],
-            edge_kind: "commerce-read-projection", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#api-projection-migration-inventory"],
-          }] : []),
-          ...(nodes.has("API") && nodes.get("UI")?.dependencies.includes("API") ? [{
-            from_layer: "L9", to_layer: "L10", from_workstream: "API",
-            to_workstreams: ["UI"],
-            edge_kind: "api-to-ui-contract", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#authority-hierarchy"],
-          }] : []),
-          ...(nodes.has("API") && nodes.get("QA")?.dependencies.includes("API") ? [{
-            from_layer: "L9", to_layer: "L11", from_workstream: "API",
-            to_workstreams: ["QA"],
-            edge_kind: "api-and-read-model-verification", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#required-test-matrix-before-route-migration"],
-          }] : []),
-          ...(nodes.has("SEC") && nodes.get("QA")?.dependencies.includes("SEC") ? [{
-            from_layer: "L1", to_layer: "L11", from_workstream: "SEC",
-            to_workstreams: ["QA"],
-            edge_kind: "security-verification", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"],
-          }] : []),
-          ...(nodes.has("QA") && nodes.get("REL")?.dependencies.includes("QA") ? [{
-            from_layer: "L11", to_layer: "L12", from_workstream: "QA",
-            to_workstreams: ["REL"],
-            edge_kind: "release-evidence-gate", confidence: "confirmed",
-            evidence_refs: ["docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix", "docs/SWENETR-MASTER-PLAN.md#zero-cash-roadmap-and-release-gates"],
-          }] : []),
-        ],
+        edges: DOMAIN_DEPENDENCY_GRAPH.edges,
+        scheduling_constraints_applied: appliedArchitectureConstraints.length > 0,
+        applied_constraints: appliedArchitectureConstraints,
       },
       execution_authorized: false,
       writes_authorized: false,
