@@ -47,3 +47,42 @@ test("customer order history rejects an empty identity before querying", async (
   await expect(listCustomerOrders(db, " ")).rejects.toThrow("customerUserId is required");
   expect(queried).toBe(false);
 });
+
+
+test("customer order timeline is ownership-scoped and exposes only public lifecycle event types", async () => {
+  let statement = "";
+  let bound: unknown[] = [];
+  const rows = [
+    { id: "event-1", event_type: "created", created_at: "2026-11-13 08:00:00" },
+    { id: "event-2", event_type: "accepted", created_at: "2026-11-13 08:10:00" },
+  ];
+  const db = {
+    prepare(sql: string) {
+      statement = sql;
+      return {
+        bind(...values: unknown[]) {
+          bound = values;
+          return this;
+        },
+        async all<T>() {
+          return { results: rows as T[] };
+        },
+      };
+    },
+  } as never;
+
+  const { listCustomerOrderTimeline } = await import("../src/lib/commerce/customer-order-queries");
+  await expect(listCustomerOrderTimeline(db, "customer-17", "order-1")).resolves.toEqual({ events: rows });
+  expect(bound).toEqual(["customer-17", "order-1"]);
+  expect(statement).toContain("o.customer_user_id = ?");
+  expect(statement).toContain("e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+  expect(statement).not.toContain("e.note");
+  expect(statement).not.toContain("commission_allocated");
+});
+
+test("customer order timeline rejects missing customer or order scope", async () => {
+  const db = { prepare() { throw new Error("must not query"); } } as never;
+  const { listCustomerOrderTimeline } = await import("../src/lib/commerce/customer-order-queries");
+  await expect(listCustomerOrderTimeline(db, "", "order-1")).rejects.toThrow("customerUserId is required");
+  await expect(listCustomerOrderTimeline(db, "customer-17", " ")).rejects.toThrow("orderId is required");
+});
