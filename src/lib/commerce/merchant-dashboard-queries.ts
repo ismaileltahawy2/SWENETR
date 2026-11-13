@@ -18,7 +18,13 @@ export type MerchantDashboardProduct = {
   manufacturing_year: string | null;
 };
 
-export type MerchantDashboardOrder = {
+export export type MerchantOrderTimelineEvent = {
+  id: string;
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  created_at: string;
+};
+
+type MerchantDashboardOrder = {
   id: string;
   product_title: string;
   merchant_id: string;
@@ -53,6 +59,29 @@ type DashboardDatabase = Pick<D1Database, "prepare">;
  * The caller must authenticate and authorize the merchant before invoking it.
  * Every query is constrained by the same merchant ID supplied by that caller.
  */
+/** Merchant-owned lifecycle events only; customer contact and internal notes are excluded. */
+export async function listMerchantOrderTimeline(
+  db: DashboardDatabase,
+  merchantId: string,
+  orderId: string,
+): Promise<{ events: MerchantOrderTimelineEvent[] }> {
+  if (!merchantId.trim()) throw new Error("merchantId is required");
+  if (!orderId.trim()) throw new Error("orderId is required");
+
+  const result = await db.prepare(`
+    SELECT e.id, e.event_type, e.created_at
+    FROM order_events e
+    JOIN orders o ON o.id = e.order_id
+    WHERE o.merchant_id = ?
+      AND o.id = ?
+      AND e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')
+    ORDER BY e.created_at ASC, e.id ASC
+    LIMIT 20
+  `).bind(merchantId, orderId).all<MerchantOrderTimelineEvent>();
+
+  return { events: result.results ?? [] };
+}
+
 export async function getMerchantDashboardReadModel(
   db: DashboardDatabase,
   merchantId: string,
