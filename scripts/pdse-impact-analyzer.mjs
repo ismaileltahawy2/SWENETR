@@ -1039,6 +1039,10 @@ export function buildImpactPlan(manifest) {
         scheduling_constraints_applied: [
           nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")),
           nodes.has("BE") && nodes.get("API")?.dependencies.includes("BE"),
+          nodes.has("API") && nodes.get("UI")?.dependencies.includes("API"),
+          nodes.has("API") && nodes.get("QA")?.dependencies.includes("API"),
+          nodes.has("SEC") && nodes.get("QA")?.dependencies.includes("SEC"),
+          nodes.has("QA") && nodes.get("REL")?.dependencies.includes("QA"),
         ].some(Boolean),
         applied_constraints: [
           ...(nodes.has("SEC") && ["DSN", "UX", "UI"].some((id) => nodes.get(id)?.dependencies.includes("SEC")) ? [{
