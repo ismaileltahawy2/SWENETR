@@ -30,7 +30,8 @@
     "pdse:dispatch-readiness": "node scripts/pdse-dispatch-readiness.mjs",
     "pdse:synchronize": "node scripts/pdse-synchronization-ledger.mjs",
     "pdse:verify-synchronization": "node scripts/verify-pdse-synchronization-ledger.mjs",
-    "pdse:verify-source-map": "node scripts/verify-pdse-domain-source-evidence-map.mjs"
+    "pdse:verify-source-map": "node scripts/verify-pdse-domain-source-evidence-map.mjs",
+    "pdse:verify-p0a-lineage": "node scripts/verify-pdse-p0a-financial-lineage-map.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
