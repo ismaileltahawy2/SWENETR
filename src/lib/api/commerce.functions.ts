@@ -31,7 +31,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
@@ -704,7 +704,10 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("public_catalog", await listPublicCatalogOffers(db));
+        const catalog = await listPublicCatalogOffers(db);
+        return await completeRead("public_catalog", {
+          products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
       case "orders.customer.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
