@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { aiActionManifestSchema, deriveAiActionManifestDigest, validateAiActionManifest } from "./action-manifest-contract";
+import { aiActionManifestSchema, canonicalizeAiActionPayload, deriveAiActionManifestDigest, validateAiActionManifest } from "./action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 
 type Database = Pick<D1Database, "prepare">;
@@ -63,6 +63,14 @@ export async function persistAiActionManifest(
 
   const manifestId = (input.createId ?? (() => crypto.randomUUID()))();
   const resource = task.resourceScope[0];
+  let canonicalPayloadJson: string;
+  try { canonicalPayloadJson = canonicalizeAiActionPayload(input.payload); } catch {
+    return { persisted: false, reason: "invalid_manifest" };
+  }
+  let canonicalPayload: Record<string, unknown>;
+  try { canonicalPayload = JSON.parse(canonicalPayloadJson) as Record<string, unknown>; } catch {
+    return { persisted: false, reason: "invalid_manifest" };
+  }
   const unsigned = {
     schemaVersion: 1 as const,
     manifestId,
@@ -75,7 +83,7 @@ export async function persistAiActionManifest(
     resourceId: resource.id,
     expectedVersion: resource.expectedVersion ?? null,
     policyVersion: task.policyVersion,
-    payload: input.payload,
+    payload: canonicalPayload,
     createdAt: input.now,
   };
   const manifestDigest = await deriveAiActionManifestDigest(unsigned);
@@ -102,7 +110,7 @@ export async function persistAiActionManifest(
       manifestId, task.taskId, task.tenantId, task.principal.id,
       input.capabilityId, input.actionType, resource.type, resource.id,
       resource.expectedVersion ?? null, task.policyVersion,
-      JSON.stringify(parsedManifest.data.payload), manifestDigest, input.now,
+      canonicalPayloadJson, manifestDigest, input.now,
     ).run();
     if (result.meta.changes !== 1) {
       return { persisted: false, reason: "manifest_already_exists" };
