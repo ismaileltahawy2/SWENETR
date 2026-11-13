@@ -127,7 +127,60 @@
       "0123",
       "0180"
     ],
-    "ordering_review_required": true
+    "ordering_review_required": true,
+    "branch_count": 74,
+    "open_pull_requests": 54,
+    "open_draft_pull_requests": 54,
+    "active_work_branch": "docs/parallel-development-engine-20261110",
+    "active_integration_pr_number": 74,
+    "active_integration_stack": [
+      {
+        "pr": 74,
+        "head": "docs/parallel-development-engine-20261110",
+        "base": "feat/partial-reversal-on-referral-settlement-stack-20261104"
+      },
+      {
+        "pr": 72,
+        "head": "feat/partial-reversal-on-referral-settlement-stack-20261104",
+        "base": "feat/automatic-referral-settlement-after-fulfillment-20261103"
+      },
+      {
+        "pr": 70,
+        "head": "feat/automatic-referral-settlement-after-fulfillment-20261103",
+        "base": "feat/commission-250bp-referral-writer-integration-20261103"
+      },
+      {
+        "pr": 69,
+        "head": "feat/commission-250bp-referral-writer-integration-20261103",
+        "base": "feat/referral-settlement-atomic-writer-20261103"
+      },
+      {
+        "pr": 68,
+        "head": "feat/referral-settlement-atomic-writer-20261103",
+        "base": "feat/transaction-referral-target-next-hop-20261103"
+      },
+      {
+        "pr": 66,
+        "head": "feat/transaction-referral-target-next-hop-20261103",
+        "base": "feat/referral-tree-path-contributions-prstack-20261102"
+      },
+      {
+        "pr": 65,
+        "head": "feat/referral-tree-path-contributions-prstack-20261102",
+        "base": "feat/stockout-route-chain-snapshots-prstack-20261101"
+      },
+      {
+        "pr": 64,
+        "head": "feat/stockout-route-chain-snapshots-prstack-20261101",
+        "base": "feat/referral-settlement-audit-ledger-20261031"
+      },
+      {
+        "pr": 60,
+        "head": "feat/referral-settlement-audit-ledger-20261031",
+        "base": "fix/referral-beneficiary-both-roles-20261030"
+      }
+    ],
+    "integration_cleanup_required": true
   },
   "selected_migration_evidence": [
     "0060_order_request_idempotency.sql",
