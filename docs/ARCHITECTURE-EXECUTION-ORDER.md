@@ -1178,3 +1178,8 @@ Next: verify the exact head, then continue auditing remaining owner financial pr
 
 
 Follow-up: the owner summary UI exposes the precision bucket explicitly and keys rows by currency + precision + component, avoiding collisions when historical rows for one currency carry different recorded precision. Source committed; exact-head CI status must be checked after this documentation batch.
+
+
+### Stockout dashboard eligibility parity — source/test committed; CI pending
+
+Align the merchant product dashboard's displayed fulfilled-sales count with the stockout candidate API: count by merchant and canonical product identity, not listing-specific product ID; return zero for products without canonical identity. This removes a UI false-negative while leaving server-side eligibility policy unchanged. Test asserts the canonical identity query. Next: exact-head CI verification, then audit the remaining stockout dashboard predicates against the candidate API so no eligibility control is enforced only in the browser.
