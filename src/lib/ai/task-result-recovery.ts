@@ -88,13 +88,18 @@ export async function recoverPersistedAiTaskCompletion(
     return { recovered: false, reason: "invalid_persisted_task" };
   }
   const task = parsedTask.data;
+  const requiresResourceId = input.request.capabilityId === "orders.customer.timeline.read-own"
+    || input.request.capabilityId === "orders.merchant.timeline.read-own";
   if (row.tenant_id !== input.request.tenantId
     || row.principal_kind !== "human"
     || row.principal_id !== input.request.principalId
     || task.principal.kind !== "human"
     || task.principal.id !== input.request.principalId
     || task.tenantId !== input.request.tenantId
-    || (input.request.resourceId !== undefined && (task.resourceScope.length !== 1 || task.resourceScope[0].id !== input.request.resourceId))
+    || task.resourceScope.length !== 1
+    || (requiresResourceId && !input.request.resourceId?.trim())
+    || (!requiresResourceId && input.request.resourceId !== undefined)
+    || (input.request.resourceId !== undefined && task.resourceScope[0].id !== input.request.resourceId)
     || task.mode !== input.request.mode
     || task.idempotencyKey !== input.request.idempotencyKey
     || task.capabilityIds.length !== 1
