@@ -99,7 +99,8 @@
       "domain": "commerce_core",
       "coverage_status": "partial",
       "source_file_ids": [
-        "SRC-COMMERCE-API"
+        "SRC-COMMERCE-API",
+        "TEST-ORDER-PLACEMENT"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -111,7 +112,8 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "SRC-CURRENCY-CONVERSION",
-        "SRC-CURRENCY-MINOR-UNITS"
+        "SRC-CURRENCY-MINOR-UNITS",
+        "TEST-ORDER-PLACEMENT"
       ],
       "limitations": [
         "The minor-unit helper is a legacy runtime helper, not authoritative versioned currency provenance. P0-A source-definition and immutable snapshot lineage remains open."
@@ -175,7 +177,8 @@
       "domain": "fx_gold_reference",
       "coverage_status": "partial",
       "source_file_ids": [
-        "SRC-CURRENCY-CONVERSION"
+        "SRC-CURRENCY-CONVERSION",
+        "TEST-CURRENCY-CONVERSION-WRITER"
       ],
       "limitations": [
         "Currency conversion persistence is indexed; no authoritative gold quote provider/ingestion source is verified in this slice."
@@ -213,12 +216,14 @@
       "coverage_status": "partial",
       "source_file_ids": [
         "TEST-ASSOCIATION-POOL",
-        "TEST-MERCHANT-DASHBOARD",
+        "TEST-BUDGET-SURPLUS",
+        "TEST-CURRENCY-CONVERSION-WRITER",
         "TEST-CURRENCY-MINOR",
         "TEST-FULFILLMENT-RECOVERY",
-        "TEST-TAHAWY-CURRENCY",
+        "TEST-MERCHANT-DASHBOARD",
+        "TEST-ORDER-PLACEMENT",
         "TEST-PARTIAL-REVERSAL",
-        "TEST-BUDGET-SURPLUS"
+        "TEST-TAHAWY-CURRENCY"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -238,6 +243,72 @@
   ],
   "files": [
     {
+      "file_id": "CI-CIRCLECI",
+      "path": ".circleci/config.yml",
+      "git_blob_sha": "b42eccc38834d6376a9904ccdff2ece7088f9eb1",
+      "evidence_kind": "verification_pipeline",
+      "layer_ids": [
+        "L11",
+        "L12"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix"
+      ],
+      "scope": "CircleCI verification and read-only PDSE inventory/plan/ledger generation steps; blob SHA not captured in this audit."
+    },
+    {
+      "file_id": "MIG-ASSOCIATION-PAIRED-GUARD",
+      "path": "migrations/0157_association_tahawy_reversal_requires_paired_controls.sql",
+      "git_blob_sha": "8d9117f9e373a8facaff66c9439d5e07825e3b50",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-SOURCE-FAMILY-REVERSAL-READINESS-20261110.md"
+      ],
+      "scope": "Fail-closed paired-reversal guard; not a paired compensation implementation."
+    },
+    {
+      "file_id": "MIG-ASSOCIATION-SELLER-GUARD",
+      "path": "migrations/0158_association_seller_exclusion_guards.sql",
+      "git_blob_sha": "1b6d428c62f9e21ea5b41dc9a68cd61598009efb",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
+      ],
+      "scope": "Association seller-exclusion guards."
+    },
+    {
+      "file_id": "MIG-LEDGER-NO-REPLACE",
+      "path": "migrations/0164_financial_ledgers_no_replace.sql",
+      "git_blob_sha": "58b0ad922e9f73f1682b778bb5c1528faf8e4a81",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L6"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
+      ],
+      "scope": "No-REPLACE controls for financial ledgers."
+    },
+    {
+      "file_id": "MIG-TAHAWY-NO-REPLACE",
+      "path": "migrations/0165_tahawy_component_and_surplus_no_replace.sql",
+      "git_blob_sha": "525bf4ce3428f369b7d571278601b1689449b1e1",
+      "evidence_kind": "migration_guard",
+      "layer_ids": [
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
+      ],
+      "scope": "No-REPLACE controls for TAHAWY components and surplus."
+    },
+    {
       "file_id": "SRC-COMMERCE-API",
       "path": "src/lib/api/commerce.functions.ts",
       "git_blob_sha": "d0264047f36b0bb4c5119354e6b9b29fdff79912",
@@ -253,6 +324,20 @@
         "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md"
       ],
       "scope": "Account/session handlers, product/order/fulfillment, commission accrual and selected owner/merchant read handlers."
+    },
+    {
+      "file_id": "SRC-COMMISSION-TAHAWY",
+      "path": "src/lib/commerce/commission-tahawy.ts",
+      "git_blob_sha": "a06407c08f54293d41d3a674ce2ef33e8dc6a62e",
+      "evidence_kind": "implementation_source",
+      "layer_ids": [
+        "L4",
+        "L7"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
+      ],
+      "scope": "Exact BigInt commission/TAHAWY calculation and component splitting."
     },
     {
       "file_id": "SRC-CURRENCY-CONVERSION",
@@ -280,20 +365,6 @@
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
       "scope": "Legacy currency minor-unit helper; explicitly not an authoritative versioned currency-definition source."
-    },
-    {
-      "file_id": "SRC-COMMISSION-TAHAWY",
-      "path": "src/lib/commerce/commission-tahawy.ts",
-      "git_blob_sha": "a06407c08f54293d41d3a674ce2ef33e8dc6a62e",
-      "evidence_kind": "implementation_source",
-      "layer_ids": [
-        "L4",
-        "L7"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
-      ],
-      "scope": "Exact BigInt commission/TAHAWY calculation and component splitting."
     },
     {
       "file_id": "SRC-REFERRAL-ATTRIBUTION",
@@ -349,97 +420,6 @@
       "scope": "Pure partial-reversal validation only; no persistence or authorization."
     },
     {
-      "file_id": "MIG-ASSOCIATION-PAIRED-GUARD",
-      "path": "migrations/0157_association_tahawy_reversal_requires_paired_controls.sql",
-      "git_blob_sha": "8d9117f9e373a8facaff66c9439d5e07825e3b50",
-      "evidence_kind": "migration_guard",
-      "layer_ids": [
-        "L7"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-SOURCE-FAMILY-REVERSAL-READINESS-20261110.md"
-      ],
-      "scope": "Fail-closed paired-reversal guard; not a paired compensation implementation."
-    },
-    {
-      "file_id": "MIG-ASSOCIATION-SELLER-GUARD",
-      "path": "migrations/0158_association_seller_exclusion_guards.sql",
-      "git_blob_sha": "1b6d428c62f9e21ea5b41dc9a68cd61598009efb",
-      "evidence_kind": "migration_guard",
-      "layer_ids": [
-        "L7"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
-      ],
-      "scope": "Association seller-exclusion guards."
-    },
-    {
-      "file_id": "MIG-LEDGER-NO-REPLACE",
-      "path": "migrations/0164_financial_ledgers_no_replace.sql",
-      "git_blob_sha": "58b0ad922e9f73f1682b778bb5c1528faf8e4a81",
-      "evidence_kind": "migration_guard",
-      "layer_ids": [
-        "L6"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
-      ],
-      "scope": "No-REPLACE controls for financial ledgers."
-    },
-    {
-      "file_id": "MIG-TAHAWY-NO-REPLACE",
-      "path": "migrations/0165_tahawy_component_and_surplus_no_replace.sql",
-      "git_blob_sha": "525bf4ce3428f369b7d571278601b1689449b1e1",
-      "evidence_kind": "migration_guard",
-      "layer_ids": [
-        "L7"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-FINANCIAL-WRITER-AUTHORIZATION-MAP-20261110.md"
-      ],
-      "scope": "No-REPLACE controls for TAHAWY components and surplus."
-    },
-    {
-      "file_id": "UI-STOREFRONT",
-      "path": "src/routes/index.tsx",
-      "git_blob_sha": "729425974b47caf53c024cd7c46db94d9a87bbb2",
-      "evidence_kind": "ui_consumer",
-      "layer_ids": [
-        "L10"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
-      ],
-      "scope": "Public storefront product-card and selected-product presentation."
-    },
-    {
-      "file_id": "UI-MERCHANT-DASHBOARD",
-      "path": "src/routes/dashboard.tsx",
-      "git_blob_sha": "a1a34b244c0603ca62a6fdba558dc4e162e66627",
-      "evidence_kind": "ui_consumer",
-      "layer_ids": [
-        "L10"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
-      ],
-      "scope": "Merchant dashboard, product inventory, sales KPI and referral surfaces."
-    },
-    {
-      "file_id": "UI-OWNER-DEVELOPER",
-      "path": "src/routes/developer.tsx",
-      "git_blob_sha": "ed1f521c1cdc04cc732ac854070569385e1e105b",
-      "evidence_kind": "ui_consumer",
-      "layer_ids": [
-        "L10"
-      ],
-      "evidence_refs": [
-        "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage"
-      ],
-      "scope": "Owner/developer Budget Surplus and private owner read surface."
-    },
-    {
       "file_id": "TEST-ASSOCIATION-POOL",
       "path": "tests/association-tahawy-pool-guard.test.ts",
       "git_blob_sha": "c689ddb4c5cd72da6d82d9e412b687d7f30fe26c",
@@ -454,9 +434,9 @@
       "scope": "SQLite Association eligibility, TAHAWY aggregate and paired-reversal guard tests."
     },
     {
-      "file_id": "TEST-MERCHANT-DASHBOARD",
-      "path": "tests/merchant-dashboard-attribution.test.ts",
-      "git_blob_sha": "6f77e416351cc1257396e01b4832c11d64dca516",
+      "file_id": "TEST-BUDGET-SURPLUS",
+      "path": "tests/budget-surplus-ledger.test.ts",
+      "git_blob_sha": "0adebac69aabcfb70f7dc4bb16db918d1699a7ad",
       "evidence_kind": "test_source",
       "layer_ids": [
         "L9",
@@ -465,7 +445,21 @@
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Merchant dashboard attribution SQL shape; not mixed-currency/release-aware aggregation proof."
+      "scope": "Owner Budget Surplus ledger read model and row-level control tests."
+    },
+    {
+      "file_id": "TEST-CURRENCY-CONVERSION-WRITER",
+      "path": "tests/currency-conversion-writer.test.ts",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L8",
+        "L11"
+      ],
+      "git_blob_sha": "529d15a2941b4f4bea70fed14088d6d836b8471a",
+      "scope": "Reporting/comparison conversion writer idempotency, exact retry, source amount/currency/precision matching, readback and settlement exclusion; release-ID provenance remains untested.",
+      "evidence_refs": [
+        "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
+      ]
     },
     {
       "file_id": "TEST-CURRENCY-MINOR",
@@ -497,19 +491,33 @@
       "scope": "Generic synthetic fulfillment batch recovery evidence; not Association-specific readback proof."
     },
     {
-      "file_id": "TEST-TAHAWY-CURRENCY",
-      "path": "tests/tahawy-currency-context-reversals.test.ts",
-      "git_blob_sha": "f12e09ae0e985599c9743f23f3d438c6bc254fdd",
+      "file_id": "TEST-MERCHANT-DASHBOARD",
+      "path": "tests/merchant-dashboard-attribution.test.ts",
+      "git_blob_sha": "6f77e416351cc1257396e01b4832c11d64dca516",
       "evidence_kind": "test_source",
       "layer_ids": [
-        "L3",
-        "L7",
+        "L9",
         "L11"
       ],
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "TAHAWY currency/digit context and reversal tests; release-ID collision coverage remains absent."
+      "scope": "Merchant dashboard attribution SQL shape; not mixed-currency/release-aware aggregation proof."
+    },
+    {
+      "file_id": "TEST-ORDER-PLACEMENT",
+      "path": "tests/order-placement-idempotency.test.ts",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L11"
+      ],
+      "git_blob_sha": "4223956d21a53d8ec33ceb2c377942748127a983",
+      "scope": "Order placement replay identity, currency minor-digit presence, route snapshot completeness and lost-ack recovery; does not prove immutable currency-definition release propagation.",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
+      ]
     },
     {
       "file_id": "TEST-PARTIAL-REVERSAL",
@@ -526,32 +534,58 @@
       "scope": "Pure reversal validator tests; does not establish persisted paired compensation."
     },
     {
-      "file_id": "TEST-BUDGET-SURPLUS",
-      "path": "tests/budget-surplus-ledger.test.ts",
-      "git_blob_sha": "0adebac69aabcfb70f7dc4bb16db918d1699a7ad",
+      "file_id": "TEST-TAHAWY-CURRENCY",
+      "path": "tests/tahawy-currency-context-reversals.test.ts",
+      "git_blob_sha": "f12e09ae0e985599c9743f23f3d438c6bc254fdd",
       "evidence_kind": "test_source",
       "layer_ids": [
-        "L9",
+        "L3",
+        "L7",
         "L11"
       ],
       "evidence_refs": [
         "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "Owner Budget Surplus ledger read model and row-level control tests."
+      "scope": "TAHAWY currency/digit context and reversal tests; release-ID collision coverage remains absent."
     },
     {
-      "file_id": "CI-CIRCLECI",
-      "path": ".circleci/config.yml",
-      "git_blob_sha": "b42eccc38834d6376a9904ccdff2ece7088f9eb1",
-      "evidence_kind": "verification_pipeline",
+      "file_id": "UI-MERCHANT-DASHBOARD",
+      "path": "src/routes/dashboard.tsx",
+      "git_blob_sha": "a1a34b244c0603ca62a6fdba558dc4e162e66627",
+      "evidence_kind": "ui_consumer",
       "layer_ids": [
-        "L11",
-        "L12"
+        "L10"
       ],
       "evidence_refs": [
-        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix"
+        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
       ],
-      "scope": "CircleCI verification and read-only PDSE inventory/plan/ledger generation steps; blob SHA not captured in this audit."
+      "scope": "Merchant dashboard, product inventory, sales KPI and referral surfaces."
+    },
+    {
+      "file_id": "UI-OWNER-DEVELOPER",
+      "path": "src/routes/developer.tsx",
+      "git_blob_sha": "ed1f521c1cdc04cc732ac854070569385e1e105b",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage"
+      ],
+      "scope": "Owner/developer Budget Surplus and private owner read surface."
+    },
+    {
+      "file_id": "UI-STOREFRONT",
+      "path": "src/routes/index.tsx",
+      "git_blob_sha": "729425974b47caf53c024cd7c46db94d9a87bbb2",
+      "evidence_kind": "ui_consumer",
+      "layer_ids": [
+        "L10"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md"
+      ],
+      "scope": "Public storefront product-card and selected-product presentation."
     }
   ]
 }
