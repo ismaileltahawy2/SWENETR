@@ -146,7 +146,6 @@ function AiWorkspacePage() {
                 ) : (
                   <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 520, overflow: "auto" }}>{JSON.stringify(result.data, null, 2)}</pre>
                 )}
-                <a href={"/admin/ai-tasks/" + result.taskId}>فتح سجل التدقيق</a>
               </>
             ) : <p>لم تكتمل المهمة: {result.reason}</p>}
           </section>
