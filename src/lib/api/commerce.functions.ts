@@ -24,6 +24,8 @@ import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
+import { authorizeAiTask } from "../ai/task-authorization";
+import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -493,6 +495,84 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
     return { user, ...timeline };
   });
 
+
+/**
+ * Authenticated, read-only bridge from AI task contracts to the existing
+ * commerce read models. Resource IDs are collection-owner IDs for scoped
+ * collections; SQL query functions still enforce ownership independently.
+ * This adapter intentionally has no write/dispatch path.
+ */
+export const readAiCommerceResource = createServerFn({ method: "POST" })
+  .validator(aiTaskEnvelopeSchema)
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    if (data.principal.kind !== "human") {
+      return { ok: false as const, reason: "human_session_required" as const };
+    }
+    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1) {
+      return { ok: false as const, reason: "unsupported_read_request" as const };
+    }
+
+    const resource = data.resourceScope[0];
+    const capabilityId = data.capabilityIds[0];
+    const collectionResourceId = resource.type === "public_catalog_product"
+      ? "catalog"
+      : actor.id;
+    if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
+      return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
+
+    const authorization = authorizeAiTask(data, {
+      authenticated: true,
+      actorId: actor.id,
+      role: actor.role,
+      tenantId: actor.id,
+      now: new Date().toISOString(),
+      resourceOwners: {
+        [`customer_order:${actor.id}`]: actor.id,
+        [`merchant_order:${actor.id}`]: actor.id,
+        [`merchant_inventory:${actor.id}`]: actor.id,
+      },
+    });
+    if (!authorization.allowed) {
+      return { ok: false as const, reason: authorization.reason };
+    }
+
+    switch (capabilityId) {
+      case "catalog.public.read":
+        if (resource.type !== "public_catalog_product") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return { ok: true as const, taskId: data.taskId, resource: "public_catalog" as const,
+          data: await listPublicCatalogOffers(db) };
+
+      case "orders.customer.read-own":
+        if (actor.role !== "customer" || resource.type !== "customer_order") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return { ok: true as const, taskId: data.taskId, resource: "customer_orders" as const,
+          data: await listCustomerOrders(db, actor.id) };
+
+      case "orders.merchant.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_order") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return { ok: true as const, taskId: data.taskId, resource: "merchant_orders" as const,
+          data: (await getMerchantDashboardReadModel(db, actor.id)).orders };
+
+      case "inventory.merchant.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return { ok: true as const, taskId: data.taskId, resource: "merchant_inventory" as const,
+          data: (await getMerchantDashboardReadModel(db, actor.id)).products };
+
+      default:
+        return { ok: false as const, reason: "capability_denied" as const };
+    }
+  });
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
