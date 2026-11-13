@@ -66,6 +66,14 @@ const DOMAIN_TO_WORKSTREAMS = {
   release: ["REL"],
 };
 
+const OWNERSHIP_REVIEW_DECISION_FOCUS = {
+  L3: "Approve the authoritative currency-definition source/release and accountable owner; preserve immutable precision provenance through every amount-bearing writer and consumer.",
+  L5: "Separate verified registration ancestry from order/stockout transaction-route attribution; define actors, roles, next-hop facts and source-family evidence.",
+  L6: "Name the primary ledger owner and supporting persistence/writer boundaries; freeze source-specific lifecycle, conservation, idempotency, reserve, reversal and authorization rules.",
+  L7: "Freeze TAHAWY aggregation and Association cohort/paired-projection semantics, including exact product eligibility, zero-minor disposition, held liability and claim-source evidence.",
+  L8: "Define authenticated FX/gold quote ingestion, provider trust, quote provenance, timestamp precision and source/target tuple; preserve the reporting-only boundary.",
+};
+
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
 const DOMAIN_DEPENDENCY_GRAPH_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-domain-dependency-graph.json"));
@@ -571,6 +579,8 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
         candidate_workstreams: [...mapping.candidate_workstreams],
         evidence_refs: [...mapping.evidence_refs],
         confidence: mapping.confidence,
+        decision_focus: OWNERSHIP_REVIEW_DECISION_FOCUS[mapping.layer_id] ??
+          "Resolve accountable primary/supporting ownership from the cited source evidence without promoting candidates.",
         roles: [],
         acceptance: [
           `Review primary and supporting ownership for ${mapping.domain} using its evidence references; candidate workstreams (${mapping.candidate_workstreams.join(", ")}) are investigation leads, not approved assignments.`,
