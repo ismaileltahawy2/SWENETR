@@ -226,6 +226,40 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("rejects non-ISO timestamps and accessor-backed actor metadata without invoking getters", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      let getterCalls = 0;
+      const hostileActor = Object.defineProperty({}, "kind", {
+        enumerable: true,
+        get() { getterCalls += 1; return "system"; },
+      });
+      const base = {
+        taskId: task.taskId,
+        from: "queued" as const,
+        to: "policy_checked" as const,
+        expectedVersion: 0,
+        actor,
+        reasonCode: "policy_preflight_passed",
+        now,
+      };
+      expect(await createAiTaskRun(db, {
+        task, now: "November 13, 2026", actor,
+      })).toEqual({ ok: false, reason: "task_conflict" }).not;
+      expect(await transitionAiTaskRun(db, {
+        ...base, now: "November 13, 2026",
+      })).toEqual({ ok: false, reason: "invalid_transition" });
+      expect(await transitionAiTaskRun(db, {
+        ...base, actor: hostileActor as never,
+      })).toEqual({ ok: false, reason: "invalid_transition" });
+      expect(getterCalls).toBe(0);
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects invalid task creation actor and timestamp before inserting rows", async () => {
     const { sqlite, db } = createDatabase();
     try {
