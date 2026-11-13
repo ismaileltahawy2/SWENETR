@@ -987,3 +987,13 @@ Direct inspection traced merchant fulfillment through current 2.5% commission ca
 The main architectural constraint is that fulfillment and allocation are currently coupled in one guarded D1 batch. Future modularization must preserve the atomic transaction, conservation, idempotency and ambiguous-acknowledgement recovery behavior. The historical 1% helper remains deprecated compatibility; new allocation admission is guarded to 250bp and 50/20/20/10.
 
 Test sources are present, but execution is not claimed by this static review. No financial runtime or schema was changed.
+
+
+### First bounded architecture implementation — public catalog query
+
+Implemented the first CORE-08 vertical slice:
+- `src/lib/commerce/catalog-queries.ts` owns the read-only public offer projection.
+- `src/lib/api/commerce.functions.ts` now delegates `listProducts` to that module; selected fields, active/not-deleted filter, ordering and limit are preserved.
+- `tests/catalog-queries.test.ts` covers the query contract and empty results.
+
+This is a narrow non-financial module extraction. It does not change order, inventory, financial, identity or route behavior and adds no migration. The test remains authored/unverified pending exact-HEAD CI.
