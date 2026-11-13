@@ -876,3 +876,14 @@ The inventory now emits deterministic summaries for both module-reference syntax
 ### Scan-root canonicalization and exclusions
 
 The inventory canonicalizes root paths, removes redundant descendant roots, and applies excluded-directory policy even to explicit root arguments. This prevents duplicate traversal and avoids allowing an explicitly named nested path to bypass standard scan exclusions.
+
+## Core system architecture baseline — 2026-11-13
+
+The owner directed that foundational SWENETR product architecture take precedence over continued expansion of the PDSE engineering utility. The core architecture baseline is recorded in:
+
+- `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md` — system context, seven architecture planes, bounded contexts, transaction flow, financial boundaries, AI operating model, integration model, source baseline, and ordered architecture backlog.
+- `schemas/swenetr-core-architecture-v1.json` — structured context catalog, dependency rules, invariants, architecture decisions and implementation gates.
+
+PDSE feature expansion is paused. PDSE remains a supporting tool for narrowly scoped verification; it is not a SWENETR product domain and must not consume the main architecture effort.
+
+The next architecture work is the canonical entity/aggregate catalog and ownership model, followed by identity/authorization and the order/route/inventory lifecycle. Each artifact must distinguish approved policy, source-confirmed implementation, proposed design, and unresolved owner decisions. The baseline does not authorize implementation, migration, financial writes, payout, production release, deployment or publication.
