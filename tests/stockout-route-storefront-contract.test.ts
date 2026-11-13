@@ -13,6 +13,9 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("terminal.original_product_id=r.original_product_id");
   expect(api).toContain("terminal.route_status='listing_hidden'");
   expect(api).toContain("r.route_status IN ('restock_notified','listing_hidden')");
+  expect(api).toContain("receiving.canonical_product_id=r.canonical_product_id");
+  expect(api).toContain("origin.canonical_product_id=r.canonical_product_id");
+  expect(api).toContain("origin.owner_id=r.original_merchant_id");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
   expect(storefront).toContain('stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined');
