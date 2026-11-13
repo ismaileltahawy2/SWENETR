@@ -566,7 +566,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       // A retry may only replay the exact immutable task's stored read result.
       // It must never dispatch the read adapter again under an existing task ID.
       const existing = await db.prepare(
-        `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,
+        `SELECT r.task_id,r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,
                 x.result_json
          FROM ai_task_runs r
          LEFT JOIN ai_task_results x
@@ -575,7 +575,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
            AND r.principal_kind='human' AND r.principal_id=?
          LIMIT 1`,
       ).bind(actor.id, request.requestId, actor.id).first<{
-        envelope_json: string; tenant_id: string; principal_kind: string;
+        task_id: string; envelope_json: string; tenant_id: string; principal_kind: string;
         principal_id: string; state: string; result_json: string | null;
       }>();
       if (!existing || existing.tenant_id !== actor.id
@@ -587,7 +587,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       }
       try {
         const recovery = await recoverPersistedAiTaskCompletion(db, {
-          taskId: data.taskId,
+          taskId: existing.task_id,
           request: {
             idempotencyKey: request.requestId,
             capabilityId: request.capabilityId,
@@ -788,7 +788,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     if (!created.ok) {
       if (created.reason !== "task_conflict") return { ok: false as const, reason: created.reason };
       const existing = await db.prepare(
-        `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
+        `SELECT r.task_id,r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
          FROM ai_task_runs r
          LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
          WHERE r.tenant_id=? AND r.idempotency_key=?
