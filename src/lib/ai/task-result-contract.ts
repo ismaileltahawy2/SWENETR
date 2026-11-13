@@ -96,6 +96,16 @@ const capabilityOutputSchemas = {
   }).strict(),
 } as const;
 
+const capabilityResourceTypes: Record<keyof typeof capabilityOutputSchemas, string> = {
+  "catalog.public.read": "public_catalog_product",
+  "merchants.public.directory.read": "public_merchant_summary",
+  "orders.customer.read-own": "customer_order",
+  "orders.merchant.read-own": "merchant_order",
+  "inventory.merchant.read-own": "merchant_inventory",
+  "orders.customer.timeline.read-own": "customer_order",
+  "orders.merchant.timeline.read-own": "merchant_order",
+};
+
 const boundedReadOutput = z.union([
   z.record(z.string(), z.unknown()),
   z.array(z.unknown()),
@@ -176,7 +186,10 @@ export function validateAiTaskResult(
     }
     const capabilityId = task.capabilityIds[0] as keyof typeof capabilityOutputSchemas;
     const outputSchema = capabilityOutputSchemas[capabilityId];
-    if (!outputSchema || !outputSchema.safeParse(result.output).success) {
+    const expectedResourceType = capabilityResourceTypes[capabilityId];
+    if (!outputSchema || !expectedResourceType || task.resourceScope.length !== 1 ||
+        task.resourceScope[0].type !== expectedResourceType ||
+        !outputSchema.safeParse(result.output).success) {
       return { accepted: false, reason: "invalid_result" };
     }
   }
