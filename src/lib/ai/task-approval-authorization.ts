@@ -7,7 +7,8 @@ export type TaskApprovalDecision =
       | "invalid_task"
       | "task_not_executable"
       | "task_resource_scope_invalid"
-      | "approval_reference_mismatch" };
+      | "approval_reference_mismatch"
+      | "non_human_requester" };
 
 /**
  * Pure preflight binding an approved action to one executable task.
