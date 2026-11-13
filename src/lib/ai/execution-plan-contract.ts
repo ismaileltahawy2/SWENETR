@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AGENT_CAPABILITIES } from "./capability-registry";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 const bounded = z.string().trim().min(1).max(160);
 const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -79,9 +80,9 @@ export async function validateAiExecutionPlan(
   taskInput: unknown,
   planInput: unknown,
 ): Promise<ExecutionPlanDecision> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(taskInput));
   if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
-  const parsedPlan = aiExecutionPlanSchema.safeParse(planInput);
+  const parsedPlan = aiExecutionPlanSchema.safeParse(snapshotPlainData(planInput));
   if (!parsedPlan.success) return { accepted: false, reason: "invalid_plan" };
 
   const task = parsedTask.data;
