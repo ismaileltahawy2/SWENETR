@@ -969,3 +969,9 @@ The next deliverable must be CORE-02, not another PDSE enhancement.
 - CORE-03 identity/business membership and scoped authorization matrix: **NEXT ACTIVE DELIVERABLE**. The current source role enum is not to be mistaken for the full target actor/business model.
 - CORE-05 financial source-of-truth and ledger-family boundaries follows the identity and transaction contracts.
 - All three drafted artifacts are architecture proposals, not frozen implementation contracts. No runtime or schema migration was made by these architecture commits.
+
+### Core architecture status update — 2026-11-13 (continued)
+
+- CORE-03 identity, business membership, delegated roles and scoped authorization: **DRAFTED** in `docs/SWENETR-IDENTITY-BUSINESS-MEMBERSHIP-AUTHORIZATION-ARCHITECTURE-20261113.md` and `schemas/swenetr-identity-authorization-model-v1.json`.
+- CORE-04 order, route and inventory lifecycle: **DRAFTED** in `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`.
+- Next active deliverable: **CORE-05 financial source-of-truth and ledger-family architecture**, with source-specific ownership and explicit separation of allocation, reserve, ledger, TAHAWY, Association, Budget Surplus and settlement. Preserve the 2.5% policy and all existing currency/wallet restrictions; do not implement financial changes.
