@@ -4,6 +4,7 @@ import {
   getAccount,
   readAiCommerceResource,
   prepareAiSupplierWorkspace,
+  listMyAiTaskRuns,
 } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/ai")({ component: AiWorkspacePage });
@@ -12,6 +13,8 @@ type Account = Awaited<ReturnType<typeof getAccount>>["user"];
 type ReadResult = Awaited<ReturnType<typeof readAiCommerceResource>>;
 type PrepareResult = Awaited<ReturnType<typeof prepareAiSupplierWorkspace>>;
 type WorkspaceResult = ReadResult | PrepareResult;
+type TaskHistoryResult = Awaited<ReturnType<typeof listMyAiTaskRuns>>;
+type TaskHistory = Extract<TaskHistoryResult, { ok: true }>["tasks"];
 
 const FIELD_LABELS: Record<string, string> = {
   id: "رقم السجل", title: "المنتج", productTitle: "المنتج", description: "الوصف",
@@ -83,6 +86,8 @@ function AiWorkspacePage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<WorkspaceResult | null>(null);
+  const [taskHistory, setTaskHistory] = useState<TaskHistory>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -91,6 +96,11 @@ function AiWorkspacePage() {
       setAccount(user);
       setLoading(false);
       if (!user) setMessage("سجّل الدخول لاستخدام مساعد العمليات.");
+      else {
+        void listMyAiTaskRuns().then((history) => {
+          if (active && history.ok) setTaskHistory(history.tasks);
+        }).catch(() => { /* Task history remains optional if the ledger is unavailable. */ });
+      }
     }).catch(() => {
       if (active) {
         setMessage("تعذر التحقق من جلسة الحساب.");
@@ -99,6 +109,19 @@ function AiWorkspacePage() {
     });
     return () => { active = false; };
   }, []);
+
+  async function refreshTaskHistory() {
+    if (historyLoading) return;
+    setHistoryLoading(true);
+    try {
+      const history = await listMyAiTaskRuns();
+      if (history.ok) setTaskHistory(history.tasks);
+    } catch {
+      setMessage("تعذر تحديث سجل المهام.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
 
   async function runCapability(capability: "catalog.public.read" | "orders.customer.read-own" | "orders.merchant.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
     if (!account || busy) return;
@@ -192,6 +215,29 @@ function AiWorkspacePage() {
               ))}
             </section>
           </>
+        ) : null}
+
+        {account ? (
+          <section style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0 }}>سجل مهامي الأخيرة</h2>
+              <button type="button" className="sw-button" onClick={() => void refreshTaskHistory()} disabled={historyLoading}>
+                {historyLoading ? "جارٍ التحديث…" : "تحديث السجل"}
+              </button>
+            </div>
+            {taskHistory.length === 0 ? <p style={{ margin: 0, opacity: 0.7 }}>لا توجد مهام سابقة مسجلة لهذا الحساب.</p> : (
+              <div style={{ display: "grid", gap: 10 }}>
+                {taskHistory.map((task) => (
+                  <article key={task.taskId} style={{ padding: 12, border: "1px solid currentColor", borderRadius: 10, display: "grid", gap: 5 }}>
+                    <strong>{FIELD_LABELS[task.intent] ?? task.intent}</strong>
+                    <span>الحالة: {task.state} · النمط: {task.mode}{task.resultStatus ? " · النتيجة: " + task.resultStatus : ""}</span>
+                    <code style={{ overflowWrap: "anywhere", fontSize: 12 }}>{task.taskId}</code>
+                    <small style={{ opacity: 0.7 }}>آخر تحديث: {new Date(task.updatedAt).toLocaleString("ar-EG")}</small>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         ) : null}
 
         {message ? <p role="alert">{message}</p> : null}
