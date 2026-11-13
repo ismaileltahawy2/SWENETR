@@ -1198,3 +1198,8 @@ The public route-options projection now rechecks the receiving and origin listin
 ### Storefront route test precision — source/test committed; CI pending
 
 The public route-options test now scopes its SQL contract assertions to the listPublicStockoutRouteOptions handler instead of searching the full API module. This prevents unrelated code from satisfying the assertions accidentally. Test-only hardening; no runtime behavior changed. Verify on exact HEAD.
+
+
+### Public route projection now requires linked chain-hop evidence — source/test committed; CI pending
+
+The public route-options query now requires the legacy route-to-hop link and exact sequential hop/chain identity, including source/receiver product and merchant, canonical product and manufacturing year. This aligns the storefront's selectable routes with the order-placement snapshot prerequisite and hides historical rows lacking link evidence instead of presenting unusable choices. Added source-contract assertions. Read-only; no migration or financial write. Verify exact HEAD.
