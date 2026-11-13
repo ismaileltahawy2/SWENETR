@@ -488,3 +488,15 @@ test("fulfillment recovery readbacks require exact route snapshot and terminal e
   expect(count("AND o.merchant_id=terminal.receiving_merchant_id")).toBe(3);
   expect(count("AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}")).toBe(4);
 });
+
+
+test("fulfilled-order success and recovery reject duplicate commission audit events", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const count = (needle: string) => source.split(needle).length - 1;
+
+  // Completed-order replay and ambiguous-batch readback require exactly one
+  // commission_allocated event by this merchant. The in-batch sentinel enforces
+  // the same cardinality before a successful fulfillment can commit.
+  expect(count("WHERE e.order_id=o.id AND e.event_type='commission_allocated'\\n               AND e.actor_user_id=?)=1")).toBe(2);
+  expect(count("exact_events.event_type='commission_allocated' AND exact_events.actor_user_id=?)=1")).toBe(1);
+});
