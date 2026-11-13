@@ -17,7 +17,7 @@ const task = {
   tenantId: "owner-1",
   intent: "merchant.policy.update",
   mode: "execute" as const,
-  resourceScope: [{ type: "merchant_policy", id: "policy-01", tenantId: "owner-1" }],
+  resourceScope: [{ type: "merchant_policy", id: "policy-01", tenantId: "owner-1", expectedVersion: "v1" }],
   capabilityIds: ["merchant.policy.update"],
   policyVersion: "policy-v1",
   correlationId: "55555555-5555-4555-8555-555555555555",
@@ -32,7 +32,7 @@ const manifestProposal = {
   taskId: task.taskId, tenantId: task.tenantId, requesterId: task.principal.id,
   capabilityId: task.capabilityIds[0], actionType: "merchant.policy.update",
   resourceType: task.resourceScope[0].type, resourceId: task.resourceScope[0].id,
-  expectedVersion: null, policyVersion: task.policyVersion,
+  expectedVersion: "v1", policyVersion: task.policyVersion,
   payload: { policy: "new-value" }, createdAt: "2026-11-13T10:02:00.000Z",
 };
 const digest = await deriveAiActionManifestDigest(manifestProposal);
@@ -224,7 +224,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
           "77777777-7777-4777-8777-777777777777", task.taskId, task.tenantId,
           task.principal.id, task.capabilityIds[0], "merchant.policy.update",
-          task.resourceScope[0].type, "different-policy", null, task.policyVersion,
+          task.resourceScope[0].type, "different-policy", "v1", task.policyVersion,
           JSON.stringify({ policy: "new-value" }), digest, manifestProposal.createdAt,
         )).toThrow("must match its persisted awaiting-approval task");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests").get())
