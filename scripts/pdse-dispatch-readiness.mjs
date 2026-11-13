@@ -103,8 +103,18 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
 
   const all = [...readinessById.values()];
   const count = (readiness) => all.filter((item) => item.readiness === readiness).length;
+  const sourceFileCandidates = plan.domain_source_evidence?.candidate_files ?? [];
   const reviewTasks = (plan.surface_impacts?.review_batches ?? []).flatMap((batch) =>
-    batch.tasks.map((task) => ({
+    batch.tasks.map((task) => {
+      const relevantLayerIds = task.layer_id
+        ? [task.layer_id]
+        : ["DSN", "UI", "UX"].includes(task.workstream)
+          ? ["L10"]
+          : [];
+      const taskSourceFiles = sourceFileCandidates.filter((file) =>
+        relevantLayerIds.some((layerId) => file.layer_ids.includes(layerId))
+      );
+      return {
       task_id: task.task_id,
       task_type: task.task_type,
       target: task.target,
@@ -134,9 +144,17 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
       candidate_workstreams: Array.isArray(task.candidate_workstreams)
         ? [...task.candidate_workstreams]
         : [],
+      source_file_candidates: taskSourceFiles.map((file) => ({
+        file_id: file.file_id,
+        path: file.path,
+        git_blob_sha: file.git_blob_sha,
+        evidence_kind: file.evidence_kind,
+        scope: file.scope,
+      })),
       implementation_authorized: false,
       dispatch_allowed: false,
-    }))
+    };
+    })
   );
   return {
     engine: "SWENETR-PDSE",
@@ -149,6 +167,14 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
     ownership_review_task_count: reviewTasks.filter((task) =>
       task.task_type === "workstream_ownership_review"
     ).length,
+    source_file_candidate_count: sourceFileCandidates.length,
+    source_evidence: {
+      source_revision: plan.domain_source_evidence.source_revision,
+      affected_layers: plan.domain_source_evidence.affected_layers,
+      candidate_files: sourceFileCandidates,
+      implementation_authorized: false,
+      writes_authorized: false,
+    },
     summary: {
       accepted: count("accepted"),
       awaiting_human_review: count("awaiting_human_review"),
