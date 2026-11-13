@@ -58,6 +58,7 @@ describe("server-generated AI task envelopes", () => {
       actor: { id: "supplier-1", role: "supplier" },
       capabilityId: "supplier.workspace.prepare",
       now: "not-a-time",
+      idempotencyKey: "request-12345678",
       createId: ids(),
     })).toBeNull();
   });
