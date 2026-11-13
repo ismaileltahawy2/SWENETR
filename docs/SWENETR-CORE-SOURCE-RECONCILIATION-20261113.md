@@ -322,3 +322,8 @@ Changed: `src/lib/api/commerce.functions.ts`, `tests/stockout-route-storefront-c
 A read-path audit found that the public stockout route options joined the receiving listing by product ID, owner, availability and status, but did not re-check that the listing still carried the canonical product identity captured by the route. The origin listing join also did not re-check its owner and canonical identity. Order placement already rejects a route whose receiver product or canonical identity differs, so this was a stale/invalid option exposure at the storefront read boundary rather than a demonstrated order-placement bypass.
 
 The public options query now requires both origin and receiver listings to retain the exact route canonical identity, and the origin owner to match the immutable route owner. A source-contract regression test asserts these predicates. This is read-only fail-closed filtering; no route history, inventory, order, entitlement, financial writer, schema or migration changed. Exact-head CI is required before runtime verification is claimed.
+
+
+## 14. Storefront route contract test isolation — 2026-11-13
+
+The public stockout route-options regression test previously searched for required SQL fragments across the entire commerce API source file. Such assertions could pass because an unrelated handler contained the same fragment. The test now extracts only the listPublicStockoutRouteOptions source region and checks the verified-identity, live-stock, canonical-identity and immutable-origin-owner predicates inside that exact read operation. This strengthens regression precision without changing runtime behavior. Exact-head CI is pending.
