@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { getMerchantDashboardReadModel } from "../src/lib/commerce/merchant-dashboard-queries";
 
@@ -49,4 +50,91 @@ test("merchant dashboard projection rejects an empty merchant scope before query
   const db = { prepare() { prepared = true; throw new Error("must not query"); } } as never;
   await expect(getMerchantDashboardReadModel(db, " ")).rejects.toThrow("merchantId is required");
   expect(prepared).toBe(false);
+});
+
+
+function createMerchantDashboardSqliteFixture() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec(`
+    CREATE TABLE canonical_product_identities (
+      id TEXT PRIMARY KEY, verification_status TEXT, canonical_key TEXT
+    );
+    CREATE TABLE products (
+      id TEXT PRIMARY KEY, owner_id TEXT, title TEXT, description TEXT,
+      category TEXT, price_minor INTEGER, currency TEXT,
+      currency_minor_digits INTEGER, stock INTEGER, status TEXT,
+      created_at TEXT, canonical_product_id TEXT, deleted_at TEXT
+    );
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY, product_id TEXT, merchant_id TEXT,
+      customer_name TEXT, customer_phone TEXT, delivery_address TEXT,
+      quantity INTEGER, unit_price_minor INTEGER, total_minor INTEGER,
+      currency TEXT, currency_minor_digits INTEGER, status TEXT,
+      created_at TEXT, canonical_product_id TEXT
+    );
+  `);
+  sqlite.query("INSERT INTO canonical_product_identities VALUES (?,?,?)")
+    .run("canonical-1", "verified", JSON.stringify(["brand", "model", "2024"]));
+  sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("product-1", "merchant-1", "Merchant One Product", "description", "category",
+      15000, "EGP", 2, 4, "active", "2026-11-13 08:00:00", "canonical-1", null);
+  sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("product-2", "merchant-2", "Other Merchant Product", "description", "category",
+      2500, "USD", 2, 7, "active", "2026-11-13 08:00:00", "canonical-1", null);
+  sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-1", "product-1", "merchant-1", "Customer One", "private-phone",
+      "private-address", 2, 15000, 30000, "EGP", 2, "fulfilled",
+      "2026-11-13 09:00:00", "canonical-1");
+  sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-2", "product-1", "merchant-1", "Customer Two", "private-phone-2",
+      "private-address-2", 1, 15000, 15000, "EGP", 2, "pending",
+      "2026-11-13 09:30:00", "canonical-1");
+  sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-3", "product-2", "merchant-2", "Foreign Customer", "foreign-phone",
+      "foreign-address", 1, 2500, 2500, "USD", 2, "fulfilled",
+      "2026-11-13 09:15:00", "canonical-1");
+
+  const adapter = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async all<T>() {
+              return { results: sqlite.query(sql).all(...values) as unknown as T[] };
+            },
+            async first<T>() {
+              return sqlite.query(sql).get(...values) as unknown as T | null;
+            },
+          };
+        },
+      };
+    },
+  } as never;
+  return { sqlite, adapter };
+}
+
+test("SQLite merchant dashboard executes owner-scoped product, order and currency read models", async () => {
+  const { sqlite, adapter } = createMerchantDashboardSqliteFixture();
+  try {
+    const result = await getMerchantDashboardReadModel(adapter, "merchant-1");
+    expect(result.products).toHaveLength(1);
+    expect(result.products[0]).toMatchObject({
+      id: "product-1",
+      owner_id: "merchant-1",
+      currency_minor_digits: 2,
+      fulfilled_sales: 1,
+      identity_verification_status: "verified",
+      manufacturing_year: "2024",
+    });
+    expect(result.orders).toHaveLength(2);
+    expect(result.orders.every((order) => order.merchant_id === "merchant-1")).toBe(true);
+    expect(result.stats).toEqual({
+      products: 1,
+      orders: 2,
+      pending: 1,
+      salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 30000 }],
+    });
+  } finally {
+    sqlite.close();
+  }
 });
