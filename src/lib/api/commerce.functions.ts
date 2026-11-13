@@ -185,6 +185,27 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
       AND h.receiving_merchant_id=r.receiving_merchant_id
       AND h.canonical_product_id=r.canonical_product_id
       AND h.manufacturing_year=r.manufacturing_year
+      AND h.sequence_no BETWEEN 1 AND 3
+      AND (SELECT COUNT(*) FROM stockout_route_hops prefix
+           WHERE prefix.chain_id=h.chain_id
+             AND prefix.sequence_no<=h.sequence_no)=h.sequence_no
+      AND (SELECT MIN(sequence_no) FROM stockout_route_hops prefix
+           WHERE prefix.chain_id=h.chain_id
+             AND prefix.sequence_no<=h.sequence_no)=1
+      AND NOT EXISTS (
+        SELECT 1
+        FROM stockout_route_hops prefix
+        LEFT JOIN stockout_route_hops parent
+          ON parent.id=prefix.parent_hop_id
+         AND parent.chain_id=prefix.chain_id
+        WHERE prefix.chain_id=h.chain_id
+          AND prefix.sequence_no<=h.sequence_no
+          AND (
+            (prefix.sequence_no=1 AND prefix.parent_hop_id IS NOT NULL)
+            OR (prefix.sequence_no>1 AND
+                (parent.id IS NULL OR parent.sequence_no<>prefix.sequence_no-1))
+          )
+      )
      JOIN stockout_route_chains ch
        ON ch.id=l.chain_id
       AND ch.canonical_product_id=r.canonical_product_id
