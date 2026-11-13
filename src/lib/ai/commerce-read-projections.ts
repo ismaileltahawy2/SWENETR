@@ -4,6 +4,7 @@ import type {
   MerchantDashboardProduct,
 } from "../commerce/merchant-dashboard-queries";
 import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
+import type { PublicMerchantSummary } from "../commerce/public-merchant-queries";
 
 export type AiPublicCatalogProjection = {
   id: string;
@@ -31,6 +32,21 @@ export function projectAiPublicCatalogOffer(offer: PublicCatalogOffer): AiPublic
     availableStock: offer.stock,
     status: offer.status,
     createdAt: offer.created_at,
+  };
+}
+
+export type AiPublicMerchantProjection = {
+  displayName: string;
+  activeProductCount: number;
+};
+
+/** Public merchant directory allow-list; no account IDs, contact data or private metrics. */
+export function projectAiPublicMerchantSummary(
+  merchant: PublicMerchantSummary,
+): AiPublicMerchantProjection {
+  return {
+    displayName: merchant.full_name,
+    activeProductCount: merchant.product_count,
   };
 }
 
