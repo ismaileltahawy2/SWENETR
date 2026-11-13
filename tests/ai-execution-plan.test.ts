@@ -178,6 +178,18 @@ describe("AI declarative execution plan", () => {
         forgedCapability.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify(forgedCapability), plan.createdAt,
       )).toThrow("scope violation");
+      const cyclicPlan = {
+        ...plan,
+        planId: "88888888-8888-4888-8888-888888888888",
+        steps: [
+          { ...plan.steps[0], stepId: "a", dependsOn: ["b"] },
+          { ...plan.steps[0], stepId: "b", dependsOn: ["a"] },
+        ],
+      };
+      expect(() => sqlInsert.run(
+        cyclicPlan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(cyclicPlan), plan.createdAt,
+      )).toThrow("scope violation");
       expect(() => sqlite.query("UPDATE ai_task_execution_plans SET policy_version='forged'").run())
         .toThrow("immutable");
       expect(() => sqlite.query("DELETE FROM ai_task_execution_plans").run())
