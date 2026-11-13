@@ -1,0 +1,55 @@
+import { expect, test } from "bun:test";
+import { selectAiTaskResultFields } from "../src/lib/ai/task-result-display";
+
+test("AI task result display preserves supported commerce fields and drops unrecognized internals", () => {
+  const selected = selectAiTaskResultFields({
+    id: "order-1",
+    productTitle: "Product",
+    totalMinor: 12500,
+    currency: "EGP",
+    currencyMinorDigits: 2,
+    status: "pending",
+    createdAt: "2026-11-13T10:00:00.000Z",
+    customerPhone: "+201000000000",
+    deliveryAddress: "Private address",
+    merchantId: "private-merchant-id",
+    commissionLedgerId: "private-ledger-id",
+    unexpectedInternalNote: "must never render",
+  });
+
+  expect(selected).toEqual({
+    id: "order-1",
+    productTitle: "Product",
+    totalMinor: 12500,
+    currency: "EGP",
+    currencyMinorDigits: 2,
+    status: "pending",
+    createdAt: "2026-11-13T10:00:00.000Z",
+  });
+  expect(JSON.stringify(selected)).not.toContain("+201000000000");
+  expect(JSON.stringify(selected)).not.toContain("Private address");
+  expect(JSON.stringify(selected)).not.toContain("private-ledger-id");
+});
+
+test("AI task result display supports customer, merchant, inventory and timeline projections", () => {
+  expect(selectAiTaskResultFields({
+    productId: "product-1",
+    merchantName: "Merchant",
+    quantity: 1,
+    unitPriceMinor: 500,
+    activeProductCount: 3,
+    availableStock: 7,
+    stock: 7,
+    eventType: "accepted",
+    ignored: "private",
+  })).toEqual({
+    productId: "product-1",
+    merchantName: "Merchant",
+    quantity: 1,
+    unitPriceMinor: 500,
+    activeProductCount: 3,
+    availableStock: 7,
+    stock: 7,
+    eventType: "accepted",
+  });
+});
