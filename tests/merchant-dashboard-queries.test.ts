@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { getMerchantDashboardReadModel } from "../src/lib/commerce/merchant-dashboard-queries";
 
-test("merchant dashboard projection scopes all four read queries and separates fulfilled sales by currency precision to the authenticated merchant", async () => {
+test("merchant dashboard projection scopes all four read queries and separates fulfilled sales by currency precision", async () => {
   const statements: string[] = [];
   const allResults: unknown[][] = [[], [], [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }]];
   let allIndex = 0;
