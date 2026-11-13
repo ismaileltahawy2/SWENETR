@@ -291,3 +291,10 @@ No currency conversion is performed. No FX rates, commission reports, order snap
 The customer order-detail route now resets its loading, error, and event state whenever the requested order ID changes. It clears the previous order's events before starting the next read and renders timeline entries only after the current request resolves successfully. This prevents stale order activity from remaining visible during route transitions or after a failed request. Non-customer sessions now use the shared role-to-workspace mapping, including supplier → `/supplier`, rather than redirecting suppliers to the public home page.
 
 Changed: `src/routes/orders.$orderId.tsx`. This is a client-side navigation/state correctness fix; the server query remains read-only and ownership-scoped. No order mutation, financial behavior, schema, or migration changed. Exact-head CI is required before classifying this as verified.
+
+
+## 10. Owner Budget Surplus currency-precision lineage — 2026-11-13
+
+A source audit found that the owner Budget Surplus page inferred minor-unit precision from the currency's current Intl/ISO formatting defaults. That is not valid evidence of the precision captured when a historical order was created. The read model now joins each immutable surplus entry through its commission allocation to the originating order and projects `orders.currency_minor_digits`. Detailed rows use that source precision; totals are grouped by currency, bucket, and source precision. The owner page now uses the shared strict minor-unit formatter and explicitly marks unknown historical precision unavailable.
+
+Changed: `src/lib/api/commerce.functions.ts`, `src/routes/developer.tsx`. This is a read-only projection/display correction. No ledger row, writer, historical record, migration, payout, or financial policy changed. Currency-definition release identity remains a separate unresolved lineage requirement; grouping by currency and precision does not claim release-level provenance. Exact-head CI is required before verification status changes.
