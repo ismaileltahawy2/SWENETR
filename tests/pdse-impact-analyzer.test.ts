@@ -890,6 +890,25 @@ describe("PDSE read-only impact analyzer", () => {
         edge_kind: "commerce-read-projection",
         confidence: "confirmed",
       }));
+    const appliedConstraints = plan.architecture_dependency_graph.workstream_crosswalk.applied_constraints;
+    expect(appliedConstraints).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        from_layer: "L9", to_layer: "L10", from_workstream: "API",
+        to_workstreams: ["UI"], edge_kind: "api-to-ui-contract",
+      }),
+      expect.objectContaining({
+        from_layer: "L9", to_layer: "L11", from_workstream: "API",
+        to_workstreams: ["QA"], edge_kind: "api-and-read-model-verification",
+      }),
+      expect.objectContaining({
+        from_layer: "L1", to_layer: "L11", from_workstream: "SEC",
+        to_workstreams: ["QA"], edge_kind: "security-verification",
+      }),
+      expect.objectContaining({
+        from_layer: "L11", to_layer: "L12", from_workstream: "QA",
+        to_workstreams: ["REL"], edge_kind: "release-evidence-gate",
+      }),
+    ]));
     expect(plan.human_gates.length).toBeGreaterThan(0);
     expect(plan.execution_authorized).toBe(false);
   });
