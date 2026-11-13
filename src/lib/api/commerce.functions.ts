@@ -22,7 +22,7 @@ import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-co
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
-import { listCustomerOrders } from "../commerce/customer-order-queries";
+import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -537,6 +537,19 @@ export const getMyCustomerOrders = createServerFn({ method: "GET" }).handler(asy
   const history = await listCustomerOrders(db, user.id);
   return { user, ...history };
 });
+
+export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
+  .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const user = await currentUser(db);
+    if (!user || user.role !== "customer") {
+      return { user, events: [] as Awaited<ReturnType<typeof listCustomerOrderTimeline>>["events"] };
+    }
+    const timeline = await listCustomerOrderTimeline(db, user.id, data.orderId);
+    return { user, ...timeline };
+  });
+
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
