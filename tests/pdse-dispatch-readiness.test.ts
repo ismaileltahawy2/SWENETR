@@ -88,6 +88,13 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       workstream: "UX",
       readiness: "awaiting_human_review",
     }));
+    expect(projection.review_tasks).toContainEqual(expect.objectContaining({
+      task_id: "ARCH-DESIGN-SYSTEM-IMPACT",
+      task_type: "architecture_design_review",
+      workstream: "DSN",
+      readiness: "awaiting_human_review",
+      next_action: "human_review_of_surface_or_journey_impact",
+    }));
     expect(projection.execution_authorized).toBe(false);
     expect(projection.dispatch_allowed).toBe(false);
     expect(projection.write_operations).toBe(false);
