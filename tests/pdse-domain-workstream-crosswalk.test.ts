@@ -18,6 +18,7 @@ describe("PDSE domain-to-workstream crosswalk", () => {
   expect(projection.find((item) => item.layer_id === "L0").required_workstreams).toEqual(["GOV"]);
   expect(projection.find((item) => item.layer_id === "L1").required_workstreams).toEqual(["SEC"]);
   expect(projection.find((item) => item.layer_id === "L1").confidence).toBe("confirmed");
+  expect(projection.find((item) => item.layer_id === "L1").evidence_refs.length).toBeGreaterThan(0);
   const unresolved = projection.find((item) => item.layer_id === "L3");
   expect(unresolved.required_workstreams).toEqual([]);
   expect(unresolved.candidate_workstreams).toEqual(["DB", "FIN"]);
