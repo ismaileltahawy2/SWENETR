@@ -685,6 +685,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     });
     if (!checked.ok) return { ok: false as const, reason: checked.reason };
 
+    try {
     const workspace = {
       account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
       readiness: "profile_only" as const,
@@ -746,6 +747,27 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
       requiresHumanApproval: true as const,
       workspace,
     };
+    } catch {
+      try {
+        const current = await db.prepare(
+          "SELECT state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
+        ).bind(data.taskId).first<{ state: string; version: number }>();
+        if (current && (current.state === "policy_checked" || current.state === "dispatched")) {
+          await transitionAiTaskRun(db, {
+            taskId: data.taskId,
+            from: current.state as "policy_checked" | "dispatched",
+            to: "rejected",
+            expectedVersion: current.version,
+            actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+            reasonCode: "supplier_prepare_failed",
+            now: new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Preserve the original failure if the ledger is unavailable.
+      }
+      return { ok: false as const, reason: "supplier_prepare_failed" as const };
+    }
   });
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
