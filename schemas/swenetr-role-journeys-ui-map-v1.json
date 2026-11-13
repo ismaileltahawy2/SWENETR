@@ -170,16 +170,27 @@
       "surfaces": [
         "supplier_dashboard",
         "supply_offer_editor",
-        "demand_inbox"
+        "demand_inbox",
+        "supplier_workspace_entry"
       ],
       "gate": [
         "supplier_scope",
         "product_identity",
         "normal_order_contract"
       ],
-      "status": "target_only",
-      "implemented_evidence": [],
-      "unverified_note": "Supplier account role exists, but no supplier-specific commerce API or workspace route was found in the inspected source branch; this journey must not be treated as implemented."
+      "status": "partial",
+      "implemented_evidence": [
+        "src/routes/supplier.tsx",
+        "src/routeTree.gen.ts",
+        "src/routes/login.tsx"
+      ],
+      "unverified_note": "Supplier account role exists, but no supplier-specific commerce API or workspace route was found in the inspected source branch; this journey must not be treated as implemented.",
+      "missing_or_unverified": [
+        "supplier_verification_workflow",
+        "supplier_offer_and_capacity_contract",
+        "supplier_order_or_fulfillment_contract",
+        "supplier_data_model_and_authorization"
+      ]
     },
     {
       "id": "J07",
