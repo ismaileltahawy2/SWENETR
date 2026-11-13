@@ -1168,6 +1168,30 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
         db.prepare(
           "UPDATE owner_policy_settings SET enabled=?,version=?,updated_by=?,updated_at=? WHERE policy_key='project_share_exception' AND enabled=? AND version=? AND EXISTS (SELECT 1 FROM owner_policy_audit_events e WHERE e.id=? AND e.policy_key='project_share_exception' AND e.actor_user_id=? AND e.next_enabled=? AND e.next_version=?)"
         ).bind(nextEnabled, nextVersion, actor.id, timestamp, current.enabled, current.version, eventId, actor.id, nextEnabled, nextVersion),
+        // Conditional UPDATEs can report zero rows without throwing. Require the
+        // exact new state and its audit event; otherwise this NULL reason violates
+        // NOT NULL and rolls the preceding audit insert back with the batch.
+        db.prepare(
+          `INSERT INTO owner_policy_audit_events
+             (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+              previous_version,next_version,idempotency_key,reason,created_at)
+           SELECT ?, 'project_share_exception', ?, ?, ?, ?, ?, ?, ?, NULL, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM owner_policy_settings s
+             WHERE s.policy_key='project_share_exception'
+               AND s.enabled=? AND s.version=? AND s.updated_by=? AND s.updated_at=?
+               AND EXISTS (
+                 SELECT 1 FROM owner_policy_audit_events e
+                 WHERE e.id=? AND e.actor_user_id=? AND e.action=?
+                   AND e.previous_enabled=? AND e.next_enabled=?
+                   AND e.previous_version=? AND e.next_version=?
+                   AND e.idempotency_key=? AND e.reason=? AND e.created_at=?
+               )
+           )`,
+        ).bind(uuid(), actor.id, action, current.enabled, nextEnabled, current.version,
+          nextVersion, data.idempotencyKey, timestamp, nextEnabled, nextVersion,
+          actor.id, timestamp, eventId, actor.id, action, current.enabled, nextEnabled,
+          current.version, nextVersion, data.idempotencyKey, data.reason, timestamp),
       ]);
     } catch {
       const replay = await db.prepare(
