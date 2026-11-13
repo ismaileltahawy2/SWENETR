@@ -359,6 +359,36 @@
           "evidence_refs": [
             "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-budget-surplus-ui"
           ]
+        },
+        {
+          "node_id": "surplus-tahawy-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getOwnerBudgetSurplusLedger TAHAWY entries/counts",
+          "line_start": 1110,
+          "line_end": 1118,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-tahawy-budget-surplus-entries-counts"
+          ]
+        },
+        {
+          "node_id": "surplus-tahawy-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-OWNER-DEVELOPER",
+          "symbol": "TAHAWY exact text rows and source-context table",
+          "line_start": 307,
+          "line_end": 325,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-tahawy-budget-surplus-entries-counts"
+          ]
         }
       ],
       "edges": [
@@ -378,6 +408,12 @@
           "from": "surplus-api",
           "to": "surplus-ui-rows",
           "relation": "minor_unit_rows_and_totals_rendered",
+          "status": "source_verified"
+        },
+        {
+          "from": "surplus-tahawy-api",
+          "to": "surplus-tahawy-ui",
+          "relation": "TAHAWY_decimal_text_projection_rendered",
           "status": "source_verified"
         }
       ],
@@ -485,6 +521,316 @@
         "The status reader fails closed when legacy rows exist; this is intentional and must not be weakened by inferred release IDs.",
         "No release-aware UI consumer is established by this source slice.",
         "Direct live-currency settlement remains rejected; this map does not authorize issuance or conversion."
+      ]
+    },
+    {
+      "flow_id": "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "title": "Customer checkout and immutable order snapshot",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "UI-STOREFRONT",
+        "TEST-ORDER-PLACEMENT"
+      ],
+      "nodes": [
+        {
+          "node_id": "checkout-order-api",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "placeOrder; product precision read and order replay",
+          "line_start": 326,
+          "line_end": 528,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
+          ]
+        },
+        {
+          "node_id": "checkout-order-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "placeOrder request from selectedProduct checkout",
+          "line_start": 452,
+          "line_end": 459,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#customer-checkout-price-selected-product"
+          ]
+        },
+        {
+          "node_id": "checkout-order-test",
+          "kind": "test_source",
+          "file_id": "TEST-ORDER-PLACEMENT",
+          "symbol": "order replay requires a valid persisted currency precision snapshot",
+          "line_start": 73,
+          "line_end": 85,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#customer-checkout-price-selected-product"
+          ]
+        },
+        {
+          "node_id": "checkout-release-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "currency_definition_release_id in product/order snapshot and replay identity",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "checkout-order-api",
+          "to": "checkout-order-ui",
+          "relation": "checkout_request_and_order_result",
+          "status": "source_verified"
+        },
+        {
+          "from": "checkout-order-api",
+          "to": "checkout-order-test",
+          "relation": "order_replay_precision_contract_tested",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "The order snapshot currently carries currency_minor_digits but not an immutable currency-definition release ID.",
+        "The replay test validates precision presence/range, not full release-tuple equality or release-aware stock CAS.",
+        "The storefront checkout uses the product DTO and order API, but neither establishes a verified currency-definition release."
+      ]
+    },
+    {
+      "flow_id": "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "title": "Merchant product inventory and order list",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "UI-MERCHANT-DASHBOARD",
+        "TEST-MERCHANT-DASHBOARD"
+      ],
+      "nodes": [
+        {
+          "node_id": "merchant-inventory-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMerchantDashboard product and orders projections",
+          "line_start": 529,
+          "line_end": 540,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-dashboard-product-inventory",
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-dashboard-order-list"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "product selector, inventory price and order total formatters",
+          "line_start": 438,
+          "line_end": 622,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-dashboard-product-inventory",
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-dashboard-order-list"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-test",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD",
+          "symbol": "merchant dashboard order list excludes orders whose product belongs to another merchant",
+          "line_start": 50,
+          "line_end": 70,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-dashboard-order-list"
+          ]
+        },
+        {
+          "node_id": "merchant-inventory-release-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "product and order DTO source-time definition release tuple",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "merchant-inventory-api",
+          "to": "merchant-inventory-ui",
+          "relation": "product_and_order_DTO_consumed_by_dashboard",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-inventory-api",
+          "to": "merchant-inventory-test",
+          "relation": "merchant_scope_and_order_list_contract_tested",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "Product and order rows do not carry the complete immutable currency precision tuple.",
+        "The dashboard uses the same fixed two-digit formatter for product and historical order amounts.",
+        "Existing tests establish merchant attribution boundaries, not source-time release preservation through product edits or historical order reads."
+      ]
+    },
+    {
+      "flow_id": "P0A-FX-REPORTING-CONVERSION",
+      "title": "Authenticated FX reporting conversion",
+      "layer_ids": [
+        "L3",
+        "L8",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "SRC-CURRENCY-CONVERSION",
+        "TEST-CURRENCY-CONVERSION-WRITER"
+      ],
+      "nodes": [
+        {
+          "node_id": "fx-reporting-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "createOrderReportingConversion",
+          "line_start": 962,
+          "line_end": 1025,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-e--fx-gold-and-tahawy"
+          ]
+        },
+        {
+          "node_id": "fx-reporting-writer",
+          "kind": "financial_writer",
+          "file_id": "SRC-CURRENCY-CONVERSION",
+          "symbol": "persistCurrencyConversion",
+          "line_start": 103,
+          "line_end": 234,
+          "layer_ids": [
+            "L8"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
+          ]
+        },
+        {
+          "node_id": "fx-reporting-test",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-CONVERSION-WRITER",
+          "symbol": "source precision matching, exact retry and settlement exclusion",
+          "line_start": 89,
+          "line_end": 110,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md"
+          ]
+        },
+        {
+          "node_id": "fx-release-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "independent source and target currency-definition release IDs",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-e--fx-gold-and-tahawy"
+          ]
+        },
+        {
+          "node_id": "fx-ui-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "verified FX reporting UI consumer mapping",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "not_mapped",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#fx-reporting-conversion-consumers"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "fx-reporting-api",
+          "to": "fx-reporting-writer",
+          "relation": "authenticated_order_conversion_delegates_to_immutable_writer",
+          "status": "source_verified"
+        },
+        {
+          "from": "fx-reporting-writer",
+          "to": "fx-reporting-test",
+          "relation": "conversion_writer_idempotency_and_source_precision_tested",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "The API derives the source amount from an authenticated merchant-owned fulfilled order and rejects settlement purpose.",
+        "The writer verifies currency and minor digits but does not persist immutable source/target currency-definition release IDs.",
+        "No verified route/UI consumer for the reporting conversion endpoint is established by this source slice."
       ]
     }
   ]
