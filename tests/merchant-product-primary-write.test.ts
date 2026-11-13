@@ -29,3 +29,33 @@ test("merchant product deletion authorizes ownership and mutates on the same fir
   expect(handler).not.toContain("await currentUser()");
   expect(handler).not.toContain("requireDb().prepare(");
 });
+
+
+test("registration and login read identity and write sessions on the first-primary session", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const registerStart = api.indexOf("export const registerAccount");
+  const loginStart = api.indexOf("export const loginAccount", registerStart);
+  const logoutStart = api.indexOf("export const logoutAccount", loginStart);
+  const register = api.slice(registerStart, loginStart);
+  const login = api.slice(loginStart, logoutStart);
+
+  expect(register).toContain('requireDb().withSession("first-primary")');
+  expect(register).toContain("db.prepare(\"SELECT id FROM users WHERE email=?\")");
+  expect(register).toContain("db.batch(statements)");
+  expect(register).not.toContain("const db = requireDb();");
+  expect(login).toContain('requireDb().withSession("first-primary")');
+  expect(login).toContain("db.prepare(\"SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?\")");
+  expect(login).toContain("db.prepare(\"INSERT INTO sessions");
+  expect(login).not.toContain("const db = requireDb();");
+});
+
+test("logout revokes the session on the primary database", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const logoutAccount");
+  const end = api.indexOf("export const getAccount", start);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain('requireDb().withSession("first-primary")');
+  expect(handler).toContain("DELETE FROM sessions WHERE id=?");
+  expect(handler).not.toContain("requireDb().prepare(");
+});
