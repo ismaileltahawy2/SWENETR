@@ -4,6 +4,7 @@ export type AiSessionRole = "customer" | "merchant" | "supplier";
 export type AiUserCapability =
   | "catalog.public.read"
   | "orders.customer.read-own"
+  | "orders.customer.timeline.read-own"
   | "orders.merchant.read-own"
   | "inventory.merchant.read-own"
   | "supplier.workspace.prepare";
@@ -17,6 +18,11 @@ const CAPABILITY_POLICY: Record<AiUserCapability, {
     role: ["customer", "merchant", "supplier"],
     mode: "read",
     resourceType: "public_catalog_product",
+  },
+  "orders.customer.timeline.read-own": {
+    role: ["customer"],
+    mode: "read",
+    resourceType: "customer_order",
   },
   "orders.customer.read-own": {
     role: ["customer"],
@@ -51,15 +57,21 @@ export function createSessionBoundAiTask(input: {
   now: string;
   idempotencyKey: string;
   createId?: () => string;
+  resourceId?: string;
 }): { task: AiTaskEnvelope; resource: AiTaskEnvelope["resourceScope"][number] } | null {
   const policy = CAPABILITY_POLICY[input.capabilityId];
   if (!policy.role.includes(input.actor.role) || !Number.isFinite(Date.parse(input.now))) {
     return null;
   }
+  if (input.capabilityId === "orders.customer.timeline.read-own" && !input.resourceId?.trim()) {
+    return null;
+  }
   const createId = input.createId ?? (() => crypto.randomUUID());
   const resource = {
     type: policy.resourceType,
-    id: input.capabilityId === "catalog.public.read" ? "catalog" : input.actor.id,
+    id: input.capabilityId === "catalog.public.read" ? "catalog"
+      : input.capabilityId === "orders.customer.timeline.read-own" ? input.resourceId!.trim()
+        : input.actor.id,
     tenantId: input.actor.id,
   };
   const parsed = aiTaskEnvelopeSchema.safeParse({
