@@ -101,10 +101,77 @@ describe("AI task result contract", () => {
       .toEqual({ accepted: false, reason: "invalid_result" });
   });
 
-  test("accepts bounded read output but rejects oversized output", () => {
-    expect(validateAiTaskResult(task, { ...result, output: { orders: [{ id: "order-1" }] } }).accepted).toBe(true);
+  test("accepts only capability-shaped bounded read output", () => {
+    const validOrder = { id: "order-1", productId: "product-1", productTitle: "Product", merchantName: "Merchant", quantity: 1, unitPriceMinor: 100, totalMinor: 100, currency: "EGP", currencyMinorDigits: 2, status: "pending", createdAt: "2026-11-13T10:01:00.000Z" };
+    expect(validateAiTaskResult(task, { ...result, output: { orders: [validOrder] } }).accepted).toBe(true);
+    expect(validateAiTaskResult(task, { ...result, output: [{ ...validOrder }] }).accepted).toBe(false);
+    expect(validateAiTaskResult(task, { ...result, output: { products: [] } }).accepted).toBe(false);
+    expect(validateAiTaskResult(task, { ...result, output: { orders: [{ ...validOrder, customerPhone: "01000000000" }] } }).accepted).toBe(false);
     expect(validateAiTaskResult(task, { ...result, output: { text: "x".repeat(48_001) } }))
       .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
+  test("validates each read capability against its own projection fields", () => {
+    const cases = [
+      {
+        capabilityId: "catalog.public.read",
+        resourceType: "public_catalog_product",
+        output: { products: [{ id: "p1", title: "Item", description: "Description", category: "General", priceMinor: 250, currency: "EGP", currencyMinorDigits: 2, availableStock: 4, status: "active", createdAt: "2026-11-13T10:00:00.000Z" }] },
+      },
+      {
+        capabilityId: "merchants.public.directory.read",
+        resourceType: "public_merchant_summary",
+        output: { merchants: [{ displayName: "Merchant", activeProductCount: 3 }] },
+      },
+      {
+        capabilityId: "orders.merchant.read-own",
+        resourceType: "merchant_order",
+        output: { orders: [{ id: "o1", productTitle: "Item", quantity: 2, unitPriceMinor: 100, totalMinor: 200, currency: "EGP", currencyMinorDigits: 2, status: "pending", createdAt: "2026-11-13T10:00:00.000Z" }] },
+      },
+      {
+        capabilityId: "inventory.merchant.read-own",
+        resourceType: "merchant_inventory",
+        output: { products: [{ id: "p1", title: "Item", category: "General", priceMinor: 100, currency: "EGP", currencyMinorDigits: 2, stock: 5, status: "active" }] },
+      },
+      {
+        capabilityId: "orders.customer.timeline.read-own",
+        resourceType: "customer_order",
+        output: { events: [{ id: "e1", eventType: "created", createdAt: "2026-11-13T10:00:00.000Z" }] },
+      },
+    ];
+    for (const item of cases) {
+      const scopedTask = {
+        ...task,
+        intent: item.capabilityId,
+        capabilityIds: [item.capabilityId],
+        resourceScope: [{ type: item.resourceType, id: "order-1", tenantId: "tenant-1" }],
+      };
+      const scopedResult = {
+        ...result,
+        evidence: [{ resourceType: item.resourceType, resourceId: "order-1" }],
+        output: item.output,
+      };
+      expect(validateAiTaskResult(scopedTask, scopedResult).accepted).toBe(true);
+    }
+  });
+
+  test("rejects unsupported, ambiguous and cross-capability result payloads", () => {
+    const multiCapabilityTask = {
+      ...task,
+      capabilityIds: ["orders.customer.read-own", "catalog.public.read"],
+    };
+    expect(validateAiTaskResult(multiCapabilityTask, {
+      ...result,
+      output: { orders: [] },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult({ ...task, capabilityIds: ["supplier.workspace.prepare"] }, {
+      ...result,
+      output: { workspace: { status: "ready" } },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(task, {
+      ...result,
+      output: { orders: [], merchants: [] },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
   });
 
   test("does not persist output for prepare-mode tasks", () => {
