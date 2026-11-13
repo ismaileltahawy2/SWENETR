@@ -45,6 +45,9 @@ jobs:
       - run:
           name: Verify audited PDSE domain source-file map
           command: bun run pdse:verify-source-map
+      - run:
+          name: Verify P0-A financial source-to-consumer lineage
+          command: bun run pdse:verify-p0a-lineage
       - store_artifacts:
           path: pdse-source-evidence-inventory.json
           destination: pdse/pdse-source-evidence-inventory.json
