@@ -55,3 +55,20 @@ test("AI merchant order reads use the minimal owner-scoped query", () => {
   expect(query).not.toContain("delivery_address");
   expect(projection).toContain("MerchantOrderSummary");
 });
+
+
+test("AI customer order reads reuse the dedicated customer-owned query and projection", () => {
+  const api = read("src/lib/api/commerce.functions.ts");
+  const query = read("src/lib/commerce/customer-order-queries.ts");
+  const projection = read("src/lib/ai/commerce-read-projections.ts");
+
+  expect(api).toContain("listCustomerOrders(db, actor.id)");
+  expect(api).toContain(".map(projectAiCustomerOrder)");
+  expect(query).toContain("WHERE o.customer_user_id = ?");
+  expect(query).toContain("ORDER BY o.created_at DESC, o.id DESC");
+  expect(query).toContain("LIMIT 100");
+  expect(query).not.toContain("customer_phone");
+  expect(query).not.toContain("delivery_address");
+  expect(projection).toContain("CustomerOrderSummary");
+  expect(projection).toContain("merchantName: order.merchant_name");
+});
