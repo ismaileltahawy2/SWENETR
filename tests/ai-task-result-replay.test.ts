@@ -123,6 +123,34 @@ describe("AI task idempotency replay", () => {
     })).toEqual({ replayed: false, reason: "idempotency_scope_mismatch" });
   });
 
+  test("binds timeline idempotency replay to the exact order resource", () => {
+    const timelineTask = {
+      ...task,
+      intent: "orders.customer.timeline.read-own",
+      capabilityIds: ["orders.customer.timeline.read-own"],
+      resourceScope: [{ type: "customer_order", id: "order-123", tenantId: "tenant-1" }],
+    };
+    const timelineResult = {
+      ...result,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-123" }],
+    };
+    const timelineInput = {
+      ...replayInput,
+      request: {
+        ...replayInput.request,
+        capabilityId: "orders.customer.timeline.read-own",
+        resourceId: "order-123",
+      },
+      storedTask: timelineTask,
+      storedResult: timelineResult,
+    };
+    expect(evaluateAiTaskIdempotencyReplay(timelineInput).replayed).toBe(true);
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...timelineInput,
+      request: { ...timelineInput.request, resourceId: "order-456" },
+    })).toEqual({ replayed: false, reason: "capability_mismatch" });
+  });
+
   test("does not replay an in-progress task", () => {
     expect(evaluateAiTaskIdempotencyReplay({
       ...replayInput,
