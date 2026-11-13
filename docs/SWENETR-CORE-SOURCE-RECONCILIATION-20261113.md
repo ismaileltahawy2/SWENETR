@@ -417,3 +417,8 @@ Added source-contract regression tests covering owner Budget Surplus access, own
 ### Fulfillment audit cardinality — 2026-11-13
 
 Tightened fulfillment success evidence: the completed-order replay and ambiguous-batch recovery now require exactly one `commission_allocated` event attributed to the authenticated merchant, rather than merely finding at least one matching event. The atomic fulfillment guard applies the same cardinality before commit. This rejects ambiguous or duplicated audit histories instead of treating them as a valid completed sale. Added source-contract regression coverage for all three boundaries. No allocation, payout, or commission calculation behavior changed.
+
+
+### Order transition audit cardinality — 2026-11-13
+
+Hardened acceptance and cancellation batch sentinels to require exactly one matching lifecycle event, owned by the acting merchant, before the state transition can commit. This closes a corruption/replay edge where a matching event ID could exist alongside duplicate lifecycle events and the transition guard would still pass. Added SQLite transactional coverage proving duplicate cancellation evidence aborts and rolls back both order state and stock restoration, plus source-contract tests for the acceptance and cancellation guards. Existing fulfillment success/recovery now also requires exactly one merchant-owned commission-allocation event. These changes do not alter commission amounts, settlement destinations, or business policy.
