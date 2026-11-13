@@ -17,7 +17,10 @@
     },
     "split_version": "commission-split-v2-50-20-20-10",
     "auction_replaces_base_commission": true,
-    "historical_policy_recalculation": false
+    "historical_policy_applicability": "retroactive_to_eligible_historical_transactions",
+    "historical_source_facts_mutable": false,
+    "historical_adjustment_mode": "append_only_compensating_entries",
+    "historical_adjustment_execution_status": "read_only_analysis_only_no_adjustment_writer"
   },
   "contexts": [
     {
