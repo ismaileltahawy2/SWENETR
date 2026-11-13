@@ -1023,3 +1023,6 @@ Added the first customer-facing workspace slice:
 - A dedicated test covers SQL ownership binding, minimized personal data projection and empty-scope rejection.
 
 The response deliberately excludes phone and delivery address. No order status mutation, cancellation, refund, payment or financial write was added. CI verification is pending.
+
+
+The public storefront navigation now checks the current session and presents a direct `My orders / طلباتي` link to authenticated customers. Anonymous visitors retain the customer registration CTA; merchant and supplier navigation is not changed. This completes the customer order-history entry path without exposing order data in the public storefront.
