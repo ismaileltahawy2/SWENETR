@@ -14,7 +14,7 @@ function SupplierWorkspacePage() {
 
   useEffect(() => {
     let active = true;
-    void getAccount().then(({ user }) => {
+    void getAccount().then(async ({ user }) => {
       if (!active) return;
       if (!user) {
         window.location.replace("/login?role=supplier");
