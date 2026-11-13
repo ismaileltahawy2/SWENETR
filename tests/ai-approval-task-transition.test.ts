@@ -119,6 +119,53 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
+  test("approval evidence cannot be recorded using a caller-claimed approver identity", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
+        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
+      });
+      await expect(recordTaskHumanApproval(db, {
+        task, approval, authenticatedApproverId: "attacker-claimed-id",
+        actionDigest: digest, now,
+      })).resolves.toEqual({ recorded: false, reason: "approver_identity_mismatch" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records")
+        .get()).toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("direct consumption without a persisted approval record is rejected by SQL", async () => {
+    const { sqlite } = createDatabase();
+    try {
+      const insertTask = sqlite.prepare(`INSERT INTO ai_task_runs
+        (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+         approval_ref,envelope_json,state,version,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,'awaiting_approval',2,?,?)`);
+      insertTask.run(
+        task.taskId, task.tenantId, "human", task.principal.id, "execute",
+        task.idempotencyKey, task.approvalRef, JSON.stringify(task), now, now,
+      );
+      expect(() => sqlite.prepare(`INSERT INTO ai_human_approval_consumptions
+        (approval_id,task_id,requester_id,approver_id,resource_type,resource_id,
+         action_digest,policy_version,consumed_at) VALUES (?,?,?,?,?,?,?,?,?)`).run(
+          approval.approvalId, task.taskId, task.principal.id, approval.approverId,
+          approval.resourceType, approval.resourceId, digest, task.policyVersion, now,
+        )).toThrow();
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions")
+        .get()).toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("cannot consume an approval for a task that has not reached awaiting_approval", async () => {
     const { sqlite, db } = createDatabase();
     try {
