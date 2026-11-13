@@ -48,5 +48,8 @@ test("crosswalk rejects missing layers and duplicate workstream assignments", ()
   expect(verifyPdseDomainWorkstreamCrosswalk(duplicate).some((error) =>
     error.includes("required_workstreams")
   )).toBe(true);
+  const malformed = structuredClone(crosswalk);
+  malformed.mappings[0].required_workstreams = null;
+  expect(verifyPdseDomainWorkstreamCrosswalk(malformed).length).toBeGreaterThan(0);
 });
 });
