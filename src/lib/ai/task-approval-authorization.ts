@@ -1,5 +1,5 @@
+import { evaluateHumanApproval, snapshotHumanApprovalEvidence, type ApprovalDecision } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-import { evaluateHumanApproval, humanApprovalEvidenceSchema, type ApprovalDecision } from "./approval-contract";
 
 export type TaskApprovalDecision =
   | ApprovalDecision
@@ -27,8 +27,8 @@ export function evaluateTaskBoundHumanApproval(input: {
   if (task.mode !== "execute") {
     return { allowed: false, reason: "task_not_executable" };
   }
-  // Agent principals need a separately verified delegation identity. This
-  // legacy preflight has no such context, so only a human requester is valid.
+  // Agent principals require a separately verified delegation identity.
+  // Until that trust path exists, only a human requester is valid.
   if (task.principal.kind !== "human") {
     return { allowed: false, reason: "non_human_requester" };
   }
@@ -36,15 +36,19 @@ export function evaluateTaskBoundHumanApproval(input: {
     return { allowed: false, reason: "task_resource_scope_invalid" };
   }
 
-  const approvalResult = humanApprovalEvidenceSchema.safeParse(input.approval);
-  if (!approvalResult.success) return { allowed: false, reason: "invalid_evidence" };
-  if (task.approvalRef !== approvalResult.data.approvalId) {
+  const approvalSnapshot = snapshotHumanApprovalEvidence(input.approval);
+  if (approvalSnapshot === null || typeof approvalSnapshot !== "object" ||
+      !("approvalId" in approvalSnapshot)) {
+    return { allowed: false, reason: "invalid_evidence" };
+  }
+  const approvalId = (approvalSnapshot as { approvalId?: unknown }).approvalId;
+  if (typeof approvalId !== "string" || task.approvalRef !== approvalId) {
     return { allowed: false, reason: "approval_reference_mismatch" };
   }
 
   const [resource] = task.resourceScope;
   return evaluateHumanApproval({
-    approval: approvalResult.data,
+    approval: approvalSnapshot,
     actionDigest: input.actionDigest,
     resourceType: resource.type,
     resourceId: resource.id,
