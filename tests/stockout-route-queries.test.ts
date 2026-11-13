@@ -15,7 +15,7 @@ test("public stockout route read model returns only the database projection", as
       capturedSql = sql;
       return {
         async all<T>() {
-          return { results: [route as T] };
+          return { results: [route as unknown as T] };
         },
       };
     },
