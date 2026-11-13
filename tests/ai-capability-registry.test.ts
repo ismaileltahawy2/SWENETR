@@ -22,6 +22,17 @@ describe("SWENETR agent capability registry", () => {
     expect(entries.every((entry) => entry.mode !== "execute")).toBe(true);
   });
 
+  test("allows public catalog reads without granting access to private merchant records", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      role: "customer",
+      resourceTenantId: "merchant-tenant-2",
+      resourceOwnerId: null,
+      capabilityId: AGENT_CAPABILITIES.catalogPublicRead.id,
+    });
+    expect(result).toMatchObject({ allowed: true, effect: "read" });
+  });
+
   test("allows an authenticated merchant to read its own order projection", () => {
     const result = authorizeAgentCapability({
       ...base,
@@ -53,6 +64,11 @@ describe("SWENETR agent capability registry", () => {
       actorId: null,
       capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
     })).toEqual({ allowed: false, reason: "missing_actor" });
+    expect(authorizeAgentCapability({
+      ...base,
+      tenantId: null,
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "missing_tenant_scope" });
     expect(authorizeAgentCapability({
       ...base,
       resourceTenantId: null,
