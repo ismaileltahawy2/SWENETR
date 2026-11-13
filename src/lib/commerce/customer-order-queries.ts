@@ -50,3 +50,39 @@ export async function listCustomerOrders(
 
   return { orders: result.results ?? [] };
 }
+
+
+export type CustomerOrderTimelineEvent = {
+  id: string;
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  created_at: string;
+};
+
+const CUSTOMER_VISIBLE_ORDER_EVENTS = ["created", "accepted", "fulfilled", "cancelled"] as const;
+
+/**
+ * Returns only customer-visible lifecycle facts. Internal guard, commission,
+ * referral and operational event types and free-text notes are never exposed.
+ * The order ownership predicate is repeated in the event query.
+ */
+export async function listCustomerOrderTimeline(
+  db: CustomerOrderDatabase,
+  customerUserId: string,
+  orderId: string,
+): Promise<{ events: CustomerOrderTimelineEvent[] }> {
+  if (!customerUserId.trim()) throw new Error("customerUserId is required");
+  if (!orderId.trim()) throw new Error("orderId is required");
+
+  const result = await db.prepare(`
+    SELECT e.id, e.event_type, e.created_at
+    FROM order_events e
+    JOIN orders o ON o.id = e.order_id
+    WHERE o.customer_user_id = ?
+      AND o.id = ?
+      AND e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')
+    ORDER BY e.created_at ASC, e.id ASC
+    LIMIT 20
+  `).bind(customerUserId, orderId).all<CustomerOrderTimelineEvent>();
+
+  return { events: result.results ?? [] };
+}
