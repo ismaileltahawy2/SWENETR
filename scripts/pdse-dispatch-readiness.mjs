@@ -113,7 +113,9 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
       readiness: "awaiting_human_review",
       next_action: task.task_type === "workstream_ownership_review"
         ? "human_review_of_domain_workstream_ownership"
-        : "human_review_of_surface_or_journey_impact",
+        : task.task_type === "architecture_design_review"
+          ? "human_review_of_design_system_impact"
+          : "human_review_of_surface_or_journey_impact",
       evidence_refs: Array.isArray(task.evidence_refs) ? [...task.evidence_refs] : [],
       candidate_workstreams: Array.isArray(task.candidate_workstreams)
         ? [...task.candidate_workstreams]
