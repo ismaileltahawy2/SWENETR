@@ -71,7 +71,7 @@ export function authorizeAiTask(
     for (const resource of task.resourceScope) {
       const ownerKey = ownerLookupKey(resource.type, resource.id);
       const owner = context.resourceOwners[ownerKey];
-      if (resource.type !== "public_catalog_product" && owner === undefined) {
+      if (resource.type !== "public_catalog_product" && resource.type !== "public_merchant_summary" && owner === undefined) {
         return { allowed: false, reason: "resource_owner_unresolved" };
       }
 
