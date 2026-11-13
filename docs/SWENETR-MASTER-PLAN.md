@@ -950,3 +950,14 @@ The draft establishes separate contracts for commands, side-effect-free queries 
 The existing master-plan evidence lists D1 entities for users, sessions, products, orders and order events, plus UUIDs and an event log, but explicitly leaves full idempotency review pending. This is not proof of a durable outbox or exactly-once processing. Source-level inventory and transaction verification remain required. No runtime refactor or migration has been made.
 
 CORE-08 is DRAFTED. Next: CORE-09 role-specific user journeys and synchronized UI surface map. Afterward reconcile the full target architecture with actual source before choosing a bounded implementation slice. PDSE remains maintenance-only.
+
+
+### Role journeys and synchronized UI surfaces — CORE-09 — 2026-11-13
+
+Added:
+- `docs/SWENETR-ROLE-JOURNEYS-UI-SURFACE-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-role-journeys-ui-map-v1.json`
+
+The target map traces ten actor journeys across public discovery, customer orders, merchant offers, inventory/fulfillment, merchant rerouting, supplier demand, business membership, support cases, finance/audit and owner governance. Each journey maps surfaces to owning contexts and proposed commands, queries, events and approval gates. Shared UI states and responsive RTL/LTR constraints are included.
+
+CORE-01 through CORE-09 now have draft architecture artifacts. This is the first target-architecture documentation pass only; it does not mean the architecture is source-validated or implemented. Next work is source-to-architecture reconciliation of actual routes, handlers, D1 migrations, authorization, aggregate write paths, events/idempotency and UI surfaces. Record implemented/partial/missing/unverified per journey, then select one bounded non-financial vertical slice and build its domain contract and UI together. No new runtime roles, migrations, financial writers, deployment or publication are authorized.
