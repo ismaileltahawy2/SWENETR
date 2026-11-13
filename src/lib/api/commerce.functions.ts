@@ -33,6 +33,7 @@ import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
 import { evaluateAiTaskResultReplay } from "../ai/task-result-replay";
+import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -510,11 +511,24 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  * This adapter intentionally has no write/dispatch path.
  */
 export const readAiCommerceResource = createServerFn({ method: "POST" })
-  .validator(aiTaskEnvelopeSchema)
-  .handler(async ({ data }) => {
+  .validator(z.object({ capabilityId: z.enum([
+    "catalog.public.read",
+    "orders.customer.read-own",
+    "orders.merchant.read-own",
+    "inventory.merchant.read-own",
+    "supplier.workspace.prepare",
+  ]) }))
+  .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    const generated = createSessionBoundAiTask({
+      actor: { id: actor.id, role: actor.role },
+      capabilityId: request.capabilityId as AiUserCapability,
+      now: new Date().toISOString(),
+    });
+    if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
+    const data = generated.task;
     if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "human_session_required" as const };
     }
@@ -702,11 +716,26 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
  * orders, or approval evidence.
  */
 export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
-  .validator(aiTaskEnvelopeSchema)
-  .handler(async ({ data }) => {
+  .validator(z.object({ capabilityId: z.enum([
+    "catalog.public.read",
+    "orders.customer.read-own",
+    "orders.merchant.read-own",
+    "inventory.merchant.read-own",
+    "supplier.workspace.prepare",
+  ]) }))
+  .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    const generated = createSessionBoundAiTask({
+      actor: { id: actor.id, role: actor.role },
+      capabilityId: request.capabilityId as AiUserCapability,
+      now: new Date().toISOString(),
+    });
+    if (!generated || generated.task.mode !== "prepare") {
+      return { ok: false as const, reason: "supplier_identity_required" as const };
+    }
+    const data = generated.task;
     if (actor.role !== "supplier" || data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "supplier_identity_required" as const };
     }
