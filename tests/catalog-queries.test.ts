@@ -9,6 +9,7 @@ test("public catalog query returns only the defined offer projection", async () 
     category: "general",
     price_minor: 12500,
     currency: "EGP",
+    currency_minor_digits: 2,
     stock: 4,
     status: "active",
     created_at: "2026-11-13 08:00:00",
