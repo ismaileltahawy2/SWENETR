@@ -327,3 +327,8 @@ The public options query now requires both origin and receiver listings to retai
 ## 14. Storefront route contract test isolation — 2026-11-13
 
 The public stockout route-options regression test previously searched for required SQL fragments across the entire commerce API source file. Such assertions could pass because an unrelated handler contained the same fragment. The test now extracts only the listPublicStockoutRouteOptions source region and checks the verified-identity, live-stock, canonical-identity and immutable-origin-owner predicates inside that exact read operation. This strengthens regression precision without changing runtime behavior. Exact-head CI is pending.
+
+
+## 15. Public route options require exact chain-hop evidence — 2026-11-13
+
+A further read-path audit found that the public route-options query could project a legacy route row without proving its required compatibility link to a sequential chain hop. The order-placement handler requires that link and hop before it can create the immutable order route snapshot, so such a choice could be shown in the storefront and then rejected at submission. The public query now joins the legacy link, exact hop and chain, matching source/receiver product and merchant IDs, canonical identity and manufacturing year. Historical or malformed route rows without this evidence fail closed and are not presented as order choices. A source-contract test asserts these joins and identity predicates. Read-only projection change; no backfill, route rewrite, migration or financial mutation. Exact-head CI pending.
