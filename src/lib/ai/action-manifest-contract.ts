@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AGENT_CAPABILITIES } from "./capability-registry";
-import { getAiActionCommand } from "./action-command-registry";
+import { getAiActionCommand, type AiActionCommandDefinition } from "./action-command-registry";
+import type { AgentCapability } from "./capability-registry";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 
 const bounded = z.string().trim().min(1).max(160);
@@ -68,6 +69,31 @@ function canonicalValue(value: unknown, depth = 0): unknown {
     ]));
   }
   throw new Error("payload_not_json");
+}
+
+export type AiActionCommandBindingFailure =
+  | "command_capability_mismatch"
+  | "command_resource_mismatch"
+  | "capability_not_executable"
+  | "capability_resource_mismatch"
+  | "command_risk_mismatch"
+  | "resource_version_required"
+  | "command_payload_invalid";
+
+/** Pure owner-contract check, separately testable from persisted manifest integrity. */
+export function validateAiActionCommandBinding(
+  manifest: Pick<AiActionManifest, "capabilityId" | "resourceType" | "expectedVersion" | "payload">,
+  command: AiActionCommandDefinition,
+  capability: AgentCapability,
+): AiActionCommandBindingFailure | null {
+  if (command.capabilityId !== manifest.capabilityId) return "command_capability_mismatch";
+  if (!command.resourceTypes.includes(manifest.resourceType)) return "command_resource_mismatch";
+  if (capability.mode !== "execute") return "capability_not_executable";
+  if (!capability.resourceTypes.includes(manifest.resourceType)) return "capability_resource_mismatch";
+  if (command.risk !== capability.risk) return "command_risk_mismatch";
+  if (command.requiresFreshResourceVersion && manifest.expectedVersion === null) return "resource_version_required";
+  if (!command.payloadSchema.safeParse(manifest.payload).success) return "command_payload_invalid";
+  return null;
 }
 
 export function canonicalizeAiActionPayload(payload: Record<string, unknown>): string {
@@ -158,27 +184,9 @@ export async function validateAiActionManifest(
   }
   const command = getAiActionCommand(manifest.actionType);
   if (!command) return { accepted: false, reason: "unknown_action_type" };
-  if (command.capabilityId !== manifest.capabilityId) {
-    return { accepted: false, reason: "command_capability_mismatch" };
-  }
-  if (!command.resourceTypes.includes(manifest.resourceType)) {
-    return { accepted: false, reason: "command_resource_mismatch" };
-  }
   const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
-  if (!capability || capability.mode !== "execute") {
-    return { accepted: false, reason: "capability_not_executable" };
-  }
-  if (!capability.resourceTypes.includes(manifest.resourceType)) {
-    return { accepted: false, reason: "capability_resource_mismatch" };
-  }
-  if (command.risk !== capability.risk) {
-    return { accepted: false, reason: "command_risk_mismatch" };
-  }
-  if (command.requiresFreshResourceVersion && manifest.expectedVersion === null) {
-    return { accepted: false, reason: "resource_version_required" };
-  }
-  if (!command.payloadSchema.safeParse(manifest.payload).success) {
-    return { accepted: false, reason: "command_payload_invalid" };
-  }
+  if (!capability) return { accepted: false, reason: "capability_not_granted" };
+  const bindingFailure = validateAiActionCommandBinding(manifest, command, capability);
+  if (bindingFailure) return { accepted: false, reason: bindingFailure };
   return { accepted: true, manifest, dispatchable: false, reason: "proposal_only" };
 }
