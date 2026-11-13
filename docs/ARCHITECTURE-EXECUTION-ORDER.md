@@ -1023,3 +1023,18 @@ Defines distinct command, query and event semantics; canonical envelopes; single
 **Source evidence boundary:** project master-plan evidence records D1 tables for users, sessions, products, orders and order events; UUIDs and an event log exist, while full idempotency/backup review remains pending. Basic role checks and session controls are recorded as shipped. These plan entries are not fresh source-level proof of each handler or transaction guarantee. Current write paths, order_events ownership/semantics, D1 outbox feasibility and idempotency coverage must be inventoried before runtime refactoring.
 
 **Next priority: CORE-09 — role-specific user journeys and synchronized UI surface map**, tracing each actor's goals through domain commands, queries, events, approval gates, integration dependencies, screen states and failure recovery. Then conduct a focused source-to-contract reconciliation before selecting the first implementation slice. No message broker, schema migration, financial writer, payout, external side effect, deployment or publication is authorized.
+
+
+## CORE-09 — role journeys and synchronized UI surface map — 2026-11-13
+
+**Status: DRAFTED; target journeys only.** Added:
+- `docs/SWENETR-ROLE-JOURNEYS-UI-SURFACE-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-role-journeys-ui-map-v1.json`
+
+Maps ten journeys (visitor/customer, order lifecycle, merchant offers, inventory/fulfillment, rerouting, supplier demand, business delegation, support, finance/audit and owner governance) to bounded contexts, UI surfaces, commands, queries, events and approval gates. Defines shared UI states, mobile/desktop and RTL/LTR constraints, and mandatory architecture-to-UI traceability.
+
+The map is a target design. Existing routes/components/server handlers still require a route-by-route source reconciliation; no new role, permission, route or UI runtime was created.
+
+### Core architecture baseline completion checkpoint
+
+CORE-01 through CORE-09 now have draft architecture artifacts. This completes the **first target-architecture documentation pass**, not source validation or implementation. Next phase is a focused source-to-architecture reconciliation: enumerate current routes, server actions, D1 migrations, aggregate writes, authorization checks, event/idempotency behavior and existing UI surfaces; mark each journey implemented/partial/missing/unverified. Then choose one bounded non-financial vertical slice and implement domain contract plus UI together. Do not add more architecture engines or PDSE features absent a concrete dependency.
