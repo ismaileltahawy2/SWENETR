@@ -25,6 +25,7 @@ import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries
 import { getPublicPlatformStats } from "../commerce/public-stats-queries";
 import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
 import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
+import { listMerchantOrders } from "../commerce/merchant-order-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
@@ -779,7 +780,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return await completeRead("merchant_orders",
-          (await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder));
+          (await listMerchantOrders(db, actor.id)).orders.map(projectAiMerchantOrder));
       case "inventory.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
