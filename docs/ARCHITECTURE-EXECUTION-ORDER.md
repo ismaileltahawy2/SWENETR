@@ -1145,3 +1145,6 @@ Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mappin
 Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
 
 Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
+
+
+Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CONTEXT-DECISION-BRIEF-20261113.md`. It records the merchant-only stockout recipient database trigger and distinguishes supply offers, assigned fulfillment, and direct supplier selling. No supplier write path or schema migration is authorized until the initial operating model and sale/fulfillment responsibilities are decided.
