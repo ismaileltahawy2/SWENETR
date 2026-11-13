@@ -40,6 +40,19 @@ describe("SWENETR agent capability registry", () => {
     expect(authorizeAgentCapability({ ...base, resourceType: "customer_order", capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id })).toEqual({ allowed: false, reason: "resource_type_not_allowed" });
   });
 
+  test("exposes a public merchant directory to all authenticated commerce roles", () => {
+    const capability = AGENT_CAPABILITIES.publicMerchantDirectoryRead;
+    expect(capability).toMatchObject({
+      id: "merchants.public.directory.read",
+      domain: "merchants",
+      scope: "public",
+      mode: "read",
+      executionEnabled: false,
+      resourceTypes: ["public_merchant_summary"],
+      allowedRoles: ["customer", "merchant", "supplier"],
+    });
+  });
+
   test("allows a customer to read only the timeline of its own order resource", () => {
     const result = authorizeAgentCapability({
       ...base,
