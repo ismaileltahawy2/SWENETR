@@ -237,3 +237,15 @@ The timeline is a read-only projection of existing order events, not a new event
 A guarded `/supplier` workspace entry now exists. Supplier registration and existing supplier sessions route to it. The page authenticates with the existing `getAccount` server function, redirects unauthenticated users to supplier login, and redirects customer/merchant sessions away from the supplier workspace.
 
 The page explicitly communicates that supplier offers, capacity management and supplier-specific orders are not yet enabled. It does not reuse merchant product creation or inventory operations. No supplier-specific write API, verification workflow, database table or capability grant was introduced. This is a safe account landing surface, not completion of the supplier business journey.
+
+
+### Account workspace routing consolidation — 2026-11-13
+
+Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mapping:
+- merchant → `/dashboard`
+- customer → `/orders`
+- supplier → `/supplier`
+
+Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
+
+Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
