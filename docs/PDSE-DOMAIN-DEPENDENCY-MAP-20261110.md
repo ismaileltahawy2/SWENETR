@@ -214,3 +214,19 @@ The impact analyzer no longer maintains a separate hand-authored list of applied
 Partial graph edges and unresolved ownership mappings remain visible as evidence but cannot create scheduler constraints. Each applied constraint carries the graph edge's exact layer IDs, kind, confidence and evidence references. The plan projection includes the source edge set, and the plan verifier checks each applied constraint against that edge set, confirmed crosswalk ownership, and the actual `parallel_batches` dependencies.
 
 This is still planning-only: it does not infer ownership for L3, L5, L6, L7 or L8, and it does not authorize implementation, writes, financial activity, merge, release or publication.
+
+
+### Audited source-file projection (2026-11-13)
+
+Added `schemas/pdse-domain-source-evidence-map.json` as a separate, explicitly partial index of 23 source, migration, UI-consumer, test and CI files. Each file is pinned to its Git blob SHA and linked to one or more domain layers with a bounded evidence scope and source-audit reference.
+
+The map distinguishes:
+- implementation sources from pure validators, migration guards, legacy precision helpers, UI consumers, tests and CI configuration;
+- partial file evidence from a complete repository call-site inventory;
+- source-file association from workstream ownership or implementation authorization.
+
+The impact analyzer now projects candidate file paths and audited blob identities for the layers selected by a change manifest. The plan verifier reconstructs that projection from the canonical map and impacted domains, while the map verifier rejects missing files, symlink/path escapes, stale Git blob SHAs, inconsistent layer/file links and any attempt to grant ownership or execution authority.
+
+Coverage remains explicitly partial: L0 has no verified runtime source in this slice; L3 retains the P0-A precision/provenance gap; L6's reversal module is a pure validator; L7's paired-reversal migration is a guard rather than a compensation writer; L8 has no verified gold quote provider. These absences remain visible rather than being filled with inferred paths.
+
+CircleCI runs `bun run pdse:verify-source-map` as a required verification step. Exact-head CI success confirms this validation path for the tested commit; it does not make the inventory complete or authorize implementation.
