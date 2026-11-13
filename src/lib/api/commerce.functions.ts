@@ -31,7 +31,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiCustomerOrderTimeline, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
@@ -521,10 +521,12 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     capabilityId: z.enum([
       "catalog.public.read",
       "orders.customer.read-own",
+      "orders.customer.timeline.read-own",
       "orders.merchant.read-own",
       "inventory.merchant.read-own",
     ]),
     requestId: z.string().uuid(),
+    orderId: z.string().trim().min(1).max(120).optional(),
   }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
@@ -534,6 +536,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       actor: { id: actor.id, role: actor.role },
       capabilityId: request.capabilityId as AiUserCapability,
       idempotencyKey: request.requestId,
+      resourceId: request.orderId,
       now: new Date().toISOString(),
     });
     if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
@@ -547,7 +550,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
 
     const resource = data.resourceScope[0];
     const capabilityId = data.capabilityIds[0];
-    const collectionResourceId = resource.type === "public_catalog_product" ? "catalog" : actor.id;
+    const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
+      : capabilityId === "orders.customer.timeline.read-own" ? request.orderId : actor.id;
     if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
@@ -557,6 +561,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
       resourceOwners: {
         [`customer_order:${actor.id}`]: actor.id,
+        ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
+          ? { [`customer_order:${request.orderId}`]: actor.id } : {}),
         [`merchant_order:${actor.id}`]: actor.id,
         [`merchant_inventory:${actor.id}`]: actor.id,
       },
@@ -607,6 +613,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           request: {
             idempotencyKey: request.requestId,
             capabilityId: request.capabilityId,
+            resourceId: request.orderId,
             principalId: actor.id,
             tenantId: actor.id,
             mode: "read",
@@ -707,6 +714,14 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         const catalog = await listPublicCatalogOffers(db);
         return await completeRead("public_catalog", {
           products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
+      case "orders.customer.timeline.read-own":
+        if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("customer_order_timeline", {
+          events: (await listCustomerOrderTimeline(db, actor.id, request.orderId)).events
+            .map(projectAiCustomerOrderTimeline),
         });
       case "orders.customer.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order") {
