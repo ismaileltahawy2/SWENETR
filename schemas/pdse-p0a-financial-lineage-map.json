@@ -1,0 +1,406 @@
+{
+  "map_id": "SWENETR-PDSE-P0A-FINANCIAL-LINEAGE-MAP",
+  "version": "1.0.0",
+  "status": "audited_partial",
+  "source_map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
+  "policy": {
+    "implementation_authorized": false,
+    "writes_authorized": false,
+    "migrations_authorized": false,
+    "ownership_authorized": false,
+    "production_authorized": false
+  },
+  "flows": [
+    {
+      "flow_id": "P0A-PUBLIC-STOREFRONT-PRICE",
+      "title": "Public storefront product price",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "UI-STOREFRONT",
+        "TEST-CURRENCY-MINOR"
+      ],
+      "nodes": [
+        {
+          "node_id": "storefront-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "listProducts",
+          "line_start": 161,
+          "line_end": 165,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+          ]
+        },
+        {
+          "node_id": "storefront-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "money; selectedProduct price panel",
+          "line_start": 132,
+          "line_end": 132,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+          ]
+        },
+        {
+          "node_id": "storefront-test",
+          "kind": "test_source",
+          "file_id": "TEST-CURRENCY-MINOR",
+          "symbol": "runtime Intl minor-unit helper tests",
+          "line_start": 1,
+          "line_end": 1,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+          ]
+        },
+        {
+          "node_id": "storefront-provenance-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "verified product currency-definition tuple",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "storefront-api",
+          "to": "storefront-ui",
+          "relation": "DTO_consumed_by_route",
+          "status": "source_verified"
+        },
+        {
+          "from": "storefront-ui",
+          "to": "storefront-test",
+          "relation": "presentation_acceptance_coverage",
+          "status": "coverage_gap"
+        }
+      ],
+      "limitations": [
+        "The UI formatter divides by 100 and caps precision at two digits.",
+        "The existing test covers the Intl helper, not storefront tuple propagation or JPY/KWD/legacy-unknown rendering.",
+        "No verified currency-definition release tuple is returned by listProducts."
+      ]
+    },
+    {
+      "flow_id": "P0A-MERCHANT-SALES-KPI",
+      "title": "Merchant dashboard sales KPI",
+      "layer_ids": [
+        "L2",
+        "L3",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "UI-MERCHANT-DASHBOARD",
+        "TEST-MERCHANT-DASHBOARD"
+      ],
+      "nodes": [
+        {
+          "node_id": "merchant-kpi-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMerchantDashboard",
+          "line_start": 529,
+          "line_end": 543,
+          "layer_ids": [
+            "L2",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+          ]
+        },
+        {
+          "node_id": "merchant-kpi-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "money(data.stats.salesMinor)",
+          "line_start": 403,
+          "line_end": 403,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+          ]
+        },
+        {
+          "node_id": "merchant-kpi-test",
+          "kind": "test_source",
+          "file_id": "TEST-MERCHANT-DASHBOARD",
+          "symbol": "merchant attribution SQL shape; one-currency scalar",
+          "line_start": 1,
+          "line_end": 1,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+          ]
+        },
+        {
+          "node_id": "merchant-kpi-tuple-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "currency + minor digits + definition release grouping",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L3"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-f--read-models-aggregation-and-ui"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "merchant-kpi-api",
+          "to": "merchant-kpi-ui",
+          "relation": "scalar_DTO_consumed_by_route",
+          "status": "source_verified"
+        },
+        {
+          "from": "merchant-kpi-api",
+          "to": "merchant-kpi-test",
+          "relation": "query_contract_tested",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "The SQL aggregates fulfilled total_minor into one salesMinor scalar without grouping by currency or definition release.",
+        "The UI formats the scalar using the dashboard's fixed two-digit formatter.",
+        "Existing test proves merchant attribution isolation, not mixed-currency/release grouping, safe integer bounds or SQLite SUM overflow handling."
+      ]
+    },
+    {
+      "flow_id": "P0A-OWNER-BUDGET-SURPLUS",
+      "title": "Owner Budget Surplus read model",
+      "layer_ids": [
+        "L6",
+        "L9",
+        "L10",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "UI-OWNER-DEVELOPER",
+        "TEST-BUDGET-SURPLUS"
+      ],
+      "nodes": [
+        {
+          "node_id": "surplus-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getOwnerBudgetSurplusLedger",
+          "line_start": 1092,
+          "line_end": 1137,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-budget-surplus-entry-rows"
+          ]
+        },
+        {
+          "node_id": "surplus-ui",
+          "kind": "ui_consumer",
+          "file_id": "UI-OWNER-DEVELOPER",
+          "symbol": "formatMinor; totals and entry tables",
+          "line_start": 49,
+          "line_end": 60,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-budget-surplus-ui"
+          ]
+        },
+        {
+          "node_id": "surplus-test",
+          "kind": "test_source",
+          "file_id": "TEST-BUDGET-SURPLUS",
+          "symbol": "owner Budget Surplus ledger read model and row-level controls",
+          "line_start": 1,
+          "line_end": 1,
+          "layer_ids": [
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-budget-surplus-entry-rows"
+          ]
+        },
+        {
+          "node_id": "surplus-source-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "minor-unit row precision/release provenance and tuple-aware grouping",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L6"
+          ],
+          "status": "missing_verified_runtime_source",
+          "evidence_refs": [
+            "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-f--read-models-aggregation-and-ui"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "surplus-api",
+          "to": "surplus-ui",
+          "relation": "owner_read_DTO_consumed_by_route",
+          "status": "source_verified"
+        },
+        {
+          "from": "surplus-api",
+          "to": "surplus-test",
+          "relation": "read_model_contract_tested",
+          "status": "partial_coverage"
+        }
+      ],
+      "limitations": [
+        "Minor-unit rows and totals omit currency_minor_digits and currency_definition_release_id.",
+        "Totals group only by currency and bucket_key.",
+        "The UI derives precision from runtime Intl; TAHAWY amount strings remain exact text and must stay separate."
+      ]
+    },
+    {
+      "flow_id": "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "title": "TAHAWY aggregation claim and status",
+      "layer_ids": [
+        "L3",
+        "L7",
+        "L9",
+        "L11"
+      ],
+      "source_file_ids": [
+        "SRC-COMMERCE-API",
+        "TEST-TAHAWY-CURRENCY"
+      ],
+      "nodes": [
+        {
+          "node_id": "tahawy-status-api",
+          "kind": "api_projection",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "getMyTahawyAggregationLedgerStatus",
+          "line_start": 1223,
+          "line_end": 1245,
+          "layer_ids": [
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md#tahawy-aggregation-choice-handler"
+          ]
+        },
+        {
+          "node_id": "tahawy-claim-api",
+          "kind": "financial_writer",
+          "file_id": "SRC-COMMERCE-API",
+          "symbol": "recordMyTahawyAggregationChoice",
+          "line_start": 1278,
+          "line_end": 1300,
+          "layer_ids": [
+            "L7",
+            "L9"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-WRITER-INVENTORY.md#tahawy-aggregation-choice-handler"
+          ]
+        },
+        {
+          "node_id": "tahawy-test",
+          "kind": "test_source",
+          "file_id": "TEST-TAHAWY-CURRENCY",
+          "symbol": "currency/digit context and reversal tests; no release collision",
+          "line_start": 1,
+          "line_end": 1,
+          "layer_ids": [
+            "L3",
+            "L7",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#tahawy-aggregation-status"
+          ]
+        },
+        {
+          "node_id": "tahawy-ui-gap",
+          "kind": "unverified_gap",
+          "file_id": null,
+          "symbol": "release-aware user-facing aggregation status surface",
+          "line_start": null,
+          "line_end": null,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "not_mapped",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#tahawy-aggregation-status"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "tahawy-claim-api",
+          "to": "tahawy-status-api",
+          "relation": "claim_book_readback",
+          "status": "source_verified"
+        },
+        {
+          "from": "tahawy-status-api",
+          "to": "tahawy-test",
+          "relation": "release_collision_and_source_inheritance_test",
+          "status": "coverage_gap"
+        }
+      ],
+      "limitations": [
+        "The claim/status schema retains source currency and digits but no immutable currency-definition release ID.",
+        "The status reader fails closed when legacy rows exist; this is intentional and must not be weakened by inferred release IDs.",
+        "No release-aware UI consumer is established by this source slice.",
+        "Direct live-currency settlement remains rejected; this map does not authorize issuance or conversion."
+      ]
+    }
+  ]
+}
