@@ -457,3 +457,14 @@ The replenishment controls are disabled for paused listings as an additional UI 
 ### Public storefront currency-precision contract — 2026-11-13
 
 A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.
+
+
+### Public merchant directory — first read-model extraction
+
+The public merchant directory query has been extracted from `src/lib/api/commerce.functions.ts` into `src/lib/commerce/public-merchant-queries.ts`. The server function now delegates to that domain-owned read model.
+
+The query contract is deliberately narrow: merchant display name and count of active, non-deleted listings; it excludes merchants with no qualifying listings and does not project account IDs, email addresses, or other contact data. The extracted module is read-only and does not create or mutate commerce records.
+
+Added `tests/public-merchant-queries.test.ts` with SQLite-backed coverage for active versus paused/deleted listings, non-merchant exclusion, and empty results. This is a bounded modular-monolith extraction with no schema, route, authorization, order, inventory, financial, AI-execution, or external-provider behavior change.
+
+**Evidence status:** source files and server-function delegation are committed. Test execution is pending CircleCI on the exact current PR head; no local Bun execution is claimed.
