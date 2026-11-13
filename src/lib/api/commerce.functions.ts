@@ -2206,7 +2206,7 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
      WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
      ORDER BY r.created_at ASC LIMIT 100`,
   ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string }>();
-  const tasks = rows.results.flatMap((row) => {
+  const tasks = (rows.results ?? []).flatMap((row) => {
     try {
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
       if (!parsed.success || parsed.data.resourceScope.length !== 1 || !parsed.data.approvalRef) return [];
