@@ -1,0 +1,132 @@
+import { z } from "zod";
+import { AGENT_CAPABILITIES } from "./capability-registry";
+import { aiTaskEnvelopeSchema } from "./task-contract";
+
+const bounded = z.string().trim().min(1).max(160);
+const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+
+export const aiExecutionPlanStepSchema = z.object({
+  stepId: bounded,
+  capabilityId: bounded,
+  operation: z.enum(["read", "prepare", "execute"]),
+  resourceType: bounded,
+  resourceId: bounded,
+  expectedVersion: bounded.optional(),
+  dependsOn: z.array(bounded).max(20),
+  rationale: z.string().trim().min(1).max(500),
+}).strict();
+
+export const aiExecutionPlanSchema = z.object({
+  schemaVersion: z.literal(1),
+  planId: z.string().uuid(),
+  taskId: z.string().uuid(),
+  tenantId: bounded,
+  policyVersion: bounded,
+  steps: z.array(aiExecutionPlanStepSchema).min(1).max(30),
+  createdAt: z.string().datetime({ offset: true }),
+  planDigest: digest,
+}).strict();
+
+export type AiExecutionPlan = z.infer<typeof aiExecutionPlanSchema>;
+
+export type ExecutionPlanDecision =
+  | { accepted: true; plan: AiExecutionPlan; dispatchable: false; reason: "planning_only" }
+  | { accepted: false; reason:
+      | "invalid_task"
+      | "invalid_plan"
+      | "task_identity_mismatch"
+      | "tenant_or_policy_mismatch"
+      | "resource_out_of_scope"
+      | "unknown_capability"
+      | "capability_operation_mismatch"
+      | "dependency_missing"
+      | "dependency_cycle"
+      | "plan_digest_mismatch"
+      | "execution_disabled" };
+
+/**
+ * Validates a declarative plan only. This contract intentionally cannot
+ * authorize dispatch: every registered capability remains execution-disabled.
+ */
+export async function validateAiExecutionPlan(
+  taskInput: unknown,
+  planInput: unknown,
+): Promise<ExecutionPlanDecision> {
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
+  const parsedPlan = aiExecutionPlanSchema.safeParse(planInput);
+  if (!parsedPlan.success) return { accepted: false, reason: "invalid_plan" };
+
+  const task = parsedTask.data;
+  const plan = parsedPlan.data;
+  if (plan.taskId !== task.taskId) return { accepted: false, reason: "task_identity_mismatch" };
+  if (plan.tenantId !== task.tenantId || plan.policyVersion !== task.policyVersion) {
+    return { accepted: false, reason: "tenant_or_policy_mismatch" };
+  }
+
+  const resources = new Set(task.resourceScope.map((resource) => `${resource.type}:${resource.id}`));
+  const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
+  if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
+
+  for (const step of plan.steps) {
+    if (!resources.has(`${step.resourceType}:${step.resourceId}`)) {
+      return { accepted: false, reason: "resource_out_of_scope" };
+    }
+    const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
+    if (!capability) return { accepted: false, reason: "unknown_capability" };
+    if (step.operation !== capability.mode) {
+      return { accepted: false, reason: "capability_operation_mismatch" };
+    }
+    if (step.operation === "execute" || capability.executionEnabled) {
+      return { accepted: false, reason: "execution_disabled" };
+    }
+    if (!capability.resourceTypes.includes(step.resourceType)) {
+      return { accepted: false, reason: "resource_out_of_scope" };
+    }
+    if (step.dependsOn.some((dependency) => !steps.has(dependency) || dependency === step.stepId)) {
+      return { accepted: false, reason: "dependency_missing" };
+    }
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (visiting.has(id)) return false;
+    if (visited.has(id)) return true;
+    visiting.add(id);
+    const step = steps.get(id)!;
+    for (const dependency of step.dependsOn) {
+      if (!visit(dependency)) return false;
+    }
+    visiting.delete(id);
+    visited.add(id);
+    return true;
+  };
+  for (const step of plan.steps) {
+    if (!visit(step.stepId)) return { accepted: false, reason: "dependency_cycle" };
+  }
+
+  const canonical = JSON.stringify({
+    schemaVersion: plan.schemaVersion,
+    planId: plan.planId,
+    taskId: plan.taskId,
+    tenantId: plan.tenantId,
+    policyVersion: plan.policyVersion,
+    steps: plan.steps.map((step) => ({
+      stepId: step.stepId,
+      capabilityId: step.capabilityId,
+      operation: step.operation,
+      resourceType: step.resourceType,
+      resourceId: step.resourceId,
+      expectedVersion: step.expectedVersion ?? null,
+      dependsOn: [...step.dependsOn].sort(),
+      rationale: step.rationale,
+    })),
+    createdAt: plan.createdAt,
+  });
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  const actual = `sha256:${Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("")}`;
+  if (actual !== plan.planDigest) return { accepted: false, reason: "plan_digest_mismatch" };
+
+  return { accepted: true, plan, dispatchable: false, reason: "planning_only" };
+}
