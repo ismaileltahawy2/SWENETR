@@ -13,13 +13,13 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     expect(verifyPdseP0AFinancialLineageMap(map, sourceMap)).toEqual([]);
     expect(map.flows.map((flow) => flow.flow_id)).toEqual([
       "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
-      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-FX-REPORTING-CONVERSION",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
-      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
-      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
-      "P0A-FX-REPORTING-CONVERSION",
     ]);
     expect(map.policy).toEqual({
       implementation_authorized: false,
@@ -64,13 +64,13 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     );
     expect(finance.affected_flow_ids).toEqual([
       "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
-      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-FX-REPORTING-CONVERSION",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
-      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
-      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
-      "P0A-FX-REPORTING-CONVERSION",
     ]);
     expect(finance.implementation_authorized).toBe(false);
     expect(finance.writes_authorized).toBe(false);
@@ -80,13 +80,13 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       map, ["ui"], sourceMap, "b".repeat(64),
     );
     expect(uiOnly.affected_flow_ids).toEqual([
-      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-FX-REPORTING-CONVERSION",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
-      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
-      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
-      "P0A-FX-REPORTING-CONVERSION",
     ]);
   });
 
