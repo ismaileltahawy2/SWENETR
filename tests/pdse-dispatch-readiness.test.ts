@@ -93,7 +93,7 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       task_type: "architecture_design_review",
       workstream: "DSN",
       readiness: "awaiting_human_review",
-      next_action: "human_review_of_surface_or_journey_impact",
+      next_action: "human_review_of_design_system_impact",
     }));
     expect(projection.execution_authorized).toBe(false);
     expect(projection.dispatch_allowed).toBe(false);
