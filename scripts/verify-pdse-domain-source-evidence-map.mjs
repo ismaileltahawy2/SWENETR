@@ -25,6 +25,19 @@ function isUniqueStringArray(value) {
     new Set(value).size === value.length;
 }
 
+function pathTraversesSymlink(candidatePath, repositoryRoot) {
+  let current = resolve(candidatePath);
+  while (current !== repositoryRoot && current.startsWith(repositoryRoot + sep)) {
+    try {
+      if (lstatSync(current).isSymbolicLink()) return true;
+    } catch (error) {
+      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") return true;
+    }
+    current = resolve(current, "..");
+  }
+  return false;
+}
+
 function gitBlobSha(bytes) {
   return createHash("sha1")
     .update(Buffer.from(`blob ${bytes.length}\0`))
@@ -34,6 +47,12 @@ function gitBlobSha(bytes) {
 
 export function verifyPdseDomainSourceEvidenceMap(map, { repositoryRoot = ROOT } = {}) {
   const errors = [];
+  let root;
+  try {
+    root = realpathSync(resolve(repositoryRoot));
+  } catch {
+    return ["Repository root cannot be resolved"];
+  }
   if (!isRecord(map)) return ["Domain source evidence map must be an object"];
   if (map.map_id !== "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP" ||
       map.version !== "1.0.0" || map.status !== "audited_partial") {
@@ -102,14 +121,14 @@ export function verifyPdseDomainSourceEvidenceMap(map, { repositoryRoot = ROOT }
       continue;
     }
 
-    const absolutePath = resolve(repositoryRoot, file.path);
-    const relativePath = relative(repositoryRoot, absolutePath);
+    const absolutePath = resolve(root, file.path);
+    const relativePath = relative(root, absolutePath);
     if (relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
       errors.push(`file ${file.file_id} escapes the repository root`);
       continue;
     }
     try {
-      if (lstatSync(absolutePath).isSymbolicLink()) {
+      if (pathTraversesSymlink(absolutePath, root)) {
         errors.push(`file ${file.file_id} resolves through a symbolic link`);
         continue;
       }
@@ -118,7 +137,7 @@ export function verifyPdseDomainSourceEvidenceMap(map, { repositoryRoot = ROOT }
         continue;
       }
       const actualPath = realpathSync(absolutePath);
-      const actualRelative = relative(repositoryRoot, actualPath);
+      const actualRelative = relative(root, actualPath);
       if (actualRelative === ".." || actualRelative.startsWith(`..${sep}`) || isAbsolute(actualRelative)) {
         errors.push(`file ${file.file_id} resolves outside the repository root`);
         continue;
