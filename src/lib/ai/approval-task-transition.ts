@@ -9,6 +9,8 @@ import {
 
 type Database = Pick<D1Database, "prepare">;
 
+type PersistedTaskRow = { envelope_json: string };
+
 type PersistedApprovalRow = {
   approval_id: string;
   task_id: string;
@@ -39,14 +41,32 @@ export type ApprovalTaskAdvanceResult =
  */
 export async function consumeApprovalAndAdvanceAiTask(
   db: Database,
-  input: { task: unknown; approvalId: string; now: string },
+  input: { taskId: string; approvalId: string; now: string },
 ): Promise<ApprovalTaskAdvanceResult> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(input.task);
-  if (!parsedTask.success) {
+  let taskRow: PersistedTaskRow | null;
+  try {
+    taskRow = await db.prepare(
+      "SELECT envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+    ).bind(input.taskId).first<PersistedTaskRow>();
+  } catch {
+    return { advanced: false, reason: "approval_evidence_missing" };
+  }
+  if (!taskRow) return { advanced: false, reason: "approval_evidence_missing" };
+
+  let taskInput: unknown;
+  try { taskInput = JSON.parse(taskRow.envelope_json); } catch {
     return {
       advanced: false,
       reason: "approval_preflight_rejected",
-      decision: { allowed: false, reason: "invalid_task" } as TaskBoundApprovalDecision,
+      decision: { allowed: false, reason: "invalid_task" },
+    };
+  }
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  if (!parsedTask.success || parsedTask.data.taskId !== input.taskId) {
+    return {
+      advanced: false,
+      reason: "approval_preflight_rejected",
+      decision: { allowed: false, reason: "invalid_task" },
     };
   }
   const task = parsedTask.data;
