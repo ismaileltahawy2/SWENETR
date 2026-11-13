@@ -2577,7 +2577,7 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
       mode: row.mode,
       state: row.state,
       version: row.version,
-      createdAt: row.created_at,
+      createdAt: row.task_created_at,
       updatedAt: row.updated_at,
       resultStatus: row.result_status,
     })),
@@ -2645,15 +2645,15 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
     return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
   }
   const rows = await db.prepare(
-    `SELECT r.task_id,r.envelope_json,r.created_at,r.updated_at,
-            m.manifest_id,m.tenant_id,m.requester_id,m.capability_id,m.action_type,m.resource_type,m.resource_id,m.expected_version,m.policy_version,m.manifest_digest,m.payload_json,m.created_at
+    `SELECT r.task_id,r.envelope_json,r.created_at AS task_created_at,r.updated_at,
+            m.manifest_id,m.tenant_id,m.requester_id,m.capability_id,m.action_type,m.resource_type,m.resource_id,m.expected_version,m.policy_version,m.manifest_digest,m.payload_json,m.created_at AS manifest_created_at
      FROM ai_task_runs r
      JOIN ai_action_manifests m ON m.task_id=r.task_id
      LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
      WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
      ORDER BY r.created_at ASC LIMIT 100`,
-  ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string;
-    manifest_id: string; tenant_id: string; requester_id: string; capability_id: string; action_type: string; resource_type: string; resource_id: string; expected_version: string | null; policy_version: string; manifest_digest: string; payload_json: string; created_at: string }>();
+  ).all<{ task_id: string; envelope_json: string; task_created_at: string; updated_at: string;
+    manifest_id: string; tenant_id: string; requester_id: string; capability_id: string; action_type: string; resource_type: string; resource_id: string; expected_version: string | null; policy_version: string; manifest_digest: string; payload_json: string; manifest_created_at: string }>();
   const tasks = (await Promise.all((rows.results ?? []).map(async (row) => {
     try {
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
@@ -2665,7 +2665,7 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
         tenantId: row.tenant_id, requesterId: row.requester_id, capabilityId: row.capability_id,
         actionType: row.action_type, resourceType: row.resource_type, resourceId: row.resource_id,
         expectedVersion: row.expected_version, policyVersion: row.policy_version,
-        payload, createdAt: row.created_at, manifestDigest: row.manifest_digest,
+        payload, createdAt: row.manifest_created_at, manifestDigest: row.manifest_digest,
       });
       const selectedCapability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === row.capability_id);
       const command = getAiActionCommand(row.action_type);
