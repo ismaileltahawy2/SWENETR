@@ -1148,3 +1148,13 @@ Added `tests/account-workspace-routing.test.ts` for all three role mappings and 
 
 
 Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CONTEXT-DECISION-BRIEF-20261113.md`. It records the merchant-only stockout recipient database trigger and distinguishes supply offers, assigned fulfillment, and direct supplier selling. No supplier write path or schema migration is authorized until the initial operating model and sale/fulfillment responsibilities are decided.
+
+
+### Merchant read-model currency isolation — implemented in source; exact-head CI pending
+
+Completed-sales dashboard totals are now grouped by the immutable order currency code and minor-unit precision. The UI renders separate buckets and does not convert or combine unlike currencies. Merchant inventory and order values use the same precision-aware formatter. Tests assert merchant scoping and distinct EGP/JPY buckets.
+
+Next in the commerce foundation:
+1. Audit all remaining amount-bearing read surfaces for implicit division by 100, default-two-digit formatting, or mixed-currency sums.
+2. Consolidate the display formatter at all customer/merchant/public surfaces without changing historical order snapshots.
+3. Separately review currency-definition release identity and immutable snapshot lineage before any financial-writer or migration proposal.
