@@ -1113,14 +1113,26 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }
   const db = requireDb();
   const rows = await db.prepare(
-    "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+    `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
+            e.reason,e.idempotency_key,e.created_at
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     ORDER BY e.created_at DESC,e.id DESC LIMIT 500`
   ).all<{
     id: string; allocation_id: string; bucket_key: string; amount_minor: number;
-    currency: string; reason: string; idempotency_key: string; created_at: string;
+    currency: string; currency_minor_digits: number | null; reason: string;
+    idempotency_key: string; created_at: string;
   }>();
   const totals = await db.prepare(
-    "SELECT currency,bucket_key,SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
-  ).all<{currency:string;bucket_key:string;amount_minor:number;entries:number}>();
+    `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
+            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
+     ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
+  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
