@@ -747,6 +747,17 @@ describe("PDSE read-only impact analyzer", () => {
     expect(ownershipReviewBatches[0].tasks.filter((task) =>
       task.task_type === "workstream_ownership_review"
     )).toHaveLength(5);
+    const designReview = plan.surface_impacts.review_tasks.find((task) =>
+      task.task_type === "architecture_design_review"
+    );
+    expect(designReview).toMatchObject({
+      task_id: "ARCH-DESIGN-SYSTEM-IMPACT",
+      workstream: "DSN",
+      target: "shared_design_system",
+      state: "proposed",
+    });
+    expect(designReview.evidence_refs.length).toBeGreaterThan(0);
+    expect(designReview.required_checks.length).toBeGreaterThan(0);
     expect(plan.surface_impacts.review_batches.flatMap((batch) => batch.tasks.map((task) => task.task_id)).sort())
       .toEqual(plan.surface_impacts.review_tasks.map((task) => task.task_id).sort());
 
