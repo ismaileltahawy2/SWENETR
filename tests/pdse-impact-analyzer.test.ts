@@ -1616,6 +1616,23 @@ describe("PDSE generated plan artifact verifier", () => {
     expect(verifyPdsePlanArtifact(plan)).toEqual([]);
   });
 
+  test("rejects review tasks omitted from or assigned outside their review batches", () => {
+    const missing = buildImpactPlan(baseManifest);
+    const batch = missing.surface_impacts.review_batches.find((item) => item.tasks.length > 0);
+    const removed = batch.tasks.pop();
+    expect(verifyPdsePlanArtifact(missing)).toContain(
+      `surface review task ${removed.task_id} must be assigned exactly once`,
+    );
+
+    const misassigned = buildImpactPlan(baseManifest);
+    const targetBatch = misassigned.surface_impacts.review_batches.find((item) => item.tasks.length > 0);
+    const task = targetBatch.tasks[0];
+    targetBatch.workstreams = targetBatch.workstreams.filter((id) => id !== task.workstream);
+    expect(verifyPdsePlanArtifact(misassigned)).toContain(
+      `surface review task ${task.task_id} is assigned outside its declared workstream`,
+    );
+  });
+
   test("rejects a generated plan that loses its non-execution guard", () => {
     const plan = buildImpactPlan(baseManifest);
     plan.generated_work_package_batches[0].work_packages[0].execution_authorized = true;
