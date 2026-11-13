@@ -795,7 +795,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
            AND r.principal_kind='human' AND r.principal_id=?
          LIMIT 1`,
       ).bind(actor.id, request.requestId, actor.id).first<{
-        envelope_json: string; tenant_id: string; principal_kind: string;
+        task_id: string; envelope_json: string; tenant_id: string; principal_kind: string;
         principal_id: string; state: string; result_json: string | null;
       }>();
       if (!existing || !existing.result_json) {
@@ -803,7 +803,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
       }
       try {
         const recovery = await recoverPersistedAiTaskCompletion(db, {
-          taskId: data.taskId,
+          taskId: existing.task_id,
           request: {
             idempotencyKey: request.requestId,
             capabilityId: request.capabilityId,
