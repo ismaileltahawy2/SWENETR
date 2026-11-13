@@ -120,6 +120,15 @@ describe("AI declarative execution plan", () => {
       .toEqual({ accepted: false, reason: "resource_version_mismatch" });
   });
 
+  test("rejects plans created before or after the task validity window", async () => {
+    const before = await makePlan({ createdAt: "2026-11-13T09:59:59.000Z" });
+    expect(await validateAiExecutionPlan(task, before))
+      .toEqual({ accepted: false, reason: "plan_outside_task_window" });
+    const after = await makePlan({ createdAt: "2026-11-13T10:05:01.000Z" });
+    expect(await validateAiExecutionPlan(task, after))
+      .toEqual({ accepted: false, reason: "plan_outside_task_window" });
+  });
+
   test("rejects unknown capabilities, operation escalation and missing dependencies", async () => {
     const unknown = await makePlan({ steps: [{ ...planBase.steps[0], capabilityId: "unknown.capability" }] });
     expect(await validateAiExecutionPlan(task, unknown))
