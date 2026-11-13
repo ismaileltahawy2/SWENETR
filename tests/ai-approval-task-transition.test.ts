@@ -5,21 +5,8 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { consumeApprovalAndAdvanceAiTask } from "../src/lib/ai/approval-task-transition";
 import { recordTaskHumanApproval } from "../src/lib/ai/approval-evidence-ledger";
+import { deriveAiTaskActionDigest } from "../src/lib/ai/task-action-digest";
 
-const digest = `sha256:${"a".repeat(64)}`;
-const approval = {
-  schemaVersion: 1,
-  approvalId: "approval-transition-001",
-  actionDigest: digest,
-  resourceType: "merchant_policy",
-  resourceId: "policy-01",
-  requesterId: "owner-1",
-  approverId: "reviewer-2",
-  policyVersion: "policy-v1",
-  status: "approved" as const,
-  approvedAt: "2026-11-13T10:02:00.000Z",
-  expiresAt: "2026-11-13T10:05:30.000Z",
-};
 const task = {
   schemaVersion: 1 as const,
   taskId: "44444444-4444-4444-8444-444444444444",
@@ -36,6 +23,20 @@ const task = {
   approvalRef: approval.approvalId,
   createdAt: "2026-11-13T10:01:00.000Z",
   expiresAt: "2026-11-13T10:06:00.000Z",
+};
+const digest = await deriveAiTaskActionDigest(task);
+const approval = {
+  schemaVersion: 1,
+  approvalId: "approval-transition-001",
+  actionDigest: digest,
+  resourceType: "merchant_policy",
+  resourceId: "policy-01",
+  requesterId: "owner-1",
+  approverId: "reviewer-2",
+  policyVersion: "policy-v1",
+  status: "approved" as const,
+  approvedAt: "2026-11-13T10:02:00.000Z",
+  expiresAt: "2026-11-13T10:05:30.000Z",
 };
 const now = "2026-11-13T10:05:00.000Z";
 const actor = { kind: "system" as const, id: "ai-policy-engine" };
@@ -87,7 +88,7 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
     expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
   });
   const recorded = await recordTaskHumanApproval(db, {
-    taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, actionDigest: digest, now,
+    taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, now,
   });
   expect(recorded.recorded).toBe(true);
 }
@@ -98,7 +99,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await prepareAwaitingApproval(db);
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approvalId: approval.approvalId, actionDigest: digest, now,
+        task, approvalId: approval.approvalId, now,
       })).resolves.toEqual({
         advanced: true, approvalId: approval.approvalId, taskId: task.taskId,
         state: "executing", consumedAt: now,
@@ -207,7 +208,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await prepareAwaitingApproval(db);
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approvalId: "another-approval", actionDigest: digest, now,
+        task, approvalId: "another-approval", now,
       })).resolves.toMatchObject({
         advanced: false, reason: "approval_evidence_missing",
       });
