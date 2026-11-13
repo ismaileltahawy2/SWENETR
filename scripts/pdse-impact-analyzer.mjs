@@ -558,7 +558,24 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
     id,
     required_review_checks: JOURNEY_REVIEW_CHECKS[id] ?? [],
   }));
+  const workstreamOwnershipReviewTasks = manifest.domains.includes("architecture")
+    ? DOMAIN_WORKSTREAM_PROJECTION
+      .filter((mapping) => mapping.mapping_status === "requires_architecture_decision")
+      .map((mapping) => ({
+        task_id: `MAP-WORKSTREAM-${mapping.layer_id}`,
+        workstream: "ARC",
+        task_type: "workstream_ownership_review",
+        target: `${mapping.layer_id}:${mapping.domain}`,
+        roles: [],
+        acceptance: [
+          `Review primary and supporting ownership for ${mapping.domain} using its evidence references; candidate workstreams (${mapping.candidate_workstreams.join(", ")}) are investigation leads, not approved assignments.`,
+          "Record an evidence-backed owner decision or retain the mapping as unresolved; do not create scheduler dependencies from candidate workstreams.",
+        ],
+        state: "proposed",
+      }))
+    : [];
   const mappingGapTasks = [
+    ...workstreamOwnershipReviewTasks,
     ...unmappedSurfaceDomains.map((domain) => ({
       task_id: `MAP-SURFACE-${domain.toUpperCase()}`,
       workstream: "UI",
