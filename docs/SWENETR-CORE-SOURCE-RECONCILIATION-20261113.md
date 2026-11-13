@@ -256,7 +256,7 @@ Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CO
 
 ## 7. Currency-precision read-model correction — 2026-11-13
 
-Merchant stockout-candidate, customer order-history, and public storefront price displays now carry `products.currency_minor_digits` from the server query into the UI and formats the integer minor-unit amount using that recorded precision. The shared helper rejects unknown/invalid precision rather than silently assuming two decimal places; the candidate UI labels such legacy values as precision-unknown instead of displaying a potentially incorrect amount.
+Merchant stockout-candidate, customer order-history, and public storefront price displays now carry `currency_minor_digits` from the server query into the UI and format integer minor-unit amounts using that recorded precision. The shared helper rejects unknown/invalid precision rather than silently assuming two decimal places; the candidate UI labels such legacy values as precision-unknown instead of displaying a potentially incorrect amount.
 
 Files:
 - `src/lib/commerce/format-minor-currency.ts`
@@ -268,7 +268,7 @@ Files:
 
 **Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
 
-**Scope limitation:** This does not resolve the broader merchant sales KPI aggregation across currency contexts, The merchant dashboard's completed-sales KPI is now grouped by currency and precision; this prevents arithmetic addition across unlike currencies. The broader checkout/financial source-of-truth currency-definition release remains unresolved and is not changed by this display/read-model slice. No financial writer, order snapshot, migration, ledger, commission, or payout behavior changed.
+**Scope limitation:** The merchant dashboard's completed-sales KPI is now grouped by currency and precision, preventing arithmetic addition across unlike currencies. The broader checkout and financial source-of-truth currency-definition release remains unresolved and is not changed by this display/read-model slice. No financial writer, order snapshot, schema migration, ledger, commission, or payout behavior changed.
 
 
 A follow-up source correction also replaced the customer order page's local role redirect with `workspacePathForRole`, so supplier sessions no longer fall through to the public home page when they open `/orders`. The existing shared routing test covers the three supported account roles; this page-level integration remains subject to exact-head CI.
