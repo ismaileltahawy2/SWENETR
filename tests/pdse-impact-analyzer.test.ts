@@ -1724,6 +1724,21 @@ describe("PDSE generated plan artifact verifier", () => {
     );
   });
 
+  test("rejects graph and ownership projections that differ from canonical repository evidence", () => {
+    const graphTamper = buildImpactPlan(baseManifest);
+    graphTamper.architecture_dependency_graph.workstream_crosswalk.edges[0].kind = "tampered-edge";
+    expect(verifyPdsePlanArtifact(graphTamper)).toContain(
+      "projected architecture dependency edges differ from the canonical graph",
+    );
+
+    const mappingTamper = buildImpactPlan(baseManifest);
+    mappingTamper.architecture_dependency_graph.workstream_crosswalk.mappings
+      .find((mapping) => mapping.layer_id === "L2").required_workstreams = ["FIN"];
+    expect(verifyPdsePlanArtifact(mappingTamper)).toContain(
+      "projected architecture workstream mappings differ from the canonical crosswalk",
+    );
+  });
+
   test("rejects applied scheduler constraints that are not backed by a confirmed graph edge", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
