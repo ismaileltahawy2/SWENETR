@@ -104,6 +104,7 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
   const all = [...readinessById.values()];
   const count = (readiness) => all.filter((item) => item.readiness === readiness).length;
   const sourceFileCandidates = plan.domain_source_evidence?.candidate_files ?? [];
+  const p0aFinancialFlows = plan.p0a_financial_lineage?.flows ?? [];
   const reviewTasks = (plan.surface_impacts?.review_batches ?? []).flatMap((batch) =>
     batch.tasks.map((task) => {
       const relevantLayerIds = task.layer_id
@@ -113,6 +114,9 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
           : [];
       const taskSourceFiles = sourceFileCandidates.filter((file) =>
         relevantLayerIds.some((layerId) => file.layer_ids.includes(layerId))
+      );
+      const relatedFinancialFlows = p0aFinancialFlows.filter((flow) =>
+        relevantLayerIds.some((layerId) => flow.layer_ids.includes(layerId))
       );
       return {
       task_id: task.task_id,
@@ -151,6 +155,7 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
         evidence_kind: file.evidence_kind,
         scope: file.scope,
       })),
+      related_financial_flow_ids: relatedFinancialFlows.map((flow) => flow.flow_id),
       implementation_authorized: false,
       dispatch_allowed: false,
     };
@@ -168,6 +173,16 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
       task.task_type === "workstream_ownership_review"
     ).length,
     source_file_candidate_count: sourceFileCandidates.length,
+    financial_lineage_flow_count: p0aFinancialFlows.length,
+    p0a_financial_lineage: {
+      map_id: plan.p0a_financial_lineage.map_id,
+      sha256: plan.p0a_financial_lineage.sha256,
+      affected_flow_ids: [...plan.p0a_financial_lineage.affected_flow_ids],
+      flows: p0aFinancialFlows,
+      implementation_authorized: false,
+      writes_authorized: false,
+      migrations_authorized: false,
+    },
     source_evidence: {
       source_revision: plan.domain_source_evidence.source_revision,
       affected_layers: plan.domain_source_evidence.affected_layers,
