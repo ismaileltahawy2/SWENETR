@@ -28,6 +28,7 @@ import { authorizeAiTask } from "../ai/task-authorization";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
+import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -2159,6 +2160,7 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
   }
 
   const approvedAt = new Date().toISOString();
+  const actionDigest = await deriveAiTaskActionDigest(parsedTask.data);
   if (Date.parse(data.expiresAt) <= Date.parse(approvedAt) ||
       Date.parse(data.expiresAt) > Date.parse(parsedTask.data.expiresAt)) {
     return { ok: false as const, reason: "invalid_approval_window" as const };
@@ -2169,7 +2171,7 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
     approval: {
       schemaVersion: 1,
       approvalId: data.approvalId,
-      actionDigest: "sha256:" + "0".repeat(64),
+      actionDigest,
       resourceType: data.resourceType,
       resourceId: data.resourceId,
       requesterId: parsedTask.data.principal.id,
