@@ -1051,3 +1051,16 @@ Directly inspected current-branch source for server commerce functions, D1 bindi
 Important correction to the target design assumptions: order placement already has meaningful idempotency/readback and route-snapshot protections. Preserve them; do not replace them with a generic command framework. Conversely, the `order_events` table and writes do not establish a general transactional outbox or event bus. Delegated memberships, complete role journeys and production agent runtime remain unverified/target-only.
 
 **Next execution order:** (P0) inventory all migrations and reconcile current D1 schema; (P0) trace order placement/cancel/fulfillment invariants and tests; (P0) trace financial writes through allocation/reserve/ledger/settlement; (P1) enumerate all routes and auth gates; (P1) reconcile event semantics and delegated identity; then select a bounded non-financial vertical slice. This is evidence work, not another PDSE expansion. No runtime or database changes authorized.
+
+
+## P0 financial writer source trace — 2026-11-13
+
+Added:
+- `docs/SWENETR-FINANCIAL-WRITER-SOURCE-TRACE-20261113.md`
+- `schemas/swenetr-financial-writer-source-trace-v1.json`
+
+Static inspection traced the current merchant fulfillment handler through 250bp fee calculation, 50/20/20/10 split, exact TAHAWY accruals, Association eligibility/rechecks, held referral and Association reserves, Budget Surplus entries, allocation/fulfillment guard batch, primary readback recovery and the separate verified referral destination writer. The referral writer creates immutable held destinations and audit evidence; it is not a cash payout rail.
+
+Critical finding: current fulfillment and financial allocation are coupled in one guarded D1 batch. Any future module extraction must preserve this atomicity/recovery and conservation behavior. The current referral share can remain held until registration and transaction attribution are independently verified. Historical 1% helper constants are deprecated compatibility only; migration 0171 admits new allocations only at 250bp and the 50/20/20/10 split.
+
+Test files are present for the major paths, but this source trace did not execute them. Next: map every table written by the fulfillment and referral writers to all migration guards and exact test assertions, then choose a non-financial implementation slice. No financial code changed.
