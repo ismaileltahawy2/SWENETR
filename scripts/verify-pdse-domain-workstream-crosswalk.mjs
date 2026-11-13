@@ -57,6 +57,12 @@ export function verifyPdseDomainWorkstreamCrosswalk(crosswalk) {
     if (!["confirmed", "partial", "unknown"].includes(mapping.confidence)) {
       errors.push(`${path}.confidence must be confirmed, partial or unknown`);
     }
+    if (mapping.mapping_status === "confirmed" && mapping.confidence !== "confirmed") {
+      errors.push(`${path} confirmed ownership requires confirmed evidence confidence`);
+    }
+    if (mapping.mapping_status === "requires_architecture_decision" && mapping.confidence === "confirmed") {
+      errors.push(`${path} cannot claim confirmed confidence while ownership is unresolved`);
+    }
     if (!MAPPING_STATES.has(mapping.mapping_status)) {
       errors.push(`${path}.mapping_status is unsupported`);
     }
@@ -100,6 +106,7 @@ export function buildPdseDomainWorkstreamProjection(crosswalk) {
     layer_id: mapping.layer_id,
     domain: mapping.domain,
     mapping_status: mapping.mapping_status,
+    confidence: mapping.confidence,
     required_workstreams: [...mapping.required_workstreams].sort(),
     supporting_workstreams: [...mapping.supporting_workstreams].sort(),
     candidate_workstreams: [...mapping.candidate_workstreams].sort(),
