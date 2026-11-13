@@ -85,6 +85,20 @@ function AdminAiTaskAuditPage() {
         </section>
 
         <section style={{ padding: 22, border: "1px solid currentColor", borderRadius: 16 }}>
+          <h2>مقترح الإجراء الثابت</h2>
+          {audit.actionManifest ? (
+            <>
+              <p>النوع: {audit.actionManifest.actionType} · الصلاحية: {audit.actionManifest.capabilityId}</p>
+              <p>المورد: {audit.actionManifest.resourceType} / {audit.actionManifest.resourceId}</p>
+              <p>الإصدار المتوقع: {audit.actionManifest.expectedVersion ?? "غير محدد"}</p>
+              <p style={{ overflowWrap: "anywhere" }}>بصمة المقترح: {audit.actionManifest.digest}</p>
+              <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(audit.actionManifest.payload, null, 2)}</pre>
+              <p>قابل للتنفيذ آليًا: لا. السجل يثبت المقترح فقط ولا يطلق أي أمر تجاري.</p>
+            </>
+          ) : <p>لا يوجد مقترح إجراء محفوظ لهذه المهمة.</p>}
+        </section>
+
+        <section style={{ padding: 22, border: "1px solid currentColor", borderRadius: 16 }}>
           <h2>الموافقة البشرية</h2>
           {audit.approval ? (
             <>
@@ -95,7 +109,7 @@ function AdminAiTaskAuditPage() {
               <p>وقت الاستهلاك: {audit.approvalConsumedAt
                 ? new Date(audit.approvalConsumedAt).toLocaleString("ar-EG")
                 : "لم تُستهلك"}</p>
-              <p style={{ overflowWrap: "anywhere" }}>بصمة المهمة: {audit.approval.action_digest}</p>
+              <p style={{ overflowWrap: "anywhere" }}>بصمة المقترح المعتمد: {audit.approval.action_digest}</p>
             </>
           ) : <p>لا توجد موافقة مسجلة.</p>}
         </section>
