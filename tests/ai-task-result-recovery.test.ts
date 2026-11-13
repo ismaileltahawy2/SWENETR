@@ -90,7 +90,7 @@ async function seedPersistedReadResult(
     warnings: [],
     producedAt: "2026-11-13T10:02:00.000Z",
     sideEffectsPerformed: false as const,
-    ...(task.mode === "read" ? { output: { records: [] } } : {}),
+    ...(task.mode === "read" ? { output: task.capabilityIds[0] === "orders.merchant.timeline.read-own" || task.capabilityIds[0] === "orders.customer.timeline.read-own" ? { events: [] } : [] } : {}),
   };
   const persisted = await persistAiTaskResult(db, { task, result });
   expect(persisted.persisted).toBe(true);
@@ -262,6 +262,8 @@ describe("persisted AI task result recovery", () => {
         ...request,
         request: { ...request.request, resourceId: "order-456" },
       })).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(await recoverPersistedAiTaskCompletion(db, request))
+        .toEqual({ recovered: false, reason: "request_mismatch" });
       expect(await recoverPersistedAiTaskCompletion(db, {
         ...request,
         request: { ...request.request, resourceId: "order-123" },
