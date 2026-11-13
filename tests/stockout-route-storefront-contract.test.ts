@@ -35,6 +35,11 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(query).toContain("prefix.sequence_no<=h.sequence_no");
   expect(query).toContain("prefix.sequence_no>1");
   expect(query).toContain("parent.sequence_no<>prefix.sequence_no-1");
+  expect(query).toContain("parent.receiving_product_id<>prefix.source_product_id");
+  expect(query).toContain("parent.receiving_merchant_id<>prefix.source_merchant_id");
+  expect(query).toContain("ch.root_product_id=(");
+  expect(query).toContain("ch.root_merchant_id=(");
+  expect(query).toContain("export async function findValidStockoutRouteIntent");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
   expect(storefront).toContain('stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined');
@@ -75,6 +80,8 @@ test("order placement and fulfillment reconcile ambiguous outcomes on the first-
   const fulfillment = api.slice(fulfillmentStart, fulfillmentEnd);
 
   expect(placement).toContain('const db = requireDb().withSession("first-primary")');
+  expect(placement).toContain("findValidStockoutRouteIntent(db, data.stockoutRouteId)");
+  expect(placement).not.toContain("JOIN stockout_route_legacy_hop_links l");
   expect(placement).toContain("created = await db.prepare");
   expect(fulfillment).toContain('const db = requireDb().withSession("first-primary")');
   expect(fulfillment).toContain("Reconcile the exact allocation and every required ledger/evidence destination on the primary");
