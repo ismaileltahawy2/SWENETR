@@ -127,7 +127,7 @@ describe("SWENETR agent capability registry", () => {
     ]) {
       expect(authorizeAgentCapability({
         ...base,
-          resourceType: "merchant_order",
+        resourceType: "merchant_order",
         capabilityId,
       })).toEqual({ allowed: false, reason: "critical_capability_denied" });
     }
@@ -137,6 +137,7 @@ describe("SWENETR agent capability registry", () => {
     const result = authorizeAgentCapability({
       ...base,
       role: "supplier",
+      resourceType: "supplier_workspace",
       capabilityId: AGENT_CAPABILITIES.supplierWorkspacePrepare.id,
     });
     expect(result).toMatchObject({
