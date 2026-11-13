@@ -241,3 +241,15 @@ Mobile navigation prioritizes the actor's most frequent task and keeps transacti
 ## 11. Non-authorization statement
 
 This artifact does not authorize new roles, route exposure, UI publication, business-policy changes, financial actions, data migrations, production deployment or external integrations.
+
+
+## 11. Current source reconciliation — implemented surfaces versus target journeys
+
+The following are source-confirmed partial slices on the reviewed branch, not a claim that the full journeys above are complete:
+
+- Customer order history is available at /orders through a server-derived customer session and an ownership-scoped read model. The order activity route /orders/$orderId returns only created, accepted, fulfilled and cancelled event types, and excludes phone, delivery address, free-text notes and commission/referral internals. Both surfaces are read-only; cancellation, returns and disputes remain target workflows.
+- Supplier role entry is available at /supplier as an authenticated, role-isolated landing surface. Supplier offer publication, capacity, demand response, order ownership, verification and fulfillment remain disabled pending an owner-approved supplier operating model.
+- Role-to-workspace routing is centralized: customer → /orders, merchant → /dashboard, supplier → /supplier. This does not implement multi-business membership or delegated staff capabilities.
+- Public stockout route options are a read-only query module at src/lib/commerce/stockout-route-queries.ts; the server-function adapter delegates to it. The query checks the exact linked hop, verified canonical identity, active receiving stock and contiguous parent-linked prefix. Route creation and order placement remain separate authoritative command paths.
+- The new architecture contract test validates structural consistency of the architecture models and their source references. It does not turn target-only actors, journeys or contexts into implemented capabilities.
+
