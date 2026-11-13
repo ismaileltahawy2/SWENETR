@@ -117,7 +117,7 @@ function AdminAiApprovalsPage() {
                 </details>
                 <p><a href={"/admin/ai-tasks/" + task.taskId}>فتح سجل المهمة الكامل</a></p>
                 <p style={{ fontSize: 13, opacity: 0.7 }}>الموافقة مرتبطة ببصمة المقترح المعروض. لا يوجد منفّذ إجراءات مفعّل، ولن تُنفّذ الحمولة التجارية بعد تسجيل الموافقة.</p>
-                {!task.approvalEligible && <p role="status">لا يمكن اعتماد هذا المقترح حاليًا: لا توجد صلاحية تنفيذ مسجلة ومفعّلة لهذا النوع من الإجراءات.</p>}
+                {!task.approvalEligible && <p role="status">لا يمكن اعتماد هذا المقترح حاليًا: لا يوجد عقد أمر تجاري مسجل ومطابق مع صلاحية تنفيذ لهذا النوع من الإجراءات.</p>}
                 <button
                   type="button"
                   className="sw-nav-cta"
