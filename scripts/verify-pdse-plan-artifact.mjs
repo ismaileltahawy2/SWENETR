@@ -1,19 +1,26 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { buildPdseDomainWorkstreamProjection } from "./verify-pdse-domain-workstream-crosswalk.mjs";
+import { buildPdseDomainSourceEvidenceProjection, verifyPdseDomainSourceEvidenceMap } from "./verify-pdse-domain-source-evidence-map.mjs";
 
 function loadCanonicalArchitectureEvidence() {
   try {
     const graphBytes = readFileSync(new URL("../schemas/pdse-domain-dependency-graph.json", import.meta.url));
     const crosswalkBytes = readFileSync(new URL("../schemas/pdse-domain-workstream-crosswalk.json", import.meta.url));
+    const sourceMapBytes = readFileSync(new URL("../schemas/pdse-domain-source-evidence-map.json", import.meta.url));
     const graph = JSON.parse(graphBytes.toString("utf8"));
     const crosswalk = JSON.parse(crosswalkBytes.toString("utf8"));
+    const sourceMap = JSON.parse(sourceMapBytes.toString("utf8"));
+    const sourceMapErrors = verifyPdseDomainSourceEvidenceMap(sourceMap);
+    if (sourceMapErrors.length > 0) return null;
     return {
       graph,
       graph_sha256: createHash("sha256").update(graphBytes).digest("hex"),
       crosswalk,
       crosswalk_projection: buildPdseDomainWorkstreamProjection(crosswalk),
       crosswalk_sha256: createHash("sha256").update(crosswalkBytes).digest("hex"),
+      source_map,
+      source_map_sha256: createHash("sha256").update(sourceMapBytes).digest("hex"),
     };
   } catch {
     return null;
@@ -145,6 +152,23 @@ export function verifyPdsePlanArtifact(plan) {
       }
       const crosswalk = architecture.workstream_crosswalk;
       const canonicalArchitectureEvidence = loadCanonicalArchitectureEvidence();
+      const sourceEvidence = plan.domain_source_evidence;
+      if (!canonicalArchitectureEvidence) {
+        errors.push("canonical architecture graph or crosswalk evidence could not be loaded");
+      } else {
+        if (!sourceEvidence || typeof sourceEvidence !== "object" || Array.isArray(sourceEvidence)) {
+          errors.push("domain source evidence projection must be an object");
+        } else {
+          const expectedSourceEvidence = buildPdseDomainSourceEvidenceProjection(
+            canonicalArchitectureEvidence.source_map,
+            plan.impacted_domains,
+            canonicalArchitectureEvidence.source_map_sha256,
+          );
+          if (JSON.stringify(sourceEvidence) !== JSON.stringify(expectedSourceEvidence)) {
+            errors.push("domain source evidence projection differs from canonical source map or impacted domains");
+          }
+        }
+      }
       if (!canonicalArchitectureEvidence) {
         errors.push("canonical architecture graph or crosswalk evidence could not be loaded");
       } else {
