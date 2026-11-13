@@ -50,6 +50,13 @@ describe("task-bound human approval preflight", () => {
     })).toEqual({ allowed: false, reason: "approval_reference_mismatch" });
   });
 
+  test("rejects agent principals without verified delegation identity", () => {
+    expect(evaluateTaskBoundHumanApproval({
+      ...input,
+      task: { ...task, principal: { kind: "agent", id: "requester-1" } },
+    })).toEqual({ allowed: false, reason: "non_human_requester" });
+  });
+
   test("rejects policy-version drift between task and approval", () => {
     expect(evaluateTaskBoundHumanApproval({
       ...input,
