@@ -87,6 +87,7 @@ export async function timeoutUnfinishedAiTask(
     actor: { kind: "system", id: "swenetr-ai-task-timeout" },
     reasonCode: "task_deadline_expired_without_result",
     now: input.now,
+    allowDeadlineTimeout: true,
   });
   if (transition.ok) {
     return { timedOut: true, taskId: task.taskId, repeated: false };
