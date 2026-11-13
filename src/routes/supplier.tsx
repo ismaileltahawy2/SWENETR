@@ -24,24 +24,14 @@ function SupplierWorkspacePage() {
         window.location.replace(workspacePathForRole(user.role));
         return;
       }
-      const createdAt = new Date();
-      const expiresAt = new Date(createdAt.getTime() + 5 * 60 * 1000);
       try {
+        // The server derives principal, tenant, resource scope, policy and expiry
+        // from the authenticated session. The browser supplies only the capability
+        // and a request ID for idempotent task creation.
         const proposal = await prepareAiSupplierWorkspace({
           data: {
-            schemaVersion: 1,
-            taskId: crypto.randomUUID(),
-            parentTaskId: null,
-            principal: { kind: "human", id: user.id },
-            tenantId: user.id,
-            intent: "supplier.workspace.prepare",
-            mode: "prepare",
-            resourceScope: [{ type: "supplier_workspace", id: user.id, tenantId: user.id }],
-            capabilityIds: ["supplier.workspace.prepare"],
-            policyVersion: "supplier-workspace-v1",
-            correlationId: crypto.randomUUID(),
-            createdAt: createdAt.toISOString(),
-            expiresAt: expiresAt.toISOString(),
+            capabilityId: "supplier.workspace.prepare",
+            requestId: crypto.randomUUID(),
           },
         });
         if (!active) return;
