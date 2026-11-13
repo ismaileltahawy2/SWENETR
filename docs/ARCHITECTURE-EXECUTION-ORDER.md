@@ -1133,3 +1133,15 @@ This is read-only order visibility. It does not add cancellation, refund, paymen
 ### Supplier account landing surface — implemented, operations not enabled
 
 Supplier registration and existing supplier sessions now route to authenticated `/supplier`. The page enforces the supplier role through the current server-derived session, redirects other roles, and clearly states that supplier offers, capacity management and supplier orders are not yet available. It intentionally does not expose merchant inventory or product-write APIs to suppliers. No supplier write API, verification workflow, schema migration or new capability grant was added.
+
+
+### Account workspace routing consolidation — 2026-11-13
+
+Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mapping:
+- merchant → `/dashboard`
+- customer → `/orders`
+- supplier → `/supplier`
+
+Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
+
+Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
