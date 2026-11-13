@@ -58,7 +58,6 @@ export type CustomerOrderTimelineEvent = {
   created_at: string;
 };
 
-const CUSTOMER_VISIBLE_ORDER_EVENTS = ["created", "accepted", "fulfilled", "cancelled"] as const;
 
 /**
  * Returns only customer-visible lifecycle facts. Internal guard, commission,
