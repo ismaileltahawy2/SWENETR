@@ -49,6 +49,11 @@ export function verifyPdsePlanArtifact(plan) {
                 task.required_checks.some((check) => typeof check !== "string" || !check.trim()))) {
             errors.push(`surface design-system review task ${task.task_id} lacks evidence or required checks`);
           }
+          if (["screen_review", "journey_review", "mapping_gap_review"].includes(task.task_type) &&
+              (!Array.isArray(task.evidence_refs) || task.evidence_refs.length === 0 ||
+                task.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim()))) {
+            errors.push(`surface review task ${task.task_id} lacks source evidence references`);
+          }
           taskById.set(task.task_id, task);
         }
         const assignmentCounts = new Map([...taskById.keys()].map((id) => [id, 0]));
