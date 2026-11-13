@@ -19,7 +19,17 @@
     "src/routes/index.tsx",
     "src/routes/login.tsx",
     "src/routes/dashboard.tsx",
-    "docs/SWENETR-MASTER-PLAN.md"
+    "docs/SWENETR-MASTER-PLAN.md",
+    "src/lib/auth/workspace-routing.ts",
+    "src/lib/commerce/customer-order-queries.ts",
+    "src/routes/orders.tsx",
+    "src/routes/orders.$orderId.tsx",
+    "src/routes/supplier.tsx",
+    "src/routeTree.gen.ts",
+    "tests/account-workspace-routing.test.ts",
+    "tests/customer-order-queries.test.ts",
+    "tests/core-architecture-contracts.test.ts",
+    "tests/stockout-route-storefront-contract.test.ts"
   ],
   "confirmed_capabilities": [
     "TanStack Start file-based routes",
@@ -33,7 +43,13 @@
     "Order created-event and route snapshot guards",
     "Cancellation stock restoration and exact audit-event readback",
     "Stockout route idempotency and route-to-order snapshot validation",
-    "Public discovery login and merchant dashboard surfaces"
+    "Public discovery login and merchant dashboard surfaces",
+    "Authenticated customer order history read model scoped to the current customer account",
+    "Read-only customer order activity timeline with allowlisted event types and ownership scoping",
+    "Authenticated supplier workspace landing with supplier-role isolation and no merchant inventory capability reuse",
+    "Shared customer merchant supplier role-to-workspace routing",
+    "Currency precision-aware order and merchant monetary projections",
+    "Public stockout route projection validates the complete contiguous parent-linked chain prefix"
   ],
   "not_established": [
     "Complete delegated business membership authorization",
@@ -47,43 +63,43 @@
   "priority_gaps": [
     {
       "id": "P0-MIGRATIONS",
-      "description": "Complete migration chain and D1 schema reconciliation"
+      "description": "189-file migration chain is exercised by the CI local-D1 migration smoke test; production-applied migration state and live database compatibility remain unverified."
     },
     {
       "id": "P0-ORDER",
-      "description": "Full order placement cancellation fulfillment invariant and test map"
+      "description": "Complete order/route/inventory concurrency and failure-injection acceptance across all interleavings; current unit, SQLite and local-D1 coverage is not production concurrency proof."
     },
     {
       "id": "P0-FINANCE",
-      "description": "Trace fulfillment through allocation reserve ledger and settlement writers"
+      "description": "Complete source-time currency-definition release lineage and the approved retroactive 2.5% historical adjustment contract using append-only entries; current historical analyzer is read-only."
     },
     {
       "id": "P1-ROUTES",
-      "description": "Enumerate all route files loaders and authorization gates"
+      "description": "Complete route-loader/action authorization review and keep the route inventory synchronized with generated route tree."
     },
     {
       "id": "P1-AUTH",
-      "description": "Reconcile business membership and delegated authorization"
+      "description": "Implement only after owner decisions: business membership cardinality, delegated staff scopes and verification evidence."
     },
     {
       "id": "P1-EVENTS",
-      "description": "Prove order event semantics delivery and replay guarantees"
+      "description": "Define authoritative order-event ownership, transactional outbox feasibility, delivery retries and consumer deduplication; do not claim exactly-once."
     },
     {
       "id": "P2-CONTRACTS",
-      "description": "Prototype one bounded non-financial typed command/query slice"
+      "description": "Implement one bounded non-financial typed command/query slice after aggregate ownership and current server-function contracts are reconciled."
     },
     {
       "id": "P2-AI-INTEGRATION",
-      "description": "Inventory actual AI and connector runtime before enabling"
+      "description": "Keep AI and provider integrations disabled until principal permissions, legal/provider capability and audit evidence are implemented."
     }
   ],
   "journey_status": {
     "public_discovery": "source_confirmed_partial",
     "registration_login": "source_confirmed_partial",
     "merchant_operations": "source_confirmed_partial",
-    "customer_order_history": "unverified",
-    "supplier_workspace": "unverified",
+    "customer_order_history": "partial_read_only",
+    "supplier_workspace": "partial_authenticated_landing",
     "delegated_staff": "target_only",
     "support_cases": "unverified",
     "finance_audit": "partial",
@@ -97,8 +113,8 @@
       "first": "0001",
       "highest": "0184"
     },
-    "route_files": 14,
-    "test_directory_entries": 101,
+    "route_files": 15,
+    "test_directory_entries": 106,
     "duplicate_numeric_prefixes": [
       "0116",
       "0117",
@@ -209,15 +225,28 @@
       "file": "src/routes/orders.tsx",
       "status": "implemented_read_only_customer_workspace",
       "purpose": "authenticated customer order history scoped to customer_user_id"
+    },
+    {
+      "route": "/orders/$orderId",
+      "file": "src/routes/orders.$orderId.tsx",
+      "status": "implemented_read_only_customer_timeline",
+      "purpose": "customer-owned order activity timeline with allowlisted events"
+    },
+    {
+      "route": "/supplier",
+      "file": "src/routes/supplier.tsx",
+      "status": "implemented_authenticated_landing_only",
+      "purpose": "supplier role landing; supplier commerce operations remain disabled"
     }
   ],
   "important_product_gaps": [
     "/app redirects to /dashboard and is not a unified workspace",
-    "No dedicated supplier workspace route in current route directory",
     "No dedicated delegated staff workspace route in current route directory",
     "No dedicated support case workspace route in current route directory",
     "Developer owner page contains module placeholders and is not a complete owner control plane",
-    "Supplier exists in account role and registration enum but no supplier-specific commerce API or dedicated workspace was found in inspected branch; supplier domain contract remains undefined"
+    "Supplier workspace route exists as an authenticated role-isolated landing, but supplier offer, capacity, order, verification and fulfillment APIs remain disabled pending owner-approved supplier operating model.",
+    "Customer order history and order activity timeline are read-only; customer cancellation, returns and dispute workflows remain unimplemented.",
+    "Customer/merchant/supplier role routing is consolidated, but delegated business membership and staff capability scopes remain target-only."
   ],
   "customer_order_history": {
     "api": "getMyCustomerOrders",
@@ -229,6 +258,25 @@
       "delivery_address"
     ],
     "mutation_controls": false,
-    "ci_status": "success_at_commit_4d7f0240bb420fb8feef0fda1790bf98cd444b79"
+    "ci_status": "verified_by_CircleCI_at_0e852d9c5441b5632f6c31b0d06ed9ac09cc30b1; later architecture-test batch requires its own exact-head CI result"
+  },
+  "customer_order_timeline": {
+    "api": "getMyCustomerOrderTimeline",
+    "query_module": "src/lib/commerce/customer-order-queries.ts",
+    "route": "src/routes/orders.$orderId.tsx",
+    "ownership_predicate": "orders.customer_user_id = authenticated customer ID",
+    "event_allowlist": [
+      "created",
+      "accepted",
+      "fulfilled",
+      "cancelled"
+    ],
+    "personal_data_excluded": [
+      "customer_phone",
+      "delivery_address",
+      "notes",
+      "commission_and_referral_events"
+    ],
+    "mutation_controls": false
   }
 }
