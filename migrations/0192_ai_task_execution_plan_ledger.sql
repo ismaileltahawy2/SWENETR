@@ -24,19 +24,54 @@ BEGIN
   SELECT RAISE(ABORT, 'execution plan must bind to a live read/prepare task');
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_ai_execution_plan_content_guard
+DROP TRIGGER IF EXISTS trg_ai_execution_plan_content_guard;
+CREATE TRIGGER trg_ai_execution_plan_content_guard
 BEFORE INSERT ON ai_task_execution_plans
-WHEN json_extract(NEW.plan_json,'$.planId')<>NEW.plan_id
+WHEN json_extract(NEW.plan_json,'$.schemaVersion')<>1
+  OR json_type(NEW.plan_json,'$.steps')<>'array'
+  OR json_array_length(NEW.plan_json,'$.steps') NOT BETWEEN 1 AND 30
+  OR json_extract(NEW.plan_json,'$.planId')<>NEW.plan_id
   OR json_extract(NEW.plan_json,'$.taskId')<>NEW.task_id
   OR json_extract(NEW.plan_json,'$.tenantId')<>NEW.tenant_id
   OR json_extract(NEW.plan_json,'$.policyVersion')<>NEW.policy_version
   OR json_extract(NEW.plan_json,'$.planDigest')<>NEW.plan_digest
   OR EXISTS (
-    SELECT 1 FROM json_each(NEW.plan_json,'$.steps') step
-    WHERE json_extract(step.value,'$.operation')='execute'
+    SELECT 1
+    FROM json_each(NEW.plan_json,'$.steps') step
+    WHERE json_extract(step.value,'$.operation') NOT IN ('read','prepare')
+       OR json_extract(step.value,'$.capabilityId') NOT IN (
+         SELECT value FROM json_each(
+           (SELECT envelope_json FROM ai_task_runs WHERE task_id=NEW.task_id),
+           '$.capabilityIds'
+         )
+       )
+       OR CASE json_extract(step.value,'$.capabilityId')
+            WHEN 'catalog.public.read' THEN 'read'
+            WHEN 'orders.customer.read-own' THEN 'read'
+            WHEN 'orders.merchant.read-own' THEN 'read'
+            WHEN 'inventory.merchant.read-own' THEN 'read'
+            WHEN 'supplier.workspace.prepare' THEN 'prepare'
+            ELSE NULL
+          END IS NOT json_extract(step.value,'$.operation')
+       OR NOT EXISTS (
+         SELECT 1
+         FROM json_each(
+           (SELECT envelope_json FROM ai_task_runs WHERE task_id=NEW.task_id),
+           '$.resourceScope'
+         ) resource
+         WHERE json_extract(resource.value,'$.type')=json_extract(step.value,'$.resourceType')
+           AND json_extract(resource.value,'$.id')=json_extract(step.value,'$.resourceId')
+       )
+       OR EXISTS (
+         SELECT 1 FROM json_each(step.value,'$.dependsOn') dependency
+         WHERE NOT EXISTS (
+           SELECT 1 FROM json_each(NEW.plan_json,'$.steps') candidate
+           WHERE json_extract(candidate.value,'$.stepId')=dependency.value
+         )
+       )
   )
 BEGIN
-  SELECT RAISE(ABORT, 'plan content mismatch or executable operation is disabled');
+  SELECT RAISE(ABORT, 'plan content mismatch, scope violation or executable operation is disabled');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_ai_execution_plans_no_update
