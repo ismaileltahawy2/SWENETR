@@ -53,6 +53,14 @@ describe("PDSE machine-readable domain dependency architecture", () => {
       .toBe(plan.evidence_hashes.domain_dependency_graph_sha256);
     expect(plan.architecture_dependency_graph.layer_batches)
       .toEqual(buildPdseDomainDependencyBatches(graph));
+    expect(plan.architecture_dependency_graph.workstream_crosswalk).toMatchObject({
+      crosswalk_id: "SWENETR-PDSE-DOMAIN-WORKSTREAM-CROSSWALK",
+      scheduling_constraints_applied: false,
+    });
+    expect(plan.architecture_dependency_graph.workstream_crosswalk.sha256)
+      .toBe(plan.evidence_hashes.domain_workstream_crosswalk_sha256);
+    expect(plan.architecture_dependency_graph.workstream_crosswalk.unresolved_layer_ids)
+      .toContain("L3");
   });
 
   test("rejects missing evidence and duplicate dependency edges", () => {
