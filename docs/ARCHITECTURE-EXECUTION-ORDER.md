@@ -1232,3 +1232,8 @@ PDSE is not the product architecture workstream. Keep its current CI safety chec
 ### Exact-head validation result — source/test checkpoint
 
 CircleCI verify passed on commit 87814d76e1ca6d1752c16551c662a832eaa6962d. The configured job completed frozen-lockfile installation, UI and adaptation checks, ESLint, TypeScript typecheck, the smarter-test invocation, the complete Bun test suite, local D1 migration smoke test, PDSE read-only integrity checks, Cloudflare Worker build, server-transport check, HTTP/RPC security fault test and production build. This is a CI result for the exact checkpoint above, not a production deployment, production database inspection, legal review or payout acceptance.
+
+
+### Stockout chain identity hardening — 2026-11-13
+
+A follow-up review of the extracted public route read model found two gaps beyond sequence continuity: the chain's stored root snapshot was not compared with the first hop's source product/merchant, and each child hop's source product/merchant was not compared with its immediate parent's receiving product/merchant. The read model now rejects both mismatches. SQLite fixtures cover root-product mismatch and broken product/merchant handoffs in addition to the valid two-hop prefix, missing parent and missing first hop. These are read-only projection guards; no route/order/financial writer or migration changed. The new exact-head CI result is required before this follow-up is marked tested.
