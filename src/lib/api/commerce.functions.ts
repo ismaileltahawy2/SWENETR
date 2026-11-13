@@ -29,6 +29,8 @@ import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
+import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
+import { persistAiTaskResult } from "../ai/task-result-ledger";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -511,7 +513,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
-    if (data.principal.kind !== "human") {
+    if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "human_session_required" as const };
     }
     if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1 || data.intent !== data.capabilityIds[0]) {
@@ -520,61 +522,99 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
 
     const resource = data.resourceScope[0];
     const capabilityId = data.capabilityIds[0];
-    const collectionResourceId = resource.type === "public_catalog_product"
-      ? "catalog"
-      : actor.id;
+    const collectionResourceId = resource.type === "public_catalog_product" ? "catalog" : actor.id;
     if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
 
+    const now = new Date().toISOString();
     const authorization = authorizeAiTask(data, {
-      authenticated: true,
-      actorId: actor.id,
-      role: actor.role,
-      tenantId: actor.id,
-      now: new Date().toISOString(),
+      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
       resourceOwners: {
         [`customer_order:${actor.id}`]: actor.id,
         [`merchant_order:${actor.id}`]: actor.id,
         [`merchant_inventory:${actor.id}`]: actor.id,
       },
     });
-    if (!authorization.allowed) {
-      return { ok: false as const, reason: authorization.reason };
-    }
+    if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
+
+    const created = await createAiTaskRun(db, {
+      task: data, now, actor: { kind: "human", id: actor.id },
+    });
+    if (!created.ok) return { ok: false as const, reason: created.reason };
+    const checked = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+      actor: { kind: "system", id: "swenetr-ai-policy" },
+      reasonCode: "task_policy_authorized", now: new Date().toISOString(),
+    });
+    if (!checked.ok) return { ok: false as const, reason: checked.reason };
+
+    const completeRead = async <T,>(resourceName: string, resultData: T) => {
+      const resultAt = new Date().toISOString();
+      const persisted = await persistAiTaskResult(db, {
+        task: data,
+        result: {
+          schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
+          status: "completed",
+          summary: `Read completed from ${resourceName} using the authenticated session.`,
+          evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+          warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
+        },
+      });
+      if (!persisted.persisted) {
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "result_persistence_rejected", now: new Date().toISOString(),
+        });
+        return { ok: false as const, reason: "result_persistence_failed" as const };
+      }
+      const dispatched = await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+        reasonCode: "read_adapter_completed", now: new Date().toISOString(),
+      });
+      if (!dispatched.ok) return { ok: false as const, reason: dispatched.reason };
+      const succeeded = await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+        actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+        reasonCode: "read_result_persisted", now: new Date().toISOString(),
+      });
+      if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
+      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData };
+    };
 
     switch (capabilityId) {
       case "catalog.public.read":
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return { ok: true as const, taskId: data.taskId, resource: "public_catalog" as const,
-          data: await listPublicCatalogOffers(db) };
-
+        return completeRead("public_catalog", await listPublicCatalogOffers(db));
       case "orders.customer.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return { ok: true as const, taskId: data.taskId, resource: "customer_orders" as const,
-          data: { orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder) } };
-
+        return completeRead("customer_orders", {
+          orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder),
+        });
       case "orders.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return { ok: true as const, taskId: data.taskId, resource: "merchant_orders" as const,
-          // Keep customer contact and delivery PII out of the AI-facing projection.
-          data: (await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder) };
-
+        return completeRead("merchant_orders",
+          (await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder));
       case "inventory.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return { ok: true as const, taskId: data.taskId, resource: "merchant_inventory" as const,
-          // Expose operational fields only; omit owner and verification internals.
-          data: (await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory) };
-
+        return completeRead("merchant_inventory",
+          (await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory));
       default:
+        await transitionAiTaskRun(db, {
+          taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+          actor: { kind: "system", id: "swenetr-ai-read-adapter" },
+          reasonCode: "capability_denied", now: new Date().toISOString(),
+        });
         return { ok: false as const, reason: "capability_denied" as const };
     }
   });
