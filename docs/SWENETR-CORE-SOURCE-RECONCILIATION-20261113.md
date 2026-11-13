@@ -488,3 +488,17 @@ The duplicate-prefix review found an exact duplicate trigger name in the two 011
 The local D1 harness is configured to use Wrangler with `--local`, a test-only database name and placeholder ID; it applies migrations twice and compares the migration ledger against every checked-in filename. This review inspected that source but did not execute the harness. No deployed D1 migration ledger or production schema was inspected.
 
 **Classification:** migration filenames and runner intent are SOURCE-CONFIRMED; 0118→0119 repair is SOURCE-/TEST-CONFIRMED by inspection; actual local execution and deployed migration state remain UNVERIFIED. The full SQL semantic map and table/constraint ownership map remain P0 work.
+
+
+### Stockout route eligibility — application/database enforcement comparison
+
+A focused source comparison covered `createStockoutReferral`, the route-chain/hop migrations, the public route read model, and horizontal-entitlement evidence:
+
+- **Application enforcement is present:** `createStockoutReferral` reads the source merchant's fulfilled-order count for the exact canonical product and rejects fewer than three. It independently reads the receiving merchant's fulfilled-order count for that same canonical product and rejects fewer than three. Both counts are computed from persisted `orders` rows with `status='fulfilled'`; the caller does not supply either count.
+- **Legacy database enforcement is present for the origin route:** migration `0123_stockout_route_requires_real_sales.sql` replaces the legacy route insert guard and checks at least three fulfilled orders for the original merchant and canonical product.
+- **Modern hop database enforcement is incomplete relative to the application rule:** migration `0146_stockout_route_chains_and_order_snapshots.sql` validates each hop's source/receiver ownership, roles, stock state, canonical identity, year, parent continuity and sequence. Its `trg_stockout_route_hop_verified_insert` does not independently count three prior fulfilled orders for the hop's source merchant. Migration `0174_stockout_horizontal_entitlement_epoch_cap.sql` checks a legacy route snapshot's `confirmed_fulfilled_sales>=3` when recording an entitlement, but that is later reward evidence, not a substitute for a database guard on hop creation.
+- **Operational interpretation:** the inspected server command currently enforces the three-sale rule for both sides before inserting a hop. The database therefore protects many hop invariants but does not independently enforce this particular eligibility invariant if a write bypasses the server command. This is a persistence-boundary gap, not evidence that the ordinary authenticated API currently accepts an ineligible receiver.
+
+**Classification:** SOURCE-CONFIRMED application guard; SOURCE-CONFIRMED legacy origin database guard; SOURCE-CONFIRMED absence of a three-sale count in the inspected modern hop-insert trigger; no runtime bypass or production exploit demonstrated.
+
+**Next action:** before adding a migration, review all later migrations and route-write paths for an equivalent hop-level guard, then add a focused SQLite regression proving that a source merchant with fewer than three prior fulfilled sales cannot append a hop. Any corrective migration must preserve the existing legacy compatibility path and must not alter referral amounts, entitlement caps, or restock-epoch semantics. No migration or business rule was changed in this pass.
