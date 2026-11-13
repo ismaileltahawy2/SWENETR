@@ -124,5 +124,93 @@
     "order-fulfillment-idempotency.test.ts",
     "d1-batch-readback.test.ts",
     "fulfillment-batch-recovery.test.ts"
+  ],
+  "route_surface_inventory": [
+    {
+      "route": "/",
+      "file": "src/routes/index.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "public storefront discovery and order submission"
+    },
+    {
+      "route": "/login",
+      "file": "src/routes/login.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "customer merchant supplier registration/login"
+    },
+    {
+      "route": "/dashboard",
+      "file": "src/routes/dashboard.tsx",
+      "status": "source_confirmed_partial",
+      "purpose": "merchant products orders notifications stockout routes"
+    },
+    {
+      "route": "/developer",
+      "file": "src/routes/developer.tsx",
+      "status": "partial",
+      "purpose": "owner Budget Surplus view plus module placeholders"
+    },
+    {
+      "route": "/app",
+      "file": "src/routes/app.tsx",
+      "status": "not_dedicated_workspace",
+      "purpose": "redirects to /dashboard"
+    },
+    {
+      "route": "/about",
+      "file": "src/routes/about.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/contact",
+      "file": "src/routes/contact.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/policies",
+      "file": "src/routes/policies.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "/suggestions",
+      "file": "src/routes/suggestions.tsx",
+      "status": "route_wrapper_confirmed",
+      "purpose": "shared public information page"
+    },
+    {
+      "route": "root",
+      "file": "src/routes/__root.tsx",
+      "status": "source_confirmed",
+      "purpose": "root layout and providers"
+    },
+    {
+      "route": "/robots.txt",
+      "file": "src/routes/robots[.]txt.ts",
+      "status": "source_confirmed",
+      "purpose": "robots response"
+    },
+    {
+      "route": "/sitemap.xml",
+      "file": "src/routes/sitemap[.]xml.ts",
+      "status": "source_confirmed",
+      "purpose": "one-entry sitemap"
+    },
+    {
+      "route": "route_conventions",
+      "file": "src/routes/README.md",
+      "status": "source_confirmed",
+      "purpose": "TanStack file-based route conventions"
+    }
+  ],
+  "important_product_gaps": [
+    "/app redirects to /dashboard and is not a unified workspace",
+    "No dedicated supplier workspace route in current route directory",
+    "No dedicated customer order history route in current route directory",
+    "No dedicated delegated staff workspace route in current route directory",
+    "No dedicated support case workspace route in current route directory",
+    "Developer owner page contains module placeholders and is not a complete owner control plane"
   ]
 }
