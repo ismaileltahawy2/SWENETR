@@ -28,6 +28,25 @@ describe("validateCanonicalMinorAmount", () => {
     expect(() => validateCanonicalMinorAmount("-1", Object.create({ allowNegative: true }) as never)).toThrow();
   });
 
+
+  test("rejects symbol, accessor and non-enumerable option properties", () => {
+    const symbolOption = { allowNegative: true, [Symbol("hidden")]: true };
+    const accessorOption = Object.defineProperty({}, "allowNegative", {
+      enumerable: true,
+      get() {
+        throw new Error("getter must not execute");
+      },
+    });
+    const hiddenOption = Object.defineProperty({}, "allowNegative", {
+      enumerable: false,
+      value: true,
+    });
+
+    for (const options of [symbolOption, accessorOption, hiddenOption]) {
+      expect(() => validateCanonicalMinorAmount("-1", options as never)).toThrow();
+    }
+  });
+
   test("allows signed canonical values only with an explicit domain option", () => {
     expect(validateCanonicalMinorAmount("-12", { allowNegative: true })).toBe("-12");
     expect(() => validateCanonicalMinorAmount("-12")).toThrow();
@@ -245,6 +264,40 @@ describe("validateMoneyAmountContext", () => {
       reason: "conflicting_source",
       currency: "EGP",
     })).toThrow(/unsupported fields/);
+  });
+
+
+  test("rejects symbol, accessor and inherited provenance fields", () => {
+    const symbolContext = {
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+      [Symbol("hidden")]: true,
+    };
+    const accessorContext = Object.defineProperty({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+    }, "definitionReleaseId", {
+      enumerable: true,
+      get() {
+        throw new Error("getter must not execute");
+      },
+    });
+    const inheritedContext = Object.assign(
+      Object.create({ source: "inherited" }),
+      {
+        state: "verified",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: "release-1",
+      },
+    );
+
+    for (const context of [symbolContext, accessorContext, inheritedContext]) {
+      expect(() => validateMoneyAmountContext(context)).toThrow();
+    }
   });
 
   test("retains explicit invalid provenance as a distinct state", () => {
