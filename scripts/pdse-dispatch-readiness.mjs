@@ -110,6 +110,11 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
       target: task.target,
       workstream: task.workstream,
       batch: batch.batch,
+      layer_id: task.layer_id ?? null,
+      domain: task.domain ?? null,
+      confidence: task.confidence ?? null,
+      acceptance: Array.isArray(task.acceptance) ? [...task.acceptance] : [],
+      required_checks: Array.isArray(task.required_checks) ? [...task.required_checks] : [],
       readiness: "awaiting_human_review",
       next_action: task.task_type === "workstream_ownership_review"
         ? "human_review_of_domain_workstream_ownership"
