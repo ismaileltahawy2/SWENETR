@@ -32,7 +32,7 @@ import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
-import { evaluateAiTaskResultReplay } from "../ai/task-result-replay";
+import { evaluateAiTaskIdempotencyReplay } from "../ai/task-result-replay";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -585,25 +585,23 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         return { ok: false as const, reason: "task_in_progress" as const };
       }
       try {
-        const storedTask = aiTaskEnvelopeSchema.parse(JSON.parse(existing.envelope_json));
-        if (storedTask.capabilityIds.length !== 1 || storedTask.capabilityIds[0] !== request.capabilityId
-          || storedTask.intent !== request.capabilityId || storedTask.mode !== "read") {
-          return { ok: false as const, reason: "task_conflict" as const };
-        }
-        const replay = evaluateAiTaskResultReplay({
-          requestedTask: storedTask,
-          storedTask,
+        const replay = evaluateAiTaskIdempotencyReplay({
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+          },
+          storedTask: JSON.parse(existing.envelope_json),
           storedResult: JSON.parse(existing.result_json),
           state: existing.state,
-          principalId: actor.id,
-          tenantId: actor.id,
         });
         if (!replay.replayed) {
           return {
             ok: false as const,
-            reason: replay.reason === "task_mismatch" ? "task_conflict" as const
-              : replay.reason === "task_in_progress" ? "task_in_progress" as const
-                : "task_result_not_replayable" as const,
+            reason: replay.reason === "capability_mismatch" ? "task_conflict" as const
+              : replay.reason === "result_not_replayable" ? "task_result_not_replayable" as const
+                : "task_conflict" as const,
           };
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
@@ -612,7 +610,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
               : "merchant_inventory";
         return {
           ok: true as const,
-          taskId: storedTask.taskId,
+          taskId: replay.taskId,
           resource: replayResource,
           data: replay.result.output,
           replayed: true as const,
