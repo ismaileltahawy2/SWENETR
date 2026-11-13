@@ -438,7 +438,7 @@ test("missing acceptance audit event rolls back the order status transition", ()
     const attempt = db.transaction(() => {
       db.query("UPDATE orders SET status='accepted' WHERE id='order-acceptance-guard' AND merchant_id='merchant-1' AND status='pending'").run();
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'accept-event','order-acceptance-guard','accepted','accepted in test','merchant-1' WHERE changes()=1").run();
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'acceptance-guard','order-acceptance-guard','acceptance_guard',NULL,'merchant-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='accept-event' AND e.event_type='accepted' WHERE o.id='order-acceptance-guard' AND o.merchant_id='merchant-1' AND o.status='accepted')").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'acceptance-guard','order-acceptance-guard','acceptance_guard',NULL,'merchant-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='accept-event' AND e.event_type='accepted' AND e.actor_user_id='merchant-1' WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='accepted')=1 AND o.id='order-acceptance-guard' AND o.merchant_id='merchant-1' AND o.status='accepted')").run();
     });
 
     expect(() => attempt()).toThrow();
@@ -460,7 +460,7 @@ test("missing commission allocation audit event aborts the entire fulfillment tr
         .run("order-1", "merchant-1", "allocation-missing-event");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','allocation recorded',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .run("commission-event-missing", "order-1", "merchant-1", "allocation-missing-event");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id='commission-event-missing' AND e.event_type='commission_allocated' WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event')")
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id='commission-event-missing' AND e.event_type='commission_allocated' AND e.actor_user_id='merchant-1' WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='commission_allocated' AND exact_events.actor_user_id='merchant-1')=1 AND o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event')")
         .run("fulfillment-audit-guard", "order-1", "merchant-1");
     });
 
