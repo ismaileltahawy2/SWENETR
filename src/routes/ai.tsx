@@ -5,6 +5,7 @@ import {
   readAiCommerceResource,
   prepareAiSupplierWorkspace,
   listMyAiTaskRuns,
+  getMyAiTaskResult,
 } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/ai")({ component: AiWorkspacePage });
@@ -15,6 +16,8 @@ type PrepareResult = Awaited<ReturnType<typeof prepareAiSupplierWorkspace>>;
 type WorkspaceResult = ReadResult | PrepareResult;
 type TaskHistoryResult = Awaited<ReturnType<typeof listMyAiTaskRuns>>;
 type TaskHistory = Extract<TaskHistoryResult, { ok: true }>["tasks"];
+type StoredResultResponse = Awaited<ReturnType<typeof getMyAiTaskResult>>;
+type StoredTaskResult = Extract<StoredResultResponse, { ok: true }>;
 
 const FIELD_LABELS: Record<string, string> = {
   id: "رقم السجل", title: "المنتج", productTitle: "المنتج", description: "الوصف",
@@ -93,6 +96,8 @@ function AiWorkspacePage() {
   const [result, setResult] = useState<WorkspaceResult | null>(null);
   const [taskHistory, setTaskHistory] = useState<TaskHistory>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedTaskResult, setSelectedTaskResult] = useState<StoredTaskResult | null>(null);
+  const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -125,6 +130,22 @@ function AiWorkspacePage() {
       setMessage("تعذر تحديث سجل المهام.");
     } finally {
       setHistoryLoading(false);
+    }
+  }
+
+  async function loadStoredTaskResult(taskId: string) {
+    if (resultLoadingTaskId) return;
+    setResultLoadingTaskId(taskId);
+    setSelectedTaskResult(null);
+    setMessage("");
+    try {
+      const response = await getMyAiTaskResult({ data: { taskId } });
+      if (response.ok) setSelectedTaskResult(response);
+      else setMessage("تعذر استرجاع النتيجة المحفوظة: " + response.reason);
+    } catch {
+      setMessage("تعذر استرجاع النتيجة المحفوظة.");
+    } finally {
+      setResultLoadingTaskId(null);
     }
   }
 
@@ -238,6 +259,11 @@ function AiWorkspacePage() {
                     <span>الحالة: {task.state} · النمط: {task.mode}{task.resultStatus ? " · النتيجة: " + task.resultStatus : ""}</span>
                     <code style={{ overflowWrap: "anywhere", fontSize: 12 }}>{task.taskId}</code>
                     <small style={{ opacity: 0.7 }}>آخر تحديث: {new Date(task.updatedAt).toLocaleString("ar-EG")}</small>
+                    {task.resultStatus ? (
+                      <button type="button" className="sw-button" disabled={resultLoadingTaskId !== null} onClick={() => void loadStoredTaskResult(task.taskId)}>
+                        {resultLoadingTaskId === task.taskId ? "جارٍ استرجاع النتيجة…" : "عرض النتيجة المحفوظة"}
+                      </button>
+                    ) : null}
                   </article>
                 ))}
               </div>
@@ -246,6 +272,15 @@ function AiWorkspacePage() {
         ) : null}
 
         {message ? <p role="alert">{message}</p> : null}
+        {selectedTaskResult ? (
+          <section aria-live="polite" style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 10 }}>
+            <h2 style={{ margin: 0 }}>النتيجة المحفوظة</h2>
+            <p style={{ margin: 0 }}>{selectedTaskResult.summary}</p>
+            <p style={{ margin: 0, opacity: 0.7 }}>الحالة: {selectedTaskResult.status} · وقت الحفظ: {new Date(selectedTaskResult.producedAt).toLocaleString("ar-EG")}</p>
+            {selectedTaskResult.output !== null ? <TaskResultView data={selectedTaskResult.output} /> : null}
+            {selectedTaskResult.warnings.length ? <ul>{selectedTaskResult.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
+          </section>
+        ) : null}
         {result ? (
           <section aria-live="polite" style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14 }}>
             <h2>نتيجة المهمة</h2>
