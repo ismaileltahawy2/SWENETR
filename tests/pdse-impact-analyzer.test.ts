@@ -1620,6 +1620,21 @@ describe("PDSE generated plan artifact verifier", () => {
     expect(verifyPdsePlanArtifact(plan)).toEqual([]);
   });
 
+  test("rejects ownership review tasks without source evidence", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const task = plan.surface_impacts.review_tasks.find((item) =>
+      item.task_type === "workstream_ownership_review"
+    );
+    task.evidence_refs = [];
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      `surface ownership review task ${task.task_id} lacks evidence or is not non-binding`,
+    );
+  });
+
   test("rejects review tasks omitted from or assigned outside their review batches", () => {
     const missing = buildImpactPlan(baseManifest);
     const batch = missing.surface_impacts.review_batches.find((item) => item.tasks.length > 0);
