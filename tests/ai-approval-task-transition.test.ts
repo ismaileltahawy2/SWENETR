@@ -20,7 +20,7 @@ const task = {
   policyVersion: "policy-v1",
   correlationId: "55555555-5555-4555-8555-555555555555",
   idempotencyKey: "merchant-policy-update-004",
-  approvalRef: approval.approvalId,
+  approvalRef: "approval-transition-001",
   createdAt: "2026-11-13T10:01:00.000Z",
   expiresAt: "2026-11-13T10:06:00.000Z",
 };
@@ -133,8 +133,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
         expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
       });
       await expect(recordTaskHumanApproval(db, {
-        task, approval, authenticatedApproverId: "attacker-claimed-id",
-        actionDigest: digest, now,
+        taskId: task.taskId, approval, authenticatedApproverId: "attacker-claimed-id", now,
       })).resolves.toEqual({ recorded: false, reason: "approver_identity_mismatch" });
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records")
         .get()).toEqual({ count: 0 });
@@ -172,7 +171,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await createAiTaskRun(db, { task, now, actor });
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approvalId: approval.approvalId, actionDigest: digest, now,
+        task, approvalId: approval.approvalId, now,
       })).resolves.toMatchObject({
         advanced: false, reason: "approval_evidence_missing",
       });
@@ -189,7 +188,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
-      const request = { task, approvalId: approval.approvalId, actionDigest: digest, now };
+      const request = { task, approvalId: approval.approvalId, now };
       await consumeApprovalAndAdvanceAiTask(db, request);
       await expect(consumeApprovalAndAdvanceAiTask(db, request)).resolves.toMatchObject({
         advanced: false, reason: "approval_already_consumed",
