@@ -1,0 +1,154 @@
+# SWENETR — Core Architecture Source Reconciliation (Initial Pass)
+
+**Artifact:** CORE-10  
+**Date:** 2026-11-13  
+**Status:** PARTIAL SOURCE RECONCILIATION — static source inspection only  
+**Scope:** Current branch `docs/parallel-development-engine-20261110`; files inspected directly through GitHub at the time of this review.
+
+## 1. Purpose and evidence rules
+
+This report tests the first CORE-01–CORE-09 target architecture pass against actual repository files. It separates:
+- **SOURCE-CONFIRMED:** directly visible in a checked source file.
+- **PLAN-RECORDED:** stated in the living master plan but not independently re-proven here.
+- **TARGET-ONLY:** intended architecture not shown as implemented by inspected source.
+- **PARTIAL / UNVERIFIED:** evidence exists for only part of the behavior or required runtime guarantees.
+
+This is not a full repository tree audit, runtime test, production database inspection or security acceptance. Search-index excerpts were used only to locate files; key files were then fetched from the working branch and inspected.
+
+## 2. Direct source evidence
+
+### 2.1 Application and persistence
+
+| Area | Evidence | Classification |
+|---|---|---|
+| Routing | `src/routes/README.md` specifies TanStack Start file-based routing; route tree is generated | SOURCE-CONFIRMED |
+| Public storefront | `src/routes/index.tsx` calls `listProducts`, public stats/merchant queries and `placeOrder` | SOURCE-CONFIRMED |
+| Authentication UI | `src/routes/login.tsx` calls `getAccount`, `loginAccount`, `registerAccount`; role options are customer/merchant/supplier | SOURCE-CONFIRMED |
+| Merchant UI | `src/routes/dashboard.tsx` calls merchant dashboard, product, order and stockout-route functions | SOURCE-CONFIRMED |
+| Server data access | `src/lib/bindings.server.ts` declares optional Cloudflare D1, R2, KV and Durable Object bindings; owner/admin IDs are server environment values | SOURCE-CONFIRMED |
+| Initial commerce schema | `migrations/0002_commerce_core.sql` creates users, sessions, products, orders and order_events; user role CHECK allows customer/merchant/supplier; order status CHECK allows pending/accepted/fulfilled/cancelled | SOURCE-CONFIRMED for this migration only |
+| Broader schema | Current commerce functions reference many later tables and columns; complete migration chain was not inventoried in this pass | PARTIAL / UNVERIFIED |
+
+### 2.2 Identity and authorization
+
+- `currentUser` resolves the session cookie by joining sessions to users and checking expiry.
+- The current source role union is exactly `customer | merchant | supplier`.
+- `getMerchantDashboard` and `updateOrderStatus` require an authenticated merchant.
+- Owner Budget Surplus read access uses a server-side `SWENETR_OWNER_USER_ID` binding and fails closed when absent or mismatched.
+- The code therefore confirms basic server-side role gates and a separate owner-only read gate for this protected view.
+
+**Not established:** multi-business memberships, delegated staff capabilities, supplier/business verification lifecycle, scoped capability registry, service principals, AI principals, global policy engine or a complete permission matrix. CORE-03 remains target architecture beyond the current basic role/session implementation.
+
+### 2.3 Order placement
+
+In `src/lib/api/commerce.functions.ts`, the current `placeOrder` function:
+- requires a UUID idempotency key;
+- checks for a prior order by that key before rate limiting or inventory mutation;
+- compares a replay against request attributes and customer identity;
+- returns the prior result only when order, created-event and route-snapshot evidence is complete;
+- rejects key reuse with different request data;
+- reads current offer owner, status, deletion, stock, canonical identity, currency precision and price;
+- validates stock and exact numeric bounds;
+- conditionally decrements stock and inserts order, created event and route snapshot data in one D1 batch;
+- uses guard inserts to force rollback when required order/event/route evidence is incomplete;
+- returns an error rather than claiming success when the authoritative order cannot be confirmed.
+
+**Classification:** SOURCE-CONFIRMED for the inspected code path. This is stronger than a generic order form; it is not proof of all concurrent interleavings or production failure behavior. The current handler and schema need tests against the exact deployed migration chain.
+
+### 2.4 Cancellation and fulfillment
+
+In `updateOrderStatus`:
+- the authenticated merchant is resolved on a `first-primary` D1 session;
+- cancellation checks for a prior cancellation and its exact actor-owned audit event;
+- order cancellation, stock restoration and cancellation event are batched together;
+- ambiguous batch acknowledgement is reconciled by a primary readback;
+- the handler does not restore stock again when a completed cancellation replay is confirmed;
+- fulfillment checks the current order state and reconciles an already-fulfilled replay against commission and route evidence.
+
+**Classification:** SOURCE-CONFIRMED for inspected handler sections. Full fulfillment transition, all side effects, settlement writer invariants and every terminal-state edge remain subject to full function/test review.
+
+### 2.5 Route and inventory evidence
+
+- The merchant dashboard reads stockout route history and candidate data.
+- `createStockoutReferral` requires a merchant and UUID idempotency key, uses a primary-backed session, and reads back an existing route before proceeding.
+- `placeOrder` validates a supplied route against receiving product/merchant, canonical identity and verified identity status.
+- Route snapshot and hop records are persisted alongside the order batch.
+- The dashboard UI contains route-history and attempt-chain presentation logic.
+
+**Classification:** SOURCE-CONFIRMED for the inspected sections. The full eligibility thresholds, entitlement restoration after restock, maximum reroute enforcement, notification guarantees and all route-chain invariants were not exhaustively reviewed in this pass.
+
+### 2.6 Events and messaging
+
+- The initial migration creates `order_events` with event type, note, actor user and timestamp.
+- The inspected order placement and cancellation paths write order events as part of their D1 batches.
+- The code contains readback helpers and exact created/cancelled-event checks.
+
+**Not established:** a general domain-event catalog, transactional outbox dispatcher, event broker, consumer inbox/deduplication system, schema registry, replay tooling or exactly-once delivery. The existing `order_events` table is an order audit/history table in the inspected paths; do not call it a complete platform event bus.
+
+### 2.7 UI and journeys
+
+| Journey | Directly inspected surface | Current assessment |
+|---|---|---|
+| Public discovery | `src/routes/index.tsx` | SOURCE-CONFIRMED for public product list and related public queries |
+| Registration/login | `src/routes/login.tsx` | SOURCE-CONFIRMED for customer/merchant/supplier registration and login |
+| Merchant operations | `src/routes/dashboard.tsx` | SOURCE-CONFIRMED for merchant dashboard, product/order and stockout route operations |
+| Customer order history/detail | Not inspected in this pass | UNVERIFIED |
+| Supplier workspace | Not inspected in this pass | UNVERIFIED |
+| Delegated staff workspace | Not found in inspected surfaces | TARGET-ONLY / UNVERIFIED |
+| Support case workspace | Not inspected | UNVERIFIED |
+| Finance/audit workspace | Owner Budget Surplus reader exists in server functions; complete protected route and permission map not reviewed | PARTIAL |
+| Owner governance | Server-side owner read guard exists; complete owner UI and approval chain not reviewed | PARTIAL |
+| AI task/agent workspace | No production AI operating runtime asserted by inspected source | TARGET-ONLY |
+
+The current UI evidence is a partial journey slice, not full CORE-09 acceptance.
+
+## 3. Architecture reconciliation findings
+
+1. **Modular monolith remains the correct near-term target.** Current server functions centralize significant commerce behavior in `commerce.functions.ts`; avoid introducing microservices or a message broker before boundaries are extracted and tested.
+2. **The command boundary is implicit, not yet formalized.** TanStack server functions already act as request handlers, but their inputs/results are not yet shown to be a versioned shared command contract package.
+3. **Order placement has meaningful idempotency and readback protections.** Do not redesign or replace these mechanisms casually; document their exact invariants and extend coverage only after tests/source review.
+4. **Order events are not a platform event bus.** Preserve the distinction between audit history and durable cross-module event delivery.
+5. **Identity remains role-enum-centric in the inspected account model.** Multi-business membership and delegated capabilities remain a substantial future architecture gap.
+6. **Inventory, route and order are coupled in the current server-function layer.** Extract ownership boundaries incrementally, keeping transactional guards and source-of-truth behavior intact.
+7. **Financial behavior is partly integrated into commerce fulfillment.** Commission and reserve logic require a dedicated read-only ownership/side-effect map before any refactor. Never split financial writes merely to match a diagram.
+8. **UI journey coverage is incomplete.** Public/customer purchase and merchant operation surfaces have direct evidence; supplier, support, staff and comprehensive owner/finance journeys require route-level inventory.
+
+## 4. Highest-priority gaps
+
+| Priority | Gap | Why it matters | Next evidence/action |
+|---|---|---|---|
+| P0 | Complete migration chain and D1 schema reconciliation | Current handlers reference later schema not represented in migration 0002 alone | Inventory all migrations and map tables/constraints to owning aggregate |
+| P0 | Order placement/cancellation/fulfillment invariants | Protect inventory, terminal states, duplicate orders and commission side effects | Map each batch statement, guard, readback and corresponding test |
+| P0 | Financial side-effect ownership map | Prevent accidental commission/reserve/ledger regressions | Trace fulfillment into allocation, reserve, ledger and settlement writers |
+| P1 | Full route inventory | Establish implemented versus absent journeys | Enumerate `src/routes`, loaders, server functions and auth gates |
+| P1 | Business membership/delegated authorization | Current role enum is insufficient for target business model | Design against existing identity schema before adding any role/runtime |
+| P1 | Event semantics and delivery | Avoid treating order audit history as durable event infrastructure | Identify event writers/readers and prove atomicity/replay guarantees |
+| P2 | Typed internal contract package | Reduce implicit coupling after source ownership is mapped | Prototype one non-financial command/query vertical slice |
+| P2 | AI runtime and integration registry | Both are target architectures, not assumed live capabilities | Inventory actual SDKs, queues, secrets, adapters and worker entrypoints |
+
+## 5. What must not be changed during reconciliation
+
+- Do not replace the current order idempotency/readback behavior with a simpler insert.
+- Do not weaken conditional stock decrement, order-event guards or cancellation stock-restoration guards.
+- Do not treat a timed-out or ambiguous batch as failed without readback/reconciliation.
+- Do not reopen fulfilled/cancelled orders to model returns or refunds.
+- Do not rewrite historical order price/currency/policy snapshots after product edits.
+- Do not merge commission, reserve, ledger, Association, TAHAWY and Budget Surplus ownership.
+- Do not enable AI writes, payment rails, settlement or external integrations.
+- Do not add a broker or microservice layer before proving a concrete need.
+
+## 6. Next execution slice
+
+The next work item is a **read-only source inventory and traceability matrix**, not another architecture engine:
+1. enumerate all route files and their server-function dependencies;
+2. enumerate all migrations and map each table to its read/write functions;
+3. trace every financial write from order fulfillment to allocation/reserve/ledger/settlement;
+4. map each consequential UI action to an existing server function and authorization gate;
+5. attach relevant tests and record whether they are present, executed in CI, or still unverified;
+6. select the smallest non-financial slice for a typed command/query contract and synchronized UI improvement.
+
+No implementation should proceed until the affected invariants and rollback path are explicit.
+
+## 7. Non-authorization statement
+
+This report authorizes no runtime refactor, database migration, financial write, payout, external side effect, deployment, publication or paid dependency.
