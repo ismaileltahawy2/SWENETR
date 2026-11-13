@@ -7,7 +7,7 @@ const task = {
   parentTaskId: null,
   principal: { kind: "human" as const, id: "owner-1" },
   tenantId: "tenant-1",
-  intent: "read_customer_orders",
+  intent: "orders.customer.read-own",
   mode: "read" as const,
   resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
   capabilityIds: ["orders.customer.read-own"],
