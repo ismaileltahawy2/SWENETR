@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { getMerchantDashboardReadModel } from "../src/lib/commerce/merchant-dashboard-queries";
 
-test("merchant dashboard projection scopes all three read queries to the authenticated merchant", async () => {
+test("merchant dashboard projection scopes all four read queries and separates fulfilled sales by currency precision to the authenticated merchant", async () => {
   const statements: string[] = [];
   const allResults: unknown[][] = [[], [], [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }]];
   let allIndex = 0;
@@ -30,9 +30,11 @@ test("merchant dashboard projection scopes all three read queries to the authent
   expect(statements).toHaveLength(4);
   expect(bindings).toEqual([["merchant-42"], ["merchant-42"], ["merchant-42"], ["merchant-42"]]);
   expect(statements[0]).toContain("p.owner_id=?");
+  expect(statements[0]).toContain("p.currency_minor_digits");
   expect(statements[1]).toContain("orders.merchant_id=?");
   expect(statements[2]).toContain("products.owner_id=?");
   expect(statements[3]).toContain("GROUP BY currency,currency_minor_digits");
+  expect(statements[2]).not.toContain("salesMinor");
   expect(result).toEqual({
     products: [],
     orders: [],
