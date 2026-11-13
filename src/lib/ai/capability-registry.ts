@@ -9,6 +9,7 @@ export interface AgentCapability {
   mode: CapabilityMode;
   risk: CapabilityRisk;
   scope: "public" | "same_tenant";
+  resourceTypes: readonly string[];
   allowedRoles: readonly SwenetrRole[];
   executionEnabled: false;
   description: string;
@@ -28,6 +29,7 @@ export const AGENT_CAPABILITIES = {
     mode: "read",
     risk: "low",
     scope: "public",
+    resourceTypes: ["public_catalog_product"],
     allowedRoles: ["customer", "merchant", "supplier"],
     executionEnabled: false,
     description: "Read public catalog projections only.",
@@ -39,6 +41,7 @@ export const AGENT_CAPABILITIES = {
     mode: "read",
     risk: "low",
     scope: "same_tenant",
+    resourceTypes: ["customer_order"],
     allowedRoles: ["customer"],
     executionEnabled: false,
     description: "Read orders belonging to the authenticated customer.",
@@ -50,6 +53,7 @@ export const AGENT_CAPABILITIES = {
     mode: "read",
     risk: "low",
     scope: "same_tenant",
+    resourceTypes: ["merchant_order"],
     allowedRoles: ["merchant"],
     executionEnabled: false,
     description: "Read orders belonging to the authenticated merchant.",
@@ -61,6 +65,7 @@ export const AGENT_CAPABILITIES = {
     mode: "read",
     risk: "low",
     scope: "same_tenant",
+    resourceTypes: ["merchant_inventory"],
     allowedRoles: ["merchant"],
     executionEnabled: false,
     description: "Read inventory belonging to the authenticated merchant.",
@@ -72,6 +77,7 @@ export const AGENT_CAPABILITIES = {
     mode: "prepare",
     risk: "material",
     scope: "same_tenant",
+    resourceTypes: ["supplier_workspace"],
     allowedRoles: ["supplier"],
     executionEnabled: false,
     description: "Prepare a supplier-workspace proposal; no supplier offer or stock mutation is available.",
@@ -87,6 +93,7 @@ export interface CapabilityRequest {
   role: SwenetrRole | null;
   tenantId: string | null;
   resourceTenantId?: string | null;
+  resourceType: string;
   resourceOwnerId?: string | null;
 }
 
@@ -98,6 +105,7 @@ export type CapabilityDecision =
       | "missing_tenant_scope"
       | "unknown_capability"
       | "role_not_allowed"
+      | "resource_type_not_allowed"
       | "tenant_scope_mismatch"
       | "resource_owner_mismatch"
       | "execution_disabled"
@@ -132,6 +140,9 @@ export function authorizeAgentCapability(request: CapabilityRequest): Capability
   if (!selected) return { allowed: false, reason: "unknown_capability" };
   if (!request.role || !selected.allowedRoles.includes(request.role)) {
     return { allowed: false, reason: "role_not_allowed" };
+  }
+  if (!selected.resourceTypes.includes(request.resourceType)) {
+    return { allowed: false, reason: "resource_type_not_allowed" };
   }
   if (selected.scope === "same_tenant") {
     if (!request.resourceTenantId) {
