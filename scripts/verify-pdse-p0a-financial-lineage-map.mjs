@@ -18,7 +18,8 @@ function uniqueStrings(value) {
 }
 
 export function verifyPdseP0AFinancialLineageMap(map, sourceMap, { repositoryRoot = ROOT } = {}) {
-  const errors = [];
+  const errors = verifyPdseDomainSourceEvidenceMap(sourceMap, { repositoryRoot })
+    .map((error) => `source evidence map: ${error}`);
   if (!isRecord(map) || map.map_id !== "SWENETR-PDSE-P0A-FINANCIAL-LINEAGE-MAP" ||
       map.version !== "1.0.0" || map.status !== "audited_partial") {
     return ["P0-A financial lineage map identity, version or status is invalid"];
