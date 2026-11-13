@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getMyCustomerOrderTimeline, logoutAccount } from "@/lib/api/commerce.functions";
+import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 
 export const Route = createFileRoute("/orders/$orderId")({ component: CustomerOrderDetailPage });
 
@@ -21,6 +22,9 @@ function CustomerOrderDetailPage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
+    setEvents([]);
     void getMyCustomerOrderTimeline({ data: { orderId } }).then((result) => {
       if (!active) return;
       if (!result.user) {
@@ -28,7 +32,7 @@ function CustomerOrderDetailPage() {
         return;
       }
       if (result.user.role !== "customer") {
-        window.location.replace(result.user.role === "merchant" ? "/dashboard" : "/");
+        window.location.replace(workspacePathForRole(result.user.role));
         return;
       }
       setEvents(result.events);
@@ -77,7 +81,7 @@ function CustomerOrderDetailPage() {
             <a className="sw-button sw-button-gold" href="/orders">العودة إلى طلباتي</a>
           </section>
         ) : null}
-        {events.length > 0 ? (
+        {!loading && !error && events.length > 0 ? (
           <ol className="sw-dashboard-grid" aria-label="التسلسل الزمني للطلب">
             {events.map((event) => (
               <li className="sw-auth-card" key={event.id}>
