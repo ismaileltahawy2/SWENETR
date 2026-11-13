@@ -2228,3 +2228,101 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
   });
   return { ok: true as const, tasks };
 });
+
+
+/** Admin-only immutable audit view for one AI task and its complete ledger trail. */
+export const getAiTaskAudit = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, reason: "not_authorized" as const };
+    }
+
+    const row = await db.prepare(
+      `SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,
+              state,version,created_at,updated_at
+       FROM ai_task_runs WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
+      mode: string; envelope_json: string; state: string; version: number;
+      created_at: string; updated_at: string;
+    }>();
+    if (!row) return { ok: false as const, reason: "task_not_found" as const };
+
+    let envelope: ReturnType<typeof aiTaskEnvelopeSchema.parse>;
+    try { envelope = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json)); } catch {
+      return { ok: false as const, reason: "invalid_task_envelope" as const };
+    }
+
+    const events = await db.prepare(
+      `SELECT version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at
+       FROM ai_task_state_events WHERE task_id=? ORDER BY version ASC`,
+    ).bind(data.taskId).all<{
+      version: number; from_state: string | null; to_state: string;
+      actor_kind: string; actor_id: string; reason_code: string; occurred_at: string;
+    }>();
+
+    const approval = await db.prepare(
+      `SELECT approval_id,requester_id,approver_id,resource_type,resource_id,
+              action_digest,policy_version,status,approved_at,expires_at
+       FROM ai_human_approval_records WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      approval_id: string; requester_id: string; approver_id: string;
+      resource_type: string; resource_id: string; action_digest: string;
+      policy_version: string; status: string; approved_at: string; expires_at: string;
+    }>();
+
+    const consumption = await db.prepare(
+      "SELECT consumed_at FROM ai_human_approval_consumptions WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{ consumed_at: string }>();
+
+    const plan = await db.prepare(
+      "SELECT plan_id,plan_digest,plan_json,created_at FROM ai_task_execution_plans WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{
+      plan_id: string; plan_digest: string; plan_json: string; created_at: string;
+    }>();
+
+    const result = await db.prepare(
+      "SELECT status,result_json,produced_at FROM ai_task_results WHERE task_id=? LIMIT 1",
+    ).bind(data.taskId).first<{
+      status: string; result_json: string; produced_at: string;
+    }>();
+
+    return {
+      ok: true as const,
+      task: {
+        taskId: row.task_id,
+        tenantId: row.tenant_id,
+        principal: { kind: row.principal_kind, id: row.principal_id },
+        mode: row.mode,
+        intent: envelope.intent,
+        resourceScope: envelope.resourceScope,
+        capabilityIds: envelope.capabilityIds,
+        policyVersion: envelope.policyVersion,
+        approvalRef: envelope.approvalRef ?? null,
+        state: row.state,
+        version: row.version,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        expiresAt: envelope.expiresAt,
+      },
+      events: events.results ?? [],
+      approval: approval ?? null,
+      approvalConsumedAt: consumption?.consumed_at ?? null,
+      plan: plan ? {
+        planId: plan.plan_id,
+        digest: plan.plan_digest,
+        createdAt: plan.created_at,
+        document: JSON.parse(plan.plan_json),
+        dispatchable: false as const,
+      } : null,
+      result: result ? {
+        status: result.status,
+        producedAt: result.produced_at,
+        document: JSON.parse(result.result_json),
+      } : null,
+    };
+  });
