@@ -61,6 +61,7 @@ export function verifyPdsePlanArtifact(plan) {
           !Array.isArray(mapping.required_workstreams) ||
           !Array.isArray(mapping.supporting_workstreams) ||
           !Array.isArray(mapping.candidate_workstreams) ||
+          !["confirmed", "partial", "unknown"].includes(mapping.confidence) ||
           (mapping.mapping_status === "requires_architecture_decision" &&
             (mapping.required_workstreams.length > 0 || mapping.supporting_workstreams.length > 0))
         )) {
