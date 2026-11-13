@@ -32,7 +32,7 @@ import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
-import { evaluateAiTaskIdempotencyReplay } from "../ai/task-result-replay";
+import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -765,7 +765,64 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     const created = await createAiTaskRun(db, {
       task: data, now, actor: { kind: "human", id: actor.id },
     });
-    if (!created.ok) return { ok: false as const, reason: created.reason };
+    if (!created.ok) {
+      if (created.reason !== "task_conflict") return { ok: false as const, reason: created.reason };
+      const existing = await db.prepare(
+        `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,x.result_json
+         FROM ai_task_runs r
+         LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+         WHERE r.tenant_id=? AND r.idempotency_key=?
+           AND r.principal_kind='human' AND r.principal_id=?
+         LIMIT 1`,
+      ).bind(actor.id, request.requestId, actor.id).first<{
+        envelope_json: string; tenant_id: string; principal_kind: string;
+        principal_id: string; state: string; result_json: string | null;
+      }>();
+      if (!existing || !existing.result_json) {
+        return { ok: false as const, reason: "task_in_progress" as const };
+      }
+      try {
+        const replay = evaluateAiTaskPrepareReplay({
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+          },
+          storedTask: JSON.parse(existing.envelope_json),
+          storedResult: JSON.parse(existing.result_json),
+          state: existing.state,
+        });
+        if (!replay.replayed) {
+          return { ok: false as const, reason: "task_conflict" as const };
+        }
+        return {
+          ok: true as const,
+          taskId: replay.taskId,
+          resource: "supplier_workspace" as const,
+          persisted: false as const,
+          requiresHumanApproval: true as const,
+          replayed: true as const,
+          workspace: {
+            account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
+            readiness: "profile_only" as const,
+            availableActions: ["review_account_profile"] as const,
+            blockedActions: [
+              "create_supplier_offer",
+              "change_supplier_stock",
+              "accept_or_fulfill_order",
+              "change_price_or_commercial_terms",
+            ] as const,
+            blockers: [
+              "Supplier offer and inventory ownership contracts are not implemented.",
+              "Supplier onboarding evidence and approval workflow are not connected.",
+            ] as const,
+          },
+        };
+      } catch {
+        return { ok: false as const, reason: "task_result_not_replayable" as const };
+      }
+    }
     const checked = await transitionAiTaskRun(db, {
       taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
       actor: { kind: "system", id: "swenetr-ai-policy" },
