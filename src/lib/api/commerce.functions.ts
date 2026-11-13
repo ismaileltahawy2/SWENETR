@@ -2724,6 +2724,16 @@ export const getAiTaskAudit = createServerFn({ method: "GET" })
       policy_version: string; status: string; approved_at: string; expires_at: string;
     }>();
 
+    const manifest = await db.prepare(
+      `SELECT manifest_id,capability_id,action_type,resource_type,resource_id,
+              expected_version,policy_version,payload_json,manifest_digest,created_at
+       FROM ai_action_manifests WHERE task_id=? LIMIT 1`,
+    ).bind(data.taskId).first<{
+      manifest_id: string; capability_id: string; action_type: string;
+      resource_type: string; resource_id: string; expected_version: string | null;
+      policy_version: string; payload_json: string; manifest_digest: string; created_at: string;
+    }>();
+
     const consumption = await db.prepare(
       "SELECT consumed_at FROM ai_human_approval_consumptions WHERE task_id=? LIMIT 1",
     ).bind(data.taskId).first<{ consumed_at: string }>();
@@ -2760,6 +2770,19 @@ export const getAiTaskAudit = createServerFn({ method: "GET" })
       },
       events: events.results ?? [],
       approval: approval ?? null,
+      actionManifest: manifest ? {
+        manifestId: manifest.manifest_id,
+        capabilityId: manifest.capability_id,
+        actionType: manifest.action_type,
+        resourceType: manifest.resource_type,
+        resourceId: manifest.resource_id,
+        expectedVersion: manifest.expected_version,
+        policyVersion: manifest.policy_version,
+        digest: manifest.manifest_digest,
+        createdAt: manifest.created_at,
+        payload: JSON.parse(manifest.payload_json),
+        dispatchable: false as const,
+      } : null,
       approvalConsumedAt: consumption?.consumed_at ?? null,
       plan: plan ? {
         planId: plan.plan_id,
