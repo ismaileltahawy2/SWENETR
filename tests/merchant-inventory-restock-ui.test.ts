@@ -18,6 +18,7 @@ test("merchant inventory exposes the authoritative restock workflow with stable 
   expect(dashboard).toContain("restockIdempotencyKeys.current.delete(requestIdentity)");
   expect(dashboard).toContain("Number.isInteger(quantity)");
   expect(dashboard).toContain("replenishProductStock(p.id)");
+  expect(dashboard).toContain("p.status !== \"active\"");
   expect(dashboard).toContain("aria-label={`كمية مخزون إضافية للمنتج ${p.title}`}");
   expect(handler).toContain("requireDb().withSession(\"first-primary\")");
   expect(handler).toContain("product_inventory_restock_events WHERE idempotency_key=?");
