@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import {
+  AGENT_CAPABILITIES,
+  authorizeAgentCapability,
+  listAgentCapabilities,
+} from "../src/lib/ai/capability-registry";
+
+const base = {
+  authenticated: true,
+  actorId: "user-1",
+  role: "merchant" as const,
+  tenantId: "tenant-1",
+  resourceTenantId: "tenant-1",
+  resourceOwnerId: "user-1",
+};
+
+describe("SWENETR agent capability registry", () => {
+  test("starts with read and prepare capabilities only; execution is disabled", () => {
+    const entries = listAgentCapabilities();
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((entry) => entry.executionEnabled === false)).toBe(true);
+    expect(entries.every((entry) => entry.mode !== "execute")).toBe(true);
+  });
+
+  test("allows an authenticated merchant to read its own order projection", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    });
+    expect(result).toMatchObject({ allowed: true, effect: "read" });
+  });
+
+  test("allows a supplier to prepare a proposal but never execute it", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      role: "supplier",
+      capabilityId: AGENT_CAPABILITIES.supplierWorkspacePrepare.id,
+    });
+    expect(result).toMatchObject({ allowed: true, effect: "prepare_only" });
+  });
+
+  test("rejects unauthenticated requests before capability lookup", () => {
+    expect(authorizeAgentCapability({
+      ...base,
+      authenticated: false,
+      capabilityId: "unknown",
+    })).toEqual({ allowed: false, reason: "unauthenticated" });
+  });
+
+  test("rejects missing actor and incomplete tenant scope", () => {
+    expect(authorizeAgentCapability({
+      ...base,
+      actorId: null,
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "missing_actor" });
+    expect(authorizeAgentCapability({
+      ...base,
+      resourceTenantId: null,
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "missing_tenant_scope" });
+  });
+
+  test("rejects unknown capabilities and role escalation", () => {
+    expect(authorizeAgentCapability({
+      ...base,
+      capabilityId: "commerce.admin.*",
+    })).toEqual({ allowed: false, reason: "unknown_capability" });
+    expect(authorizeAgentCapability({
+      ...base,
+      role: "customer",
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "role_not_allowed" });
+  });
+
+  test("rejects cross-tenant access and another actor's private resources", () => {
+    expect(authorizeAgentCapability({
+      ...base,
+      resourceTenantId: "tenant-2",
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "tenant_scope_mismatch" });
+    expect(authorizeAgentCapability({
+      ...base,
+      resourceOwnerId: "user-2",
+      capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+    })).toEqual({ allowed: false, reason: "resource_owner_mismatch" });
+  });
+
+  test("hard-denies money, entitlement, identity, publication and deployment capabilities", () => {
+    for (const capabilityId of [
+      "finance.money.move",
+      "finance.reserve.release",
+      "finance.commission.change",
+      "finance.entitlement.change",
+      "identity.role.grant",
+      "identity.verification.override",
+      "policy.owner.change",
+      "publication.public.execute",
+      "deployment.production.execute",
+      "audit.history.delete",
+    ]) {
+      expect(authorizeAgentCapability({
+        ...base,
+        capabilityId,
+      })).toEqual({ allowed: false, reason: "critical_capability_denied" });
+    }
+  });
+
+  test("does not treat supplier preparation as supplier inventory or offer authority", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      role: "supplier",
+      capabilityId: AGENT_CAPABILITIES.supplierWorkspacePrepare.id,
+    });
+    expect(result).toMatchObject({
+      allowed: true,
+      effect: "prepare_only",
+      capability: { domain: "supplier", mode: "prepare", executionEnabled: false },
+    });
+    expect(AGENT_CAPABILITIES.supplierWorkspacePrepare.id).not.toContain("inventory");
+  });
+});
