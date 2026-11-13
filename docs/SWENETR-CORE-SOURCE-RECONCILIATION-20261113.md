@@ -230,3 +230,10 @@ The customer order-history slice has been extended with a detail timeline:
 - Tests cover owner/order binding, allowlisted lifecycle event types, note exclusion and blank-scope rejection.
 
 The timeline is a read-only projection of existing order events, not a new event contract. It does not add customer cancellation, refund, payment, dispute, or any order-state mutation capability.
+
+
+### Supplier account entry slice — 2026-11-13
+
+A guarded `/supplier` workspace entry now exists. Supplier registration and existing supplier sessions route to it. The page authenticates with the existing `getAccount` server function, redirects unauthenticated users to supplier login, and redirects customer/merchant sessions away from the supplier workspace.
+
+The page explicitly communicates that supplier offers, capacity management and supplier-specific orders are not yet enabled. It does not reuse merchant product creation or inventory operations. No supplier-specific write API, verification workflow, database table or capability grant was introduced. This is a safe account landing surface, not completion of the supplier business journey.
