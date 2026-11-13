@@ -726,6 +726,9 @@ describe("PDSE read-only impact analyzer", () => {
     expect(ownershipTasks.every((task) =>
       task.workstream === "ARC" &&
       task.state === "proposed" &&
+      task.layer_id === task.target.split(":")[0] &&
+      task.evidence_refs.length > 0 &&
+      task.candidate_workstreams.length > 0 &&
       task.acceptance.some((item) => item.includes("not approved assignments")) &&
       task.acceptance.some((item) => item.includes("do not create scheduler dependencies"))
     )).toBe(true);
