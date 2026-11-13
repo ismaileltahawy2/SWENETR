@@ -32,6 +32,29 @@ export const humanApprovalEvidenceSchema = z.object({
   }
 });
 
+/**
+ * Copies flat approval evidence without evaluating accessors. Invalid object
+ * shapes fail closed before Zod reads any property values.
+ */
+export function snapshotHumanApprovalEvidence(value: unknown): unknown {
+  if (value === null || typeof value !== "object") return null;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return null;
+    const keys = Reflect.ownKeys(value);
+    if (keys.some((key) => typeof key !== "string")) return null;
+    const snapshot: Record<string, unknown> = Object.create(null);
+    for (const key of keys as string[]) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return null;
+      snapshot[key] = descriptor.value;
+    }
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
 export interface ApprovalCheckRequest {
   approval: unknown;
   actionDigest: string;
@@ -57,7 +80,7 @@ export type ApprovalDecision =
       | "invalid_clock" };
 
 export function evaluateHumanApproval(request: ApprovalCheckRequest): ApprovalDecision {
-  const parsed = humanApprovalEvidenceSchema.safeParse(request.approval);
+  const parsed = humanApprovalEvidenceSchema.safeParse(snapshotHumanApprovalEvidence(request.approval));
   if (!parsed.success) return { allowed: false, reason: "invalid_evidence" };
 
   const approval = parsed.data;
