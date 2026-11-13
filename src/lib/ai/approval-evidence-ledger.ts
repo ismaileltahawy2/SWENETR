@@ -17,7 +17,7 @@ type PersistedManifestRow = {
 
 export type RecordHumanApprovalOutcome =
   | { recorded: true; approvalId: string; taskId: string }
-  | { recorded: false; reason: "invalid_task_or_approval" | "approver_identity_mismatch" | "approval_preflight_rejected" | "task_not_awaiting_approval" | "approval_already_recorded" };
+  | { recorded: false; reason: "invalid_task_or_approval" | "approver_identity_mismatch" | "approval_preflight_rejected" | "task_not_awaiting_approval" | "action_manifest_missing" | "approval_already_recorded" };
 
 /**
  * Persists immutable approval evidence for the exact task envelope read from
