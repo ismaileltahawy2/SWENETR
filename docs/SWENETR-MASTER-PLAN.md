@@ -1036,3 +1036,8 @@ Supplier is currently present as a registration/account role, but the inspected 
 
 
 Customer order visibility now includes a per-order lifecycle timeline. The timeline exposes only the four customer-facing lifecycle event types and filters by both authenticated customer ID and order ID; internal guard, referral, commission and free-text note fields are not exposed. New tests cover these boundaries. Both `/orders` and `/orders/$orderId` are registered in the checked-in route tree. No order mutation or financial operation was added.
+
+
+### Supplier account entry point
+
+The supplier role now has an authenticated `/supplier` landing page and registration/session redirects lead there. The page makes the current capability boundary explicit: supplier offers, capacity management and supplier-specific orders remain unimplemented. Merchant product and inventory capabilities are not exposed as supplier substitutes. Supplier domain operations remain blocked on explicit business rules and authorization design.
