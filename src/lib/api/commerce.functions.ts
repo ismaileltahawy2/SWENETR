@@ -2627,7 +2627,7 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
      ORDER BY r.created_at DESC LIMIT 25`,
   ).bind(actor.id, actor.id).all<{
     task_id: string; mode: string; state: string; version: number;
-    created_at: string; updated_at: string; intent: string | null;
+    task_created_at: string; updated_at: string; intent: string | null;
     result_status: string | null;
   }>();
 
