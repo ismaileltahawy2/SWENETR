@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS ai_action_manifests (
   action_type TEXT NOT NULL CHECK (length(trim(action_type)) BETWEEN 3 AND 120),
   resource_type TEXT NOT NULL,
   resource_id TEXT NOT NULL,
-  expected_version TEXT,
+  expected_version TEXT NOT NULL CHECK (length(trim(expected_version)) BETWEEN 1 AND 128),
   policy_version TEXT NOT NULL,
   payload_json TEXT NOT NULL CHECK (length(CAST(payload_json AS BLOB))<=24000),
   manifest_digest TEXT NOT NULL CHECK (length(manifest_digest)=71 AND substr(manifest_digest,1,7)='sha256:'),
