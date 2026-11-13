@@ -445,3 +445,8 @@ The merchant dashboard now versions each stockout-candidate lookup. When the ori
 ### Stockout route retry idempotency — 2026-11-13
 
 The merchant stockout-referral form now retains one idempotency key per origin/receiver intent until the server confirms success. Transport errors and incomplete/negative outcomes no longer cause the next click to mint a new key for the same intended referral. The key remains stable if route history refresh changes the derived chain ID; after confirmed success it is cleared so a later legitimate attempt can receive a fresh key. Origin/receiver controls are disabled while the write is pending. Added source-contract regression coverage. This reduces duplicate route creation after ambiguous client/network outcomes without changing server-side route eligibility or reroute limits.
+
+
+### Merchant inventory replenishment UI — 2026-11-13
+
+Connected the existing durable replenishment command to the merchant inventory workspace. Each product now exposes a bounded integer quantity input and an explicit add-stock action. The UI calls the existing first-primary, append-only `product_inventory_restock_events` writer; it does not directly mutate product stock. It retains the same idempotency key for the same product/quantity after an ambiguous response and clears it only after confirmed success, allowing safe retries without duplicate stock additions. Successful responses distinguish a newly started restock epoch from an ordinary positive-stock addition. Added a source-contract test tying the UI to the authoritative endpoint and its durable event writer. The endpoint and migration's SQLite tests remain the source of inventory mutation guarantees.
