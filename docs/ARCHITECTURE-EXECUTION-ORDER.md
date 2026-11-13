@@ -1,9 +1,9 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-12  
+**Last reconciled:** 2026-11-13  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Current review branch:** `docs/parallel-development-engine-20261110` (exact reviewed head: `d24706c09a28984d1b9ef3b2b6c24719072a8733`). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
+**Current review branch:** `docs/parallel-development-engine-20261110` (refresh exact reviewed head after the current architecture validation batch). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Non-negotiable project guardrails
@@ -12,8 +12,8 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission for new eligible sales is 2.5% of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer; it is not a merchant price uplift. Historical 1% allocations remain unchanged.
-- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer under the approved checkout policy. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
+- Preserve the merchant-listed product price. The platform commission for new eligible sales is 2.5% of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer; it is not a merchant price uplift. Historical 1% source records remain immutable; the owner-approved retroactive 2.5% policy requires a separately evidenced, append-only adjustment path rather than rewriting original records.
+- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer under the approved checkout policy. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical source rows remain immutable; retroactive policy differences must be identified through a complete read-only population scan and resolved only through approved append-only adjustments with funding, liability, eligibility and source-currency evidence.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
 - Stockout matching must be exact against trusted, pre-recorded product specifications. A similarity score or guessed match is insufficient.
@@ -58,7 +58,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price and borne by the buyer, using the approved exact integer rounding and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
+1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price and borne by the buyer, using the approved exact integer rounding and safe bounds. Preserve original 1%/100bp source rows unchanged, but include eligible historical transactions in the owner-approved retroactive 2.5% reconciliation; any correction must be a separately authorized append-only adjustment, never an in-place rewrite.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
@@ -1208,3 +1208,4 @@ The public route-options query now requires the legacy route-to-hop link and exa
 ### Public route prefix completeness — source/test committed; CI pending
 
 The storefront route-options query now fails closed unless the selected hop and every preceding hop form a contiguous, parent-linked chain prefix within the 1–3 hop limit. This aligns route discovery with the stricter immutable order-snapshot validator and avoids presenting malformed paths. Added focused source-contract assertions. Read-only change; exact-head CI pending.
+\n\n## 2026-11-13 — Architecture restart: baseline and validation gate\n\nThe core architecture sequence is reset to the product foundation, not PDSE expansion: (1) canonical system context and bounded-context ownership; (2) entities/aggregates and identity authority; (3) order, inventory and route lifecycle; (4) financial source-of-truth and retroactive policy reconciliation; (5) command/query/event boundaries; (6) AI and integration permission gates; (7) role journeys and UI traceability; (8) end-to-end implementation slices. The architecture JSON contracts now have a dedicated automated contract test. A green CI result is recorded only against the exact tested HEAD and the complete commands in `.circleci/config.yml`; it does not prove production database state or external legal readiness.\n\n**Retroactive commission policy correction:** The approved 2.5% gross-sale policy applies retroactively to eligible historical transactions. Original historical order/allocation/ledger facts remain immutable. The current source contains a read-only population analyzer and strict new-allocation admission; it does not yet implement historical adjustment writers. The next financial gate is to finish the complete population/source-family map and funding/liability/eligibility decision model, then design idempotent append-only adjustment entries. No historical debit, credit, reserve release, buyer charge or payout is authorized by this architecture note.\n
