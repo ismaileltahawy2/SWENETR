@@ -1,18 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getMyCustomerOrders, logoutAccount } from "@/lib/api/commerce.functions";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 
 export const Route = createFileRoute("/orders")({ component: CustomerOrdersPage });
-
-function money(minor: number, currency: string, digits: number | null) {
-  const fractionDigits = digits ?? 2;
-  return new Intl.NumberFormat("ar-EG", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  }).format(minor / (10 ** fractionDigits));
-}
 
 function statusLabel(status: string) {
   if (status === "pending") return "بانتظار تأكيد التاجر";
@@ -98,8 +89,8 @@ function CustomerOrdersPage() {
                 <p><a className="sw-nav-cta" href={`/orders/${encodeURIComponent(order.id)}`}>عرض حركة الطلب</a></p>
                 <p>التاجر: {order.merchant_name ?? "غير متاح"}</p>
                 <p>الكمية: {order.quantity}</p>
-                <p>سعر الوحدة: {money(order.unit_price_minor, order.currency, order.currency_minor_digits)}</p>
-                <p>إجمالي الطلب: {money(order.total_minor, order.currency, order.currency_minor_digits)}</p>
+                <p>سعر الوحدة: {formatMinorCurrency(order.unit_price_minor, order.currency, order.currency_minor_digits) ?? "القيمة غير متاحة — دقة العملة غير محددة"}</p>
+                <p>إجمالي الطلب: {formatMinorCurrency(order.total_minor, order.currency, order.currency_minor_digits) ?? "القيمة غير متاحة — دقة العملة غير محددة"}</p>
                 <p>تاريخ الطلب: <time dateTime={order.created_at}>{order.created_at}</time></p>
               </article>
             ))}
