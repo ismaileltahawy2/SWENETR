@@ -911,3 +911,16 @@ These proposals distinguish current source-confirmed states from target states a
 The financial source-of-truth and ledger-family model is recorded in `docs/SWENETR-FINANCIAL-SOURCE-OF-TRUTH-LEDGER-ARCHITECTURE-20261113.md` and `schemas/swenetr-financial-source-of-truth-v1.json`. It preserves current approved commission and wallet rules, distinguishes all financial families, and records currency provenance, allocation, reserve, ledger, TAHAWY, Association, Budget Surplus, FX and settlement boundaries. All unresolved source/ownership gaps remain explicit; no financial runtime behavior or schema has changed.
 
 The next core architecture deliverable is the AI operating model, followed by integration capabilities and internal application contracts.
+
+
+### AI operating architecture — CORE-06 — 2026-11-13
+
+Added the draft target architecture and structured model:
+- `docs/SWENETR-AI-OPERATING-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-ai-operating-architecture-v1.json`
+
+The proposed model places a policy-gated orchestrator over scoped specialist capabilities while domain services retain ownership of identity, orders, inventory and financial source data. It defines task envelopes, A0–A4 autonomy tiers, independent approval, capability revocation, tenant isolation, audit, idempotency, timeout/failure containment and emergency stop. Agents cannot self-expand authority, approve their own sensitive actions, write financial tables, release reserves, pay rewards or impersonate the owner.
+
+This is a **draft design**, not evidence that a production agent runtime exists. The next implementation-planning prerequisite is a source inventory of AI clients, queues, Worker entrypoints, connector adapters, authorization boundaries and audit facilities. No agent runtime, role expansion, migration, financial write, payout, paid provider, deployment or public publication is authorized.
+
+CORE-06 is DRAFTED. Next architecture priority is CORE-07 integration capability gateway, then CORE-08 command/query/event contracts, followed by synchronized role-specific journeys and UI surfaces. PDSE remains maintenance-only.
