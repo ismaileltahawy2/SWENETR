@@ -232,6 +232,45 @@ describe("persisted AI task result recovery", () => {
     }
   });
 
+  test("binds recovery to the exact customer order resource", async () => {
+    const { sqlite, db } = makeDatabase();
+    const timelineTask = {
+      ...readTask,
+      taskId: "55555555-5555-4555-8555-555555555555",
+      principal: { kind: "human" as const, id: "customer-1" },
+      tenantId: "customer-1",
+      intent: "orders.customer.timeline.read-own",
+      resourceScope: [{ type: "customer_order", id: "order-123", tenantId: "customer-1" }],
+      capabilityIds: ["orders.customer.timeline.read-own"],
+      idempotencyKey: "timeline-recovery-request-1",
+      correlationId: "66666666-6666-4666-8666-666666666666",
+    };
+    try {
+      await seedPersistedReadResult(db, timelineTask);
+      const request = {
+        taskId: timelineTask.taskId,
+        request: {
+          idempotencyKey: timelineTask.idempotencyKey,
+          capabilityId: timelineTask.capabilityIds[0],
+          principalId: timelineTask.principal.id,
+          tenantId: timelineTask.tenantId,
+          mode: "read" as const,
+        },
+        now: "2026-11-13T10:03:00.000Z",
+      };
+      expect(await recoverPersistedAiTaskCompletion(db, {
+        ...request,
+        request: { ...request.request, resourceId: "order-456" },
+      })).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(await recoverPersistedAiTaskCompletion(db, {
+        ...request,
+        request: { ...request.request, resourceId: "order-123" },
+      })).toMatchObject({ recovered: true, state: "succeeded" });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("does not recover for a different idempotency key or principal", async () => {
     const { sqlite, db } = makeDatabase();
     try {
