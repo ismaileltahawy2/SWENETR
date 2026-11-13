@@ -47,6 +47,7 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-TAHAWY-AGGREGATION-CONTEXT",
     ]);
   });
 
