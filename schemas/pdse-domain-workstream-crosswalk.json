@@ -1,0 +1,212 @@
+{
+  "crosswalk_id": "SWENETR-PDSE-DOMAIN-WORKSTREAM-CROSSWALK",
+  "version": "1.0.0",
+  "status": "conservative_evidence_mapping",
+  "source_documents": [
+    "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md",
+    "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md",
+    "scripts/pdse-impact-analyzer.mjs"
+  ],
+  "policy": {
+    "execution_authorized": false,
+    "writes_authorized": false,
+    "release_authorized": false,
+    "note": "This crosswalk is planning metadata only. Candidate mappings do not create scheduling dependencies or authorize implementation."
+  },
+  "mappings": [
+    {
+      "layer_id": "L0",
+      "domain": "owner_policy",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "GOV"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    },
+    {
+      "layer_id": "L1",
+      "domain": "identity_authorization",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "SEC"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ],
+      "note": "The current workstream vocabulary maps security to SEC but does not define a separate identity_authorization domain mapping."
+    },
+    {
+      "layer_id": "L2",
+      "domain": "commerce_core",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "BE"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    },
+    {
+      "layer_id": "L3",
+      "domain": "currency_provenance",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "DB",
+        "FIN"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#currency-and-fx",
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md"
+      ],
+      "note": "P0-A spans schema and financial provenance; no single authoritative owner mapping is declared."
+    },
+    {
+      "layer_id": "L4",
+      "domain": "commission_allocation",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "FIN"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    },
+    {
+      "layer_id": "L5",
+      "domain": "referral_attribution",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "BE",
+        "FIN"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#registration-referral-and-transaction-referral"
+      ],
+      "note": "Attribution spans commerce route facts and financial entitlement evidence; ownership is not singularly specified."
+    },
+    {
+      "layer_id": "L6",
+      "domain": "financial_ledger",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "FIN",
+        "DB",
+        "BE"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ],
+      "note": "Ledger ownership spans finance invariants, persistence and backend writers; explicit primary/supporting ownership is not frozen."
+    },
+    {
+      "layer_id": "L7",
+      "domain": "tahawy_association",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "FIN"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#association"
+      ],
+      "note": "The source evidence defines the domain and gate but not its workstream ownership."
+    },
+    {
+      "layer_id": "L8",
+      "domain": "fx_gold_reference",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "EXT",
+        "FIN"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#currency-and-fx"
+      ],
+      "note": "Provider integration and financial trust-boundary ownership need an explicit split."
+    },
+    {
+      "layer_id": "L9",
+      "domain": "read_models_api",
+      "mapping_status": "requires_architecture_decision",
+      "required_workstreams": [],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [
+        "API",
+        "BE",
+        "DB"
+      ],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#deterministic-impact-resolution"
+      ],
+      "note": "The source-to-API lineage is defined, but primary and supporting workstream ownership is not."
+    },
+    {
+      "layer_id": "L10",
+      "domain": "design_ui_ux",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "DSN",
+        "UI",
+        "UX"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix",
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#surface-and-journey-resolution-baseline",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    },
+    {
+      "layer_id": "L11",
+      "domain": "verification",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "QA"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    },
+    {
+      "layer_id": "L12",
+      "domain": "release",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "REL"
+      ],
+      "supporting_workstreams": [],
+      "candidate_workstreams": [],
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix",
+        "scripts/pdse-impact-analyzer.mjs#DOMAIN_TO_WORKSTREAMS"
+      ]
+    }
+  ]
+}
