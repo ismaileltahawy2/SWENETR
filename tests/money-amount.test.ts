@@ -125,6 +125,30 @@ describe("minorAmountToExactDecimal", () => {
 });
 
 describe("validateMoneyAmountContext", () => {
+  test("accepts verified and invalid records with a null prototype", () => {
+    const verified = Object.assign(Object.create(null), {
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+    });
+    const invalid = Object.assign(Object.create(null), {
+      state: "invalid",
+      reason: "source_conflict",
+    });
+
+    expect(validateMoneyAmountContext(verified)).toEqual({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+    });
+    expect(validateMoneyAmountContext(invalid)).toEqual({
+      state: "invalid",
+      reason: "source_conflict",
+    });
+  });
+
   test("requires the complete verified tuple", () => {
     expect(
       validateMoneyAmountContext({
