@@ -22,6 +22,7 @@ import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-co
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
+import { listCustomerOrders } from "../commerce/customer-order-queries";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -526,6 +527,17 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
 });
+
+export const getMyCustomerOrders = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
+  if (!user || user.role !== "customer") {
+    return { user, orders: [] as Awaited<ReturnType<typeof listCustomerOrders>>["orders"] };
+  }
+  const history = await listCustomerOrders(db, user.id);
+  return { user, ...history };
+});
+
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesMinor: 0 } };
