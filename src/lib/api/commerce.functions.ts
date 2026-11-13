@@ -646,20 +646,79 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
 
+    const now = new Date().toISOString();
     const authorization = authorizeAiTask(data, {
-      authenticated: true,
-      actorId: actor.id,
-      role: actor.role,
-      tenantId: actor.id,
-      now: new Date().toISOString(),
+      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
       resourceOwners: { [`supplier_workspace:${actor.id}`]: actor.id },
     });
-    if (!authorization.allowed) {
-      return { ok: false as const, reason: authorization.reason };
-    }
+    if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
     if (authorization.effect !== "prepare_only") {
       return { ok: false as const, reason: "capability_mode_mismatch" as const };
     }
+
+    const created = await createAiTaskRun(db, {
+      task: data, now, actor: { kind: "human", id: actor.id },
+    });
+    if (!created.ok) return { ok: false as const, reason: created.reason };
+    const checked = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+      actor: { kind: "system", id: "swenetr-ai-policy" },
+      reasonCode: "supplier_prepare_policy_authorized", now: new Date().toISOString(),
+    });
+    if (!checked.ok) return { ok: false as const, reason: checked.reason };
+
+    const workspace = {
+      account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
+      readiness: "profile_only" as const,
+      availableActions: ["review_account_profile"] as const,
+      blockedActions: [
+        "create_supplier_offer",
+        "change_supplier_stock",
+        "accept_or_fulfill_order",
+        "change_price_or_commercial_terms",
+      ] as const,
+      blockers: [
+        "Supplier offer and inventory ownership contracts are not implemented.",
+        "Supplier onboarding evidence and approval workflow are not connected.",
+      ] as const,
+    };
+
+    const persisted = await persistAiTaskResult(db, {
+      task: data,
+      result: {
+        schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
+        status: "needs_input",
+        summary: "Supplier workspace preparation is limited to profile review; commercial capabilities remain blocked.",
+        evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+        warnings: [
+          "Supplier offer and inventory ownership contracts are not implemented.",
+          "Supplier onboarding evidence and approval workflow are not connected.",
+        ],
+        producedAt: new Date().toISOString(),
+        sideEffectsPerformed: false,
+      },
+    });
+    if (!persisted.persisted) {
+      await transitionAiTaskRun(db, {
+        taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+        reasonCode: "result_persistence_rejected", now: new Date().toISOString(),
+      });
+      return { ok: false as const, reason: "result_persistence_failed" as const };
+    }
+
+    const dispatched = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+      actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+      reasonCode: "supplier_prepare_proposal_generated", now: new Date().toISOString(),
+    });
+    if (!dispatched.ok) return { ok: false as const, reason: dispatched.reason };
+    const succeeded = await transitionAiTaskRun(db, {
+      taskId: data.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+      actor: { kind: "system", id: "swenetr-ai-supplier-prepare" },
+      reasonCode: "supplier_prepare_result_persisted", now: new Date().toISOString(),
+    });
+    if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
 
     return {
       ok: true as const,
@@ -667,21 +726,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
       resource: "supplier_workspace" as const,
       persisted: false as const,
       requiresHumanApproval: true as const,
-      workspace: {
-        account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
-        readiness: "profile_only" as const,
-        availableActions: ["review_account_profile"] as const,
-        blockedActions: [
-          "create_supplier_offer",
-          "change_supplier_stock",
-          "accept_or_fulfill_order",
-          "change_price_or_commercial_terms",
-        ] as const,
-        blockers: [
-          "Supplier offer and inventory ownership contracts are not implemented.",
-          "Supplier onboarding evidence and approval workflow are not connected.",
-        ] as const,
-      },
+      workspace,
     };
   });
 
