@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { consumeApprovalAndAdvanceAiTask } from "../src/lib/ai/approval-task-transition";
 import { recordTaskHumanApproval } from "../src/lib/ai/approval-evidence-ledger";
+import { deriveAiActionManifestDigest } from "../src/lib/ai/action-manifest-contract";
 
 
 const task = {
@@ -24,7 +25,16 @@ const task = {
   createdAt: "2026-11-13T10:01:00.000Z",
   expiresAt: "2026-11-13T10:06:00.000Z",
 };
-const digest = `sha256:${"a".repeat(64)}`;
+const manifestProposal = {
+  schemaVersion: 1 as const,
+  manifestId: "66666666-6666-4666-8666-666666666666",
+  taskId: task.taskId, tenantId: task.tenantId, requesterId: task.principal.id,
+  capabilityId: task.capabilityIds[0], actionType: "merchant.policy.update",
+  resourceType: task.resourceScope[0].type, resourceId: task.resourceScope[0].id,
+  expectedVersion: null, policyVersion: task.policyVersion,
+  payload: { policy: "new-value" }, createdAt: "2026-11-13T10:02:00.000Z",
+};
+const digest = await deriveAiActionManifestDigest(manifestProposal);
 const approval = {
   schemaVersion: 1,
   approvalId: "approval-transition-001",
@@ -92,10 +102,10 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
     (manifest_id,task_id,tenant_id,requester_id,capability_id,action_type,
      resource_type,resource_id,expected_version,policy_version,payload_json,manifest_digest,created_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
-      "66666666-6666-4666-8666-666666666666", task.taskId, task.tenantId,
-      task.principal.id, task.capabilityIds[0], "merchant.policy.update",
-      task.resourceScope[0].type, task.resourceScope[0].id, null, task.policyVersion,
-      JSON.stringify({ policy: "new-value" }), digest, "2026-11-13T10:02:00.000Z",
+      manifestProposal.manifestId, manifestProposal.taskId, manifestProposal.tenantId,
+      manifestProposal.requesterId, manifestProposal.capabilityId, manifestProposal.actionType,
+      manifestProposal.resourceType, manifestProposal.resourceId, manifestProposal.expectedVersion,
+      manifestProposal.policyVersion, JSON.stringify(manifestProposal.payload), digest, manifestProposal.createdAt,
     ).run();
   const recorded = await recordTaskHumanApproval(db, {
     taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, now,
