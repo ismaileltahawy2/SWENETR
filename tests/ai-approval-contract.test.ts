@@ -78,6 +78,13 @@ describe("SWENETR exact-action human approval evidence", () => {
     })).toEqual({ allowed: false, reason: "invalid_clock" });
   });
 
+  test("rejects approval evidence whose approval timestamp is materially in the future", () => {
+    expect(evaluateHumanApproval({
+      ...request,
+      now: "2026-11-13T09:58:59.000Z",
+    })).toEqual({ allowed: false, reason: "not_yet_valid" });
+  });
+
   test("rejects malformed digests and unknown fields", () => {
     expect(humanApprovalEvidenceSchema.safeParse({
       ...approval,
