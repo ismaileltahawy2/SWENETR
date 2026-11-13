@@ -79,6 +79,19 @@ describe("AI task result ledger", () => {
 
   test("database guard rejects output on prepare tasks and oversized output", () => {
     const db = setup();
+    const prepareTask = { ...task, taskId: "33333333-3333-4333-8333-333333333333", mode: "prepare" };
+    db.prepare(`INSERT INTO ai_task_runs
+      (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+       approval_ref,envelope_json,state,version,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
+        prepareTask.taskId, prepareTask.tenantId, "human", "owner-1", "prepare", null, null,
+        JSON.stringify(prepareTask), prepareTask.createdAt, prepareTask.createdAt,
+      );
+    const prepareOutput = { ...result, taskId: prepareTask.taskId, output: { profile: "private" } };
+    expect(() => db.prepare(`INSERT INTO ai_task_results
+      (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
+        prepareTask.taskId, prepareTask.tenantId, "completed", JSON.stringify(prepareOutput), prepareOutput.producedAt,
+      )).toThrow();
     const oversized = { ...result, output: { text: "x".repeat(48_001) } };
     expect(() => db.prepare(`INSERT INTO ai_task_results
       (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
