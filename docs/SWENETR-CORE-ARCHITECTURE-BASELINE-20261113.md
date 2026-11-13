@@ -182,7 +182,7 @@ Routes remain thin experience adapters. Server commands enforce identity, role, 
 1. Freeze the system context, bounded-context catalog and domain ownership boundaries.
 2. Define the core entity/aggregate model and canonical identifiers. **Working proposal created:** [SWENETR-CORE-AGGREGATE-CATALOG-20261113.md](./SWENETR-CORE-AGGREGATE-CATALOG-20261113.md); owner decisions remain open and no implementation is authorized by that proposal.
 3. Define the order lifecycle and one-active-route state machine. **Working proposal created:** [SWENETR-ORDER-ROUTE-FULFILLMENT-STATE-MACHINE-20261113.md](./SWENETR-ORDER-ROUTE-FULFILLMENT-STATE-MACHINE-20261113.md); lifecycle states beyond the current source baseline remain proposals pending owner review.
-4. Define identity, business roles, scoped permissions and consent boundaries.
+4. Define identity, business roles, scoped permissions and consent boundaries. **Source-backed entrypoint matrix created:** [SWENETR-IDENTITY-AUTHORIZATION-SOURCE-MATRIX-20261113.md](./SWENETR-IDENTITY-AUTHORIZATION-SOURCE-MATRIX-20261113.md). It confirms current endpoint-level session/role/ownership guards and records the gaps; it does not authorize a universal authorization refactor.
 5. Define the cross-context command/event contract and database transaction boundaries.
 
 ### P1 — Establish commercial and financial invariants
@@ -221,6 +221,6 @@ Routes remain thin experience adapters. Server commands enforce identity, role, 
 
 ## 14. Completion criteria for the architecture baseline
 
-This baseline is not frozen until the following artifacts are completed and reconciled: context map with write ownership; entity/aggregate catalog with IDs, lifecycle and invariants; order and route state machines; financial source-of-truth and ledger family map; identity/role/permission matrix; agent action-permission matrix; integration capability model; API/command/event contracts; role-specific journeys and UI surface map; and traceability from each architecture decision to code, tests and owner approval.
+This baseline is not frozen until the following artifacts are completed and reconciled: context map with write ownership; entity/aggregate catalog with IDs, lifecycle and invariants; order and route state machines; financial source-of-truth and ledger family map; identity/role/permission matrix and endpoint-by-endpoint authorization evidence matrix; agent action-permission matrix; integration capability model; API/command/event contracts; role-specific journeys and UI surface map; and traceability from each architecture decision to code, tests and owner approval.
 
 **No implementation, migration, financial write, payout, production release, deployment, or public publication is authorized by this document.**
