@@ -77,3 +77,21 @@ test("fulfillment retries after a lost Worker response verify the already-commit
   expect(fulfillment).toContain("الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل");
   expect(fulfillment).toContain("تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي");
 });
+
+
+test("stockout referral candidate and write paths enforce receiver's three prior canonical-product sales", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const candidateStart = api.indexOf("export const listStockoutReferralCandidates");
+  const candidateEnd = api.indexOf("export const listMyStockoutReferrals", candidateStart);
+  const createStart = api.indexOf("export const createStockoutReferral");
+  const createEnd = api.indexOf("export const listStockoutReferralCandidates", createStart);
+  const candidates = api.slice(candidateStart, candidateEnd);
+  const create = api.slice(createStart, createEnd);
+
+  expect(candidates).toContain("prior.merchant_id=p.owner_id");
+  expect(candidates).toContain("prior.canonical_product_id=p.canonical_product_id");
+  expect(candidates).toContain("prior.status='fulfilled') >= 3");
+  expect(create).toContain("receiver.fulfilled_sales < 3");
+  expect(create).toContain("prior.merchant_id=p.owner_id");
+  expect(create).toContain("prior.canonical_product_id=p.canonical_product_id");
+});
