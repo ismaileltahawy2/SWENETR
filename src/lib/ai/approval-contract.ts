@@ -16,9 +16,6 @@ export const humanApprovalEvidenceSchema = z.object({
   approvedAt: z.string().datetime({ offset: true }),
   expiresAt: z.string().datetime({ offset: true }),
 }).strict().superRefine((approval, context) => {
-  if (approval.policyVersion !== request.policyVersion) {
-    return { allowed: false, reason: "policy_mismatch" };
-  }
   if (approval.requesterId === approval.approverId) {
     context.addIssue({
       code: "custom",
@@ -75,6 +72,9 @@ export function evaluateHumanApproval(request: ApprovalCheckRequest): ApprovalDe
   }
   if (approval.requesterId !== request.requesterId) {
     return { allowed: false, reason: "requester_mismatch" };
+  }
+  if (approval.policyVersion !== request.policyVersion) {
+    return { allowed: false, reason: "policy_mismatch" };
   }
   if (approval.requesterId === approval.approverId) {
     return { allowed: false, reason: "self_approval" };
