@@ -36,6 +36,7 @@ function setup() {
     "migrations/0186_ai_task_state_ledger.sql",
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0189_ai_task_result_ledger.sql",
+    "migrations/0190_ai_task_result_persisted_window_guard.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
@@ -73,6 +74,17 @@ describe("AI task result ledger", () => {
         task.taskId, task.tenantId, "completed",
         JSON.stringify({ ...result, evidence: [{ resourceType: "customer_order", resourceId: "secret" }] }),
         result.producedAt,
+      )).toThrow();
+    db.close();
+  });
+
+  test("database guard uses the immutable task window, not a caller-supplied envelope", () => {
+    const db = setup();
+    const forgedResult = { ...result, producedAt: "2026-11-13T10:06:00.000Z" };
+    expect(() => db.prepare(`INSERT INTO ai_task_results
+      (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
+        task.taskId, task.tenantId, "completed",
+        JSON.stringify(forgedResult), forgedResult.producedAt,
       )).toThrow();
     db.close();
   });
