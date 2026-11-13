@@ -28,14 +28,22 @@ describe("SWENETR agent capability registry", () => {
       role: "customer",
       resourceTenantId: "merchant-tenant-2",
       resourceOwnerId: null,
+      resourceType: "public_catalog_product",
       capabilityId: AGENT_CAPABILITIES.catalogPublicRead.id,
     });
     expect(result).toMatchObject({ allowed: true, effect: "read" });
+    expect(authorizeAgentCapability({ ...base, role: "customer", resourceTenantId: "tenant-2", resourceOwnerId: null, resourceType: "customer_order", capabilityId: AGENT_CAPABILITIES.catalogPublicRead.id })).toEqual({ allowed: false, reason: "resource_type_not_allowed" });
+  });
+
+  test("rejects a capability used against a resource type outside its domain", () => {
+    expect(authorizeAgentCapability({ ...base, resourceType: "customer_order", capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id })).toEqual({ allowed: false, reason: "resource_type_not_allowed" });
   });
 
   test("allows an authenticated merchant to read its own order projection", () => {
     const result = authorizeAgentCapability({
       ...base,
+      resourceType: "merchant_order",
+      resourceType: "merchant_order",
       capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
     });
     expect(result).toMatchObject({ allowed: true, effect: "read" });
@@ -45,6 +53,7 @@ describe("SWENETR agent capability registry", () => {
     const result = authorizeAgentCapability({
       ...base,
       role: "supplier",
+      resourceType: "supplier_workspace",
       capabilityId: AGENT_CAPABILITIES.supplierWorkspacePrepare.id,
     });
     expect(result).toMatchObject({ allowed: true, effect: "prepare_only" });
@@ -54,6 +63,7 @@ describe("SWENETR agent capability registry", () => {
     expect(authorizeAgentCapability({
       ...base,
       authenticated: false,
+      resourceType: "merchant_order",
       capabilityId: "unknown",
     })).toEqual({ allowed: false, reason: "unauthenticated" });
   });
@@ -79,6 +89,7 @@ describe("SWENETR agent capability registry", () => {
   test("rejects unknown capabilities and role escalation", () => {
     expect(authorizeAgentCapability({
       ...base,
+      resourceType: "merchant_order",
       capabilityId: "commerce.admin.*",
     })).toEqual({ allowed: false, reason: "unknown_capability" });
     expect(authorizeAgentCapability({
@@ -116,7 +127,8 @@ describe("SWENETR agent capability registry", () => {
     ]) {
       expect(authorizeAgentCapability({
         ...base,
-        capabilityId,
+        resourceType: "merchant_order",
+      capabilityId,
       })).toEqual({ allowed: false, reason: "critical_capability_denied" });
     }
   });
