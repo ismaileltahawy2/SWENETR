@@ -92,7 +92,7 @@ const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: 
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   const ipKey = await digestKey("register:" + ip);
   if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const email = data.email.toLowerCase();
@@ -131,7 +131,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
   // key lets an attacker bypass throttling by cycling through many email addresses.
   const ipRateKey = await digestKey("login-ip:" + ip);
@@ -157,7 +157,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
   const token = cookieValue();
-  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  if (token) await requireDb().withSession("first-primary").prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
   setSessionCookie("", 0);
   return { ok: true };
 });
