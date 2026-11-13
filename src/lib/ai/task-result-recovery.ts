@@ -68,6 +68,19 @@ export async function recoverPersistedAiTaskCompletion(
     return { recovered: false, reason: "request_mismatch" };
   }
   const requestInput = safeInput as typeof input;
+  if (typeof requestInput.taskId !== "string" || !requestInput.taskId.trim()
+    || typeof requestInput.now !== "string"
+    || !requestInput.request || typeof requestInput.request !== "object"
+    || Array.isArray(requestInput.request)
+    || typeof requestInput.request.idempotencyKey !== "string"
+    || typeof requestInput.request.capabilityId !== "string"
+    || typeof requestInput.request.principalId !== "string"
+    || typeof requestInput.request.tenantId !== "string"
+    || (requestInput.request.mode !== "read" && requestInput.request.mode !== "prepare")
+    || (requestInput.request.resourceId !== undefined
+      && typeof requestInput.request.resourceId !== "string")) {
+    return { recovered: false, reason: "request_mismatch" };
+  }
   let row: PersistedTaskResultRow | null;
   try {
     row = await loadTaskResult(
