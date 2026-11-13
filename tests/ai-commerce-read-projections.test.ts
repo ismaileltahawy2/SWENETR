@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   projectAiCustomerOrder,
+  projectAiCustomerOrderTimeline,
   projectAiPublicCatalogOffer,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
@@ -36,6 +37,21 @@ describe("AI commerce read projections", () => {
     });
     expect(projection).not.toHaveProperty("unexpected_internal_field");
     expect(projection).not.toHaveProperty("owner_id");
+  });
+
+  test("projects only customer-visible order timeline events", () => {
+    const projection = projectAiCustomerOrderTimeline({
+      id: "event-1",
+      event_type: "accepted",
+      created_at: "2026-11-13T10:00:00.000Z",
+      internal_note: "private operations note",
+    });
+    expect(projection).toEqual({
+      id: "event-1",
+      eventType: "accepted",
+      createdAt: "2026-11-13T10:00:00.000Z",
+    });
+    expect(projection).not.toHaveProperty("internal_note");
   });
 
   test("allow-lists order facts and excludes customer contact and delivery PII", () => {
