@@ -478,6 +478,20 @@ describe("getVerifiedMoneyGroupKey", () => {
     expect(getVerifiedMoneyGroupKey(context, "reserved")).not.toBe(base);
   });
 
+  test("keeps tuple boundaries collision-safe when values contain separators", () => {
+    const first = getVerifiedMoneyGroupKey(
+      { ...context, definitionReleaseId: "release|part" },
+      "bucket:one",
+    );
+    const second = getVerifiedMoneyGroupKey(
+      { ...context, definitionReleaseId: "release" },
+      "part|bucket:one",
+    );
+
+    expect(first).not.toBe(second);
+    expect(first).toBe(JSON.stringify(["EGP", 2, "release|part", "bucket:one"]));
+  });
+
   test("refuses unknown, invalid and malformed grouping contexts", () => {
     expect(() =>
       getVerifiedMoneyGroupKey(
@@ -489,5 +503,6 @@ describe("getVerifiedMoneyGroupKey", () => {
       getVerifiedMoneyGroupKey({ state: "invalid", reason: "conflict" }, "available"),
     ).toThrow();
     expect(() => getVerifiedMoneyGroupKey(context, "")).toThrow();
+    expect(() => getVerifiedMoneyGroupKey(context, "   ")).toThrow();
   });
 });
