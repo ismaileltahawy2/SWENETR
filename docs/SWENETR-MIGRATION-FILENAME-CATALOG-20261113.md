@@ -282,7 +282,7 @@ The subsequent `0119_scope_notification_audit_guards.sql` explicitly drops both 
 ### Remaining duplicate prefixes
 
 Prefixes `0116`, `0117`, `0119`, `0122`, `0123`, and `0180` also have multiple filenames. The reviewed 0116 and 0117 pairs create distinct named guards. The remaining pairs are not fully semantically audited here and stay on the review list; duplicate prefixes alone are not grounds for renumbering.
-| 0202 | `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` | `d8566b19b537368f4de15ca269c3e5d4c2a5eeda` | 678 |
+| 0202 | `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` | `d28244e6f013fd593b0bf53c4c59b62f07266a7f` | 818 |
 
 ## Review status
 
