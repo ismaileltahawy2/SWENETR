@@ -29,6 +29,7 @@ function setup() {
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0189_ai_task_result_ledger.sql",
     "migrations/0190_ai_task_result_persisted_window_guard.sql",
+    "migrations/0193_ai_read_prepare_terminal_success.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   const db = {
