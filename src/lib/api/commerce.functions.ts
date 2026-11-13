@@ -730,9 +730,12 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     }
     } catch {
       const current = await db.prepare(
-        "SELECT state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
-      ).bind(data.taskId).first<{ state: string; version: number }>();
-      if (current && (current.state === "policy_checked" || current.state === "dispatched")) {
+        `SELECT r.state,r.version,x.task_id AS result_task_id
+         FROM ai_task_runs r LEFT JOIN ai_task_results x ON x.task_id=r.task_id
+         WHERE r.task_id=? LIMIT 1`,
+      ).bind(data.taskId).first<{ state: string; version: number; result_task_id: string | null }>();
+      if (current && !current.result_task_id
+        && (current.state === "policy_checked" || current.state === "dispatched")) {
         await transitionAiTaskRun(db, {
           taskId: data.taskId,
           from: current.state,
@@ -960,9 +963,12 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     } catch {
       try {
         const current = await db.prepare(
-          "SELECT state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
-        ).bind(data.taskId).first<{ state: string; version: number }>();
-        if (current && (current.state === "policy_checked" || current.state === "dispatched")) {
+          `SELECT r.state,r.version,x.task_id AS result_task_id
+           FROM ai_task_runs r LEFT JOIN ai_task_results x ON x.task_id=r.task_id
+           WHERE r.task_id=? LIMIT 1`,
+        ).bind(data.taskId).first<{ state: string; version: number; result_task_id: string | null }>();
+        if (current && !current.result_task_id
+          && (current.state === "policy_checked" || current.state === "dispatched")) {
           await transitionAiTaskRun(db, {
             taskId: data.taskId,
             from: current.state as "policy_checked" | "dispatched",
