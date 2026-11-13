@@ -144,3 +144,8 @@ No live payout, bank transfer, refund settlement, escrow release or beneficiary 
 - Country-specific legal, tax, consumer and payment obligations.
 
 **No schema migration, financial writer change, reserve release, payout, live-money movement, production activation, deployment or publication is authorized by this architecture document.**
+
+
+## 12. Retroactive 2.5% policy and historical adjustment boundary
+
+The owner-approved 2.5% gross-sale commission applies retroactively to eligible historical transactions as well as new eligible transactions. This policy applicability does not authorize in-place recalculation or rewriting of original orders, allocations, reserves, rewards, payouts or ledger entries. Historical target differences must be determined through a complete, allocation-scoped read-only scan with source evidence. Any eventual correction must use separately linked, idempotent append-only adjustment entries after funding/liability, payer responsibility, attribution, source-family eligibility and immutable currency-definition provenance are resolved. The current source contains read-only historical analysis only; no historical adjustment writer, buyer debit, beneficiary clawback, reserve release or payout is authorized by this architecture.
