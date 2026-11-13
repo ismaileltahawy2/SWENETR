@@ -27,6 +27,7 @@ import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPu
 import { authorizeAiTask } from "../ai/task-authorization";
 import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
+import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
@@ -2645,23 +2646,32 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
   }
   const rows = await db.prepare(
     `SELECT r.task_id,r.envelope_json,r.created_at,r.updated_at,
-            m.capability_id,m.action_type,m.manifest_digest,m.payload_json
+            m.manifest_id,m.tenant_id,m.requester_id,m.capability_id,m.action_type,m.resource_type,m.resource_id,m.expected_version,m.policy_version,m.manifest_digest,m.payload_json,m.created_at
      FROM ai_task_runs r
      JOIN ai_action_manifests m ON m.task_id=r.task_id
      LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
      WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
      ORDER BY r.created_at ASC LIMIT 100`,
   ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string;
-    capability_id: string; action_type: string; manifest_digest: string; payload_json: string }>();
-  const tasks = (rows.results ?? []).flatMap((row) => {
+    manifest_id: string; tenant_id: string; requester_id: string; capability_id: string; action_type: string; resource_type: string; resource_id: string; expected_version: string | null; policy_version: string; manifest_digest: string; payload_json: string; created_at: string }>();
+  const tasks = (await Promise.all((rows.results ?? []).map(async (row) => {
     try {
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
       if (!parsed.success || parsed.data.resourceScope.length !== 1 || !parsed.data.approvalRef) return [];
       const resource = parsed.data.resourceScope[0];
+      const payload = JSON.parse(row.payload_json) as Record<string, unknown>;
+      const manifestDecision = await validateAiActionManifest(parsed.data, {
+        schemaVersion: 1, manifestId: row.manifest_id, taskId: row.task_id,
+        tenantId: row.tenant_id, requesterId: row.requester_id, capabilityId: row.capability_id,
+        actionType: row.action_type, resourceType: row.resource_type, resourceId: row.resource_id,
+        expectedVersion: row.expected_version, policyVersion: row.policy_version,
+        payload, createdAt: row.created_at, manifestDigest: row.manifest_digest,
+      });
       const selectedCapability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === row.capability_id);
+      const command = getAiActionCommand(row.action_type);
       return [{
-        approvalEligible: selectedCapability?.mode === "execute"
-          && getAiActionCommand(row.action_type)?.capabilityId === row.capability_id,
+        approvalEligible: manifestDecision.accepted && selectedCapability?.mode === "execute"
+          && command?.capabilityId === row.capability_id,
         taskId: row.task_id,
         approvalId: parsed.data.approvalRef,
         requesterId: parsed.data.principal.id,
@@ -2669,7 +2679,7 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
         capabilityId: row.capability_id,
         actionType: row.action_type,
         manifestDigest: row.manifest_digest,
-        proposedPayload: JSON.parse(row.payload_json) as Record<string, unknown>,
+        proposedPayload: payload,
         resourceType: resource.type,
         resourceId: resource.id,
         policyVersion: parsed.data.policyVersion,
@@ -2679,7 +2689,7 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
     } catch {
       return [];
     }
-  });
+  }))).flat();
   return { ok: true as const, tasks };
 });
 
