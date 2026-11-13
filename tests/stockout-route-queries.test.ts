@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { listPublicStockoutRouteOptions } from "../src/lib/commerce/stockout-route-queries";
 
@@ -42,8 +43,6 @@ test("public stockout route read model returns an empty list when no eligible ro
   expect(await listPublicStockoutRouteOptions(db)).toEqual({ routes: [] });
 });
 
-
-import { Database } from "bun:sqlite";
 
 function createRouteFixture(parentHopId: string | null, includeFirstHop = true) {
   const sqlite = new Database(":memory:");
