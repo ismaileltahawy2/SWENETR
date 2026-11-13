@@ -48,7 +48,7 @@ async function makePlan(overrides: Record<string, unknown> = {}) {
   return { ...base, planDigest };
 }
 
-function setup() {
+function setup(taskInput = task) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   for (const path of [
@@ -56,14 +56,15 @@ function setup() {
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0192_ai_task_execution_plan_ledger.sql",
     "migrations/0195_ai_execution_plan_integrity_guards.sql",
+    "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
      approval_ref,envelope_json,state,version,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
-      task.taskId, task.tenantId, "human", "merchant-1", "read", null, null,
-      JSON.stringify(task), task.createdAt, task.createdAt,
+      taskInput.taskId, taskInput.tenantId, "human", "merchant-1", "read", null, null,
+      JSON.stringify(taskInput), taskInput.createdAt, taskInput.createdAt,
     );
 
   const db = {
@@ -165,6 +166,36 @@ describe("AI declarative execution plan", () => {
         .toEqual({ persisted: false, reason: "plan_already_persisted" });
       expect(sqlite.query("SELECT count(*) AS count FROM ai_task_execution_plans").get())
         .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("database rejects a capability paired with another in-scope resource type", async () => {
+    const alternateTask = {
+      ...task,
+      resourceScope: [{
+        type: "customer_order",
+        id: "order-1",
+        tenantId: "tenant-1",
+        expectedVersion: "v4",
+      }],
+    };
+    const { sqlite } = setup(alternateTask);
+    try {
+      const mismatchedPlan = await makePlan({
+        steps: [{
+          ...planBase.steps[0],
+          resourceType: "customer_order",
+        }],
+      });
+      expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`).run(
+          mismatchedPlan.planId, alternateTask.taskId, alternateTask.tenantId,
+          alternateTask.policyVersion, mismatchedPlan.planDigest,
+          JSON.stringify(mismatchedPlan), mismatchedPlan.createdAt,
+        )).toThrow("capability resource type mismatch");
     } finally {
       sqlite.close();
     }
