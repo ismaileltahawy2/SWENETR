@@ -20,11 +20,11 @@ type StoredResultResponse = Awaited<ReturnType<typeof getMyAiTaskResult>>;
 type StoredTaskResult = Extract<StoredResultResponse, { ok: true }>;
 
 const FIELD_LABELS: Record<string, string> = {
-  id: "رقم السجل", title: "المنتج", productTitle: "المنتج", displayName: "اسم التاجر", activeProductCount: "عدد المنتجات النشطة", description: "الوصف",
+  id: "رقم السجل", title: "المنتج", productTitle: "المنتج", productId: "معرف المنتج", displayName: "اسم التاجر", activeProductCount: "عدد المنتجات النشطة", description: "الوصف",
   category: "التصنيف", price_minor: "السعر", priceMinor: "السعر",
   unitPriceMinor: "سعر الوحدة", totalMinor: "الإجمالي", currency: "العملة",
   currency_minor_digits: "دقة العملة", currencyMinorDigits: "دقة العملة",
-  stock: "المخزون", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
+  stock: "المخزون", availableStock: "المخزون المتاح", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
   createdAt: "تاريخ الإنشاء", merchantName: "التاجر", event_type: "نوع الحدث", eventType: "نوع الحدث",
   "catalog.public.read": "استعراض الكتالوج",
   "merchants.public.directory.read": "استعراض التجار",
