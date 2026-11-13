@@ -286,11 +286,11 @@ function DeveloperBudgetSurplusPage() {
           {result.totals.length === 0 ? <p>لا توجد قيود فائض مسجلة حتى الآن.</p> : (
             <div className="sw-table-wrap">
               <table>
-                <thead><tr><th>العملة</th><th>المصدر</th><th>عدد القيود</th><th>الإجمالي</th></tr></thead>
+                <thead><tr><th>العملة</th><th>دقة العملة</th><th>المصدر</th><th>عدد القيود</th><th>الإجمالي</th></tr></thead>
                 <tbody>
                   {result.totals.map((total) => (
-                    <tr key={total.currency + ":" + total.bucket_key}>
-                      <td>{total.currency}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
+                    <tr key={total.currency + ":" + total.currency_minor_digits + ":" + total.bucket_key}>
+                      <td>{total.currency}</td><td>{total.currency_minor_digits ?? "غير معروفة"}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
                       <td>{formatBudgetSurplusMinor(total.amount_minor, total.currency, total.currency_minor_digits)}</td>
                     </tr>
                   ))}
