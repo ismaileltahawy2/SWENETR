@@ -887,3 +887,12 @@ The owner directed that foundational SWENETR product architecture take precedenc
 PDSE feature expansion is paused. PDSE remains a supporting tool for narrowly scoped verification; it is not a SWENETR product domain and must not consume the main architecture effort.
 
 The next architecture work is the canonical entity/aggregate catalog and ownership model, followed by identity/authorization and the order/route/inventory lifecycle. Each artifact must distinguish approved policy, source-confirmed implementation, proposed design, and unresolved owner decisions. The baseline does not authorize implementation, migration, financial writes, payout, production release, deployment or publication.
+
+
+### Additional core architecture artifacts — 2026-11-13
+
+The foundational architecture work now also includes:
+- Canonical entity and aggregate catalog: `docs/SWENETR-CORE-ENTITY-AGGREGATE-CATALOG-20261113.md` plus its structured JSON model. It separates source-confirmed aggregates from target-only entities and defines write ownership and invariants.
+- Order, route and inventory lifecycle architecture: `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` plus its structured state-machine model. It preserves the currently enforced order state machine and distinguishes it from proposed route-execution and reservation lifecycles.
+
+The next active architecture deliverable is the identity, business-membership, delegated-role and scoped-authorization matrix. These are design artifacts only; no runtime behavior or database schema has been changed.
