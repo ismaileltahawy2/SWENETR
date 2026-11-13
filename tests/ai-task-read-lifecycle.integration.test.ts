@@ -56,6 +56,45 @@ function setup() {
 }
 
 describe("integrated AI read task lifecycle", () => {
+  test("database does not let an execute task skip its approved executing state", async () => {
+    const { sqlite, db } = setup();
+    const executeTask = {
+      ...task,
+      taskId: "33333333-3333-4333-8333-333333333333",
+      mode: "execute" as const,
+      intent: "reserved.execution.placeholder",
+      capabilityIds: ["reserved.execution.placeholder"],
+      idempotencyKey: "execute-task-idempotency-1",
+      approvalRef: "approval-333",
+    };
+    const actor = { kind: "human" as const, id: "merchant-1" };
+    try {
+      expect(await createAiTaskRun(db, {
+        task: executeTask, now: executeTask.createdAt, actor,
+      })).toMatchObject({ ok: true, state: "queued" });
+      expect(await transitionAiTaskRun(db, {
+        taskId: executeTask.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "test_policy_check",
+        now: "2026-11-13T10:00:10.000Z",
+      })).toMatchObject({ ok: true, state: "policy_checked" });
+      expect(await transitionAiTaskRun(db, {
+        taskId: executeTask.taskId, from: "policy_checked", to: "dispatched",
+        expectedVersion: 1, actor, reasonCode: "test_dispatch",
+        now: "2026-11-13T10:00:20.000Z",
+      })).toMatchObject({ ok: true, state: "dispatched" });
+      expect(await transitionAiTaskRun(db, {
+        taskId: executeTask.taskId, from: "dispatched", to: "succeeded",
+        expectedVersion: 2, actor, reasonCode: "forbidden_execution_bypass",
+        now: "2026-11-13T10:00:30.000Z",
+      })).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query(
+        "SELECT state,version FROM ai_task_runs WHERE task_id=?",
+      ).get(executeTask.taskId)).toEqual({ state: "dispatched", version: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("records authorization, read result and terminal success in one auditable path", async () => {
     const { sqlite, db } = setup();
     const actor = { kind: "human" as const, id: "merchant-1" };
