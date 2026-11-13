@@ -1010,3 +1010,16 @@ The gateway defines typed provider capabilities, owning context, tenant/resource
 The current application baseline references Cloudflare Worker bindings and D1, but that is not proof of any external provider integration. A source inventory of SDKs, environment bindings, webhook routes, secret references and outbound network usage is required before implementation.
 
 **Next priority: CORE-08 — internal command/query/event contracts**, including ownership, authorization, idempotency, transaction boundaries, event delivery and read-model projections. After CORE-08, reconcile CORE-09 role journeys and synchronized UI surfaces. Payment/financial rails remain disabled pending separate legal, security, accounting and owner approval.
+
+
+## CORE-08 — internal command/query/event contracts — 2026-11-13
+
+**Status: DRAFTED; target contracts only.** Added:
+- `docs/SWENETR-INTERNAL-COMMAND-QUERY-EVENT-CONTRACTS-20261113.md`
+- `schemas/swenetr-internal-contracts-v1.json`
+
+Defines distinct command, query and event semantics; canonical envelopes; single aggregate write ownership; scoped authorization; idempotency and concurrency guards; transaction boundaries; at-least-once event delivery with consumer deduplication; preferred transactional outbox; error taxonomy; and rebuildable read models. It explicitly does not claim exactly-once delivery or a currently implemented transactional outbox.
+
+**Source evidence boundary:** project master-plan evidence records D1 tables for users, sessions, products, orders and order events; UUIDs and an event log exist, while full idempotency/backup review remains pending. Basic role checks and session controls are recorded as shipped. These plan entries are not fresh source-level proof of each handler or transaction guarantee. Current write paths, order_events ownership/semantics, D1 outbox feasibility and idempotency coverage must be inventoried before runtime refactoring.
+
+**Next priority: CORE-09 — role-specific user journeys and synchronized UI surface map**, tracing each actor's goals through domain commands, queries, events, approval gates, integration dependencies, screen states and failure recovery. Then conduct a focused source-to-contract reconciliation before selecting the first implementation slice. No message broker, schema migration, financial writer, payout, external side effect, deployment or publication is authorized.
