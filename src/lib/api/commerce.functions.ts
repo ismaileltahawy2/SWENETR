@@ -2642,12 +2642,15 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
     return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
   }
   const rows = await db.prepare(
-    `SELECT r.task_id,r.envelope_json,r.created_at,r.updated_at
+    `SELECT r.task_id,r.envelope_json,r.created_at,r.updated_at,
+            m.capability_id,m.action_type,m.manifest_digest,m.payload_json
      FROM ai_task_runs r
+     JOIN ai_action_manifests m ON m.task_id=r.task_id
      LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
      WHERE r.state='awaiting_approval' AND r.mode='execute' AND a.approval_id IS NULL
      ORDER BY r.created_at ASC LIMIT 100`,
-  ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string }>();
+  ).all<{ task_id: string; envelope_json: string; created_at: string; updated_at: string;
+    capability_id: string; action_type: string; manifest_digest: string; payload_json: string }>();
   const tasks = (rows.results ?? []).flatMap((row) => {
     try {
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
@@ -2658,6 +2661,10 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
         approvalId: parsed.data.approvalRef,
         requesterId: parsed.data.principal.id,
         intent: parsed.data.intent,
+        capabilityId: row.capability_id,
+        actionType: row.action_type,
+        manifestDigest: row.manifest_digest,
+        proposedPayload: JSON.parse(row.payload_json) as Record<string, unknown>,
         resourceType: resource.type,
         resourceId: resource.id,
         policyVersion: parsed.data.policyVersion,
