@@ -42,6 +42,16 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
+  test("rejects duplicate resource identities even when expected versions differ", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      resourceScope: [
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v3" },
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+    }).success).toBe(false);
+  });
+
   test("rejects cross-tenant resources and expired task windows", () => {
     expect(aiTaskEnvelopeSchema.safeParse({
       ...task,
