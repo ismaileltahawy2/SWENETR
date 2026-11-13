@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { z } from "zod";
 import { AI_ACTION_COMMANDS, getAiActionCommand } from "../src/lib/ai/action-command-registry";
 import {
   deriveAiActionManifestDigest,
   validateAiActionManifest,
+  validateAiActionCommandBinding,
 } from "../src/lib/ai/action-manifest-contract";
 
 const task = {
@@ -51,6 +53,34 @@ describe("immutable AI action manifest contract", () => {
   test("the domain command allow-list remains empty until a real owner-domain contract exists", () => {
     expect(Object.keys(AI_ACTION_COMMANDS)).toHaveLength(0);
     expect(getAiActionCommand("orders.fulfillment.prepare")).toBeUndefined();
+  });
+
+  test("owner command binding requires matching capability, risk, resource, payload and fresh version", () => {
+    const capability = {
+      id: "orders.merchant.fulfill", version: 1 as const, domain: "orders" as const,
+      mode: "execute" as const, risk: "material" as const, scope: "same_tenant" as const,
+      resourceTypes: ["merchant_order"], allowedRoles: ["merchant"] as const,
+      executionEnabled: false as const, description: "Test-only command capability",
+    };
+    const command = {
+      actionType: "orders.fulfillment.prepare", capabilityId: capability.id,
+      resourceTypes: ["merchant_order"], risk: "material" as const,
+      payloadSchema: z.object({ status: z.enum(["ready", "held"]) }).strict(),
+      requiresFreshResourceVersion: true as const, executionEnabled: false as const,
+    };
+    const proposal = { capabilityId: capability.id, resourceType: "merchant_order",
+      expectedVersion: "v7", payload: { status: "ready" } };
+    expect(validateAiActionCommandBinding(proposal, command, capability)).toBeNull();
+    expect(validateAiActionCommandBinding({ ...proposal, capabilityId: "orders.other" }, command, capability))
+      .toBe("command_capability_mismatch");
+    expect(validateAiActionCommandBinding({ ...proposal, resourceType: "customer_order" }, command, capability))
+      .toBe("command_resource_mismatch");
+    expect(validateAiActionCommandBinding(proposal, { ...command, risk: "low" }, capability))
+      .toBe("command_risk_mismatch");
+    expect(validateAiActionCommandBinding({ ...proposal, expectedVersion: null }, command, capability))
+      .toBe("resource_version_required");
+    expect(validateAiActionCommandBinding({ ...proposal, payload: { status: "unknown" } }, command, capability))
+      .toBe("command_payload_invalid");
   });
 
   test("validates the canonical proposal digest before requiring a registered command", async () => {
