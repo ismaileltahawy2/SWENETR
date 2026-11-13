@@ -106,14 +106,14 @@ export async function validateAiExecutionPlan(
   for (const step of plan.steps) {
     const resource = resources.get(`${step.resourceType}:${step.resourceId}`);
     if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
+    const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
+    if (!capability) return { accepted: false, reason: "unknown_capability" };
     if (!taskCapabilities.has(step.capabilityId)) {
       return { accepted: false, reason: "capability_out_of_task_scope" };
     }
     if ((step.expectedVersion ?? null) !== (resource.expectedVersion ?? null)) {
       return { accepted: false, reason: "resource_version_mismatch" };
     }
-    const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
-    if (!capability) return { accepted: false, reason: "unknown_capability" };
     if (step.operation !== capability.mode) {
       return { accepted: false, reason: "capability_operation_mismatch" };
     }
