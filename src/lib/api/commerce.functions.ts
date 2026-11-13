@@ -553,7 +553,7 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
-  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesMinor: 0 } };
+  if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinor:number}> } };
   const readModel = await getMerchantDashboardReadModel(requireDb(), user.id);
   return { user, ...readModel };
 });
