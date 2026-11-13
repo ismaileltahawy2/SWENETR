@@ -53,3 +53,11 @@ test("AI task result display supports customer, merchant, inventory and timeline
     eventType: "accepted",
   });
 });
+
+
+test("AI workspace renders only the selected result fields", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(new URL("../src/routes/ai.tsx", import.meta.url), "utf8");
+  expect(route).toContain("Object.entries(selectAiTaskResultFields(record))");
+  expect(route).not.toContain("Object.entries(record).filter");
+});
