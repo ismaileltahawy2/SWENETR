@@ -258,3 +258,34 @@ These are filename-level observations only. A missing prefix may be intentional,
 - No production or preview D1 migration status was queried.
 - No migration was executed.
 - No schema compatibility or rollback guarantee is asserted.
+
+
+## Migration runner and duplicate-prefix investigation
+
+The branch's `package.json` exposes `test:d1:local` as `bash scripts/test-d1-local.sh`. That script invokes Wrangler's D1 migration runner against the explicitly named `swenetr-d1-test-only` database with `--local`, applies migrations twice, lists the ledger, and checks that every checked-in migration filename appears in `d1_migrations`. Its config `wrangler.d1-test.jsonc` uses a zero UUID placeholder and `migrations_dir: "migrations"`. This is source evidence of the intended local test procedure, **not evidence that this procedure was run during this review**.
+
+The migration tests also load files using a full-filename lexical sort, so duplicate numeric prefixes are not inherently ambiguous in that test harness. However, exact trigger-name collisions still require SQL-level review.
+
+### Reviewed collision: prefix 0118
+
+Two files share prefix `0118` and both attempt to create `trg_stockout_notification_identity_immutable`:
+
+- `0118_stockout_notification_identity_immutable.sql` creates a narrower update-of-identity-columns trigger.
+- `0118_stockout_notifications_are_append_only.sql` attempts to create a broader trigger under the same name and also creates a delete guard.
+
+Because the first trigger name already exists when the second file is processed in lexical order, the second `CREATE TRIGGER IF NOT EXISTS` cannot replace it. This is a real intermediate migration-definition collision.
+
+The subsequent `0119_scope_notification_audit_guards.sql` explicitly drops both notification triggers and recreates the intended stockout-only policy. It makes identity/content fields immutable while allowing `read_at` changes, and scopes delete protection to stockout notifications. The existing `tests/stockout-referral-routes-migration.test.ts` contains assertions that notification route/user/content cannot be rewritten, read state can change, and stockout audit evidence cannot be deleted.
+
+**Assessment:** the inspected later migration and tests appear to repair the 0118 trigger-name collision in the final schema produced by the full migration sequence. Do not add a duplicate corrective migration without evidence of a remaining final-schema defect. This is source/test inspection only; the local D1 harness has not been executed in this review.
+
+### Remaining duplicate prefixes
+
+Prefixes `0116`, `0117`, `0119`, `0122`, `0123`, and `0180` also have multiple filenames. The reviewed 0116 and 0117 pairs create distinct named guards. The remaining pairs are not fully semantically audited here and stay on the review list; duplicate prefixes alone are not grounds for renumbering.
+
+## Review status
+
+- Filename inventory: complete for the directory response inspected.
+- Runner configuration and local-only test procedure: source-inspected.
+- 0118 notification trigger collision: traced through 0119 and corresponding tests; no new migration authorized or needed based on current evidence.
+- All other migration SQL semantics, applied environment ledgers, and deployed schema state: **not yet verified**.
