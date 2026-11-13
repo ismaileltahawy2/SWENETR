@@ -115,10 +115,6 @@ export async function validateAiActionManifest(
   if (!task.capabilityIds.includes(manifest.capabilityId)) {
     return { accepted: false, reason: "capability_not_granted" };
   }
-  const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
-  if (!capability || capability.mode !== "execute") {
-    return { accepted: false, reason: "capability_not_executable" };
-  }
   const createdAt = Date.parse(manifest.createdAt);
   if (!Number.isFinite(createdAt) || createdAt < Date.parse(task.createdAt)
     || createdAt > Date.parse(task.expiresAt)) {
@@ -151,6 +147,10 @@ export async function validateAiActionManifest(
   });
   if (digest !== manifest.manifestDigest) {
     return { accepted: false, reason: "manifest_digest_mismatch" };
+  }
+  const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
+  if (!capability || capability.mode !== "execute") {
+    return { accepted: false, reason: "capability_not_executable" };
   }
   return { accepted: true, manifest, dispatchable: false, reason: "proposal_only" };
 }
