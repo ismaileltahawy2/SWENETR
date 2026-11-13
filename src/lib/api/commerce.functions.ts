@@ -590,25 +590,25 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return completeRead("public_catalog", await listPublicCatalogOffers(db));
+        return await completeRead("public_catalog", await listPublicCatalogOffers(db));
       case "orders.customer.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return completeRead("customer_orders", {
+        return await completeRead("customer_orders", {
           orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder),
         });
       case "orders.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return completeRead("merchant_orders",
+        return await completeRead("merchant_orders",
           (await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder));
       case "inventory.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return completeRead("merchant_inventory",
+        return await completeRead("merchant_inventory",
           (await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory));
       default:
         await transitionAiTaskRun(db, {
