@@ -61,12 +61,41 @@ function canonicalValue(value: unknown, depth = 0): unknown {
   if (depth > 12) throw new Error("payload_too_deep");
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (Array.isArray(value)) return value.map((item) => canonicalValue(item, depth + 1));
+
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) throw new Error("payload_not_plain_array");
+    const keys = Reflect.ownKeys(value);
+    if (keys.some((key) => typeof key !== "string")) throw new Error("payload_symbol_field");
+    const lengthDescriptor = Object.getOwnPropertyDescriptor(value, "length");
+    const length = lengthDescriptor?.value;
+    if (!Number.isSafeInteger(length) || length < 0 || length > 100 || keys.length !== length + 1) {
+      throw new Error("payload_invalid_array_shape");
+    }
+    const result: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new Error("payload_array_items_must_be_data");
+      }
+      result.push(canonicalValue(descriptor.value, depth + 1));
+    }
+    return result;
+  }
+
   if (typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(record).sort().map((key) => [
-      key, canonicalValue(record[key], depth + 1),
-    ]));
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) throw new Error("payload_not_plain_object");
+    const keys = Reflect.ownKeys(value);
+    if (keys.some((key) => typeof key !== "string")) throw new Error("payload_symbol_field");
+    const result: Record<string, unknown> = Object.create(null);
+    for (const key of (keys as string[]).sort()) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+        throw new Error("payload_fields_must_be_data");
+      }
+      result[key] = canonicalValue(descriptor.value, depth + 1);
+    }
+    return result;
   }
   throw new Error("payload_not_json");
 }
@@ -127,9 +156,17 @@ export async function validateAiActionManifest(
   taskInput: unknown,
   manifestInput: unknown,
 ): Promise<AiActionManifestDecision> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  let inertTaskInput: unknown;
+  let inertManifestInput: unknown;
+  try { inertTaskInput = canonicalValue(taskInput); } catch {
+    return { accepted: false, reason: "invalid_task" };
+  }
+  try { inertManifestInput = canonicalValue(manifestInput); } catch {
+    return { accepted: false, reason: "invalid_manifest" };
+  }
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(inertTaskInput);
   if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
-  const parsed = aiActionManifestSchema.safeParse(manifestInput);
+  const parsed = aiActionManifestSchema.safeParse(inertManifestInput);
   if (!parsed.success) return { accepted: false, reason: "invalid_manifest" };
   const task: AiTaskEnvelope = parsedTask.data;
   const manifest = parsed.data;
