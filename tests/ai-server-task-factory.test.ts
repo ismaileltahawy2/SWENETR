@@ -120,4 +120,25 @@ describe("server-generated AI task envelopes", () => {
     });
     expect(generated?.task.mode).not.toBe("execute");
   });
+  test("derives every registered capability from the canonical registry", async () => {
+    const { AGENT_CAPABILITIES } = await import("../src/lib/ai/capability-registry");
+    const entries = Object.values(AGENT_CAPABILITIES);
+    for (const entry of entries) {
+      const role = entry.allowedRoles[0];
+      expect(role).toBeDefined();
+      const timeline = entry.id === "orders.customer.timeline.read-own" ||
+        entry.id === "orders.merchant.timeline.read-own";
+      const generated = createSessionBoundAiTask({
+        actor: { id: "registry-actor", role: role! },
+        capabilityId: entry.id,
+        resourceId: timeline ? "registry-order" : undefined,
+        now: "2026-11-13T12:00:00.000Z",
+        idempotencyKey: "registry-request-123",
+        createId: ids(),
+      });
+      expect(generated?.resource.type).toBe(entry.resourceTypes[0]);
+      expect(generated?.task.mode).toBe(entry.mode);
+    }
+  });
+
 });
