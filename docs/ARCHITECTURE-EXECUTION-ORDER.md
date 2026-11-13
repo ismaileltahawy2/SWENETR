@@ -1158,3 +1158,13 @@ Next in the commerce foundation:
 1. Audit all remaining amount-bearing read surfaces for implicit division by 100, default-two-digit formatting, or mixed-currency sums.
 2. Consolidate the display formatter at all customer/merchant/public surfaces without changing historical order snapshots.
 3. Separately review currency-definition release identity and immutable snapshot lineage before any financial-writer or migration proposal.
+
+
+### Customer order timeline stale-state and role-routing fix — source committed; CI pending
+
+- Reset timeline events, error, and loading state for each `orderId` navigation.
+- Hide timeline entries until the current request completes without error, preventing a previous order's events from flashing or persisting after a failed navigation.
+- Route every authenticated non-customer role through `workspacePathForRole`, including suppliers to `/supplier`.
+- No server write path, order lifecycle mutation, financial state, schema or migration changed.
+
+Next: verify this exact commit in CI, then continue the remaining amount-surface audit and customer/merchant order lifecycle read-model alignment.
