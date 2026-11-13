@@ -10,11 +10,13 @@ describe("PDSE domain-to-workstream crosswalk", () => {
  test("validates all 13 architecture layers", () => {
   expect(verifyPdseDomainWorkstreamCrosswalk(crosswalk)).toEqual([]);
   expect(crosswalk.mappings).toHaveLength(13);
+  expect(crosswalk.mappings.every((mapping) => ["confirmed", "partial", "unknown"].includes(mapping.confidence))).toBe(true);
  });
 
  test("projection exposes confirmed ownership and leaves unresolved candidates non-binding", () => {
   const projection = buildPdseDomainWorkstreamProjection(crosswalk);
   expect(projection.find((item) => item.layer_id === "L0").required_workstreams).toEqual(["GOV"]);
+  expect(projection.find((item) => item.layer_id === "L1").required_workstreams).toEqual(["SEC"]);
   const unresolved = projection.find((item) => item.layer_id === "L3");
   expect(unresolved.required_workstreams).toEqual([]);
   expect(unresolved.candidate_workstreams).toEqual(["DB", "FIN"]);
