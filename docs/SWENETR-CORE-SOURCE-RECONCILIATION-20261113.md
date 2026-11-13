@@ -315,3 +315,10 @@ Changed: `src/lib/commerce/merchant-dashboard-queries.ts`, `tests/merchant-dashb
 A policy-to-source audit found that the three-confirmed-sales threshold was enforced for the origin merchant but not for the receiving merchant. The candidate read API now excludes receiver listings whose merchant has fewer than three fulfilled orders for the same canonical product identity. The write handler independently re-reads the receiver's merchant-scoped canonical-product sales count and rejects the route unless it is at least three. This keeps browser filtering advisory and makes the mutation boundary authoritative. A source-contract test covers both candidate projection and write-path guard.
 
 Changed: `src/lib/api/commerce.functions.ts`, `tests/stockout-route-storefront-contract.test.ts`. This enforces the already-approved eligibility rule; it does not change the threshold or referral cap. No migration, financial writer, commission allocation, or ledger behavior changed. Exact-head CI pending.
+
+
+## 13. Public stockout route identity revalidation — 2026-11-13
+
+A read-path audit found that the public stockout route options joined the receiving listing by product ID, owner, availability and status, but did not re-check that the listing still carried the canonical product identity captured by the route. The origin listing join also did not re-check its owner and canonical identity. Order placement already rejects a route whose receiver product or canonical identity differs, so this was a stale/invalid option exposure at the storefront read boundary rather than a demonstrated order-placement bypass.
+
+The public options query now requires both origin and receiver listings to retain the exact route canonical identity, and the origin owner to match the immutable route owner. A source-contract regression test asserts these predicates. This is read-only fail-closed filtering; no route history, inventory, order, entitlement, financial writer, schema or migration changed. Exact-head CI is required before runtime verification is claimed.
