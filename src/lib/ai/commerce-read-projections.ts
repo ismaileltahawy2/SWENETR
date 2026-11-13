@@ -1,0 +1,64 @@
+import type {
+  MerchantDashboardOrder,
+  MerchantDashboardProduct,
+} from "../commerce/merchant-dashboard-queries";
+
+export type AiMerchantOrderProjection = {
+  id: string;
+  productTitle: string;
+  quantity: number;
+  unitPriceMinor: number;
+  totalMinor: number;
+  currency: string;
+  currencyMinorDigits: number | null;
+  status: string;
+  createdAt: string;
+};
+
+export type AiMerchantInventoryProjection = {
+  id: string;
+  title: string;
+  category: string;
+  priceMinor: number;
+  currency: string;
+  currencyMinorDigits: number | null;
+  stock: number;
+  status: string;
+};
+
+/**
+ * Explicit allow-list projection for AI-facing merchant order reads.
+ * Customer identity/contact/delivery fields and internal ownership metadata
+ * are intentionally excluded even though the source dashboard query contains them.
+ */
+export function projectAiMerchantOrder(
+  order: MerchantDashboardOrder,
+): AiMerchantOrderProjection {
+  return {
+    id: order.id,
+    productTitle: order.product_title,
+    quantity: order.quantity,
+    unitPriceMinor: order.unit_price_minor,
+    totalMinor: order.total_minor,
+    currency: order.currency,
+    currencyMinorDigits: order.currency_minor_digits,
+    status: order.status,
+    createdAt: order.created_at,
+  };
+}
+
+/** Allow-list only operational listing fields; omit owner and identity-verification internals. */
+export function projectAiMerchantInventory(
+  product: MerchantDashboardProduct,
+): AiMerchantInventoryProjection {
+  return {
+    id: product.id,
+    title: product.title,
+    category: product.category,
+    priceMinor: product.price_minor,
+    currency: product.currency,
+    currencyMinorDigits: product.currency_minor_digits,
+    stock: product.stock,
+    status: product.status,
+  };
+}
