@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DOMAIN_IDS = Array.from({ length: 13 }, (_, index) => `L${index}`);
@@ -17,7 +17,7 @@ function uniqueStrings(value) {
     new Set(value).size === value.length;
 }
 
-export function verifyPdseP0AFinancialLineageMap(map, sourceMap) {
+export function verifyPdseP0AFinancialLineageMap(map, sourceMap, { repositoryRoot = ROOT } = {}) {
   const errors = [];
   if (!isRecord(map) || map.map_id !== "SWENETR-PDSE-P0A-FINANCIAL-LINEAGE-MAP" ||
       map.version !== "1.0.0" || map.status !== "audited_partial") {
@@ -85,6 +85,23 @@ export function verifyPdseP0AFinancialLineageMap(map, sourceMap) {
             node.line_start < 1 || node.line_end < node.line_start ||
             typeof node.symbol !== "string" || !node.symbol.trim()) {
           errors.push(`${label} node ${node.node_id} must identify a symbol and positive source line range`);
+        } else if (file) {
+          try {
+            const root = realpathSync(resolve(repositoryRoot));
+            const sourcePath = resolve(root, file.path);
+            const actualPath = realpathSync(sourcePath);
+            const fromRoot = relative(root, actualPath);
+            if (fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
+              errors.push(`${label} node ${node.node_id} source path escapes the repository root`);
+            } else {
+              const lineCount = readFileSync(actualPath, "utf8").split(/\\r?\\n/).length;
+              if (node.line_end > lineCount) {
+                errors.push(`${label} node ${node.node_id} line range exceeds its pinned source file`);
+              }
+            }
+          } catch {
+            errors.push(`${label} node ${node.node_id} source file could not be opened for line-range verification`);
+          }
         }
       }
     }
