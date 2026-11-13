@@ -49,6 +49,9 @@ export type AiActionManifestDecision =
       | "command_capability_mismatch"
       | "command_resource_mismatch"
       | "command_payload_invalid"
+      | "command_risk_mismatch"
+      | "capability_resource_mismatch"
+      | "resource_version_required"
       | "manifest_outside_task_window"
       | "payload_not_canonical"
       | "manifest_digest_mismatch" };
@@ -161,12 +164,21 @@ export async function validateAiActionManifest(
   if (!command.resourceTypes.includes(manifest.resourceType)) {
     return { accepted: false, reason: "command_resource_mismatch" };
   }
-  if (!command.payloadSchema.safeParse(manifest.payload).success) {
-    return { accepted: false, reason: "command_payload_invalid" };
-  }
   const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
   if (!capability || capability.mode !== "execute") {
     return { accepted: false, reason: "capability_not_executable" };
+  }
+  if (!capability.resourceTypes.includes(manifest.resourceType)) {
+    return { accepted: false, reason: "capability_resource_mismatch" };
+  }
+  if (command.risk !== capability.risk) {
+    return { accepted: false, reason: "command_risk_mismatch" };
+  }
+  if (command.requiresFreshResourceVersion && manifest.expectedVersion === null) {
+    return { accepted: false, reason: "resource_version_required" };
+  }
+  if (!command.payloadSchema.safeParse(manifest.payload).success) {
+    return { accepted: false, reason: "command_payload_invalid" };
   }
   return { accepted: true, manifest, dispatchable: false, reason: "proposal_only" };
 }
