@@ -19,6 +19,10 @@ WHEN NOT EXISTS (
     AND json_extract(r.envelope_json,'$.resourceScope[0].id')=NEW.resource_id
     AND json_array_length(json_extract(r.envelope_json,'$.resourceScope'))=1
 )
+AND NOT EXISTS (
+  SELECT 1 FROM ai_human_approval_consumptions existing
+  WHERE existing.approval_id=NEW.approval_id
+)
 BEGIN
   SELECT RAISE(ABORT, 'approval consumption requires its matching task awaiting approval');
 END;
