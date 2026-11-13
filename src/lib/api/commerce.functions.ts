@@ -511,7 +511,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     if (data.principal.kind !== "human") {
       return { ok: false as const, reason: "human_session_required" as const };
     }
-    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1) {
+    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1 || data.intent !== data.capabilityIds[0]) {
       return { ok: false as const, reason: "unsupported_read_request" as const };
     }
 
@@ -590,7 +590,8 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "supplier_identity_required" as const };
     }
     if (data.mode !== "prepare" || data.resourceScope.length !== 1 ||
-        data.capabilityIds.length !== 1 || data.capabilityIds[0] !== "supplier.workspace.prepare") {
+        data.capabilityIds.length !== 1 || data.capabilityIds[0] !== "supplier.workspace.prepare" ||
+        data.intent !== "supplier.workspace.prepare") {
       return { ok: false as const, reason: "unsupported_prepare_request" as const };
     }
 
