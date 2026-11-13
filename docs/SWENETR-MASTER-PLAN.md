@@ -961,3 +961,16 @@ Added:
 The target map traces ten actor journeys across public discovery, customer orders, merchant offers, inventory/fulfillment, merchant rerouting, supplier demand, business membership, support cases, finance/audit and owner governance. Each journey maps surfaces to owning contexts and proposed commands, queries, events and approval gates. Shared UI states and responsive RTL/LTR constraints are included.
 
 CORE-01 through CORE-09 now have draft architecture artifacts. This is the first target-architecture documentation pass only; it does not mean the architecture is source-validated or implemented. Next work is source-to-architecture reconciliation of actual routes, handlers, D1 migrations, authorization, aggregate write paths, events/idempotency and UI surfaces. Record implemented/partial/missing/unverified per journey, then select one bounded non-financial vertical slice and build its domain contract and UI together. No new runtime roles, migrations, financial writers, deployment or publication are authorized.
+
+
+### Initial source-to-architecture reconciliation — CORE-10 — 2026-11-13
+
+Added:
+- `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`
+- `schemas/swenetr-core-source-reconciliation-v1.json`
+
+Static inspection of current-branch files confirms the TanStack file-route convention, D1 bindings, current customer/merchant/supplier role enum, session lookup, merchant authorization, protected owner Budget Surplus read gate, order placement UUID idempotency/replay validation, guarded stock/order/event D1 batch, route snapshots, and cancellation stock restoration with primary readback.
+
+The inspection also identified a critical distinction: existing `order_events` writes are not proof of a general transactional outbox/event bus. Business memberships/delegated roles and several future journeys remain unverified. Existing order idempotency and stock/route guards must be preserved during future refactoring.
+
+This is partial static source evidence, not runtime or concurrency verification. Next: full migration/D1 reconciliation; complete order and financial writer lineage; route/auth inventory; event semantics; then one bounded non-financial vertical slice. No production write, migration, financial action or deployment is authorized.
