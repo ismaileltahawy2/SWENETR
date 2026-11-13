@@ -73,7 +73,7 @@ function AdminAiApprovalsPage() {
             <p className="sw-overline">SWENETR / AI GOVERNANCE</p>
             <h1 style={{ margin: "8px 0" }}>مراجعة موافقات الذكاء الاصطناعي</h1>
             <a href="/admin/ai-tasks">فتح مركز جميع المهام</a>
-            <p style={{ opacity: 0.75, margin: 0 }}>مراجعة بشرية مستقلة قبل السماح لأي مهمة بالانتقال إلى حالة التنفيذ.</p>
+            <p style={{ opacity: 0.75, margin: 0 }}>مراجعة بشرية مستقلة لمقترح إجراء محدد، بعد عرض الحمولة وبصمتها المحفوظتين.</p>
           </div>
           <button type="button" className="sw-nav-cta" onClick={() => void refresh()} disabled={loading}>
             تحديث القائمة
@@ -105,11 +105,18 @@ function AdminAiApprovalsPage() {
                   <div><dt style={{ opacity: 0.65 }}>معرّف المهمة</dt><dd style={{ overflowWrap: "anywhere", margin: "4px 0" }}>{task.taskId}</dd></div>
                   <div><dt style={{ opacity: 0.65 }}>مقدم الطلب</dt><dd style={{ margin: "4px 0" }}>{task.requesterId}</dd></div>
                   <div><dt style={{ opacity: 0.65 }}>المورد</dt><dd style={{ margin: "4px 0" }}>{task.resourceType} / {task.resourceId}</dd></div>
+                  <div><dt style={{ opacity: 0.65 }}>نوع الإجراء المقترح</dt><dd style={{ margin: "4px 0" }}>{task.actionType}</dd></div>
+                  <div><dt style={{ opacity: 0.65 }}>الصلاحية المطلوبة</dt><dd style={{ margin: "4px 0" }}>{task.capabilityId}</dd></div>
+                  <div><dt style={{ opacity: 0.65 }}>بصمة المقترح</dt><dd style={{ margin: "4px 0", overflowWrap: "anywhere" }}>{task.manifestDigest}</dd></div>
                   <div><dt style={{ opacity: 0.65 }}>إصدار السياسة</dt><dd style={{ margin: "4px 0" }}>{task.policyVersion}</dd></div>
                   <div><dt style={{ opacity: 0.65 }}>انتهاء صلاحية المهمة</dt><dd style={{ margin: "4px 0" }}>{new Date(task.expiresAt).toLocaleString("ar-EG")}</dd></div>
                 </dl>
+                <details style={{ margin: "12px 0" }}>
+                  <summary>عرض حمولة الإجراء المقترح</summary>
+                  <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", padding: 12, border: "1px solid currentColor", borderRadius: 10 }}>{JSON.stringify(task.proposedPayload, null, 2)}</pre>
+                </details>
                 <p><a href={"/admin/ai-tasks/" + task.taskId}>فتح سجل المهمة الكامل</a></p>
-                <p style={{ fontSize: 13, opacity: 0.7 }}>الموافقة تسجل هوية المراجع من جلسة الخادم. انتقال المهمة إلى «التنفيذ» لا يعني تشغيل الإجراء التجاري؛ لا يوجد منفّذ إجراءات مفعّل.</p>
+                <p style={{ fontSize: 13, opacity: 0.7 }}>الموافقة مرتبطة ببصمة المقترح المعروض. لا يوجد منفّذ إجراءات مفعّل، ولن تُنفّذ الحمولة التجارية بعد تسجيل الموافقة.</p>
                 <button
                   type="button"
                   className="sw-nav-cta"
