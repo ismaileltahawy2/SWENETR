@@ -50,7 +50,9 @@ export function verifyPdsePlanArtifact(plan) {
         }
         if (!Array.isArray(crosswalk.mappings) || crosswalk.mappings.length !== 13 ||
             !Array.isArray(crosswalk.unresolved_layer_ids) ||
-            crosswalk.scheduling_constraints_applied !== false) {
+            typeof crosswalk.scheduling_constraints_applied !== "boolean" ||
+            !Array.isArray(crosswalk.applied_constraints) ||
+            (crosswalk.scheduling_constraints_applied !== (crosswalk.applied_constraints.length > 0))) {
           errors.push("architecture workstream crosswalk projection is invalid or imposes unreviewed scheduling constraints");
         }
         if (crosswalk.mappings?.some((mapping) =>
