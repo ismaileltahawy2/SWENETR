@@ -31,6 +31,7 @@ import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
+import { validateAiTaskResult } from "../ai/task-result-contract";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -2351,6 +2352,57 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
     })),
   };
 });
+
+
+/** Return a persisted result only to the human principal and tenant that own its task. */
+export const getMyAiTaskResult = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+
+    const row = await db.prepare(
+      `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,x.result_json
+       FROM ai_task_runs r
+       LEFT JOIN ai_task_results x
+         ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+       WHERE r.task_id=? AND r.tenant_id=?
+         AND r.principal_kind='human' AND r.principal_id=?
+       LIMIT 1`,
+    ).bind(data.taskId, actor.id, actor.id).first<{
+      envelope_json: string; tenant_id: string; principal_kind: string;
+      principal_id: string; result_json: string | null;
+    }>();
+
+    if (!row) return { ok: false as const, reason: "task_not_found" as const };
+    if (!row.result_json) return { ok: false as const, reason: "result_not_available" as const };
+
+    try {
+      const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
+      if (task.taskId !== data.taskId || task.tenantId !== actor.id
+        || task.principal.kind !== "human" || task.principal.id !== actor.id
+        || row.tenant_id !== actor.id || row.principal_kind !== "human"
+        || row.principal_id !== actor.id) {
+        return { ok: false as const, reason: "task_scope_mismatch" as const };
+      }
+      const decision = validateAiTaskResult(task, JSON.parse(row.result_json));
+      if (!decision.accepted) {
+        return { ok: false as const, reason: "stored_result_invalid" as const };
+      }
+      return {
+        ok: true as const,
+        taskId: task.taskId,
+        status: decision.result.status,
+        summary: decision.result.summary,
+        warnings: decision.result.warnings,
+        producedAt: decision.result.producedAt,
+        output: decision.result.output ?? null,
+      };
+    } catch {
+      return { ok: false as const, reason: "stored_result_invalid" as const };
+    }
+  });
 
 
 /** Admin-only queue of executable tasks waiting for human approval. */
