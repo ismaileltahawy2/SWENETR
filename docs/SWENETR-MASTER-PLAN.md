@@ -1068,3 +1068,11 @@ This is a read-only reporting correction. It does not convert currencies, change
 - Stockout receiver candidates are filtered to merchants with at least three prior fulfilled orders for the same canonical product identity.
 - The route-creation handler independently rechecks the receiving merchant's threshold before writing a route.
 - A source-contract test covers the candidate and mutation boundaries. Implementation is committed; exact-head CI is pending.
+
+
+### 2026-11-13 — Public stockout route identity revalidation
+
+- Public route options now require the receiver listing's canonical product ID to equal the route snapshot identity.
+- The origin listing must retain the same canonical identity and original merchant ownership recorded by the route.
+- This closes a stale read-model exposure; order placement already validates the selected route against the actual product and canonical identity.
+- Added source-contract regression assertions. Read-only change; no schema, migration, financial writer, inventory or order mutation.
