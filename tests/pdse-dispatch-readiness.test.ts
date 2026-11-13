@@ -75,6 +75,7 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       task.next_action === "human_review_of_domain_workstream_ownership" &&
       task.workstream === "ARC" &&
       task.evidence_refs.length > 0 &&
+      typeof task.decision_focus === "string" && task.decision_focus.length > 30 &&
       task.implementation_authorized === false &&
       task.dispatch_allowed === false
     )).toBe(true);
