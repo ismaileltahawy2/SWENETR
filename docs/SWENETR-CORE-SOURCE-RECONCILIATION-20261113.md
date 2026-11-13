@@ -268,7 +268,19 @@ Files:
 
 **Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
 
-**Scope limitation:** This does not resolve the broader merchant sales KPI aggregation across currency contexts, nor does it replace the shared storefront/checkout/merchant formatter. Those remain separate P0-A work items requiring currency-definition release and aggregation review. No financial writer, order snapshot, migration, ledger, commission, or payout behavior changed.
+**Scope limitation:** This does not resolve the broader merchant sales KPI aggregation across currency contexts, The merchant dashboard's completed-sales KPI is now grouped by currency and precision; this prevents arithmetic addition across unlike currencies. The broader checkout/financial source-of-truth currency-definition release remains unresolved and is not changed by this display/read-model slice. No financial writer, order snapshot, migration, ledger, commission, or payout behavior changed.
 
 
 A follow-up source correction also replaced the customer order page's local role redirect with `workspacePathForRole`, so supplier sessions no longer fall through to the public home page when they open `/orders`. The existing shared routing test covers the three supported account roles; this page-level integration remains subject to exact-head CI.
+
+
+## 8. Merchant sales KPI currency isolation — 2026-11-13
+
+The merchant dashboard no longer emits one `salesMinor` total across every fulfilled order. Its read model now returns `salesByCurrency`, grouped by the immutable order currency code and `currency_minor_digits`. The dashboard renders each bucket independently through `formatMinorCurrency`; an unknown precision is explicitly marked rather than guessed. Product and order rows in the merchant read model also expose their recorded precision, and inventory/order amounts use the same formatter.
+
+Changed:
+- `src/lib/commerce/merchant-dashboard-queries.ts` — scoped grouped sales query and precision fields
+- `src/routes/dashboard.tsx` — per-currency sales KPI plus precision-aware inventory and order displays
+- `tests/merchant-dashboard-queries.test.ts` — multi-currency grouping and merchant-scope assertions
+
+No currency conversion is performed. No FX rates, commission reports, order snapshots, financial writers, schema migrations, or ledger behavior are changed. Exact-head CI is required for test execution evidence.
