@@ -477,3 +477,14 @@ The `getPublicStats` server handler now delegates to `src/lib/commerce/public-st
 Added `tests/public-stats-queries.test.ts` with SQLite-backed coverage for active/deleted product filtering, fulfilled-order counting, and null-row defaults. The existing aggregate definitions and public server-function signature are preserved.
 
 **Evidence status:** source and tests are committed. Execution is pending CI on the exact PR head; no local test run is claimed.
+
+
+### Migration inventory — first database-lineage pass
+
+A branch-specific inventory of `migrations/` found 206 SQL files with numeric prefixes spanning 0001–0201. Prefixes 0054, 0133 and 0142 are absent; prefixes 0116, 0117, 0118, 0119, 0122, 0123 and 0180 are duplicated. The full filename/blob catalog is recorded in `docs/SWENETR-MIGRATION-FILENAME-CATALOG-20261113.md`.
+
+The duplicate-prefix review found an exact duplicate trigger name in the two 0118 stockout-notification migrations. The later 0119 migration explicitly drops and recreates the stockout notification identity and delete guards with a scoped policy. Existing migration tests assert that notification identity/content cannot be rewritten, `read_at` remains mutable, and stockout audit records cannot be deleted. This indicates the intermediate 0118 collision is repaired by the later migration sequence; no corrective migration was added.
+
+The local D1 harness is configured to use Wrangler with `--local`, a test-only database name and placeholder ID; it applies migrations twice and compares the migration ledger against every checked-in filename. This review inspected that source but did not execute the harness. No deployed D1 migration ledger or production schema was inspected.
+
+**Classification:** migration filenames and runner intent are SOURCE-CONFIRMED; 0118→0119 repair is SOURCE-/TEST-CONFIRMED by inspection; actual local execution and deployed migration state remain UNVERIFIED. The full SQL semantic map and table/constraint ownership map remain P0 work.
