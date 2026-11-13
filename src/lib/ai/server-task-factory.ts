@@ -4,7 +4,7 @@ import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 export type AiSessionRole = SwenetrRole;
 export type AiUserCapability = CapabilityId;
 
-const capabilityById = new Map<string, (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES]>(
+const capabilityById = new Map<string, AgentCapability>(
   Object.values(AGENT_CAPABILITIES).map((entry): [string, AgentCapability] => [entry.id, entry]),
 );
 
