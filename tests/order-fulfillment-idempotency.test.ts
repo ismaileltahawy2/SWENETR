@@ -543,3 +543,13 @@ test("production cancellation guard requires exactly one cancellation event by t
   expect(handler).toContain("exact_events.event_type='cancelled')=1");
   expect(handler).toContain("e.actor_user_id=? WHERE (SELECT COUNT(*)");
 });
+
+
+test("acceptance batch requires one event owned by the acting merchant", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const end = source.indexOf("export const placeOrder", start);
+  const handler = source.slice(start, end);
+  expect(handler).toContain("exact_events.event_type='accepted')=1");
+  expect(handler).toContain("e.event_type='accepted' AND e.actor_user_id=?");
+});
