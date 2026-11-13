@@ -168,6 +168,8 @@ test("SQLite customer timeline excludes another customer's events and internal n
   try {
     const { listCustomerOrderTimeline } = await import("../src/lib/commerce/customer-order-queries");
     const result = await listCustomerOrderTimeline(adapter, "customer-1", "order-1");
+    const foreign = await listCustomerOrderTimeline(adapter, "customer-2", "order-1");
+    expect(foreign.events).toEqual([]);
     expect(result.events.map((event) => event.event_type)).toEqual(["created", "accepted"]);
     expect(result.events).toHaveLength(2);
     expect(result.events[0]).not.toHaveProperty("note");
