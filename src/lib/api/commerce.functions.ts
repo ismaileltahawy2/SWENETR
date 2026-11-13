@@ -32,6 +32,7 @@ import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
+import { evaluateAiTaskResultReplay } from "../ai/task-result-replay";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -563,17 +564,25 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         || existing.principal_kind !== "human" || existing.principal_id !== actor.id) {
         return { ok: false as const, reason: "task_conflict" as const };
       }
+      if (!existing.result_json) {
+        return { ok: false as const, reason: "task_in_progress" as const };
+      }
       try {
-        const storedTask = aiTaskEnvelopeSchema.parse(JSON.parse(existing.envelope_json));
-        if (JSON.stringify(storedTask) !== JSON.stringify(data)) {
-          return { ok: false as const, reason: "task_conflict" as const };
-        }
-        if (existing.state !== "succeeded" || !existing.result_json) {
-          return { ok: false as const, reason: "task_in_progress" as const };
-        }
-        const replay = validateAiTaskResult(storedTask, JSON.parse(existing.result_json));
-        if (!replay.accepted || replay.result.output === undefined) {
-          return { ok: false as const, reason: "task_result_not_replayable" as const };
+        const replay = evaluateAiTaskResultReplay({
+          requestedTask: data,
+          storedTask: JSON.parse(existing.envelope_json),
+          storedResult: JSON.parse(existing.result_json),
+          state: existing.state,
+          principalId: actor.id,
+          tenantId: actor.id,
+        });
+        if (!replay.replayed) {
+          return {
+            ok: false as const,
+            reason: replay.reason === "task_mismatch" ? "task_conflict" as const
+              : replay.reason === "task_in_progress" ? "task_in_progress" as const
+                : "task_result_not_replayable" as const,
+          };
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
           : capabilityId === "orders.customer.read-own" ? "customer_orders"
