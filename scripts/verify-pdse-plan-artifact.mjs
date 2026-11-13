@@ -36,6 +36,35 @@ export function verifyPdsePlanArtifact(plan) {
           architecture.release_authorized !== false) {
         errors.push("architecture dependency graph must preserve no-execution guards");
       }
+      const crosswalk = architecture.workstream_crosswalk;
+      if (!crosswalk || typeof crosswalk !== "object" || Array.isArray(crosswalk)) {
+        errors.push("architecture workstream crosswalk metadata must be an object");
+      } else {
+        if (crosswalk.crosswalk_id !== "SWENETR-PDSE-DOMAIN-WORKSTREAM-CROSSWALK" ||
+            typeof crosswalk.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(crosswalk.version)) {
+          errors.push("architecture workstream crosswalk identity or version is invalid");
+        }
+        if (!/^[a-f0-9]{64}$/.test(crosswalk.sha256 ?? "") ||
+            crosswalk.sha256 !== plan.evidence_hashes?.domain_workstream_crosswalk_sha256) {
+          errors.push("architecture workstream crosswalk hash does not match plan evidence");
+        }
+        if (!Array.isArray(crosswalk.mappings) || crosswalk.mappings.length !== 13 ||
+            !Array.isArray(crosswalk.unresolved_layer_ids) ||
+            crosswalk.scheduling_constraints_applied !== false) {
+          errors.push("architecture workstream crosswalk projection is invalid or imposes unreviewed scheduling constraints");
+        }
+        if (crosswalk.mappings?.some((mapping) =>
+          !mapping || typeof mapping.layer_id !== "string" ||
+          !["confirmed", "requires_architecture_decision"].includes(mapping.mapping_status) ||
+          !Array.isArray(mapping.required_workstreams) ||
+          !Array.isArray(mapping.supporting_workstreams) ||
+          !Array.isArray(mapping.candidate_workstreams) ||
+          (mapping.mapping_status === "requires_architecture_decision" &&
+            (mapping.required_workstreams.length > 0 || mapping.supporting_workstreams.length > 0))
+        )) {
+          errors.push("architecture workstream crosswalk contains an invalid or binding unresolved mapping");
+        }
+      }
     }
   }
   if (!/^[a-f0-9]{64}$/.test(plan.evidence_hashes?.impact_fingerprint ?? "")) {
