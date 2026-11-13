@@ -1,10 +1,7 @@
 import { z } from "zod";
 
 const boundedId = z.string().trim().min(1).max(128);
-const isoTimestamp = z.string().min(20).max(40).refine(
-  (value) => Number.isFinite(Date.parse(value)),
-  "Expected a valid timestamp",
-);
+const isoTimestamp = z.string().datetime({ offset: true });
 
 export const taskPrincipalSchema = z.object({
   kind: z.enum(["human", "system", "agent"]),
