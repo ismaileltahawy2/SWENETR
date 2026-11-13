@@ -296,7 +296,7 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
     expect(plan.surface_impacts.review_tasks.length).toBeGreaterThan(0);
     expect(plan.surface_impacts.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
-    expect(plan.surface_impacts.contract_version).toBe("1.2.0");
+    expect(plan.surface_impacts.contract_version).toBe("1.5.0");
     expect(plan.contract_gate.status).toBe("not_frozen");
     expect(plan.contract_gate.blocked_implementation_workstreams).toContain("UI");
     expect(plan.contract_gate.implementation_authorized).toBe(false);
