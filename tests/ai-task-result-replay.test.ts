@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateAiTaskResultReplay } from "../src/lib/ai/task-result-replay";
+import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskResultReplay } from "../src/lib/ai/task-result-replay";
 
 const task = {
   schemaVersion: 1 as const,
@@ -7,10 +7,11 @@ const task = {
   parentTaskId: null,
   principal: { kind: "human" as const, id: "owner-1" },
   tenantId: "tenant-1",
-  intent: "read_customer_orders",
+  intent: "orders.customer.read-own",
   mode: "read" as const,
   resourceScope: [{ type: "customer_order", id: "owner-1", tenantId: "tenant-1" }],
   capabilityIds: ["orders.customer.read-own"],
+  idempotencyKey: "request-12345678",
   policyVersion: "policy-v1",
   correlationId: "22222222-2222-4222-8222-222222222222",
   createdAt: "2026-11-13T10:00:00.000Z",
@@ -64,5 +65,57 @@ describe("AI task result replay", () => {
     const metadataOnly = Object.fromEntries(Object.entries(result).filter(([key]) => key !== "output"));
     expect(evaluateAiTaskResultReplay({ ...input, storedResult: metadataOnly }))
       .toEqual({ replayed: false, reason: "result_not_replayable" });
+  });
+});
+
+describe("AI task idempotency replay", () => {
+  const replayInput = {
+    request: {
+      idempotencyKey: "request-12345678",
+      capabilityId: "orders.customer.read-own",
+      principalId: "owner-1",
+      tenantId: "tenant-1",
+    },
+    storedTask: task,
+    storedResult: result,
+    state: "succeeded",
+  };
+
+  test("replays by exact request key, capability, principal and tenant", () => {
+    const decision = evaluateAiTaskIdempotencyReplay(replayInput);
+    expect(decision.replayed).toBe(true);
+    if (decision.replayed) {
+      expect(decision.taskId).toBe(task.taskId);
+      expect(decision.result.output).toEqual(result.output);
+    }
+  });
+
+  test("rejects a different capability under the same request key", () => {
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: { ...replayInput.request, capabilityId: "catalog.public.read" },
+    })).toEqual({ replayed: false, reason: "capability_mismatch" });
+  });
+
+  test("rejects a different request key, principal or tenant", () => {
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: { ...replayInput.request, idempotencyKey: "different-request-key" },
+    })).toEqual({ replayed: false, reason: "idempotency_scope_mismatch" });
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: { ...replayInput.request, principalId: "other-user" },
+    })).toEqual({ replayed: false, reason: "idempotency_scope_mismatch" });
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: { ...replayInput.request, tenantId: "other-tenant" },
+    })).toEqual({ replayed: false, reason: "idempotency_scope_mismatch" });
+  });
+
+  test("does not replay an in-progress task", () => {
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      state: "dispatched",
+    })).toEqual({ replayed: false, reason: "result_not_replayable" });
   });
 });
