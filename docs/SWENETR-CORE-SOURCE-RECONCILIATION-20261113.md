@@ -284,3 +284,10 @@ Changed:
 - `tests/merchant-dashboard-queries.test.ts` — multi-currency grouping and merchant-scope assertions
 
 No currency conversion is performed. No FX rates, commission reports, order snapshots, financial writers, schema migrations, or ledger behavior are changed. Exact-head CI is required for test execution evidence.
+
+
+## 9. Customer order timeline navigation-state correction — 2026-11-13
+
+The customer order-detail route now resets its loading, error, and event state whenever the requested order ID changes. It clears the previous order's events before starting the next read and renders timeline entries only after the current request resolves successfully. This prevents stale order activity from remaining visible during route transitions or after a failed request. Non-customer sessions now use the shared role-to-workspace mapping, including supplier → `/supplier`, rather than redirecting suppliers to the public home page.
+
+Changed: `src/routes/orders.$orderId.tsx`. This is a client-side navigation/state correctness fix; the server query remains read-only and ownership-scoped. No order mutation, financial behavior, schema, or migration changed. Exact-head CI is required before classifying this as verified.
