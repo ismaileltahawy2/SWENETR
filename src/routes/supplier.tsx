@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getAccount, logoutAccount } from "@/lib/api/commerce.functions";
+import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 
 export const Route = createFileRoute("/supplier")({ component: SupplierWorkspacePage });
 
@@ -18,7 +19,7 @@ function SupplierWorkspacePage() {
         return;
       }
       if (user.role !== "supplier") {
-        window.location.replace(user.role === "merchant" ? "/dashboard" : user.role === "customer" ? "/orders" : "/");
+        window.location.replace(workspacePathForRole(user.role));
         return;
       }
       setLoading(false);
