@@ -566,6 +566,11 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
         workstream: "ARC",
         task_type: "workstream_ownership_review",
         target: `${mapping.layer_id}:${mapping.domain}`,
+        layer_id: mapping.layer_id,
+        domain: mapping.domain,
+        candidate_workstreams: [...mapping.candidate_workstreams],
+        evidence_refs: [...mapping.evidence_refs],
+        confidence: mapping.confidence,
         roles: [],
         acceptance: [
           `Review primary and supporting ownership for ${mapping.domain} using its evidence references; candidate workstreams (${mapping.candidate_workstreams.join(", ")}) are investigation leads, not approved assignments.`,
