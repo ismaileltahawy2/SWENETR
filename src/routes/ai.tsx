@@ -154,10 +154,11 @@ function AiWorkspacePage() {
     setBusy(true);
     setMessage("");
     setResult(null);
+    const requestId = crypto.randomUUID();
     try {
       const response = capability === "supplier.workspace.prepare"
-        ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare" } })
-        : await readAiCommerceResource({ data: { capabilityId: capability } });
+        ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare", requestId } })
+        : await readAiCommerceResource({ data: { capabilityId: capability, requestId } });
       setResult(response);
       if (!response.ok) setMessage("لم تُنفّذ المهمة: " + response.reason);
     } catch {
