@@ -2,11 +2,12 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
-import { deriveAiTaskActionDigest } from "./task-action-digest";
+
 
 type Database = Pick<D1Database, "prepare">;
 
-type PersistedTaskRow = { envelope_json: string };
+type PersistedTaskRow = { envelope_json: string; state: string };
+type PersistedManifestRow = { manifest_digest: string; task_id: string };
 
 export type RecordHumanApprovalOutcome =
   | { recorded: true; approvalId: string; taskId: string }
@@ -33,12 +34,12 @@ export async function recordTaskHumanApproval(
   let persistedTask: PersistedTaskRow | null;
   try {
     persistedTask = await db.prepare(
-      "SELECT envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+      "SELECT envelope_json,state FROM ai_task_runs WHERE task_id=? LIMIT 1",
     ).bind(input.taskId).first<PersistedTaskRow>();
   } catch {
     return { recorded: false, reason: "task_not_awaiting_approval" };
   }
-  if (!persistedTask) return { recorded: false, reason: "task_not_awaiting_approval" };
+  if (!persistedTask || persistedTask.state !== "awaiting_approval") return { recorded: false, reason: "task_not_awaiting_approval" };
 
   let taskInput: unknown;
   try {
@@ -58,7 +59,18 @@ export async function recordTaskHumanApproval(
   if (approval.approverId !== input.authenticatedApproverId) {
     return { recorded: false, reason: "approver_identity_mismatch" };
   }
-  const actionDigest = await deriveAiTaskActionDigest(task);
+  let manifest: PersistedManifestRow | null;
+  try {
+    manifest = await db.prepare(
+      "SELECT manifest_digest,task_id FROM ai_action_manifests WHERE task_id=? LIMIT 1",
+    ).bind(task.taskId).first<PersistedManifestRow>();
+  } catch {
+    return { recorded: false, reason: "action_manifest_missing" };
+  }
+  if (!manifest || manifest.task_id !== task.taskId) {
+    return { recorded: false, reason: "action_manifest_missing" };
+  }
+  const actionDigest = manifest.manifest_digest;
   const decision = evaluateTaskBoundHumanApproval({
     task,
     approval,
