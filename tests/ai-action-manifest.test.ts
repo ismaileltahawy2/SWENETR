@@ -84,6 +84,20 @@ describe("immutable AI action manifest contract", () => {
       .toBe("command_payload_invalid");
   });
 
+  test("does not execute top-level manifest accessors during digest derivation", async () => {
+    let getterCalled = false;
+    const hostileManifest = Object.defineProperty({ ...unsigned }, "requesterId", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("manifest getter must not execute");
+      },
+    });
+
+    await expect(deriveAiActionManifestDigest(hostileManifest)).rejects.toThrow();
+    expect(getterCalled).toBe(false);
+  });
+
   test("validates the canonical proposal digest before requiring a registered command", async () => {
     await expect(validateAiActionManifest(task, manifest)).resolves.toEqual({
       accepted: false,
