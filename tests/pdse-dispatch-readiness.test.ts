@@ -98,6 +98,11 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       readiness: "awaiting_human_review",
       next_action: "human_review_of_design_system_impact",
     }));
+    const designReview = projection.review_tasks.find((task) =>
+      task.task_id === "ARCH-DESIGN-SYSTEM-IMPACT"
+    );
+    expect(designReview.required_checks.length).toBeGreaterThan(0);
+    expect(designReview.acceptance.length).toBeGreaterThan(0);
     expect(projection.execution_authorized).toBe(false);
     expect(projection.dispatch_allowed).toBe(false);
     expect(projection.write_operations).toBe(false);
