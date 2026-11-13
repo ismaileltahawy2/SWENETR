@@ -8,6 +8,7 @@ export interface AgentCapability {
   domain: "catalog" | "orders" | "inventory" | "supplier";
   mode: CapabilityMode;
   risk: CapabilityRisk;
+  scope: "public" | "same_tenant";
   allowedRoles: readonly SwenetrRole[];
   executionEnabled: false;
   description: string;
@@ -26,6 +27,7 @@ export const AGENT_CAPABILITIES = {
     domain: "catalog",
     mode: "read",
     risk: "low",
+    scope: "public",
     allowedRoles: ["customer", "merchant", "supplier"],
     executionEnabled: false,
     description: "Read public catalog projections only.",
@@ -36,6 +38,7 @@ export const AGENT_CAPABILITIES = {
     domain: "orders",
     mode: "read",
     risk: "low",
+    scope: "same_tenant",
     allowedRoles: ["customer"],
     executionEnabled: false,
     description: "Read orders belonging to the authenticated customer.",
@@ -46,6 +49,7 @@ export const AGENT_CAPABILITIES = {
     domain: "orders",
     mode: "read",
     risk: "low",
+    scope: "same_tenant",
     allowedRoles: ["merchant"],
     executionEnabled: false,
     description: "Read orders belonging to the authenticated merchant.",
@@ -56,6 +60,7 @@ export const AGENT_CAPABILITIES = {
     domain: "inventory",
     mode: "read",
     risk: "low",
+    scope: "same_tenant",
     allowedRoles: ["merchant"],
     executionEnabled: false,
     description: "Read inventory belonging to the authenticated merchant.",
@@ -66,6 +71,7 @@ export const AGENT_CAPABILITIES = {
     domain: "supplier",
     mode: "prepare",
     risk: "material",
+    scope: "same_tenant",
     allowedRoles: ["supplier"],
     executionEnabled: false,
     description: "Prepare a supplier-workspace proposal; no supplier offer or stock mutation is available.",
@@ -80,7 +86,7 @@ export interface CapabilityRequest {
   actorId: string | null;
   role: SwenetrRole | null;
   tenantId: string | null;
-  resourceTenantId: string | null;
+  resourceTenantId?: string | null;
   resourceOwnerId?: string | null;
 }
 
@@ -117,9 +123,7 @@ const NEVER_AGENT_CAPABILITIES = new Set([
 export function authorizeAgentCapability(request: CapabilityRequest): CapabilityDecision {
   if (!request.authenticated) return { allowed: false, reason: "unauthenticated" };
   if (!request.actorId) return { allowed: false, reason: "missing_actor" };
-  if (!request.tenantId || !request.resourceTenantId) {
-    return { allowed: false, reason: "missing_tenant_scope" };
-  }
+  if (!request.tenantId) return { allowed: false, reason: "missing_tenant_scope" };
   if (NEVER_AGENT_CAPABILITIES.has(request.capabilityId)) {
     return { allowed: false, reason: "critical_capability_denied" };
   }
@@ -129,10 +133,15 @@ export function authorizeAgentCapability(request: CapabilityRequest): Capability
   if (!request.role || !selected.allowedRoles.includes(request.role)) {
     return { allowed: false, reason: "role_not_allowed" };
   }
-  if (request.tenantId !== request.resourceTenantId) {
-    return { allowed: false, reason: "tenant_scope_mismatch" };
+  if (selected.scope === "same_tenant") {
+    if (!request.resourceTenantId) {
+      return { allowed: false, reason: "missing_tenant_scope" };
+    }
+    if (request.tenantId !== request.resourceTenantId) {
+      return { allowed: false, reason: "tenant_scope_mismatch" };
+    }
   }
-  if (selected.domain !== "catalog" && request.resourceOwnerId !== request.actorId) {
+  if (selected.scope === "same_tenant" && request.resourceOwnerId !== request.actorId) {
     return { allowed: false, reason: "resource_owner_mismatch" };
   }
 
