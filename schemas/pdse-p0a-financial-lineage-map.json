@@ -434,7 +434,9 @@
         "L10"
       ],
       "source_file_ids": [
+        "MIG-TAHAWY-PRECISION-SNAPSHOT",
         "SRC-COMMERCE-API",
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
         "TEST-TAHAWY-CURRENCY"
       ],
       "nodes": [
@@ -500,6 +502,39 @@
           "evidence_refs": [
             "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#tahawy-aggregation-status"
           ]
+        },
+        {
+          "node_id": "tahawy-source-precision-migration",
+          "kind": "schema_migration",
+          "file_id": "MIG-TAHAWY-PRECISION-SNAPSHOT",
+          "symbol": "source_minor_digits columns and immutable source precision triggers",
+          "line_start": 1,
+          "line_end": 36,
+          "layer_ids": [
+            "L3",
+            "L7"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#2026-11-12-implementation-checkpoint--partial-numeric-snapshot-only"
+          ]
+        },
+        {
+          "node_id": "tahawy-migration-tail-test",
+          "kind": "test_source",
+          "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
+          "symbol": "populated Association and TAHAWY migration-tail preservation",
+          "line_start": 443,
+          "line_end": 755,
+          "layer_ids": [
+            "L3",
+            "L7",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/CURRENCY-PRECISION-CONTRACT.md#existing-rows-and-migration-policy"
+          ]
         }
       ],
       "edges": [
@@ -514,6 +549,18 @@
           "to": "tahawy-test",
           "relation": "release_collision_and_source_inheritance_test",
           "status": "coverage_gap"
+        },
+        {
+          "from": "tahawy-source-precision-migration",
+          "to": "tahawy-claim-api",
+          "relation": "source_precision_columns_and_immutability_guards",
+          "status": "source_verified"
+        },
+        {
+          "from": "tahawy-source-precision-migration",
+          "to": "tahawy-migration-tail-test",
+          "relation": "populated_legacy_migration_tail_exercised",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
@@ -534,9 +581,11 @@
         "L11"
       ],
       "source_file_ids": [
+        "MIG-PRODUCT-ORDER-PRECISION",
         "SRC-COMMERCE-API",
-        "UI-STOREFRONT",
-        "TEST-ORDER-PLACEMENT"
+        "TEST-MIGRATION-HISTORICAL-BACKFILL",
+        "TEST-ORDER-PLACEMENT",
+        "UI-STOREFRONT"
       ],
       "nodes": [
         {
@@ -599,6 +648,39 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
           ]
+        },
+        {
+          "node_id": "checkout-precision-migration",
+          "kind": "schema_migration",
+          "file_id": "MIG-PRODUCT-ORDER-PRECISION",
+          "symbol": "product/order precision snapshots, EGP legacy evidence backfill, CAS and immutability triggers",
+          "line_start": 1,
+          "line_end": 123,
+          "layer_ids": [
+            "L2",
+            "L3"
+          ],
+          "status": "source_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md#1-current-source-facts"
+          ]
+        },
+        {
+          "node_id": "checkout-migration-test",
+          "kind": "test_source",
+          "file_id": "TEST-MIGRATION-HISTORICAL-BACKFILL",
+          "symbol": "0184 populated EGP/USD product and order precision snapshot migration test",
+          "line_start": 774,
+          "line_end": 877,
+          "layer_ids": [
+            "L2",
+            "L3",
+            "L11"
+          ],
+          "status": "partial_test_only",
+          "evidence_refs": [
+            "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md#5-required-acceptance-tests"
+          ]
         }
       ],
       "edges": [
@@ -612,6 +694,18 @@
           "from": "checkout-order-api",
           "to": "checkout-order-test",
           "relation": "order_replay_precision_contract_tested",
+          "status": "partial_coverage"
+        },
+        {
+          "from": "checkout-precision-migration",
+          "to": "checkout-order-api",
+          "relation": "product_order_precision_columns_and_database_guards",
+          "status": "source_verified"
+        },
+        {
+          "from": "checkout-precision-migration",
+          "to": "checkout-migration-test",
+          "relation": "populated_egp_backfill_unknown_currency_and_immutability_tested",
           "status": "partial_coverage"
         }
       ],
