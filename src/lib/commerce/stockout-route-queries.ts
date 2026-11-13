@@ -20,7 +20,7 @@ export async function listPublicStockoutRouteOptions(
   db: StockoutRouteQueryDatabase,
 ): Promise<{ routes: PublicStockoutRouteOption[] }> {
   const rows = await db.prepare(
-    SELECT r.id AS route_id,
+    `    SELECT r.id AS route_id,
             r.receiving_product_id,
             origin.title AS original_product_title,
             original_owner.full_name AS original_merchant_name,
@@ -91,6 +91,7 @@ export async function listPublicStockoutRouteOptions(
        )
      ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
      LIMIT 300`
+`
   ).all<PublicStockoutRouteOption>();
 
   return { routes: rows.results ?? [] };
