@@ -975,3 +975,10 @@ The next deliverable must be CORE-02, not another PDSE enhancement.
 - CORE-03 identity, business membership, delegated roles and scoped authorization: **DRAFTED** in `docs/SWENETR-IDENTITY-BUSINESS-MEMBERSHIP-AUTHORIZATION-ARCHITECTURE-20261113.md` and `schemas/swenetr-identity-authorization-model-v1.json`.
 - CORE-04 order, route and inventory lifecycle: **DRAFTED** in `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`.
 - Next active deliverable: **CORE-05 financial source-of-truth and ledger-family architecture**, with source-specific ownership and explicit separation of allocation, reserve, ledger, TAHAWY, Association, Budget Surplus and settlement. Preserve the 2.5% policy and all existing currency/wallet restrictions; do not implement financial changes.
+
+### Financial architecture status — 2026-11-13
+
+- CORE-05 financial source-of-truth and ledger-family architecture: **DRAFTED** in `docs/SWENETR-FINANCIAL-SOURCE-OF-TRUTH-LEDGER-ARCHITECTURE-20261113.md` and `schemas/swenetr-financial-source-of-truth-v1.json`.
+- The model preserves the 2.5% gross-sale commission and 50/20/20/10 split, separates registration and transaction referral, and keeps project share, Association, TAHAWY, Budget Surplus, reserves, ledgers, FX reporting and future settlement distinct.
+- Source gaps are recorded without assigning unresolved workstream ownership or authorizing any financial change.
+- Next active deliverable: **CORE-06 AI operating architecture** — orchestrator, specialist roles, delegated authority, autonomy tiers, approval, audit and emergency stop. Then CORE-07 integration gateway and CORE-08 internal command/query/event contracts.
