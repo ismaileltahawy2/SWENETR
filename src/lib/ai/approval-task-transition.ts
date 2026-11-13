@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { deriveAiTaskActionDigest } from "./task-action-digest";
 import {
   evaluateTaskBoundHumanApproval,
   type TaskBoundApprovalDecision,
@@ -38,7 +39,7 @@ export type ApprovalTaskAdvanceResult =
  */
 export async function consumeApprovalAndAdvanceAiTask(
   db: Database,
-  input: { task: unknown; approvalId: string; actionDigest: string; now: string },
+  input: { task: unknown; approvalId: string; now: string },
 ): Promise<ApprovalTaskAdvanceResult> {
   const parsedTask = aiTaskEnvelopeSchema.safeParse(input.task);
   if (!parsedTask.success) {
@@ -84,10 +85,11 @@ export async function consumeApprovalAndAdvanceAiTask(
     };
   }
 
+  const actionDigest = await deriveAiTaskActionDigest(task);
   const decision = evaluateTaskBoundHumanApproval({
     task,
     approval: parsedApproval.data,
-    actionDigest: input.actionDigest,
+    actionDigest,
     now: input.now,
   });
   if (!decision.allowed) {
@@ -103,7 +105,7 @@ export async function consumeApprovalAndAdvanceAiTask(
        ON CONFLICT DO NOTHING`,
     ).bind(
       decision.approvalId, task.taskId, task.principal.id, decision.approverId,
-      row.resource_type, row.resource_id, input.actionDigest, task.policyVersion, input.now,
+      row.resource_type, row.resource_id, actionDigest, task.policyVersion, input.now,
     ).run();
 
     if (result.meta.changes !== 1) {
