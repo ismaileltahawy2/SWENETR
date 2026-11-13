@@ -44,7 +44,14 @@ test("public stockout route read model returns an empty list when no eligible ro
 });
 
 
-function createRouteFixture(parentHopId: string | null, includeFirstHop = true) {
+function createRouteFixture(
+  parentHopId: string | null,
+  includeFirstHop = true,
+  rootProductId = "product-0",
+  rootMerchantId = "merchant-0",
+  firstHopReceiverProductId = "product-1",
+  firstHopReceiverMerchantId = "merchant-1",
+) {
   const sqlite = new Database(":memory:");
   sqlite.exec(`
     CREATE TABLE stockout_referral_routes (
@@ -76,13 +83,13 @@ function createRouteFixture(parentHopId: string | null, includeFirstHop = true) 
 
   sqlite.query(
     "INSERT INTO stockout_route_chains VALUES (?,?,?,?,?)",
-  ).run("chain-1", "canonical-1", "2024", "product-0", "merchant-0");
+  ).run("chain-1", "canonical-1", "2024", rootProductId, rootMerchantId);
 
   if (includeFirstHop) {
     sqlite.query(
       "INSERT INTO stockout_route_hops VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run("hop-1", "chain-1", 1, null, "product-0", "merchant-0",
-      "product-1", "merchant-1", "canonical-1", "2024");
+      firstHopReceiverProductId, firstHopReceiverMerchantId, "canonical-1", "2024");
   }
 
   sqlite.query(
@@ -147,6 +154,38 @@ test("public route query hides a chain whose second hop has no immediate parent"
 
 test("public route query hides a chain with a missing first hop", async () => {
   const { sqlite, adapter } = createRouteFixture("hop-1", false);
+  try {
+    expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("public route query hides a chain whose root snapshot differs from its first hop", async () => {
+  const { sqlite, adapter } = createRouteFixture("hop-1", true, "different-root", "merchant-0");
+  try {
+    expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("public route query hides a contiguous sequence with a broken product handoff", async () => {
+  const { sqlite, adapter } = createRouteFixture(
+    "hop-1", true, "product-0", "merchant-0", "different-product", "merchant-1",
+  );
+  try {
+    expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("public route query hides a contiguous sequence with a broken merchant handoff", async () => {
+  const { sqlite, adapter } = createRouteFixture(
+    "hop-1", true, "product-0", "merchant-0", "product-1", "different-merchant",
+  );
   try {
     expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
   } finally {
