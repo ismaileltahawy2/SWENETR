@@ -52,6 +52,13 @@ describe("SWENETR AI task authorization preflight", () => {
     });
   });
 
+  test("rejects agent principals until an independent delegation identity is verified", () => {
+    expect(authorizeAiTask({
+      ...task,
+      principal: { kind: "agent", id: "user-1" },
+    }, context)).toEqual({ allowed: false, reason: "identity_mismatch" });
+  });
+
   test("rejects expired tasks and invalid evaluation clocks", () => {
     expect(authorizeAiTask(task, { ...context, now: "2026-11-13T10:05:00.000Z" })).toEqual({
       allowed: false, reason: "task_expired",
