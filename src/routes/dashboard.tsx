@@ -191,6 +191,7 @@ function DashboardPage() {
       route.original_product_id === originalProductId || route.receiving_product_id === originalProductId
     );
     if (alreadyInChain && chainIds.length === 0) {
+      setCandidateLoading(false);
       setMessage("هذا المنتج مرتبط بسلسلة إحالة سابقة لا يمكن تغييرها أو بدء مسار بديل منها.");
       return;
     }
