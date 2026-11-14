@@ -38,6 +38,24 @@ describe("bounded AI mission progress scheduler", () => {
       .toMatchObject({ accepted: true, outcome: "cancelled" });
   });
 
+  test("rejects forged mission graphs that bypass the plan validator", () => {
+    const cyclic = {
+      ...plan,
+      orderedSteps: [
+        { ...plan.orderedSteps[0]!, dependsOn: ["c"] },
+        ...plan.orderedSteps.slice(1),
+      ],
+    };
+    expect(deriveAiMissionProgress(cyclic, { a: "pending", b: "pending", c: "pending", d: "pending" }))
+      .toMatchObject({ accepted: false, reason: "invalid_plan" });
+    const duplicate = {
+      ...plan,
+      orderedSteps: [...plan.orderedSteps, { ...plan.orderedSteps[0]! }],
+    };
+    expect(deriveAiMissionProgress(duplicate, {}))
+      .toMatchObject({ accepted: false, reason: "invalid_plan" });
+  });
+
   test("rejects malformed snapshots, excess active steps, and invalid concurrency", () => {
     expect(deriveAiMissionProgress(plan, { a: "pending" })).toMatchObject({ accepted: false, reason: "invalid_snapshot" });
     expect(deriveAiMissionProgress(plan, { a: "pending", b: "pending", c: "pending", d: "pending", extra: "pending" }))
