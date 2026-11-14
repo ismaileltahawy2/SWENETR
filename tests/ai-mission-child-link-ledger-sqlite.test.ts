@@ -1490,3 +1490,53 @@ test("persisted result projection accepts handler-failed children without synthe
     db.close();
   }
 });
+
+
+test("coordinator reports partial persistence explicitly when one child commit conflicts", async () => {
+  const db = createDb();
+  const independentPlan = {
+    ...plan,
+    orderedSteps: [
+      { stepId: "catalog", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+      { stepId: "catalog-followup", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+    ],
+  };
+  const candidate = {
+    childTask: childEnvelope(),
+    authorizationContext: {
+      authenticated: true, actorId: principalId, role: "customer" as const,
+      tenantId, now, resourceOwners: {},
+    },
+  };
+  try {
+    const result = await persistReadyMissionChildren({
+      db: asD1(db),
+      parentTask: parentEnvelope,
+      plan: independentPlan as never,
+      states: { catalog: "pending", "catalog-followup": "pending" },
+      candidates: [
+        { stepId: "catalog", ...candidate },
+        { stepId: "catalog-followup", ...candidate },
+      ],
+      now,
+      maxConcurrency: 2,
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false,
+      selectedStepIds: ["catalog", "catalog-followup"],
+      persistence: {
+        outcome: "partial", selectedCount: 2,
+        persistedStepIds: ["catalog"],
+        failedStepIds: ["catalog-followup"],
+      },
+      results: [
+        { stepId: "catalog", result: { ok: true } },
+        { stepId: "catalog-followup", result: { ok: false, reason: "persistence_conflict" } },
+      ],
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
