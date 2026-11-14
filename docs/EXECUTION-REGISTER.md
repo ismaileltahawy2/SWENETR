@@ -703,3 +703,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Inspected imports for all 28 AI library modules; classified pure contracts/policies, D1 ledgers, type-only commerce projections, server-function composition and UI. No cycle found in the inspected AI-only source import graph.
 - Confirmed literal-false execution types and empty command registry prevent casual command enablement; recorded architecture lint and exact-head bundler/client-isolation proof as open.
 - Static inspection only; no tests/typecheck/build or production D1 verification.
+
+
+## CI pipeline and exact-head test proof — Pass 11 (2026-11-14)
+
+- Added `docs/SWENETR-CI-PIPELINE-AND-EXACT-HEAD-TEST-PROOF-MATRIX-PASS11-20261114.md`.
+- Mapped all configured CircleCI checks and the branch-gated Cloudflare build, server-transport and HTTP-RPC fault-test steps.
+- Current docs branch is not in the Cloudflare allow-list; a green standard job would not prove those conditional checks. Full test suite and local D1 smoke remain configured independently.
+- No CI rerun or tests/build executed; no workflow/runtime changes.
