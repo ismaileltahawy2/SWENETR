@@ -38,6 +38,8 @@ describe("AI task result API read boundaries", () => {
     expect(routeSource).toContain("عرض سجل انتقالات المهمة");
     expect(routeSource).toContain("selectedTaskEvents.events.map");
     expect(routeSource).toContain("TASK_STATE_LABELS[event.toState]");
+    expect(routeSource).toContain("selectedTaskEvents.events.length === 0");
+    expect(routeSource).toContain("event.fromState");
     expect(routeSource).not.toContain("event.actorId");
   });
 
