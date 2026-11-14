@@ -41,7 +41,9 @@ export function buildAiConversationAnswer(
       summary: result.summary,
       ...(result.output !== undefined ? { data: result.output } : {}),
       evidence: result.evidence,
-      warnings: result.warnings,
+      warnings: result.warnings.length > 0
+        ? [locale === "ar" ? "توجد ملاحظات أو قيود مرفقة بهذه النتيجة." : "This result includes additional limitations or notes."]
+        : [],
     };
   }
 
@@ -51,7 +53,7 @@ export function buildAiConversationAnswer(
       locale,
       title: locale === "ar" ? "نحتاج إلى توضيح" : "A clarification is needed",
       message: result.summary,
-      warnings: result.warnings,
+      warnings: [],
       evidence: [],
     };
   }
