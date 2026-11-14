@@ -36,9 +36,14 @@ export async function createAiTaskRun(
   db: Database,
   input: { task: unknown; now: string; actor: Actor },
 ): Promise<TaskLedgerResult> {
-  const parsed = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
-  const actor = snapshotPlainData(input.actor);
-  if (!parsed.success || !isValidActor(actor) || !isValidTimestamp(input.now)) {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, reason: "invalid_task" };
+  }
+  const candidate = safeInput as typeof input;
+  const parsed = aiTaskEnvelopeSchema.safeParse(candidate.task);
+  const actor = candidate.actor;
+  if (!parsed.success || !isValidActor(actor) || !isValidTimestamp(candidate.now)) {
     return { ok: false, reason: "invalid_task" };
   }
   const task = parsed.data;
@@ -52,13 +57,13 @@ export async function createAiTaskRun(
     ).bind(
       task.taskId, task.tenantId, task.principal.kind, task.principal.id,
       task.mode, task.idempotencyKey ?? null, task.approvalRef ?? null,
-      JSON.stringify(task), input.now, input.now,
+      JSON.stringify(task), candidate.now, candidate.now,
     ),
     db.prepare(
       `INSERT INTO ai_task_state_events
         (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
        VALUES (?,?,0,NULL,'queued',?,?, 'task_created',?)`,
-    ).bind(stableEventId(task.taskId, 0), task.taskId, actor.kind, actor.id, input.now),
+    ).bind(stableEventId(task.taskId, 0), task.taskId, actor.kind, actor.id, candidate.now),
   ];
   try {
     const results = await db.batch(statements);
@@ -86,31 +91,36 @@ export async function transitionAiTaskRun(
     allowDeadlineTimeout?: boolean;
   },
 ): Promise<TaskLedgerResult> {
-  if (typeof input.taskId !== "string" || !input.taskId.trim()
-    || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0
-    || !Number.isSafeInteger(input.expectedVersion + 1)
-    || typeof input.reasonCode !== "string" || !input.reasonCode.trim()
-    || input.reasonCode.length > 128
-    || !isValidActor(snapshotPlainData(input.actor)) || !isValidTimestamp(input.now)
-    || (input.allowDeadlineTimeout !== undefined && typeof input.allowDeadlineTimeout !== "boolean")) {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
     return { ok: false, reason: "invalid_transition" };
   }
-  const deadlineTimeout = input.allowDeadlineTimeout === true
-    && input.to === "timed_out"
-    && (input.from === "queued" || input.from === "policy_checked");
-  if (!canTransitionAiTask(input.from, input.to) && !deadlineTimeout) {
+  const candidate = safeInput as typeof input;
+  if (typeof candidate.taskId !== "string" || !candidate.taskId.trim()
+    || !Number.isSafeInteger(candidate.expectedVersion) || candidate.expectedVersion < 0
+    || !Number.isSafeInteger(candidate.expectedVersion + 1)
+    || typeof candidate.reasonCode !== "string" || !candidate.reasonCode.trim()
+    || candidate.reasonCode.length > 128
+    || !isValidActor(candidate.actor) || !isValidTimestamp(candidate.now)
+    || (candidate.allowDeadlineTimeout !== undefined && typeof candidate.allowDeadlineTimeout !== "boolean")) {
+    return { ok: false, reason: "invalid_transition" };
+  }
+  const deadlineTimeout = candidate.allowDeadlineTimeout === true
+    && candidate.to === "timed_out"
+    && (candidate.from === "queued" || candidate.from === "policy_checked");
+  if (!canTransitionAiTask(candidate.from, candidate.to) && !deadlineTimeout) {
     return { ok: false, reason: "invalid_transition" };
   }
 
-  const actor = snapshotPlainData(input.actor) as Actor;
-  const nextVersion = input.expectedVersion + 1;
+  const actor = candidate.actor;
+  const nextVersion = candidate.expectedVersion + 1;
   try {
     const results = await db.batch([
       db.prepare(
         `UPDATE ai_task_runs
          SET state=?,version=?,updated_at=?
          WHERE task_id=? AND state=? AND version=?`,
-      ).bind(input.to, nextVersion, input.now, input.taskId, input.from, input.expectedVersion),
+      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion),
       db.prepare(
         `INSERT INTO ai_task_state_events
           (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
@@ -119,19 +129,16 @@ export async function transitionAiTaskRun(
          WHERE task_id=? AND state=? AND version=?
          ON CONFLICT(task_id,version) DO NOTHING`,
       ).bind(
-        stableEventId(input.taskId, nextVersion), nextVersion,
-        input.from, input.to, actor.kind, actor.id,
-        input.reasonCode, input.now, input.taskId, input.to, nextVersion,
+        stableEventId(candidate.taskId, nextVersion), nextVersion,
+        candidate.from, candidate.to, actor.kind, actor.id,
+        candidate.reasonCode, candidate.now, candidate.taskId, candidate.to, nextVersion,
       ),
     ]);
-    if (results[0]?.meta.changes !== 1) {
-      return { ok: false, reason: "state_conflict" };
-    }
-    if (results[1]?.meta.changes !== 1) {
+    if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) {
       return { ok: false, reason: "state_conflict" };
     }
     return {
-      ok: true, taskId: input.taskId, state: input.to,
+      ok: true, taskId: candidate.taskId, state: candidate.to,
       version: nextVersion, repeated: false,
     };
   } catch {
