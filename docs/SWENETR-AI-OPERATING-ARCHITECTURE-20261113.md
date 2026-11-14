@@ -207,3 +207,21 @@ The following bounded infrastructure is now present in the repository:
 **Important current limit:** the capability registry still contains only read/prepare capabilities and keeps `executionEnabled=false`. Therefore no action manifest can currently become approval-eligible through the application writer; the existing execute-mode approval lifecycle remains deliberately closed. No generic command schema has been mistaken for a real SWENETR domain command. The next gate is to select one bounded, non-financial domain command, define its owning-domain payload schema, capability/resource mapping, idempotency and fresh-version revalidation rules, then register it as proposal-only before any dispatcher is considered.
 
 **Verification:** the code/test head `5bd6255ed1f3eab44adb99e1d9ffef64ff8d890e` reported CircleCI `ci/circleci: verify` **success**; the later documentation-only follow-up is checked independently. This is CI status evidence only; no local Bun test run is claimed. No production migration, deployment, merge, financial operation or public publication has occurred.
+
+## 17. Result integrity and terminal-state gate — 2026-11-14
+
+**Classification:** Source-confirmed implementation and CI evidence on the active branch; not production acceptance.
+
+The result lifecycle now has a database-enforced completion contract:
+
+- The result writer reloads the immutable task envelope from ai_task_runs, validates its tenant and exact canonical envelope against the supplied task, and validates the result against the stored envelope. A caller cannot substitute a task with the same ID but altered capability or resource scope.
+- Migration 0201_ai_completed_read_requires_output.sql rejects a completed read result without its output projection.
+- Migration 0202_ai_completed_read_requires_exact_evidence.sql requires exactly one evidence record for a completed read, consistent with the single-resource task contract.
+- Migration 0203_ai_task_output_requires_completed_status.sql prevents blocked, failed or needs-input results from carrying a read output projection.
+- Migration 0204_ai_success_requires_persisted_result.sql prevents a read task from entering succeeded without a matching completed result, and a prepare task from entering succeeded without a matching needs_input result.
+- State-ledger tests cover both sides of the gate: a valid completed read can succeed after its exact result is persisted; missing results and blocked results cannot produce a successful terminal state. The state-ledger fixture applies the relevant result-window, active-task, output, evidence and terminal-state migrations in sequence.
+- Result-ledger tests reject caller-supplied task-envelope substitution. Existing result recovery continues to repair only interrupted state transitions for an already-persisted result; it does not rerun the commerce adapter.
+
+**Verification:** CircleCI ci/circleci: verify reported success for branch head c3994fa67d38b5a9a48bab0a9270e08bade88ddd. This is CI evidence, not production verification. No local Bun run, production migration, deployment, merge, public release or executable AI action is claimed.
+
+**Remaining boundary:** the current registry remains read/prepare-only. No dispatcher or financial/commercial execution capability is enabled.
