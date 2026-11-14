@@ -66,6 +66,10 @@ describe("server-side conversation intent classifier port", () => {
     expect(proposal).toEqual({
       candidates: [{ capabilityId: "finance.money.move", confidence: 1, sql: "DROP TABLE" }],
     });
+    expect(resolveAiIntentProposal(proposal, "customer")).toEqual({
+      status: "rejected",
+      reason: "invalid_proposal",
+    });
   });
 
 });
