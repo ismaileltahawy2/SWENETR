@@ -537,3 +537,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 ### 2026-11-14 — Bounded-context candidate-count reconciliation
 - Reconciled registry v1's 16 provisional candidates against the earlier historical 15-context catalog statement. The count remains unfrozen; Supplier Workspace and Independent Assurance are retained as target candidates with partial/unproven operational evidence, not declared implemented contexts.
 - Distinguished supplier supply-side future commercial ownership from merchant workspace, and governance decision/approval from independent evidence assurance. No service/database/auth boundary is inferred from the candidate count.
+
+
+### 2026-11-14 — Typed dependency-edge groundwork and cycle audit
+- Audited the 16-context registry: 50 directed declarations, 12 reciprocal pairs, and two non-trivial strongly connected components (10-context core commerce/identity/finance cluster; Governance & Trust ↔ Independent Assurance). These are cycles in the untyped target graph only, not proof of source import/runtime cycles.
+- Added `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`, a typed edge schema at `schemas/swenetr-core-context-dependency-edge-v1.schema.json`, and a 50-edge unclassified worklist at `schemas/swenetr-core-context-dependency-edges-v1-draft.json`.
+- The worklist intentionally marks every edge unresolved/unclassified; no inferred contract or transaction boundary is invented. Do not topologically sort this conceptual graph or use it to order code extraction. Classify evidence and generate a separate source-code contract graph first. No runtime/schema migration or tests.
