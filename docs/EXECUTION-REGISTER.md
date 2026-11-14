@@ -415,3 +415,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Consolidated current immutable/no-delete/no-replace, payout-disable, source-match, reserve conservation, exact TAHAWY, and paired-projection controls across allocations, accruals, reserves, referral rewards, Association rewards, surplus, settlement/reclassification and aggregation claims.
 - Confirmed 0183 adds immutable source precision to selected reward rows but no currency-definition release identity; several other ledger families still lack source precision or persist only currency code. Existing NULL precision rows require reviewed evidence, not current-registry backfill.
 - Specified a coordinated migration sequence rather than piecemeal table upgrades. Documentation/static inspection only; no tests run; no runtime/schema/migration/ledger changes; production D1 applied state unknown.
+
+
+### 2026-11-14 — Public, customer and merchant read boundaries
+- Added `SWENETR-PUBLIC-CUSTOMER-MERCHANT-READ-BOUNDARY-AUDIT-20261114.md` covering public aggregate counters, merchant directory, customer order/timeline reads, merchant dashboard/orders/timeline and AI allow-list projections.
+- Confirmed customer/merchant ownership is enforced at server-function and SQL query boundaries; merchant-private dashboard contains contact/delivery details while AI order projections omit them; public stats/directory remain narrow aggregate/display projections.
+- Found repeated currency provenance gap in customer/merchant order DTOs and merchant sales aggregation (`currency`,`currency_minor_digits` only; no immutable release ID). No collision or production data issue inferred.
+- Static inspection only; no tests run; no runtime/schema/migration changes; production D1 applied state unknown.
