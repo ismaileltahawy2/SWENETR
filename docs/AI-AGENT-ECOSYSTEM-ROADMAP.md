@@ -462,3 +462,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - This matches the dependency-aware coordinator, which persists only currently ready steps. Unmaterialized plan steps remain pending in lifecycle projection and can be persisted after prerequisites succeed.
 - Existing linked children still require full envelope, agent assignment, tenant/principal, state/version, and contiguous audit-chain validation. Duplicate, unknown, or cross-scope links remain rejected.
 - Added SQLite integration coverage for a two-step dependent plan with only its first child persisted; the audit/recovery snapshot must accept the partial ledger and keep the dependent step pending.
+
+
+### Database-enforced mission dependency persistence (2026-11-14)
+- Added migration `0210_ai_mission_dependency_persistence_guard.sql`.
+- A child-link insert now fails at the database boundary unless every dependency declared by that plan step already has an immutable child link whose task is `succeeded`, read-only, and bound to the same tenant and human principal.
+- The guard closes the gap left by caller-supplied progress snapshots: even a stale or forged coordinator snapshot cannot persist a dependent child early.
+- Added SQLite integration coverage proving a dependent child is rejected while its prerequisite is queued, then accepted after the prerequisite reaches succeeded through versioned state transitions.
