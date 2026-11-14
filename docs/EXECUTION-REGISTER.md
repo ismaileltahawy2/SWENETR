@@ -641,3 +641,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Audited four public GET projections and exact fields/filters: public catalog, merchant summaries, aggregate stats and stockout route options. Public route IDs are discovery only; order placement revalidates authoritative route facts.
 - Open decisions: exact stock visibility, public merchant display name, all-time aggregate exposure; global source/migration trigger closure and production D1 verification remain unproven.
 - No tests/build/operational changes; no code extraction authorized.
+
+
+## Global writer and trigger ownership — Pass 5 (2026-11-14)
+
+- Added `docs/SWENETR-GLOBAL-WRITER-AND-TRIGGER-OWNERSHIP-AUDIT-PASS5-20261114.md`.
+- Mapped source command/helper ownership for account and product admission, order placement/cancellation/fulfillment, merchant restock, stockout route creation, held referral settlement, reporting FX, TAHAWY claim choice and AI-support task/approval/result/plan ledgers.
+- Reconciled the inventory trigger graph: migration 0172 applies stock from an immutable restock event; cancellation restoration is separate and does not advance the restock epoch; 0173 binds route hops to durable epochs; 0174 records/caps horizontal entitlements; 0202 enforces three fulfilled exact-canonical-product sales for both hop endpoints; 0178 requires exact entitlement evidence before settlement commit.
+- Recorded the route hide as listing status/deletion metadata, not a quantity mutation; clarified that FX remains reporting/comparison valuation and TAHAWY choice remains a ledger record without issuance/live-currency settlement.
+- Inspected AI task state/result/action-manifest/approval/execution-plan ledger writers and migration guards; a persisted approval/plan is not evidence of command dispatch.
+- Remaining: exhaustive source and migration-body scans, migration replacement/application order, hosted D1 state, exact-head build/transport proof, and executed behavioral/recovery tests. No runtime/schema/policy/ledger/payout/deployment changes; extraction remains blocked.
