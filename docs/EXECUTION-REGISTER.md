@@ -354,3 +354,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Migrations 0101/0102 enforce Association reward update conservation against the Association allocation pool, reserves and Association Budget Surplus; 0102 adds the surplus projection to the update ceiling.
 - Migrations 0106/0107 enforce paired owner-policy audit/state transitions: append-only audit, audit must match current prior state/version, and setting update requires the matching audit event.
 - Kept Association pool and shared Referral pool as distinct allocation ceilings. Remaining unverified: all source-family INSERT/UPDATE writers, complete Budget Surplus update coverage, full migration audit and production applied state.
+
+
+### 2026-11-14 — Fulfillment reconciliation readback and TAHAWY claim writer
+- Reconciled the fulfillment command's exact allocation readback: referral share equality spans pending referral reserve balances, Referral Tree, Transaction Referral and referral Budget Surplus; Association equality spans Association rewards, reserves and Association Budget Surplus. Readback also requires four commission component accruals and routed-order fulfillment evidence where applicable.
+- Confirmed complementary database upper-bound guards: 0103/0104 shared referral ceiling; 0101/0102 distinct Association ceiling; 0097/0100 exact referral allocation/order/currency binding.
+- Traced TAHAWY aggregation handler source/beneficiary checks, Association paired minor-unit projection, source amount/currency/precision snapshot, idempotent claim insertion and exact readback/replay; issuance and live-currency settlement remain disabled.
+- Corrected the command-matrix historical statement: identity DDL is in migration 0005; identity key immutability/version guard remains absent in that originating DDL. No runtime change; tests not run; production D1 state unknown.
