@@ -490,3 +490,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Absence from this bounded route review is explicitly not treated as proof of unused code; repository-wide callers/tests remain to be searched before any deprecation.
 - Confirmed supplier workspace is AI preparation only, and owner/developer surface is Budget Surplus read plus project-share exception metadata, not a full owner console.
 - Static inspection only; no local tests or runtime/schema/migration/ledger changes.
+
+
+### 2026-11-14 — Core module dependency and server composition boundary
+- Added `SWENETR-CORE-MODULE-DEPENDENCY-AND-SERVER-COMPOSITION-BOUNDARY-20261114.md` after inspecting the 2,957-line `commerce.functions.ts`, server binding adapter, AI capability/authorization/projection modules, selected commerce query modules and referral settlement writer.
+- Confirmed the API file currently combines 29 core and 9 AI server-function exports with session/rate-limit/database helpers and orchestration. The reviewed commerce query/writer modules accept database dependencies and do not import the API composition root; AI projections use type-only commerce read-model imports and AI policy modules do not own commerce writes.
+- Defined proposed capability-family adapter seams and mandatory preservation rules for actor authorization, first-primary sessions, D1 atomic batches, idempotency, immutable snapshots, primary readback, ledger conservation and AI execution denial.
+- This is a staged target, not an executed runtime refactor. Repository-wide caller/test inventory and a full import-cycle scan remain open. Static inspection only; no local tests or runtime/schema/migration/ledger changes.
