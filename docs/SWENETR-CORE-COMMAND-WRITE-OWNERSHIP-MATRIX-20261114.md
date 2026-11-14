@@ -372,3 +372,23 @@ The physical stock column remains a coupling point shared by Product Listing cre
 - Owner project-share exception changes use a separate versioned owner-policy setting and append-only audit event; they are not part of the per-order referral settlement transaction.
 
 These are separate bounded contexts even though their facts are coordinated by the fulfillment or owner server entrypoints. No financial rule, rate, destination or settlement state is changed by this architecture trace.
+
+
+## 10. Canonical product identity lifecycle — source-backed but incomplete
+
+The current server module exposes two identity lifecycle writes:
+
+1. **Identity admission during merchant listing creation:** when brand and model are present, the server derives the conservative exact key with `createCanonicalProductKey`, inserts a canonical identity with `verification_status='unverified'` if the key does not exist, reads back the identity ID, then creates the merchant product listing with that ID. Missing brand/model leaves the listing's canonical identity null. This is not verification and does not make the listing eligible for verified-route or Association paths.
+2. **Privileged identity review:** the owner/admin-gated review handler loads the current identity status, conditionally updates the identity only from that observed prior status, and inserts a corresponding `canonical_product_identity_events` actor event in the same D1 batch. A deliberate invalid fallback insert causes the batch to fail if the exact expected event was not written. Review statuses are `unverified`, `verified`, `held`, and `rejected`; `verified_at` is set only for verified status.
+
+Verified identity is consumed by stockout route insertion (0110), normalized route-chain/hop checks (0146), Association eligibility and order fulfillment attribution. Identity review is therefore a governance decision with downstream commerce consequences, not a merchant-editable product field.
+
+### 10.1 What remains unproven
+
+- The migration that originally creates `canonical_product_identities` and `canonical_product_identity_events` was not located in the inspected migration-name set. Do not assume the schema or all its triggers have been exhaustively inventoried.
+- The review handler's exact authorization source, role/owner identity configuration, audit retention and allowed transition graph need a dedicated source+test trace.
+- The identity helper's exact key is deterministic over normalized brand, model, year, variant, capacity, memory, color, condition, region version and barcode; this is not a persisted version history or a category-specific specification schema.
+- A product listing can exist with a null or unverified identity. Current source does not establish a universal listing-verification gate.
+- Identity changes must not silently rewrite historical orders, route snapshots, Association eligibility snapshots or attribution evidence.
+
+Before extracting Product Identity from Product & Catalog, locate and map its table DDL, all status/identity triggers, review event constraints, every writer, and tests for duplicate-key admission, concurrent admission, reviewer authorization, stale-status review, invalid transition, batch rollback and immutable historical consumers.
