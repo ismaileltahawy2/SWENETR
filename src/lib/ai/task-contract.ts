@@ -90,6 +90,20 @@ export const agentDelegationEnvelopeSchema = z.object({
       message: "An agent cannot delegate a task to itself",
     });
   }
+  if (new Set(delegation.resourceIds).size !== delegation.resourceIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["resourceIds"],
+      message: "A delegation cannot repeat a resource identity",
+    });
+  }
+  if (new Set(delegation.capabilityIds).size !== delegation.capabilityIds.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["capabilityIds"],
+      message: "A delegation cannot repeat a capability identity",
+    });
+  }
 });
 
 export const AI_TASK_STATES = [
