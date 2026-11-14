@@ -36,6 +36,7 @@ export type MissionChildDispatchReadiness =
       reason:
         | "invalid_parent"
         | "invalid_handler_registry"
+        | "invalid_authorization_context"
         | "invalid_plan"
         | "invalid_children"
         | "duplicate_step"
@@ -147,7 +148,7 @@ export function planReadyMissionChildDispatches(input: {
     }
     if (!isServerAuthorizationContext(child.authorizationContext, parent, input.role, input.now) ||
         !child.task || typeof child.task !== "object") {
-      return { accepted: false, executable: false, reason: "invalid_children" };
+      return { accepted: false, executable: false, reason: "invalid_authorization_context" };
     }
     seenSteps.add(child.stepId);
     seenTasks.add(child.taskId);
