@@ -1257,3 +1257,8 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 ### Cancellation and compensation lifecycle
 - See `SWENETR-ORDER-CANCELLATION-REFUND-REVERSAL-LIFECYCLE-20261114.md` for the supported pre-allocation cancellation boundary and the still-unimplemented refund/post-allocation compensation capability. Preserve fail-closed terminal-state guards until a source-scoped paired-ledger workflow is designed and verified.
+
+
+### Read-boundary architecture — stockout and financial analysis
+- Preserve distinct public route discovery, merchant route operations, order route snapshots and fulfillment evidence. A discovered route ID is never an authorization or stock reservation.
+- Keep retroactive commission analysis non-operative until scan completeness, currency release provenance, reviewed authority and append-only compensation are all established. See `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
