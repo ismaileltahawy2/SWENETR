@@ -405,3 +405,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - A mission with both successful and unsuccessful branches is reported as a partial/failure outcome according to the canonical progress reducer; successful work is retained in the projection while blocked dependents are explicitly counted.
 - Added regression coverage for failed prerequisite propagation and approval-waiting parent state.
 - This remains a read-only projection; it does not reconcile the parent ledger or trigger retries, compensation, cancellation, or dispatch.
+
+
+### Mission result-to-step assignment integrity (2026-11-14)
+- The child-result projection now reuses the canonical mission child-task contract before validating or aggregating a result.
+- Each result is therefore bound not only to the parent, tenant, principal, and correlation ID, but also to the exact plan step capability, resource scope, policy/time window, and current server-resolved agent assignment.
+- Forged plan agent assignments and child capability substitutions fail closed before result aggregation.
+- Added adversarial regression tests for assignment and capability substitution. The projection remains read-only and non-executable; it does not persist results, dispatch agents, retry, or transition task states.
