@@ -40,7 +40,7 @@ export type MissionChildResultProjection =
         | "duplicate_step"
         | "duplicate_task"
         | "child_identity_mismatch"
-        | "child_not_terminal"
+        | "invalid_child_state"
         | "result_rejected"
         | "result_state_mismatch";
       stepId?: string;
@@ -114,7 +114,7 @@ export function projectMissionChildResults(input: {
       return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
     }
     if (!isAiTaskState(child.state)) {
-      return { accepted: false, executable: false, reason: "child_not_terminal", stepId: child.stepId };
+      return { accepted: false, executable: false, reason: "invalid_child_state", stepId: child.stepId };
     }
 
     const decision = validateAiTaskResult(task, child.result);
@@ -130,7 +130,7 @@ export function projectMissionChildResults(input: {
     const expectedState = decision.result.status === "completed" ? "succeeded" :
       decision.result.status === "failed" ? "failed" :
       decision.result.status === "blocked" ? "rejected" : "awaiting_approval";
-    if (expectedState === null || child.state !== expectedState) {
+    if (child.state !== expectedState) {
       return {
         accepted: false,
         executable: false,
