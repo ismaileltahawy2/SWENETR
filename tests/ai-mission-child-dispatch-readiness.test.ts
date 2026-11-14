@@ -207,6 +207,31 @@ describe("mission child dispatch readiness", () => {
     expect(getterCalls).toBe(0);
   });
 
+  test("rejects a malformed terminal child before treating it as merely non-queued", () => {
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "succeeded",
+        version: 4,
+        task: { ...childTask, taskId: "66666666-6666-4666-8666-666666666666" },
+        authorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "child_contract_rejected",
+      detail: "child_task_id_mismatch",
+    });
+  });
+
   test("rejects a child task whose persisted identity differs from its linked task ID", () => {
     const result = planReadyMissionChildDispatches({
       parentTask,
