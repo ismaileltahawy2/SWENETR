@@ -61,6 +61,9 @@ test("AI workspace renders only the selected result fields", async () => {
   expect(route).toContain("Object.entries(selectAiTaskResultFields(record))");
   expect(route).toContain('record.registrations !== undefined ? "مؤشرات المنصة العامة"');
   expect(route).not.toContain("Object.entries(record).filter");
+  expect(route).toContain("TASK_RESULT_STATUS_LABELS[selectedTaskResult.status]");
+  expect(route).toContain('read_result_persisted: "حفظ نتيجة القراءة"');
+  expect(route).toContain("جارٍ معالجة المهمة…");
 test("AI task result display supports aggregate public platform statistics", () => {
   expect(selectAiTaskResultFields({
     registrations: 120, products: 80, orders: 50, completed: 37,
