@@ -225,3 +225,9 @@ The result lifecycle now has a database-enforced completion contract:
 **Verification:** CircleCI ci/circleci: verify reported success for branch head c3994fa67d38b5a9a48bab0a9270e08bade88ddd. This is CI evidence, not production verification. No local Bun run, production migration, deployment, merge, public release or executable AI action is claimed.
 
 **Remaining boundary:** the current registry remains read/prepare-only. No dispatcher or financial/commercial execution capability is enabled.
+
+## 18. Initial task-state integrity — 2026-11-14
+
+Migration 0205_ai_task_runs_start_queued.sql now enforces that every newly inserted task run starts in queued state at version zero. This closes the direct-SQL insertion path that could otherwise manufacture an already-succeeded or in-flight task without traversing the transition ledger. The state-ledger test fixture applies this guard and verifies that both a terminal initial state and a non-zero initial version are rejected. The application writer remains responsible for atomically inserting the queued run and its initial append-only event.
+
+This is a database-integrity safeguard only. It does not enable task dispatch, execute capabilities, production migration or deployment.
