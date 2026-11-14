@@ -46,14 +46,15 @@ export async function persistAiMissionPlan(
     return { ok: false, reason: "invalid_input" };
   }
 
-  let row: {
+  type ParentRow = {
     tenant_id: string; principal_kind: string; principal_id: string;
     envelope_json: string; state: string;
-  } | null;
+  };
+  let row: ParentRow | null;
   try {
     row = await db.prepare(
       "SELECT tenant_id,principal_kind,principal_id,envelope_json,state FROM ai_task_runs WHERE task_id=? LIMIT 1",
-    ).bind(input.parentTaskId).first<typeof row extends infer T ? NonNullable<T> : never>();
+    ).bind(input.parentTaskId).first<ParentRow>();
   } catch {
     return { ok: false, reason: "persistence_failed" };
   }
@@ -69,7 +70,8 @@ export async function persistAiMissionPlan(
       row.principal_id !== input.principalId || envelope.taskId !== input.parentTaskId ||
       envelope.tenantId !== input.tenantId || envelope.principal.kind !== "human" ||
       envelope.principal.id !== input.principalId || envelope.parentTaskId !== null ||
-      envelope.mode !== "read") {
+      envelope.mode !== "read" || Date.parse(input.now) < Date.parse(envelope.createdAt) ||
+      Date.parse(input.now) >= Date.parse(envelope.expiresAt)) {
     return { ok: false, reason: "parent_scope_mismatch" };
   }
 
