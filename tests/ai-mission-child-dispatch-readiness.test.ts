@@ -1,0 +1,199 @@
+import { describe, expect, test } from "bun:test";
+import type { AiTaskAuthorizationContext } from "../src/lib/ai/task-authorization";
+import type { AgentHandler } from "../src/lib/ai/agent-orchestrator";
+import { planReadyMissionChildDispatches } from "../src/lib/ai/mission-child-dispatch-readiness";
+
+const parentTask = {
+  schemaVersion: 1,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human", id: "user-1" },
+  tenantId: "user-1",
+  intent: "mission.read",
+  mode: "read",
+  resourceScope: [{
+    type: "public_catalog_product",
+    id: "catalog-root",
+    tenantId: "user-1",
+  }],
+  capabilityIds: ["catalog.public.read"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-14T10:00:00.000Z",
+  expiresAt: "2026-11-14T10:10:00.000Z",
+};
+const childTask = {
+  schemaVersion: 1,
+  taskId: "33333333-3333-4333-8333-333333333333",
+  parentTaskId: parentTask.taskId,
+  principal: { kind: "human", id: "user-1" },
+  tenantId: "user-1",
+  intent: "catalog.public.read",
+  mode: "read",
+  resourceScope: [{
+    type: "public_catalog_product",
+    id: "catalog-root",
+    tenantId: "user-1",
+  }],
+  capabilityIds: ["catalog.public.read"],
+  policyVersion: "policy-v1",
+  correlationId: parentTask.correlationId,
+  createdAt: "2026-11-14T10:00:30.000Z",
+  expiresAt: "2026-11-14T10:09:00.000Z",
+};
+const plan = {
+  accepted: true,
+  executable: false,
+  goal: "Read catalog",
+  orderedSteps: [{
+    stepId: "catalog",
+    capabilityId: "catalog.public.read",
+    dependsOn: [],
+    assignedAgentId: "catalog-guide",
+  }],
+} as const;
+const authorizationContext: AiTaskAuthorizationContext = {
+  authenticated: true,
+  actorId: "user-1",
+  role: "customer",
+  tenantId: "user-1",
+  now: "2026-11-14T10:01:00.000Z",
+  resourceOwners: {},
+};
+
+describe("mission child dispatch readiness", () => {
+  test("returns a versioned readiness proposal without invoking the handler", () => {
+    let calls = 0;
+    const handler: AgentHandler = async () => {
+      calls += 1;
+      return {};
+    };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext,
+      }],
+      handlers: { "catalog-guide": handler },
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      ready: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        expectedVersion: 0,
+        agentId: "catalog-guide",
+      }],
+      deferred: [],
+    });
+    expect(calls).toBe(0);
+  });
+
+  test("defers a queued child until its prerequisite has succeeded", () => {
+    const dependentPlan = {
+      ...plan,
+      orderedSteps: [
+        ...plan.orderedSteps,
+        {
+          stepId: "second",
+          capabilityId: "catalog.public.read",
+          dependsOn: ["catalog"],
+          assignedAgentId: "catalog-guide",
+        },
+      ],
+    };
+    const dependentTask = {
+      ...childTask,
+      taskId: "44444444-4444-4444-8444-444444444444",
+    };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: dependentPlan as never,
+      children: [{
+        stepId: "second",
+        taskId: dependentTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: dependentTask,
+        authorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      ready: [],
+      deferred: [{
+        stepId: "second",
+        taskId: dependentTask.taskId,
+        reason: "dependency_or_concurrency",
+      }],
+    });
+  });
+
+  test("does not invoke a handler registry getter", () => {
+    let getterCalls = 0;
+    const handlers = Object.defineProperty({}, "catalog-guide", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return async () => ({});
+      },
+    });
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext,
+      }],
+      handlers,
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      ready: [],
+      deferred: [{
+        stepId: "catalog",
+        reason: "handler_unavailable",
+      }],
+    });
+    expect(getterCalls).toBe(0);
+  });
+
+  test("rejects a child task whose persisted identity differs from its linked task ID", () => {
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: "55555555-5555-4555-8555-555555555555",
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "child_contract_rejected",
+      detail: "child_task_id_mismatch",
+    });
+  });
+});
