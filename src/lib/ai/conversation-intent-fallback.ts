@@ -19,11 +19,11 @@ export function proposeAiIntentFromMessage(
   // Do not turn explicitly negated display requests into read operations.
   // This conservative guard intentionally prefers clarification over guessing.
   if (/\b(don't|do not|never|stop)\s+(show|display|list|find)\b/.test(text) ||
-      /(لا\s*(تعرض|تظهر|تجيب)|عدم\s*(عرض|اظهار)|متعرضش|مش\s*عايز\s*(اشوف|اشوفش))/.test(text)) {
+      /(لا\s*(تعرض|تظهر|تجيب|اريد\s*(ان\s*)?(تعرض|تظهر|اعرض|اظهر))|عدم\s*(عرض|اظهار)|متعرضش|ما\s*(تعرض|تظهر|تجيب)|مش\s*(عايز|محتاج)\s*(اشوف|اشوفش|اعرض|اظهر))/.test(text)) {
     return { candidates: [] };
   }
   const hasUnsupportedQualifier =
-    /\b(under|below|over|above|between|cheapest|cheaper|expensive|price|brand|category|near|nearby|last week|last month|today|yesterday|low stock|out of stock)\b|أقل|أكثر|أرخص|أغلى|السعر|سعر|فئة|تصنيف|أقرب|بالقرب|آخر أسبوع|آخر شهر|اليوم|أمس|قليل المخزون|نفد المخزون/.test(text);
+    /\b(under|below|over|above|between|cheapest|cheaper|expensive|price|brand|category|near|nearby|last week|last month|today|yesterday|low stock|out of stock)\b|اقل|اكثر|ارخص|اغلي|السعر|سعر|فئة|تصنيف|اقرب|بالقرب|اخر اسبوع|اخر شهر|اليوم|امس|قليل المخزون|نفد المخزون/.test(text);
   const add = (capabilityId: string, resourceId?: string) => {
     candidates.push({
       capabilityId,
