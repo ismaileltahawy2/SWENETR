@@ -255,3 +255,56 @@ The identity insert and product insert are separate D1 statements in the current
 This matrix authorizes no code extraction, schema change, migration, policy change, financial writer change, ledger write, payout, supplier write path, integration activation, deployment, merge or public release.
 
 **Next safe action:** finish the delegated financial-writer and all-stock-writer trace, then choose the public-read extraction candidate from the parent boundary reconciliation. Keep order placement, fulfillment, cancellation, restock and route command semantics unchanged until their owning contracts are reviewed.
+
+
+## 7. Fulfillment financial sub-transaction — delegated writer trace
+
+A second static pass inspected the fulfillment allocation statements and the delegated `settleHeldReferralReserve` implementation. This extends §3.2 without changing any financial policy.
+
+### 7.1 Initial fulfillment allocation transaction
+
+The accepted → fulfilled batch creates the allocation while the order is still accepted, then inserts the four TAHAWY component accrual rows, transitions the order to fulfilled, and writes route fulfillment evidence where route snapshots exist. The same batch may also create:
+- the held referral reserve for the combined registration/transaction referral pool;
+- Association live-currency reward rows for eligible distinct merchants;
+- Association held reserve for any unallocated/ambiguous portion;
+- Association TAHAWY reward rows and the separate TAHAWY Budget Surplus remainder/no-eligible rows;
+- live-currency Budget Surplus entries for clearly unearned Association portions;
+- the exact `commission_allocated` order event and a fulfillment guard row.
+
+The guard verifies the order is fulfilled, exactly one commission event exists, four component accruals match the allocation, referral reserve/reward/surplus totals conserve the referral share, Association reward/reserve/surplus totals conserve the Association pool, and any route evidence matches the immutable order route snapshot. The batch recovery helper reads back this complete evidence before treating an ambiguous result as committed.
+
+### 7.2 Held referral reserve settlement transaction
+
+The helper `src/lib/commerce/referral-settlement-writer.ts` is a separate Financial Ledger / Attribution settlement writer. It accepts only the authenticated merchant actor and allocation ID; it derives all amounts, beneficiaries, ancestry, route participants, snapshots and currency from persisted evidence.
+
+Its atomic batch writes, in fixed phases:
+1. `commission_referral_settlements` header in `preparing` state;
+2. `commission_reserve_reclassifications` mapping each held component to its exact destination;
+3. held `budget_surplus_entries` for no-attribution/remainder destinations;
+4. held `referral_tree_rewards`;
+5. held `transaction_referral_rewards`;
+6. `referral_tree_reward_path_contributions`;
+7. `transaction_referral_reward_route_participants`;
+8. `commission_referral_settlement_audit_events`;
+9. settlement header transition to `committed`.
+
+The `transaction_referral_rewards` insert can cause the database to append a matching `stockout_horizontal_entitlements` row through the after-insert trigger. The settlement commit guard independently requires the exact entitlement evidence for every horizontal reward. The `commission_referral_reserve_balances` view computes gross, consumed and pending values from the reserve and reclassification/destination evidence.
+
+**Critical distinction:** this operation reclassifies the held reserve into held reward/surplus destinations and records a committed accounting settlement. It does not pay a recipient, release a payout, call a payment provider, or move live currency externally. The current schema's payout path remains separately disabled/gated.
+
+### 7.3 Delegated settlement integrity evidence
+
+- `0122_referral_reserve_reclassification_ledger.sql`: settlement header, append-only reclassification ledger, exact source and destination checks, and full reserve/component conservation at commit.
+- `0123_referral_reserve_net_pool_conservation.sql`: reserve balance view and exact reclassification requirements before destination rows.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` through `0178_horizontal_entitlement_required_for_settlement_commit.sql`: trigger-generated horizontal entitlement, source-only beneficiary constraints, exact route/restock-epoch/sales evidence, three-entitlement cap, and commit-time entitlement completeness.
+- `tests/referral-settlement-writer-sqlite.test.ts`
+- `tests/referral-settlement-atomic-batch.test.ts`
+- `tests/referral-settlement-horizontal-entitlement-contract.test.ts`
+- `tests/referral-settlement-attribution-sqlite.test.ts`
+- `tests/commerce-ledger-sqlite.test.ts`
+
+### 7.4 Ownership conclusion
+
+Order Management emits the fulfilled-order fact and coordinates the allocation transaction. Attribution & Commission derives eligibility and destination amounts. Financial Ledger owns reserve reclassification and immutable accounting destinations. Route & Fulfillment supplies the immutable hop/order fulfillment evidence. Inventory restock epochs are inputs to horizontal entitlement validation. No one of these contexts should absorb the others' authoritative facts.
+
+This source trace is more complete than the initial §3.2 summary, but a full test-to-statement mapping and all remaining source-family reversal/compensation writers are still open.
