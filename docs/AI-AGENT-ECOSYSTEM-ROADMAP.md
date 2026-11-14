@@ -497,3 +497,7 @@ The dependency guard also rejects a dependent child link whose creation timestam
 ### Reconciliation snapshot prototype compatibility (2026-11-14)
 - Corrected the reconciliation gate to accept both ordinary and null-prototype state maps. The shared plain-data snapshotter intentionally emits null-prototype records; rejecting those maps made valid reconciliation proposals fail closed unconditionally.
 - Existing positive gate coverage exercises the full proposal path; no persistence or parent-state transition was enabled.
+### Plan and dispatch authorization snapshot isolation (2026-11-14)
+- Mission plan persistence, plan loading, and the plan-proposal validator now snapshot untrusted inputs before schema parsing or database access.
+- Persisted dispatch readiness now copies every per-child authorization context and the server-owned handler registry before its first asynchronous storage read. Later caller mutations cannot swap identity/tenant facts or remove/replace handlers mid-validation.
+- Added getter-rejection and asynchronous mutation regression tests. The copied handler registry remains proposal-only; no handler is invoked.
