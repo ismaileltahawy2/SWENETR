@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 
 const boundedId = z.string().trim().min(1).max(128);
-const isoTimestamp = z.string().datetime({ offset: true });
+const isoTimestamp = z.string().refine(isValidAiTaskTimestamp, "Expected a valid timezone-qualified ISO timestamp.");
 
 export const taskPrincipalSchema = z.object({
   kind: z.enum(["human", "system", "agent"]),
