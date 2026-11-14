@@ -250,3 +250,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Expanded the scoped stock write map: initial listing stock, order decrement, cancellation restore, and trigger-applied restock event. The repository-wide stock-writer search remains incomplete; no absence claim is made.
 - No business rule, commission percentage, ledger, reserve, TAHAWY, FX or payout behavior changed. Documentation-only source inspection; no tests run.
 - Remaining core audit: enumerate all ledger-family triggers/no-replace constraints and complete the repository-wide stock-writer and canonical identity lifecycle search before any code extraction.
+
+
+### Canonical aggregate catalog reconciliation — 2026-11-14
+
+- Added `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md` to reconcile the two pre-existing target aggregate catalogs into one canonical vocabulary.
+- Mapped shared entities and lifecycle boundaries while preserving current-source status separately from target-only aggregates.
+- Identified a context-count discrepancy: the source reconciliation says 15 contexts, while the catalogs do not normalize Supplier Workspace and Independent Assurance consistently. Numeric count is therefore not treated as a frozen invariant.
+- Confirmed key source/target gaps: role enum is not business membership; product row still combines listing/price/stock; current order events are not a general outbox; canonical identity helper is not a full versioned persisted lifecycle.
+- No business decision, schema, migration, runtime source or financial behavior changed. Static documentation reconciliation only; no tests run.
+- Next: canonical machine-readable context registry, then full table/trigger ownership map and source-family reversal/compensation lineage.
