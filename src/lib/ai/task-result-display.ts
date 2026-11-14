@@ -3,7 +3,7 @@ const AI_TASK_RESULT_FIELDS = new Set([
   "currencyMinorDigits", "availableStock", "status", "createdAt",
   "displayName", "activeProductCount", "productId", "productTitle",
   "merchantName", "quantity", "unitPriceMinor", "totalMinor", "stock",
-  "eventType",
+  "eventType", "registrations", "products", "orders", "completed",
 ]);
 
 /**
