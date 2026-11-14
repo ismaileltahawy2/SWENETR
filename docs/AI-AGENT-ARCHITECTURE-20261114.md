@@ -239,3 +239,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Planner input cannot supply agent IDs, handlers, tools, SQL, URLs, identity, tenant, role, or execution controls.
 - The returned plan is explicitly non-executable. It does not create tasks or authorize resources; child tasks still require independent session-bound authorization and audit integration.
 - Added regression coverage for graph integrity, policy boundaries, role denial, resource scope, and injection rejection. Mission dispatch/delegation remains disabled.
+
+### Persisted mission recovery integration (2026-11-14)
+- The authenticated `getMyAiMissionStatus` read endpoint now uses the persisted reconciliation planner rather than reconstructing child progress from a partial join.
+- The read path reloads the immutable plan for the session-derived owner, validates each linked child against its full append-only audit chain, and derives lifecycle and recovery projections from the same verified child snapshot.
+- The endpoint returns verified progress, unresolved steps, and a proposal-only parent reconciliation result. It does not apply transitions, timeout children, retry work, cancel in-flight work, or dispatch agents.
+- Expired root missions remain eligible for read-only recovery assessment; expiry must not prevent the system from identifying expired child work. A regression test verifies timeout proposals are surfaced while parent and child ledger rows remain unchanged.
+- The endpoint currently classifies a child as stale after five minutes without a recorded state event. This is an observation threshold only and does not itself authorize any state change.
+- The D1-backed loader, recovery composition, and persisted reconciliation planner have SQLite-backed regression coverage. Local Bun execution remains unverified; CI status must be checked against the exact branch head.
