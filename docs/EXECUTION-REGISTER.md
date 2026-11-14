@@ -408,3 +408,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Identified owner minor-unit totals grouped only by currency, bucket and order precision; TAHAWY owner counts similarly omit release identity. Exact TAHAWY strings are deliberately not SQLite-SUMmed.
 - Confirmed account TAHAWY status intentionally fails closed for non-empty books because persisted rows lack trusted currency-definition release identity; empty books can be returned safely. Claim readback also lacks release identity.
 - Required full tuple provenance in detail rows, aggregates, readback and reversal; preserve `legacy_unknown` separately. No runtime/schema/migration/ledger changes; tests not run; production D1 state unknown.
+
+
+### 2026-11-14 — Financial entitlement and reserve guard matrix
+- Added `SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md` after reviewing core ledger migrations 0064/0066/0068/0069/0071/0122/0164/0165/0171/0181/0182/0183 and the referral settlement writer.
+- Consolidated current immutable/no-delete/no-replace, payout-disable, source-match, reserve conservation, exact TAHAWY, and paired-projection controls across allocations, accruals, reserves, referral rewards, Association rewards, surplus, settlement/reclassification and aggregation claims.
+- Confirmed 0183 adds immutable source precision to selected reward rows but no currency-definition release identity; several other ledger families still lack source precision or persist only currency code. Existing NULL precision rows require reviewed evidence, not current-registry backfill.
+- Specified a coordinated migration sequence rather than piecemeal table upgrades. Documentation/static inspection only; no tests run; no runtime/schema/migration/ledger changes; production D1 applied state unknown.
