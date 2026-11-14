@@ -109,6 +109,28 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
+  test("rejects duplicate resource and capability entries in dormant delegation contracts", () => {
+    const delegation = {
+      schemaVersion: 1 as const,
+      parentTaskId: task.taskId,
+      delegatedByAgentId: "agent-a",
+      delegateAgentId: "agent-b",
+      tenantId: "tenant-1",
+      resourceIds: ["order-1"],
+      capabilityIds: ["orders.customer.read-own"],
+      expiresAt: "2026-11-13T10:05:00.000Z",
+      revocationRef: "revocation-1",
+    };
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      resourceIds: ["order-1", "order-1"],
+    }).success).toBe(false);
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
+    }).success).toBe(false);
+  });
+
   test("enforces an explicit task lifecycle and terminal states", () => {
     expect(canTransitionAiTask("queued", "policy_checked")).toBe(true);
     expect(canTransitionAiTask("policy_checked", "failed")).toBe(true);
