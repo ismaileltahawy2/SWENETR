@@ -145,3 +145,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The task-row UPDATE itself now requires the exact preceding audit-event version and a non-future event timestamp. This is checked before mutation, not only during the subsequent event append.
 - This closes a partial-commit edge case where a missing prior event could otherwise allow the task row to advance while the append step affected zero rows.
 - Added regression coverage that removes a prior event in a controlled in-memory database and verifies the task row remains unchanged.
+
+
+### Audit source-state continuity
+- Both the task-row update and event append now require the exact prior audit-event version, its `to_state` equal to the transition's `from` state, and a timestamp no later than the proposed transition.
+- This verifies continuity of the persisted state/event chain before changing task state; missing, future-dated, or state-divergent prior events fail closed.
+- Regression coverage includes missing prior events and a prior event whose state diverges from the task transition source.
