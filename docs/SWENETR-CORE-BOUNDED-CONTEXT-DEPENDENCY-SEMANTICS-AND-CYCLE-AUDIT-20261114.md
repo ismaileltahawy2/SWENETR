@@ -97,3 +97,29 @@ Before module extraction, publish a second registry version with typed edges. Fo
 ## 7. Status and limitations
 
 This is a deterministic analysis of the current JSON dependency arrays. It does not inspect every import, migration, SQL statement or runtime call and does not prove actual code cycles. It is not a frozen domain decision. No code, schema, migration, financial policy, data or runtime behavior was changed; no tests were run.
+
+
+## 8. Source-code composition evidence (separate from the context graph)
+
+A focused import scan of `src/lib/api/commerce.functions.ts` at this branch revision records 47 static import declarations:
+- 26 from `../commerce/*`;
+- 17 from `../ai/*`;
+- 3 framework/validation imports (`@tanstack/react-start`, its server adapter and `zod`);
+- 1 server binding import (`../bindings.server`).
+
+The AI capability registry is imported twice from the same module in separate declarations; this is a source hygiene observation only and is not changed in this documentation pass.
+
+The reviewed commerce query modules (`catalog-queries.ts`, `merchant-dashboard-queries.ts`, `customer-order-queries.ts`, `stockout-route-queries.ts`) import the D1 database type and accept the database handle as an argument. They do not import the API composition root or binding accessor. The reviewed referral settlement writer similarly receives D1 and composes explicit helper modules rather than importing the API root. The reviewed AI policy/task modules do not import the commerce API composition root or commerce writer modules; AI read projections use type-only commerce read-model references.
+
+This supports one source-backed direction for the reviewed seams: the API composition root currently composes commerce and AI modules; the reviewed domain query/writer modules do not call back into that root. It does **not** establish a repository-wide acyclic import graph, because this scan did not recursively inspect every transitive import or every source file. It also does not mean the 50 conceptual context edges are the same as these import declarations.
+
+### Safe extraction implication
+
+Keep the composition root as an outer adapter while extracting narrow, dependency-injected domain modules. A candidate adapter split should move handlers and their validation/composition imports together only after:
+- all route/UI/test callers are mapped;
+- server-function serialization and client/server import boundaries are verified by build;
+- the same D1 handle, actor scope, first-primary consistency and response-cookie semantics are preserved;
+- source-coupled tests are migrated with their handler source;
+- the exact current-head build, typecheck, security tests and relevant D1 integration tests pass.
+
+The 47-import count is a snapshot of one file, not a module extraction score or a claim that all imports are runtime dependencies. Do not mechanically consolidate or move imports as a substitute for a verified adapter boundary.
