@@ -57,13 +57,13 @@ export async function createAiTaskRun(
     ).bind(
       task.taskId, task.tenantId, task.principal.kind, task.principal.id,
       task.mode, task.idempotencyKey ?? null, task.approvalRef ?? null,
-      JSON.stringify(task), task.createdAt, task.createdAt,
+      JSON.stringify(task), task.createdAt, candidate.now,
     ),
     db.prepare(
       `INSERT INTO ai_task_state_events
         (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
        VALUES (?,?,0,NULL,'queued',?,?, 'task_created',?)`,
-    ).bind(stableEventId(task.taskId, 0), task.taskId, actor.kind, actor.id, task.createdAt),
+    ).bind(stableEventId(task.taskId, 0), task.taskId, actor.kind, actor.id, candidate.now),
   ];
   try {
     const results = await db.batch(statements);
