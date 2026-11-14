@@ -68,18 +68,18 @@ export async function persistReadyMissionChildren(input: {
   if (!safePayload || typeof safePayload !== "object" || Array.isArray(safePayload)) {
     return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
   }
-  const candidate = { ...(safePayload as object), db } as typeof input;
+  const request = { ...(safePayload as object), db } as typeof input;
   const progress = deriveAiMissionProgress(
-    candidate.plan,
-    candidate.states,
-    candidate.maxConcurrency ?? 2,
+    request.plan,
+    request.states,
+    request.maxConcurrency ?? 2,
   );
   if (!progress.accepted) {
     return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
   }
 
   const candidateByStep = new Map<string, MissionChildPersistenceCandidate>();
-  for (const candidate of candidate.candidates) {
+  for (const candidate of request.candidates) {
     if (!candidate || typeof candidate.stepId !== "string" ||
         candidateByStep.has(candidate.stepId)) {
       return { accepted: false, executable: false, reason: "duplicate_candidate" };
@@ -100,13 +100,13 @@ export async function persistReadyMissionChildren(input: {
   // audit ordering. Each insert remains independently atomic at the database.
   for (const stepId of selectedStepIds) {
     const candidate = candidateByStep.get(stepId)!;
-    const result = await persistAiMissionChildTask(candidate.db, {
-      parentTask: candidate.parentTask,
-      plan: candidate.plan,
+    const result = await persistAiMissionChildTask(request.db, {
+      parentTask: request.parentTask,
+      plan: request.plan,
       stepId,
       childTask: candidate.childTask,
       authorizationContext: candidate.authorizationContext,
-      now: candidate.now,
+      now: request.now,
     });
     results.push({ stepId, result });
   }
