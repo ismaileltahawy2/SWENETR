@@ -221,6 +221,38 @@ export async function loadMissionChildAuditSnapshot(
       });
     }
 
+    // Re-read every child row and its complete event chain after validation.
+    // A transition committed after the first batched read invalidates this
+    // composite snapshot even when the parent itself has not changed.
+    const [tasksAfterResult, eventsAfterResult] = await db.batch([
+      db.prepare(
+        `SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at
+         FROM ai_task_runs WHERE task_id IN (${placeholders})`,
+      ).bind(...ids),
+      db.prepare(
+        `SELECT id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at
+         FROM ai_task_state_events WHERE task_id IN (${placeholders}) ORDER BY task_id,version`,
+      ).bind(...ids),
+    ]);
+    const tasksAfter = (tasksAfterResult.results ?? []) as TaskRow[];
+    const eventsAfter = (eventsAfterResult.results ?? []) as EventRow[];
+    const stableRows = <T extends Record<string, unknown>>(rows: T[], keys: (keyof T)[]) =>
+      rows.map((row) => keys.map((key) => row[key])).sort((a, b) =>
+        JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const taskKeys: (keyof TaskRow)[] = [
+      "task_id", "tenant_id", "principal_kind", "principal_id", "mode",
+      "envelope_json", "state", "version", "created_at", "updated_at",
+    ];
+    const eventKeys: (keyof EventRow)[] = [
+      "id", "task_id", "version", "from_state", "to_state", "actor_kind",
+      "actor_id", "reason_code", "occurred_at",
+    ];
+    if (tasksAfter.length !== tasks.length || eventsAfter.length !== events.length ||
+        JSON.stringify(stableRows(tasks, taskKeys)) !== JSON.stringify(stableRows(tasksAfter, taskKeys)) ||
+        JSON.stringify(stableRows(events, eventKeys)) !== JSON.stringify(stableRows(eventsAfter, eventKeys))) {
+      return { ok: false, executable: false, reason: "audit_chain_invalid" };
+    }
+
     // Re-read the parent after child/event validation. A concurrent parent
     // transition invalidates this composite read model; callers must reload.
     const parentAfter = await db.prepare(
