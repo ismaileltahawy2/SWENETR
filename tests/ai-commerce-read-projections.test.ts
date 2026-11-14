@@ -4,6 +4,7 @@ import {
   projectAiOrderTimelineEvent,
   projectAiPublicCatalogOffer,
   projectAiPublicMerchantSummary,
+  projectAiPublicPlatformStats,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
 } from "../src/lib/ai/commerce-read-projections";
@@ -173,5 +174,26 @@ describe("AI commerce read projections", () => {
     expect(projection).not.toHaveProperty("unexpected_internal_field");
     expect(projection).not.toHaveProperty("customer_user_id");
   });
+
+
+  test("projects aggregate platform counters without accepting entity or contact fields", () => {
+    const projection = projectAiPublicPlatformStats({
+      registrations: 120,
+      products: 80,
+      orders: 50,
+      completed: 37,
+      users: [{ id: "private-user" }],
+      customer_phone: "+201000000000",
+    } as never);
+    expect(projection).toEqual({
+      registrations: 120,
+      products: 80,
+      orders: 50,
+      completed: 37,
+    });
+    expect(JSON.stringify(projection)).not.toContain("private-user");
+    expect(JSON.stringify(projection)).not.toContain("+201000000000");
+  });
+
 
 });
