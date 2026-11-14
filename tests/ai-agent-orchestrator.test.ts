@@ -72,6 +72,26 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+  test("passes a deeply frozen task scope to the registered agent handler", async () => {
+    const task = makeTask();
+    let frozenScope = false;
+    const result = await dispatchAgentTask({
+      task,
+      authorization: auth,
+      handlers: { "catalog-guide": async ({ task: handlerTask }) => {
+        frozenScope =
+          Object.isFrozen(handlerTask) &&
+          Object.isFrozen(handlerTask.principal) &&
+          Object.isFrozen(handlerTask.capabilityIds) &&
+          Object.isFrozen(handlerTask.resourceScope) &&
+          Object.isFrozen(handlerTask.resourceScope[0]);
+        return validResult(task);
+      } },
+    });
+    expect(frozenScope).toBe(true);
+    expect(result.status).toBe("succeeded");
+  });
+
   test("validates handler output and rejects attempted side effects or sensitive fields", async () => {
     const task = makeTask();
     const good = await dispatchAgentTask({
