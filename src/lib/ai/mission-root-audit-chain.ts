@@ -134,7 +134,8 @@ export function validateMissionRootAuditChain(input: {
           event.to_state !== "queued" ||
           event.actor_kind !== "human" ||
           event.actor_id !== task.principal.id ||
-          event.reason_code !== "task_created") {
+          event.reason_code !== "task_created" ||
+          event.occurred_at !== task.createdAt) {
         return { accepted: false, executable: false, reason: "event_transition_mismatch" };
       }
     } else if (event.from_state !== priorState ||
