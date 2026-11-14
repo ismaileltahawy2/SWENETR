@@ -5,6 +5,7 @@ import { snapshotPlainData } from "./plain-data-snapshot";
 import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import { validateMissionChildTask } from "./mission-child-task-contract";
+import { validateAiMissionPlanProposal } from "./mission-plan-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import {
   aiTaskEnvelopeSchema,
@@ -114,22 +115,39 @@ export function planReadyMissionChildDispatches(input: {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
   if (!plan || plan.accepted !== true || plan.executable !== false ||
+      typeof plan.goal !== "string" ||
       !Array.isArray(plan.orderedSteps) || plan.orderedSteps.length < 1 ||
-      plan.orderedSteps.length > 8) {
-    return { accepted: false, executable: false, reason: "invalid_plan" };
-  }
-  if (!Array.isArray(childrenInput) || childrenInput.length > plan.orderedSteps.length) {
-    return { accepted: false, executable: false, reason: "invalid_children" };
-  }
-
-  const stepIds = new Set(plan.orderedSteps.map((step) => step.stepId));
-  if (stepIds.size !== plan.orderedSteps.length ||
+      plan.orderedSteps.length > 8 ||
       plan.orderedSteps.some((step) =>
-        !step || typeof step.stepId !== "string" || !step.stepId.trim() ||
-        typeof step.assignedAgentId !== "string" || !step.assignedAgentId.trim()
+        !step || typeof step !== "object" ||
+        typeof step.stepId !== "string" ||
+        typeof step.capabilityId !== "string" ||
+        typeof step.assignedAgentId !== "string" ||
+        !Array.isArray(step.dependsOn)
       )) {
     return { accepted: false, executable: false, reason: "invalid_plan" };
   }
+  const revalidatedPlan = validateAiMissionPlanProposal({
+    goal: plan.goal,
+    steps: plan.orderedSteps.map((step) => ({
+      stepId: step.stepId,
+      capabilityId: step.capabilityId,
+      ...(step.resourceId !== undefined ? { resourceId: step.resourceId } : {}),
+      dependsOn: step.dependsOn,
+    })),
+  }, input.role);
+  if (!revalidatedPlan.accepted ||
+      revalidatedPlan.orderedSteps.length !== plan.orderedSteps.length ||
+      revalidatedPlan.orderedSteps.some((step, index) =>
+        step.assignedAgentId !== plan.orderedSteps[index]?.assignedAgentId
+      )) {
+    return { accepted: false, executable: false, reason: "invalid_plan" };
+  }
+  const safePlan = revalidatedPlan;
+  if (!Array.isArray(childrenInput) || childrenInput.length > safePlan.orderedSteps.length) {
+    return { accepted: false, executable: false, reason: "invalid_children" };
+  }
+  const stepIds = new Set(safePlan.orderedSteps.map((step) => step.stepId));
   const seenSteps = new Set<string>();
   const seenTasks = new Set<string>();
   const children: ChildInput[] = [];
@@ -160,7 +178,7 @@ export function planReadyMissionChildDispatches(input: {
     }
     const contract = validateMissionChildTask({
       parentTask: parent,
-      plan,
+      plan: safePlan,
       stepId: child.stepId,
       childTask: child.task,
     });
@@ -188,7 +206,7 @@ export function planReadyMissionChildDispatches(input: {
 
   const lifecycle = projectMissionLifecycle({
     parentTaskId: parent.taskId,
-    plan,
+    plan: safePlan,
     children: children.map((child) => ({
       stepId: child.stepId,
       taskId: child.taskId,
@@ -200,7 +218,7 @@ export function planReadyMissionChildDispatches(input: {
     return { accepted: false, executable: false, reason: "invalid_children", detail: lifecycle.reason };
   }
   const readySteps = new Set(lifecycle.progress.readyForAuthorization);
-  const stepById = new Map(plan.orderedSteps.map((step) => [step.stepId, step]));
+  const stepById = new Map(safePlan.orderedSteps.map((step) => [step.stepId, step]));
   const ready: Extract<MissionChildDispatchReadiness, { accepted: true }>["ready"] = [];
   const deferred: Extract<MissionChildDispatchReadiness, { accepted: true }>["deferred"] = [];
 
