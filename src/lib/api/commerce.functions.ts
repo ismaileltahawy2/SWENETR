@@ -23,9 +23,7 @@ import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggreg
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
 import { getPublicPlatformStats } from "../commerce/public-stats-queries";
-import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
-import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
-import { listMerchantOrders } from "../commerce/merchant-order-queries";
+import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
@@ -33,7 +31,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
+import { projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 
