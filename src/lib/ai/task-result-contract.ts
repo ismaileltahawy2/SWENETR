@@ -115,7 +115,14 @@ const capabilityOutputSchemas = {
 const capabilityResourceTypes = Object.fromEntries(
   listAgentCapabilities()
     .filter((entry) => entry.mode === "read")
-    .map((entry) => [entry.id, entry.resourceTypes[0]]),
+    .map((entry) => {
+      // The current result envelope binds exactly one resource per task.
+      // Fail closed if a future capability declares an ambiguous resource set.
+      if (entry.resourceTypes.length !== 1) {
+        throw new Error(`Read capability ${entry.id} must declare exactly one resource type.`);
+      }
+      return [entry.id, entry.resourceTypes[0]];
+    }),
 ) as Record<ReadCapabilityId, string>;
 
 const boundedReadOutput = z.union([
