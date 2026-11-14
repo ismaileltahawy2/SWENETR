@@ -260,3 +260,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed key source/target gaps: role enum is not business membership; product row still combines listing/price/stock; current order events are not a general outbox; canonical identity helper is not a full versioned persisted lifecycle.
 - No business decision, schema, migration, runtime source or financial behavior changed. Static documentation reconciliation only; no tests run.
 - Next: canonical machine-readable context registry, then full table/trigger ownership map and source-family reversal/compensation lineage.
+
+
+### Provisional bounded-context registry — 2026-11-14
+
+- Added `schemas/swenetr-core-bounded-context-registry-v1.json` with 16 candidate context records, provisional IDs, purposes, aggregate roots, source evidence and dependencies.
+- The earlier count of 15 is retained as a prior reported value, not silently overwritten. The canonical count remains unfrozen until owner review and table/trigger ownership mapping.
+- Registry is a target index, not a runtime module map, service split, schema contract or implementation authorization.
+- No runtime code, schema, migration or financial behavior changed. No tests run.
