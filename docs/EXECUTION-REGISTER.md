@@ -429,3 +429,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed cancellation is merchant-only and pre-allocation (`pending`/`accepted`); migration 0012 blocks post-allocation cancellation. Exact primary readback prevents duplicate stock restoration.
 - No customer cancellation, refund, chargeback/dispute or general post-fulfillment compensation endpoint was established. Database reversal rows/guards do not establish an available application workflow.
 - Distinguished ambiguous-write recovery from economic compensation. No tests run; no runtime/schema/migration/ledger changes; production D1 applied state unknown.
+
+
+### 2026-11-14 — Stockout, retroactive commission and Association read boundaries
+- Added `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
+- Mapped public route discovery versus merchant route commands/history/candidate reads; order placement revalidates route IDs and fulfillment writes separate evidence. Route discovery is not reservation or entitlement.
+- Confirmed retroactive commission module requires complete scan proof and verified immutable currency release provenance; output is explicitly raw minor-unit analysis with `financialActionAuthorized: false`. No endpoint was found in the inspected commerce API exposing it as a reconciliation command.
+- Confirmed owner Budget Surplus reads are owner-bound and policy updates are audited metadata changes, not settlement. Currency release identity remains absent from some read aggregates.
+- Static inspection only; no tests or operational changes.
