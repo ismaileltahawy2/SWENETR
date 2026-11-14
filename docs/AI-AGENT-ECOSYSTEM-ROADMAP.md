@@ -515,3 +515,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - This invariant previously existed in the persisted lifecycle projection but was not enforced by direct scheduler callers such as the child-persistence coordinator. Enforcing it in the shared reducer prevents forged or stale state snapshots from being interpreted as valid progress at a lower boundary.
 - Added direct regression cases for both premature running and premature success. The change is validation-only; it does not authorize, persist, or dispatch work.
 - Exact code head `8b1daca5f2b0b1f97f99a06fffa470d8d17042b6`: CircleCI `ci/circleci: verify` passed. No local Bun test run is claimed.
+
+
+### Mission child coordinator input-shape hardening (2026-11-14)
+- The dependency-aware child persistence coordinator now requires a bounded candidate array and validates each candidate record and step identifier before iteration.
+- Missing/non-array, oversized, null, array-shaped, or malformed candidate entries fail closed before any child task or parent-step link can be written. Duplicate valid step candidates retain their distinct duplicate-candidate rejection.
+- Added SQLite regression coverage asserting malformed batches create neither child task rows nor child-link rows. The coordinator remains persistence-only and children remain queued; this change does not enable dispatch.
