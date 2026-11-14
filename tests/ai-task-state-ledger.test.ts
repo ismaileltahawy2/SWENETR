@@ -536,4 +536,39 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+  test("rolls back a state update when its audit event version is already occupied", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      // Simulate a corrupted/pre-existing future event. The normal insert guard
+      // prevents this state; removing it lets this test exercise the unique-key
+      // conflict path and prove the state update is rolled back with the event.
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_event_matches_current_state");
+      sqlite.query(`INSERT INTO ai_task_state_events
+        (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+        VALUES (?,?,?,?,?,?,?,?,?)`).run(
+          "ai-task-event:" + task.taskId + ":1", task.taskId, 1,
+          "queued", "policy_checked", "system", "corrupt-fixture",
+          "preexisting_conflict", now,
+        );
+
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "policy_preflight_passed",
+        now,
+      })).toEqual({ ok: false, reason: "state_conflict" });
+
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });
