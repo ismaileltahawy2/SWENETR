@@ -267,7 +267,7 @@ describe("evidence-bound conversation answer composer", () => {
     }, "en");
     expect(customerAnswer).toMatchObject({
       status: "completed",
-      summary: "1 orders were found in your purchase history.",
+      summary: "1 order was found in your purchase history.",
     });
 
     const merchantTask = createSessionBoundAiTask({
