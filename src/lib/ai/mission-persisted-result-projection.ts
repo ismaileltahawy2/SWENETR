@@ -111,7 +111,7 @@ export async function projectPersistedMissionResults(
 
   const resultByTask = new Set(projected.map((item) => item.taskId));
   for (const child of snapshot.children) {
-    if (["succeeded", "failed", "rejected", "awaiting_approval"].includes(child.state) &&
+    if (child.state === "succeeded" &&
         !resultByTask.has(child.taskId)) {
       return { accepted: false, executable: false, reason: "missing_terminal_result", taskId: child.taskId };
     }
@@ -120,7 +120,7 @@ export async function projectPersistedMissionResults(
   // Result validation is bounded but not instantaneous. Reload the complete
   // audit snapshot immediately before returning so a child transition during
   // validation cannot make this projection appear current.
-  const confirmed = await loadMissionRecoverySnapshot(db, input);
+  const confirmed = await loadMissionRecoverySnapshot(db, candidate);
   if (!confirmed.ok || confirmed.parentTaskId !== snapshot.parentTaskId ||
       confirmed.parentVersion !== snapshot.parentVersion ||
       confirmed.parentState !== snapshot.parentState ||
