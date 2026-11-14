@@ -26,7 +26,7 @@ export type AgentHandler = (
 
 export type AgentDispatchResult =
   | { status: "succeeded"; agentId: string; result: AiTaskResult }
-  | { status: "rejected"; reason: AgentDispatchPlan extends { accepted: false; reason: infer R } ? R : never }
+  | { status: "rejected"; reason: Extract<AgentDispatchPlan, { accepted: false }>["reason"] }
   | { status: "failed"; agentId: string; reason: "handler_unavailable" | "handler_failed" | "invalid_agent_result" };
 
 /**
