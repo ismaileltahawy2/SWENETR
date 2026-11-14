@@ -1348,3 +1348,7 @@ The six unresolved dependency edges now carry explicit owner decision gates for 
 
 ### Core adapter extraction readiness matrix — 2026-11-14
 Added `docs/SWENETR-CORE-ADAPTER-EXTRACTION-READINESS-MATRIX-20261114.md`, mapping all 29 core and nine AI-support server exports to proposed outer adapter families, with current route evidence, risk classification, server-only request-context responsibilities, domain ownership invariants, and exact extraction gates. The matrix preserves the current composition root and explicitly blocks handler movement until repository-wide caller/test closure, TanStack transport/build proof, session/security equivalence, test migration, transaction/readback preservation and exact-head validation are evidenced. This is an architecture plan only; no runtime extraction, tests or deployment was performed.
+
+
+### Adapter extraction test migration and vertical-slice gate — 2026-11-14
+Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20261114.md`. Mapped the three directly source-coupled test files and their behavioral responsibilities; specified the migration order from pure-domain and D1 integration tests through request-context and TanStack transport proof. Identified `getPublicStats` as a candidate read-only first slice only after exhaustive caller closure and production-build proof. No handler move or runtime change is authorized yet.
