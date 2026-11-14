@@ -209,3 +209,15 @@ The current approved scope is architecture and evidence design, plus the specifi
 #### Persisted referral path schema ceiling — confirmed
 
 Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 1–2^52. The TypeScript materializer mirrors this. Production loader accepts 64 edges, so paths of 53–64 edges pass loading but fail later materialization/persistence. Recommended alignment is loader/snapshot max 53 nodes (depth 0–52), not raising schema limits without separate approval. Boundary tests required across loader, snapshot, materializer, and SQLite.
+
+
+## Core product architecture workstream — 2026-11-14
+
+- Active focus is the SWENETR product's core architecture, not PDSE or specialist-agent orchestration.
+- Added `docs/SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md` from direct inspection of the baseline commit `a2d6d21fb47e77c2b69f2cb691b139d57bcd5b6c`.
+- Mapped product-facing routes to the 29 non-AI server functions and separately identified nine AI-support exports.
+- Recorded source-backed authorization boundaries and the critical multi-context transaction seams in order placement, order fulfillment/cancellation, product identity/listing creation and stockout routing.
+- Confirmed that supplier registration/landing is not a supplier commercial workflow, the developer route is not a complete owner governance center, and `/app` is a redirect rather than a unified workspace.
+- No runtime source, schema, migration, test, financial policy, ledger, payout, supplier write path, integration, deployment or production data was changed in this slice.
+- No tests were run; this is a static architecture/source reconciliation artifact.
+- **Next active task:** P0-CORE-1 statement-level write ownership matrix for `placeOrder`, `updateOrderStatus`, `createProduct`, `replenishMerchantProductStock`, and `createStockoutReferral`, tracing each SQL statement to its owning aggregate, migration trigger/constraint, readback/recovery path and tests. Do not begin the public-read extraction until this matrix is complete.
