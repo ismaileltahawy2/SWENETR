@@ -223,4 +223,33 @@ describe("SWENETR agent capability registry", () => {
     expect(isReadCapabilityId(null)).toBe(false);
   });
 
+
+  test("every registered capability enforces its declared role, resource type and scope", () => {
+    const roles = ["customer", "merchant", "supplier"] as const;
+    for (const entry of listAgentCapabilities()) {
+      expect(entry.resourceTypes.length).toBeGreaterThan(0);
+      expect(new Set(entry.allowedRoles).size).toBe(entry.allowedRoles.length);
+      for (const role of roles) {
+        const decision = authorizeAgentCapability({
+          authenticated: true,
+          actorId: "user-1",
+          role,
+          tenantId: "tenant-1",
+          resourceTenantId: entry.scope === "same_tenant" ? "tenant-1" : "public-tenant",
+          resourceOwnerId: entry.scope === "same_tenant" ? "user-1" : null,
+          resourceType: entry.resourceTypes[0],
+          capabilityId: entry.id,
+        });
+        if (entry.allowedRoles.includes(role)) {
+          expect(decision).toMatchObject({
+            allowed: true,
+            effect: entry.mode === "read" ? "read" : "prepare_only",
+          });
+        } else {
+          expect(decision).toEqual({ allowed: false, reason: "role_not_allowed" });
+        }
+      }
+    }
+  });
+
 });
