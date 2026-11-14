@@ -614,3 +614,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 
 
 - Contract inventory follow-up: added top-level validated input field names for the validated server functions, including the shared `authInput` schema used by registration. Exact field constraints/refinements and response DTOs remain pending; this field-name index is not a replacement for source schemas.
+
+
+## High-impact commerce server contracts — Pass 2 (2026-11-14)
+
+- Committed `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS2-20261114.md` covering eight high-impact server functions and their input constraints, authorization, first-primary session, write/recovery boundaries and result shapes.
+- Traced order placement idempotent replay and route snapshots; merchant status transitions and fulfillment recovery; stockout chain/notification evidence; held referral settlement; reporting-only FX; owner-policy compare-and-set/audit; TAHAWY claim-choice restrictions; and persisted AI human-approval evidence.
+- Explicitly retained all financial and AI capability boundaries: no payout/live-currency settlement, no TAHAWY issuance, and no AI command execution is implied by these workflows.
+- Next: helper SQL/trigger closure and response transport schemas, then repository-wide caller/test proof and exact-head build/transport tests before any extraction.
+- Static inspection only; no tests/build, runtime/schema/migration/financial changes, deployment, merge or public publication.
