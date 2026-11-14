@@ -326,3 +326,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 ### Root mission audit adversarial coverage (2026-11-14)
 - Expanded the pure root audit-chain test suite to cover non-contiguous event versions, initial-event actor substitution, future-dated creation records, and illegal state transitions in addition to valid history, missing events, persisted-mode mismatch, and final timestamp disagreement.
 - These tests exercise the validator's fail-closed behavior without mutating durable ledgers. They are committed for CI verification; local Bun execution is not claimed.
+
+### Persisted mission cancellation readiness projection (2026-11-14)
+- The verified mission recovery snapshot now derives a child-cancellation readiness proposal from the same audit-validated child rows used for lifecycle and recovery projections.
+- The authenticated mission-status response exposes cancellable child IDs with observed state/version, already-terminal child IDs, and executing children that require explicit in-flight resolution.
+- This is proposal-only metadata. No child transition, cancellation fan-out, credential revocation, retry, or dispatch is performed. Applying a proposal in a future workflow must reload the row and use the canonical optimistic-version ledger transition.
+- Added SQLite integration assertions that queued children appear as cancellable proposals in both the recovery snapshot and persisted reconciliation read model.
