@@ -13,11 +13,11 @@ const parentTask = {
 };
 const projection = {
   accepted: true as const, executable: false as const, parentTaskId,
-  progress: { total: 2 } as never, unresolvedStepIds: [],
+  progress: { states: { a: "succeeded", b: "succeeded" } } as never, unresolvedStepIds: [],
   terminalParentState: "succeeded" as const,
 };
 const recovery = {
-  accepted: true as const, executable: false as const,
+  accepted: true as const, executable: false as const, parentTaskId,
   timeoutCandidates: [], staleRequiresReconciliation: [],
   requiresInFlightResolution: [], terminal: ["task-a", "task-b"], healthy: [],
 };
