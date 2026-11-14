@@ -1298,3 +1298,58 @@ test("persisted result projection accepts policy-rejected children without synth
     db.close();
   }
 });
+
+
+test("rejects a child link inserted while the audit snapshot is being assembled", async () => {
+  const multiPlan = {
+    ...plan,
+    orderedSteps: [
+      { stepId: "catalog", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+      { stepId: "catalog_followup", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+    ],
+  };
+  const db = createDb(parentEnvelope, multiPlan);
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const base = asD1Read(db);
+    let batchCount = 0;
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: never[]) {
+        const result = await base.batch(statements as never);
+        batchCount += 1;
+        if (batchCount === 2) {
+          const inserted = await persistAiMissionChildTask(asD1(db), {
+            parentTask: parentEnvelope, plan: multiPlan as never,
+            stepId: "catalog_followup",
+            childTask: childEnvelope({ taskId: "44444444-4444-4444-8444-444444444444" }),
+            authorizationContext: {
+              authenticated: true, actorId: principalId, role: "customer",
+              tenantId, now: "2026-11-14T10:01:01.000Z", resourceOwners: {},
+            },
+            now: "2026-11-14T10:01:01.000Z",
+          });
+          expect(inserted).toMatchObject({ ok: true, stepId: "catalog_followup" });
+        }
+        return result;
+      },
+    } as unknown as Pick<D1Database, "prepare" | "batch">;
+    const snapshot = await loadMissionChildAuditSnapshot(racingDb, {
+      parentTaskId: parentId, tenantId, principalId,
+      role: "customer", now: "2026-11-14T10:01:02.000Z",
+    });
+    expect(snapshot).toMatchObject({
+      ok: false, executable: false, reason: "snapshot_changed",
+    });
+  } finally {
+    db.close();
+  }
+});
