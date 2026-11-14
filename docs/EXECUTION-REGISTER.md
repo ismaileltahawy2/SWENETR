@@ -769,3 +769,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Inspected all 19 scripts and 14 build/runtime configuration/generated-route files. No AI module import, AI server-function call or AI business dispatcher was found.
 - Classified `test-d1-local.sh` as schema smoke only and PDSE dispatch-readiness tooling as unrelated to AI command dispatch.
 - Remaining gates: global alias/dynamic import closure, client/server bundle proof, transport behavior tests, adversarial local D1 tests and production migration-state verification. No tests/build/runtime/schema/policy changes in this pass.
+ 
+
+## Residual source and adjacent test caller cross-check — Pass 18 (2026-11-14)
+
+- Added `docs/SWENETR-AI-CALLER-CLOSURE-RESIDUAL-SOURCE-AND-TEST-CROSSCHECK-PASS18-20261114.md`.
+- Inspected eight remaining tracked TS/TSX/JS source files and ten adjacent non-AI tests; no additional AI task consumer was found.
+- Identified three non-AI source-coupled tests reading `commerce.functions.ts`; they remain refactor migration dependencies.
+- Caller mapping is substantially expanded but not formally exhaustive for computed imports, aliases, generated/runtime references or external consumers. No runtime/schema/policy changes; no tests/build run.
