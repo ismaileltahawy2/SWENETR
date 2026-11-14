@@ -58,6 +58,16 @@ describe("bounded AI conversation request and intent resolution", () => {
       .toEqual({ accepted: false, reason: "invalid_request" });
   });
 
+  test("strips embedded C0 controls and DEL without damaging Arabic or Unicode text", () => {
+    expect(parseAiConversationRequest({
+      message: "مر\u0000حب\u007Fا\u0007",
+      correlationId,
+    })).toMatchObject({
+      accepted: true,
+      request: { message: "مرحبا" },
+    });
+  });
+
   test("resolves one registered read capability for the authenticated role", () => {
     expect(resolveAiIntentProposal({
       candidates: [{ capabilityId: "catalog.public.read", confidence: 0.95 }],
