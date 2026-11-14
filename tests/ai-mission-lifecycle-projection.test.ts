@@ -81,6 +81,17 @@ describe("read-only mission lifecycle projection", () => {
       .toMatchObject({ accepted: false, reason: "invalid_children" });
   });
 
+  test("rejects a child marked running or succeeded before its prerequisites", () => {
+    expect(projectMissionLifecycle({
+      parentTaskId, plan,
+      children: [
+        child("catalog", "child-catalog", "queued"),
+        child("stats", "child-stats", "succeeded"),
+        child("summary", "child-summary", "executing"),
+      ],
+    })).toMatchObject({ accepted: false, reason: "invalid_progress" });
+  });
+
   test("rejects invalid parent IDs and non-array child collections", () => {
     expect(projectMissionLifecycle({ parentTaskId: "not-a-uuid", plan, children: [] }))
       .toMatchObject({ accepted: false, reason: "invalid_parent_id" });
