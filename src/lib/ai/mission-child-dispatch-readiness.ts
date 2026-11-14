@@ -76,18 +76,45 @@ function isServerAuthorizationContext(
 ): value is AiTaskAuthorizationContext {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
+  const prototype = Object.getPrototypeOf(record);
+  if (prototype !== Object.prototype && prototype !== null) return false;
+
+  const descriptors = Object.getOwnPropertyDescriptors(record);
   const read = (key: string) => {
-    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    const descriptor = descriptors[key];
     return descriptor && "value" in descriptor ? descriptor.value : undefined;
   };
+  // The context is a server-created capability object, not an extensible
+  // bag supplied by a model/client. Reject accessors and unknown authority fields.
+  const allowedKeys = new Set([
+    "authenticated", "actorId", "role", "tenantId", "now", "resourceOwners",
+  ]);
+  if (Reflect.ownKeys(record).some((key) =>
+    typeof key !== "string" || !allowedKeys.has(key) ||
+    !("value" in (descriptors[key] ?? {}))
+  )) return false;
+
   const resourceOwners = read("resourceOwners");
+  if (!resourceOwners || typeof resourceOwners !== "object" ||
+      Array.isArray(resourceOwners)) return false;
+  const owners = resourceOwners as Record<string, unknown>;
+  const ownersPrototype = Object.getPrototypeOf(owners);
+  if (ownersPrototype !== Object.prototype && ownersPrototype !== null) return false;
+  const ownerDescriptors = Object.getOwnPropertyDescriptors(owners);
+  for (const key of Reflect.ownKeys(owners)) {
+    if (typeof key !== "string") return false;
+    const descriptor = ownerDescriptors[key];
+    if (!descriptor || !("value" in descriptor) ||
+        !(descriptor.value === null ||
+          (typeof descriptor.value === "string" && descriptor.value.length > 0 &&
+            descriptor.value.length <= 128))) return false;
+  }
+
   return read("authenticated") === true &&
     read("actorId") === parent.principal.id &&
     read("tenantId") === parent.tenantId &&
     read("role") === role &&
-    read("now") === now &&
-    !!resourceOwners && typeof resourceOwners === "object" &&
-    !Array.isArray(resourceOwners);
+    read("now") === now;
 }
 
 export function planReadyMissionChildDispatches(input: {
