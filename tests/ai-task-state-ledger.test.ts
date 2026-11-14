@@ -135,6 +135,42 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("allows prepare success only with its needs-input result", async () => {
+    const { sqlite, db } = createDatabase();
+    const prepareTask = {
+      ...task,
+      mode: "prepare" as const,
+      intent: "supplier.workspace.prepare",
+      resourceScope: [{ type: "supplier_workspace", id: "supplier-1", tenantId: "tenant-1" }],
+      capabilityIds: ["supplier.workspace.prepare"],
+    };
+    try {
+      await createAiTaskRun(db, { task: prepareTask, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: prepareTask.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+        actor: { kind: "system", id: "policy" }, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: prepareTask.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "prepare_proposal_ready", now,
+      });
+      const result = JSON.stringify({
+        schemaVersion: 1, taskId: prepareTask.taskId, tenantId: prepareTask.tenantId,
+        status: "needs_input", summary: "Human review is required.",
+        evidence: [{ resourceType: "supplier_workspace", resourceId: "supplier-1" }],
+        warnings: [], producedAt: now, sideEffectsPerformed: false,
+      });
+      sqlite.query("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)")
+        .run(prepareTask.taskId, prepareTask.tenantId, "needs_input", result, now);
+      expect(await transitionAiTaskRun(db, {
+        taskId: prepareTask.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "prepare_result_persisted", now,
+      })).toEqual({ ok: true, taskId: prepareTask.taskId, state: "succeeded", version: 3, repeated: false });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("does not mark read or prepare tasks successful before result persistence", async () => {
     const { sqlite, db } = createDatabase();
     try {
