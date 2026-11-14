@@ -13,7 +13,7 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. Handler results are validated against the capability-specific output schema and require `sideEffectsPerformed: false`.
 - The task/result lifecycle persists successful results and reconciles terminal task state using the existing ledgers. Idempotent retries replay the exact stored task result rather than re-running the adapter.
 - Dispatch enforces the immutable task deadline with an abort signal and race boundary. Caller cancellation is forwarded, its listener is removed after completion, and handler failures, policy rejections, and timeouts are reconciled to distinct terminal states.
-- The bounded conversation request contract accepts message text, locale, a correlation UUID, and an optional stable request UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields.
+- The bounded conversation request contract accepts message text, locale, a correlation UUID, and an optional stable request UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields. Its normalization strips actual C0 control characters and DEL while preserving Arabic and other Unicode; embedded-control regression coverage is included.
 - Intent proposals are treated as untrusted. The server-side gate intersects candidate capabilities with the registry and authenticated role, accepts only one high-confidence read capability, and requires explicit order IDs for order-timeline reads.
 - `prepareAiConversationTask` composes request validation, intent gating, and the existing session-bound task factory. It takes the actor from trusted server context and a separate server-generated idempotency key; it does not trust classifier-selected agent IDs or handler implementations.
 - The request correlation UUID is propagated unchanged into the generated task envelope. Correlation and idempotency remain separate fields.
@@ -58,6 +58,7 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
 - Commit `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
-- Exact head `5926572807879b25beb93ed627d831637d5fba08`: CircleCI `ci/circleci: verify` passed after the integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, owner control-plane UI/API, abort-listener cleanup, terminal failure-state correction, server-only classification boundary, and account-scoped rate limiting.
+- Exact head `89241fa917046d191c81a100d9e0fecfb501d27e`: CircleCI `ci/circleci: verify` passed after the integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, owner control-plane UI/API, abort-listener cleanup, terminal failure-state correction, server-only classification boundary, and account-scoped rate limiting.
+- Follow-up control-character normalization fix and regression test are committed after that passing head; the new head is awaiting CI verification. No passing result is claimed for the follow-up commits yet.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
