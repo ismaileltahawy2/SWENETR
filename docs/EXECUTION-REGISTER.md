@@ -543,3 +543,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Audited the 16-context registry: 50 directed declarations, 12 reciprocal pairs, and two non-trivial strongly connected components (10-context core commerce/identity/finance cluster; Governance & Trust ↔ Independent Assurance). These are cycles in the untyped target graph only, not proof of source import/runtime cycles.
 - Added `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`, a typed edge schema at `schemas/swenetr-core-context-dependency-edge-v1.schema.json`, and a 50-edge unclassified worklist at `schemas/swenetr-core-context-dependency-edges-v1-draft.json`.
 - The worklist intentionally marks every edge unresolved/unclassified; no inferred contract or transaction boundary is invented. Do not topologically sort this conceptual graph or use it to order code extraction. Classify evidence and generate a separate source-code contract graph first. No runtime/schema migration or tests.
+
+
+### 2026-11-14 — Source composition dependency evidence
+- Added a separate source-code composition observation to the context dependency audit: `commerce.functions.ts` has 47 static import declarations (26 commerce, 17 AI, 3 framework/validation, 1 binding). The AI capability registry is imported in two declarations.
+- Reviewed query modules and referral settlement writer receive D1 through explicit parameters and do not import the API composition root/binding accessor; reviewed AI policy/task modules do not import the commerce root or commerce writers. This is focused seam evidence, not a repository-wide import DAG proof.
+- Extraction remains gated on complete callers/tests, TanStack server-function build/serialization, same-handle actor/session semantics, and exact-head security/D1 tests.
