@@ -63,30 +63,21 @@ export function resolveAiIntentProposal(
     return { status: "rejected", reason: "invalid_proposal" };
   }
 
-  const registered = new Map(listAgentCapabilities().map((capability) => [capability.id, capability]));
-  const eligible = parsed.data.candidates.filter((candidate) => {
-    const capability = registered.get(candidate.capabilityId);
-    return capability !== undefined && capability.allowedRoles.includes(authenticatedRole);
-  });
-
-  if (eligible.length === 0) {
-    const known = parsed.data.candidates
-      .map((candidate) => registered.get(candidate.capabilityId))
-      .filter((capability) => capability !== undefined);
-    if (known.length > 0 && known.every((capability) => !capability.allowedRoles.includes(authenticatedRole))) {
-      return { status: "clarification_required", reason: "role_not_allowed" };
-    }
-    if (known.length > 0 && known.every((capability) => capability.mode !== "read")) {
-      return { status: "clarification_required", reason: "non_read_capability" };
-    }
-    return { status: "clarification_required", reason: "no_candidate" };
-  }
-  if (eligible.length !== 1) {
+  // Ambiguity is evaluated before role filtering. A denied or unknown
+  // alternative must not disappear and make a different candidate look unique.
+  if (parsed.data.candidates.length !== 1) {
     return { status: "clarification_required", reason: "ambiguous_candidates" };
   }
 
-  const candidate = eligible[0]!;
-  const capability = registered.get(candidate.capabilityId)!;
+  const candidate = parsed.data.candidates[0]!;
+  const registered = new Map(listAgentCapabilities().map((capability) => [capability.id, capability]));
+  const capability = registered.get(candidate.capabilityId);
+  if (!capability) {
+    return { status: "clarification_required", reason: "no_candidate" };
+  }
+  if (!capability.allowedRoles.includes(authenticatedRole)) {
+    return { status: "clarification_required", reason: "role_not_allowed" };
+  }
   if (capability.mode !== "read") {
     return { status: "clarification_required", reason: "non_read_capability" };
   }
