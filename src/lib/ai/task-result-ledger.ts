@@ -19,10 +19,17 @@ export async function persistAiTaskResult(
   db: Database,
   input: { task: unknown; result: unknown },
 ): Promise<PersistAiTaskResultOutcome> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
-  if (!parsedTask.success) return { persisted: false, reason: "invalid_task" };
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { persisted: false, reason: "invalid_task" };
+  }
+  const candidate = safeInput as { task?: unknown; result?: unknown };
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(candidate.task);
+  if (!parsedTask.success || candidate.result === undefined) {
+    return { persisted: false, reason: "invalid_task" };
+  }
 
-  const decision = validateAiTaskResult(parsedTask.data, input.result);
+  const decision = validateAiTaskResult(parsedTask.data, candidate.result);
   if (!decision.accepted) {
     return { persisted: false, reason: "result_rejected", decision };
   }
