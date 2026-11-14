@@ -611,3 +611,6 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Recorded method, validator presence, `requireDb()` use, explicit `withSession("first-primary")`, and distinct authorization boundaries.
 - Kept session authentication separate from role/ownership, protected admin identity, owner/Budget Surplus authorization, and AI capability authorization. Identified helper-delegated write paths that inline SQL scans would miss.
 - Remaining gates: full Zod schemas, response DTOs, helper/write/recovery closure, branch-level authorization proof, regenerated routes and exact-build transport verification. No runtime/tests/build changes.
+
+
+- Contract inventory follow-up: added top-level validated input field names for the validated server functions, including the shared `authInput` schema used by registration. Exact field constraints/refinements and response DTOs remain pending; this field-name index is not a replacement for source schemas.
