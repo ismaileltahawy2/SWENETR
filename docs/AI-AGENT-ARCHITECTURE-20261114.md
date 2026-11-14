@@ -209,3 +209,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Intent resolution now checks whether the proposal contains exactly one candidate before role filtering. Unknown or role-denied alternatives are not silently discarded to make a remaining candidate appear unique.
 - A proposal with multiple distinct candidates always requires clarification, including when one candidate is not permitted for the authenticated role or is not registered.
 - Added regressions for mixed allowed/role-denied and allowed/unknown candidate sets. Single-candidate role and capability checks remain unchanged.
+
+
+### Locale-correct clarification responses
+- Extracted clarification copy into a pure server-side helper keyed by the validated request locale and the finite clarification-reason union.
+- English requests now receive English clarification messages; Arabic requests receive Arabic messages. Fixed copy is used without interpolating classifier diagnostics, credentials, or untrusted values.
+- Added coverage for all seven clarification reasons in both locales and a fixed-copy assertion. This is presentation-layer localization; authorization decisions and candidate resolution are unchanged.
