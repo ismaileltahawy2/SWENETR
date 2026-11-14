@@ -1368,3 +1368,11 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Confirmed 38 `createServerFn` exports in `commerce.functions.ts`; mapped direct references across 14 route/server entry files, the public page component and 15 selected tests.
 - Classified exports into public reads, authenticated commerce workflows, stockout/notification, financial/owner-sensitive, AI task and public communication families. `getPublicStats` remains a possible narrow read-only slice, not approved for extraction.
 - Caller closure is explicitly partial: the inventory does not yet parse all 388 source/test files for aliased imports, re-exports, wrappers or generated references. No runtime extraction or test/build claim.
+
+
+## TanStack route and server transport audit — 2026-11-14
+
+- Added `docs/SWENETR-TANSTACK-ROUTE-AND-SERVER-TRANSPORT-BOUNDARY-AUDIT-20261114.md` after inspecting the build pipeline, Worker server entry, generated route tree and existing transport verification script.
+- Existing `check:server-transport` proves generated server/client ID correspondence for six functions only; it does not cover all 38 exports or full HTTP/session/DTO/error semantics.
+- Recorded a generated-route discrepancy: four source route modules (`/developer`, `/admin/approvals`, `/admin/ai-tasks/`, `/admin/ai-tasks/$taskId`) are absent from the checked-in `routeTree.gen.ts` snapshot. This remains unresolved, not labeled a runtime defect, because canonical build regenerates the route tree and was not run.
+- Extraction remains blocked on canonical build/route regeneration, exact-build transport proof and caller closure. No runtime change or test/build claim.
