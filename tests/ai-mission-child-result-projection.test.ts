@@ -178,6 +178,43 @@ describe("mission child result projection", () => {
     }
   });
 
+  test("rejects a forged plan agent assignment or child capability before accepting its result", () => {
+    const entry = {
+      stepId: "catalog", taskId: child.taskId, state: "succeeded",
+      task: child, result: completedResult,
+    };
+    const forgedAgentPlan = {
+      ...plan,
+      orderedSteps: [{ ...plan.orderedSteps[0]!, assignedAgentId: "buyer-support" }],
+    };
+    expect(projectMissionChildResults({
+      parentTask: parent,
+      plan: forgedAgentPlan,
+      children: [entry],
+    })).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "child_identity_mismatch",
+      detail: "agent_assignment_mismatch",
+    });
+
+    const forgedCapabilityTask = {
+      ...child,
+      intent: "merchants.public.directory.read",
+      capabilityIds: ["merchants.public.directory.read"],
+    };
+    expect(projectMissionChildResults({
+      parentTask: parent,
+      plan,
+      children: [{ ...entry, task: forgedCapabilityTask }],
+    })).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "child_identity_mismatch",
+      detail: "capability_mismatch",
+    });
+  });
+
   test("rejects result task or tenant mismatch and result/state disagreement", () => {
     expect(projectMissionChildResults({
       parentTask: parent,
