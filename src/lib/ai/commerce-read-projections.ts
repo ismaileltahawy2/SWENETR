@@ -3,6 +3,7 @@ import type { MerchantOrderSummary } from "../commerce/merchant-order-queries";
 import type { MerchantInventoryItem } from "../commerce/merchant-inventory-queries";
 import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
 import type { PublicMerchantSummary } from "../commerce/public-merchant-queries";
+import type { PublicPlatformStats } from "../commerce/public-stats-queries";
 
 export type AiPublicCatalogProjection = {
   id: string;
@@ -30,6 +31,25 @@ export function projectAiPublicCatalogOffer(offer: PublicCatalogOffer): AiPublic
     availableStock: offer.stock,
     status: offer.status,
     createdAt: offer.created_at,
+  };
+}
+
+export type AiPublicPlatformStatsProjection = {
+  registrations: number;
+  products: number;
+  orders: number;
+  completed: number;
+};
+
+/** Aggregate-only public platform counters; never accepts or returns entity records. */
+export function projectAiPublicPlatformStats(
+  stats: PublicPlatformStats,
+): AiPublicPlatformStatsProjection {
+  return {
+    registrations: stats.registrations,
+    products: stats.products,
+    orders: stats.orders,
+    completed: stats.completed,
   };
 }
 
