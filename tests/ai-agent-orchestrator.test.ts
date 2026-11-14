@@ -43,7 +43,7 @@ const validResult = (task: ReturnType<typeof makeTask>) => ({
 describe("AI agent orchestrator and first runtime", () => {
   test("keeps registered agent identities and policy arrays immutable at runtime", () => {
     const agents = listRegisteredAgents();
-    expect(Object.isFrozen(agents)).toBe(false);
+    expect(Object.isFrozen(agents)).toBe(true);
     for (const agent of agents) {
       expect(Object.isFrozen(agent)).toBe(true);
       expect(Object.isFrozen(agent.capabilityIds)).toBe(true);
