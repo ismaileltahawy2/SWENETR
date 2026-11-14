@@ -178,6 +178,26 @@ describe("mission child result projection", () => {
     }
   });
 
+  test("rejects accessor-backed plan fields without invoking getters", () => {
+    let getterCalls = 0;
+    const hostileStep = Object.defineProperty({
+      stepId: "catalog",
+      capabilityId: "catalog.public.read",
+      dependsOn: [],
+      assignedAgentId: "catalog-guide",
+    }, "assignedAgentId", {
+      enumerable: true,
+      get() { getterCalls += 1; return "catalog-guide"; },
+    });
+    const hostilePlan = { ...plan, orderedSteps: [hostileStep] };
+    expect(projectMissionChildResults({
+      parentTask: parent,
+      plan: hostilePlan,
+      children: [],
+    })).toMatchObject({ accepted: false, executable: false, reason: "invalid_children" });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects a forged plan agent assignment or child capability before accepting its result", () => {
     const entry = {
       stepId: "catalog", taskId: child.taskId, state: "succeeded",
