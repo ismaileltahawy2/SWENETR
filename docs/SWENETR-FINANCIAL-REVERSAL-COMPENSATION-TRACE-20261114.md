@@ -72,3 +72,48 @@ Existing test names must be mapped to exact assertions before they are counted a
 ## 6. Non-authorization
 
 This document changes no commission percentage, beneficiary split, eligibility rule, TAHAWY denomination, Association rule, currency, ledger, reserve, status, payout or runtime behavior. It authorizes no reversal, compensation, migration, schema change, deployment or financial action.
+
+
+## 7. Cross-ledger conservation and TAHAWY book invariants — 2026-11-14
+
+### 7.1 Referral share is one aggregate allocation boundary
+
+Migration 0103 implements aggregate conservation for the referral share of a single `commission_allocations` row. The database sums all four consuming families before accepting a new or increased entry:
+
+- `referral_tree_rewards`;
+- `transaction_referral_rewards`;
+- `commission_reserves` where `bucket_key='referral'`;
+- `budget_surplus_entries` where `bucket_key='referral'`.
+
+The combined amount plus the proposed insert/update must not exceed `commission_allocations.referral_share_minor`. The migration installs guards for insert and amount/allocation updates on both reward families, and insert/update on referral reserve rows. Migration 0104 replaces the Budget Surplus referral insert guard so it counts both reward families as well as reserves and prior surplus. This is a shared-pool invariant, not four independent per-table budgets.
+
+Migration 0097 additionally binds Referral Tree and Transaction Referral reward inserts to the exact allocation's order and currency; migration 0100 extends that consistency to updates of allocation, order and currency. These controls make allocation identity and aggregate pool conservation complementary: one prevents cross-order/currency attribution, the other prevents overconsumption of the common referral share.
+
+**Scope caveat:** the reviewed 0104 migration defines the Budget Surplus referral INSERT guard. This inspection alone does not establish every later UPDATE path, every other bucket's conservation, or all write paths across the complete migration history. Those require separate trigger/source tracing.
+
+### 7.2 TAHAWY aggregation is a distinct append-only claim book
+
+Migration 0072 creates `tahawy_aggregation_book_entries` as an append-only record of an account holder's selected route for an eligible TAHAWY source entitlement. The row captures source entitlement type/id, account, route choice, TAHAWY amount, source minor-unit amount, currency and precision, optional complete FX snapshot context, confirmed choice time, policy version and idempotency key.
+
+Database uniqueness enforces one claim per source entitlement regardless of route choice and at most one reversal per original claim. A reversal must exactly match the original claim's account, route, source identity, amount, currency/precision, FX context and policy version. UPDATE and DELETE are rejected; correction is by a new compensating row.
+
+The migration's own boundary is explicit: this book does not issue SWENETR, move live currency, mint, pay out, or convert. It does not itself authorize an account holder, establish source eligibility, or implement the settlement workflow. Those remain separate trusted-server/legal/accounting gates. This preserves the distinction between TAHAWY source accounting and live-currency settlement or Budget Surplus.
+
+### 7.3 Order snapshot and financial allocation remain separate facts
+
+Migration 0098 preserves the order's commercial snapshot, including `canonical_product_id`, and allows only the legacy commission-basis initialization from zero to the order total before any allocation exists. Referral reward allocation consistency then binds each reward to the exact allocation/order/currency. Architecturally, the order snapshot is the historical commercial fact; commission allocation is a separately identified financial calculation derived from that fact; downstream rewards/reserves consume bounded allocation shares and must not rewrite the order snapshot.
+
+### 7.4 Architectural ownership implications
+
+- Order Management owns the order lifecycle and immutable commercial snapshot.
+- Commission Allocation owns the per-order commission allocation fact and its component-share ceilings.
+- Referral Tree and Transaction Referral own their distinct beneficiary reward evidence while consuming one shared referral allocation pool.
+- Reserve & Settlement owns held reserve and reclassification evidence; reserve is not payout.
+- Budget Surplus owns a separate destination ledger while consuming only the remaining eligible share.
+- TAHAWY Aggregation owns source-linked route-choice claims/compensations; it is not a live-currency wallet or minting service.
+
+These are logical bounded-context responsibilities, not a claim of separate deployed services or new runtime write APIs.
+
+### 7.5 Verification boundary
+
+The findings above are migration-source inspection only. Tests were not executed in this session; the full 213-migration trigger/write audit is not complete; and production D1 applied-migration state remains unverified. No commission policy, allocation percentage, ledger, reserve, entitlement, settlement or runtime behavior was changed.
