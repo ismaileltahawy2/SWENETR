@@ -6,6 +6,7 @@ import {
   type AiTaskState,
 } from "./task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type RootTaskRow = {
   task_id: string;
@@ -64,6 +65,11 @@ export function validateMissionRootAuditChain(input: {
   events: unknown;
   now: string;
 }): MissionRootAuditChainResult {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (!input || !isValidAiTaskTimestamp(input.now) ||
       !isRecord(input.row) || !Array.isArray(input.events)) {
     return { accepted: false, executable: false, reason: "invalid_input" };
