@@ -3,6 +3,7 @@ import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskState } from "./task-co
 import { snapshotPlainData } from "./plain-data-snapshot";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
+import { validateMissionChildTask } from "./mission-child-task-contract";
 import type { AiMissionProgress } from "./mission-progress";
 
 export type MissionChildResultInput = {
@@ -125,11 +126,24 @@ export function projectMissionChildResults(input: {
       return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
     }
     const task = parsedTask.data;
-    if (task.taskId !== child.taskId || task.parentTaskId !== parsedParent.data.taskId ||
+    const childContract = validateMissionChildTask({
+      parentTask: parsedParent.data,
+      plan: input.plan,
+      stepId: child.stepId,
+      childTask: task,
+    });
+    if (!childContract.accepted || task.taskId !== child.taskId ||
+        task.parentTaskId !== parsedParent.data.taskId ||
         task.tenantId !== parsedParent.data.tenantId ||
         task.principal.kind !== "human" || task.principal.id !== parsedParent.data.principal.id ||
         task.correlationId !== parsedParent.data.correlationId || task.mode !== "read") {
-      return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
+      return {
+        accepted: false,
+        executable: false,
+        reason: "child_identity_mismatch",
+        stepId: child.stepId,
+        ...(childContract.accepted ? {} : { detail: childContract.reason }),
+      };
     }
     if (!isAiTaskState(child.state)) {
       return { accepted: false, executable: false, reason: "invalid_child_state", stepId: child.stepId };
