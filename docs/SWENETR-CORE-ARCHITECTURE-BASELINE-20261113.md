@@ -308,3 +308,8 @@ The core command/write matrix now traces the fulfillment allocation command and 
 ## FX and compensation capability boundary — 2026-11-14
 
 The production FX conversion call site currently writes reporting-purpose valuation snapshots only. The writer restricts purposes to reporting/comparison, and migration 0052 independently blocks settlement-purpose inserts. FX conversion records are immutable valuations, not transfers. Partial-reversal SQLite examples and the TAHAWY legacy bridge are test-only prototypes; they do not establish a production partial-compensation ledger or writer. Production reversal remains subject to exact full TAHAWY compensation and Association paired controls. Details are in the command/write matrix and financial reversal/compensation trace.
+
+
+## Legacy commission admission and TAHAWY read-model constraints — 2026-11-14
+
+The current fulfillment API calls only the 250bp and 50/20/20/10 commission helpers. Migration 0171 blocks new legacy 1%/50-40-10 allocations while preserving historical v1 rows; the legacy arithmetic helper remains for compatibility and is not yet safe to delete until repository-wide production callers are exhausted. TAHAWY direct-live-currency choice is rejected before writing; threshold choice is evidence-only. Populated aggregation-book summary currently fails closed because the persisted claim lacks trusted currency-definition release evidence required by the context-aware reader. See the core command/write matrix and financial reversal trace.
