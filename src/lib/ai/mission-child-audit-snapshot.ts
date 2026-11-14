@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { aiTaskEnvelopeSchema } from "./task-contract";
+import { aiTaskEnvelopeSchema, isAiTaskState } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
@@ -110,6 +110,7 @@ export async function loadMissionChildAuditSnapshot(
         parentEnvelope.taskId !== input.parentTaskId || parentEnvelope.tenantId !== input.tenantId ||
         parentEnvelope.principal.kind !== "human" || parentEnvelope.principal.id !== input.principalId ||
         parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read" ||
+        !isAiTaskState(parent.state) || !Number.isSafeInteger(parent.version) || parent.version < 0 ||
         Date.parse(input.now) < Date.parse(parentEnvelope.createdAt) ||
         Date.parse(input.now) >= Date.parse(parentEnvelope.expiresAt)) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
