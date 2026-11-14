@@ -340,7 +340,9 @@ function AiWorkspacePage() {
         conversationRequestRef.current = null;
         setConversationMessage("");
       } else {
-        setMessage("لم تكتمل المحادثة: " + response.reason);
+        setMessage(response.reason === "rate_limited"
+          ? "تم تجاوز حد طلبات المساعد مؤقتًا. انتظر قليلًا ثم أعد المحاولة."
+          : "لم تكتمل المحادثة: " + response.reason);
       }
     } catch {
       // Preserve the same request ID after an ambiguous transport failure.
