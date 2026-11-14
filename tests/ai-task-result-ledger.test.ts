@@ -143,6 +143,23 @@ describe("AI task result ledger", () => {
       .toEqual({ count: 0 });
     db.close();
   });
+  test("does not trust a caller-supplied task envelope with a matching task ID", async () => {
+    const db = setup();
+    const forgedTask = {
+      ...task,
+      intent: "orders.customer.timeline.read-own",
+      capabilityIds: ["orders.customer.timeline.read-own"],
+    };
+    const forgedResult = {
+      ...result,
+      output: { events: [{ id: "event-1", eventType: "created", createdAt: "2026-11-13T10:01:00.000Z" }] },
+    };
+    expect(await persistAiTaskResult(db as never, { task: forgedTask, result: forgedResult }))
+      .toEqual({ persisted: false, reason: "task_missing_or_scope_mismatch" });
+    expect(db.prepare("SELECT count(*) AS count FROM ai_task_results").get())
+      .toEqual({ count: 0 });
+    db.close();
+  });
   test("rejects duplicate result persistence", async () => {
     const db = setup();
     await persistAiTaskResult(db as never, { task, result });
