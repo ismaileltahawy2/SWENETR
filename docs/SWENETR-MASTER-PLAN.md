@@ -1396,3 +1396,12 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Reaffirmed that held referral destinations are not payout, reporting FX is not settlement, TAHAWY choice is not issuance/live-currency movement, and AI approval is evidence rather than command execution.
 - Identified remaining pass-3 work: complete helper/SQL/trigger closure, all response/transport contracts, repository-wide caller/test closure, same-session contract tests, exact TanStack build/transport proof and production D1 migration-state verification.
 - Static source inspection only. No runtime/schema/migration/financial policy/ledger changes; no tests/build/deploy; no merge or public release.
+
+
+## High-impact helper and write-closure audit — Pass 3 (2026-11-14)
+
+- Added `docs/SWENETR-HIGH-IMPACT-SERVER-HELPER-AND-WRITE-CLOSURE-AUDIT-PASS3-20261114.md` tracing the referral settlement call graph from verified attribution and ancestry through pure plan/snapshot/path materialization, fixed-table SQL, ordered D1 batch and exact readback.
+- Recorded the referral writer's actual destination table families, allocation-derived idempotency, one bounded rebuild only after confirmed no-header rollback, and the explicit held-only/no-payout boundary.
+- Followed order-placement and fulfillment recovery helpers, reporting FX exact replay, AI human-approval evidence persistence, and the bounded inline stockout route write family.
+- Explicitly kept fulfillment/stockout full SQL+trigger closure, repository-wide writers, ancestry migration parity, production D1 state and executed behavior tests open. No extraction authorization follows from this pass.
+- Static source inspection only; no runtime/schema/migration/financial changes, tests/build/deploy, merge or public publication.
