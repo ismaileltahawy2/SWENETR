@@ -28,6 +28,7 @@ import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorizatio
 import { AGENT_CAPABILITIES, listAgentCapabilities } from "../ai/capability-registry";
 import { listRegisteredAgents } from "../ai/agent-registry";
 import { summarizeAiControlPlaneTasks } from "../ai/control-plane-metrics";
+import { evaluateAgentConfigurationReadiness } from "../ai/agent-configuration-readiness";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
@@ -3116,8 +3117,11 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
     description: capability.description,
     recentTasks: metricsByCapability[capability.id] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
   }));
-  const agents = listRegisteredAgents().map((agent) => ({
+  const registeredAgents = listRegisteredAgents();
+  const readinessByAgent = new Map(evaluateAgentConfigurationReadiness(registeredAgents, listAgentCapabilities()).map((entry) => [entry.agentId, entry]));
+  const agents = registeredAgents.map((agent) => ({
     ...agent,
+    configurationReadiness: readinessByAgent.get(agent.id) ?? { agentId: agent.id, configurationReady: false, issues: ["capability_missing"], checkedCapabilityCount: 0 },
     capabilities: agent.capabilityIds.map((capabilityId) => ({
       capabilityId,
       metrics: metricsByCapability[capabilityId] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
