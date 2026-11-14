@@ -332,3 +332,7 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The authenticated mission-status response exposes cancellable child IDs with observed state/version, already-terminal child IDs, and executing children that require explicit in-flight resolution.
 - This is proposal-only metadata. No child transition, cancellation fan-out, credential revocation, retry, or dispatch is performed. Applying a proposal in a future workflow must reload the row and use the canonical optimistic-version ledger transition.
 - Added SQLite integration assertions that queued children appear as cancellable proposals in both the recovery snapshot and persisted reconciliation read model.
+
+### In-flight child cancellation protection test (2026-11-14)
+- Added an SQLite-backed end-to-end regression that advances a persisted child through queued → policy_checked → dispatched → executing, reloads the verified recovery snapshot, and confirms the cancellation projection does not propose a force-cancel.
+- The executing child is explicitly listed under `requiresInFlightResolution`; the test also confirms the ledger remains in executing/version 3 after the read-only projection.
