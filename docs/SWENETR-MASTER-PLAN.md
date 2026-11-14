@@ -1405,3 +1405,13 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Followed order-placement and fulfillment recovery helpers, reporting FX exact replay, AI human-approval evidence persistence, and the bounded inline stockout route write family.
 - Explicitly kept fulfillment/stockout full SQL+trigger closure, repository-wide writers, ancestry migration parity, production D1 state and executed behavior tests open. No extraction authorization follows from this pass.
 - Static source inspection only; no runtime/schema/migration/financial changes, tests/build/deploy, merge or public publication.
+
+
+## Inventory write ownership and public read privacy — Pass 4 (2026-11-14)
+
+- Added `docs/SWENETR-INVENTORY-WRITE-OWNERSHIP-AND-PUBLIC-READ-PRIVACY-AUDIT-PASS4-20261114.md`.
+- Mapped every stock-related write expression found in the inspected commerce API module: initial listing stock, order reservation decrement, cancellation restoration, and merchant restock event with trigger-applied stock update. Explicitly scoped this finding; repository-wide writer/trigger closure remains open.
+- Reviewed the four unauthenticated public GET DTOs and SQL projections: catalog offers, merchant directory, aggregate platform stats, and public stockout route options. Recorded exact exposed fields, row filters, limits, and revalidation at order placement.
+- Recorded unresolved public-data policy choices (exact stock, full merchant display name, global aggregate counters) without changing public behavior.
+- Confirmed the architectural distinction between Inventory stock ownership, Order Management atomic reservation/compensation, and append-only merchant restock epochs. No extraction authorization.
+- Static inspection only; no tests/build, production D1 validation, runtime/schema/migration/policy changes, deployment, merge or public release.
