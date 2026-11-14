@@ -100,3 +100,16 @@ These are adapter files, not new bounded contexts and not instructions to create
 ## Decision
 
 Adopt the dependency rules and staged adapter split as the target architecture direction. Do not perform the runtime split in this documentation-only pass. The immediate next task is exhaustive call-site/test mapping, followed by the lowest-risk read-only adapter extraction under explicit build/test evidence.
+
+
+## Test-coupling finding discovered during refactor-readiness review
+
+The test suite contains source-location coupling to `src/lib/api/commerce.functions.ts`, not only behavior-level imports:
+- `tests/commerce-security.test.ts` reads the API source and locates handler bodies by literal export markers, including canonical identity review, TAHAWY aggregation read/claim, reporting FX conversion and held referral reserve reclassification.
+- `tests/order-fulfillment-idempotency.test.ts` reads the API source directly for placement/fulfillment/cancellation invariants.
+- `tests/ai-task-result-api.test.ts` reads the API source and slices the AI read adapter between literal export markers.
+- In contrast, writer-focused tests such as `referral-settlement-writer-sqlite.test.ts` import the domain writer directly, and query tests import query modules directly.
+
+This creates a concrete migration constraint: moving handler bodies into new adapter files will break source-inspection tests even if the public export names remain available through re-exports. A split must update each affected source-inspection test in the same change. Prefer replacing fragile positional source slicing with focused module-level tests and/or behavioral server-function integration tests where the runtime harness permits; retain static source assertions only for invariants that cannot be exercised behaviorally, and bind them to the new canonical source file explicitly.
+
+The current test architecture is mixed: domain arithmetic/query/writer tests exercise modules directly, while selected server-boundary tests inspect source text. Do not describe the current suite as full server-function behavioral coverage. The repository tree contains 226 test/spec files, but that count alone does not prove all tests pass or provide complete handler coverage. This was a static inventory; no tests were executed.
