@@ -100,3 +100,8 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ### Runtime agent registry immutability
 - Agent definitions and their capability/role policy arrays are frozen at runtime. Compile-time readonly annotations alone do not protect exported registry objects from mutation by JavaScript consumers.
 - Dispatch therefore consumes stable server-owned agent identity and policy definitions; registry lifecycle remains controlled by source configuration, not runtime mutation.
+
+
+### Handler registry accessor isolation
+- Orchestrator handler lookup now accepts only own data properties whose value is a function. Accessor-backed entries are treated as unavailable without invoking getters, preventing registry lookup from executing arbitrary accessor code.
+- Regression coverage verifies an accessor getter is never invoked during dispatch.
