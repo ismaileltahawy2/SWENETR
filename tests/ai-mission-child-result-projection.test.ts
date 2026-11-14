@@ -327,3 +327,16 @@ describe("mission child result projection", () => {
     expect(getterCalls).toBe(0);
   });
 });
+
+
+test("rejects accessor-backed child collections without invoking getters", () => {
+  let calls = 0;
+  const hostileChildren = Object.defineProperty([], "0", {
+    enumerable: true,
+    get() { calls += 1; return { stepId: "catalog" }; },
+  });
+  expect(projectMissionChildResults({
+    parentTask: parent, plan, children: hostileChildren,
+  })).toMatchObject({ accepted: false, executable: false });
+  expect(calls).toBe(0);
+});
