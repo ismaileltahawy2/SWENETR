@@ -322,3 +322,7 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - A missing or inconsistent root event history fails the mission snapshot closed before child progress or parent reconciliation is projected.
 - The verification is read-only. It does not repair audit history, transition the parent, dispatch children, or authorize execution.
 - Added a SQLite regression test proving that a missing root creation event prevents recovery snapshot acceptance.
+
+### Root mission audit adversarial coverage (2026-11-14)
+- Expanded the pure root audit-chain test suite to cover non-contiguous event versions, initial-event actor substitution, future-dated creation records, and illegal state transitions in addition to valid history, missing events, persisted-mode mismatch, and final timestamp disagreement.
+- These tests exercise the validator's fail-closed behavior without mutating durable ledgers. They are committed for CI verification; local Bun execution is not claimed.
