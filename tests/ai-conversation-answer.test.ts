@@ -144,4 +144,79 @@ describe("evidence-bound conversation answer composer", () => {
       ...base, status: "completed", sideEffectsPerformed: true,
     }, "en")).toBeNull();
   });
+  test("summarizes the latest validated customer order timeline event in Arabic", () => {
+    const timelineTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "orders.customer.timeline.read-own",
+      resourceId: "order-123",
+      now,
+      idempotencyKey: "conversation-answer-timeline-ar",
+    })!.task;
+    const timelineBase = {
+      ...base,
+      taskId: timelineTask.taskId,
+      tenantId: timelineTask.tenantId,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-123" }],
+    };
+    const answer = buildAiConversationAnswer(timelineTask, {
+      ...timelineBase,
+      status: "completed",
+      output: { events: [
+        { id: "e1", eventType: "created", createdAt: "2026-11-13T09:00:00.000Z" },
+        { id: "e2", eventType: "accepted", createdAt: "2026-11-13T10:00:00.000Z" },
+      ] },
+    }, "ar");
+    expect(answer).toMatchObject({
+      status: "completed",
+      summary: "تم قبول الطلب",
+    });
+  });
+
+  test("summarizes the latest timeline event in English regardless of input ordering", () => {
+    const timelineTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "orders.customer.timeline.read-own",
+      resourceId: "order-123",
+      now,
+      idempotencyKey: "conversation-answer-timeline-en",
+    })!.task;
+    const answer = buildAiConversationAnswer(timelineTask, {
+      ...base,
+      taskId: timelineTask.taskId,
+      tenantId: timelineTask.tenantId,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-123" }],
+      status: "completed",
+      output: { events: [
+        { id: "e2", eventType: "fulfilled", createdAt: "2026-11-13T11:00:00.000Z" },
+        { id: "e1", eventType: "created", createdAt: "2026-11-13T09:00:00.000Z" },
+      ] },
+    }, "en");
+    expect(answer).toMatchObject({
+      status: "completed",
+      summary: "Order fulfilled",
+    });
+  });
+
+  test("explains an empty order timeline without implying a status change", () => {
+    const timelineTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "orders.customer.timeline.read-own",
+      resourceId: "order-123",
+      now,
+      idempotencyKey: "conversation-answer-timeline-empty",
+    })!.task;
+    const answer = buildAiConversationAnswer(timelineTask, {
+      ...base,
+      taskId: timelineTask.taskId,
+      tenantId: timelineTask.tenantId,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-123" }],
+      status: "completed",
+      output: { events: [] },
+    }, "ar");
+    expect(answer).toMatchObject({
+      status: "completed",
+      summary: "لا توجد أحداث مسجلة لهذا الطلب حتى الآن.",
+    });
+  });
+
 });
