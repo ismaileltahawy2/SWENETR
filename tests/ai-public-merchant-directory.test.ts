@@ -3,6 +3,14 @@ import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("agent dispatch failures are recorded as terminal task states", () => {
+  const api = read("src/lib/api/commerce.functions.ts");
+  expect(api).toContain("recordAgentDispatchFailure");
+  expect(api).toContain('to: timedOut ? "timed_out" : "rejected"');
+  expect(api).toContain('reasonCode: timedOut ? "agent_dispatch_timed_out" : "agent_dispatch_failed"');
+  expect(api).toContain("allowDeadlineTimeout: true");
+});
+
 test("public merchant directory remains on the registered read-only capability path", () => {
   const registry = read("src/lib/ai/capability-registry.ts");
   const factory = read("src/lib/ai/server-task-factory.ts");
