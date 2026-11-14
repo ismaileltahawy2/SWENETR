@@ -753,3 +753,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed direct consumers: AI workspace, supplier prepare-only route, admin approvals, admin task index and admin audit detail. No additional AI route/component consumers were found in the bounded scan.
 - Classified AI unit/integration tests separately from source-coupled contracts reading `commerce.functions.ts` and route files; these tests must migrate with any future composition-root split.
 - Global caller closure remains open for commerce modules, generated artifacts, scripts/config, aliases/re-exports and dynamic references. No tests/build/typecheck, runtime changes or production D1 verification in this pass.
+ 
+
+## AI-to-commerce dependency direction — Pass 16 (2026-11-14)
+
+- Added `docs/SWENETR-AI-TO-COMMERCE-DEPENDENCY-DIRECTION-SCAN-PASS16-20261114.md`.
+- Inspected all 58 tracked `src/lib/commerce/*.ts` modules at source snapshot `f4c20d5ba6687696e8d99e177d6595c497089e17`; no static imports of AI modules, AI server functions or agent dispatch were found.
+- Reaffirmed one-way dependency ownership: commerce domain/query/writer modules must not depend on AI orchestration; AI must use domain-owned interfaces.
+- Full repository graph, generated/build/config and dynamic import closure remain open. No tests/build/runtime/schema/financial-policy changes in this pass.
