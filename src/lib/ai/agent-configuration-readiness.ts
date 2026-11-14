@@ -63,3 +63,61 @@ export function evaluateAgentConfigurationReadiness(
     };
   });
 }
+
+export interface CapabilityCoverageSummary {
+  configurationReady: boolean;
+  readCapabilityCount: number;
+  unassignedReadCapabilityIds: string[];
+  ambiguousReadCapabilityIds: string[];
+  nonReadCapabilityAssignedIds: string[];
+  executionEnabledCapabilityIds: string[];
+}
+
+/** Audits capability-to-active-agent coverage independently from per-agent checks. */
+export function summarizeAgentCapabilityCoverage(
+  agents: readonly AgentDefinition[],
+  capabilities: readonly AgentCapability[],
+): CapabilityCoverageSummary {
+  const activeAssignments = new Map<string, number>();
+  for (const agent of agents) {
+    if (agent.lifecycle !== "active") continue;
+    for (const capabilityId of agent.capabilityIds) {
+      activeAssignments.set(capabilityId, (activeAssignments.get(capabilityId) ?? 0) + 1);
+    }
+  }
+
+  const readCapabilities = capabilities.filter((capability) => capability.mode === "read");
+  const unassignedReadCapabilityIds: string[] = [];
+  const ambiguousReadCapabilityIds: string[] = [];
+  const nonReadCapabilityAssignedIds: string[] = [];
+  const executionEnabledCapabilityIds: string[] = [];
+
+  for (const capability of capabilities) {
+    const assignmentCount = activeAssignments.get(capability.id) ?? 0;
+    if (capability.mode === "read" && assignmentCount === 0) {
+      unassignedReadCapabilityIds.push(capability.id);
+    }
+    if (capability.mode === "read" && assignmentCount > 1) {
+      ambiguousReadCapabilityIds.push(capability.id);
+    }
+    if (capability.mode !== "read" && assignmentCount > 0) {
+      nonReadCapabilityAssignedIds.push(capability.id);
+    }
+    if (capability.executionEnabled && assignmentCount > 0) {
+      executionEnabledCapabilityIds.push(capability.id);
+    }
+  }
+
+  return {
+    configurationReady:
+      unassignedReadCapabilityIds.length === 0 &&
+      ambiguousReadCapabilityIds.length === 0 &&
+      nonReadCapabilityAssignedIds.length === 0 &&
+      executionEnabledCapabilityIds.length === 0,
+    readCapabilityCount: readCapabilities.length,
+    unassignedReadCapabilityIds,
+    ambiguousReadCapabilityIds,
+    nonReadCapabilityAssignedIds,
+    executionEnabledCapabilityIds,
+  };
+}
