@@ -400,3 +400,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Identified a concrete forward-compatibility gap: merchant fulfilled-sales aggregation groups by currency + precision only; it must include immutable definition release identity before multiple releases can safely coexist.
 - Confirmed `money-amount.ts` provides strict full-tuple grouping semantics but is not imported by production paths. Budget Surplus is allocation-linked, currency-checked, immutable and no-delete, while its current database guards do not yet compare release identity.
 - Kept owner authorization separate from accounting-context validation. No runtime/schema/migration/ledger changes; no tests run; production D1 state unknown.
+
+
+### 2026-11-14 — Owner, merchant and TAHAWY financial read paths
+- Added `SWENETR-OWNER-MERCHANT-TAHAWY-READ-PATH-AUDIT-20261114.md` from direct inspection of `commerce.functions.ts` and supporting read-model helpers.
+- Confirmed merchant dashboard and owner Budget Surplus endpoints both use first-primary sessions and enforce server-side merchant/owner authorization before reading.
+- Identified owner minor-unit totals grouped only by currency, bucket and order precision; TAHAWY owner counts similarly omit release identity. Exact TAHAWY strings are deliberately not SQLite-SUMmed.
+- Confirmed account TAHAWY status intentionally fails closed for non-empty books because persisted rows lack trusted currency-definition release identity; empty books can be returned safely. Claim readback also lacks release identity.
+- Required full tuple provenance in detail rows, aggregates, readback and reversal; preserve `legacy_unknown` separately. No runtime/schema/migration/ledger changes; tests not run; production D1 state unknown.
