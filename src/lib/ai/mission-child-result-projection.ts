@@ -86,6 +86,16 @@ export function projectMissionChildResults(input: {
     return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
   }
   const stepIds = steps.map((step) => (step as Record<string, unknown>).stepId as string);
+  if (steps.some((step) => {
+    const record = step as Record<string, unknown>;
+    return typeof record.capabilityId !== "string" ||
+      typeof record.assignedAgentId !== "string" ||
+      !Array.isArray(record.dependsOn) ||
+      record.dependsOn.some((dependency) => typeof dependency !== "string") ||
+      (record.resourceId !== undefined && typeof record.resourceId !== "string");
+  })) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+  }
   if (new Set(stepIds).size !== stepIds.length) {
     return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
   }
@@ -128,7 +138,7 @@ export function projectMissionChildResults(input: {
     const task = parsedTask.data;
     const childContract = validateMissionChildTask({
       parentTask: parsedParent.data,
-      plan: input.plan,
+      plan: planSnapshot as unknown as ValidatedMissionPlan,
       stepId: child.stepId,
       childTask: task,
     });
@@ -183,7 +193,7 @@ export function projectMissionChildResults(input: {
 
   const lifecycle = projectMissionLifecycle({
     parentTaskId: parsedParent.data.taskId,
-    plan: input.plan,
+    plan: planSnapshot as unknown as ValidatedMissionPlan,
     children: projected.map((item) => ({
       stepId: item.stepId,
       taskId: item.taskId,
