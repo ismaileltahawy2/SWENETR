@@ -48,6 +48,15 @@ describe("deterministic conversation intent fallback", () => {
       .toEqual([]);
   });
 
+  test("does not claim to support filters the read adapters do not implement", () => {
+    expect(proposeAiIntentFromMessage("Show products under $50", "customer").candidates)
+      .toEqual([]);
+    expect(proposeAiIntentFromMessage("أقرب التجار لي", "customer").candidates)
+      .toEqual([]);
+    expect(proposeAiIntentFromMessage("Show my low stock items", "merchant").candidates)
+      .toEqual([]);
+  });
+
   test("returns no candidates for unsupported requests instead of guessing", () => {
     expect(proposeAiIntentFromMessage("غيّر نسبة العمولة", "merchant").candidates)
       .toEqual([]);
