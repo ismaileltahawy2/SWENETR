@@ -167,3 +167,9 @@ A pure bounded scheduler/progress projection now exists at `src/lib/ai/mission-p
 
 The scheduler is intentionally pure and does not persist state, create child tasks, invoke handlers, or perform cancellation fan-out. Those remain separate security-critical integration gates.
 
+### Scheduler trust-boundary hardening
+- The progress scheduler now independently validates the supplied plan graph rather than relying only on the TypeScript type or the upstream proposal validator.
+- Rejects malformed step records, duplicate IDs/dependencies, missing/self dependencies, and forged cycles before deriving readiness.
+- Added regression coverage for a cyclic graph and duplicate step identity bypassing the normal validator.
+- This is defense in depth at the scheduler boundary; it does not authorize or dispatch any child task.
+
