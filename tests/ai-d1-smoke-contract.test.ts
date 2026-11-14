@@ -76,6 +76,13 @@ test("local D1 smoke checks critical AI task, result, approval, manifest and pla
 test("AI D1 smoke commands remain bound to the local test database", () => {
   expect(smokeScript).toContain('DATABASE="swenetr-d1-test-only"');
   expect(smokeScript).toContain('CONFIG="wrangler.d1-test.jsonc"');
-  expect(smokeScript).toContain('--local --config "$CONFIG"');
-  expect(smokeScript).not.toMatch(/--remote|--preview/);
+  const d1Commands = smokeScript
+    .split("\\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("bun run wrangler d1 "));
+  expect(d1Commands.length).toBeGreaterThan(0);
+  for (const command of d1Commands) {
+    expect(command).toContain('--local --config "$CONFIG"');
+    expect(command).not.toMatch(/--remote|--preview/);
+  }
 });
