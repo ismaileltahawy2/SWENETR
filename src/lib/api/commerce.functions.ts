@@ -48,6 +48,8 @@ import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-regi
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 import { dispatchAgentTask } from "../ai/agent-orchestrator";
 import { createPublicCatalogGuideHandler } from "../ai/catalog-guide-agent";
+import { createMerchantOperationsHandler } from "../ai/merchant-operations-agent";
+import { createBuyerSupportHandler } from "../ai/buyer-support-agent";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -769,41 +771,71 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           merchants: (await listPublicMerchantSummaries(db)).merchants
             .map(projectAiPublicMerchantSummary),
         });
-      case "orders.merchant.timeline.read-own":
+      case "orders.merchant.timeline.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_order_timeline", {
-          events: (await listMerchantOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiOrderTimelineEvent),
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
         });
-      case "orders.customer.timeline.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("merchant_order_timeline", dispatched.result.output);
+      }
+      case "orders.customer.timeline.read-own": {
         if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("customer_order_timeline", {
-          events: (await listCustomerOrderTimeline(db, actor.id, request.orderId)).events
-            .map(projectAiOrderTimelineEvent),
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "buyer-support": createBuyerSupportHandler(db) },
         });
-      case "orders.customer.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("customer_order_timeline", dispatched.result.output);
+      }
+      case "orders.customer.read-own": {
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("customer_orders", {
-          orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder),
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "buyer-support": createBuyerSupportHandler(db) },
         });
-      case "orders.merchant.read-own":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("customer_orders", dispatched.result.output);
+      }
+      case "orders.merchant.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_orders",
-          (await listMerchantOrders(db, actor.id)).orders.map(projectAiMerchantOrder));
-      case "inventory.merchant.read-own":
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
+        });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("merchant_orders", dispatched.result.output);
+      }
+      case "inventory.merchant.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("merchant_inventory",
-          (await listMerchantInventory(db, actor.id)).products.map(projectAiMerchantInventory));
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
+        });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("merchant_inventory", dispatched.result.output);
+      }
       default: {
         // Compile-time exhaustiveness: every registered read capability must have
         // an explicit server adapter before it can be shipped.
