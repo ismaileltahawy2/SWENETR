@@ -42,6 +42,21 @@ describe("deterministic conversation intent fallback", () => {
       }]);
   });
 
+  test("normalizes Arabic-Indic digits in explicitly labeled order IDs", () => {
+    expect(proposeAiIntentFromMessage("تتبع الطلب رقم ١٢٣٤٥", "customer").candidates)
+      .toEqual([{
+        capabilityId: "orders.customer.timeline.read-own",
+        confidence: 0.92,
+        resourceId: "12345",
+      }]);
+    expect(proposeAiIntentFromMessage("تتبع الطلب رقم ۱۲۳۴۵", "customer").candidates)
+      .toEqual([{
+        capabilityId: "orders.customer.timeline.read-own",
+        confidence: 0.92,
+        resourceId: "12345",
+      }]);
+  });
+
   test("does not mistake ordinary status wording for an order identifier", () => {
     expect(proposeAiIntentFromMessage("Track order status", "customer").candidates)
       .toEqual([{ capabilityId: "orders.customer.timeline.read-own", confidence: 0.92 }]);
