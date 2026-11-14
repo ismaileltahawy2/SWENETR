@@ -322,6 +322,29 @@ describe("durable AI task state ledger", () => {
       sqlite.close();
     }
   });
+  test("rejects a transition timestamp earlier than the last committed task timestamp", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor,
+        reasonCode: "out_of_order_transition",
+        now: "2026-11-13T09:59:59.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("advances state with optimistic version and appends a matching event", async () => {
     const { sqlite, db } = createDatabase();
     try {
