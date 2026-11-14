@@ -205,3 +205,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added `mission-plan-ledger.ts`: revalidates the proposal against the server capability/agent registry and trusted role, checks the persisted parent envelope and capability ceiling, computes a SHA-256 digest, and supports exact idempotent replay while rejecting a conflicting second plan.
 - Added focused application-level tests for persistence, exact replay, tenant/principal mismatch, parent readiness/expiry, role rejection, and capability-ceiling widening, plus SQLite migration tests for parent binding, capability containment, task time window, non-executable flags, digest shape, and append-only enforcement.
 - This is a persistence primitive, not an activated mission endpoint. It does not create child tasks, authorize child resources, dispatch agents, or transition parent state. Server integration must still derive actor/tenant/role from the session and reload trusted parent state.
+
+
+### Owner-scoped mission plan retrieval (implemented, non-executable)
+- Added `loadAiMissionPlan` to retrieve a persisted plan only when the supplied server-derived tenant and human principal match both the durable task row and immutable task envelope.
+- Retrieval verifies the stored SHA-256 digest, validates the stored plan shape, recomputes current capability and specialist assignments from server-owned registries for the authenticated role, and confirms the result remains inside the parent's capability ceiling.
+- Tampered, malformed, stale-registry, cross-tenant, cross-principal, and malformed-input cases fail closed. The loader returns a validated non-executable plan only; it does not authorize child resources or dispatch.
+- Added tests for owner-bound loading, digest tampering, and cross-tenant rejection. The persistence API and loader remain internal primitives; no public mission endpoint is enabled.
