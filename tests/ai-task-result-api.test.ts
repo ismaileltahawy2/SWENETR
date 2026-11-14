@@ -44,6 +44,8 @@ describe("AI task result API read boundaries", () => {
     expect(routeSource).toContain("TASK_STATE_LABELS[event.toState]");
     expect(routeSource).toContain("selectedTaskEvents.events.length === 0");
     expect(routeSource).toContain("event.fromState");
+    expect(routeSource).toContain("TASK_STATE_LABELS[task.state]");
+    expect(routeSource).toContain("TASK_MODE_LABELS[task.mode]");
     expect(routeSource).not.toContain("event.actorId");
   });
 
