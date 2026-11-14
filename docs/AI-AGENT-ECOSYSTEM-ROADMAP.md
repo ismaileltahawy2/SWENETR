@@ -268,3 +268,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Expired executing children are never timed out automatically; they are routed to explicit in-flight resolution because an external effect may already have occurred. Stale but unexpired children are marked for reconciliation, not retried.
 - Terminal and healthy children are separated. The assessor is non-executable and performs no database writes, dispatch, retries, cancellation, or parent reconciliation.
 - Added contract tests for timeout boundaries, stale/healthy/terminal classification, executing-task protection, malformed timestamps, duplicate identities, cross-parent links, and invalid versions/thresholds. Local Bun execution remains unverified; CI must verify the exact branch head.
+
+
+### Mission parent reconciliation readiness gate (2026-11-14)
+- Added a proposal-only gate joining the independently derived child recovery assessment and persisted-child lifecycle projection.
+- Parent terminal reconciliation is held until every child is terminal and no child remains healthy/in-flight/stale or has an unapplied timeout proposal. Thus an expired child cannot be silently ignored while the parent is marked complete.
+- The gate rejects mismatched mission snapshots and failed recovery/projection validation. When ready, it delegates to the existing parent decision contract and preserves its optimistic expected version.
+- This does not write state, execute timeout proposals, load data, authorize actors, or dispatch work. The integration caller must reload trusted parent/child ledger state and use atomic CAS transitions.
+- Added focused tests for ready terminal missions, unapplied timeout proposals, stale/in-flight children, snapshot mismatch, and rejected assessments.
