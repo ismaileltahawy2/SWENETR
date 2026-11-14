@@ -113,6 +113,23 @@ describe("AI agent configuration readiness", () => {
     expect(coverage.agentsWithConfigurationIssues).toContain(agent.id);
   });
 
+  test("rejects duplicate specialist identities even when capability assignments differ", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const duplicateIdentity = {
+      ...agent,
+      capabilityIds: [listAgentCapabilities().find((entry) => entry.id !== agent.capabilityIds[0])!.id],
+    };
+    const readiness = evaluateAgentConfigurationReadiness(
+      [agent, duplicateIdentity],
+      listAgentCapabilities(),
+    );
+    expect(readiness.every((entry) => !entry.configurationReady)).toBe(true);
+    expect(readiness.every((entry) => entry.issues).map((entry) => entry.issues)).toEqual([
+      expect.arrayContaining(["agent_identity_ambiguous"]),
+      expect.arrayContaining(["agent_identity_ambiguous"]),
+    ]);
+  });
+
   test("detects missing capability references without throwing", () => {
     const [agent] = Object.values(AI_AGENTS);
     const readiness = evaluateAgentConfigurationReadiness(
