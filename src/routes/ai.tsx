@@ -34,6 +34,11 @@ const TASK_STATE_LABELS: Record<string, string> = {
   timed_out: "انتهت مهلتها",
   cancelled: "أُلغيت",
 };
+const TASK_MODE_LABELS: Record<string, string> = {
+  read: "قراءة",
+  prepare: "تحضير",
+  execute: "تنفيذ",
+};
 const TASK_REASON_LABELS: Record<string, string> = {
   task_created: "إنشاء المهمة",
   task_policy_authorized: "اجتياز فحص الصلاحيات",
@@ -301,7 +306,7 @@ function AiWorkspacePage() {
                 {taskHistory.map((task) => (
                   <article key={task.taskId} style={{ padding: 12, border: "1px solid currentColor", borderRadius: 10, display: "grid", gap: 5 }}>
                     <strong>{FIELD_LABELS[task.intent] ?? task.intent}</strong>
-                    <span>الحالة: {task.state} · النمط: {task.mode}{task.resultStatus ? " · النتيجة: " + task.resultStatus : ""}</span>
+                    <span>الحالة: {TASK_STATE_LABELS[task.state] ?? task.state} · النمط: {TASK_MODE_LABELS[task.mode] ?? task.mode}{task.resultStatus ? " · النتيجة: " + task.resultStatus : ""}</span>
                     <code style={{ overflowWrap: "anywhere", fontSize: 12 }}>{task.taskId}</code>
                     <small style={{ opacity: 0.7 }}>آخر تحديث: {new Date(task.updatedAt).toLocaleString("ar-EG")}</small>
                     {task.resultStatus ? (
