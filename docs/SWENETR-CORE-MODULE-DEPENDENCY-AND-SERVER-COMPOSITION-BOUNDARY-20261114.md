@@ -113,3 +113,36 @@ The test suite contains source-location coupling to `src/lib/api/commerce.functi
 This creates a concrete migration constraint: moving handler bodies into new adapter files will break source-inspection tests even if the public export names remain available through re-exports. A split must update each affected source-inspection test in the same change. Prefer replacing fragile positional source slicing with focused module-level tests and/or behavioral server-function integration tests where the runtime harness permits; retain static source assertions only for invariants that cannot be exercised behaviorally, and bind them to the new canonical source file explicitly.
 
 The current test architecture is mixed: domain arithmetic/query/writer tests exercise modules directly, while selected server-boundary tests inspect source text. Do not describe the current suite as full server-function behavioral coverage. The repository tree contains 226 test/spec files, but that count alone does not prove all tests pass or provide complete handler coverage. This was a static inventory; no tests were executed.
+
+
+## Shared session and binding dependency concentration
+
+A line-level scan of the 2,957-line API module found:
+- 38 `createServerFn` registrations (29 core and 9 AI);
+- 41 `requireDb()` references;
+- 31 `currentUser()` references;
+- 8 direct `bindings()` references;
+- request-cookie/header access concentrated in the module's shared helpers (`getRequestHeader` and `setResponseHeader`).
+
+The module therefore mixes domain-family orchestration with cross-cutting request infrastructure. This is a stronger reason not to mechanically split handlers by line ranges: each new adapter will need a consistent, server-only database/session dependency contract.
+
+### Safe extraction boundary
+
+The first shared extraction candidate is a server-only request context module that owns:
+- database binding resolution and explicit missing-binding failure;
+- current session-cookie parsing and current-user lookup;
+- response cookie writing for login/logout;
+- request-scoped IP extraction only where rate limiting requires it.
+
+Do not blindly export the current `requireDb`/ `currentUser` helpers as generic utilities. Define a narrow contract that distinguishes:
+1. an unauthenticated optional actor lookup;
+2. an authenticated actor requirement;
+3. role-constrained actor requirements;
+4. owner/reviewer privileged-binding checks;
+5. first-primary D1 session acquisition where the existing handler explicitly uses it.
+
+Preserve cookie attributes, expiry handling, session lookup semantics, rate-limit key construction and failure behavior. The context module must remain server-only and must not be imported by client components or pure commerce/AI domain modules.
+
+### Extraction order adjustment
+
+Before splitting capability-family server adapters, extract and test the request/session context behind a small, stable server-only interface. Then migrate one low-risk read-only adapter family. Keep owner, reviewer and financial handlers on the original path until the context interface has dedicated security tests. This reduces the risk of accidentally changing authentication semantics across 31 current-user call sites.
