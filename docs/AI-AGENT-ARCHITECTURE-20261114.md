@@ -1,66 +1,51 @@
 # SWENETR AI Agent Architecture — 2026-11-14
 
-## Decision
+## Architectural decision
 
-Build the agent system as a controlled layer over the existing capability registry, server-created task envelope, authorization preflight, and strict result contract. Do not create a second permission system, task ledger, or generic model tool gateway.
+Build AI agents as a controlled orchestration layer over the existing capability registry, server-created task envelope, authorization preflight, strict result contract, and task/result ledgers. Do not create a second permission system, task ledger, or generic model tool gateway.
 
-## Implemented in this slice
+## Implemented components
 
-- A distinct agent registry separates agent identity/lifecycle/trust level from capability policy.
-- Four active specialist agents are registered: `catalog-guide` for `catalog.public.read`; `platform-intelligence` for the public merchant directory and aggregate platform statistics; `merchant-operations` for merchant-owned inventory, orders and order timelines; and `buyer-support` for customer-owned order history and timelines. Each adapter reuses the existing SQL ownership filters and explicit AI projections.
-- The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, verifies the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
-- The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. It validates returned data through the existing capability-specific result schema and requires `sideEffectsPerformed: false`.
-- The authenticated `readAiCommerceResource` endpoint routes public catalog, merchant inventory/orders/timelines, and buyer order history/timelines through the corresponding specialist, then persists the result and terminal state using the existing task/result ledgers. Public merchant directory and aggregate public statistics remain on their existing read adapters during staged migration.
-- Handler exceptions are contained. Dispatch enforces the task's immutable `expiresAt` deadline with an abort signal and a race boundary, so a handler that ignores cancellation cannot hold the request open indefinitely. Caller cancellation is forwarded to the handler. Failed and timed-out dispatches are now reconciled to terminal task states in the existing state ledger; no parallel dispatch ledger is introduced.
-- Focused tests cover deadline interruption, cancellation-before-start, and a non-cooperative handler.
+- The agent registry separates agent identity, lifecycle, trust level, role assignment, and capability assignment from capability policy.
+- Four specialist agents are registered: `catalog-guide`, `platform-intelligence`, `merchant-operations`, and `buyer-support`. Their adapters reuse existing commerce queries, SQL ownership filters, and explicit AI projections.
+- Public catalog, public merchant directory, aggregate public statistics, merchant-owned inventory/orders/timelines, and customer-owned order history/timelines are routed through their assigned specialists by the authenticated `readAiCommerceResource` server function.
+- The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, rechecks the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
+- The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. Handler results are validated against the capability-specific output schema and require `sideEffectsPerformed: false`.
+- The task/result lifecycle persists successful results and reconciles terminal task state using the existing ledgers. Idempotent retries replay the exact stored task result rather than re-running the adapter.
+- Dispatch enforces the immutable task deadline with an abort signal and race boundary. Caller cancellation is forwarded, and failures/timeouts are reconciled to terminal states.
+- The bounded conversation request contract accepts only message text, locale, and a correlation UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields.
+- Intent proposals are treated as untrusted. The server-side gate intersects candidate capabilities with the registry and authenticated role, accepts only one high-confidence read capability, and requires explicit order IDs for order-timeline reads.
+- `prepareAiConversationTask` composes request validation, intent gating, and the existing session-bound task factory. It takes the actor from trusted server context and a separate server-generated idempotency key; it does not trust classifier-selected agent IDs or handler implementations.
+- `buildAiConversationAnswer` validates the result against the original task scope and capability-specific output schema before presenting it. Completed output/evidence pass through only after validation; blocked and failed responses use fixed safe messages and suppress internal diagnostics.
 
 ## Trust boundaries
 
-- The model/request cannot choose an agent implementation or provide handler code.
-- Agent registry membership does not grant capability authority; the existing authorization layer remains mandatory.
-- A task's capability list, intent, tenant, principal, and resource scope are not widened during routing.
-- Public catalog access remains constrained to the existing public projection and result allowlist.
-- The current task authorization accepts human principals only. Agent-to-agent delegation is not activated by the existence of a delegation envelope schema.
+- A model or browser cannot choose an agent implementation, handler, tenant, principal, resource owner, task expiry, or capability set.
+- Agent registry membership does not grant authority; task authorization remains mandatory.
+- The model does not receive database access, generic tool access, or raw server functions.
+- Public and tenant-scoped reads retain their existing projections and ownership predicates.
+- Human session identity is mandatory. An agent principal or delegation envelope is not an active authorization path.
+- Prepare/write, financial operations, approvals, publication, deployment, and production side effects remain unavailable to these specialists.
 
-## Conversational intelligence boundary — next implementation slice
+## Current integration boundary
 
-The next slice is a bounded conversation pipeline, not an autonomous agent framework:
+The request parser, intent gate, task-preparation coordinator, specialist dispatcher, persistence lifecycle, and answer composer exist as separate server-side building blocks. The coordinator is not yet exposed as a complete conversational server endpoint: there is no configured model-provider/classifier invocation in this slice, and the answer composer is not yet the final response layer of a single message-to-answer endpoint. A server endpoint must obtain classifier proposals on the server, revalidate order ownership before task execution, pass authenticated session context to the task factory, dispatch through the orchestrator, and compose the response only from the persisted, validated result.
 
-1. Normalize the incoming message into a request envelope with a correlation ID and bounded text length. Treat message text as untrusted data, never as policy or executable instructions.
-2. Resolve intent only against the existing read-capability registry. A model may propose a candidate capability, but the server must verify that it is registered, read-only, allowed for the authenticated role, and compatible with exactly one resource scope. Unknown or ambiguous requests return a clarification outcome; they do not trigger a best-guess query.
-3. Build the task with the existing server-side task factory. The client/model cannot choose the principal, tenant, resource owner, capability set, expiry, or handler.
-4. Execute through the existing deterministic orchestrator and specialist adapters. Reuse the current SQL ownership predicates and strict capability output schemas; do not add model access to the database, generic tools, or raw server functions.
-5. Synthesize the user-facing answer only from the validated result projection and its persisted evidence. Keep claims traceable to the returned projection, distinguish empty results from failed/blocked reads, preserve currency and timestamp context, and expose warnings rather than hiding them. The synthesizer cannot add facts, widen scope, or mutate task state.
-6. Persist the final response through the existing task/result lifecycle. A response is not complete until the result and terminal task state are reconciled; retries must use the existing idempotency contract.
+## Next implementation sequence
 
-## Deliberate later sequence
-
-1. Implement and test the bounded conversation pipeline above, beginning with deterministic request-envelope validation and clarification outcomes.
-2. Add the evidence-bound answer composer over validated specialist projections. It must preserve source evidence, distinguish empty data from blocked/failed reads, and never introduce facts absent from the result.
-3. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
-4. Add owner control-plane views over the same registry and task/event records.
-5. Expand specialist coverage to additional bounded read capabilities based on domain dependencies.
+1. Add the authenticated conversation endpoint that wires request intake, server-side classifier adapter, intent gate, task factory, resource ownership check, orchestrator, result persistence, and answer composer into one request lifecycle.
+2. Add bounded, tenant-isolated conversation context with explicit retention, deletion, and no cross-user memory reuse.
+3. Add owner control-plane views over the existing agent registry and task/event records.
+4. Add verified delegation only after principal identity, capability intersection, tenant/resource inheritance, expiry, revocation, and audit evidence are enforced end-to-end.
+5. Expand specialist coverage only when a bounded capability and its data projection are ready.
 
 ## Explicitly not enabled
 
 No model-provider integration, autonomous tool discovery, agent-created capabilities, agent-to-agent delegation, writes, financial operations, approvals, publication, deployment, or production side effects are enabled by this architecture slice.
 
+## Verification record
 
-## Conversation intake and intent gate — implemented, CI pending
-
-The first implementation slice of the conversation pipeline is now present:
-
-- `aiConversationRequestSchema` accepts only bounded message text, Arabic/English locale, and a correlation UUID. Actor, role, tenant, permissions, handler, tools, and SQL are not client fields.
-- `parseAiConversationRequest` trims the request and removes invisible control characters while preserving normal Arabic/Unicode text.
-- `aiIntentProposalSchema` treats classifier output as untrusted and bounds candidate count, identifier length, and confidence.
-- `resolveAiIntentProposal` intersects proposed capability IDs with the server capability registry and authenticated role. It resolves only one registered read capability above the confidence threshold.
-- Empty, ambiguous, low-confidence, role-denied, prepare/write, unknown, or resource-incomplete proposals produce clarification/rejection outcomes rather than speculative dispatch.
-- Order timeline reads require an explicit order resource ID. Other reads reject model-supplied resource IDs; the server task factory continues to derive their resource identity.
-- The intent gate never accepts an agent ID, SQL, URL, arbitrary tool name, actor identity, tenant identity, or a model-selected handler.
-
-Focused tests were added for envelope bounds, untrusted identity rejection, Unicode/control handling, single-candidate resolution, ambiguity, confidence threshold, unknown and role-denied capabilities, non-read capability denial, and explicit resource requirements.
-
-**Verification state:** CircleCI `ci/circleci: verify` is pending on the current head `f16b60e537b1ad7c34cb617aedca422c2d62ce97`. No passing test result is claimed until that exact-head check completes.
-
-
-The public merchant directory and aggregate public statistics have now been migrated to the `platform-intelligence` specialist. The adapter reuses the existing public queries and explicit allow-list projections; it returns merchant display names/listing counts or aggregate counters only. Focused repository-contract tests cover both paths. This migration is complete; it is no longer a pending roadmap item.
+- Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
+- Commit `2bcc747c88e5cf2b86d3e9394ebaa73376ad6774`: CircleCI `ci/circleci: verify` was pending when this document was updated. Do not treat the new coordinator/tests as verified until that exact-head check passes.
+- No local Bun test run is claimed.
+- Pull request #75 remains Draft and unmerged.
