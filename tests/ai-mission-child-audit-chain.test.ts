@@ -6,7 +6,7 @@ const childId = "33333333-3333-4333-8333-333333333333";
 const tenantId = "tenant-1";
 const principalId = "user-1";
 const createdAt = "2026-11-14T10:00:30.000Z";
-const linkedAt = "2026-11-14T10:01:00.000Z";
+const linkedAt = createdAt;
 const transitionedAt = "2026-11-14T11:00:00.000Z";
 const now = "2026-11-14T12:00:00.000Z";
 
@@ -85,6 +85,13 @@ describe("mission child append-only audit chain validation", () => {
     expect(validateMissionChildAuditChain({
       link, taskRow: { ...row, envelope_json: "{" }, events, now,
     })).toMatchObject({ accepted: false, reason: "invalid_envelope" });
+  });
+
+  test("requires the immutable child link and initial event to share creation time", () => {
+    expect(validateMissionChildAuditChain({
+      link: { ...link, created_at: "2026-11-14T10:01:00.000Z" },
+      taskRow: row, events, now,
+    })).toMatchObject({ accepted: false, reason: "event_timestamp_mismatch" });
   });
 
   test("rejects non-monotonic and future event timestamps", () => {
