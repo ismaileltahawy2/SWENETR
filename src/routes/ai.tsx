@@ -54,6 +54,7 @@ const TASK_ACTOR_LABELS: Record<string, string> = {
 };
 
 const FIELD_LABELS: Record<string, string> = {
+  registrations: "عدد الحسابات المسجلة", products: "المنتجات النشطة", orders: "إجمالي الطلبات", completed: "الطلبات المكتملة",
   id: "رقم السجل", title: "المنتج", productTitle: "المنتج", productId: "معرف المنتج", displayName: "اسم التاجر", activeProductCount: "عدد المنتجات النشطة", description: "الوصف",
   category: "التصنيف", price_minor: "السعر", priceMinor: "السعر",
   unitPriceMinor: "سعر الوحدة", totalMinor: "الإجمالي", currency: "العملة",
@@ -62,6 +63,7 @@ const FIELD_LABELS: Record<string, string> = {
   createdAt: "تاريخ الإنشاء", merchantName: "التاجر", event_type: "نوع الحدث", eventType: "نوع الحدث",
   "catalog.public.read": "استعراض الكتالوج",
   "merchants.public.directory.read": "استعراض التجار",
+  "platform.public.stats.read": "مؤشرات المنصة العامة",
   "orders.customer.read-own": "متابعة طلبات العميل",
   "orders.merchant.read-own": "متابعة طلبات المتجر",
   "inventory.merchant.read-own": "مراجعة المخزون",
@@ -92,6 +94,9 @@ function getResultRecords(data: unknown): Record<string, unknown>[] {
       : Array.isArray(value.merchants) ? value.merchants
         : Array.isArray(value.events) ? value.events
         : Array.isArray(data) ? data : null;
+  if (!collection && value.stats && typeof value.stats === "object" && !Array.isArray(value.stats)) {
+    return [value.stats as Record<string, unknown>];
+  }
   if (!collection) return [];
   return collection.filter((item): item is Record<string, unknown> =>
     Boolean(item) && typeof item === "object" && !Array.isArray(item));
@@ -202,7 +207,7 @@ function AiWorkspacePage() {
     }
   }
 
-  async function runCapability(capability: "catalog.public.read" | "merchants.public.directory.read" | "orders.customer.read-own" | "orders.customer.timeline.read-own" | "orders.merchant.read-own" | "orders.merchant.timeline.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
+  async function runCapability(capability: "catalog.public.read" | "merchants.public.directory.read" | "platform.public.stats.read" | "orders.customer.read-own" | "orders.customer.timeline.read-own" | "orders.merchant.read-own" | "orders.merchant.timeline.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
     if (!account || busy) return;
     setBusy(true);
     setMessage("");
@@ -242,6 +247,7 @@ function AiWorkspacePage() {
   const actions = [
     { id: "catalog.public.read" as const, title: "استعراض كتالوج المنتجات", description: "قراءة العروض العامة المتاحة.", roles: ["customer", "merchant", "supplier"] },
     { id: "merchants.public.directory.read" as const, title: "استعراض التجار", description: "عرض أسماء التجار وعدد منتجاتهم النشطة دون بيانات الاتصال أو الحسابات الخاصة.", roles: ["customer", "merchant", "supplier"] },
+    { id: "platform.public.stats.read" as const, title: "مؤشرات المنصة العامة", description: "قراءة مؤشرات إجمالية للحسابات والمنتجات والطلبات دون عرض سجلات الأفراد أو تفاصيل المعاملات.", roles: ["customer", "merchant", "supplier"] },
     { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },
     { id: "orders.customer.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.", roles: ["customer"], needsOrderId: true },
     { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },
