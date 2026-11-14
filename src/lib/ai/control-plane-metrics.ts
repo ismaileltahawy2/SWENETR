@@ -29,7 +29,7 @@ export interface AiControlPlaneMetrics {
 export function summarizeAiControlPlaneTasks(
   rows: readonly AiControlPlaneTaskRow[],
 ): AiControlPlaneMetrics {
-  const byCapability: Record<string, AiCapabilityTaskMetrics> = {};
+  const byCapability = Object.create(null) as Record<string, AiCapabilityTaskMetrics>;
   let validTaskCount = 0;
   let malformedEnvelopeCount = 0;
   let unknownStateCount = 0;
