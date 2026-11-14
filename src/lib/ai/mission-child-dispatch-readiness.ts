@@ -141,6 +141,16 @@ export function planReadyMissionChildDispatches(input: {
   if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
+  const handlerPrototype = Object.getPrototypeOf(input.handlers);
+  if (handlerPrototype !== Object.prototype && handlerPrototype !== null) {
+    return { accepted: false, executable: false, reason: "invalid_handler_registry" };
+  }
+  const handlerDescriptors = Object.getOwnPropertyDescriptors(input.handlers);
+  for (const key of Reflect.ownKeys(input.handlers)) {
+    if (typeof key !== "string" || !("value" in (handlerDescriptors[key] ?? {}))) {
+      return { accepted: false, executable: false, reason: "invalid_handler_registry" };
+    }
+  }
   if (!plan || plan.accepted !== true || plan.executable !== false ||
       typeof plan.goal !== "string" ||
       !Array.isArray(plan.orderedSteps) || plan.orderedSteps.length < 1 ||
