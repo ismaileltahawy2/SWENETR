@@ -143,6 +143,8 @@ test("mission child link rejects identity, scope, capability, resource, and assi
     { child: { mode: "execute" } },
     { child: { correlationId: "55555555-5555-4555-8555-555555555555" } },
     { child: { policyVersion: "policy-v2" } },
+    { child: { createdAt: "2026-11-14T09:59:00.000Z" } },
+    { child: { expiresAt: "2026-11-14T10:11:00.000Z" } },
     { child: { capabilityIds: ["catalog.public.read", "platform.public.stats.read"] } },
     { child: { resourceScope: [{ type: "public_catalog_product", id: "outside", tenantId }] } },
     { link: { step_id: "missing" } },
