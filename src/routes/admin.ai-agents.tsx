@@ -102,7 +102,7 @@ function AdminAiAgentControlPlanePage() {
               {data.capabilityCoverage.agentsWithConfigurationIssues.length > 0 && <ul style={{ margin: 0 }}>{data.capabilityCoverage.agentsWithConfigurationIssues.map((id) => <li key={id}><code>{id}</code></li>)}</ul>}
               {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.ambiguousCapabilityDefinitionIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].length > 0 && (
                 <ul style={{ margin: 0 }}>
-                  {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].map((id) => <li key={id}><code>{id}</code></li>)}
+                  {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.ambiguousCapabilityDefinitionIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].map((id, index) => <li key={`${id}-${index}`}><code>{id}</code></li>)}
                 </ul>
               )}
             </section>
