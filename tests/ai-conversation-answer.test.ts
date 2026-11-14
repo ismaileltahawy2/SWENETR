@@ -1,21 +1,40 @@
 import { describe, expect, test } from "bun:test";
+import { createSessionBoundAiTask } from "../src/lib/ai/server-task-factory";
 import { buildAiConversationAnswer } from "../src/lib/ai/conversation-answer";
+
+const now = "2026-11-14T09:00:00.000Z";
+const task = createSessionBoundAiTask({
+  actor: { id: "customer-1", role: "customer" },
+  capabilityId: "catalog.public.read",
+  now,
+  idempotencyKey: "conversation-answer-test-1",
+  createId: (() => {
+    let n = 0;
+    return () => (++n === 1
+      ? "11111111-1111-4111-8111-111111111111"
+      : "22222222-2222-4222-8222-222222222222");
+  })(),
+})!.task;
 
 const base = {
   schemaVersion: 1 as const,
-  taskId: "11111111-1111-4111-8111-111111111111",
-  tenantId: "customer-1",
+  taskId: task.taskId,
+  tenantId: task.tenantId,
   summary: "تم استرجاع منتجين من الكتالوج العام.",
   evidence: [{ resourceType: "public_catalog_product", resourceId: "catalog" }],
   warnings: [],
-  producedAt: "2026-11-14T09:00:00.000Z",
+  producedAt: now,
   sideEffectsPerformed: false as const,
 };
 
 describe("evidence-bound conversation answer composer", () => {
   test("passes through only the validated specialist projection and evidence", () => {
-    const output = { products: [{ id: "p-1", title: "Book", priceMinor: 1200 }] };
-    expect(buildAiConversationAnswer({
+    const output = { products: [{
+      id: "p-1", title: "Book", description: "Public item", category: "Books",
+      priceMinor: 1200, currency: "EGP", currencyMinorDigits: 2,
+      availableStock: 3, status: "active", createdAt: now,
+    }] };
+    expect(buildAiConversationAnswer(task, {
       ...base, status: "completed", output,
     }, "ar")).toEqual({
       status: "completed",
@@ -29,10 +48,11 @@ describe("evidence-bound conversation answer composer", () => {
   });
 
   test("does not expose arbitrary warning text in the user-facing answer", () => {
-    const answer = buildAiConversationAnswer({
+    const answer = buildAiConversationAnswer(task, {
       ...base,
       status: "completed",
       warnings: ["internal SQL: SELECT * FROM users; secret token"],
+      output: { products: [] },
     }, "en");
     expect(answer).toMatchObject({
       status: "completed",
@@ -43,7 +63,7 @@ describe("evidence-bound conversation answer composer", () => {
   });
 
   test("renders clarification requests without evidence or data", () => {
-    expect(buildAiConversationAnswer({
+    expect(buildAiConversationAnswer(task, {
       ...base,
       status: "needs_input",
       summary: "من فضلك حدد رقم الطلب.",
@@ -59,7 +79,7 @@ describe("evidence-bound conversation answer composer", () => {
   });
 
   test("uses safe localized messages for blocked and failed outcomes", () => {
-    const blocked = buildAiConversationAnswer({
+    const blocked = buildAiConversationAnswer(task, {
       ...base, status: "blocked", summary: "internal authorization stack trace",
     }, "en");
     expect(blocked).toMatchObject({
@@ -69,7 +89,7 @@ describe("evidence-bound conversation answer composer", () => {
     });
     expect(JSON.stringify(blocked)).not.toContain("stack trace");
 
-    const failed = buildAiConversationAnswer({
+    const failed = buildAiConversationAnswer(task, {
       ...base, status: "failed", summary: "private database exception",
     }, "ar");
     expect(failed).toMatchObject({
@@ -80,12 +100,19 @@ describe("evidence-bound conversation answer composer", () => {
     expect(JSON.stringify(failed)).not.toContain("private database exception");
   });
 
-  test("rejects malformed result envelopes and side-effect claims", () => {
-    expect(buildAiConversationAnswer({
-      ...base, status: "completed", sideEffectsPerformed: true,
+  test("rejects outputs that violate the task's capability-specific projection", () => {
+    expect(buildAiConversationAnswer(task, {
+      ...base, status: "completed", output: { products: [{ customerPhone: "01000000000" }] },
     }, "en")).toBeNull();
-    expect(buildAiConversationAnswer({
-      ...base, status: "completed", output: { customerPhone: "01000000000" },
+  });
+
+  test("rejects mismatched task identity and side-effect claims", () => {
+    expect(buildAiConversationAnswer(task, {
+      ...base, taskId: "33333333-3333-4333-8333-333333333333",
+      status: "completed", output: { products: [] },
+    }, "en")).toBeNull();
+    expect(buildAiConversationAnswer(task, {
+      ...base, status: "completed", sideEffectsPerformed: true,
     }, "en")).toBeNull();
   });
 });
