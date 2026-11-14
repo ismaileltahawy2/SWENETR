@@ -107,6 +107,57 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+
+  test("routes merchant inventory and orders to the merchant specialist", () => {
+    for (const capabilityId of ["inventory.merchant.read-own", "orders.merchant.read-own"] as const) {
+      const task = createSessionBoundAiTask({
+        actor: { id: "merchant-1", role: "merchant" },
+        capabilityId,
+        now,
+        idempotencyKey: `merchant-${capabilityId}-123`,
+        createId: (() => {
+          let n = 0;
+          return () => (++n === 1
+            ? "55555555-5555-4555-8555-555555555555"
+            : "66666666-6666-4666-8666-666666666666");
+        })(),
+      })!.task;
+      const merchantAuth = {
+        ...auth, actorId: "merchant-1", tenantId: "merchant-1", role: "merchant" as const,
+        resourceOwners: {
+          [resourceOwnerLookupKey(task.resourceScope[0].type, task.resourceScope[0].id)]: "merchant-1",
+        },
+      };
+      expect(planAgentDispatch(task, merchantAuth)).toMatchObject({
+        accepted: true, agent: { id: "merchant-operations" },
+      });
+    }
+  });
+
+  test("routes customer order history to buyer support without granting merchant capabilities", () => {
+    const task = createSessionBoundAiTask({
+      actor: { id: "customer-2", role: "customer" },
+      capabilityId: "orders.customer.read-own",
+      now,
+      idempotencyKey: "buyer-orders-request-123",
+      createId: (() => {
+        let n = 0;
+        return () => (++n === 1
+          ? "77777777-7777-4777-8777-777777777777"
+          : "88888888-8888-4888-8888-888888888888");
+      })(),
+    })!.task;
+    const buyerAuth = {
+      ...auth, actorId: "customer-2", tenantId: "customer-2", role: "customer" as const,
+      resourceOwners: {
+        [resourceOwnerLookupKey(task.resourceScope[0].type, task.resourceScope[0].id)]: "customer-2",
+      },
+    };
+    expect(planAgentDispatch(task, buyerAuth)).toMatchObject({
+      accepted: true, agent: { id: "buyer-support" },
+    });
+  });
+
   test("private resource ownership remains resolved only through exact typed keys", () => {
     expect(resourceOwnerLookupKey("public_catalog_product", "catalog"))
       .toBe('["public_catalog_product","catalog"]');
