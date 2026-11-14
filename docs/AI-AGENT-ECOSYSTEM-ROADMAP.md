@@ -152,3 +152,18 @@ A bounded mission proposal contract now exists at `src/lib/ai/mission-plan-contr
 - The result is explicitly `executable: false`. It is a validated planning artifact, not authorization, task creation, or dispatch. Each future child task must independently pass session-derived identity, tenant, ownership, capability, deadline, idempotency, and audit checks.
 
 The contract is the first shared foundation for Workstream B. Scheduling, child-task persistence, delegation, cancellation fan-out, retries, partial-failure handling, and result reduction are not yet activated.
+
+## 11. Mission progress scheduler foundation (implemented, not dispatched)
+
+A pure bounded scheduler/progress projection now exists at `src/lib/ai/mission-progress.ts`.
+
+- Accepts only a validated non-executable mission plan and a complete step-state snapshot.
+- Rejects unknown/missing step IDs, invalid states, duplicate plan identities, and snapshots exceeding the concurrency bound.
+- Offers pending steps only after every declared dependency has succeeded.
+- Enforces a small concurrency ceiling (1–3; default 2) and subtracts currently running steps from available slots.
+- Propagates failed, cancelled, or blocked prerequisites transitively to pending descendants.
+- Derives mission outcomes including ready, running, succeeded, failed, cancelled, and partial.
+- Returns `executable: false`; `readyForAuthorization` is a scheduling hint only and is not a dispatch instruction or authorization.
+
+The scheduler is intentionally pure and does not persist state, create child tasks, invoke handlers, or perform cancellation fan-out. Those remain separate security-critical integration gates.
+
