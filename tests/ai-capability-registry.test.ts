@@ -224,6 +224,15 @@ describe("SWENETR agent capability registry", () => {
   });
 
 
+  test("read capabilities declare one unambiguous resource type and unique identity", () => {
+    const entries = listAgentCapabilities();
+    expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
+    for (const entry of entries.filter((item) => item.mode === "read")) {
+      expect(entry.resourceTypes).toHaveLength(1);
+      expect(entry.allowedRoles.length).toBeGreaterThan(0);
+    }
+  });
+
   test("every registered capability enforces its declared role, resource type and scope", () => {
     const roles = ["customer", "merchant", "supplier"] as const;
     for (const entry of listAgentCapabilities()) {
