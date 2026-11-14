@@ -94,7 +94,7 @@ test("AI D1 smoke commands remain bound to the local test database", () => {
   expect(smokeScript).toContain('DATABASE="swenetr-d1-test-only"');
   expect(smokeScript).toContain('CONFIG="wrangler.d1-test.jsonc"');
   const d1Commands = smokeScript
-    .split("\\n")
+    .split("\n")
     .map((line) => line.trim())
     .filter(
       (line) =>
