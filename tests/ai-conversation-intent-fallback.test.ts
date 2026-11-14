@@ -34,6 +34,12 @@ describe("deterministic conversation intent fallback", () => {
         confidence: 0.92,
         resourceId: "ORD-123",
       }]);
+    expect(proposeAiIntentFromMessage("تتبع الطلب رقم 12345", "customer").candidates)
+      .toEqual([{
+        capabilityId: "orders.customer.timeline.read-own",
+        confidence: 0.92,
+        resourceId: "12345",
+      }]);
   });
 
   test("does not mistake ordinary status wording for an order identifier", () => {
