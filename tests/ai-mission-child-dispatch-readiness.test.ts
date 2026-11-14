@@ -143,6 +143,33 @@ describe("mission child dispatch readiness", () => {
     });
   });
 
+  test("rejects authorization context whose actor or clock differs from the verified snapshot", () => {
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext: {
+          ...authorizationContext,
+          now: "2026-11-14T10:00:59.000Z",
+        },
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_authorization_context",
+    });
+  });
+
   test("does not invoke a handler registry getter", () => {
     let getterCalls = 0;
     const handlers = Object.defineProperty({}, "catalog-guide", {
