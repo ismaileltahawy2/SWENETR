@@ -10,6 +10,7 @@ import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snap
 import { planPersistedMissionReconciliation } from "../src/lib/ai/mission-persisted-reconciliation";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
+import { projectPersistedMissionResults } from "../src/lib/ai/mission-persisted-result-projection";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -897,4 +898,95 @@ test("loads expired missions so recovery can propose timeout without mutating th
   } finally {
     db.close();
   }
+});
+
+
+test("persisted result projection is bound to the verified audit snapshot and does not mutate task state", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const result = await projectPersistedMissionResults(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now, staleAfterMs: 300_000, results: [],
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false, parentTaskId: parentId,
+      parentVersion: 1,
+      progress: { outcome: "running" },
+      terminalParentState: null,
+      summary: { total: 0, succeeded: 0, failed: 0, blocked: 0, needsInput: 0 },
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(parentId))
+      .toEqual({ state: "policy_checked", version: 1 });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("persisted result projection rejects duplicate, unknown, and state-inconsistent results", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const resultPayload = {
+      schemaVersion: 1, taskId: childId, tenantId, status: "completed",
+      summary: "Catalog read", evidence: [{
+        resourceType: "public_catalog_product", resourceId: "catalog-root",
+      }], warnings: [], producedAt: now, sideEffectsPerformed: false,
+      output: { products: [] },
+    };
+    const args = {
+      parentTaskId: parentId, tenantId, principalId, role: "customer" as const,
+      now, staleAfterMs: 300_000,
+    };
+    expect(await projectPersistedMissionResults(asD1Read(db), {
+      ...args, results: [{ taskId: childId, result: resultPayload }],
+    })).toMatchObject({
+      accepted: false, executable: false, reason: "result_state_mismatch",
+      taskId: childId,
+    });
+    expect(await projectPersistedMissionResults(asD1Read(db), {
+      ...args, results: [{ taskId: "99999999-9999-4999-8999-999999999999", result: resultPayload }],
+    })).toMatchObject({ accepted: false, reason: "unknown_child" });
+    expect(await projectPersistedMissionResults(asD1Read(db), {
+      ...args, results: [
+        { taskId: childId, result: resultPayload },
+        { taskId: childId, result: resultPayload },
+      ],
+    })).toMatchObject({ accepted: false, reason: "duplicate_result" });
+  } finally {
+    db.close();
+  }
+});
+
+test("persisted result projection rejects accessor-backed result collection without invoking getters", async () => {
+  let getterCalls = 0;
+  const hostile = Object.defineProperty({}, "0", {
+    enumerable: true,
+    get() { getterCalls += 1; return { taskId: childId, result: {} }; },
+  });
+  Object.defineProperty(hostile, "length", { value: 1, enumerable: false });
+  const result = await projectPersistedMissionResults({} as never, {
+    parentTaskId: parentId, tenantId, principalId, role: "customer",
+    now, staleAfterMs: 300_000, results: hostile,
+  });
+  expect(result).toMatchObject({ accepted: false, executable: false, reason: "invalid_results" });
+  expect(getterCalls).toBe(0);
 });
