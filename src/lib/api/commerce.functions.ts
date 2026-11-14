@@ -709,7 +709,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         result: {
           schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
           status: "completed",
-          summary: `Read completed from ${resourceName} using the authenticated session.`,
+          summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
           evidence: [{ resourceType: resource.type, resourceId: resource.id }],
           warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
           output: resultData,
