@@ -137,3 +137,18 @@ Until then, mark the entry planned or foundation, not active.
 This document defines the target architecture and delivery gates. The current implementation is a bounded read-only conversational runtime with four registered specialist execution units, owner-only configuration/metrics visibility, and a product-level roster catalog. Multi-agent mission execution, persistent conversation memory, provider-backed language understanding, and proposal/approval workflows for the planned specialists are not yet implemented.
 
 No local Bun execution is implied by source edits. CI status must be checked against the exact branch head and recorded separately. Pull request #75 remains Draft and unmerged until explicitly authorized.
+
+
+## 10. Mission-plan contract foundation (implemented, not dispatched)
+
+A bounded mission proposal contract now exists at `src/lib/ai/mission-plan-contract.ts`.
+
+- Accepts only a goal and up to eight typed steps with step IDs, capability IDs, optional explicit resource IDs, and dependency IDs.
+- Strictly rejects client/model-supplied agent IDs, handler names, tools, SQL, URLs, identity, tenant, role, and execution fields.
+- Validates unique step IDs, unique dependencies, no self-dependencies, existing dependency references, and acyclic dependency graphs.
+- Produces a stable topological order while preserving proposal order among simultaneously ready steps.
+- Resolves each step to exactly one active server-registered agent and checks capability mode, execution-disabled policy, authenticated role, agent role, and capability assignment.
+- Requires explicit resource IDs for the supported order-timeline capabilities and rejects resource IDs on unrelated capabilities.
+- The result is explicitly `executable: false`. It is a validated planning artifact, not authorization, task creation, or dispatch. Each future child task must independently pass session-derived identity, tenant, ownership, capability, deadline, idempotency, and audit checks.
+
+The contract is the first shared foundation for Workstream B. Scheduling, child-task persistence, delegation, cancellation fan-out, retries, partial-failure handling, and result reduction are not yet activated.
