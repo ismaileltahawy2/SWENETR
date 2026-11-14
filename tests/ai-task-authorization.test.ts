@@ -109,6 +109,13 @@ describe("SWENETR AI task authorization preflight", () => {
     }, context)).toEqual({ allowed: false, reason: "task_window_invalid" });
   });
 
+  test("does not accept legacy delimiter-based owner keys", () => {
+    expect(authorizeAiTask(task, {
+      ...context,
+      resourceOwners: { "merchant_order:order-1": "user-1" },
+    })).toEqual({ allowed: false, reason: "resource_owner_unresolved" });
+  });
+
   test("rejects owner mismatch and unresolved private-resource ownership", () => {
     expect(authorizeAiTask(task, {
       ...context,
