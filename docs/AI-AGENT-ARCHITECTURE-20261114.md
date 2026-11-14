@@ -121,3 +121,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ### Order timeline ownership isolation
 - Added adapter regressions for both merchant and buyer order timelines. Each asserts that SQL binds the authenticated principal and the requested order ID together, and limits returned event types to the customer/merchant-visible lifecycle allow-list.
 - These tests complement the underlying SQL ownership predicates and protect against future adapter refactors that accidentally drop either scope dimension.
+
+
+### Runtime capability-policy immutability
+- The capability registry now freezes every policy object and its role/resource allow-lists at runtime, then freezes the exported registry and each returned registry snapshot.
+- This closes the mutation path left by TypeScript `readonly`: server authorization and task construction consume stable policy definitions for the process lifetime.
+- Regression coverage verifies the outer registry, returned snapshots, policy records and both allow-list arrays are frozen.
