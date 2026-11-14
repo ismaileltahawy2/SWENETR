@@ -1188,3 +1188,12 @@ The replenishment controls are disabled for paused listings as an additional UI 
 ### Public storefront currency-precision contract — 2026-11-13
 
 A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.
+
+
+## Core architecture source reconciliation — 2026-11-14
+
+The active product-architecture workstream is now tracked in `docs/SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md`, linked from `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md`.
+
+This source-backed map distinguishes the SWENETR commerce core from PDSE and AI-support tooling, inventories current product routes and server entrypoints, and identifies the order/inventory/route/financial transaction seams that must remain intact during modular-monolith decomposition.
+
+**Current status:** architecture reconciliation only; no implementation contract is frozen and no runtime or financial behavior is changed. The next task is the statement-level write ownership matrix for the five core commands listed in the reconciliation artifact. The public-read module extraction is intentionally deferred until that matrix establishes the relevant invariants and test coverage.
