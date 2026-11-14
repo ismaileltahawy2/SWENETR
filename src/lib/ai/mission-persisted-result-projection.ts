@@ -53,11 +53,16 @@ export async function projectPersistedMissionResults(
     results: unknown;
   },
 ): Promise<PersistedMissionResultProjection> {
-  const safeResults = snapshotPlainData(input?.results);
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_results" };
+  }
+  const candidate = safeInput as typeof input;
+  const safeResults = candidate.results;
   if (!Array.isArray(safeResults) || safeResults.length > 8) {
     return { accepted: false, executable: false, reason: "invalid_results" };
   }
-  const snapshot = await loadMissionRecoverySnapshot(db, input);
+  const snapshot = await loadMissionRecoverySnapshot(db, candidate);
   if (!snapshot.ok) {
     return { accepted: false, executable: false, reason: "snapshot_unavailable", detail: snapshot.detail ?? snapshot.reason };
   }
