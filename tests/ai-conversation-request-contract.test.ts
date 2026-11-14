@@ -12,9 +12,15 @@ describe("bounded AI conversation request and intent resolution", () => {
       message: "  اعرض المنتجات المتاحة  ",
       locale: "ar",
       correlationId,
+      requestId: "22222222-2222-4222-8222-222222222222",
     })).toMatchObject({
       accepted: true,
-      request: { message: "اعرض المنتجات المتاحة", locale: "ar", correlationId },
+      request: {
+        message: "اعرض المنتجات المتاحة",
+        locale: "ar",
+        correlationId,
+        requestId: "22222222-2222-4222-8222-222222222222",
+      },
     });
     expect(parseAiConversationRequest({
       message: "Show my orders",
@@ -22,6 +28,14 @@ describe("bounded AI conversation request and intent resolution", () => {
       correlationId,
       actorId: "attacker",
       tenantId: "other-tenant",
+    })).toEqual({ accepted: false, reason: "invalid_request" });
+  });
+
+  test("rejects malformed stable request IDs without accepting client identity", () => {
+    expect(parseAiConversationRequest({
+      message: "Show catalog",
+      correlationId,
+      requestId: "not-a-uuid",
     })).toEqual({ accepted: false, reason: "invalid_request" });
   });
 
