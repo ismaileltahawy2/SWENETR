@@ -1342,3 +1342,5 @@ A separate source-backed dependency subgraph is now documented in `docs/SWENETR-
 
 ### Bounded-context dependency evidence status — 2026-11-14
 The 50 conceptual directed edges now have a conservative evidence status: 34 source-confirmed, 10 target-proposed and six unresolved. See schemas/swenetr-core-context-dependency-edges-v1-draft.json and the dependency semantics/cycle audit. Source-confirmed means the relationship has supporting inspected source or migration evidence; it does not mean the contexts are independently deployed or that a direct module import exists. Target-proposed edges remain architectural proposals, and unresolved edges cannot be inferred from registry adjacency. Runtime extraction and ownership decisions remain separately gated.
+
+The six unresolved dependency edges now carry explicit owner decision gates for AI delegation identity, governance authorization and financial policy enforcement, connector principal/secret/tenant authority, and independent-assurance identity and read-only ledger evidence. These decisions must be resolved before implementing those target relationships.
