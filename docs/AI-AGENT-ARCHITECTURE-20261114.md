@@ -85,3 +85,8 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Exact head `7681c51ef95b5c70278565d3c36fb53c3de463b0`: CircleCI `ci/circleci: verify` passed after agent configuration-readiness integration, owner UI reporting, and focused edge-case tests.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
+
+
+### Unified recovery timestamp validation
+- Persisted-result recovery now reuses the canonical strict calendar/timezone validator from the task-state ledger instead of maintaining a weaker duplicate parser.
+- Recovery rejects impossible dates before any state transition; regression coverage confirms the persisted task remains unchanged.
