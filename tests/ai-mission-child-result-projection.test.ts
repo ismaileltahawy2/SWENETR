@@ -47,12 +47,12 @@ const completedResult = {
     availableStock: 3, status: "active", createdAt: "2026-11-14T10:00:00.000Z",
   }] },
 };
-const resultFor = (status: "completed" | "failed" | "blocked" | "needs_input") => ({
-  ...completedResult,
-  status,
-  evidence: status === "completed" ? completedResult.evidence : [],
-  ...(status === "completed" ? { output: completedResult.output } : { output: undefined }),
-});
+const resultFor = (status: "completed" | "failed" | "blocked" | "needs_input") => {
+  const { output: _output, ...base } = completedResult;
+  return status === "completed"
+    ? { ...completedResult, status }
+    : { ...base, status, evidence: [] };
+};
 
 describe("mission child result projection", () => {
   test("projects a completed child result without enabling execution", () => {
