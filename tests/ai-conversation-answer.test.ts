@@ -219,4 +219,80 @@ describe("evidence-bound conversation answer composer", () => {
     });
   });
 
+  test("summarizes merchant inventory counts without inventing low-stock thresholds", () => {
+    const inventoryTask = createSessionBoundAiTask({
+      actor: { id: "merchant-1", role: "merchant" },
+      capabilityId: "inventory.merchant.read-own",
+      now,
+      idempotencyKey: "conversation-answer-inventory",
+    })!.task;
+    const inventory = [
+      { id: "p-1", title: "A", category: "Books", priceMinor: 100, currency: "EGP", currencyMinorDigits: 2, stock: 4, status: "active" },
+      { id: "p-2", title: "B", category: "Books", priceMinor: 200, currency: "EGP", currencyMinorDigits: 2, stock: 0, status: "active" },
+    ];
+    const answer = buildAiConversationAnswer(inventoryTask, {
+      ...base,
+      taskId: inventoryTask.taskId,
+      tenantId: inventoryTask.tenantId,
+      evidence: [{ resourceType: "merchant_inventory", resourceId: "merchant-1" }],
+      status: "completed",
+      output: inventory,
+    }, "ar");
+    expect(answer).toMatchObject({
+      status: "completed",
+      summary: "المخزون يحتوي على 2 منتج؛ 1 منها كميته صفر.",
+      data: inventory,
+    });
+  });
+
+  test("summarizes customer and merchant order-history result counts", () => {
+    const customerTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "orders.customer.read-own",
+      now,
+      idempotencyKey: "conversation-answer-customer-orders",
+    })!.task;
+    const customerOrders = [{
+      id: "o-1", productId: "p-1", productTitle: "Book", merchantName: "Shop",
+      quantity: 1, unitPriceMinor: 100, totalMinor: 100, currency: "EGP",
+      currencyMinorDigits: 2, status: "pending", createdAt: now,
+    }];
+    const customerAnswer = buildAiConversationAnswer(customerTask, {
+      ...base,
+      taskId: customerTask.taskId,
+      tenantId: customerTask.tenantId,
+      evidence: [{ resourceType: "customer_order", resourceId: "customer-1" }],
+      status: "completed",
+      output: { orders: customerOrders },
+    }, "en");
+    expect(customerAnswer).toMatchObject({
+      status: "completed",
+      summary: "1 orders were found in your purchase history.",
+    });
+
+    const merchantTask = createSessionBoundAiTask({
+      actor: { id: "merchant-1", role: "merchant" },
+      capabilityId: "orders.merchant.read-own",
+      now,
+      idempotencyKey: "conversation-answer-merchant-orders",
+    })!.task;
+    const merchantOrders = [{
+      id: "o-2", productTitle: "Notebook", quantity: 2, unitPriceMinor: 50,
+      totalMinor: 100, currency: "EGP", currencyMinorDigits: 2,
+      status: "accepted", createdAt: now,
+    }];
+    const merchantAnswer = buildAiConversationAnswer(merchantTask, {
+      ...base,
+      taskId: merchantTask.taskId,
+      tenantId: merchantTask.tenantId,
+      evidence: [{ resourceType: "merchant_order", resourceId: "merchant-1" }],
+      status: "completed",
+      output: merchantOrders,
+    }, "ar");
+    expect(merchantAnswer).toMatchObject({
+      status: "completed",
+      summary: "تم العثور على 1 طلب في سجل التاجر.",
+    });
+  });
+
 });
