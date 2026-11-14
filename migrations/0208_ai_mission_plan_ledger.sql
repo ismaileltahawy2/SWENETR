@@ -20,14 +20,14 @@ WHEN NOT EXISTS (
     AND r.mode='read'
     AND r.state='policy_checked'
     AND json_valid(r.envelope_json)
-    AND json_extract(r.envelope_json,'$.parentTaskId') IS NULL
+    AND json_type(r.envelope_json,'$.parentTaskId')='null'
     AND json_extract(r.envelope_json,'$.tenantId')=NEW.tenant_id
     AND json_extract(r.envelope_json,'$.principal.kind')='human'
     AND json_extract(r.envelope_json,'$.principal.id')=NEW.principal_id
     AND julianday(NEW.created_at)>=julianday(json_extract(r.envelope_json,'$.createdAt'))
     AND julianday(NEW.created_at)<julianday(json_extract(r.envelope_json,'$.expiresAt'))
-    AND json_extract(NEW.plan_json,'$.accepted')=1
-    AND json_extract(NEW.plan_json,'$.executable')=0
+    AND json_type(NEW.plan_json,'$.accepted')='true'
+    AND json_type(NEW.plan_json,'$.executable')='false'
     AND json_type(NEW.plan_json,'$.orderedSteps')='array'
     AND json_array_length(NEW.plan_json,'$.orderedSteps') BETWEEN 1 AND 8
     AND NOT EXISTS (
