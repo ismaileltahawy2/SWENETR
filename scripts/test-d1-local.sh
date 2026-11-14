@@ -255,3 +255,26 @@ for TABLE in stockout_route_hops stockout_referral_routes; do
     exit 1
   }
 done
+
+
+# AI control-plane D1 smoke checks. These assert the complete local migration
+# result contains the task, result, approval, consumption, manifest and plan
+# ledgers plus the database guards that keep execution fail-closed.
+# This section is intentionally local-only and does not inspect or mutate production.
+for TABLE in ai_task_runs ai_task_state_events ai_task_results ai_human_approval_records ai_human_approval_consumptions ai_action_manifests ai_task_execution_plans; do
+  AI_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$AI_TABLE_CHECK"
+  printf '%s' "$AI_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: AI control-plane table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_ai_task_runs_identity_immutable trg_ai_task_runs_state_transition_guard trg_ai_task_runs_no_delete trg_ai_task_state_event_matches_current_state trg_ai_task_state_events_no_update trg_ai_task_state_events_no_delete trg_ai_task_runs_must_start_queued trg_ai_task_results_scope_guard trg_ai_task_results_persisted_window_guard trg_ai_task_results_output_guard trg_ai_task_result_requires_active_task trg_ai_completed_read_requires_output trg_ai_completed_read_requires_exact_evidence trg_ai_task_output_requires_completed_status trg_ai_read_prepare_success_requires_result trg_ai_persisted_result_allows_completion_only trg_ai_read_prepare_timeout_requires_expiry_and_no_result trg_ai_approval_consumptions_no_update trg_ai_approval_consumptions_no_delete trg_ai_approval_consumption_requires_waiting_task trg_ai_approval_consumption_advances_task trg_ai_human_approval_records_task_guard trg_ai_human_approval_records_no_update trg_ai_human_approval_records_no_delete trg_ai_approval_consumption_requires_record trg_ai_action_manifest_task_guard trg_ai_action_manifests_no_update trg_ai_action_manifests_no_delete trg_ai_approval_requires_action_manifest trg_ai_approval_consumption_requires_manifest trg_ai_execution_plan_task_guard trg_ai_execution_plan_content_guard trg_ai_execution_plans_no_update trg_ai_execution_plans_no_delete trg_ai_execution_plan_supported_task_mode trg_ai_execution_plan_resource_version_guard trg_ai_execution_plan_unique_step_ids trg_ai_execution_plan_capability_resource_guard trg_ai_execution_plan_timestamp_consistency trg_ai_execution_plan_step_shape_guard trg_ai_execution_plan_valid_timestamp_guard; do
+  AI_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$AI_TRIGGER_CHECK"
+  printf '%s' "$AI_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: AI control-plane guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
