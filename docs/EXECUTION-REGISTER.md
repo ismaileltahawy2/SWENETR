@@ -678,3 +678,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Verified source-level boundary: read/prepare capability registry only; action command registry empty; manifest/plan non-dispatchable; human approval and one-time consumption are evidence/control transitions, not business execution; no connected dispatcher found in inspected API composition root.
 - Recorded ten mandatory gates for future narrow domain-owned command slices, including fresh ownership/version checks, idempotency/recovery, exact-digest approval, atomic writer and deny-by-default high-impact actions.
 - Documentation/source inspection only. No tests/build/D1 verification or runtime changes.
+
+
+## AI user journey and recovery boundary — Pass 8 (2026-11-14)
+
+- Added `docs/SWENETR-AI-USER-JOURNEY-AND-RECOVERY-BOUNDARY-AUDIT-PASS8-20261114.md`.
+- Mapped current user read/prepare capabilities and the task history/result/event UX; admin approval page fails closed unless execute capability and command binding match, and explicitly states approval does not execute commerce.
+- Mapped stable idempotency keys, exact-scope result replay, persisted-result-only recovery without adapter rerun, and timeout exclusion for execute tasks with unknown side-effect outcomes.
+- Recorded source-level test coverage and future UI/domain vertical-slice gates.
+- No tests/build/CI or production D1 verification; no runtime change.
