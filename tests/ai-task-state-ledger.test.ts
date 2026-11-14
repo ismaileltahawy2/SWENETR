@@ -37,6 +37,7 @@ function createDatabase() {
     "0203_ai_task_output_requires_completed_status.sql",
     "0204_ai_success_requires_persisted_result.sql",
     "0205_ai_task_runs_start_queued.sql",
+    "0206_ai_persisted_result_completion_only.sql",
   ]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
   }
@@ -122,6 +123,9 @@ describe("durable AI task state ledger", () => {
       });
       sqlite.query("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)")
         .run(task.taskId, task.tenantId, "completed", result, now);
+      expect(() => sqlite.query("UPDATE ai_task_runs SET state=?,version=version+1 WHERE task_id=?")
+        .run("cancelled", task.taskId))
+        .toThrow("persisted AI task result permits completion transitions only");
       expect(await transitionAiTaskRun(db, {
         taskId: task.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
         actor: { kind: "system", id: "adapter" }, reasonCode: "read_result_persisted", now,
