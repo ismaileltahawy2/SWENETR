@@ -46,7 +46,15 @@ export function planMissionParentReconciliation(input: {
       !Array.isArray(input.recovery.requiresInFlightResolution) ||
       !Array.isArray(input.recovery.terminal) ||
       !Array.isArray(input.recovery.terminalSteps) ||
-      !Array.isArray(input.recovery.healthy)) {
+      !Array.isArray(input.recovery.healthy) ||
+      input.recovery.timeoutCandidates.some((item) => !item || typeof item.taskId !== "string") ||
+      input.recovery.staleRequiresReconciliation.some((id) => typeof id !== "string") ||
+      input.recovery.requiresInFlightResolution.some((id) => typeof id !== "string") ||
+      input.recovery.terminal.some((id) => typeof id !== "string") ||
+      input.recovery.healthy.some((id) => typeof id !== "string") ||
+      input.recovery.terminalSteps.some((child) =>
+        !child || typeof child.stepId !== "string" || typeof child.taskId !== "string" ||
+        !["succeeded", "rejected", "failed", "timed_out", "cancelled"].includes(child.state))) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "recovery_not_accepted", unresolvedTaskIds: [],
@@ -55,10 +63,18 @@ export function planMissionParentReconciliation(input: {
   if (input.projection.accepted !== true ||
       !input.projection.progress ||
       typeof input.projection.progress !== "object" ||
+      input.projection.progress.accepted !== true ||
+      input.projection.progress.executable !== false ||
+      !["succeeded", "failed", "cancelled", "partial"].includes(input.projection.progress.outcome) ||
+      !Array.isArray(input.projection.progress.readyForAuthorization) ||
+      !Array.isArray(input.projection.progress.activeStepIds) ||
+      !Array.isArray(input.projection.progress.completedStepIds) ||
+      !Array.isArray(input.projection.progress.blockedStepIds) ||
       !input.projection.progress.states ||
       typeof input.projection.progress.states !== "object" ||
       Object.getPrototypeOf(input.projection.progress.states) !== Object.prototype ||
       Array.isArray(input.projection.progress.states) ||
+      Object.keys(input.projection.progress.states).length === 0 ||
       !Array.isArray(input.projection.unresolvedStepIds) ||
       input.projection.terminalParentState === null ||
       input.projection.unresolvedStepIds.length !== 0 ||
@@ -78,13 +94,17 @@ export function planMissionParentReconciliation(input: {
 
   const projectedStates = input.projection.progress.states;
   const projectedValues = Object.values(projectedStates);
-  const expectedTerminalParentState = projectedValues.every((state) => state === "succeeded")
-    ? "succeeded"
-    : projectedValues.some((state) => state === "cancelled") &&
+  const completedCount = projectedValues.filter((state) => state === "succeeded").length;
+  const hasFailure = projectedValues.some((state) =>
+    ["failed", "cancelled", "blocked"].includes(state));
+  const expectedProgressOutcome = !hasFailure ? "succeeded" :
+    completedCount > 0 ? "partial" :
+    projectedValues.some((state) => state === "cancelled") &&
       projectedValues.every((state) => state === "cancelled" || state === "blocked")
-      ? "cancelled"
-      : "failed";
-  if (input.projection.terminalParentState !== expectedTerminalParentState) {
+      ? "cancelled" : "failed";
+  const expectedTerminalParentState = expectedProgressOutcome === "partial" ? "failed" : expectedProgressOutcome;
+  if (input.projection.progress.outcome !== expectedProgressOutcome ||
+      input.projection.terminalParentState !== expectedTerminalParentState) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "projection_not_accepted", unresolvedTaskIds: [],
@@ -100,6 +120,7 @@ export function planMissionParentReconciliation(input: {
   const terminalTaskIds = terminalSteps.map((child) => child.taskId);
   const terminalMappingMatches = terminalSteps.length === stepIds.length &&
     new Set(terminalTaskIds).size === terminalTaskIds.length &&
+    new Set(input.recovery.terminal).size === input.recovery.terminal.length &&
     input.recovery.terminal.length === terminalTaskIds.length &&
     input.recovery.terminal.every((taskId) => terminalTaskIds.includes(taskId)) &&
     stepIds.every((stepId) => {
