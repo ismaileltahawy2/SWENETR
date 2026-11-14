@@ -97,9 +97,7 @@ export function validateMissionChildAuditChain(input: {
     return { accepted: false, executable: false, reason: "link_mismatch" };
   }
 
-  if (row.task_id !== link.child_task_id || row.tenant_id !== link.tenant_id ||
-      row.principal_kind !== "human" || row.principal_id !== link.principal_id ||
-      row.mode !== "read" || !Number.isSafeInteger(row.version) || row.version < 0 ||
+  if (!Number.isSafeInteger(row.version) || row.version < 0 ||
       typeof row.envelope_json !== "string" ||
       !isValidAiTaskTimestamp(row.created_at) || !isValidAiTaskTimestamp(row.updated_at) ||
       Date.parse(row.created_at) > Date.parse(input.now) ||
@@ -118,7 +116,10 @@ export function validateMissionChildAuditChain(input: {
     return { accepted: false, executable: false, reason: "invalid_envelope" };
   }
   const task = parsed.data;
-  if (task.taskId !== row.task_id || task.parentTaskId !== link.parent_task_id ||
+  if (row.task_id !== link.child_task_id || row.tenant_id !== link.tenant_id ||
+      row.principal_kind !== "human" || row.principal_id !== link.principal_id ||
+      row.mode !== "read" || task.taskId !== row.task_id ||
+      task.parentTaskId !== link.parent_task_id ||
       task.tenantId !== row.tenant_id || task.principal.kind !== row.principal_kind ||
       task.principal.id !== row.principal_id || task.mode !== "read" ||
       task.createdAt !== row.created_at ||
