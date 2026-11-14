@@ -1,6 +1,7 @@
 import { aiTaskEnvelopeSchema, canTransitionAiTask, isAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
 import { findAgentsForCapability } from "./agent-registry";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type AuditEvent = {
   id: string;
@@ -81,6 +82,11 @@ export function validateMissionChildAuditChain(input: {
   events: unknown;
   now: string;
 }): MissionChildAuditChainResult {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (!input || !isValidAiTaskTimestamp(input.now) ||
       !record(input.link) || !record(input.taskRow) || !Array.isArray(input.events)) {
     return { accepted: false, executable: false, reason: "invalid_input" };
