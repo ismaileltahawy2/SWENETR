@@ -230,18 +230,20 @@ export async function loadMissionChildAuditSnapshot(
     // Re-read every child row and its complete event chain after validation.
     // A transition committed after the first batched read invalidates this
     // composite snapshot even when the parent itself has not changed.
-    const [tasksAfterResult, eventsAfterResult] = await db.batch([
+    const [tasksAfterResult, eventsAfterResult, linksAfterResult] = await db.batch([
       db.prepare(
-        `SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at
-         FROM ai_task_runs WHERE task_id IN (${placeholders})`,
+        "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id IN (" + placeholders + ")",
       ).bind(...ids),
       db.prepare(
-        `SELECT id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at
-         FROM ai_task_state_events WHERE task_id IN (${placeholders}) ORDER BY task_id,version`,
+        "SELECT id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at FROM ai_task_state_events WHERE task_id IN (" + placeholders + ") ORDER BY task_id,version",
       ).bind(...ids),
+      db.prepare(
+        "SELECT parent_task_id,step_id,child_task_id,tenant_id,principal_id,assigned_agent_id,created_at FROM ai_mission_child_links WHERE parent_task_id=? ORDER BY step_id",
+      ).bind(input.parentTaskId),
     ]);
     const tasksAfter = (tasksAfterResult.results ?? []) as TaskRow[];
     const eventsAfter = (eventsAfterResult.results ?? []) as EventRow[];
+    const linksAfter = (linksAfterResult.results ?? []) as LinkRow[];
     const stableRows = <T>(rows: T[], keys: (keyof T)[]) =>
       rows.map((row) => keys.map((key) => row[key])).sort((a, b) =>
         JSON.stringify(a).localeCompare(JSON.stringify(b)));
@@ -253,6 +255,14 @@ export async function loadMissionChildAuditSnapshot(
       "id", "task_id", "version", "from_state", "to_state", "actor_kind",
       "actor_id", "reason_code", "occurred_at",
     ];
+    const linkKeys: (keyof LinkRow)[] = [
+      "parent_task_id", "step_id", "child_task_id", "tenant_id",
+      "principal_id", "assigned_agent_id", "created_at",
+    ];
+    if (JSON.stringify(stableRows(links, linkKeys)) !==
+        JSON.stringify(stableRows(linksAfter, linkKeys))) {
+      return { ok: false, executable: false, reason: "snapshot_changed" };
+    }
     if (tasksAfter.length !== tasks.length || eventsAfter.length !== events.length ||
         JSON.stringify(stableRows(tasks, taskKeys)) !== JSON.stringify(stableRows(tasksAfter, taskKeys)) ||
         JSON.stringify(stableRows(events, eventKeys)) !== JSON.stringify(stableRows(eventsAfter, eventKeys))) {
