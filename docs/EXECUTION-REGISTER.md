@@ -387,3 +387,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Current fulfillment API imports only the 250bp fee and 50/20/20/10 split helpers; deprecated 1%/50-40-10 helper is not called in that command. Migration 0171 rejects new legacy allocations but preserves pre-migration historical rows; its tests document both sides. Full repository-wide caller exhaustion remains open; no deletion.
 - TAHAWY choice endpoint rejects direct_live_currency despite the validator enum; accepted threshold choice only appends evidence and never issues/pays/converts. Populated aggregation book summary currently fails closed because trusted currency-definition release evidence is absent from persisted claim context. This is a concrete read-model limitation requiring architecture design before enabling balances.
 - No runtime/schema changes; tests inspected, not run; production migration state unknown.
+
+
+### 2026-11-14 — Currency release lineage architecture contract
+- Reconciled migrations 0181–0184 with current product/order, fulfillment, referral settlement, Association and TAHAWY claim paths. Source-time exponent snapshots now exist for product/order and reward sources; 0181/0182 enforce exact source/pair precision on claims.
+- Remaining architectural gap is immutable currency-definition release identity, not merely precision: product → order → allocation → all descendants → TAHAWY claim/reversal/read model, plus independent FX/gold source/target release identities.
+- Added `docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md` with canonical tuple, current evidence, ordered migration gates and regression matrix. No runtime/schema change; no migration authored; no Bun tests; production D1 application state unknown. Registry/legal/owner activation gates remain open.
