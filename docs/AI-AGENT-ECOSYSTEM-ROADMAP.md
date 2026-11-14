@@ -254,3 +254,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added SQLite-backed coverage for bounded ready-step persistence and rejection of a dependent step whose prerequisite has not succeeded, with zero writes.
 - The coordinator is an internal primitive only; no public API or autonomous agent dispatch is enabled. Caller must derive state snapshots, child envelopes, and authorization context from trusted server data.
 - Tests are committed; local Bun execution is not claimed. Awaiting CI on the exact branch head.
+
+### Mission cancellation planning boundary (2026-11-14)
+- Added a read-only cancellation planner over a trusted parent-child ledger snapshot. It validates parent linkage, unique step/task identities, task states, and optimistic versions before producing any proposed transition.
+- Queued, policy-checked, dispatched, and approval-waiting children are candidates only when the canonical state machine permits `cancelled`; each proposal carries the observed version for a later compare-and-swap.
+- Terminal children are reported separately. Executing children are never force-cancelled because the current state machine deliberately has no `executing → cancelled` edge; they require an explicit in-flight resolution path.
+- The planner does not write to the ledger, revoke credentials, dispatch, retry, or claim that cancellation has completed. A future server endpoint must reload each row and use the state ledger CAS to apply proposals.
+- Added tests for cancellable vs terminal vs executing states, cross-parent rejection, duplicate identities, invalid states, and invalid versions. Local Bun execution remains unverified.
