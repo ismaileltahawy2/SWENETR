@@ -76,6 +76,14 @@ describe("mission parent reconciliation readiness gate", () => {
     })).toMatchObject({ accepted: true, ready: false, reason: "parent_snapshot_mismatch" });
   });
 
+  test("rejects malformed recovery collections instead of throwing", () => {
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection,
+      recovery: { ...recovery, terminalSteps: undefined } as never,
+    })).toMatchObject({ accepted: true, ready: false, reason: "recovery_not_accepted" });
+  });
+
   test("rejects a terminal child set that does not map one-to-one to projected steps", () => {
     expect(planMissionParentReconciliation({
       parentTask, parentState: "executing", expectedVersion: 7,
