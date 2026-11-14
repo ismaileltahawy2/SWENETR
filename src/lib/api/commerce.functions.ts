@@ -43,6 +43,7 @@ import { validateAiTaskResult } from "../ai/task-result-contract";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
+import { isReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -521,16 +522,7 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  */
 export const readAiCommerceResource = createServerFn({ method: "POST" })
   .validator(z.object({
-    capabilityId: z.enum([
-      "catalog.public.read",
-      "merchants.public.directory.read",
-      "platform.public.stats.read",
-      "orders.customer.read-own",
-      "orders.customer.timeline.read-own",
-      "orders.merchant.timeline.read-own",
-      "orders.merchant.read-own",
-      "inventory.merchant.read-own",
-    ]),
+    capabilityId: z.custom<AiUserCapability>(isReadCapabilityId),
     requestId: z.string().uuid(),
     orderId: z.string().trim().min(1).max(120).optional(),
   }).strict().superRefine((request, context) => {
@@ -558,7 +550,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     }
     const generated = createSessionBoundAiTask({
       actor: { id: actor.id, role: actor.role },
-      capabilityId: request.capabilityId as AiUserCapability,
+      capabilityId: request.capabilityId,
       idempotencyKey: request.requestId,
       resourceId: request.orderId,
       now: new Date().toISOString(),
