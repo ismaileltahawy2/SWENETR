@@ -1,6 +1,7 @@
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskState } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
+import type { ValidatedMissionPlan } from "./mission-plan-contract";
 
 export type MissionChildResultInput = {
   stepId: string;
@@ -54,6 +55,7 @@ export type MissionChildResultProjection =
  */
 export function projectMissionChildResults(input: {
   parentTask: unknown;
+  plan: ValidatedMissionPlan;
   children: unknown;
 }): MissionChildResultProjection {
   const parentSnapshot = snapshotPlainData(input?.parentTask);
@@ -62,7 +64,14 @@ export function projectMissionChildResults(input: {
       parsedParent.data.parentTaskId !== null || parsedParent.data.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
-  if (!Array.isArray(input.children) || input.children.length > 8) {
+  if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
+      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
+      input.plan.orderedSteps.length > 8 ||
+      new Set(input.plan.orderedSteps.map((step) => step.stepId)).size !== input.plan.orderedSteps.length) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+  }
+  const allowedSteps = new Set(input.plan.orderedSteps.map((step) => step.stepId));
+  if (!Array.isArray(input.children) || input.children.length > input.plan.orderedSteps.length) {
     return { accepted: false, executable: false, reason: "invalid_children" };
   }
 
@@ -80,6 +89,9 @@ export function projectMissionChildResults(input: {
         typeof child.taskId !== "string" || !child.taskId.trim() ||
         typeof child.state !== "string" || !Array.isArray(input.children)) {
       return { accepted: false, executable: false, reason: "invalid_children" };
+    }
+    if (!allowedSteps.has(child.stepId)) {
+      return { accepted: false, executable: false, reason: "invalid_children", stepId: child.stepId };
     }
     if (seenSteps.has(child.stepId)) {
       return { accepted: false, executable: false, reason: "duplicate_step", stepId: child.stepId };
