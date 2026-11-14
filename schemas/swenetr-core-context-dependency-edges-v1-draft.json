@@ -21,7 +21,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Scoped business membership and delegated-grant lifecycle are target-only; current role/session checks do not implement that workspace contract."
+      "notes": "Scoped business membership and delegated-grant lifecycle are target-only; current role/session checks do not implement that workspace contract.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "identity-access",
@@ -32,7 +33,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Supplier-specific membership and verification lifecycle is not established in current commerce surface."
+      "notes": "Supplier-specific membership and verification lifecycle is not established in current commerce surface.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "merchant-business-workspace",
@@ -87,7 +89,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Supplier workspace is currently AI profile preparation only; operational supplier account authority is target-only."
+      "notes": "Supplier workspace is currently AI profile preparation only; operational supplier account authority is target-only.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "supplier-workspace",
@@ -98,7 +101,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Supplier-to-merchant commercial membership/relationship contract is not implemented in inspected source."
+      "notes": "Supplier-to-merchant commercial membership/relationship contract is not implemented in inspected source.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "supplier-workspace",
@@ -109,7 +113,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Supplier fulfillment participation is not established; no supplier offer/order fulfillment command found."
+      "notes": "Supplier fulfillment participation is not established; no supplier offer/order fulfillment command found.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "product-catalog",
@@ -448,7 +453,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Decide whether AI tasks consume only authenticated human session identity or require a separate agent-principal/delegation aggregate; do not grant agent identity until a verified delegation model exists."
     },
     {
       "from": "intelligence-agents",
@@ -459,7 +465,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Target relationship only: AI governance policy/delegation contract needs explicit owner and authorization boundary."
+      "notes": "Target relationship only: AI governance policy/delegation contract needs explicit owner and authorization boundary.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "governance-trust",
@@ -468,7 +475,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Define the exact governance authorization contract and distinguish it from authentication/session identity; owner approval required."
     },
     {
       "from": "governance-trust",
@@ -479,7 +487,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Target-only independent assurance boundary; operational independence and evidence interface not established."
+      "notes": "Target-only independent assurance boundary; operational independence and evidence interface not established.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "governance-trust",
@@ -488,7 +497,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Define which governance policies may constrain financial commands and how policy version/audit evidence is enforced at the financial writer boundary."
     },
     {
       "from": "integration-gateway",
@@ -497,7 +507,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Define connector principal, secret custody, tenant binding and delegated user authorization before any external integration is enabled."
     },
     {
       "from": "integration-gateway",
@@ -508,7 +519,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Target-only integration admission/trust policy; no gateway runtime contract established."
+      "notes": "Target-only integration admission/trust policy; no gateway runtime contract established.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "integration-gateway",
@@ -519,7 +531,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Target-only evidence/audit integration; no operational assurance connector established."
+      "notes": "Target-only evidence/audit integration; no operational assurance connector established.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "independent-assurance",
@@ -528,7 +541,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Define assurance auditor identity, independence/conflict controls and read-only scope without inheriting owner/reviewer privileges."
     },
     {
       "from": "independent-assurance",
@@ -539,7 +553,8 @@
         "schemas/swenetr-core-bounded-context-registry-v1.json"
       ],
       "transaction_scope": "unresolved",
-      "notes": "Target-only assurance findings/reporting relationship; no implementation evidence establishes an operational feedback contract."
+      "notes": "Target-only assurance findings/reporting relationship; no implementation evidence establishes an operational feedback contract.",
+      "owner_action": "Owner must approve the target contract, authority boundary, evidence requirements and transaction/recovery model before implementation."
     },
     {
       "from": "independent-assurance",
@@ -548,7 +563,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency.",
+      "owner_action": "Define read-only ledger evidence access, source lineage and independent re-performance contract; no write or settlement authority."
     }
   ],
   "classification_method": "Only direct source-backed dependencies are source_confirmed; target-only capabilities are target_proposed; all remaining registry edges stay unresolved."
