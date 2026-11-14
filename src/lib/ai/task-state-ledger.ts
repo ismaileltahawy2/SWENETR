@@ -1,6 +1,6 @@
+import type { D1Database } from "@cloudflare/workers-types";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
 export { isValidAiTaskTimestamp } from "./task-timestamp";
-import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, canTransitionAiTask, type AiTaskState } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
