@@ -31,6 +31,16 @@ describe("bounded AI conversation request and intent resolution", () => {
     })).toEqual({ accepted: false, reason: "invalid_request" });
   });
 
+  test("rejects client-supplied classifier proposals from the conversation envelope", () => {
+    expect(parseAiConversationRequest({
+      message: "Show catalog",
+      correlationId,
+      intentProposal: {
+        candidates: [{ capabilityId: "catalog.public.read", confidence: 1 }],
+      },
+    })).toEqual({ accepted: false, reason: "invalid_request" });
+  });
+
   test("rejects malformed stable request IDs without accepting client identity", () => {
     expect(parseAiConversationRequest({
       message: "Show catalog",
