@@ -1,6 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { validateMissionChildTask } from "./mission-child-task-contract";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 import {
   validateMissionChildAuditChain,
   type MissionChildAuditChainResult,
@@ -76,7 +78,7 @@ export async function loadMissionChildAuditSnapshot(
       typeof input.principalId !== "string" || !input.principalId.trim() ||
       !input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
       !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
-      input.plan.orderedSteps.length > 8 || typeof input.now !== "string") {
+      input.plan.orderedSteps.length > 8 || !isValidAiTaskTimestamp(input.now)) {
     return { ok: false, executable: false, reason: "invalid_input" };
   }
 
@@ -105,7 +107,9 @@ export async function loadMissionChildAuditSnapshot(
         parent.principal_kind !== "human" || parent.principal_id !== input.principalId ||
         parentEnvelope.taskId !== input.parentTaskId || parentEnvelope.tenantId !== input.tenantId ||
         parentEnvelope.principal.kind !== "human" || parentEnvelope.principal.id !== input.principalId ||
-        parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read") {
+        parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read" ||
+        Date.parse(input.now) < Date.parse(parentEnvelope.createdAt) ||
+        Date.parse(input.now) >= Date.parse(parentEnvelope.expiresAt)) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
 
@@ -163,10 +167,13 @@ export async function loadMissionChildAuditSnapshot(
           stepId: link.step_id, auditReason: checked.reason,
         };
       }
-      const step = input.plan.orderedSteps.find((candidate) => candidate.stepId === link.step_id)!;
-      if (step.assignedAgentId !== link.assigned_agent_id ||
-          checked.task.capabilityIds[0] !== step.capabilityId ||
-          (step.resourceId !== undefined && checked.task.resourceScope[0]?.id !== step.resourceId)) {
+      const contract = validateMissionChildTask({
+        parentTask: parentEnvelope,
+        plan: input.plan,
+        stepId: link.step_id,
+        childTask: checked.task,
+      });
+      if (!contract.accepted || contract.assignedAgentId !== link.assigned_agent_id) {
         return { ok: false, executable: false, reason: "plan_step_mismatch", stepId: link.step_id };
       }
       children.push({
