@@ -335,3 +335,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Traced migration 0062: `trg_order_commercial_snapshot_immutable` freezes the same identity reference from order creation, with only the documented legacy commission-basis initialization exception.
 - Recorded the resulting temporal rule: an order's canonical identity is historical attribution and must not be silently rewritten; any correction requires an explicit separately governed correction/compensation path.
 - This is targeted migration evidence, not an exhaustive semantic audit of all migrations or confirmation of production D1 application state.
+
+
+### 2026-11-14 — Inventory writer and guard-chain cross-reconciliation
+- Reconfirmed the four quantity write mechanisms in source: listing initial stock insert, order-placement decrement, guarded cancellation restoration, and event-triggered merchant replenishment.
+- Added the migration guard chain: 0056 safe integer/range checks; 0172 event validation, epoch derivation, stock application and append-only protection; 0173 route epoch snapshots with historical NULL preservation; 0202 three fulfilled exact-identity sales for both route endpoints; 0180 Association's active/in-stock exact-product guard.
+- Clarified logical ownership boundaries while retaining the current modular-monolith storage model. The migration/SQL search is not exhaustive; tests were inspected but not run, and production D1 applied-migration state remains unknown.
