@@ -77,3 +77,15 @@ These test files were inspected as source evidence only. No local Bun execution 
 ## 7. Non-authorization
 
 This inventory changes no stock limit, order rule, route eligibility, restock epoch, horizontal entitlement, commission or financial policy. It authorizes no stock table, writer refactor, migration, backfill, production database operation, deployment or public release.
+
+
+## 8. Route-triggered listing availability writes — verified distinction
+
+A targeted migration review found two route-triggered writes to `products` that change availability but not quantity:
+
+- `migrations/0115_stockout_final_route_hides_origin_product.sql`: after the third attempt reaches `listing_hidden`, it pauses and soft-deletes the original listing only when it is still active, undeleted and stock is zero.
+- `migrations/0146_stockout_route_chains_and_order_snapshots.sql`: the normalized/legacy compatibility path applies the equivalent pause/soft-delete effect after the final attempt when the expected legacy-hop link is absent/present according to its guard. It also preserves the root product/merchant binding.
+
+These are availability state transitions, not inventory quantity writes. They must be owned/coordinated with Route & Fulfillment and Product Listing, while the quantity remains unchanged. Migration 0172 is the only quantity-applying trigger identified in this targeted migration set: `trg_product_inventory_restock_event_apply` sets stock to the event's exact resulting quantity after the event validation trigger has accepted it.
+
+This targeted review covered the stock/product/route-named migration subset and selected order migrations, not all 213 files. Historical trigger drop/recreate ordering still requires a complete migration-chain review.
