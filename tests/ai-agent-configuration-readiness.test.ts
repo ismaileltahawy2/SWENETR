@@ -132,7 +132,7 @@ describe("AI agent configuration readiness", () => {
 
   test("global coverage is not ready when specialist IDs are duplicated", () => {
     const [agent] = Object.values(AI_AGENTS);
-    const duplicate = { ...agent, capabilityIds: [listAgentCapabilities().find((entry) => entry.id !== agent.capabilityIds[0])!.id] };
+    const duplicate = { ...agent, capabilityIds: [listAgentCapabilities().find((entry) => entry.id !== agent.capabilityIds[0])!.id] as unknown as typeof agent.capabilityIds };
     const coverage = summarizeAgentCapabilityCoverage([agent, duplicate], listAgentCapabilities());
     expect(coverage.configurationReady).toBe(false);
     expect(coverage.agentsWithConfigurationIssues).toContain(agent.id);
