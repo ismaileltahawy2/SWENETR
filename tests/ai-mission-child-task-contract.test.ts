@@ -61,6 +61,15 @@ describe("mission child task contract", () => {
         .toMatchObject({ accepted: false });
     }
   });
+  test("rejects child identity reuse and capabilities absent from the parent envelope", () => {
+    expect(validateMissionChildTask({
+      parentTask: parent, plan, stepId: "catalog", childTask: { ...child, taskId: parent.taskId },
+    })).toMatchObject({ accepted: false, reason: "parent_link_mismatch" });
+    expect(validateMissionChildTask({
+      parentTask: { ...parent, capabilityIds: ["platform.public.stats.read"] },
+      plan, stepId: "catalog", childTask: child,
+    })).toMatchObject({ accepted: false, reason: "capability_mismatch" });
+  });
   test("rejects resources and time windows outside the parent mission", () => {
     expect(validateMissionChildTask({
       parentTask: parent, plan, stepId: "catalog",
