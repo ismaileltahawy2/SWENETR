@@ -78,3 +78,40 @@ All 38 exports were enumerated from their `createServerFn` declarations. `Valida
 - Expand exact-build transport-ID verification to all exports and run `bun run check:server-transport`.
 
 **Non-claims:** This is not a complete call-graph closure, not a complete DTO inventory, and not proof of runtime reachability. No source/runtime behavior, financial policy, database schema, or tests were changed.
+
+
+## 5. Top-level validated input fields (source-derived)
+
+The following field names are the top-level keys of each explicit Zod object validator. This is not a substitute for the actual schema: bounds, defaults, optionality, enums, refinements, strictness, and cross-field rules remain in the source and must be preserved verbatim during any transport move.
+
+| Function | Validated top-level fields |
+|---|---|
+| `registerAccount` | `fullName`, `email`, `password`, `role`, `referralCode` (shared `authInput` schema) |
+| `loginAccount` | `email`, `password` |
+| `createProduct` | `title`, `description`, `category`, `price`, `stock`, `brand`, `model`, `manufacturingYear`, `variant`, `capacitySpec`, `memorySpec`, `color`, `condition`, `regionVersion`, `barcode` |
+| `replenishMerchantProductStock` | `productId`, `quantity`, `idempotencyKey` |
+| `deleteMerchantProduct` | `productId` |
+| `placeOrder` | `productId`, `stockoutRouteId`, `customerName`, `phone`, `address`, `quantity`, `referralCode`, `idempotencyKey` |
+| `getMyCustomerOrderTimeline` | `orderId` |
+| `readAiCommerceResource` | `capabilityId`, `requestId`, `orderId` |
+| `prepareAiSupplierWorkspace` | `capabilityId`, `requestId` |
+| `updateOrderStatus` | `orderId`, `status` |
+| `createOrderReportingConversion` | `orderId`, `rateSnapshotId` |
+| `reviewCanonicalProductIdentity` | `identityId`, `status`, `note` |
+| `submitPublicMessage` | `kind`, `name`, `email`, `subject`, `message` |
+| `updateOwnerProjectShareException` | `enabled`, `idempotencyKey`, `reason`, `confirmationPhrase` |
+| `recordMyTahawyAggregationChoice` | `sourceEntitlementType`, `sourceEntitlementId`, `routeChoice`, `idempotencyKey` |
+| `createStockoutReferral` | `originalProductId`, `receivingProductId`, `routeChainId`, `idempotencyKey` |
+| `listStockoutReferralCandidates` | `originalProductId`, `routeChainId` |
+| `markMyNotificationRead` | `notificationId` |
+| `settleMyFulfilledReferralReserve` | `allocationId` |
+| `approveAiTask` | `taskId`, `approvalId`, `resourceType`, `resourceId`, `policyVersion`, `expiresAt` |
+| `listMyAiTaskStateEvents` | `taskId` |
+| `getMyAiTaskResult` | `taskId` |
+| `getAiTaskAudit` | `taskId` |
+
+Functions omitted from this table have no explicit `.validator(...)` in their current server-function declaration. `registerAccount` references the shared `authInput` schema declared above the export; it is not an inline `z.object` at the call site. The input list was derived from the shared schema and validator declarations in the same source file.
+
+## 6. Next contract pass
+
+The next pass must preserve exact field types and schema constraints, then add response DTO shapes and error discriminants. The top-level field list alone is insufficient to authorize adapter extraction.
