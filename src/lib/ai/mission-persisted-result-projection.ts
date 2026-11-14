@@ -13,7 +13,7 @@ export type PersistedMissionResultProjection =
       executable: false;
       reason: "snapshot_unavailable" | "invalid_results" | "duplicate_result" |
         "unknown_child" | "result_rejected" | "result_state_mismatch" |
-        "missing_terminal_result";
+        "missing_terminal_result" | "snapshot_changed";
       taskId?: string;
       detail?: string;
     }
@@ -110,6 +110,24 @@ export async function projectPersistedMissionResults(
         !resultByTask.has(child.taskId)) {
       return { accepted: false, executable: false, reason: "missing_terminal_result", taskId: child.taskId };
     }
+  }
+
+  // Result validation is bounded but not instantaneous. Reload the complete
+  // audit snapshot immediately before returning so a child transition during
+  // validation cannot make this projection appear current.
+  const confirmed = await loadMissionRecoverySnapshot(db, input);
+  if (!confirmed.ok || confirmed.parentTaskId !== snapshot.parentTaskId ||
+      confirmed.parentVersion !== snapshot.parentVersion ||
+      confirmed.parentState !== snapshot.parentState ||
+      confirmed.children.length !== snapshot.children.length ||
+      confirmed.children.some((child, index) => {
+        const prior = snapshot.children[index];
+        return !prior || child.stepId !== prior.stepId ||
+          child.taskId !== prior.taskId || child.assignedAgentId !== prior.assignedAgentId ||
+          child.state !== prior.state || child.version !== prior.version ||
+          child.latestEventAt !== prior.latestEventAt;
+      })) {
+    return { accepted: false, executable: false, reason: "snapshot_changed" };
   }
 
   return {
