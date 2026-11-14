@@ -24,6 +24,15 @@ export type AgentHandler = (
   context: AgentExecutionContext,
 ) => Promise<unknown>;
 
+/** Freeze the complete parsed envelope before exposing it to an untrusted handler. */
+function freezeAgentTaskScope(task: AiTaskEnvelope): AiTaskEnvelope {
+  Object.freeze(task.principal);
+  for (const resource of task.resourceScope) Object.freeze(resource);
+  Object.freeze(task.resourceScope);
+  Object.freeze(task.capabilityIds);
+  return Object.freeze(task);
+}
+
 export type AgentDispatchResult =
   | { status: "succeeded"; agentId: string; result: AiTaskResult }
   | { status: "rejected"; reason: Extract<AgentDispatchPlan, { accepted: false }>["reason"] }
@@ -41,7 +50,7 @@ export function planAgentDispatch(
 ): AgentDispatchPlan {
   const parsed = aiTaskEnvelopeSchema.safeParse(taskInput);
   if (!parsed.success) return { accepted: false, reason: "invalid_task" };
-  const task = parsed.data;
+  const task = freezeAgentTaskScope(parsed.data);
 
   if (task.mode !== "read" || task.capabilityIds.length !== 1 ||
       task.intent !== task.capabilityIds[0] || task.resourceScope.length !== 1) {
