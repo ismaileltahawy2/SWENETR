@@ -117,3 +117,14 @@ These are logical bounded-context responsibilities, not a claim of separate depl
 ### 7.5 Verification boundary
 
 The findings above are migration-source inspection only. Tests were not executed in this session; the full 213-migration trigger/write audit is not complete; and production D1 applied-migration state remains unverified. No commission policy, allocation percentage, ledger, reserve, entitlement, settlement or runtime behavior was changed.
+
+
+### 7.6 Association pool conservation is a separate aggregate ceiling
+
+Migrations 0101 and 0102 guard updates to `association_pool_rewards` by summing the other Association rewards, Association reserves and Association Budget Surplus entries against `commission_allocations.association_pool_minor`. Migration 0102 specifically replaces the earlier update trigger to include already-assigned Association Budget Surplus. This is a distinct allocation bucket from the shared referral share in 0103/0104; the two must not be collapsed into one generic pool.
+
+The reviewed migration pair establishes the Association reward UPDATE guard and the later Referral Budget Surplus INSERT guard. It does not, by itself, prove all Association insert/reserve/surplus write paths or every Budget Surplus update path; those remain in the exhaustive writer/trigger inventory.
+
+### 7.7 Owner policy is a versioned audited state transition
+
+Migrations 0106/0107 establish a narrow owner-policy setting with an initially disabled state, monotonically incremented version, actor and timestamp. The audit event is append-only. A setting UPDATE is rejected unless a matching audit event already exists, and an audit event is rejected unless its prior enabled/version state matches the current setting. This is a two-sided database invariant for an audited policy transition, not a generic authorization layer and not permission to perform a financial action.
