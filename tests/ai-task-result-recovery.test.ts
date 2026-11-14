@@ -37,6 +37,7 @@ function makeDatabase() {
     "migrations/0198_ai_read_prepare_expiry_transitions.sql",
     "migrations/0199_ai_result_requires_active_task.sql",
     "migrations/0200_ai_timeout_requires_expiry_and_no_result.sql",
+    "migrations/0204_ai_success_requires_persisted_result.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   const db = {
