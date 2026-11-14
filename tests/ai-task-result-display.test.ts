@@ -60,4 +60,12 @@ test("AI workspace renders only the selected result fields", async () => {
   const route = readFileSync(new URL("../src/routes/ai.tsx", import.meta.url), "utf8");
   expect(route).toContain("Object.entries(selectAiTaskResultFields(record))");
   expect(route).not.toContain("Object.entries(record).filter");
+test("AI task result display supports aggregate public platform statistics", () => {
+  expect(selectAiTaskResultFields({
+    registrations: 120, products: 80, orders: 50, completed: 37,
+    privateUserIds: ["u1"],
+  })).toEqual({ registrations: 120, products: 80, orders: 50, completed: 37 });
+});
+
+
 });
