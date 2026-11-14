@@ -1,4 +1,5 @@
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export const AI_MISSION_STEP_STATES = [
   "pending", "running", "succeeded", "failed", "cancelled", "blocked",
@@ -26,6 +27,8 @@ export function deriveAiMissionProgress(
   maxConcurrency = 2,
 ): AiMissionProgress | { accepted: false; executable: false; reason:
   "invalid_plan" | "invalid_snapshot" | "invalid_concurrency" } {
+  plan = snapshotPlainData(plan) as ValidatedMissionPlan;
+  snapshot = snapshotPlainData(snapshot);
   if (!plan || typeof plan !== "object" || plan.accepted !== true ||
       plan.executable !== false || typeof plan.goal !== "string" ||
       !Array.isArray(plan.orderedSteps) ||
