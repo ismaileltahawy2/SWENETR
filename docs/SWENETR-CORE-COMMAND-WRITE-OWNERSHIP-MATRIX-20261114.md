@@ -385,7 +385,7 @@ Verified identity is consumed by stockout route insertion (0110), normalized rou
 
 ### 10.1 What remains unproven
 
-- The migration that originally creates `canonical_product_identities` and `canonical_product_identity_events` was not located in the inspected migration-name set. Do not assume the schema or all its triggers have been exhaustively inventoried.
+- **Superseded finding:** the originating DDL was located in `migrations/0005_merchant_association_pool.sql`. It creates both identity and review-event tables, nullable product/order references and indexes; review-event UPDATE/DELETE are blocked. The identity row/key itself has no immutability/version trigger in that originating migration. The migration/trigger history is still not exhaustively inventoried.
 - The review handler's exact authorization source, role/owner identity configuration, audit retention and allowed transition graph need a dedicated source+test trace.
 - The identity helper's exact key is deterministic over normalized brand, model, year, variant, capacity, memory, color, condition, region version and barcode; this is not a persisted version history or a category-specific specification schema.
 - A product listing can exist with a null or unverified identity. Current source does not establish a universal listing-verification gate.
@@ -398,3 +398,20 @@ Before extracting Product Identity from Product & Catalog, locate and map its ta
 The dedicated inventory quantity dossier is [SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md](./SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md). It distinguishes four quantity paths: listing initialization, order reservation decrement, one-time cancellation restoration and explicit merchant replenishment via immutable event + trigger. It also distinguishes listing pause/hide from quantity mutation and cancellation restoration from physical replenishment.
 
 The source trace confirms that `commerce.functions.ts` contains two direct stock UPDATE statements (order decrement and cancellation restore); replenishment is applied by the AFTER INSERT trigger on `product_inventory_restock_events`. This is limited to the inspected API file, not an exhaustive repository-wide absence claim. Test sources are mapped in the dossier; no local tests were run.
+
+
+## 12. Financial pool and TAHAWY claim-book boundaries — source reconciliation
+
+### 12.1 Shared referral and separate Association ceilings
+
+The fulfillment writer builds its allocation and downstream records in one coordinated batch, then validates the committed state by exact readback. Its guard requires the referral allocation to reconcile across pending referral reserve balances, Referral Tree rewards, Transaction Referral rewards and referral Budget Surplus to exactly `referral_share_minor`; the Association allocation separately reconciles Association pool rewards, Association reserves and Association Budget Surplus to exactly `association_pool_minor`. It also requires the expected four commission component accruals and the relevant route fulfillment evidence when a routed order is present.
+
+Database triggers independently enforce the upper-bound side: migrations 0103/0104 protect the common referral share; 0101/0102 protect the separate Association pool on Association reward updates, including already-posted Association surplus. Migrations 0097/0100 bind referral rewards to their exact allocation/order/currency. The aggregate equality in fulfillment readback and the insert/update upper-bound triggers are complementary controls: one validates complete allocation reconciliation at the command boundary, the other prevents an individual write from exceeding its bucket.
+
+### 12.2 TAHAWY claim writer
+
+The account-owned TAHAWY aggregation handler in `commerce.functions.ts` reads the exact held source entitlement and beneficiary, checks fulfilled-order state and (for Association) its paired minor-unit projection, inserts a claim row with source amount/currency/precision and idempotency key, then performs exact saved-claim readback/replay checks. Migration 0072 enforces unique source claims, exact linked reversal context and append-only storage. The handler and schema both keep issuance/live-currency settlement disabled; this remains a claim/route-choice record, not a payout.
+
+### 12.3 Scope and evidence status
+
+This is source and migration inspection, not an executed integration test. It does not prove every destination writer or every failure/retry branch, and does not authorize extraction of the fulfillment coordinator or financial writers. Existing tests were not run in this session. Production D1 migration state remains unknown.
