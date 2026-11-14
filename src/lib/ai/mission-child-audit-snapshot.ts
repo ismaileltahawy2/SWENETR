@@ -133,9 +133,12 @@ export async function loadMissionChildAuditSnapshot(
     const links = (linksResult.results ?? []) as LinkRow[];
     const expectedSteps = plan.orderedSteps.map((step) => step.stepId);
     const actualSteps = links.map((link) => link.step_id);
+    const linkedChildIds = links.map((link) => link.child_task_id);
     if (links.length !== expectedSteps.length ||
         new Set(actualSteps).size !== actualSteps.length ||
         new Set(expectedSteps).size !== expectedSteps.length ||
+        new Set(linkedChildIds).size !== linkedChildIds.length ||
+        links.some((link) => typeof link.assigned_agent_id !== "string" || !link.assigned_agent_id.trim()) ||
         expectedSteps.some((stepId) => !actualSteps.includes(stepId)) ||
         links.some((link) => link.parent_task_id !== input.parentTaskId ||
           link.tenant_id !== input.tenantId || link.principal_id !== input.principalId)) {
@@ -202,6 +205,23 @@ export async function loadMissionChildAuditSnapshot(
         task: checked.task,
         latestEventAt: checked.latestEventAt,
       });
+    }
+
+    // Re-read the parent after child/event validation. A concurrent parent
+    // transition invalidates this composite read model; callers must reload.
+    const parentAfter = await db.prepare(
+      "SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json,state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
+    ).bind(input.parentTaskId).first<{
+      task_id: string; tenant_id: string; principal_kind: string;
+      principal_id: string; envelope_json: string; state: string; version: number;
+    }>();
+    if (!parentAfter || parentAfter.task_id !== parent.task_id ||
+        parentAfter.tenant_id !== parent.tenant_id ||
+        parentAfter.principal_kind !== parent.principal_kind ||
+        parentAfter.principal_id !== parent.principal_id ||
+        parentAfter.envelope_json !== parent.envelope_json ||
+        parentAfter.state !== parent.state || parentAfter.version !== parent.version) {
+      return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
 
     return {
