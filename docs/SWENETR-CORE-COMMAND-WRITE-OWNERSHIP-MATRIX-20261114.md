@@ -308,3 +308,67 @@ The `transaction_referral_rewards` insert can cause the database to append a mat
 Order Management emits the fulfilled-order fact and coordinates the allocation transaction. Attribution & Commission derives eligibility and destination amounts. Financial Ledger owns reserve reclassification and immutable accounting destinations. Route & Fulfillment supplies the immutable hop/order fulfillment evidence. Inventory restock epochs are inputs to horizontal entitlement validation. No one of these contexts should absorb the others' authoritative facts.
 
 This source trace is more complete than the initial §3.2 summary, but a full test-to-statement mapping and all remaining source-family reversal/compensation writers are still open.
+
+
+## 7. Delegated referral settlement writer — expanded financial boundary
+
+The fulfillment coordinator delegates the held referral-reserve conversion to `settleHeldReferralReserve` in `src/lib/commerce/referral-settlement-writer.ts`. This writer is a distinct Financial Ledger & Settlement application service, not an Order aggregate method.
+
+### 7.1 Preconditions and authority
+
+- Receives only the authenticated merchant actor and allocation ID from the server-side caller; it does not accept caller-supplied amounts, beneficiaries, currency, attribution snapshot, destination or reserve status.
+- Rebuilds the expected settlement from verified persisted attribution using `loadVerifiedReferralSettlementAttribution`, route-role evidence and the current commission split version.
+- Reads the current settlement header by allocation ID before writing. Existing header is accepted only when the stable idempotency key and complete exact readback both match.
+- A concurrent horizontal entitlement cap can invalidate an attribution snapshot. Only after a primary read confirms that no settlement header committed does it rebuild attribution once; an ambiguous result never triggers a blind rebuild.
+
+### 7.2 Ordered write set
+
+| Batch phase | Table(s) | Logical owner | Meaning |
+|---|---|---|---|
+| Header | `commission_referral_settlements` | Financial Ledger & Settlement | Stable allocation-derived settlement identity, reserve, order, currency and immutable attribution snapshot; starts as preparing |
+| Reserve reclassification | `commission_reserve_reclassifications` | Financial Ledger & Settlement | Moves the held referral reserve into explicit held destinations; not a payout |
+| Unattributed destination | `budget_surplus_entries` (referral bucket only) | Budget Surplus ledger | Records the referral share with no eligible beneficiary |
+| Vertical destination | `referral_tree_rewards` | Referral Attribution subledger | Immutable beneficiary/depth/amount/currency/ancestry evidence |
+| Horizontal destination | `transaction_referral_rewards` | Transaction Referral subledger | Immutable merchant beneficiary and referred-to merchant evidence |
+| Vertical path evidence | `referral_tree_reward_path_contributions` | Referral Attribution evidence | Records each exact ancestry/path contribution supporting aggregate tree rewards |
+| Horizontal route evidence | `transaction_referral_reward_route_participants` | Route & Fulfillment evidence, linked to Financial Ledger | Binds merchant reward to exact order snapshot, chain, fulfillment evidence, hop and participant role |
+| Audit | `commission_referral_settlement_audit_events` | Financial Ledger audit | Append-only preparing → committed actor event |
+| Commit | `commission_referral_settlements` | Financial Ledger & Settlement | Final conditional transition to committed; commit timestamp is taken from its audit event |
+
+The writer builds bulk INSERT statements from a closed server-owned table/column allowlist. It caps the JSON payload at 1.8 MB, checks the expected affected-row count for every statement, and uses a primary-session exact readback before reporting success.
+
+### 7.3 Exact readback and conservation
+
+The readback checks the settlement header and attribution snapshot, reserve identity/status and gross/consumed/pending amounts, exact destination rows, path and route-role evidence, horizontal entitlement rows, audit event, and the total accounted referral share. It also verifies that vertical path contributions equal the aggregate vertical reward total.
+
+If the primary readback is unavailable, the result is unverified. If any expected evidence is missing or inconsistent, the writer does not claim success. A complete readback after an ambiguous batch is treated as committed/replayed. No payout or reserve release is performed by this writer; destination records remain held.
+
+### 7.4 Ownership consequence
+
+The settlement writer owns reserve reclassification and destination posting. It consumes attribution and route evidence but does not own order fulfillment, stock, route progression or merchant notifications. The order handler may coordinate the call after fulfillment, but must not absorb these ledgers into Order Management.
+
+Before any extraction, the remaining ledger work must enumerate the schema triggers and no-replace constraints for each destination family, plus the separate TAHAWY claim/reversal lifecycle. The helper's existence is not proof that every downstream ledger is fully reconciled.
+
+## 8. Expanded inventory write ownership findings
+
+The inspected product-core server module exposes these stock-changing statements in the five-command scope:
+- Product creation writes initial stock on the merchant listing row.
+- Order placement conditionally decrements stock in the same D1 batch as order and event creation.
+- Order cancellation restores stock in the same D1 batch as the cancellation state and actor event.
+- Merchant replenishment inserts an immutable restock event; the migration trigger applies the increment to `products.stock`.
+- Product pause/deletion changes listing availability only; it does not directly mutate quantity.
+
+No additional `UPDATE products` or `SET stock = stock ± quantity` statement was found in the inspected `commerce.functions.ts` source. This is not a repository-wide proof that no other writer exists; the complete source/migration search remains open because the broad source sweep could not be completed in this pass.
+
+The physical stock column remains a coupling point shared by Product Listing creation, Order reservation/cancellation and Inventory restock. A future Inventory aggregate must own all quantity changes through explicit commands/events, but migration must wait until every writer and trigger is inventoried and the existing order atomicity is preserved.
+
+## 9. Additional financial integrity boundaries
+
+- Referral settlement is not the same operation as commission allocation: allocation is created during fulfillment; held referral reserve is later reclassified into destination ledgers.
+- `commission_reserve_reclassifications` are accounting destination evidence, not cash movement.
+- Budget Surplus receives only the no-eligible-referral share through the referral settlement writer; it remains separate from TAHAWY.
+- TAHAWY aggregation choice is a separate account-owned claim workflow. The server checks a held eligible source entitlement and exact source/claim readback; the current endpoint explicitly returns `issuanceEnabled: false` and `liveCurrencySettlementEnabled: false`. It is not a currency conversion or cash payout.
+- Reporting FX conversion is a separate reporting-purpose conversion tied to an owned fulfilled order and an exchange-rate snapshot; it does not settle the order or commission.
+- Owner project-share exception changes use a separate versioned owner-policy setting and append-only audit event; they are not part of the per-order referral settlement transaction.
+
+These are separate bounded contexts even though their facts are coordinated by the fulfillment or owner server entrypoints. No financial rule, rate, destination or settlement state is changed by this architecture trace.
