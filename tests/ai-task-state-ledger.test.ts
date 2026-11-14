@@ -354,6 +354,37 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("rejects a transition earlier than its preceding audit event and rolls back state", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      // Simulate a legacy/corrupt audit timestamp that is ahead of the task row.
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_events_no_update");
+      sqlite.query("UPDATE ai_task_state_events SET occurred_at=? WHERE task_id=? AND version=0")
+        .run("2026-11-13T10:02:00.000Z", task.taskId);
+      sqlite.exec(`CREATE TRIGGER trg_ai_task_state_events_no_update
+        BEFORE UPDATE ON ai_task_state_events
+        BEGIN SELECT RAISE(ABORT, 'AI task state events are append-only'); END;`);
+
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "out_of_order_audit_event",
+        now: "2026-11-13T10:01:30.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("advances state with optimistic version and appends a matching event", async () => {
     const { sqlite, db } = createDatabase();
     try {
