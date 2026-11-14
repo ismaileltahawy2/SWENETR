@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type Database = Pick<D1Database, "prepare">;
 
@@ -20,9 +21,14 @@ export async function listOwnedAiTaskStateEvents(
   db: Database,
   input: { taskId: string; tenantId: string; principalId: string },
 ): Promise<AiTaskStateEventSummary[]> {
-  if (!input.taskId.trim() || !input.tenantId.trim() || !input.principalId.trim()
-    || input.taskId.length > 128 || input.tenantId.length > 128
-    || input.principalId.length > 128) {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) return [];
+  const candidate = safeInput as typeof input;
+  if (typeof candidate.taskId !== "string" || !candidate.taskId.trim()
+    || typeof candidate.tenantId !== "string" || !candidate.tenantId.trim()
+    || typeof candidate.principalId !== "string" || !candidate.principalId.trim()
+    || candidate.taskId.length > 128 || candidate.tenantId.length > 128
+    || candidate.principalId.length > 128) {
     return [];
   }
 
@@ -33,7 +39,7 @@ export async function listOwnedAiTaskStateEvents(
      WHERE e.task_id=? AND r.tenant_id=?
        AND r.principal_kind='human' AND r.principal_id=?
      ORDER BY e.version ASC LIMIT 50`,
-  ).bind(input.taskId, input.tenantId, input.principalId).all<{
+  ).bind(candidate.taskId, candidate.tenantId, candidate.principalId).all<{
     version: number; from_state: string | null; to_state: string;
     actor_kind: string; reason_code: string; occurred_at: string;
   }>();
