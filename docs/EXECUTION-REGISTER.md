@@ -320,3 +320,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Extended `SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md` with confirmed migration evidence: 0108's foreign key to canonical identity, 0110's verified/non-empty-key trigger, 0111's year and fulfilled-sales guard, and 0146–0147's normalized route-chain, hop, compatibility-link, order-snapshot and product-exclusivity records.
 - Confirmed `migrations/0002_commerce_core.sql` defines the initial users/sessions/products/orders/order-events core but not the canonical identity tables.
 - The original identity DDL remains unresolved. A complete source scan of migrations 0001–0107 was not completed; do not treat the provenance search as exhaustive. No runtime/schema/financial changes or local tests were performed.
+
+
+### 2026-11-14 — Original canonical identity DDL located
+- Located the originating schema in `migrations/0005_merchant_association_pool.sql`: `canonical_product_identities`, `canonical_product_identity_events`, nullable identity FKs on `products` and `orders`, and the verification lookup indexes.
+- Confirmed review events are protected by `trg_identity_review_events_no_update` and `trg_identity_review_events_no_delete`.
+- Identified a compatibility-critical implicit contract: application key construction serializes ten ordered tuple fields; later SQL route guards extract manufacturing year from JSON tuple index `$[2]`. No explicit key-version column or dedicated manufacturing-year column exists in the original identity table.
+- The originating DDL does not itself provide identity-row/key immutability or a database-enforced status-transition graph. Application compare-and-set and owner authorization remain distinct controls.
+- Updated the identity lifecycle reconciliation dossier. Production applied-migration state and live data remain unverified; no runtime/schema changes or local tests performed.
