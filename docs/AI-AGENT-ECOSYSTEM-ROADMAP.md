@@ -173,3 +173,9 @@ The scheduler is intentionally pure and does not persist state, create child tas
 - Added regression coverage for a cyclic graph and duplicate step identity bypassing the normal validator.
 - This is defense in depth at the scheduler boundary; it does not authorize or dispatch any child task.
 
+## Mission child-task boundary contract
+
+Added `mission-child-task-contract.ts` as the first parent/child integration boundary. It validates a proposed child read task against the parent task, validated mission step, and server-owned capability/agent registries.
+
+The contract binds the child to the same human principal, tenant, correlation ID, policy version, and parent time window; requires exactly the step's single read capability and server-assigned agent; and constrains the child resource to the parent's declared resource scope. It rejects execution-mode children and does not authorize, persist, dispatch, retry, or cancel tasks. Each child still requires independent session-bound authorization before any runtime handler can be called.
+
