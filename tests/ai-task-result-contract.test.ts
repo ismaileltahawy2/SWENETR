@@ -27,11 +27,27 @@ const result = {
   warnings: [],
   producedAt: "2026-11-13T10:02:00.000Z",
   sideEffectsPerformed: false as const,
+  output: { orders: [{
+    id: "order-1",
+    productId: "product-1",
+    productTitle: "Product",
+    merchantName: "Merchant",
+    quantity: 1,
+    unitPriceMinor: 250,
+    totalMinor: 250,
+    currency: "EGP",
+    currencyMinorDigits: 2,
+    status: "pending",
+    createdAt: "2026-11-13T10:01:00.000Z",
+  }] },
 };
 
 describe("AI task result contract", () => {
-  test("accepts a result bound to the task and its resource scope", () => {
+  test("accepts a completed read only when its scoped projection is present", () => {
     expect(validateAiTaskResult(task, result).accepted).toBe(true);
+    const { output: _output, ...summaryOnly } = result;
+    expect(validateAiTaskResult(task, summaryOnly))
+      .toEqual({ accepted: false, reason: "invalid_result" });
   });
 
   test("rejects accessor-backed task and result input without invoking getters", () => {
