@@ -348,3 +348,7 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added a composition layer that first reloads the owner-scoped, digest-verified mission plan and full parent/child audit snapshot, then joins each persisted child with a separate server-derived authorization context and the server-owned handler registry.
 - Missing per-child authorization context fails closed. The planner never trusts model-supplied authority and never invokes a registered handler; it returns versioned readiness candidates only.
 - Added SQLite integration tests for successful composition with zero handler calls and unchanged queued state, plus missing authorization context with no state mutation.
+
+### Authorization context accessor hardening (2026-11-14)
+- Persisted dispatch-readiness composition now resolves per-child authorization contexts only from own data properties. Accessor-backed entries are treated as missing and are never invoked.
+- Added an SQLite regression test proving a malicious authorization-context getter is not executed and no child state changes.
