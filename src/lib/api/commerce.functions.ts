@@ -48,6 +48,7 @@ import { dispatchAgentTask } from "../ai/agent-orchestrator";
 import { createPublicCatalogGuideHandler } from "../ai/catalog-guide-agent";
 import { createMerchantOperationsHandler } from "../ai/merchant-operations-agent";
 import { createBuyerSupportHandler } from "../ai/buyer-support-agent";
+import { createPublicPlatformIntelligenceHandler } from "../ai/public-platform-intelligence-agent";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -754,21 +755,32 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return await completeRead("public_catalog", dispatched.result.output);
       }
-      case "platform.public.stats.read":
+      case "platform.public.stats.read": {
         if (resource.type !== "public_platform_stats") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("public_platform_stats", {
-          stats: projectAiPublicPlatformStats(await getPublicPlatformStats(db)),
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
         });
-      case "merchants.public.directory.read":
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("public_platform_stats", dispatched.result.output);
+      }
+      case "merchants.public.directory.read": {
         if (resource.type !== "public_merchant_summary") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        return await completeRead("public_merchants", {
-          merchants: (await listPublicMerchantSummaries(db)).merchants
-            .map(projectAiPublicMerchantSummary),
+        const dispatched = await dispatchAgentTask({
+          task: data, authorization: authorizationContext,
+          handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
         });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("public_merchants", dispatched.result.output);
+      }
       case "orders.merchant.timeline.read-own": {
         if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
