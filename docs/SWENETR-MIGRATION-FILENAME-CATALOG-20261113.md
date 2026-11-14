@@ -11,12 +11,12 @@ This catalog records the migration files visible in the branch directory, their 
 
 ## Inventory summary
 
-- Migration files found in the 2026-11-13 base inventory: **207**; five AI integrity migrations were added on 2026-11-14, bringing the observed total to **213**.
+- Migration files found in the 2026-11-13 base inventory: **207**; six AI integrity migrations were added on 2026-11-14, bringing the observed total to **213**.
 - Numeric range after the 2026-11-14 additions: **0001–0206**
 - Missing numeric prefixes within that range: **0054, 0133, 0142**
 - Duplicate numeric prefixes: **0201: 0201_ai_action_manifest_ledger.sql + 0201_ai_completed_read_requires_output.sql; 0202: 0202_ai_completed_read_requires_exact_evidence.sql + 0202_stockout_route_hop_requires_three_fulfilled_sales.sql; 0116: 0116_stockout_receiver_must_be_merchant.sql + 0116_tahawy_aggregation_source_reservation.sql; 0117: 0117_stockout_route_notification_status_guard.sql + 0117_tahawy_claim_requires_fulfilled_order.sql; 0118: 0118_association_tahawy_floor_remainder_surplus.sql + 0118_stockout_notification_identity_immutable.sql + 0118_stockout_notifications_are_append_only.sql; 0119: 0119_scope_notification_audit_guards.sql + 0119_tahawy_aggregation_source_amount_required.sql; 0122: 0122_association_requires_three_fulfilled_sales.sql + 0122_referral_reserve_reclassification_ledger.sql; 0123: 0123_referral_reserve_net_pool_conservation.sql + 0123_stockout_route_requires_real_sales.sql; 0180: 0180_association_requires_in_stock_matching_product.sql + 0180_referral_tree_reward_payout_disabled.sql**
 - Migration `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` was added after the initial inventory to close the source-merchant eligibility gap; it has not been applied to a deployed database.
-- Five AI integrity migrations were added after the base inventory: `0201_ai_completed_read_requires_output.sql`, `0202_ai_completed_read_requires_exact_evidence.sql`, `0203_ai_task_output_requires_completed_status.sql`, `0204_ai_success_requires_persisted_result.sql`, and `0205_ai_task_runs_start_queued.sql`, and `0206_ai_persisted_result_completion_only.sql`.
+- Six AI integrity migrations were added after the base inventory: `0201_ai_completed_read_requires_output.sql`, `0202_ai_completed_read_requires_exact_evidence.sql`, `0203_ai_task_output_requires_completed_status.sql`, `0204_ai_success_requires_persisted_result.sql`, and `0205_ai_task_runs_start_queued.sql`, and `0206_ai_persisted_result_completion_only.sql`.
 - The `0201` and `0202` duplicate prefixes are ordered deterministically by the complete filename under lexical migration ordering. The new AI guards do not depend on the corresponding same-prefix stockout/action-manifest migrations; confirm the configured D1 runner's lexical order before any deployment. No production database migration is claimed.
 
 ## Sequence anomalies requiring review
