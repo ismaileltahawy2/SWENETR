@@ -137,3 +137,15 @@ describe("mission root audit-chain validation", () => {
     });
   });
 });
+
+
+test("accepts a root creation event recorded after the immutable envelope creation time", () => {
+  const insertedAt = "2026-11-14T10:00:30.000Z";
+  const { row, events } = fixture({
+    updated_at: insertedAt,
+  });
+  events[0]!.occurred_at = insertedAt;
+  expect(validateMissionRootAuditChain({ row, events, now })).toMatchObject({
+    accepted: true, executable: false, state: "queued", version: 0,
+  });
+});
