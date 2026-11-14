@@ -43,7 +43,7 @@ import { validateAiTaskResult } from "../ai/task-result-contract";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
-import { isReadCapabilityId } from "../ai/capability-registry";
+import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -522,7 +522,7 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  */
 export const readAiCommerceResource = createServerFn({ method: "POST" })
   .validator(z.object({
-    capabilityId: z.custom<AiUserCapability>(isReadCapabilityId),
+    capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
     requestId: z.string().uuid(),
     orderId: z.string().trim().min(1).max(120).optional(),
   }).strict().superRefine((request, context) => {
