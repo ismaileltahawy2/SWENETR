@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/architecture/core-context-dependency-edge-v1.schema.json",
+  "title": "SWENETR Core Context Dependency Edge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "from",
+    "to",
+    "kind",
+    "evidence_status",
+    "evidence_refs",
+    "transaction_scope"
+  ],
+  "properties": {
+    "from": {
+      "type": "string",
+      "minLength": 1
+    },
+    "to": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "query_contract",
+        "command_request",
+        "event_evidence",
+        "workflow_coordination",
+        "policy_authorization",
+        "shared_kernel",
+        "conceptual_relation",
+        "unclassified"
+      ]
+    },
+    "evidence_status": {
+      "enum": [
+        "source_confirmed",
+        "target_proposed",
+        "unresolved"
+      ]
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "contract_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transaction_scope": {
+      "enum": [
+        "none",
+        "same_database_atomic",
+        "multi_step_saga",
+        "unresolved"
+      ]
+    },
+    "owner_action": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "unclassified"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence_status": {
+            "const": "unresolved"
+          },
+          "transaction_scope": {
+            "const": "unresolved"
+          }
+        }
+      }
+    }
+  ]
+}
