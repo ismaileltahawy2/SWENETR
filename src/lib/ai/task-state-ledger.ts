@@ -128,7 +128,7 @@ export async function transitionAiTaskRun(
          SELECT ?,task_id,?, ?, ?, ?, ?, ?, ?
          FROM ai_task_runs
          WHERE task_id=? AND state=? AND version=?
-         ON CONFLICT(task_id,version) DO NOTHING`,
+         `
       ).bind(
         stableEventId(candidate.taskId, nextVersion), nextVersion,
         candidate.from, candidate.to, actor.kind, actor.id,
