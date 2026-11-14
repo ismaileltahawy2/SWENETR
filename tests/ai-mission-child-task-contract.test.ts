@@ -89,3 +89,15 @@ describe("mission child task contract", () => {
     })).toMatchObject({ accepted: false, reason: "agent_assignment_mismatch" });
   });
 });
+
+
+test("rejects accessor-backed child contract requests without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "childTask", {
+    enumerable: true, get() { calls += 1; return child; },
+  });
+  expect(validateMissionChildTask(hostile as never)).toMatchObject({
+    accepted: false, executable: false, reason: "invalid_parent",
+  });
+  expect(calls).toBe(0);
+});
