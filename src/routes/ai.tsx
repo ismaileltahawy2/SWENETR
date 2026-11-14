@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listAgentCapabilities, type CapabilityId } from "@/lib/ai/capability-registry";
 import {
   getAccount,
@@ -8,6 +8,7 @@ import {
   listMyAiTaskRuns,
   listMyAiTaskStateEvents,
   getMyAiTaskResult,
+  submitAiConversationRead,
 } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/ai")({ component: AiWorkspacePage });
@@ -202,6 +203,9 @@ function AiWorkspacePage() {
   const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
   const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});
   const [timelineOrderId, setTimelineOrderId] = useState("");
+  const [conversationMessage, setConversationMessage] = useState("");
+  const [conversationResult, setConversationResult] = useState<Awaited<ReturnType<typeof submitAiConversationRead>> | null>(null);
+  const conversationRequestRef = useRef<{ message: string; requestId: string; correlationId: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -306,6 +310,47 @@ function AiWorkspacePage() {
     }
   }
 
+  async function sendConversationMessage() {
+    if (!account || busy || !conversationMessage.trim()) return;
+    const messageText = conversationMessage.trim();
+    setBusy(true);
+    setMessage("");
+    setConversationResult(null);
+    if (!conversationRequestRef.current || conversationRequestRef.current.message !== messageText) {
+      conversationRequestRef.current = {
+        message: messageText,
+        requestId: crypto.randomUUID(),
+        correlationId: crypto.randomUUID(),
+      };
+    }
+    const request = conversationRequestRef.current;
+    try {
+      const response = await submitAiConversationRead({
+        data: {
+          request: {
+            message: request.message,
+            locale: "ar",
+            requestId: request.requestId,
+            correlationId: request.correlationId,
+          },
+        },
+      });
+      setConversationResult(response);
+      if (response.ok) {
+        conversationRequestRef.current = null;
+        setConversationMessage("");
+      } else {
+        setMessage("لم تكتمل المحادثة: " + response.reason);
+      }
+    } catch {
+      // Preserve the same request ID after an ambiguous transport failure.
+      setMessage("تعذر تأكيد الرد. أعد المحاولة بالنص نفسه لإعادة استخدام مفتاح الطلب ذاته.");
+    } finally {
+      setBusy(false);
+      void refreshTaskHistory();
+    }
+  }
+
   const actions = listAgentCapabilities().map((capability) => ({
     id: capability.id,
     title: ACTION_PRESENTATION[capability.id].title,
@@ -336,6 +381,49 @@ function AiWorkspacePage() {
 
         {account ? (
           <>
+            <section style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
+              <div>
+                <h2 style={{ margin: "0 0 6px" }}>محادثة مع وكلاء SWENETR</h2>
+                <p style={{ margin: 0, opacity: 0.72 }}>
+                  اكتب طلب قراءة بلغة طبيعية. تُراجع النية والصلاحيات على الخادم، وتُوجّه المهمة إلى الوكيل المختص.
+                  التفسير الحالي محدود بقواعد عربية وإنجليزية آمنة؛ ربط نموذج لغوي لم يُفعّل بعد.
+                </p>
+              </div>
+              <textarea
+                value={conversationMessage}
+                onChange={(event) => setConversationMessage(event.target.value)}
+                maxLength={2000}
+                rows={3}
+                placeholder="مثال: اعرض المنتجات المتاحة أو اعرض طلباتي أو راجع مخزوني"
+                aria-label="رسالة إلى وكلاء SWENETR"
+                style={{ width: "100%", padding: 12, border: "1px solid currentColor", borderRadius: 10, background: "transparent", color: "inherit", resize: "vertical" }}
+              />
+              <button type="button" className="sw-button sw-button-gold" disabled={busy || !conversationMessage.trim()} onClick={() => void sendConversationMessage()}>
+                {busy ? "جارٍ تحليل الطلب وتنفيذه…" : "إرسال"}
+              </button>
+              {conversationResult ? (
+                <div aria-live="polite" style={{ display: "grid", gap: 8, borderTop: "1px solid currentColor", paddingTop: 12 }}>
+                  {!conversationResult.ok ? (
+                    <p role="alert">تعذر إكمال الطلب: {conversationResult.reason}</p>
+                  ) : "status" in conversationResult && conversationResult.status === "needs_input" ? (
+                    <p>{conversationResult.message}</p>
+                  ) : "answer" in conversationResult && conversationResult.answer ? (
+                    <>
+                      <strong>{conversationResult.answer.title}</strong>
+                      {conversationResult.answer.status === "completed" ? (
+                        <>
+                          <p style={{ margin: 0 }}>{conversationResult.answer.summary}</p>
+                          <TaskResultView data={conversationResult.answer.data} />
+                        </>
+                      ) : (
+                        <p style={{ margin: 0 }}>{conversationResult.answer.message}</p>
+                      )}
+                      <small style={{ opacity: 0.68 }}>معرّف المهمة: {"taskId" in conversationResult ? conversationResult.taskId : "—"}</small>
+                    </>
+                  ) : <p>تم استلام الرد، لكن لا توجد نتيجة قابلة للعرض.</p>}
+                </div>
+              ) : null}
+            </section>
             <section style={{ padding: 18, border: "1px solid currentColor", borderRadius: 14 }}>
               <strong>الحساب الحالي:</strong> {account.full_name} · {account.role}
               <p style={{ marginBottom: 0, opacity: 0.7 }}>تُحدد الخوادم الهوية والصلاحيات من جلسة الحساب؛ لا يعتمد التفويض على اختيار الواجهة.</p>
