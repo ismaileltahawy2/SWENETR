@@ -90,3 +90,8 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ### Unified recovery timestamp validation
 - Persisted-result recovery now reuses the canonical strict calendar/timezone validator from the task-state ledger instead of maintaining a weaker duplicate parser.
 - Recovery rejects impossible dates before any state transition; regression coverage confirms the persisted task remains unchanged.
+
+
+### Canonical timestamp contract extraction
+- Extracted strict Gregorian/timezone timestamp validation into `task-timestamp.ts`, shared by task envelopes, result envelopes, state transitions, timeout handling, and persisted-result recovery.
+- Removed independent timestamp parsing from lifecycle modules so schema validation and recovery use one contract.
