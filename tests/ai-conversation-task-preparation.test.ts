@@ -27,6 +27,7 @@ describe("conversation task preparation", () => {
     expect(result.request.message).toBe("اعرض المنتجات المتاحة");
     expect(result.task).toMatchObject({
       taskId,
+      correlationId,
       principal: { kind: "human", id: "customer-1" },
       tenantId: "customer-1",
       intent: "catalog.public.read",
@@ -134,5 +135,20 @@ describe("conversation task preparation", () => {
     });
 
     expect(result).toEqual({ status: "rejected", reason: "invalid_proposal" });
+  });
+
+  test("reports invalid server task context without mislabeling it as a role denial", () => {
+    const result = prepareAiConversationTask({
+      requestInput: { message: "Show catalog", correlationId },
+      classifierProposal: {
+        candidates: [{ capabilityId: "catalog.public.read", confidence: 0.99 }],
+      },
+      actor: { id: "customer-1", role: "customer" },
+      now: "not-a-timestamp",
+      idempotencyKey: "conversation-request-7",
+      createId: () => taskId,
+    });
+
+    expect(result).toEqual({ status: "rejected", reason: "task_creation_failed" });
   });
 });
