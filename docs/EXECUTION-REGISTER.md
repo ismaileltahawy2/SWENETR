@@ -475,3 +475,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Traced restock event idempotency/readback and soft-delete semantics; no merchant edit/re-activation command was found in the inspected commerce API surface.
 - Confirmed supplier AI workspace is profile-review-only and explicitly blocks supplier offer, stock, order and commercial-term actions pending onboarding/ownership contracts.
 - No runtime/schema/migration/ledger changes; tests not run.
+
+
+### 2026-11-14 — Complete server-function boundary inventory
+- Added `SWENETR-SERVER-FUNCTION-BOUNDARY-INVENTORY-20261114.md` after reconciling exported server-function declarations in `commerce.functions.ts` and `example.functions.ts`.
+- Counted 29 core account/commerce/financial/messaging functions, 9 AI-support functions, and one separate technical example export. This resolves the apparent count ambiguity by keeping the example outside the domain surface.
+- Classified every core export by operation and inspected actor/ownership boundary; documented AI adapters as non-authoritative over commerce writes and distinguished public discovery, financial reads, reporting conversion, claims, and held reserve reclassification from settlement/payout.
+- Cross-linked existing detailed lifecycle and writer audits rather than claiming a fresh full UI call-site or deployment inventory. Static inspection only; no local tests, runtime/schema/migration/ledger changes, or production D1 verification.
