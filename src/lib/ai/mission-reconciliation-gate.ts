@@ -69,6 +69,21 @@ export function planMissionParentReconciliation(input: {
     };
   }
 
+  const projectedStates = input.projection.progress.states;
+  const terminalSteps = input.recovery.terminalSteps;
+  const terminalByStep = new Map(terminalSteps.map((child) => [child.stepId, child]));
+  const stepIds = Object.keys(projectedStates);
+  const taskStateToMissionState = (state: string): string =>
+    state === "succeeded" ? "succeeded" :
+    state === "cancelled" ? "cancelled" :
+    ["rejected", "failed", "timed_out"].includes(state) ? "failed" : "nonterminal";
+  const terminalMappingMatches = terminalSteps.length === stepIds.length &&
+    stepIds.every((stepId) => {
+      const child = terminalByStep.get(stepId);
+      return child !== undefined &&
+        taskStateToMissionState(child.state) === projectedStates[stepId];
+    });
+
   const unresolvedTaskIds = [
     ...input.recovery.timeoutCandidates.map((item) => item.taskId),
     ...input.recovery.staleRequiresReconciliation,
@@ -76,7 +91,7 @@ export function planMissionParentReconciliation(input: {
     ...input.recovery.healthy,
   ];
   if (unresolvedTaskIds.length > 0 ||
-      input.recovery.terminal.length !== Object.keys(input.projection.progress.states).length) {
+      input.recovery.terminal.length !== stepIds.length || !terminalMappingMatches) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "child_recovery_pending", unresolvedTaskIds,
