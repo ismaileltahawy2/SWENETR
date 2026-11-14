@@ -92,6 +92,33 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("does not treat blocked read output as a successful task result", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+        actor: { kind: "system", id: "policy" }, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "adapter_dispatched", now,
+      });
+      const blockedResult = JSON.stringify({
+        taskId: task.taskId, tenantId: task.tenantId,
+        sideEffectsPerformed: false, evidence: [],
+      });
+      sqlite.query("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)")
+        .run(task.taskId, task.tenantId, "blocked", blockedResult, now);
+      expect(() => sqlite.query("UPDATE ai_task_runs SET state=?,version=version+1 WHERE task_id=?")
+        .run("succeeded", task.taskId)).toThrow("successful AI read/prepare task requires a persisted result");
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(task.taskId))
+        .toEqual({ state: "dispatched", version: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects accessor-backed task envelopes without invoking getters or writing rows", async () => {
     const { sqlite, db } = createDatabase();
     try {
