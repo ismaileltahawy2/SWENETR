@@ -48,6 +48,15 @@ describe("AI task result contract", () => {
     const { output: _output, ...summaryOnly } = result;
     expect(validateAiTaskResult(task, summaryOnly))
       .toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(task, { ...result, evidence: [] }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(task, {
+      ...result,
+      evidence: [
+        { resourceType: "customer_order", resourceId: "order-1" },
+        { resourceType: "customer_order", resourceId: "order-1-copy" },
+      ],
+    })).toEqual({ accepted: false, reason: "invalid_result" });
   });
 
   test("rejects accessor-backed task and result input without invoking getters", () => {
