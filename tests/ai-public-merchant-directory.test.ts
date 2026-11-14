@@ -85,6 +85,7 @@ test("public platform statistics are connected through a strict aggregate-only A
   expect(authorization).toContain('resource.type !== "public_platform_stats"');
   expect(contract).toContain('"platform.public.stats.read": z.object({');
   expect(api).toContain("getPublicPlatformStats(db)");
+  expect(api).toContain('summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة."');
   expect(api).toContain("projectAiPublicPlatformStats(await getPublicPlatformStats(db))");
   expect(read("src/lib/ai/commerce-read-projections.ts")).toContain("projectAiPublicPlatformStats");
   expect(api).toContain('resource.type !== "public_platform_stats"');
