@@ -1503,3 +1503,8 @@ Added `docs/SWENETR-AI-CONSUMER-INVENTORY-ROUTE-COMPONENT-TEST-SCAN-PASS15-20261
 ### AI-to-commerce dependency direction — Pass 16 (2026-11-14)
 
 Added `docs/SWENETR-AI-TO-COMMERCE-DEPENDENCY-DIRECTION-SCAN-PASS16-20261114.md`. Fetched all 58 tracked `src/lib/commerce/*.ts` modules at source snapshot `f4c20d5ba6687696e8d99e177d6595c497089e17` and found no static AI-module, AI-server-function or agent-task dispatch imports. This supports, but does not prove globally, the intended one-way dependency rule: commerce owns domain behavior and AI orchestration must not become a dependency of commerce writers or query modules. Generated/build/config and dynamic import closure remain open. Documentation-only; no tests/build/runtime changes.
+
+
+### AI consumers in scripts, build configuration and generated routes — Pass 17 (2026-11-14)
+
+Added `docs/SWENETR-AI-CONSUMER-INVENTORY-SCRIPTS-CONFIG-GENERATED-ROUTES-PASS17-20261114.md`. Inspected all 19 tracked scripts and 14 build/runtime configuration and generated-route files. No AI module import, server-function call or agent dispatcher was found in those inspected files. The local D1 script only checks AI control-plane tables/triggers; PDSE readiness tooling is not an AI command executor. This further narrows known external consumers but does not prove complete alias/dynamic-import or bundle closure. No runtime or policy change.
