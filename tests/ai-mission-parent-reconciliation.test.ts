@@ -85,3 +85,15 @@ describe("pure mission parent reconciliation decision", () => {
     })).toMatchObject({ accepted: false, reason: "invalid_projection" });
   });
 });
+
+
+test("rejects accessor-backed parent reconciliation proposals without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "parentTask", {
+    enumerable: true, get() { calls += 1; return parentTask; },
+  });
+  expect(decideMissionParentReconciliation(hostile as never)).toMatchObject({
+    accepted: false, executable: false,
+  });
+  expect(calls).toBe(0);
+});
