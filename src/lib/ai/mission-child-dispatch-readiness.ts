@@ -33,6 +33,7 @@ export type MissionChildDispatchReadiness =
       executable: false;
       reason:
         | "invalid_parent"
+        | "invalid_handler_registry"
         | "invalid_plan"
         | "invalid_children"
         | "duplicate_step"
@@ -77,7 +78,7 @@ export function planReadyMissionChildDispatches(input: {
   }
   const parent: AiTaskEnvelope = parentResult.data;
   if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
-    return { accepted: false, executable: false, reason: "invalid_children" };
+    return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
   if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
       !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
