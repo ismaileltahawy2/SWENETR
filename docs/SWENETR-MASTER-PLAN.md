@@ -1429,3 +1429,10 @@ This remains a scoped source audit, not exhaustive closure: all 244 source files
 Added `docs/SWENETR-COMMISSION-POLICY-VERSIONING-AND-TEST-EVIDENCE-AUDIT-PASS6-20261114.md`. Verified the production fulfillment handler calls the explicit current 250bp fee, fixed 50/20/20/10 split and current TAHAWY helpers, and persists their independent version snapshots in the same ordered fulfillment batch. Clarified that migrations 0151/0171 preserve historical 1% snapshots while requiring 250bp + v2 split for new allocations. Documented why legacy compatibility suites exclude 0171 and why the dedicated 0171 strict-admission suite is separately mandatory. Added a source-level evidence map for commission, fulfillment, referral settlement, stockout, restock and AI task-state tests.
 
 This is test-source inspection only: none of these tests/build/transport checks was executed in this pass, and the full symbol caller closure / exact-head CI artifact mapping remain open. No runtime or policy changes.
+
+
+### AI agent control-plane and execution boundary — Pass 7 (2026-11-14)
+
+Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`. Distinguished current read/prepare capability workflows and task/result ledgers from executable agents. Confirmed all registered capabilities are execution-disabled; the domain action-command registry is intentionally empty; manifests and plans return dispatchable=false; approval evidence is bound to the exact manifest digest; one-time consumption advances the task through migration 0188's atomic trigger and is further guarded by 0191. The standalone manifest/plan/consumption helpers are not connected from the inspected API composition root, and no business dispatcher was found. Recorded a narrow domain-owned vertical-slice gate before any future command execution.
+
+No runtime, capability, approval, command or dispatch changes; no tests/build executed. Production D1 migration state remains unverified.
