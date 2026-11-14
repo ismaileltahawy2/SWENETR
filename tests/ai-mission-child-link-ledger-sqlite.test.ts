@@ -44,7 +44,7 @@ const plan = {
   }],
 };
 
-function createDb(parent = parentEnvelope) {
+function createDb(parent = parentEnvelope, storedPlan = plan) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const root = new URL("../migrations/", import.meta.url).pathname;
@@ -77,7 +77,7 @@ function createDb(parent = parentEnvelope) {
     );
   db.query(`INSERT INTO ai_mission_plans
     (parent_task_id,tenant_id,principal_id,plan_json,plan_digest,created_at)
-    VALUES (?,?,?,?,?,?)`).run(parentId, tenantId, principalId, JSON.stringify(plan), createHash("sha256").update(JSON.stringify(plan)).digest("hex"), now);
+    VALUES (?,?,?,?,?,?)`).run(parentId, tenantId, principalId, JSON.stringify(storedPlan), createHash("sha256").update(JSON.stringify(storedPlan)).digest("hex"), now);
   return db;
 }
 
@@ -1116,4 +1116,52 @@ test("persisted dispatch readiness rejects accessor-backed request fields withou
   expect(await planPersistedMissionChildDispatchReadiness({} as never, hostile as never))
     .toMatchObject({ accepted: false, executable: false, reason: "snapshot_unavailable" });
   expect(calls).toBe(0);
+});
+
+
+test("audit snapshot accepts partial child materialization and keeps uncreated dependencies pending", async () => {
+  const multiPlan = {
+    ...plan,
+    orderedSteps: [
+      { stepId: "catalog", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+      { stepId: "catalog_followup", capabilityId: "catalog.public.read", dependsOn: ["catalog"], assignedAgentId: "catalog-guide" },
+    ],
+  };
+  const db = createDb(parentEnvelope, multiPlan);
+  try {
+    const persisted = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    expect(persisted).toMatchObject({ ok: true, stepId: "catalog", state: "queued" });
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+    });
+    expect(snapshot).toMatchObject({
+      ok: true, executable: false, parentTaskId: parentId,
+      children: [{ stepId: "catalog", taskId: childId, state: "queued", version: 0 }],
+    });
+    if (snapshot.ok) {
+      const progress = (await loadMissionRecoverySnapshot(asD1Read(db), {
+        parentTaskId: parentId, tenantId, principalId, role: "customer",
+        now, staleAfterMs: 300_000,
+      }));
+      expect(progress).toMatchObject({
+        ok: true, executable: false,
+        projection: {
+          progress: {
+            states: { catalog: "pending", catalog_followup: "pending" },
+            readyForAuthorization: ["catalog"],
+          },
+        },
+      });
+    }
+  } finally {
+    db.close();
+  }
 });
