@@ -5,6 +5,7 @@ import {
   type AiTaskState,
 } from "./task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type ChildSnapshot = {
   stepId: string;
@@ -69,16 +70,21 @@ export function assessMissionChildRecovery(input: {
   now: string;
   staleAfterMs: number;
 }): MissionChildRecoveryAssessment {
-  if (typeof input.parentTaskId !== "string" || !UUID.test(input.parentTaskId)) {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
     return { accepted: false, executable: false, reason: "invalid_parent_id" };
   }
-  if (!isValidAiTaskTimestamp(input.now)) {
+  const candidate = safeInput as typeof input;
+  if (typeof candidate.parentTaskId !== "string" || !UUID.test(candidate.parentTaskId)) {
+    return { accepted: false, executable: false, reason: "invalid_parent_id" };
+  }
+  if (!isValidAiTaskTimestamp(candidate.now)) {
     return { accepted: false, executable: false, reason: "invalid_now" };
   }
-  if (!Number.isSafeInteger(input.staleAfterMs) || input.staleAfterMs < 0) {
+  if (!Number.isSafeInteger(candidate.staleAfterMs) || candidate.staleAfterMs < 0) {
     return { accepted: false, executable: false, reason: "invalid_stale_threshold" };
   }
-  if (!Array.isArray(input.children) || input.children.length > 8) {
+  if (!Array.isArray(candidate.children) || candidate.children.length > 8) {
     return { accepted: false, executable: false, reason: "invalid_children" };
   }
 
@@ -90,9 +96,9 @@ export function assessMissionChildRecovery(input: {
   const terminal: string[] = [];
   const terminalSteps: Array<{ stepId: string; taskId: string; state: AiTaskState }> = [];
   const healthy: string[] = [];
-  const nowMs = Date.parse(input.now);
+  const nowMs = Date.parse(candidate.now);
 
-  for (const raw of input.children) {
+  for (const raw of candidate.children) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { accepted: false, executable: false, reason: "invalid_child" };
     }
@@ -106,7 +112,7 @@ export function assessMissionChildRecovery(input: {
         typeof child.expiresAt !== "string") {
       return { accepted: false, executable: false, reason: "invalid_child" };
     }
-    if (child.parentTaskId !== input.parentTaskId) {
+    if (child.parentTaskId !== candidate.parentTaskId) {
       return { accepted: false, executable: false, reason: "parent_link_mismatch" };
     }
     if (seenSteps.has(child.stepId)) {
@@ -130,7 +136,7 @@ export function assessMissionChildRecovery(input: {
     seenTasks.add(child.taskId);
     const state = child.state;
     const expired = Date.parse(child.expiresAt) <= nowMs;
-    const stale = nowMs - Date.parse(child.updatedAt) >= input.staleAfterMs;
+    const stale = nowMs - Date.parse(child.updatedAt) >= candidate.staleAfterMs;
 
     if (isTerminalAiTaskState(state)) {
       terminal.push(child.taskId);
@@ -165,7 +171,7 @@ export function assessMissionChildRecovery(input: {
   return {
     accepted: true,
     executable: false,
-    parentTaskId: input.parentTaskId,
+    parentTaskId: candidate.parentTaskId,
     timeoutCandidates,
     staleRequiresReconciliation,
     requiresInFlightResolution,
