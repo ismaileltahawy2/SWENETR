@@ -141,10 +141,19 @@ const ALLOWED_TASK_TRANSITIONS: Readonly<Record<AiTaskState, readonly AiTaskStat
   cancelled: [],
 };
 
-export function canTransitionAiTask(from: AiTaskState, to: AiTaskState): boolean {
-  return ALLOWED_TASK_TRANSITIONS[from].includes(to);
+const AI_TASK_STATE_SET: ReadonlySet<string> = new Set(AI_TASK_STATES);
+
+export function isAiTaskState(value: unknown): value is AiTaskState {
+  return typeof value === "string" && AI_TASK_STATE_SET.has(value);
 }
 
-export function isTerminalAiTaskState(state: AiTaskState): boolean {
-  return ALLOWED_TASK_TRANSITIONS[state].length === 0;
+/** Runtime-safe transition guard for values loaded from persistence or external input. */
+export function canTransitionAiTask(from: unknown, to: unknown): boolean {
+  return isAiTaskState(from) && isAiTaskState(to) &&
+    ALLOWED_TASK_TRANSITIONS[from].includes(to);
+}
+
+/** Unknown persisted states are never treated as terminal. */
+export function isTerminalAiTaskState(state: unknown): boolean {
+  return isAiTaskState(state) && ALLOWED_TASK_TRANSITIONS[state].length === 0;
 }
