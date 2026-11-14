@@ -448,3 +448,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Child-task persistence snapshots the complete task/plan/authorization request before contract validation or authorization.
 - Child-result projection snapshots the entire parent/plan/child collection before iteration, preventing accessor-backed array entries or request properties from running during validation.
 - Added adversarial regression tests proving getters are not invoked across these boundaries. Invalid object shapes fail closed; no execution authority or state mutation was added.
+
+
+### Persisted dispatch and child-persistence boundary hardening (2026-11-14)
+- The persisted dispatch-readiness composer now reads only exact own data properties from its request object before inspecting per-child authorization maps or handler registries.
+- The dependency-aware child-persistence coordinator validates its outer request descriptors, keeps the database handle outside the plain-data snapshot, and snapshots the plan, state map, candidate list, task envelopes, and authorization contexts before selecting or persisting candidates.
+- Added SQLite adversarial tests for getter-backed request fields across persisted audit/recovery/reconciliation, child persistence, coordinator, and dispatch-readiness entry points.
+- These changes preserve the current execution boundary: child persistence can only create independently authorized queued read-only tasks; dispatch readiness remains a proposal and never invokes a handler.
