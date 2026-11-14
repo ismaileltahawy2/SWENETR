@@ -109,6 +109,28 @@ function AdminAiAgentControlPlanePage() {
               )}
             </section>
 
+            <section style={{ padding: 18, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <h2 style={{ margin: 0 }}>الخريطة الكاملة لمنظومة الوكلاء ({data.ecosystem.length})</h2>
+                <strong>{data.ecosystemIntegrity.valid ? "اتساق سجل المنظومة سليم" : "تعارض في سجل المنظومة"}</strong>
+              </div>
+              <p style={{ margin: 0, opacity: 0.72 }}>السجل يجمع الوكلاء العاملين حاليًا والوكلاء المخططين. وجود وكيل في الخريطة لا يمنحه صلاحية تشغيل أو وصولًا إلى البيانات.</p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(250px,1fr))", gap: 10 }}>
+                {data.ecosystem.map((entry) => (
+                  <article key={entry.id} style={{ padding: 12, border: "1px solid currentColor", borderRadius: 10, display: "grid", gap: 7 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <strong>{entry.name}</strong>
+                      <small>{entry.stage === "active" ? "عامل" : entry.stage === "foundation" ? "تأسيس" : "مخطط"}</small>
+                    </div>
+                    <small>{entry.domain} · {entry.autonomy === "read_only" ? "قراءة فقط" : entry.autonomy === "proposal_only" ? "اقتراحات فقط" : "اعتماد بشري إلزامي"}</small>
+                    <p style={{ margin: 0, fontSize: 13, opacity: 0.8 }}>{entry.purpose}</p>
+                    <small>الاعتماديات: {entry.dependencies.join(" · ")}</small>
+                    {entry.runtimeAgentId ? <code>Runtime: {entry.runtimeAgentId}</code> : <small>لا يوجد تسجيل تنفيذي أو صلاحيات مفعّلة</small>}
+                  </article>
+                ))}
+              </div>
+            </section>
+
             <section style={{ display: "grid", gap: 12 }}>
               <h2 style={{ margin: 0 }}>الوكلاء المسجلون ({data.agents.length})</h2>
               {data.agents.map((agent, agentIndex) => (
