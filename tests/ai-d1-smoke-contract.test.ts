@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const smokeScript = readFileSync(
   join(import.meta.dir, "../scripts/test-d1-local.sh"),
   "utf8",
 );
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const aiMigrationSql = readdirSync(migrationDirectory)
+  .filter((name) => /^0(18[5-9]|19\\d|20[0-6])_.*\\.sql$/.test(name))
+  .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
+  .join("\\n");
 
 const requiredTables = [
   "ai_task_runs",
@@ -70,6 +75,18 @@ test("local D1 smoke checks every AI control-plane ledger table", () => {
 test("local D1 smoke checks critical AI task, result, approval, manifest and plan guards", () => {
   for (const trigger of requiredTriggers) {
     expect(smokeScript).toContain(trigger);
+  }
+});
+
+test("smoke-check table names match the checked-in AI migration definitions", () => {
+  for (const table of requiredTables) {
+    expect(aiMigrationSql).toContain(`CREATE TABLE IF NOT EXISTS ${table}`);
+  }
+});
+
+test("smoke-check trigger names match the checked-in AI migration definitions", () => {
+  for (const trigger of requiredTriggers) {
+    expect(aiMigrationSql).toContain(trigger);
   }
 });
 
