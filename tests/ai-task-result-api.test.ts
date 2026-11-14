@@ -60,6 +60,7 @@ describe("AI task result API read boundaries", () => {
     expect(handler).not.toContain("capabilityId: z.enum([");
     expect(handler).toContain("capabilityId: request.capabilityId,");
     expect(handler).not.toContain("request.capabilityId as AiUserCapability");
+    expect(handler).toContain("const unsupportedCapability: never = capabilityId");
   });
 
 });
