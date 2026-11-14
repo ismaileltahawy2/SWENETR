@@ -11,7 +11,8 @@ Build the agent system as a controlled layer over the existing capability regist
 - The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, verifies the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. It validates returned data through the existing capability-specific result schema and requires `sideEffectsPerformed: false`.
 - The authenticated `readAiCommerceResource` endpoint routes public catalog, merchant inventory/orders/timelines, and buyer order history/timelines through the corresponding specialist, then persists the result and terminal state using the existing task/result ledgers. Public merchant directory and aggregate public statistics remain on their existing read adapters during staged migration.
-- Handler exceptions are contained. No automatic retry, durable dispatch, delegation, or state-changing operation is enabled.
+- Handler exceptions are contained. Dispatch enforces the task's immutable `expiresAt` deadline with an abort signal and a race boundary, so a handler that ignores cancellation cannot hold the request open indefinitely. Caller cancellation is forwarded to the handler. Timeout/cancellation is surfaced distinctly; durable dispatch persistence remains a separate task.
+- Focused tests cover deadline interruption, cancellation-before-start, and a non-cooperative handler.
 
 ## Trust boundaries
 
@@ -23,11 +24,11 @@ Build the agent system as a controlled layer over the existing capability regist
 
 ## Deliberate next sequence
 
-1. Add bounded timeout/cancellation and idempotent dispatch records while preserving the existing task state/result ledgers.
+1. Add durable idempotent dispatch records and reconcile dispatch outcomes with the existing task state/result ledgers; deadline enforcement and in-process cancellation are now implemented.
 2. Migrate the public merchant directory and aggregate public statistics through dedicated agents.
 3. Add bounded conversational answer synthesis over validated projections without granting the model direct database or tool access.
-5. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
-6. Add owner control-plane views over the same registry and task/event records.
+4. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
+5. Add owner control-plane views over the same registry and task/event records.
 
 ## Explicitly not enabled
 
