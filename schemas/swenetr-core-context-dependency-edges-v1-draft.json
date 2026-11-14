@@ -1,0 +1,464 @@
+{
+  "schema_version": "1.0.0",
+  "date": "2026-11-14",
+  "status": "draft_unclassified_worklist_not_runtime_contract",
+  "source_registry": "schemas/swenetr-core-bounded-context-registry-v1.json",
+  "edge_schema": "schemas/swenetr-core-context-dependency-edge-v1.schema.json",
+  "counts": {
+    "contexts": 16,
+    "edges": 50,
+    "unclassified": 50
+  },
+  "edges": [
+    {
+      "from": "identity-access",
+      "to": "merchant-business-workspace",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "identity-access",
+      "to": "supplier-workspace",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "merchant-business-workspace",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "merchant-business-workspace",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "merchant-business-workspace",
+      "to": "inventory-availability",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "merchant-business-workspace",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "supplier-workspace",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "supplier-workspace",
+      "to": "merchant-business-workspace",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "supplier-workspace",
+      "to": "route-fulfillment",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "product-catalog",
+      "to": "merchant-business-workspace",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "product-catalog",
+      "to": "inventory-availability",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "inventory-availability",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "inventory-availability",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "inventory-availability",
+      "to": "route-fulfillment",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "demand-customer",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "demand-customer",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "demand-customer",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "order-management",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "order-management",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "order-management",
+      "to": "inventory-availability",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "order-management",
+      "to": "route-fulfillment",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "order-management",
+      "to": "attribution-commission",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "route-fulfillment",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "route-fulfillment",
+      "to": "inventory-availability",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "route-fulfillment",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "route-fulfillment",
+      "to": "attribution-commission",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "pricing-currency",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "pricing-currency",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "pricing-currency",
+      "to": "financial-ledger",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "attribution-commission",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "attribution-commission",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "attribution-commission",
+      "to": "route-fulfillment",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "attribution-commission",
+      "to": "financial-ledger",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "financial-ledger",
+      "to": "attribution-commission",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "financial-ledger",
+      "to": "pricing-currency",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "financial-ledger",
+      "to": "order-management",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "tahawy-association",
+      "to": "attribution-commission",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "tahawy-association",
+      "to": "financial-ledger",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "tahawy-association",
+      "to": "product-catalog",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "intelligence-agents",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "intelligence-agents",
+      "to": "governance-trust",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "governance-trust",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "governance-trust",
+      "to": "independent-assurance",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "governance-trust",
+      "to": "financial-ledger",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "integration-gateway",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "integration-gateway",
+      "to": "governance-trust",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "integration-gateway",
+      "to": "independent-assurance",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "independent-assurance",
+      "to": "identity-access",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "independent-assurance",
+      "to": "governance-trust",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    },
+    {
+      "from": "independent-assurance",
+      "to": "financial-ledger",
+      "kind": "unclassified",
+      "evidence_status": "unresolved",
+      "evidence_refs": [],
+      "transaction_scope": "unresolved",
+      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+    }
+  ]
+}
