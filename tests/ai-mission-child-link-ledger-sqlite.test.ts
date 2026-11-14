@@ -34,7 +34,7 @@ const plan = {
   }],
 };
 
-function createDb() {
+function createDb(parent = parentEnvelope) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const root = new URL("../migrations/", import.meta.url).pathname;
@@ -50,8 +50,8 @@ function createDb() {
   db.query(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,approval_ref,envelope_json,state,version,created_at,updated_at)
     VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
-      parentId, tenantId, "human", principalId, "read", JSON.stringify(parentEnvelope),
-      parentEnvelope.createdAt, parentEnvelope.createdAt,
+      parentId, tenantId, "human", principalId, "read", JSON.stringify(parent),
+      parent.createdAt, parent.createdAt,
     );
   db.query(`INSERT INTO ai_task_state_events
     (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
@@ -90,12 +90,12 @@ function childEnvelope(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function insertChild(db: Database, envelope = childEnvelope()) {
+function insertChild(db: Database, envelope = childEnvelope(), rowMode = envelope.mode) {
   db.query(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,approval_ref,envelope_json,state,version,created_at,updated_at)
     VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
       childId, envelope.tenantId, envelope.principal.kind, envelope.principal.id,
-      envelope.mode, JSON.stringify(envelope), envelope.createdAt, envelope.createdAt,
+      rowMode, JSON.stringify(envelope), envelope.createdAt, envelope.createdAt,
     );
 }
 
@@ -136,11 +136,12 @@ test("mission child link binds one immutable child task to its exact validated s
 });
 
 test("mission child link rejects identity, scope, capability, resource, and assignment widening", () => {
-  const cases: Array<{ child?: Record<string, unknown>; link?: Record<string, unknown> }> = [
+  const cases: Array<{ child?: Record<string, unknown>; link?: Record<string, unknown>; rowMode?: string }> = [
     { child: { tenantId: "tenant-2" } },
     { child: { principal: { kind: "human", id: "user-2" } } },
     { child: { parentTaskId: "44444444-4444-4444-8444-444444444444" } },
     { child: { mode: "execute" } },
+    { child: { mode: "execute" }, rowMode: "read" },
     { child: { correlationId: "55555555-5555-4555-8555-555555555555" } },
     { child: { policyVersion: "policy-v2" } },
     { child: { createdAt: "2026-11-14T09:59:00.000Z" } },
@@ -155,8 +156,28 @@ test("mission child link rejects identity, scope, capability, resource, and assi
   for (const entry of cases) {
     const db = createDb();
     try {
-      insertChild(db, childEnvelope(entry.child));
+      insertChild(db, childEnvelope(entry.child), entry.rowMode ?? childEnvelope(entry.child).mode);
       expect(() => insertLink(db, entry.link)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
+
+
+test("mission child link rejects a parent envelope whose mode or identity differs from its task row", () => {
+  const invalidParents = [
+    { ...parentEnvelope, mode: "execute" },
+    { ...parentEnvelope, tenantId: "tenant-2" },
+    { ...parentEnvelope, principal: { kind: "human", id: "user-2" } },
+    { ...parentEnvelope, parentTaskId: "44444444-4444-4444-8444-444444444444" },
+  ];
+  for (const parent of invalidParents) {
+    const db = createDb(parent);
+    try {
+      insertChild(db);
+      expect(() => insertLink(db)).toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get()).toEqual({ count: 0 });
     } finally {
       db.close();
