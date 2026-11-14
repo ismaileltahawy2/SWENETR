@@ -147,9 +147,9 @@ describe("mission child result projection", () => {
     };
     expect(projectMissionChildResults({ parentTask: parent, plan, children: [entry, entry] }))
       .toMatchObject({ accepted: false, reason: "duplicate_step" });
-    expect(projectMissionChildResults({ parentTask: parent, children: [entry, { ...entry, stepId: "other" }] }))
+    expect(projectMissionChildResults({ parentTask: parent, plan: { ...plan, orderedSteps: [...plan.orderedSteps, { stepId: "other", capabilityId: "catalog.public.read", dependsOn: ["catalog"], assignedAgentId: "catalog-guide" }] }, children: [entry, { ...entry, stepId: "other" }] }))
       .toMatchObject({ accepted: false, reason: "duplicate_task" });
-    expect(projectMissionChildResults({ parentTask: parent, children: {} }))
+    expect(projectMissionChildResults({ parentTask: parent, plan, children: {} }))
       .toMatchObject({ accepted: false, reason: "invalid_children" });
   });
 
