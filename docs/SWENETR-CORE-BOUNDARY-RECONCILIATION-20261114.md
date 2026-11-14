@@ -167,3 +167,17 @@ The following remain open and must not be guessed:
 This map authorizes no schema migration, business-rule change, role expansion, financial writer refactor, ledger mutation, payout, supplier write path, integration activation, deployment, merge, or public publication.
 
 **Next core task:** complete P0-CORE-1 with a statement-level write ownership matrix for `placeOrder`, `updateOrderStatus`, `createProduct`, `replenishMerchantProductStock`, and `createStockoutReferral`, including migration triggers and the exact tests that cover each statement. Only after that matrix is complete should the first public-read extraction be implemented.
+
+
+## 10. Command-level write ownership follow-through — 2026-11-14
+
+The five priority commands have a first statement-level trace in [SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md](./SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md). It distinguishes each SQL write target from its logical aggregate owner and records the inspected migration guards, readback behavior, and relevant test sources.
+
+Confirmed architecture constraints:
+- `placeOrder` is a coordinated Order + Inventory + optional Route transaction and must remain atomic/reconciled.
+- `updateOrderStatus` is the current cross-context coordinator for order state, stock restoration, route evidence and financial allocation/reserve facts; it is not one aggregate.
+- `replenishMerchantProductStock` is an Inventory-owned event insert whose database trigger applies the stock increment.
+- `createStockoutReferral` coordinates normalized route chain/hop facts, legacy route compatibility evidence, notifications and trigger-driven listing hide.
+- `createProduct` creates/reuses canonical identity and then inserts the merchant listing in separate statements; the intended lifecycle of an unreferenced canonical identity remains unresolved, not classified as a defect.
+
+The matrix is still partial: delegated financial writer SQL, all repository stock writers, and canonical identity table lifecycle must be completed before runtime extraction.
