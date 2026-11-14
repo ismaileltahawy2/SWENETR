@@ -2883,6 +2883,7 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
       state: planned.snapshot.parentState,
       version: planned.snapshot.parentVersion,
       childCount: planned.snapshot.childCount,
+      plan: planned.snapshot.plan,
       progress: planned.progress,
       unresolvedStepIds: planned.unresolvedStepIds,
       reconciliation: planned.reconciliation,
