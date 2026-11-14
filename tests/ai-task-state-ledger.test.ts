@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import type { D1Database } from "@cloudflare/workers-types";
-import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+import { createAiTaskRun, isValidAiTaskTimestamp, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 
 const task = {
   schemaVersion: 1,
@@ -62,6 +62,15 @@ const actor = { kind: "human" as const, id: "user-1" };
 const now = "2026-11-13T10:01:00.000Z";
 
 describe("durable AI task state ledger", () => {
+  test("validates real calendar dates and clock components, not only parseable strings", () => {
+    expect(isValidAiTaskTimestamp("2028-02-29T23:59:59.999Z")).toBe(true);
+    expect(isValidAiTaskTimestamp("2027-02-29T10:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-02-30T10:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T24:00:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T10:60:00Z")).toBe(false);
+    expect(isValidAiTaskTimestamp("2026-11-14T10:00:00+25:00")).toBe(false);
+  });
+
   test("creates one queued task and an initial immutable event", async () => {
     const { sqlite, db } = createDatabase();
     try {
