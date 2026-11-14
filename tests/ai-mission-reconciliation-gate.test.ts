@@ -13,7 +13,12 @@ const parentTask = {
 };
 const projection = {
   accepted: true as const, executable: false as const, parentTaskId,
-  progress: { states: { a: "succeeded", b: "succeeded" } } as never, unresolvedStepIds: [],
+  progress: {
+    accepted: true as const, executable: false as const, outcome: "succeeded" as const,
+    states: { a: "succeeded", b: "succeeded" },
+    readyForAuthorization: [], activeStepIds: [],
+    completedStepIds: ["a", "b"], blockedStepIds: [],
+  }, unresolvedStepIds: [],
   terminalParentState: "succeeded" as const,
 };
 const recovery = {
@@ -107,6 +112,23 @@ describe("mission parent reconciliation readiness gate", () => {
         ],
       },
     })).toMatchObject({ accepted: true, ready: false, reason: "child_recovery_pending" });
+  });
+
+  test("rejects empty or forged progress summaries", () => {
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection: { ...projection, progress: {
+        ...projection.progress, states: {},
+      } },
+      recovery,
+    })).toMatchObject({ accepted: true, ready: false, reason: "projection_not_accepted" });
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection: { ...projection, progress: {
+        ...projection.progress, outcome: "partial",
+      } },
+      recovery,
+    })).toMatchObject({ accepted: true, ready: false, reason: "projection_not_accepted" });
   });
 
   test("rejects a terminal parent outcome that disagrees with child progress", () => {
