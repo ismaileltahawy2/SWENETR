@@ -55,6 +55,7 @@ function createDb(parent = parentEnvelope, storedPlan = plan) {
     "0207_ai_policy_checked_failure_transition.sql",
     "0208_ai_mission_plan_ledger.sql",
     "0209_ai_mission_child_links.sql",
+    "0210_ai_mission_dependency_persistence_guard.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1161,6 +1162,80 @@ test("audit snapshot accepts partial child materialization and keeps uncreated d
         },
       });
     }
+  } finally {
+    db.close();
+  }
+});
+
+
+test("database prevents persisting a dependent child until its prerequisite succeeds", async () => {
+  const multiPlan = {
+    ...plan,
+    orderedSteps: [
+      { stepId: "catalog", capabilityId: "catalog.public.read", dependsOn: [], assignedAgentId: "catalog-guide" },
+      { stepId: "catalog_followup", capabilityId: "catalog.public.read", dependsOn: ["catalog"], assignedAgentId: "catalog-guide" },
+    ],
+  };
+  const db = createDb(parentEnvelope, multiPlan);
+  try {
+    const first = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    expect(first).toMatchObject({ ok: true, state: "queued" });
+
+    const secondId = "44444444-4444-4444-8444-444444444444";
+    const secondTask = childEnvelope({ taskId: secondId });
+    const early = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog_followup",
+      childTask: secondTask,
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-14T10:01:01.000Z", resourceOwners: {},
+      },
+      now: "2026-11-14T10:01:01.000Z",
+    });
+    expect(early).toMatchObject({ ok: false, reason: "persistence_conflict" });
+
+    for (const [from, to, expectedVersion, at] of [
+      ["queued", "policy_checked", 0, "2026-11-14T10:01:02.000Z"],
+      ["policy_checked", "dispatched", 1, "2026-11-14T10:01:03.000Z"],
+      ["dispatched", "succeeded", 2, "2026-11-14T10:01:04.000Z"],
+    ] as const) {
+      const transition = await transitionAiTaskRun(asD1(db), {
+        taskId: childId, from, to, expectedVersion,
+        actor: { kind: "system", id: "dependency-guard-test" },
+        reasonCode: "dependency_guard_test", now: at,
+      });
+      expect(transition).toMatchObject({ ok: true, state: to, version: expectedVersion + 1 });
+    }
+
+    const afterSuccess = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog_followup",
+      childTask: secondTask,
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-14T10:01:05.000Z", resourceOwners: {},
+      },
+      now: "2026-11-14T10:01:05.000Z",
+    });
+    expect(afterSuccess).toMatchObject({ ok: true, stepId: "catalog_followup", state: "queued" });
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-14T10:01:06.000Z",
+    });
+    expect(snapshot).toMatchObject({
+      ok: true,
+      children: [
+        { stepId: "catalog", taskId: childId, state: "succeeded", version: 3 },
+        { stepId: "catalog_followup", taskId: secondId, state: "queued", version: 0 },
+      ],
+    });
   } finally {
     db.close();
   }
