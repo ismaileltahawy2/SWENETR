@@ -116,3 +116,8 @@ These require explicit owner approval before schema or runtime contracts are fro
 ## 9. Non-authorization
 
 This is a vocabulary and target-catalog reconciliation only. It authorizes no schema, migration, backfill, business policy, financial writer, API, route, supplier workflow, integration, payout, deployment, merge or public release.
+
+
+## 10. Provisional machine-readable context index
+
+A provisional registry is now available at `schemas/swenetr-core-bounded-context-registry-v1.json`. It lists 16 candidate context records, stable provisional IDs, purposes, aggregate roots, source evidence and dependencies. The count remains explicitly unfrozen: the registry is a reconciliation index, not an owner-approved declaration that all 16 must be separate deployable or independently staffed units. The prior "15 contexts" statement remains a historical catalog claim pending reconciliation.
