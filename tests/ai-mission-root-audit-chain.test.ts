@@ -87,4 +87,53 @@ describe("mission root audit-chain validation", () => {
       reason: "event_timestamp_mismatch",
     });
   });
+
+  test("rejects a non-contiguous event version", () => {
+    const { row, events } = fixture();
+    events[0].version = 1;
+    expect(validateMissionRootAuditChain({ row, events, now })).toMatchObject({
+      accepted: false, executable: false, reason: "event_version_gap",
+    });
+  });
+
+  test("rejects an initial event attributed to a different actor", () => {
+    const { row, events } = fixture();
+    events[0].actor_id = "different-user";
+    expect(validateMissionRootAuditChain({ row, events, now })).toMatchObject({
+      accepted: false, executable: false, reason: "event_transition_mismatch",
+    });
+  });
+
+  test("rejects a future-dated root event", () => {
+    const { row, events } = fixture();
+    events[0].occurred_at = "2026-11-14T10:02:00.000Z";
+    row.created_at = events[0].occurred_at;
+    row.updated_at = events[0].occurred_at;
+    const changedTask = { ...task, createdAt: events[0].occurred_at };
+    row.envelope_json = JSON.stringify(changedTask);
+    expect(validateMissionRootAuditChain({ row, events, now })).toMatchObject({
+      accepted: false, executable: false, reason: "invalid_task_row",
+    });
+  });
+
+  test("rejects an illegal transition in a multi-event root history", () => {
+    const { row, events } = fixture();
+    events.push({
+      id: `ai-task-event:${task.taskId}:1`,
+      task_id: task.taskId,
+      version: 1,
+      from_state: "queued",
+      to_state: "succeeded",
+      actor_kind: "system",
+      actor_id: "swenetr-system",
+      reason_code: "unexpected_direct_completion",
+      occurred_at: "2026-11-14T10:00:30.000Z",
+    });
+    row.version = 1;
+    row.state = "succeeded";
+    row.updated_at = events[1].occurred_at;
+    expect(validateMissionRootAuditChain({ row, events, now })).toMatchObject({
+      accepted: false, executable: false, reason: "event_transition_mismatch",
+    });
+  });
 });
