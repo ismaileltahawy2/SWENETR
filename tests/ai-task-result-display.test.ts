@@ -59,6 +59,7 @@ test("AI workspace renders only the selected result fields", async () => {
   const { readFileSync } = await import("node:fs");
   const route = readFileSync(new URL("../src/routes/ai.tsx", import.meta.url), "utf8");
   expect(route).toContain("Object.entries(selectAiTaskResultFields(record))");
+  expect(route).toContain('record.registrations !== undefined ? "مؤشرات المنصة العامة"');
   expect(route).not.toContain("Object.entries(record).filter");
 test("AI task result display supports aggregate public platform statistics", () => {
   expect(selectAiTaskResultFields({
