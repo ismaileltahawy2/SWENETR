@@ -123,6 +123,14 @@ function AdminAiAgentControlPlanePage() {
                   <p style={{ margin: 0 }}>فحص اتساق الإعداد: {agent.configurationReadiness.configurationReady ? "اجتاز" : "لم يجتز"} · الصلاحيات المفحوصة: {agent.configurationReadiness.checkedCapabilityCount}</p>
                   {agent.configurationReadiness.issues.length > 0 && <ul style={{ margin: 0, color: "#b45309" }}>{agent.configurationReadiness.issues.map((issue) => <li key={issue}>{READINESS_ISSUE_LABELS[issue] ?? issue}</li>)}</ul>}
                   <p style={{ margin: 0 }}>السماح بالتأثيرات الجانبية: {agent.sideEffectsAllowed ? "نعم" : "لا"} · الحد الأقصى للموارد في المهمة: {agent.maxResourcesPerTask}</p>
+                  <section aria-label="مؤشرات الوكيل المجمعة" style={{ display: "flex", gap: 14, flexWrap: "wrap", padding: 12, border: "1px solid currentColor", borderRadius: 10 }}>
+                    <span>إجمالي المهام: {agent.recentTasks.total}</span>
+                    <span>نجاح: {agent.recentTasks.states.succeeded ?? 0}</span>
+                    <span>رفض: {agent.recentTasks.states.rejected ?? 0}</span>
+                    <span>فشل: {agent.recentTasks.states.failed ?? 0}</span>
+                    <span>قيد التنفيذ: {agent.recentTasks.inFlightCount}</span>
+                    <strong>نسبة النجاح النهائية: {agent.recentTasks.successRatePercent === null ? "غير متاحة" : `${agent.recentTasks.successRatePercent}%`}</strong>
+                  </section>
                   <div>
                     <strong>الصلاحيات المربوطة</strong>
                     <ul style={{ marginBottom: 0 }}>
