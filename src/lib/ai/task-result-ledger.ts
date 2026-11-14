@@ -29,7 +29,42 @@ export async function persistAiTaskResult(
     return { persisted: false, reason: "invalid_task" };
   }
 
-  const decision = validateAiTaskResult(parsedTask.data, candidate.result);
+  let storedTaskRows: unknown;
+  try {
+    const queryResult = await db.prepare(
+      "SELECT envelope_json,tenant_id FROM ai_task_runs WHERE task_id=?",
+    ).bind(parsedTask.data.taskId).all();
+    storedTaskRows = Array.isArray(queryResult)
+      ? queryResult
+      : queryResult && typeof queryResult === "object" && "results" in queryResult
+        ? (queryResult as { results?: unknown }).results
+        : undefined;
+  } catch {
+    return { persisted: false, reason: "task_missing_or_scope_mismatch" };
+  }
+  if (!Array.isArray(storedTaskRows) || storedTaskRows.length !== 1) {
+    return { persisted: false, reason: "task_missing_or_scope_mismatch" };
+  }
+  const storedRow = storedTaskRows[0] as { envelope_json?: unknown; tenant_id?: unknown };
+  if (typeof storedRow.envelope_json !== "string" ||
+      storedRow.tenant_id !== parsedTask.data.tenantId) {
+    return { persisted: false, reason: "task_missing_or_scope_mismatch" };
+  }
+  let storedEnvelope: unknown;
+  try {
+    storedEnvelope = JSON.parse(storedRow.envelope_json);
+  } catch {
+    return { persisted: false, reason: "task_missing_or_scope_mismatch" };
+  }
+  const parsedStoredTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(storedEnvelope));
+  if (!parsedStoredTask.success ||
+      JSON.stringify(parsedStoredTask.data) !== JSON.stringify(parsedTask.data)) {
+    return { persisted: false, reason: "task_missing_or_scope_mismatch" };
+  }
+
+  // Validate against the immutable envelope read from the database, never a
+  // caller-supplied task with a matching ID but altered capability or scope.
+  const decision = validateAiTaskResult(parsedStoredTask.data, candidate.result);
   if (!decision.accepted) {
     return { persisted: false, reason: "result_rejected", decision };
   }
