@@ -33,7 +33,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiOrderTimelineEvent, projectAiMerchantInventory, projectAiMerchantOrder, projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 
@@ -753,7 +753,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return await completeRead("public_platform_stats", {
-          stats: await getPublicPlatformStats(db),
+          stats: projectAiPublicPlatformStats(await getPublicPlatformStats(db)),
         });
       case "merchants.public.directory.read":
         if (resource.type !== "public_merchant_summary") {
