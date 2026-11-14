@@ -1360,3 +1360,11 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - The contract explicitly records that `currentUser(db?)` defaults to `requireDb()` (raw binding) and does not universally guarantee `first-primary`; callers requiring that session must pass and preserve the same session-bound handle.
 - It defines 12 proof gates spanning runtime isolation, binding resolution, D1 handle identity, cookie/session behavior, authorization separation, edge IP, rate-limit parity, TanStack transport, write/recovery parity, security regression and exact-head evidence.
 - Caller closure, request-context tests, exact-head build and hosted D1 proof remain open. No runtime extraction or code/schema/financial change is authorized by this record.
+
+
+## Server-function direct-caller inventory — 2026-11-14
+
+- Added `docs/SWENETR-SERVER-FUNCTION-DIRECT-CALLER-INVENTORY-20261114.md` against immutable branch snapshot `294d3a388fd63f07b8b7181beba9a326968c5bf8`.
+- Confirmed 38 `createServerFn` exports in `commerce.functions.ts`; mapped direct references across 14 route/server entry files, the public page component and 15 selected tests.
+- Classified exports into public reads, authenticated commerce workflows, stockout/notification, financial/owner-sensitive, AI task and public communication families. `getPublicStats` remains a possible narrow read-only slice, not approved for extraction.
+- Caller closure is explicitly partial: the inventory does not yet parse all 388 source/test files for aliased imports, re-exports, wrappers or generated references. No runtime extraction or test/build claim.
