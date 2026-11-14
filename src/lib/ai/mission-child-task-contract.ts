@@ -41,7 +41,7 @@ export function validateMissionChildTask(input: {
   }
   const parent = parentResult.data;
   const child = childResult.data;
-  if (child.parentTaskId !== parent.taskId) {
+  if (child.taskId === parent.taskId || child.parentTaskId !== parent.taskId) {
     return { accepted: false, executable: false, reason: "parent_link_mismatch" };
   }
   if (child.principal.id !== parent.principal.id) {
@@ -57,7 +57,8 @@ export function validateMissionChildTask(input: {
   if (child.policyVersion !== parent.policyVersion) {
     return { accepted: false, executable: false, reason: "policy_mismatch" };
   }
-  if (child.intent !== step.capabilityId ||
+  if (!parent.capabilityIds.includes(step.capabilityId) ||
+      child.intent !== step.capabilityId ||
       child.capabilityIds.length !== 1 || child.capabilityIds[0] !== step.capabilityId) {
     return { accepted: false, executable: false, reason: "capability_mismatch" };
   }
