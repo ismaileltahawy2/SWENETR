@@ -313,15 +313,17 @@ function AiWorkspacePage() {
                       {eventsLoadingTaskId === task.taskId ? "جارٍ استرجاع سجل الحالات…" : "عرض سجل انتقالات المهمة"}
                     </button>
                     {selectedTaskEvents?.taskId === task.taskId ? (
-                      <ol style={{ margin: 0, paddingInlineStart: 22, display: "grid", gap: 8 }}>
-                        {selectedTaskEvents.events.map((event) => (
-                          <li key={event.version}>
-                            <strong>{TASK_STATE_LABELS[event.toState] ?? event.toState}</strong>
-                            <span> · {TASK_REASON_LABELS[event.reasonCode] ?? event.reasonCode} · {TASK_ACTOR_LABELS[event.actorKind] ?? event.actorKind}</span>
-                            <small style={{ display: "block", opacity: 0.68 }}>{new Date(event.occurredAt).toLocaleString("ar-EG")}</small>
-                          </li>
-                        ))}
-                      </ol>
+                      {selectedTaskEvents.events.length === 0 ? <p>لا توجد انتقالات مسجلة لهذه المهمة.</p> : (
+                        <ol style={{ margin: 0, paddingInlineStart: 22, display: "grid", gap: 8 }}>
+                          {selectedTaskEvents.events.map((event) => (
+                            <li key={event.version}>
+                              <strong>{event.fromState ? (TASK_STATE_LABELS[event.fromState] ?? event.fromState) + " ← " : ""}{TASK_STATE_LABELS[event.toState] ?? event.toState}</strong>
+                              <span> · {TASK_REASON_LABELS[event.reasonCode] ?? event.reasonCode} · {TASK_ACTOR_LABELS[event.actorKind] ?? event.actorKind}</span>
+                              <small style={{ display: "block", opacity: 0.68 }}>{new Date(event.occurredAt).toLocaleString("ar-EG")}</small>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
                     ) : null}
                   </article>
                 ))}
