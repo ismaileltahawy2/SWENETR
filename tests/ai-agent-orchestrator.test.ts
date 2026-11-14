@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createSessionBoundAiTask } from "../src/lib/ai/server-task-factory";
 import { resourceOwnerLookupKey } from "../src/lib/ai/task-authorization";
 import { planAgentDispatch, dispatchAgentTask } from "../src/lib/ai/agent-orchestrator";
+import { listRegisteredAgents } from "../src/lib/ai/agent-registry";
 
 const now = new Date().toISOString();
 const makeTask = () => createSessionBoundAiTask({
@@ -40,6 +41,16 @@ const validResult = (task: ReturnType<typeof makeTask>) => ({
 });
 
 describe("AI agent orchestrator and first runtime", () => {
+  test("keeps registered agent identities and policy arrays immutable at runtime", () => {
+    const agents = listRegisteredAgents();
+    expect(Object.isFrozen(agents)).toBe(false);
+    for (const agent of agents) {
+      expect(Object.isFrozen(agent)).toBe(true);
+      expect(Object.isFrozen(agent.capabilityIds)).toBe(true);
+      expect(Object.isFrozen(agent.allowedRoles)).toBe(true);
+    }
+  });
+
   test("routes a public catalog read to the single registered catalog guide", () => {
     const plan = planAgentDispatch(makeTask(), auth);
     expect(plan).toMatchObject({
