@@ -82,6 +82,7 @@ function setup() {
     "migrations/0200_ai_timeout_requires_expiry_and_no_result.sql",
     "migrations/0201_ai_completed_read_requires_output.sql",
     "migrations/0202_ai_completed_read_requires_exact_evidence.sql",
+    "migrations/0203_ai_task_output_requires_completed_status.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
@@ -173,6 +174,14 @@ describe("AI task result ledger", () => {
         task.taskId, task.tenantId, "completed", JSON.stringify(invalid), invalid.producedAt,
       )).toThrow();
     }
+    db.close();
+  });
+  test("database guard rejects output on non-completed read results", () => {
+    const db = setup();
+    const blocked = { ...result, status: "blocked" };
+    expect(() => db.prepare("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)").run(
+      task.taskId, task.tenantId, "blocked", JSON.stringify(blocked), blocked.producedAt,
+    )).toThrow();
     db.close();
   });
   test("database guard rejects completed read results without output", () => {
