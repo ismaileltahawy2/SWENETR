@@ -44,8 +44,16 @@ const TASK_REASON_LABELS: Record<string, string> = {
   task_policy_authorized: "اجتياز فحص الصلاحيات",
   policy_checked: "تأكيد فحص السياسة",
   adapter_completed: "اكتمال القراءة",
+  read_adapter_completed: "اكتمال موائم القراءة",
+  read_result_persisted: "حفظ نتيجة القراءة",
   persisted_result_recovery_dispatched: "استعادة المعالجة بعد حفظ النتيجة",
   persisted_result_recovery_succeeded: "تأكيد اكتمال المهمة بعد الاستعادة",
+};
+const TASK_RESULT_STATUS_LABELS: Record<string, string> = {
+  completed: "مكتملة",
+  needs_input: "تحتاج بيانات إضافية",
+  blocked: "متوقفة لحين حل عائق",
+  failed: "فشلت",
 };
 const TASK_ACTOR_LABELS: Record<string, string> = {
   human: "مستخدم",
@@ -262,7 +270,7 @@ function AiWorkspacePage() {
         <header>
           <p className="sw-overline">SWENETR / AI OPERATIONS</p>
           <h1 style={{ margin: "8px 0" }}>مساعد العمليات الذكي</h1>
-          <p style={{ opacity: 0.75 }}>نفّذ مهام القراءة والتحضير المتاحة لدور حسابك، مع تسجيل كل مهمة ونتيجتها في سجل التدقيق.</p>
+          <p style={{ opacity: 0.75 }}>استخدم مهام القراءة والتحضير المتاحة لدور حسابك، مع تسجيل كل مهمة ونتيجتها في سجل التدقيق.</p>
           <a href="/">العودة إلى SWENETR</a>
         </header>
 
@@ -291,7 +299,7 @@ function AiWorkspacePage() {
                   <h2 style={{ margin: 0, fontSize: 19 }}>{action.title}</h2>
                   <p style={{ margin: 0, opacity: 0.75 }}>{action.description}</p>
                   <button type="button" className="sw-button sw-button-gold" disabled={busy || ("needsOrderId" in action && action.needsOrderId && !timelineOrderId.trim())} onClick={() => void runCapability(action.id)}>
-                    {busy ? "جارٍ تنفيذ المهمة…" : "بدء المهمة"}
+                    {busy ? "جارٍ معالجة المهمة…" : "بدء المهمة"}
                   </button>
                 </article>
               ))}
@@ -348,7 +356,7 @@ function AiWorkspacePage() {
           <section aria-live="polite" style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 10 }}>
             <h2 style={{ margin: 0 }}>النتيجة المحفوظة</h2>
             <p style={{ margin: 0 }}>{selectedTaskResult.summary}</p>
-            <p style={{ margin: 0, opacity: 0.7 }}>الحالة: {selectedTaskResult.status} · وقت الحفظ: {new Date(selectedTaskResult.producedAt).toLocaleString("ar-EG")}</p>
+            <p style={{ margin: 0, opacity: 0.7 }}>الحالة: {(TASK_RESULT_STATUS_LABELS[selectedTaskResult.status] ?? selectedTaskResult.status)} · وقت الحفظ: {new Date(selectedTaskResult.producedAt).toLocaleString("ar-EG")}</p>
             {selectedTaskResult.output !== null ? <TaskResultView data={selectedTaskResult.output} /> : null}
             {selectedTaskResult.warnings.length ? <ul>{selectedTaskResult.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
           </section>
