@@ -311,3 +311,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The persisted mission child snapshot now rejects duplicate child-task IDs across step links and malformed assigned-agent references before constructing a read model.
 - After validating child task rows and complete event chains, the loader re-reads the parent row and compares identity, tenant/principal, immutable envelope, state, and version. If the parent changed during the composite read, the snapshot is rejected and must be reloaded.
 - This is a read-consistency guard, not a lock or authorization to mutate. Any future transition still requires the existing expected-version compare-and-swap path.
+
+### Composite mission root-row integrity (2026-11-14)
+- Mission recovery snapshot validation now binds the root task's persisted database mode and creation timestamp to the validated immutable envelope. A row marked for execution cannot be represented as a read-only mission merely because its JSON envelope says `read`.
+- The same fields are included in the final root-row consistency comparison, alongside tenant, principal, envelope, state, and version.
+- A SQLite regression test covers a persisted root-mode/envelope mismatch. This remains a fail-closed read-path check; it does not enable execution.
