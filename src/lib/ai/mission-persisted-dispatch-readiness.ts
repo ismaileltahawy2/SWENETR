@@ -98,6 +98,8 @@ export async function planPersistedMissionChildDispatchReadiness(
     plan: snapshot.plan,
     children,
     handlers: input.handlers,
+    role: input.role,
+    now: input.now,
   });
   if (!readiness.accepted) {
     return {
