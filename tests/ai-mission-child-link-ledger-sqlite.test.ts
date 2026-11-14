@@ -567,3 +567,43 @@ test("refuses to build recovery snapshots from a tampered stored mission plan", 
     db.close();
   }
 });
+
+test("loads expired missions so recovery can propose timeout without mutating the ledger", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const result = await loadMissionRecoverySnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      role: "customer",
+      now: "2026-11-14T10:10:00.000Z",
+      staleAfterMs: 300_000,
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      executable: false,
+      recovery: {
+        accepted: true,
+        executable: false,
+        timeoutCandidates: [{
+          taskId: childId,
+          state: "queued",
+          requiresDeadlineTimeoutFlag: true,
+        }],
+      },
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(parentId))
+      .toEqual({ state: "policy_checked", version: 1 });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
