@@ -316,3 +316,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Mission recovery snapshot validation now binds the root task's persisted database mode and creation timestamp to the validated immutable envelope. A row marked for execution cannot be represented as a read-only mission merely because its JSON envelope says `read`.
 - The same fields are included in the final root-row consistency comparison, alongside tenant, principal, envelope, state, and version.
 - A SQLite regression test covers a persisted root-mode/envelope mismatch. This remains a fail-closed read-path check; it does not enable execution.
+
+### Root mission audit-chain verification (2026-11-14)
+- Recovery snapshots now verify the root mission's complete append-only task-state history, not only the root envelope and current row. The validator checks the initial human-created queued event, stable event IDs, contiguous versions, legal transitions, monotonic/non-future timestamps, and exact agreement between the final event and persisted state/version/updated timestamp.
+- A missing or inconsistent root event history fails the mission snapshot closed before child progress or parent reconciliation is projected.
+- The verification is read-only. It does not repair audit history, transition the parent, dispatch children, or authorize execution.
+- Added a SQLite regression test proving that a missing root creation event prevents recovery snapshot acceptance.
