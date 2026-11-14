@@ -711,3 +711,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Mapped all configured CircleCI checks and the branch-gated Cloudflare build, server-transport and HTTP-RPC fault-test steps.
 - Current docs branch is not in the Cloudflare allow-list; a green standard job would not prove those conditional checks. Full test suite and local D1 smoke remain configured independently.
 - No CI rerun or tests/build executed; no workflow/runtime changes.
+
+
+## AI migration chain and D1 smoke coverage — Pass 12 (2026-11-14)
+
+- Added `docs/SWENETR-AI-MIGRATION-CHAIN-AND-D1-SMOKE-COVERAGE-GAP-AUDIT-PASS12-20261114.md`.
+- Mapped AI migrations 0185–0206 and focused test migration subsets; identified two distinct 0201 filenames with independent inspected triggers.
+- Found that local D1 smoke verifies all migration names are recorded and selected commerce guards, but has no AI table/trigger assertions. Recorded this as a coverage gap and specified local-only additions.
+- No migrations/tests/scripts/CI changes; no D1/test/build execution.
