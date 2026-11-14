@@ -52,6 +52,27 @@ export async function planPersistedMissionChildDispatchReadiness(
       reason: "authorization_context_missing",
     };
   }
+  const authorizationMap = input.authorizationByTaskId as Readonly<Record<string, unknown>>;
+  const mapPrototype = Object.getPrototypeOf(authorizationMap);
+  if (mapPrototype !== Object.prototype && mapPrototype !== null) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    };
+  }
+  const authorizationDescriptors = Object.getOwnPropertyDescriptors(authorizationMap);
+  const authorizationKeys = Reflect.ownKeys(authorizationMap);
+  if (authorizationKeys.some((key) =>
+    typeof key !== "string" ||
+    !("value" in (authorizationDescriptors[key] ?? {}))
+  )) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    };
+  }
 
   const snapshot = await loadMissionChildAuditSnapshot(db, {
     parentTaskId: input.parentTaskId,
@@ -69,10 +90,17 @@ export async function planPersistedMissionChildDispatchReadiness(
     };
   }
 
+  const expectedTaskIds = new Set(snapshot.children.map((child) => child.taskId));
+  if (authorizationKeys.length !== expectedTaskIds.size ||
+      authorizationKeys.some((key) => typeof key !== "string" || !expectedTaskIds.has(key))) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    };
+  }
   const children = snapshot.children.map((child) => {
-    const descriptor = Object.getOwnPropertyDescriptor(
-      input.authorizationByTaskId, child.taskId,
-    );
+    const descriptor = authorizationDescriptors[child.taskId];
     const authorizationContext = descriptor && "value" in descriptor
       ? descriptor.value as AiTaskAuthorizationContext
       : undefined;
