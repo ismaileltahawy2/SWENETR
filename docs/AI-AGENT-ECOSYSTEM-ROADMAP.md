@@ -336,3 +336,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 ### In-flight child cancellation protection test (2026-11-14)
 - Added an SQLite-backed end-to-end regression that advances a persisted child through queued → policy_checked → dispatched → executing, reloads the verified recovery snapshot, and confirms the cancellation projection does not propose a force-cancel.
 - The executing child is explicitly listed under `requiresInFlightResolution`; the test also confirms the ledger remains in executing/version 3 after the read-only projection.
+
+### Mission child dispatch readiness boundary (2026-11-14)
+- Added a pure, proposal-only readiness planner for persisted mission child dispatch. It uses the deterministic lifecycle projection to require dependency and concurrency readiness, revalidates the child against the immutable parent/plan, runs the existing server capability/agent authorization planner, and confirms that the assigned active agent has an own data-property handler registration.
+- The planner returns only step/task/agent IDs and the observed child version as a compare-and-swap precondition. It never invokes the handler, transitions a task, or dispatches work.
+- Non-queued tasks, dependency/concurrency-blocked children, and unavailable handlers are deferred. Invalid child identity, scope, agent assignment, or authorization fails closed.
+- Added tests for ready proposals without handler invocation, dependency deferral, getter-based handler rejection without getter execution, and linked task-ID mismatch.
+- This is a dispatch-readiness boundary only; no autonomous child execution is enabled.
