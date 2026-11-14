@@ -246,3 +246,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added SQLite-backed tests for successful atomic persistence, session authorization denial with zero writes, and rollback on duplicate parent-step linkage.
 - This primitive is not exposed through a public endpoint and is not called by the mission status reader. A future endpoint must resolve resource ownership from trusted storage before calling it.
 - Tests are committed; local Bun execution is not claimed. Awaiting CI on the exact branch head.
+
+### Dependency-aware child persistence coordinator (2026-11-14)
+- Added `persistReadyMissionChildren`, which consumes a caller-supplied fresh ledger state snapshot and applies the existing deterministic dependency scheduler and 1–3 concurrency bound before selecting child persistence candidates.
+- Candidates outside the ready authorization window are rejected before any write. Duplicate candidate step IDs fail closed.
+- Selected children are persisted sequentially through the independently authorized atomic child ledger. Sequential commits provide deterministic audit ordering; each child remains queued and no handler is dispatched.
+- Added SQLite-backed coverage for bounded ready-step persistence and rejection of a dependent step whose prerequisite has not succeeded, with zero writes.
+- The coordinator is an internal primitive only; no public API or autonomous agent dispatch is enabled. Caller must derive state snapshots, child envelopes, and authorization context from trusted server data.
+- Tests are committed; local Bun execution is not claimed. Awaiting CI on the exact branch head.
