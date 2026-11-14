@@ -219,3 +219,12 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The trigger independently rejects capabilities outside the parent task ceiling, duplicate step IDs, duplicate dependencies, self-dependencies, and dependencies that do not identify another stored step.
 - Added SQLite migration regression cases for missing required fields, malformed step IDs, duplicate steps/dependencies, self-dependencies, and unknown dependencies.
 - The application validator remains responsible for full graph cycle detection and canonical topological ordering; the database trigger is a second boundary, not a replacement. SQLite execution of this new test set remains pending CI.
+
+
+### Authenticated owner mission-status read model (implemented, no child execution)
+- Added `getMyAiMissionStatus` as an authenticated GET server function. It accepts only a UUID task identifier; the session supplies the human principal, tenant scope, and role.
+- The endpoint queries the root task under all three owner predicates, validates the persisted envelope against the row and authenticated actor, then loads the immutable plan through the digest- and registry-verifying loader.
+- It returns the validated plan, a deterministic progress projection, unresolved step IDs, and a pure parent-reconciliation decision carrying the ledger version as a compare-and-swap precondition.
+- No client-supplied actor, tenant, role, state, projection, or child list is accepted. Malformed envelopes, ownership mismatches, plan integrity failures, and rejected reconciliation fail closed.
+- Child-task persistence and association to mission step IDs are not implemented. Therefore the endpoint deliberately projects an empty child set: every planned step remains pending, and no completion is inferred. It does not write parent state, create children, authorize resources, dispatch agents, or enable delegation.
+- Next safe milestone: define an immutable child-to-step ledger relation and independently authorize each child from trusted server state before exposing persisted child progress. Only then consider an atomic, server-side parent reconciliation transaction.
