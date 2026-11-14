@@ -137,3 +137,7 @@ The worklist remains partially_classified_source_evidence_worklist_not_runtime_c
 The ten target-proposed edges deliberately retain unresolved transaction scope. The six unresolved edges must not be inferred from adjacency or the fact that a context exists. Further source evidence or owner decisions are required before they can be typed.
 
 This pass does not recompute the conceptual SCCs or claim that source-code import cycles exist. The separate source-code contract subgraph remains the only source-import evidence artifact. No runtime/schema/migration changes; tests not run.
+
+
+### Unresolved-edge decision register
+Each of the six unresolved edges now has an explicit owner action in the machine-readable worklist. The decisions cover AI principal/delegation, governance-to-identity authorization, governance policy enforcement at financial writers, connector principal/secret/tenant authority, assurance auditor independence, and read-only independent ledger evidence. These are decision gates, not implied approvals or implemented capabilities.
