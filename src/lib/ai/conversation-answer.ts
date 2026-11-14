@@ -35,11 +35,30 @@ export function buildAiConversationAnswer(
   const result = decision.result;
 
   if (result.status === "completed") {
+    let summary = locale === "ar" ? "تمت قراءة البيانات المطلوبة بنجاح." : "The requested data was read successfully.";
+    const isOrderTimeline = taskInput && typeof taskInput === "object" &&
+      "intent" in taskInput &&
+      (taskInput.intent === "orders.customer.timeline.read-own" ||
+        taskInput.intent === "orders.merchant.timeline.read-own");
+    if (isOrderTimeline && result.output && typeof result.output === "object" &&
+        "events" in result.output && Array.isArray(result.output.events)) {
+      const events = result.output.events as Array<{ eventType: string; createdAt: string }>;
+      const latest = events.reduce<{ eventType: string; createdAt: string } | null>((current, event) => {
+        if (!current) return event;
+        return Date.parse(event.createdAt) > Date.parse(current.createdAt) ? event : current;
+      }, null);
+      const labels = locale === "ar"
+        ? { created: "تم إنشاء الطلب", accepted: "تم قبول الطلب", fulfilled: "تم إتمام الطلب", cancelled: "تم إلغاء الطلب" }
+        : { created: "Order created", accepted: "Order accepted", fulfilled: "Order fulfilled", cancelled: "Order cancelled" };
+      summary = latest
+        ? (labels[latest.eventType as keyof typeof labels] ?? (locale === "ar" ? "آخر تحديث للطلب مسجل." : "The latest order update is recorded."))
+        : (locale === "ar" ? "لا توجد أحداث مسجلة لهذا الطلب حتى الآن." : "No events are recorded for this order yet.");
+    }
     return {
       status: "completed",
       locale,
       title: locale === "ar" ? "تمت معالجة طلبك" : "Your request is complete",
-      summary: locale === "ar" ? "تمت قراءة البيانات المطلوبة بنجاح." : "The requested data was read successfully.",
+      summary,
       ...(result.output !== undefined ? { data: result.output } : {}),
       evidence: result.evidence,
       warnings: result.warnings.length > 0
