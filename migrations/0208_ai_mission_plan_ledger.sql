@@ -33,10 +33,38 @@ WHEN NOT EXISTS (
     AND NOT EXISTS (
       SELECT 1
       FROM json_each(NEW.plan_json,'$.orderedSteps') step
-      WHERE NOT EXISTS (
-        SELECT 1 FROM json_each(r.envelope_json,'$.capabilityIds') cap
-        WHERE cap.value=json_extract(step.value,'$.capabilityId')
-      )
+      WHERE json_type(step.value) <> 'object'
+         OR json_type(step.value,'$.stepId') <> 'text'
+         OR length(json_extract(step.value,'$.stepId')) NOT BETWEEN 1 AND 48
+         OR json_extract(step.value,'$.stepId') GLOB '*[^a-z0-9_-]*'
+         OR json_type(step.value,'$.capabilityId') <> 'text'
+         OR length(trim(json_extract(step.value,'$.capabilityId'))) NOT BETWEEN 1 AND 128
+         OR json_type(step.value,'$.assignedAgentId') <> 'text'
+         OR length(trim(json_extract(step.value,'$.assignedAgentId'))) NOT BETWEEN 1 AND 128
+         OR json_type(step.value,'$.dependsOn') <> 'array'
+         OR (json_type(step.value,'$.resourceId') IS NOT NULL
+             AND json_type(step.value,'$.resourceId') <> 'text')
+         OR NOT EXISTS (
+           SELECT 1 FROM json_each(r.envelope_json,'$.capabilityIds') cap
+           WHERE cap.value=json_extract(step.value,'$.capabilityId')
+         )
+         OR EXISTS (
+           SELECT 1 FROM json_each(step.value,'$.dependsOn') dep
+           WHERE json_type(dep.value) <> 'text'
+              OR dep.value=json_extract(step.value,'$.stepId')
+              OR NOT EXISTS (
+                SELECT 1 FROM json_each(NEW.plan_json,'$.orderedSteps') target
+                WHERE json_extract(target.value,'$.stepId')=dep.value
+              )
+         )
+         OR (SELECT COUNT(*) FROM json_each(step.value,'$.dependsOn'))
+            <> (SELECT COUNT(DISTINCT value) FROM json_each(step.value,'$.dependsOn'))
+    )
+    AND NOT EXISTS (
+      SELECT json_extract(step.value,'$.stepId')
+      FROM json_each(NEW.plan_json,'$.orderedSteps') step
+      GROUP BY json_extract(step.value,'$.stepId')
+      HAVING COUNT(*) > 1
     )
 )
 BEGIN
