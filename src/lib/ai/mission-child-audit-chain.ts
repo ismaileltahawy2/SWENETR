@@ -1,5 +1,6 @@
 import { aiTaskEnvelopeSchema, canTransitionAiTask, isAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { findAgentsForCapability } from "./agent-registry";
 
 type AuditEvent = {
   id: string;
@@ -125,6 +126,11 @@ export function validateMissionChildAuditChain(input: {
       task.principal.id !== row.principal_id || task.mode !== "read" ||
       task.createdAt !== row.created_at ||
       task.principal.kind !== "human" ||
+      task.capabilityIds.length !== 1 ||
+      task.intent !== task.capabilityIds[0] ||
+      task.resourceScope.length !== 1 ||
+      findAgentsForCapability(task.capabilityIds[0]!).length !== 1 ||
+      findAgentsForCapability(task.capabilityIds[0]!)[0]?.id !== link.assigned_agent_id ||
       Date.parse(link.created_at) < Date.parse(task.createdAt) ||
       Date.parse(link.created_at) >= Date.parse(task.expiresAt)) {
     return { accepted: false, executable: false, reason: "task_identity_mismatch" };
