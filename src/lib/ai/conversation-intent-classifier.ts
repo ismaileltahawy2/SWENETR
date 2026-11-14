@@ -31,3 +31,20 @@ implements AiConversationIntentClassifier {
 /** Single default instance for the server request path. */
 export const defaultAiConversationIntentClassifier: AiConversationIntentClassifier =
   new DeterministicAiConversationIntentClassifier();
+
+
+/**
+ * Converts classifier infrastructure failures into an empty, untrusted
+ * proposal. The normal intent gate then asks the user to clarify; transport,
+ * provider, and credential diagnostics are never exposed to the browser.
+ */
+export async function classifyAiConversationIntentSafely(
+  classifier: AiConversationIntentClassifier,
+  input: { message: string; authenticatedRole: SwenetrRole },
+): Promise<unknown> {
+  try {
+    return await classifier.classify(input);
+  } catch {
+    return { candidates: [] };
+  }
+}
