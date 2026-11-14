@@ -1,6 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskEnvelope } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { loadAiMissionPlan } from "./mission-plan-ledger";
+import type { SwenetrRole } from "./capability-registry";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
 import {
@@ -50,6 +52,7 @@ export type MissionChildAuditSnapshotResult =
         | "parent_not_found"
         | "parent_scope_mismatch"
         | "plan_step_mismatch"
+        | "stored_plan_unavailable"
         | "child_rows_incomplete"
         | "audit_chain_invalid"
         | "persistence_read_failed";
@@ -72,20 +75,30 @@ export async function loadMissionChildAuditSnapshot(
     parentTaskId: string;
     tenantId: string;
     principalId: string;
-    plan: ValidatedMissionPlan;
+    role: SwenetrRole;
     now: string;
   },
 ): Promise<MissionChildAuditSnapshotResult> {
   if (!input || typeof input.parentTaskId !== "string" || !input.parentTaskId.trim() ||
       typeof input.tenantId !== "string" || !input.tenantId.trim() ||
       typeof input.principalId !== "string" || !input.principalId.trim() ||
-      !input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
-      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
-      input.plan.orderedSteps.length > 8 || !isValidAiTaskTimestamp(input.now)) {
+      !["customer", "merchant", "supplier"].includes(input.role) ||
+      !isValidAiTaskTimestamp(input.now)) {
     return { ok: false, executable: false, reason: "invalid_input" };
   }
 
   try {
+    const storedPlan = await loadAiMissionPlan(db, {
+      parentTaskId: input.parentTaskId,
+      tenantId: input.tenantId,
+      principalId: input.principalId,
+      role: input.role,
+    });
+    if (!storedPlan.ok) {
+      return { ok: false, executable: false, reason: "stored_plan_unavailable" };
+    }
+    const plan: ValidatedMissionPlan = storedPlan.plan;
+
     const [parentResult, linksResult] = await db.batch([
       db.prepare(
         "SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json,state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
@@ -118,7 +131,7 @@ export async function loadMissionChildAuditSnapshot(
     }
 
     const links = (linksResult.results ?? []) as LinkRow[];
-    const expectedSteps = input.plan.orderedSteps.map((step) => step.stepId);
+    const expectedSteps = plan.orderedSteps.map((step) => step.stepId);
     const actualSteps = links.map((link) => link.step_id);
     if (links.length !== expectedSteps.length ||
         new Set(actualSteps).size !== actualSteps.length ||
@@ -173,7 +186,7 @@ export async function loadMissionChildAuditSnapshot(
       }
       const contract = validateMissionChildTask({
         parentTask: parentEnvelope,
-        plan: input.plan,
+        plan,
         stepId: link.step_id,
         childTask: checked.task,
       });
