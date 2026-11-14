@@ -3098,7 +3098,7 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
   for (const row of rows.results ?? []) {
     try {
       const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
-      const current = metrics.get(task.intent) ?? { total: 0, states: {} };
+      const current: { total: number; states: Record<string, number> } = metrics.get(task.intent) ?? { total: 0, states: {} };
       current.total += 1;
       current.states[row.state] = (current.states[row.state] ?? 0) + 1;
       metrics.set(task.intent, current);
