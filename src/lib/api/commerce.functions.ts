@@ -28,7 +28,7 @@ import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
 import { listMerchantOrders } from "../commerce/merchant-order-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
-import { authorizeAiTask } from "../ai/task-authorization";
+import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
 import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
@@ -578,13 +578,13 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const authorization = authorizeAiTask(data, {
       authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
       resourceOwners: {
-        [JSON.stringify(["customer_order", actor.id])]: actor.id,
+        [resourceOwnerLookupKey("customer_order", actor.id)]: actor.id,
         ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
-          ? { [JSON.stringify(["customer_order", request.orderId])]: actor.id } : {}),
+          ? { [resourceOwnerLookupKey("customer_order", request.orderId)]: actor.id } : {}),
         ...(capabilityId === "orders.merchant.timeline.read-own" && request.orderId
-          ? { [JSON.stringify(["merchant_order", request.orderId])]: actor.id } : {}),
-        [JSON.stringify(["merchant_order", actor.id])]: actor.id,
-        [JSON.stringify(["merchant_inventory", actor.id])]: actor.id,
+          ? { [resourceOwnerLookupKey("merchant_order", request.orderId)]: actor.id } : {}),
+        [resourceOwnerLookupKey("merchant_order", actor.id)]: actor.id,
+        [resourceOwnerLookupKey("merchant_inventory", actor.id)]: actor.id,
       },
     });
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
@@ -865,7 +865,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const authorization = authorizeAiTask(data, {
       authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
-      resourceOwners: { [JSON.stringify(["supplier_workspace", actor.id])]: actor.id },
+      resourceOwners: { [resourceOwnerLookupKey("supplier_workspace", actor.id)]: actor.id },
     });
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
     if (authorization.effect !== "prepare_only") {
