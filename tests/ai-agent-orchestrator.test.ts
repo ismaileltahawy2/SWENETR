@@ -97,6 +97,36 @@ describe("AI agent orchestrator and first runtime", () => {
     expect(sensitive).toMatchObject({ status: "failed", reason: "invalid_agent_result" });
   });
 
+  test("aborts a read handler at the immutable task deadline even if the handler ignores cancellation", async () => {
+    const task = { ...makeTask(), expiresAt: new Date(Date.now() + 15).toISOString() };
+    let observedAbort = false;
+    const result = await dispatchAgentTask({
+      task, authorization: auth,
+      handlers: { "catalog-guide": async ({ signal }) => {
+        signal?.addEventListener("abort", () => { observedAbort = true; }, { once: true });
+        return await new Promise(() => undefined);
+      } },
+    });
+    expect(result).toEqual({
+      status: "timed_out", agentId: "catalog-guide", reason: "deadline_exceeded",
+    });
+    expect(observedAbort).toBe(true);
+  });
+
+  test("does not start a handler when the caller has already cancelled dispatch", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let invoked = false;
+    const result = await dispatchAgentTask({
+      task: makeTask(), authorization: auth, signal: controller.signal,
+      handlers: { "catalog-guide": async () => { invoked = true; return {}; } },
+    });
+    expect(result).toEqual({
+      status: "timed_out", agentId: "catalog-guide", reason: "cancelled",
+    });
+    expect(invoked).toBe(false);
+  });
+
   test("contains handler failures without retrying or leaking exception data", async () => {
     const result = await dispatchAgentTask({
       task: makeTask(), authorization: auth,
