@@ -19,7 +19,7 @@ export function proposeAiIntentFromMessage(
   // Do not turn explicitly negated display requests into read operations.
   // This conservative guard intentionally prefers clarification over guessing.
   if (/\b(don't|do not|never|stop)\s+(show|display|list|find)\b/.test(text) ||
-      /(لا\s*(تعرض|تظهر|تجيب|اريد\s*(ان\s*)?(تعرض|تظهر|اعرض|اظهر))|عدم\s*(عرض|اظهار)|متعرضش|ما\s*(تعرض|تظهر|تجيب)|مش\s*(عايز|محتاج)\s*(اشوف|اشوفش|اعرض|اظهر))/.test(text)) {
+      /(لا\s*(تعرض|تظهر|تجيب|اريد\s*(ان\s*)?(تعرض|تظهر|اعرض|اظهر|عرض|اظهار))|عدم\s*(عرض|اظهار)|متعرضش|ما\s*(تعرض|تظهر|تجيب)|مش\s*(عايز|محتاج)\s*(اشوف|اشوفش|اعرض|اظهر))/.test(text)) {
     return { candidates: [] };
   }
   const hasUnsupportedQualifier =
