@@ -1322,3 +1322,7 @@ The AI subsystem is an orchestration/read-projection/preparation/approval-eviden
 
 ### Commission policy versioning and retroactivity — 2026-11-14
 Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts; historical 100bp/v1 rows are preserved unchanged. Treat retroactive project-policy adoption separately from adjustments to already persisted transactions: the latter require an approved reconciliation/compensation design and must not be implemented by rewriting historical facts. See `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
+
+
+### Bounded-context registry interpretation — 2026-11-14
+The machine-readable registry currently contains 16 provisional candidates; the older 15-context statement remains historical and unresolved. Supplier Workspace and Independent Assurance remain target candidates with partial source evidence, not implemented operational contexts. Count and context boundaries stay unfrozen until ownership, invariants, commands, authoritative facts and dependencies are evidenced. See `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`.
