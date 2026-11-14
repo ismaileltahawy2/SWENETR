@@ -265,3 +265,8 @@ The machine-readable source reconciliation now reflects the inspected repository
 ### 16.4 Canonical aggregate vocabulary reconciliation — 2026-11-14
 
 The two pre-existing target aggregate catalogs are reconciled in [SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md](./SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md). New architecture artifacts should use its canonical target vocabulary while retaining legacy source names in implementation maps. The reconciliation identifies the mismatch in the stated bounded-context count and keeps that count unfrozen until a single context registry exists. It changes no owner decisions or runtime contracts.
+
+
+### Financial reversal/compensation boundary — 2026-11-14
+
+The core architecture now references `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` for source-family guards, immutable ledger evidence and unresolved compensation gaps. This is source reconciliation only; it does not authorize any reversal writer or financial behavior change.
