@@ -293,3 +293,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added an end-to-end persisted reconciliation planner. It reloads the database snapshot, validates child history, derives lifecycle and recovery views, and passes them through the strict parent gate. It only returns a proposal; it never applies the parent transition or retries, times out, dispatches, or performs side effects.
 
 - The recovery loader no longer accepts a caller-supplied plan as authoritative. It loads the immutable plan for the authenticated parent owner, verifies its SHA-256 digest, and revalidates capability/agent assignments for the authenticated role before comparing child links. A tampered or unavailable stored plan blocks snapshot construction.
+
+### Persisted mission recovery integration (2026-11-14)
+- The authenticated `getMyAiMissionStatus` read endpoint now uses the persisted reconciliation planner rather than reconstructing child progress from a partial join.
+- The read path reloads the immutable plan for the session-derived owner, validates each linked child against its full append-only audit chain, and derives lifecycle and recovery projections from the same verified child snapshot.
+- The endpoint returns verified progress, unresolved steps, and a proposal-only parent reconciliation result. It does not apply transitions, timeout children, retry work, cancel in-flight work, or dispatch agents.
+- Expired root missions remain eligible for read-only recovery assessment; expiry must not prevent the system from identifying expired child work. A regression test verifies timeout proposals are surfaced while parent and child ledger rows remain unchanged.
+- The endpoint currently classifies a child as stale after five minutes without a recorded state event. This is an observation threshold only and does not itself authorize any state change.
+- The D1-backed loader, recovery composition, and persisted reconciliation planner have SQLite-backed regression coverage. Local Bun execution remains unverified; CI status must be checked against the exact branch head.
