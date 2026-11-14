@@ -1471,3 +1471,10 @@ Static source inspection only; no typecheck, build, tests, bundler graph or prod
 Added `docs/SWENETR-CI-PIPELINE-AND-EXACT-HEAD-TEST-PROOF-MATRIX-PASS11-20261114.md`. Mapped CircleCI order: UI/adaptation checks, lint, route generation/typecheck, Smarter Testing, complete `bun run test`, local D1 migration smoke, PDSE verifiers/artifacts, conditional Worker/transport/HTTP-RPC checks and final standard build. Confirmed the current docs branch is outside the Cloudflare branch allow-list, so those three Worker/transport/HTTP-RPC checks are skipped here while standard build remains configured. Defined exact-SHA evidence requirements and explicitly separated pending status from pass.
 
 Configuration inspection only; no CI/test/build was triggered and no runtime/workflow change.
+
+
+### AI migration chain and D1 smoke coverage — Pass 12 (2026-11-14)
+
+Added `docs/SWENETR-AI-MIGRATION-CHAIN-AND-D1-SMOKE-COVERAGE-GAP-AUDIT-PASS12-20261114.md`. Mapped migrations 0185–0206 and focused AI SQLite test subsets. Confirmed `scripts/test-d1-local.sh` applies the complete migration set twice and checks every migration name in `d1_migrations`, but currently contains no AI-specific table/trigger assertions. This is a smoke-contract coverage gap, not evidence of migration failure. Recommended local-only checks for all seven AI ledgers and critical state/result/approval/manifest/plan triggers before any command is enabled.
+
+Inspection only; no migration, script, test, runtime or CI configuration changed and no D1 command was run.
