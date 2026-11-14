@@ -31,6 +31,7 @@ export type MissionChildAuditSnapshotResult =
       ok: true;
       parentTaskId: string;
       parentTask: AiTaskEnvelope;
+      plan: ValidatedMissionPlan;
       parentState: string;
       parentVersion: number;
       children: Array<{
@@ -66,8 +67,8 @@ export type MissionChildAuditSnapshotResult =
  * are read in one D1 batch so a concurrent atomic state transition cannot
  * produce a mixed row/event snapshot. No writes, repairs, retries or dispatch.
  *
- * The supplied plan must come from loadAiMissionPlan for this authenticated
- * parent owner; this function additionally checks exact step-set equality.
+ * The immutable stored plan is digest-verified and revalidated for the
+ * authenticated role before its exact step set is compared with the links.
  */
 export async function loadMissionChildAuditSnapshot(
   db: Database,
@@ -207,6 +208,7 @@ export async function loadMissionChildAuditSnapshot(
     return {
       ok: true, parentTaskId: input.parentTaskId,
       parentTask: parentEnvelope,
+      plan,
       parentState: parent.state, parentVersion: parent.version,
       children, executable: false,
     };
