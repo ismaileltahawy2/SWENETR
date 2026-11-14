@@ -509,3 +509,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Line-level scan of `commerce.functions.ts` found 38 server-function registrations, 41 `requireDb()` references, 31 `currentUser()` references, and 8 direct `bindings()` references. Cookie/header primitives are concentrated in shared helpers.
 - Added a narrow server-only request-context extraction contract to the core module boundary document. It separates optional actor lookup, authenticated/role-constrained actor requirements, owner/reviewer gates, first-primary D1 sessions and request IP use.
 - Adjusted the recommended sequence: establish and security-test this shared context before capability-family adapter splitting; keep owner/reviewer/financial handlers on the existing path until dedicated tests exist. Static inspection only; no runtime change or tests run.
+
+
+### 2026-11-14 — Explicit D1 session semantics at request-context boundary
+- Refined the line-level inventory: all 31 `currentUser` call sites pass an explicit DB handle; none call it with zero arguments. 33 call sites explicitly use `withSession("first-primary")`; other `requireDb()` usages intentionally retain ordinary D1 access for public/read and public-message paths.
+- The target request-context interface must distinguish ordinary D1 from first-primary D1 and must resolve the cookie actor against the exact DB handle supplied by the caller. Do not let actor resolution silently reacquire a different handle or force first-primary on every public query.
+- Registration/login/logout session semantics and response cookie attributes remain invariants. Static inspection only; no runtime changes or tests run.
