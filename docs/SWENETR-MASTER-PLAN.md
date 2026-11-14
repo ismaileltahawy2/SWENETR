@@ -1488,3 +1488,8 @@ Added `docs/SWENETR-AI-D1-SMOKE-IMPLEMENTATION-AND-MIGRATION-BOUND-CONTRACT-PASS
 ### Pass 13 exact-head CI evidence
 
 CircleCI `ci/circleci: verify` succeeded for implementation HEAD `37c19562c24c03d85fdb9d5571070108519bec66`. The configured job includes full `bun run test`, `bun run test:d1:local` and standard `bun run build`. Cloudflare Worker build, server-transport and HTTP-RPC security checks are conditional and were skipped because this documentation branch is not in the allow-list. This is not production D1 verification; later commits require a fresh exact-head status check.
+
+
+### AI external callers and composition-root boundary — Pass 14 (2026-11-14)
+
+Added `docs/SWENETR-AI-EXTERNAL-CALLER-AND-COMPOSITION-ROOT-BOUNDARY-AUDIT-PASS14-20261114.md`. At exact source HEAD `b6d2a69aad6f34084533941077fe47e030c7f095`, inspected the AI server-function composition root and four AI-facing routes. Mapped nine AI server-function exports and their direct UI consumers, confirmed the inspected route modules call the server-function layer rather than importing D1 AI ledgers, and reaffirmed that the action-command registry is empty and manifest/plan results are non-dispatchable. This is a scoped direct-caller inventory, not proof that every repository alias, wrapper, re-export, generated reference, script, or test consumer has been exhausted. Global branch-pinned caller closure, transport/client-isolation proof, adversarial D1 behavior tests and production D1 state remain open. No runtime or policy change.
