@@ -277,6 +277,7 @@ test("rolls back child task and audit event if the database rejects the parent-s
   const db = createDb();
   try {
     insertChild(db);
+    insertLink(db);
     const duplicateChild = {
       ...childEnvelope(),
       taskId: "44444444-4444-4444-8444-444444444444",
