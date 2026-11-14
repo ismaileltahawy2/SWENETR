@@ -1,6 +1,7 @@
 import type { AiTaskAuthorizationContext } from "./task-authorization";
 import type { SwenetrRole } from "./capability-registry";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import { validateMissionChildTask } from "./mission-child-task-contract";
@@ -96,13 +97,15 @@ export function planReadyMissionChildDispatches(input: {
   role: SwenetrRole;
   now: string;
 }): MissionChildDispatchReadiness {
-  const parentResult = aiTaskEnvelopeSchema.safeParse(input.parentTask);
+  const parentResult = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.parentTask));
   if (!parentResult.success || parentResult.data.mode !== "read" ||
       parentResult.data.parentTaskId !== null ||
       parentResult.data.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
   const parent: AiTaskEnvelope = parentResult.data;
+  const plan = snapshotPlainData(input.plan) as ValidatedMissionPlan | null;
+  const childrenInput = snapshotPlainData(input.children);
   if (!["customer", "merchant", "supplier"].includes(input.role) ||
       !isValidAiTaskTimestamp(input.now)) {
     return { accepted: false, executable: false, reason: "invalid_authorization_context" };
@@ -110,18 +113,18 @@ export function planReadyMissionChildDispatches(input: {
   if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
-  if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
-      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
-      input.plan.orderedSteps.length > 8) {
+  if (!plan || plan.accepted !== true || plan.executable !== false ||
+      !Array.isArray(plan.orderedSteps) || plan.orderedSteps.length < 1 ||
+      plan.orderedSteps.length > 8) {
     return { accepted: false, executable: false, reason: "invalid_plan" };
   }
-  if (!Array.isArray(input.children) || input.children.length > input.plan.orderedSteps.length) {
+  if (!Array.isArray(childrenInput) || childrenInput.length > plan.orderedSteps.length) {
     return { accepted: false, executable: false, reason: "invalid_children" };
   }
 
-  const stepIds = new Set(input.plan.orderedSteps.map((step) => step.stepId));
-  if (stepIds.size !== input.plan.orderedSteps.length ||
-      input.plan.orderedSteps.some((step) =>
+  const stepIds = new Set(plan.orderedSteps.map((step) => step.stepId));
+  if (stepIds.size !== plan.orderedSteps.length ||
+      plan.orderedSteps.some((step) =>
         !step || typeof step.stepId !== "string" || !step.stepId.trim() ||
         typeof step.assignedAgentId !== "string" || !step.assignedAgentId.trim()
       )) {
@@ -130,7 +133,7 @@ export function planReadyMissionChildDispatches(input: {
   const seenSteps = new Set<string>();
   const seenTasks = new Set<string>();
   const children: ChildInput[] = [];
-  for (const raw of input.children) {
+  for (const raw of childrenInput) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { accepted: false, executable: false, reason: "invalid_children" };
     }
@@ -157,7 +160,7 @@ export function planReadyMissionChildDispatches(input: {
     }
     const contract = validateMissionChildTask({
       parentTask: parent,
-      plan: input.plan,
+      plan,
       stepId: child.stepId,
       childTask: child.task,
     });
@@ -185,7 +188,7 @@ export function planReadyMissionChildDispatches(input: {
 
   const lifecycle = projectMissionLifecycle({
     parentTaskId: parent.taskId,
-    plan: input.plan,
+    plan,
     children: children.map((child) => ({
       stepId: child.stepId,
       taskId: child.taskId,
@@ -197,7 +200,7 @@ export function planReadyMissionChildDispatches(input: {
     return { accepted: false, executable: false, reason: "invalid_children", detail: lifecycle.reason };
   }
   const readySteps = new Set(lifecycle.progress.readyForAuthorization);
-  const stepById = new Map(input.plan.orderedSteps.map((step) => [step.stepId, step]));
+  const stepById = new Map(plan.orderedSteps.map((step) => [step.stepId, step]));
   const ready: Extract<MissionChildDispatchReadiness, { accepted: true }>["ready"] = [];
   const deferred: Extract<MissionChildDispatchReadiness, { accepted: true }>["deferred"] = [];
 
