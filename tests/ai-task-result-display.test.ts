@@ -73,3 +73,17 @@ test("AI task result display supports aggregate public platform statistics", () 
 
 
 });
+
+test("AI workspace action cards derive permissions and mode from the canonical capability registry", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync(new URL("../src/routes/ai.tsx", import.meta.url), "utf8");
+  const registry = readFileSync(new URL("../src/lib/ai/capability-registry.ts", import.meta.url), "utf8");
+  expect(route).toContain('import { listAgentCapabilities, type CapabilityId } from "@/lib/ai/capability-registry"');
+  expect(route).toContain("const actions = listAgentCapabilities().map((capability) => ({");
+  expect(route).toContain("roles: capability.allowedRoles");
+  expect(route).toContain("mode: capability.mode");
+  expect(route).toContain("scope: capability.scope");
+  expect(route).not.toContain('roles: ["customer", "merchant", "supplier"]');
+  expect(registry).toContain("export function listAgentCapabilities()");
+});
+
