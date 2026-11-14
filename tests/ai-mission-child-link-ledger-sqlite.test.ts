@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
 import { persistReadyMissionChildren } from "../src/lib/ai/mission-child-task-coordinator";
 import { loadMissionChildAuditSnapshot } from "../src/lib/ai/mission-child-audit-snapshot";
+import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -468,6 +469,44 @@ test("fails closed when a child audit event is missing or its chain is tampered"
     expect(snapshot).toMatchObject({
       ok: false, executable: false, reason: "audit_chain_invalid",
       stepId: "catalog", auditReason: "invalid_event_count",
+    });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("composes verified child ledger, lifecycle, and recovery into one read-only snapshot", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const result = await loadMissionRecoverySnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      plan: plan as never, now, staleAfterMs: 300_000, maxConcurrency: 1,
+    });
+    expect(result).toMatchObject({
+      ok: true, executable: false, parentTaskId: parentId,
+      parentState: "policy_checked", parentVersion: 1,
+      children: [{
+        stepId: "catalog", taskId: childId, state: "queued", version: 0,
+      }],
+      projection: {
+        accepted: true, executable: false,
+        progress: { states: { catalog: "pending" } },
+        unresolvedStepIds: ["catalog"],
+      },
+      recovery: {
+        accepted: true, executable: false,
+        healthy: [childId], terminal: [], timeoutCandidates: [],
+      },
     });
   } finally {
     db.close();
