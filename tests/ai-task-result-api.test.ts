@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 const source = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
+const routeSource = readFileSync("src/routes/ai.tsx", "utf8");
 
 describe("AI task result API read boundaries", () => {
   test("task history maps the selected creation timestamp", () => {
@@ -30,6 +31,14 @@ describe("AI task result API read boundaries", () => {
     expect(handler).toContain("r.principal_kind='human' AND r.principal_id=?");
     expect(handler).toContain("ORDER BY e.version ASC LIMIT 50");
     expect(handler).not.toContain("actor_id");
+  });
+
+  test("AI workspace exposes the owner-scoped state history without actor identifiers", () => {
+    expect(routeSource).toContain("listMyAiTaskStateEvents");
+    expect(routeSource).toContain("عرض سجل انتقالات المهمة");
+    expect(routeSource).toContain("selectedTaskEvents.events.map");
+    expect(routeSource).toContain("TASK_STATE_LABELS[event.toState]");
+    expect(routeSource).not.toContain("event.actorId");
   });
 
 });
