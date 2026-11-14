@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import type { D1Database } from "@cloudflare/workers-types";
+import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -182,5 +184,124 @@ test("mission child link rejects a parent envelope whose mode or identity differ
     } finally {
       db.close();
     }
+  }
+});
+
+
+function asD1(db: Database): Pick<D1Database, "prepare" | "batch"> {
+  const adapter = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        runSync() { return db.query(sql).run(...values as never[]); },
+      };
+    },
+    async batch(statements: Array<{ runSync(): { changes: number } }>) {
+      const transaction = db.transaction(() => statements.map((statement) => statement.runSync()));
+      return transaction().map((result) => ({ meta: { changes: result.changes } }));
+    },
+  };
+  return adapter as unknown as Pick<D1Database, "prepare" | "batch">;
+}
+
+test("persists an independently authorized child, audit event, and immutable step link atomically", async () => {
+  const db = createDb();
+  try {
+    const child = childEnvelope();
+    const result = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope,
+      plan,
+      stepId: "catalog",
+      childTask: child,
+      authorizationContext: {
+        authenticated: true,
+        actorId: principalId,
+        role: "customer",
+        tenantId,
+        now,
+        resourceOwners: {},
+      },
+      now,
+    });
+    expect(result).toEqual({
+      ok: true,
+      taskId: childId,
+      parentTaskId: parentId,
+      stepId: "catalog",
+      assignedAgentId: "catalog-guide",
+      state: "queued",
+      version: 0,
+      executable: false,
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+    expect(db.query("SELECT to_state,reason_code FROM ai_task_state_events WHERE task_id=?").get(childId))
+      .toEqual({ to_state: "queued", reason_code: "mission_child_created" });
+    expect(db.query("SELECT step_id,child_task_id FROM ai_mission_child_links WHERE parent_task_id=?").get(parentId))
+      .toEqual({ step_id: "catalog", child_task_id: childId });
+  } finally {
+    db.close();
+  }
+});
+
+test("does not persist a child when independent session authorization fails", async () => {
+  const db = createDb();
+  try {
+    const result = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope,
+      plan,
+      stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true,
+        actorId: "different-user",
+        role: "customer",
+        tenantId,
+        now,
+        resourceOwners: {},
+      },
+      now,
+    });
+    expect(result).toEqual({ ok: false, reason: "authorization_rejected" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("rolls back child task and audit event if the database rejects the parent-step link", async () => {
+  const db = createDb();
+  try {
+    insertChild(db);
+    const duplicateChild = {
+      ...childEnvelope(),
+      taskId: "44444444-4444-4444-8444-444444444444",
+    };
+    const result = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope,
+      plan,
+      stepId: "catalog",
+      childTask: duplicateChild,
+      authorizationContext: {
+        authenticated: true,
+        actorId: principalId,
+        role: "customer",
+        tenantId,
+        now,
+        resourceOwners: {},
+      },
+      now,
+    });
+    expect(result).toEqual({ ok: false, reason: "persistence_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_runs WHERE task_id=?")
+      .get(duplicateChild.taskId)).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+      .get(duplicateChild.taskId)).toEqual({ count: 0 });
+  } finally {
+    db.close();
   }
 });
