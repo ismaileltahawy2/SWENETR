@@ -133,3 +133,16 @@ The TypeScript key builder serializes ten ordered tuple values, including manufa
 - Product and order identity references are nullable, preserving legacy/unmatched records; consumers must explicitly fail closed when identity is required.
 
 This resolves the original table provenance. It does not establish which migrations have been applied to production D1, nor does it prove live data quality or current production trigger state.
+
+
+## 11. Identity snapshot immutability in order lifecycle
+
+Two additional early migrations establish that the canonical identity reference becomes part of an immutable commercial/financial order snapshot:
+
+- Migration 0030 replaces the narrower trigger created in 0009 with `trg_allocated_order_attribution_immutable`. Once a commission allocation exists, it blocks changes to the order's product, merchant, quantity, unit price, total, currency, commission basis, `canonical_product_id`, and referral code.
+- Migration 0062 adds `trg_order_commercial_snapshot_immutable` for the same commercial fields even before allocation exists. Its sole explicit compatibility exception permits the legacy initialization of `commission_basis_minor` from zero to the order's sale total, while requiring every other snapshot field—including `canonical_product_id`—to remain unchanged.
+
+This establishes a temporal boundary: a nullable identity reference may exist on a legacy/unmatched order, but once the order is created it is not an editable field in the commercial snapshot. The identity reference is not merely a live join to the current product listing; it is historical order attribution. Any correction must therefore be designed as an explicit compensating/correction record or a separately authorized workflow, not by rewriting the order's canonical identity in place.
+
+### Focused migration scan status
+A targeted scan of the early migration chain confirmed the originating DDL in 0005 and found the order identity immutability guards in 0030 and 0062. It also confirmed that the inspected migrations 0015–0017, 0028–0029, 0031–0029 groups and 0033–0059 group contain no direct references to the canonical identity table/key in the lines searched. This is a focused reference scan, not yet a full semantic review of all 213 migrations or proof of production deployment state.
