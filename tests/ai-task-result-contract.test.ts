@@ -200,4 +200,28 @@ describe("AI task result contract", () => {
     expect(validateAiTaskResult(executeTask, result))
       .toEqual({ accepted: false, reason: "execution_mode_unsupported" });
   });
+  test("accepts only the four aggregate public platform counters", () => {
+    const statsTask = {
+      ...task,
+      intent: "platform.public.stats.read",
+      resourceScope: [{ type: "public_platform_stats", id: "platform", tenantId: "tenant-1" }],
+      capabilityIds: ["platform.public.stats.read"],
+    };
+    const valid = {
+      ...result,
+      evidence: [{ resourceType: "public_platform_stats", resourceId: "platform" }],
+      output: { stats: { registrations: 120, products: 80, orders: 50, completed: 37 } },
+    };
+    expect(validateAiTaskResult(statsTask, valid).accepted).toBe(true);
+    expect(validateAiTaskResult(statsTask, {
+      ...valid,
+      output: { stats: { registrations: 120, products: 80, orders: 50, completed: 37, emails: 9 } },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(statsTask, {
+      ...valid,
+      output: { stats: { registrations: -1, products: 80, orders: 50, completed: 37 } },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
+
 });
