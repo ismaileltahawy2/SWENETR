@@ -79,6 +79,10 @@ describe("deterministic conversation intent fallback", () => {
       .toEqual([]);
     expect(proposeAiIntentFromMessage("متعرضش المنتجات", "customer").candidates)
       .toEqual([]);
+    expect(proposeAiIntentFromMessage("لا أريد عرض المنتجات", "customer").candidates)
+      .toEqual([]);
+    expect(proposeAiIntentFromMessage("مش محتاج أشوف المنتجات", "customer").candidates)
+      .toEqual([]);
   });
 
 });
