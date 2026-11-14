@@ -503,3 +503,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Extended the core module boundary document after inspecting test sources. `commerce-security.test.ts`, `order-fulfillment-idempotency.test.ts` and `ai-task-result-api.test.ts` read `commerce.functions.ts` and locate handler bodies by literal source markers; moving handlers will require coordinated test updates, not only preserving exports.
 - Distinguished source-inspection tests from direct domain writer/query tests. Repository tree contains 226 test/spec files; this is an inventory count, not test execution or coverage proof.
 - Recommended replacing brittle positional source slicing with module-scoped and behavioral tests where feasible. Static inspection only; tests not run.
+
+
+### 2026-11-14 — Shared request/session infrastructure boundary
+- Line-level scan of `commerce.functions.ts` found 38 server-function registrations, 41 `requireDb()` references, 31 `currentUser()` references, and 8 direct `bindings()` references. Cookie/header primitives are concentrated in shared helpers.
+- Added a narrow server-only request-context extraction contract to the core module boundary document. It separates optional actor lookup, authenticated/role-constrained actor requirements, owner/reviewer gates, first-primary D1 sessions and request IP use.
+- Adjusted the recommended sequence: establish and security-test this shared context before capability-family adapter splitting; keep owner/reviewer/financial handlers on the existing path until dedicated tests exist. Static inspection only; no runtime change or tests run.
