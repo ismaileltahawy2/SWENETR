@@ -408,6 +408,7 @@ function asD1Read(db: Database): Pick<D1Database, "prepare" | "batch"> {
       return {
         bind(...next: unknown[]) { values = next; return this; },
         allSync() { return db.query(sql).all(...values as never[]); },
+        first() { return db.query(sql).get(...values as never[]); },
       };
     },
     async batch(statements: Array<{ allSync(): unknown[] }>) {
