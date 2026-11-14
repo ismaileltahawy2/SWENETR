@@ -173,3 +173,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The strict result contract now requires every timeline event timestamp to satisfy the shared calendar-aware ISO timestamp validator. Malformed event dates are rejected before answer composition.
 - Regression coverage includes Arabic and English summaries, out-of-order event arrays, empty timelines, and impossible calendar timestamps.
 - CI status for the current code head is recorded separately in PR #75; no local Bun run is claimed.
+
+
+### Localized inventory and order-history summaries
+- The deterministic answer composer now summarizes merchant inventory using only validated projection fields: total listed products and the count whose stock is exactly zero. It deliberately does not invent a low-stock threshold or infer availability from product status.
+- Customer and merchant order-history reads now report the number of returned orders in Arabic or English. The underlying validated order projection remains unchanged and is still included as structured data.
+- Regression coverage verifies the inventory zero-stock count and both customer/merchant order-history paths. These are presentation-only changes; ownership checks, SQL projections, task evidence, and read-only execution boundaries are unchanged.
