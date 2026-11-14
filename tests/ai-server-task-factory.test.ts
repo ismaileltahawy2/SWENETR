@@ -141,4 +141,18 @@ describe("server-generated AI task envelopes", () => {
     }
   });
 
+  test("binds public platform statistics to the public platform collection", () => {
+    const generated = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "platform.public.stats.read",
+      now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-platform-123",
+      createId: ids(),
+    });
+    expect(generated?.resource).toEqual({
+      type: "public_platform_stats", id: "platform", tenantId: "customer-1",
+    });
+  });
+
+
 });
