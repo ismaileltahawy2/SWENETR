@@ -982,13 +982,21 @@ export const submitAiConversationRead = createServerFn({ method: "POST" })
     const capabilityId = task.intent as ReadCapabilityId;
     const isTimeline = capabilityId === "orders.customer.timeline.read-own"
       || capabilityId === "orders.merchant.timeline.read-own";
-    return executeAiCommerceResourceRead({
+    const execution = await executeAiCommerceResourceRead({
       capabilityId,
       requestId: task.idempotencyKey ?? idempotencyKey,
       ...(isTimeline ? { orderId: task.resourceScope[0].id } : {}),
       correlationId: task.correlationId,
       locale: prepared.request.locale,
     }, task);
+    if (!execution.ok) return execution;
+    return {
+      ok: true as const,
+      taskId: execution.taskId,
+      resource: execution.resource,
+      answer: execution.answer,
+      ...("replayed" in execution && execution.replayed ? { replayed: true as const } : {}),
+    };
   });
 
 /**
