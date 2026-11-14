@@ -18,6 +18,12 @@ export type MissionChildPersistenceCandidate = {
 
 export type MissionChildBatchResult =
   | { accepted: true; executable: false; selectedStepIds: string[];
+      persistence: {
+        outcome: "none_selected" | "complete" | "partial" | "none_persisted";
+        selectedCount: number;
+        persistedStepIds: string[];
+        failedStepIds: string[];
+      };
       results: Array<{ stepId: string; result: PersistMissionChildTaskResult }> }
   | { accepted: false; executable: false; reason:
       "invalid_plan_or_snapshot" | "duplicate_candidate" | "candidate_not_ready" };
@@ -111,10 +117,21 @@ export async function persistReadyMissionChildren(input: {
     results.push({ stepId, result });
   }
 
+  const persistedStepIds = results
+    .filter((entry) => entry.result.ok)
+    .map((entry) => entry.stepId);
+  const failedStepIds = results
+    .filter((entry) => !entry.result.ok)
+    .map((entry) => entry.stepId);
+  const outcome = selectedStepIds.length === 0 ? "none_selected" :
+    persistedStepIds.length === selectedStepIds.length ? "complete" :
+    persistedStepIds.length > 0 ? "partial" : "none_persisted";
+
   return {
     accepted: true,
     executable: false,
     selectedStepIds,
+    persistence: { outcome, selectedCount: selectedStepIds.length, persistedStepIds, failedStepIds },
     results,
   };
 }
