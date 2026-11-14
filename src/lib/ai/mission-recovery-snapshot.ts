@@ -80,7 +80,7 @@ export async function loadMissionRecoverySnapshot(
     parentTaskId: loaded.parentTaskId,
     plan: loaded.plan,
     children: lifecycleChildren,
-    maxConcurrency: input.maxConcurrency,
+    ...(input.maxConcurrency === undefined ? {} : { maxConcurrency: input.maxConcurrency }),
   });
   if (!projection.accepted) {
     return {
