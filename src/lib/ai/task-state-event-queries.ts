@@ -38,13 +38,13 @@ export async function listOwnedAiTaskStateEvents(
      JOIN ai_task_runs r ON r.task_id=e.task_id
      WHERE e.task_id=? AND r.tenant_id=?
        AND r.principal_kind='human' AND r.principal_id=?
-     ORDER BY e.version ASC LIMIT 50`,
+     ORDER BY e.version DESC LIMIT 50`,
   ).bind(candidate.taskId, candidate.tenantId, candidate.principalId).all<{
     version: number; from_state: string | null; to_state: string;
     actor_kind: string; reason_code: string; occurred_at: string;
   }>();
 
-  return (rows.results ?? []).map((row) => ({
+  return [...(rows.results ?? [])].reverse().map((row) => ({
     version: row.version,
     fromState: row.from_state,
     toState: row.to_state,
