@@ -313,7 +313,7 @@ function AiWorkspacePage() {
                       {eventsLoadingTaskId === task.taskId ? "جارٍ استرجاع سجل الحالات…" : "عرض سجل انتقالات المهمة"}
                     </button>
                     {selectedTaskEvents?.taskId === task.taskId ? (
-                      {selectedTaskEvents.events.length === 0 ? <p>لا توجد انتقالات مسجلة لهذه المهمة.</p> : (
+                      selectedTaskEvents.events.length === 0 ? <p>لا توجد انتقالات مسجلة لهذه المهمة.</p> : (
                         <ol style={{ margin: 0, paddingInlineStart: 22, display: "grid", gap: 8 }}>
                           {selectedTaskEvents.events.map((event) => (
                             <li key={event.version}>
@@ -323,7 +323,7 @@ function AiWorkspacePage() {
                             </li>
                           ))}
                         </ol>
-                      )}
+                      )
                     ) : null}
                   </article>
                 ))}
