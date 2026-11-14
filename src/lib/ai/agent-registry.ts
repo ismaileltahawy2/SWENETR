@@ -115,5 +115,5 @@ export function findAgentsForCapability(capabilityId: string): readonly AgentDef
 }
 
 export function listRegisteredAgents(): readonly AgentDefinition[] {
-  return Object.values(AI_AGENTS);
+  return Object.freeze(Object.values(AI_AGENTS));
 }
