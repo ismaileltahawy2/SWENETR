@@ -1457,3 +1457,10 @@ Source/test-source inspection only; no test/build/CI or production D1 verificati
 Added `docs/SWENETR-AI-DOMAIN-COMMAND-READINESS-AND-FIRST-SLICE-DECISION-PASS9-20261114.md`. Compared the current commerce write surface by actor, side effects and coupling. Order placement, fulfillment/cancellation, stock replenishment, stockout routing, canonical identity review, referral settlement, TAHAWY and owner policy remain excluded from generic agent execution due to stock, route, multi-ledger, monetary or trust effects. Identified `markMyNotificationRead` as the lowest-impact existing write worth evaluating for a future pilot, but explicitly did not approve or enable it: dedicated command idempotency, fresh ownership/version checks, command ledger/audit and adversarial tests are still absent. Added the exact future pilot contract and wider staged command-enable sequence.
 
 Documentation/source inspection only; no runtime, schema, capability, policy or test change.
+
+
+### AI module dependency layers and compile-time guards — Pass 10 (2026-11-14)
+
+Added `docs/SWENETR-AI-MODULE-DEPENDENCY-LAYERS-AND-COMPILE-TIME-GUARDS-AUDIT-PASS10-20261114.md`. Inspected imports across all 28 `src/lib/ai/*.ts` modules. Recorded the pure contract/policy layer, narrow D1 workflow ledgers, type-only commerce read-projection boundary, server-function composition root and route/UI layer. No circular import was identified in this static AI-module import review. Confirmed literal-false `executionEnabled` types in both capability and command contracts plus empty command registry provide compile-time fail-closed guards. Added recommended dependency rules and open build/client-isolation/external-caller/production-migration proof gates.
+
+Static source inspection only; no typecheck, build, tests, bundler graph or production D1 verification.
