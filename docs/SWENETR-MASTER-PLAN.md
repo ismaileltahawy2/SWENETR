@@ -1209,3 +1209,10 @@ The current architecture must preserve the atomic/reconciled order-placement bou
 ### Core repository inventory refresh — 2026-11-14
 
 The machine-readable source reconciliation has been refreshed to the inspected repository snapshot: 213 migrations, 20 route-directory entries and 145 test-directory entries. Duplicate numeric migration prefixes and the separate AI-support route surface are now explicitly recorded. These are source-tree counts only and do not prove applied migration order or production database state.
+
+
+### Financial and inventory ownership trace extension — 2026-11-14
+
+The core command matrix now includes the delegated held-referral settlement writer and its ordered reserve reclassification, destination, attribution/route evidence, audit and commit phases. The architecture distinguishes allocation at fulfillment from later posting of held referral destinations; neither step is a recipient payout. It also separates the TAHAWY source-claim workflow, reporting-only FX conversion and owner-policy audit from order lifecycle ownership.
+
+The scoped stock trace identifies listing initialization, order reservation decrement, cancellation restoration and trigger-applied replenishment. The repository-wide stock writer and trigger search remains incomplete; no absence claim is made. The next work remains evidence completion across all financial source families, inventory writers and canonical identity lifecycle before any runtime extraction.
