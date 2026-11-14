@@ -132,12 +132,10 @@ export async function loadMissionChildAuditSnapshot(
         parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read" ||
         parent.mode !== "read" || parent.created_at !== parentEnvelope.createdAt ||
         !isAiTaskState(parent.state) || !Number.isSafeInteger(parent.version) || parent.version < 0 ||
-        parent.updated_at === undefined ||
         Date.parse(input.now) < Date.parse(parentEnvelope.createdAt)) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
     const rootAudit = validateMissionRootAuditChain({
-      task: parentEnvelope,
       row: parent,
       events: rootEventsResult.results ?? [],
       now: input.now,
