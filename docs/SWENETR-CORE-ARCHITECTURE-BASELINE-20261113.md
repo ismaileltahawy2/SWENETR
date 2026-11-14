@@ -284,3 +284,12 @@ The current persistence model keeps `products.stock` on the Product Listing row 
 ## Canonical product identity lifecycle reconciliation — 2026-11-14
 
 The identity key, merchant admission path, privileged review command and downstream route/Association gates are traced in `SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md`. The originating identity-table DDL and complete trigger history remain unresolved; the listing-admission sequence is not one atomic batch. Do not freeze the schema contract or refactor the command until those evidence gaps are closed.
+
+
+## Financial aggregate and TAHAWY book reconciliation — 2026-11-14
+
+The financial reversal/compensation dossier now includes the shared referral-pool conservation triggers (0103/0104), exact allocation/order/currency attribution guards (0097/0100), and the append-only TAHAWY aggregation claim/reversal book (0072). The common referral share is consumed across Referral Tree, Transaction Referral, referral reserves and referral Budget Surplus; these are not independent sub-budgets. TAHAWY aggregation is a source-linked choice/compensation book, not minting, payout, live-currency movement or conversion. Order commercial snapshots remain separate immutable facts from commission allocations and downstream reward destinations.
+
+This is a source-level reconciliation. It does not authorize a new financial writer, policy change, ledger mutation, or service extraction. Budget Surplus update-path completeness, full migration trigger coverage, test execution and production D1 applied state remain open.
+
+**Identity DDL correction:** the originating `canonical_product_identities` and `canonical_product_identity_events` DDL is now located in migration 0005. The earlier statement that the original DDL remained unlocated is superseded. The identity table itself has no key immutability/version trigger in that originating migration; event rows are append-only, while order snapshots freeze canonical identity.
