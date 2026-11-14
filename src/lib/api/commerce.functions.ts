@@ -32,13 +32,10 @@ import { evaluateAgentConfigurationReadiness, summarizeAgentCapabilityCoverage }
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
+import { planPersistedMissionReconciliation } from "../ai/mission-persisted-reconciliation";
 import { projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
-import { loadAiMissionPlan } from "../ai/mission-plan-ledger";
-import { projectMissionLifecycle } from "../ai/mission-lifecycle-projection";
-import { decideMissionParentReconciliation } from "../ai/mission-parent-reconciliation";
-import { validateMissionChildTask } from "../ai/mission-child-task-contract";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
@@ -2849,119 +2846,50 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
 
-    const row = await db.prepare(
-      `SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json,state,version
-       FROM ai_task_runs
-       WHERE task_id=? AND tenant_id=? AND principal_kind='human' AND principal_id=?
-       LIMIT 1`,
-    ).bind(data.taskId, actor.id, actor.id).first<{
-      task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
-      envelope_json: string; state: string; version: number;
-    }>();
-    if (!row) return { ok: false as const, reason: "task_not_found" as const };
-
-    let parsedEnvelope: ReturnType<typeof aiTaskEnvelopeSchema.safeParse>;
-    try {
-      parsedEnvelope = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
-    } catch {
-      return { ok: false as const, reason: "task_scope_mismatch" as const };
-    }
-    if (!parsedEnvelope.success || parsedEnvelope.data.taskId !== row.task_id ||
-        parsedEnvelope.data.tenantId !== actor.id ||
-        parsedEnvelope.data.principal.kind !== "human" ||
-        parsedEnvelope.data.principal.id !== actor.id ||
-        parsedEnvelope.data.parentTaskId !== null || parsedEnvelope.data.mode !== "read" ||
-        row.tenant_id !== actor.id || row.principal_kind !== "human" ||
-        row.principal_id !== actor.id || !Number.isSafeInteger(row.version) || row.version < 0) {
-      return { ok: false as const, reason: "task_scope_mismatch" as const };
-    }
-
-    const loaded = await loadAiMissionPlan(db, {
+    // Staleness is an observation threshold only; it never triggers a retry,
+    // timeout write, cancellation, dispatch, or parent-state mutation.
+    const now = new Date().toISOString();
+    const planned = await planPersistedMissionReconciliation(db, {
       parentTaskId: data.taskId,
       tenantId: actor.id,
       principalId: actor.id,
       role: actor.role,
+      now,
+      staleAfterMs: 5 * 60 * 1000,
     });
-    if (!loaded.ok) return { ok: false as const, reason: loaded.reason };
-
-    const childRows = await db.prepare(
-      `SELECT l.step_id,l.child_task_id,l.parent_task_id,l.tenant_id,l.principal_id,
-              l.assigned_agent_id,l.created_at,c.envelope_json,c.state,c.tenant_id AS child_tenant_id,
-              c.principal_kind AS child_principal_kind,c.principal_id AS child_principal_id,
-              c.mode AS child_mode
-       FROM ai_mission_child_links l
-       LEFT JOIN ai_task_runs c ON c.task_id=l.child_task_id
-       WHERE l.parent_task_id=?
-       ORDER BY l.created_at ASC,l.step_id ASC`,
-    ).bind(data.taskId).all<{
-      step_id: string; child_task_id: string; parent_task_id: string;
-      tenant_id: string; principal_id: string; assigned_agent_id: string;
-      created_at: string; envelope_json: string | null; state: string | null;
-      child_tenant_id: string | null; child_principal_kind: string | null;
-      child_principal_id: string | null; child_mode: string | null;
-    }>();
-    const children = [];
-    for (const childRow of childRows.results ?? []) {
-      if (!childRow.envelope_json || childRow.state === null ||
-          childRow.child_tenant_id !== actor.id || childRow.child_principal_kind !== "human" ||
-          childRow.child_principal_id !== actor.id || childRow.child_mode !== "read" ||
-          childRow.tenant_id !== actor.id || childRow.principal_id !== actor.id ||
-          childRow.parent_task_id !== data.taskId) {
-        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
-      }
-      let childEnvelope: unknown;
-      try { childEnvelope = JSON.parse(childRow.envelope_json); } catch {
-        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
-      }
-      const childDecision = validateMissionChildTask({
-        parentTask: parsedEnvelope.data,
-        plan: loaded.plan,
-        stepId: childRow.step_id,
-        childTask: childEnvelope,
-      });
-      if (!childDecision.accepted || childDecision.task.taskId !== childRow.child_task_id ||
-          childDecision.assignedAgentId !== childRow.assigned_agent_id) {
-        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
-      }
-      children.push({
-        stepId: childDecision.stepId,
-        taskId: childDecision.task.taskId,
-        parentTaskId: childDecision.task.parentTaskId!,
-        state: childRow.state,
-      });
+    if (!planned.accepted) {
+      return {
+        ok: false as const,
+        reason: planned.reason,
+        detail: planned.detail,
+        executable: false as const,
+        childDispatchEnabled: false as const,
+      };
+    }
+    if (!planned.reconciliation.accepted) {
+      return {
+        ok: false as const,
+        reason: "mission_reconciliation_rejected" as const,
+        detail: planned.reconciliation.reason,
+        snapshot: planned.snapshot,
+        executable: false as const,
+        childDispatchEnabled: false as const,
+      };
     }
 
-    const projection = projectMissionLifecycle({
-      parentTaskId: data.taskId,
-      plan: loaded.plan,
-      children,
-    });
-    if (!projection.accepted) {
-      return { ok: false as const, reason: "mission_integrity_failure" as const };
-    }
-    const reconciliation = decideMissionParentReconciliation({
-      parentTask: parsedEnvelope.data,
-      parentState: row.state,
-      expectedVersion: row.version,
-      projection,
-    });
-    if (!reconciliation.accepted) {
-      return { ok: false as const, reason: "mission_reconciliation_rejected" as const };
-    }
     return {
       ok: true as const,
-      taskId: data.taskId,
-      state: row.state,
-      version: row.version,
-      plan: loaded.plan,
-      progress: projection.progress,
-      unresolvedStepIds: projection.unresolvedStepIds,
-      reconciliation,
+      taskId: planned.snapshot.parentTaskId,
+      state: planned.snapshot.parentState,
+      version: planned.snapshot.parentVersion,
+      childCount: planned.snapshot.childCount,
+      progress: planned.reconciliation.projection.progress,
+      unresolvedStepIds: planned.reconciliation.projection.unresolvedStepIds,
+      reconciliation: planned.reconciliation,
       executable: false as const,
       childDispatchEnabled: false as const,
     };
   });
-
 
 /** Read the append-only transition history for one task owned by the current human principal. */
 export const listMyAiTaskStateEvents = createServerFn({ method: "GET" })
