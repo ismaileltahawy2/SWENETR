@@ -219,6 +219,10 @@ describe("AI task result contract", () => {
     })).toEqual({ accepted: false, reason: "invalid_result" });
     expect(validateAiTaskResult(statsTask, {
       ...valid,
+      output: { stats: { registrations: 120, products: 80, orders: 20, completed: 21 } },
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+    expect(validateAiTaskResult(statsTask, {
+      ...valid,
       output: { stats: { registrations: -1, products: 80, orders: 50, completed: 37 } },
     })).toEqual({ accepted: false, reason: "invalid_result" });
   });
