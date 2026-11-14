@@ -466,3 +466,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Recorded role self-selection versus actual business verification; supplier-specific lifecycle commands were not present in the inspected commerce API export inventory.
 - Distinguished `SWENETR_ADMIN_USER_ID` reviewer authority from `SWENETR_OWNER_USER_ID` owner/financial-policy authority; do not merge these capability namespaces.
 - Account role change, suspension, deletion, credential recovery and global session revocation remain undefined in the inspected API surface. Static inspection only; no tests or operational changes.
+
+
+### 2026-11-14 — Merchant product lifecycle and supplier workspace boundary
+- Added `SWENETR-MERCHANT-PRODUCT-LIFECYCLE-AND-SUPPLIER-WORKSPACE-BOUNDARY-20261114.md`.
+- Separated shared canonical identity, merchant-owned listing, inventory/restock ledger, supplier onboarding and supplier supply contexts.
+- Recorded createProduct's separate identity/listing writes and absence of request idempotency; this is a possible partial-write window, not proof of production orphan data.
+- Traced restock event idempotency/readback and soft-delete semantics; no merchant edit/re-activation command was found in the inspected commerce API surface.
+- Confirmed supplier AI workspace is profile-review-only and explicitly blocks supplier offer, stock, order and commercial-term actions pending onboarding/ownership contracts.
+- No runtime/schema/migration/ledger changes; tests not run.
