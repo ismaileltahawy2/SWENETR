@@ -216,6 +216,6 @@ export function authorizeAgentCapability(request: CapabilityRequest): Capability
   };
 }
 
-export function listAgentCapabilities(): readonly AgentCapability[] {
+export function listAgentCapabilities(): readonly (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES][] {
   return Object.values(AGENT_CAPABILITIES);
 }
