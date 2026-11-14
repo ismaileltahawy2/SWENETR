@@ -156,3 +156,12 @@ FX conversion writer is a distinct reporting/comparison concern and is not evide
 The legacy calculateCommissionAllocation helper and 1% / 50-40-10 constants remain exported in commission-allocation.ts but are explicitly deprecated/historical. The current fulfillment path observed uses calculateCurrentCommissionFee (250bp) and calculateFixedCommissionComponents (50/20/20/10). Legacy unit tests continue to validate the compatibility helper. Full production-caller exhaustion is not yet complete; removal or modification is not justified by this trace.
 
 No source behavior changed; tests were inspected as evidence only and not executed. Production D1 migration state remains unknown.
+
+
+## 10. FX fail-closed evidence and partial-reversal prototype classification — 2026-11-14
+
+Call-site inspection found one production invocation of persistCurrencyConversion: commerce.functions.ts passes purpose=reporting and an order reference after fulfillment. The writer accepts reporting/comparison only and performs a runtime purpose guard; migration 0052 rejects settlement-purpose inserts at the database boundary. Migrations 0018, 0073 and 0168 preserve immutable snapshots/conversion records and canonical/no-replace identity. Although the base table CHECK and row type retain the literal settlement, this is not an available settlement capability. FX records represent valuation evidence only, not money movement.
+
+The partial reversal SQL test files are explicitly prototypes. Their SQLite schemas are disposable and do not demonstrate production migration coverage or a production persistence command. The TAHAWY legacy bridge test explicitly injects its partial-compensation table/view/triggers as test-only SQL after production migrations 0072/0079/0157. Consequently these tests must not be cited as proof that production supports partial compensation. The production helper validates arithmetic only; production TAHAWY source reversal is still guarded by exact legacy full compensation and Association paired controls. A production partial-compensation writer/table/trigger protocol remains a design gap, not an implemented feature.
+
+No runtime changes; tests were not run; production D1 migration state remains unknown.
