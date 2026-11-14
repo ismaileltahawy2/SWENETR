@@ -5,6 +5,7 @@ import { loadAiMissionPlan } from "./mission-plan-ledger";
 import type { SwenetrRole } from "./capability-registry";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { validateMissionRootAuditChain } from "./mission-root-audit-chain";
 import {
   validateMissionChildAuditChain,
   type MissionChildAuditChainResult,
@@ -100,18 +101,21 @@ export async function loadMissionChildAuditSnapshot(
     }
     const plan: ValidatedMissionPlan = storedPlan.plan;
 
-    const [parentResult, linksResult] = await db.batch([
+    const [parentResult, linksResult, rootEventsResult] = await db.batch([
       db.prepare(
-        "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
+        "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
       ).bind(input.parentTaskId),
       db.prepare(
         "SELECT parent_task_id,step_id,child_task_id,tenant_id,principal_id,assigned_agent_id,created_at FROM ai_mission_child_links WHERE parent_task_id=? ORDER BY step_id",
+      ).bind(input.parentTaskId),
+      db.prepare(
+        "SELECT id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at FROM ai_task_state_events WHERE task_id=? ORDER BY version",
       ).bind(input.parentTaskId),
     ]);
     const parent = parentResult.results?.[0] as {
       task_id: string; tenant_id: string; principal_kind: string;
       principal_id: string; mode: string; envelope_json: string; state: string;
-      version: number; created_at: string;
+      version: number; created_at: string; updated_at: string;
     } | undefined;
     if (!parent) return { ok: false, executable: false, reason: "parent_not_found" };
 
@@ -128,7 +132,17 @@ export async function loadMissionChildAuditSnapshot(
         parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read" ||
         parent.mode !== "read" || parent.created_at !== parentEnvelope.createdAt ||
         !isAiTaskState(parent.state) || !Number.isSafeInteger(parent.version) || parent.version < 0 ||
+        parent.updated_at === undefined ||
         Date.parse(input.now) < Date.parse(parentEnvelope.createdAt)) {
+      return { ok: false, executable: false, reason: "parent_scope_mismatch" };
+    }
+    const rootAudit = validateMissionRootAuditChain({
+      task: parentEnvelope,
+      row: parent,
+      events: rootEventsResult.results ?? [],
+      now: input.now,
+    });
+    if (!rootAudit.accepted) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
 
@@ -216,7 +230,7 @@ export async function loadMissionChildAuditSnapshot(
     ).bind(input.parentTaskId).first<{
       task_id: string; tenant_id: string; principal_kind: string;
       principal_id: string; mode: string; envelope_json: string; state: string;
-      version: number; created_at: string;
+      version: number; created_at: string; updated_at: string;
     }>();
     if (!parentAfter || parentAfter.task_id !== parent.task_id ||
         parentAfter.tenant_id !== parent.tenant_id ||
@@ -225,6 +239,7 @@ export async function loadMissionChildAuditSnapshot(
         parentAfter.mode !== parent.mode ||
         parentAfter.envelope_json !== parent.envelope_json ||
         parentAfter.created_at !== parent.created_at ||
+        parentAfter.updated_at !== parent.updated_at ||
         parentAfter.state !== parent.state || parentAfter.version !== parent.version) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
