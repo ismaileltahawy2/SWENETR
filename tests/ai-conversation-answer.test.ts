@@ -294,5 +294,66 @@ describe("evidence-bound conversation answer composer", () => {
       summary: "تم العثور على 1 طلب في سجل التاجر.",
     });
   });
+  test("summarizes public catalog and merchant-directory result counts", () => {
+    const catalogTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "catalog.public.read",
+      now,
+      idempotencyKey: "conversation-answer-catalog-count",
+    })!.task;
+    const catalogAnswer = buildAiConversationAnswer(catalogTask, {
+      ...base,
+      taskId: catalogTask.taskId,
+      tenantId: catalogTask.tenantId,
+      evidence: [{ resourceType: "public_catalog_product", resourceId: "catalog" }],
+      status: "completed",
+      output: { products: [] },
+    }, "en");
+    expect(catalogAnswer).toMatchObject({
+      status: "completed",
+      summary: "0 products were found in the public catalog.",
+    });
+
+    const directoryTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "merchants.public.directory.read",
+      now,
+      idempotencyKey: "conversation-answer-directory-count",
+    })!.task;
+    const directoryAnswer = buildAiConversationAnswer(directoryTask, {
+      ...base,
+      taskId: directoryTask.taskId,
+      tenantId: directoryTask.tenantId,
+      evidence: [{ resourceType: "public_merchant_summary", resourceId: "merchants" }],
+      status: "completed",
+      output: { merchants: [{ displayName: "Shop", activeProductCount: 2 }] },
+    }, "ar");
+    expect(directoryAnswer).toMatchObject({
+      status: "completed",
+      summary: "تم العثور على 1 تاجر في دليل التجار.",
+    });
+  });
+
+  test("summarizes validated public platform counters in Arabic", () => {
+    const statsTask = createSessionBoundAiTask({
+      actor: { id: "customer-1", role: "customer" },
+      capabilityId: "platform.public.stats.read",
+      now,
+      idempotencyKey: "conversation-answer-platform-stats",
+    })!.task;
+    const answer = buildAiConversationAnswer(statsTask, {
+      ...base,
+      taskId: statsTask.taskId,
+      tenantId: statsTask.tenantId,
+      evidence: [{ resourceType: "public_platform_stats", resourceId: "platform" }],
+      status: "completed",
+      output: { stats: { registrations: 12, products: 8, orders: 5, completed: 3 } },
+    }, "ar");
+    expect(answer).toMatchObject({
+      status: "completed",
+      summary: "إحصاءات المنصة: 12 تسجيل، 8 منتج، 5 طلب، منها 3 طلب مكتمل.",
+    });
+  });
+
 
 });
