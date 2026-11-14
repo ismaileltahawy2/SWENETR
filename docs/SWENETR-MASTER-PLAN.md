@@ -1226,3 +1226,9 @@ The existing target aggregate catalogs have been reconciled in `docs/SWENETR-COR
 ### Financial reversal and compensation architecture — 2026-11-14
 
 The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md`. It separates source entitlements, held reserves, reserve reclassification, beneficiary destination evidence, TAHAWY claims, Association paired projections, Budget Surplus and reporting-only currency valuation. A pure partial-reversal arithmetic validator is not a persistence writer. Association TAHAWY first-time reversal is explicitly blocked by the paired-projection migration guard until both minor-unit and TAHAWY projections can be compensated atomically. No financial rule or runtime behavior was changed.
+
+
+## Core inventory / stockout evidence follow-through — 2026-11-14
+
+- Added `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md` to trace durable restock epochs, normalized/legacy route compatibility, horizontal entitlement admission and its three-per-merchant/product/epoch cap, the three-fulfilled-sales database guard for both route-hop parties, and the separate in-stock Association guards.
+- Linked this evidence into `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md`. No runtime, schema, policy, financial, deployment or public-release change was made. This is a bounded migration review, not an exhaustive audit of all 213 migrations.
