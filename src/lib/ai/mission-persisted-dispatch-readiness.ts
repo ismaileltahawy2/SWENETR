@@ -42,6 +42,16 @@ export async function planPersistedMissionChildDispatchReadiness(
     handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<PersistedMissionDispatchReadinessResult> {
+  if (!input.authorizationByTaskId ||
+      typeof input.authorizationByTaskId !== "object" ||
+      Array.isArray(input.authorizationByTaskId)) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    };
+  }
+
   const snapshot = await loadMissionChildAuditSnapshot(db, {
     parentTaskId: input.parentTaskId,
     tenantId: input.tenantId,
@@ -59,7 +69,12 @@ export async function planPersistedMissionChildDispatchReadiness(
   }
 
   const children = snapshot.children.map((child) => {
-    const authorizationContext = input.authorizationByTaskId[child.taskId];
+    const descriptor = Object.getOwnPropertyDescriptor(
+      input.authorizationByTaskId, child.taskId,
+    );
+    const authorizationContext = descriptor && "value" in descriptor
+      ? descriptor.value as AiTaskAuthorizationContext
+      : undefined;
     return authorizationContext ? {
       stepId: child.stepId,
       taskId: child.taskId,
