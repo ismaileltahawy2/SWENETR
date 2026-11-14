@@ -444,3 +444,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed public catalog, merchant directory and platform counters are bounded display projections; `registrations` counts all account roles, not customers only.
 - Confirmed merchant inventory is an explicit minimal DTO. Merchant dashboard is merchant-scoped but currently uses `SELECT orders.*` and a permissive DTO, including customer contact/delivery details needed operationally plus unrelated columns by wildcard. Recorded explicit-field allowlist as hardening, not a proven cross-account disclosure.
 - Currency aggregate grouping still omits release identity. No runtime/schema/migration changes; tests not run.
+
+
+### 2026-11-14 — Order placement atomicity and idempotent replay
+- Added `SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md`.
+- Traced first-primary command, immutable request identity, frozen listed-price/currency snapshot, conditional stock decrement, order/event creation, route intent/snapshot and rollback sentinel.
+- Exact primary readback and route snapshot completeness are required before success/replay. Ambiguous outcomes fail closed and must not trigger blind duplicate submission.
+- Confirmed this is an unpaid order request, not payment or commission collection. Currency-definition release ID remains absent from the order snapshot. Static inspection only; no tests or operational changes.
