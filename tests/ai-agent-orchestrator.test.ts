@@ -3,7 +3,7 @@ import { createSessionBoundAiTask } from "../src/lib/ai/server-task-factory";
 import { resourceOwnerLookupKey } from "../src/lib/ai/task-authorization";
 import { planAgentDispatch, dispatchAgentTask } from "../src/lib/ai/agent-orchestrator";
 
-const now = "2026-11-14T08:00:00.000Z";
+const now = new Date().toISOString();
 const makeTask = () => createSessionBoundAiTask({
   actor: { id: "customer-1", role: "customer" },
   capabilityId: "catalog.public.read",
