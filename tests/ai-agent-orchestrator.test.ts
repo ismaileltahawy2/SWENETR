@@ -72,6 +72,24 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+  test("does not dispatch an inherited handler that is absent from the server registry", async () => {
+    let invoked = false;
+    const handlers = Object.create({
+      "catalog-guide": async () => { invoked = true; return {}; },
+    }) as Record<string, ((context: { task: ReturnType<typeof makeTask> }) => Promise<unknown>) | undefined>;
+    const result = await dispatchAgentTask({
+      task: makeTask(),
+      authorization: auth,
+      handlers,
+    });
+    expect(invoked).toBe(false);
+    expect(result).toEqual({
+      status: "failed",
+      agentId: "catalog-guide",
+      reason: "handler_unavailable",
+    });
+  });
+
   test("passes a deeply frozen task scope to the registered agent handler", async () => {
     const task = makeTask();
     let frozenScope = false;
