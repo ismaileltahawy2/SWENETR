@@ -106,3 +106,15 @@ describe("mission child append-only audit chain validation", () => {
     })).toMatchObject({ accepted: false, reason: "invalid_task_row" });
   });
 });
+
+
+test("rejects accessor-backed child audit records without invoking getters", () => {
+  let calls = 0;
+  const hostileLink = Object.defineProperty({}, "child_task_id", {
+    enumerable: true, get() { calls += 1; return childId; },
+  });
+  expect(validateMissionChildAuditChain({
+    link: hostileLink, taskRow: row, events, now,
+  })).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
+  expect(calls).toBe(0);
+});
