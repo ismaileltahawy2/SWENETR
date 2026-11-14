@@ -23,7 +23,7 @@ export function proposeAiIntentFromMessage(
 
   // Parse an order ID only when the user explicitly labels it; never treat
   // ordinary words such as "status" or "tracking" as a resource identifier.
-  const orderIdMatch = text.match(/(?:order|الطلب|طلب)\s*(?:number|no\.?|#|رقم)\s*([a-z0-9_-]{3,128})/i);
+  const orderIdMatch = text.match(/(?:order\s*(?:number|no\.?|#|رقم)\s*|رقم\s*(?:الطلب|طلب)\s*#?\s*|(?:الطلب|طلب)\s*(?:number|no\.?|#|رقم)\s*)([a-z0-9_-]{3,128})/i);
   const orderId = orderIdMatch?.[1];
   const asksTimeline = /\b(track|tracking|status|where is|where's)\b/.test(text)
     || /(تتبع|حالة الطلب|اين وصل|أين وصل|فين وصل|مكان الطلب)/.test(text);
