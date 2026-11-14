@@ -38,7 +38,7 @@ const routeAndComponentFiles = [
 ];
 const commerceFiles = collectSourceFiles(join(sourceRoot, "lib", "commerce"));
 
-test("route and component code reaches AI only through approved server functions", () => {
+test("route and component code imports only the documented pure AI capability registry", () => {
   const violations: string[] = [];
   for (const file of routeAndComponentFiles) {
     const relativePath = relative(sourceRoot, file).split(sep).join("/");
