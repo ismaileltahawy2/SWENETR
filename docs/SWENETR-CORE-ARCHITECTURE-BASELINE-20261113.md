@@ -260,3 +260,8 @@ This confirms that order placement and fulfillment/cancellation are coordinated 
 ### 16.3 Core source inventory refresh — 2026-11-14
 
 The machine-readable source reconciliation now reflects the inspected repository snapshot: 213 migration files (0001–0206), 20 route-directory entries and 145 test-directory entries. Duplicate migration prefixes include 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202. AI support routes are separately labelled and excluded from product-core journey counts. This is a file inventory only; it does not establish migration ordering/application or hosted D1 state.
+
+
+### 16.4 Canonical aggregate vocabulary reconciliation — 2026-11-14
+
+The two pre-existing target aggregate catalogs are reconciled in [SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md](./SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md). New architecture artifacts should use its canonical target vocabulary while retaining legacy source names in implementation maps. The reconciliation identifies the mismatch in the stated bounded-context count and keeps that count unfrozen until a single context registry exists. It changes no owner decisions or runtime contracts.
