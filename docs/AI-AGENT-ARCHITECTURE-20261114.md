@@ -111,3 +111,8 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added direct adapter-level regression coverage for aggregate-only platform statistics, merchant inventory SQL ownership binding, buyer order-history ownership binding, and allow-listed response projections.
 - Added a fail-closed assertion that a merchant resource mismatch is rejected before the adapter touches its database dependency.
 - These tests exercise adapter boundaries with controlled database doubles; they do not claim live database integration or local Bun execution.
+
+
+### Late-result versus timeout race regression
+- Added a SQLite-backed regression that advances an active read task to `timed_out` after its immutable deadline, then attempts to persist a result whose production timestamp was otherwise within the task window.
+- The database active-task trigger rejects the late insert and the result ledger remains empty. This verifies the timeout-wins branch of the persisted-result race at the database boundary.
