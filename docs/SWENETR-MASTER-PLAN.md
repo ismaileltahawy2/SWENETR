@@ -1508,3 +1508,8 @@ Added `docs/SWENETR-AI-TO-COMMERCE-DEPENDENCY-DIRECTION-SCAN-PASS16-20261114.md`
 ### AI consumers in scripts, build configuration and generated routes — Pass 17 (2026-11-14)
 
 Added `docs/SWENETR-AI-CONSUMER-INVENTORY-SCRIPTS-CONFIG-GENERATED-ROUTES-PASS17-20261114.md`. Inspected all 19 tracked scripts and 14 build/runtime configuration and generated-route files. No AI module import, server-function call or agent dispatcher was found in those inspected files. The local D1 script only checks AI control-plane tables/triggers; PDSE readiness tooling is not an AI command executor. This further narrows known external consumers but does not prove complete alias/dynamic-import or bundle closure. No runtime or policy change.
+
+
+### Residual source and adjacent test caller cross-check — Pass 18 (2026-11-14)
+
+Added `docs/SWENETR-AI-CALLER-CLOSURE-RESIDUAL-SOURCE-AND-TEST-CROSSCHECK-PASS18-20261114.md`. Inspected the eight remaining unreviewed tracked TS/TSX/JS source files and ten adjacent account/security/commerce/stockout tests. No additional AI task consumer was found. Three non-AI tests read the shared commerce composition root for other contracts and must be considered in any future extraction. This substantially expands the bounded caller map but does not prove the absence of computed imports, unresolved aliases, generated/runtime references or external consumers. No runtime or policy changes.
