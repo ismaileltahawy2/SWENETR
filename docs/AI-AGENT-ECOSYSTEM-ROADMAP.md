@@ -389,3 +389,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Handler registries are also restricted to plain own-data-property maps; inherited handler entries, symbols, and accessor-backed entries are rejected before readiness evaluation.
 - The persisted composition layer requires an exact one-to-one authorization-context map for the verified child-task set; inherited maps, extra grants, missing entries, and accessor-backed entries are rejected.
 - SQLite regression tests confirm these rejections leave child task state and version unchanged.
+
+### Mission child-result projection boundary (2026-11-14)
+- Added a pure result projection for a validated mission plan and caller-supplied child task/result snapshot.
+- Every child result is revalidated through the canonical capability-specific result contract, including task/tenant identity, resource evidence, expected versions, timestamp window, bounded output, and the no-side-effects invariant.
+- Child task envelopes must match the root mission's parent link, tenant, human principal, correlation ID, and read-only mode; child IDs and plan step IDs must be unique and linked to the validated plan.
+- Result status must agree with the persisted task lifecycle state: completed/succeeded, failed/failed, blocked/rejected, and needs_input/awaiting_approval.
+- The projection emits only a bounded summary and per-step outcomes. It does not persist results, transition tasks, retry, dispatch, or authorize business effects.
+- Added regression coverage for valid outcomes, cross-scope identity, duplicate links, mismatched result identity/state, and accessor-backed result rejection.
