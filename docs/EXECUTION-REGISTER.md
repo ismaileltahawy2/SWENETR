@@ -561,3 +561,5 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Classified the 50 directed registry edges conservatively: 34 source-confirmed, 10 target-proposed, six unresolved.
 - Source-confirmed entries now carry a dossier evidence reference, typed relationship and transaction scope; target-only supplier/AI governance/assurance/integration contracts remain proposals; unresolved edges remain explicitly untyped.
 - Updated the dependency semantics/cycle audit and schemas/swenetr-core-context-dependency-edges-v1-draft.json. This is conceptual-edge evidence classification, not a TypeScript import DAG, ownership transfer or runtime contract. No runtime/schema/migration changes; tests not run.
+
+- Added explicit owner-decision actions to each of the six unresolved context edges: AI delegation identity, governance authorization/financial policy, integration principal and secret custody, independent assurance identity/independence and read-only ledger evidence. No implementation authorization is implied.
