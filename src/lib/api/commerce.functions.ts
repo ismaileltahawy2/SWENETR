@@ -934,6 +934,10 @@ export const submitAiConversationRead = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    const conversationRateKey = await digestKey("ai-conversation:" + actor.id);
+    if (await incrementRateLimit(db, conversationRateKey) > 60) {
+      return { ok: false as const, reason: "rate_limited" as const };
+    }
 
     const parsed = parseAiConversationRequest(data.request);
     if (!parsed.accepted) {
