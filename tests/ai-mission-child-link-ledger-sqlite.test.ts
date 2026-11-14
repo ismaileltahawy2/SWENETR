@@ -9,6 +9,7 @@ import { loadMissionChildAuditSnapshot } from "../src/lib/ai/mission-child-audit
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionReconciliation } from "../src/lib/ai/mission-persisted-reconciliation";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -552,6 +553,84 @@ test("composes verified child ledger, lifecycle, and recovery into one read-only
   }
 });
 
+
+test("composes the verified persisted snapshot with server authorization and handler readiness", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    let handlerCalls = 0;
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId: {
+        [childId]: {
+          authenticated: true, actorId: principalId, role: "customer",
+          tenantId, now, resourceOwners: {},
+        },
+      },
+      handlers: {
+        "catalog-guide": async () => {
+          handlerCalls += 1;
+          return {};
+        },
+      },
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      parentTaskId: parentId,
+      readiness: {
+        accepted: true,
+        executable: false,
+        ready: [{
+          stepId: "catalog", taskId: childId, expectedVersion: 0,
+          agentId: "catalog-guide",
+        }],
+      },
+    });
+    expect(handlerCalls).toBe(0);
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("persisted dispatch readiness fails closed when per-child authorization context is missing", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId: {},
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
 
 test("mission cancellation projection never proposes force-cancelling an executing child", async () => {
   const db = createDb();
