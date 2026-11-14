@@ -110,6 +110,12 @@ test("mission-plan migration rejects widened capability, identity, time, and exe
     { plan_json: JSON.stringify({ ...plan, accepted: 1 }) },
     { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ ...plan.orderedSteps[0], capabilityId: "platform.public.stats.read" }] }) },
     { plan_digest: "not-a-sha256-digest" },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ stepId: "catalog", capabilityId: "catalog.public.read", dependsOn: [] }] }) },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ ...plan.orderedSteps[0], dependsOn: ["missing"] }] }) },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ ...plan.orderedSteps[0], dependsOn: ["catalog"] }] }) },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ ...plan.orderedSteps[0], dependsOn: ["catalog", "catalog"] }] }) },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [{ ...plan.orderedSteps[0], stepId: 7 }] }) },
+    { plan_json: JSON.stringify({ ...plan, orderedSteps: [plan.orderedSteps[0], plan.orderedSteps[0]] }) },
   ];
   for (const override of cases) {
     const db = createDb();
