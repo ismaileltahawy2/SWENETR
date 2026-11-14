@@ -1,0 +1,148 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { getAiAgentControlPlane } from "@/lib/api/commerce.functions";
+
+export const Route = createFileRoute("/admin/ai-agents")({
+  component: AdminAiAgentControlPlanePage,
+});
+
+type ControlPlaneResult = Awaited<ReturnType<typeof getAiAgentControlPlane>>;
+type ControlPlane = Extract<ControlPlaneResult, { ok: true }>;
+
+const ROLE_LABELS: Record<string, string> = {
+  customer: "عميل",
+  merchant: "تاجر",
+  supplier: "مورد",
+};
+const TRUST_LABELS: Record<string, string> = {
+  platform_read_only: "قراءة عامة",
+  tenant_read_only: "قراءة ضمن الحساب",
+  proposal_only: "مقترحات فقط",
+};
+const MODE_LABELS: Record<string, string> = {
+  read: "قراءة",
+  prepare: "تحضير",
+  execute: "تنفيذ",
+};
+const STATE_LABELS: Record<string, string> = {
+  queued: "انتظار",
+  policy_checked: "فحص الصلاحيات",
+  dispatched: "توجيه",
+  succeeded: "نجاح",
+  rejected: "رفض",
+  failed: "فشل",
+  timed_out: "انتهاء المهلة",
+  cancelled: "إلغاء",
+};
+
+function AdminAiAgentControlPlanePage() {
+  const [data, setData] = useState<ControlPlane | null>(null);
+  const [message, setMessage] = useState("جارٍ تحميل سجل الوكلاء…");
+
+  useEffect(() => {
+    let active = true;
+    void getAiAgentControlPlane().then((result) => {
+      if (!active) return;
+      if (result.ok) {
+        setData(result);
+        setMessage("");
+      } else {
+        setMessage("غير مصرح بعرض لوحة تحكم الوكلاء.");
+      }
+    }).catch(() => {
+      if (active) setMessage("تعذر تحميل لوحة تحكم الوكلاء.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  return (
+    <main className="sw-page" dir="rtl" style={{ minHeight: "100vh", padding: "32px 20px" }}>
+      <section style={{ width: "min(100%, 1120px)", margin: "0 auto", display: "grid", gap: 20 }}>
+        <header>
+          <p className="sw-overline">SWENETR / AI GOVERNANCE / CONTROL PLANE</p>
+          <h1 style={{ margin: "8px 0" }}>سجل الوكلاء والصلاحيات</h1>
+          <p style={{ opacity: 0.72 }}>عرض المكونات المسجلة وحالتها ونطاقها ومؤشرات استخدامها. هذه اللوحة للقراءة فقط ولا تمنح أو تعدّل صلاحيات.</p>
+          <nav style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <a href="/admin/ai-tasks">سجل المهام</a>
+            <a href="/admin/approvals">الموافقات</a>
+          </nav>
+        </header>
+
+        {!data ? <p role="status">{message}</p> : (
+          <>
+            <section style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12 }}>
+              <strong>نطاق القياس:</strong> {data.metricsWindow === "latest_500_tasks" ? "آخر 500 مهمة كحد أقصى" : data.metricsWindow}
+              {" · "}
+              <strong>المهام المقروءة:</strong> {data.sampledTaskCount}
+            </section>
+
+            <section style={{ display: "grid", gap: 12 }}>
+              <h2 style={{ margin: 0 }}>الوكلاء المسجلون ({data.agents.length})</h2>
+              {data.agents.map((agent) => (
+                <article key={agent.id} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>{agent.name}</h3>
+                      <code>{agent.id} · v{agent.version}</code>
+                    </div>
+                    <strong>{agent.lifecycle === "active" ? "نشط" : agent.lifecycle === "suspended" ? "موقوف" : "متقاعد"}</strong>
+                  </div>
+                  <p style={{ margin: 0, opacity: 0.75 }}>
+                    المجال: {agent.domain} · مستوى الثقة: {TRUST_LABELS[agent.trustLevel] ?? agent.trustLevel}
+                    {" · "}الأدوار: {agent.allowedRoles.map((role) => ROLE_LABELS[role] ?? role).join("، ")}
+                  </p>
+                  <p style={{ margin: 0 }}>السماح بالتأثيرات الجانبية: {agent.sideEffectsAllowed ? "نعم" : "لا"} · الحد الأقصى للموارد في المهمة: {agent.maxResourcesPerTask}</p>
+                  <div>
+                    <strong>الصلاحيات المربوطة</strong>
+                    <ul style={{ marginBottom: 0 }}>
+                      {agent.capabilities.map((capability) => (
+                        <li key={capability.capabilityId} style={{ marginBlock: 6 }}>
+                          <code>{capability.capabilityId}</code>
+                          {" · "}إجمالي آخر المهام: {capability.metrics.total}
+                          {" · "}نجاح: {capability.metrics.states.succeeded ?? 0}
+                          {" · "}رفض: {capability.metrics.states.rejected ?? 0}
+                          {" · "}فشل: {capability.metrics.states.failed ?? 0}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </article>
+              ))}
+            </section>
+
+            <section style={{ display: "grid", gap: 12 }}>
+              <h2 style={{ margin: 0 }}>سجل الصلاحيات ({data.capabilities.length})</h2>
+              <div style={{ overflowX: "auto", border: "1px solid currentColor", borderRadius: 12 }}>
+                <table style={{ width: "100%", minWidth: 820, borderCollapse: "collapse" }}>
+                  <thead>
+                    <tr>
+                      {["الصلاحية", "النمط", "المخاطر", "النطاق", "الأدوار", "عدد المهام"].map((label) => (
+                        <th key={label} scope="col" style={{ textAlign: "right", padding: 12, borderBottom: "1px solid currentColor" }}>{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.capabilities.map((capability) => (
+                      <tr key={capability.id}>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>
+                          <code>{capability.id}</code>
+                          <div style={{ fontSize: 12, opacity: 0.7 }}>{capability.description}</div>
+                        </td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{MODE_LABELS[capability.mode] ?? capability.mode}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.risk}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.scope === "public" ? "عام" : "الحساب نفسه"}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.allowedRoles.map((role) => ROLE_LABELS[role] ?? role).join("، ")}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.recentTasks.total}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <p style={{ fontSize: 13, opacity: 0.68 }}>مؤشرات الاستخدام محسوبة من آخر 500 مهمة فقط. حالة الوكيل والتفويض ثابتتان في سجل المصدر؛ لا توجد أزرار إيقاف أو تعديل صلاحيات في هذه النسخة.</p>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
