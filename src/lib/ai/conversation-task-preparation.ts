@@ -11,7 +11,7 @@ import type { AiTaskEnvelope } from "./task-contract";
 export type AiConversationPreparation =
   | { status: "invalid_request"; reason: "invalid_request" }
   | { status: "clarification_required"; request: AiConversationRequest; resolution: Extract<IntentResolution, { status: "clarification_required" }> }
-  | { status: "rejected"; reason: "invalid_proposal" }
+  | { status: "rejected"; reason: "invalid_proposal" | "task_creation_failed" }
   | { status: "ready"; request: AiConversationRequest; task: AiTaskEnvelope };
 
 /**
@@ -59,15 +59,12 @@ export function prepareAiConversationTask(input: {
     capabilityId: resolution.capabilityId,
     now: input.now,
     idempotencyKey: input.idempotencyKey,
+    correlationId: parsedRequest.request.correlationId,
     ...(resolution.resourceId ? { resourceId: resolution.resourceId } : {}),
     ...(input.createId ? { createId: input.createId } : {}),
   });
   if (!generated) {
-    return {
-      status: "clarification_required",
-      request: parsedRequest.request,
-      resolution: { status: "clarification_required", reason: "role_not_allowed" },
-    };
+    return { status: "rejected", reason: "task_creation_failed" };
   }
 
   return {
