@@ -549,3 +549,20 @@ test("persisted reconciliation planner uses verified storage and never advances 
     db.close();
   }
 });
+
+
+test("refuses to build recovery snapshots from a tampered stored mission plan", async () => {
+  const db = createDb();
+  try {
+    db.query("UPDATE ai_mission_plans SET plan_digest=? WHERE parent_task_id=?")
+      .run("f".repeat(64), parentId);
+    const result = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+    });
+    expect(result).toEqual({
+      ok: false, executable: false, reason: "stored_plan_unavailable",
+    });
+  } finally {
+    db.close();
+  }
+});
