@@ -26,7 +26,7 @@ export type AiTaskAuthorizationDecision =
       | "capability_denied"
       | "execution_disabled" };
 
-const ownerLookupKey = (type: string, id: string) => `${type}:${id}`;
+const ownerLookupKey = (type: string, id: string) => JSON.stringify([type, id]);
 
 /**
  * Pure preflight only: validates a proposed task against trusted session
