@@ -74,6 +74,9 @@ function AdminAiAgentControlPlanePage() {
               <strong>نطاق القياس:</strong> {data.metricsWindow === "latest_500_tasks" ? "آخر 500 مهمة كحد أقصى" : data.metricsWindow}
               {" · "}
               <strong>المهام المقروءة:</strong> {data.sampledTaskCount}
+              {" · "}<strong>السجلات الصالحة:</strong> {data.validTaskCount}
+              {" · "}<strong>مغلفات تالفة:</strong> {data.malformedEnvelopeCount}
+              {" · "}<strong>حالات غير معروفة:</strong> {data.unknownStateCount}
             </section>
 
             <section style={{ display: "grid", gap: 12 }}>
@@ -102,6 +105,8 @@ function AdminAiAgentControlPlanePage() {
                           {" · "}نجاح: {capability.metrics.states.succeeded ?? 0}
                           {" · "}رفض: {capability.metrics.states.rejected ?? 0}
                           {" · "}فشل: {capability.metrics.states.failed ?? 0}
+                          {" · "}قيد التنفيذ: {capability.metrics.inFlightCount}
+                          {" · "}نسبة النجاح النهائية: {capability.metrics.successRatePercent === null ? "غير متاحة" : `${capability.metrics.successRatePercent}%`}
                         </li>
                       ))}
                     </ul>
@@ -116,7 +121,7 @@ function AdminAiAgentControlPlanePage() {
                 <table style={{ width: "100%", minWidth: 820, borderCollapse: "collapse" }}>
                   <thead>
                     <tr>
-                      {["الصلاحية", "النمط", "المخاطر", "النطاق", "الأدوار", "عدد المهام"].map((label) => (
+                      {["الصلاحية", "النمط", "المخاطر", "النطاق", "الأدوار", "عدد المهام", "قيد التنفيذ", "نسبة النجاح النهائية"].map((label) => (
                         <th key={label} scope="col" style={{ textAlign: "right", padding: 12, borderBottom: "1px solid currentColor" }}>{label}</th>
                       ))}
                     </tr>
@@ -133,13 +138,15 @@ function AdminAiAgentControlPlanePage() {
                         <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.scope === "public" ? "عام" : "الحساب نفسه"}</td>
                         <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.allowedRoles.map((role) => ROLE_LABELS[role] ?? role).join("، ")}</td>
                         <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.recentTasks.total}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.recentTasks.inFlightCount}</td>
+                        <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>{capability.recentTasks.successRatePercent === null ? "—" : `${capability.recentTasks.successRatePercent}%`}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </section>
-            <p style={{ fontSize: 13, opacity: 0.68 }}>مؤشرات الاستخدام محسوبة من آخر 500 مهمة فقط. حالة الوكيل والتفويض ثابتتان في سجل المصدر؛ لا توجد أزرار إيقاف أو تعديل صلاحيات في هذه النسخة.</p>
+            <p style={{ fontSize: 13, opacity: 0.68 }}>مؤشرات الاستخدام محسوبة من آخر 500 مهمة فقط. نسبة النجاح = المهام الناجحة ÷ النتائج النهائية (نجاح أو رفض أو فشل أو انتهاء مهلة أو إلغاء)، ولا تدخل المهام الجارية في المقام. السجلات ذات المغلفات غير الصالحة أو الحالات غير المعروفة مستبعدة من مؤشرات الصلاحيات وتظهر في ملخص جودة البيانات. حالة الوكيل والتفويض ثابتتان في سجل المصدر؛ لا توجد أزرار إيقاف أو تعديل صلاحيات في هذه النسخة.</p>
           </>
         )}
       </section>
