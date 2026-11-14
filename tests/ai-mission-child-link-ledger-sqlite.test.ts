@@ -632,6 +632,47 @@ test("persisted dispatch readiness fails closed when per-child authorization con
   }
 });
 
+test("persisted dispatch readiness never invokes an authorization-context getter", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    let getterCalls = 0;
+    const authorizationByTaskId = Object.defineProperty({}, childId, {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return {
+          authenticated: true, actorId: principalId, role: "customer",
+          tenantId, now, resourceOwners: {},
+        };
+      },
+    });
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId,
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    });
+    expect(getterCalls).toBe(0);
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("mission cancellation projection never proposes force-cancelling an executing child", async () => {
   const db = createDb();
   try {
