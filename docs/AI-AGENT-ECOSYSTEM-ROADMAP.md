@@ -455,3 +455,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The dependency-aware child-persistence coordinator validates its outer request descriptors, keeps the database handle outside the plain-data snapshot, and snapshots the plan, state map, candidate list, task envelopes, and authorization contexts before selecting or persisting candidates.
 - Added SQLite adversarial tests for getter-backed request fields across persisted audit/recovery/reconciliation, child persistence, coordinator, and dispatch-readiness entry points.
 - These changes preserve the current execution boundary: child persistence can only create independently authorized queued read-only tasks; dispatch readiness remains a proposal and never invokes a handler.
+
+
+### Incremental mission child materialization (2026-11-14)
+- Corrected the persisted audit snapshot invariant: immutable child links must be a unique, correctly scoped subset of the validated mission plan, not a complete set at all times.
+- This matches the dependency-aware coordinator, which persists only currently ready steps. Unmaterialized plan steps remain pending in lifecycle projection and can be persisted after prerequisites succeed.
+- Existing linked children still require full envelope, agent assignment, tenant/principal, state/version, and contiguous audit-chain validation. Duplicate, unknown, or cross-scope links remain rejected.
+- Added SQLite integration coverage for a two-step dependent plan with only its first child persisted; the audit/recovery snapshot must accept the partial ledger and keep the dependent step pending.
