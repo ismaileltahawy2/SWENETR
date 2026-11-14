@@ -1,6 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-import { transitionAiTaskRun } from "./task-state-ledger";
+import { isValidAiTaskTimestamp, transitionAiTaskRun } from "./task-state-ledger";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
@@ -67,11 +67,8 @@ export async function timeoutUnfinishedAiTask(
   }
   if (row.result_json) return { timedOut: false, reason: "result_already_persisted" };
 
-  const isTimestamp = (value: unknown): value is string => typeof value === "string"
-    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    && Number.isFinite(Date.parse(value));
-  const now = isTimestamp(input.now) ? Date.parse(input.now) : Number.NaN;
-  const expiresAt = isTimestamp(task.expiresAt) ? Date.parse(task.expiresAt) : Number.NaN;
+  const now = isValidAiTaskTimestamp(input.now) ? Date.parse(input.now) : Number.NaN;
+  const expiresAt = isValidAiTaskTimestamp(task.expiresAt) ? Date.parse(task.expiresAt) : Number.NaN;
   if (!Number.isFinite(now) || !Number.isFinite(expiresAt) || now < expiresAt) {
     return { timedOut: false, reason: "not_expired" };
   }
