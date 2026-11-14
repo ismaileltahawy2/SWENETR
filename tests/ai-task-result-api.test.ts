@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 
 const source = readFileSync("src/lib/api/commerce.functions.ts", "utf8");
 const routeSource = readFileSync("src/routes/ai.tsx", "utf8");
+const eventQuerySource = readFileSync("src/lib/ai/task-state-event-queries.ts", "utf8");
 
 describe("AI task result API read boundaries", () => {
   test("task history maps the selected creation timestamp", () => {
@@ -26,11 +27,14 @@ describe("AI task result API read boundaries", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const handler = source.slice(start, end);
-    expect(handler).toContain("JOIN ai_task_runs r ON r.task_id=e.task_id");
-    expect(handler).toContain("r.tenant_id=?");
-    expect(handler).toContain("r.principal_kind='human' AND r.principal_id=?");
-    expect(handler).toContain("ORDER BY e.version ASC LIMIT 50");
-    expect(handler).not.toContain("actor_id");
+    expect(handler).toContain("listOwnedAiTaskStateEvents(db");
+    expect(handler).toContain("tenantId: actor.id");
+    expect(handler).toContain("principalId: actor.id");
+    expect(eventQuerySource).toContain("JOIN ai_task_runs r ON r.task_id=e.task_id");
+    expect(eventQuerySource).toContain("r.tenant_id=?");
+    expect(eventQuerySource).toContain("r.principal_kind='human' AND r.principal_id=?");
+    expect(eventQuerySource).toContain("ORDER BY e.version ASC LIMIT 50");
+    expect(eventQuerySource).not.toContain("actor_id");
   });
 
   test("AI workspace exposes the owner-scoped state history without actor identifiers", () => {
