@@ -1483,3 +1483,8 @@ Inspection only; no migration, script, test, runtime or CI configuration changed
 ### AI D1 smoke implementation and migration-bound contract — Pass 13 (2026-11-14)
 
 Added `docs/SWENETR-AI-D1-SMOKE-IMPLEMENTATION-AND-MIGRATION-BOUND-CONTRACT-PASS13-20261114.md`. Extended `scripts/test-d1-local.sh` with local-only checks for all seven AI control-plane ledger tables and 41 task/result/approval/manifest/execution-plan guards. Added `tests/ai-d1-smoke-contract.test.ts` to verify that the smoke script names those objects, each name exists in checked-in migration SQL 0185–0206, and every D1 command remains explicitly local/test-config bound. No migration or runtime AI capability was changed. The test and D1 harness have not been executed; exact-head runtime evidence remains pending.
+
+
+### Pass 13 exact-head CI evidence
+
+CircleCI `ci/circleci: verify` succeeded for implementation HEAD `37c19562c24c03d85fdb9d5571070108519bec66`. The configured job includes full `bun run test`, `bun run test:d1:local` and standard `bun run build`. Cloudflare Worker build, server-transport and HTTP-RPC security checks are conditional and were skipped because this documentation branch is not in the allow-list. This is not production D1 verification; later commits require a fresh exact-head status check.
