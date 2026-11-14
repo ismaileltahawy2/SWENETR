@@ -2647,6 +2647,39 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
 });
 
 
+/** Read the append-only transition history for one task owned by the current human principal. */
+export const listMyAiTaskStateEvents = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const, events: [] };
+
+    const rows = await db.prepare(
+      `SELECT e.version,e.from_state,e.to_state,e.actor_kind,e.reason_code,e.occurred_at
+       FROM ai_task_state_events e
+       JOIN ai_task_runs r ON r.task_id=e.task_id
+       WHERE e.task_id=? AND r.tenant_id=?
+         AND r.principal_kind='human' AND r.principal_id=?
+       ORDER BY e.version ASC LIMIT 50`,
+    ).bind(data.taskId, actor.id, actor.id).all<{
+      version: number; from_state: string | null; to_state: string;
+      actor_kind: string; reason_code: string; occurred_at: string;
+    }>();
+
+    return {
+      ok: true as const,
+      events: (rows.results ?? []).map((row) => ({
+        version: row.version,
+        fromState: row.from_state,
+        toState: row.to_state,
+        actorKind: row.actor_kind,
+        reasonCode: row.reason_code,
+        occurredAt: row.occurred_at,
+      })),
+    };
+  });
+
 /** Return a persisted result only to the human principal and tenant that own its task. */
 export const getMyAiTaskResult = createServerFn({ method: "GET" })
   .validator(z.object({ taskId: z.string().uuid() }))
