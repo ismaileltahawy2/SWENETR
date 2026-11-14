@@ -93,6 +93,23 @@ export function planMissionParentReconciliation(input: {
   }
 
   const projectedStates = input.projection.progress.states;
+  const projectedStepIds = Object.keys(projectedStates);
+  const exactMembers = (actual: string[], expected: string[]) =>
+    actual.every((value) => typeof value === "string") &&
+    new Set(actual).size === actual.length &&
+    actual.length === expected.length &&
+    expected.every((value) => actual.includes(value));
+  const completedStepIds = projectedStepIds.filter((id) => projectedStates[id] === "succeeded");
+  const blockedStepIds = projectedStepIds.filter((id) => projectedStates[id] === "blocked");
+  if (!exactMembers(input.projection.progress.readyForAuthorization, []) ||
+      !exactMembers(input.projection.progress.activeStepIds, []) ||
+      !exactMembers(input.projection.progress.completedStepIds, completedStepIds) ||
+      !exactMembers(input.projection.progress.blockedStepIds, blockedStepIds)) {
+    return {
+      accepted: true, executable: false, ready: false,
+      reason: "projection_not_accepted", unresolvedTaskIds: [],
+    };
+  }
   const projectedValues = Object.values(projectedStates);
   const completedCount = projectedValues.filter((state) => state === "succeeded").length;
   const hasFailure = projectedValues.some((state) =>
