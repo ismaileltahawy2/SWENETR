@@ -46,7 +46,17 @@ export function planMissionParentReconciliation(input: {
       reason: "recovery_not_accepted", unresolvedTaskIds: [],
     };
   }
-  if (input.projection.accepted !== true) {
+  if (input.projection.accepted !== true ||
+      !input.projection.progress ||
+      typeof input.projection.progress !== "object" ||
+      !input.projection.progress.states ||
+      typeof input.projection.progress.states !== "object" ||
+      Array.isArray(input.projection.progress.states) ||
+      !Array.isArray(input.projection.unresolvedStepIds) ||
+      input.projection.terminalParentState === null ||
+      input.projection.unresolvedStepIds.length !== 0 ||
+      Object.values(input.projection.progress.states).some((state) =>
+        !["succeeded", "failed", "cancelled", "blocked"].includes(state))) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "projection_not_accepted", unresolvedTaskIds: [],
