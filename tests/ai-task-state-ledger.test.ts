@@ -38,6 +38,7 @@ function createDatabase() {
     "0204_ai_success_requires_persisted_result.sql",
     "0205_ai_task_runs_start_queued.sql",
     "0206_ai_persisted_result_completion_only.sql",
+    "0207_ai_policy_checked_failure_transition.sql",
   ]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
   }
@@ -97,6 +98,46 @@ describe("durable AI task state ledger", () => {
       )).toThrow("AI task runs must start queued at version zero");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
         .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("records a handler failure directly from policy_checked as a terminal failure", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "task_policy_authorized",
+        now,
+      })).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "policy_checked",
+        to: "failed",
+        expectedVersion: 1,
+        actor: { kind: "system", id: "agent-orchestrator" },
+        reasonCode: "agent_handler_failed",
+        now,
+      })).toEqual({
+        ok: true,
+        taskId: task.taskId,
+        state: "failed",
+        version: 2,
+        repeated: false,
+      });
+      expect(sqlite.query("SELECT to_state,version FROM ai_task_state_events WHERE task_id=? ORDER BY version")
+        .all(task.taskId)).toEqual([
+          { to_state: "queued", version: 0 },
+          { to_state: "policy_checked", version: 1 },
+          { to_state: "failed", version: 2 },
+        ]);
     } finally {
       sqlite.close();
     }
