@@ -85,3 +85,19 @@ The route and Association migrations provide additional database-level guards. T
 ## 8. Non-authorization
 
 No application source, test, migration, schema, identity key, review permission, product data, financial policy or runtime behavior was changed. This document authorizes no backfill, key re-normalization, schema repair, production query/write, deployment, merge or public release.
+
+
+## 9. Additional migration-chain evidence — 2026-11-14
+
+The targeted inspection of migrations 0108–0111 establishes that the legacy stockout route schema already declares a foreign key to `canonical_product_identities(id)` in migration 0108. Migration 0110 then adds a BEFORE INSERT trigger named `trg_stockout_route_canonical_identity_verified`, requiring the referenced row to be verified and its canonical key to be non-empty. Migration 0111 adds `trg_stockout_route_year_and_fulfilled_sales_guard`, comparing the route manufacturing year to JSON tuple position 3 and checking persisted fulfilled-order evidence rather than trusting the caller's count.
+
+Migration 0146 creates the normalized route model: `stockout_route_chains`, `stockout_route_hops`, `stockout_route_legacy_hop_links`, order snapshots, snapshot-hop children and fulfillment evidence. It adds explicit immutable/no-delete triggers to these evidence records. The compatibility link is explicit and does not infer legacy links for historical routes. Migration 0147 adds product/chain exclusivity guards. These are route evidence consumers and do not define the canonical identity table itself.
+
+Migration 0002 was inspected and defines users, sessions, products, orders and order events, but does not define either canonical identity table. Therefore, the identity DDL must be in a later migration before 0108, a non-migration schema source, or earlier repository history. The exact origin is still unlocated. The broad 0001–0107 source scan was not completed; no claim is made that those migrations were exhaustively searched.
+
+### Newly confirmed ownership implications
+
+- Canonical Product Identity owns the cross-merchant identity record and review state; it does not own the listing's stock or availability.
+- Product Listing remains the referenced offer row and carries merchant ownership and stock in the current persistence model.
+- Legacy Stockout Route is append-only route-decision evidence; normalized Route Chain/Hop and Order Snapshot records provide the later explicit route lineage.
+- Route evidence consumers require verified canonical identity, but they independently validate listing ownership, availability, fulfilled-sale evidence and route continuity.
