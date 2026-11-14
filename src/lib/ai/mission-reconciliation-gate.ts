@@ -77,6 +77,19 @@ export function planMissionParentReconciliation(input: {
   }
 
   const projectedStates = input.projection.progress.states;
+  const projectedValues = Object.values(projectedStates);
+  const expectedTerminalParentState = projectedValues.every((state) => state === "succeeded")
+    ? "succeeded"
+    : projectedValues.some((state) => state === "cancelled") &&
+      projectedValues.every((state) => state === "cancelled" || state === "blocked")
+      ? "cancelled"
+      : "failed";
+  if (input.projection.terminalParentState !== expectedTerminalParentState) {
+    return {
+      accepted: true, executable: false, ready: false,
+      reason: "projection_not_accepted", unresolvedTaskIds: [],
+    };
+  }
   const terminalSteps = input.recovery.terminalSteps;
   const terminalByStep = new Map(terminalSteps.map((child) => [child.stepId, child]));
   const stepIds = Object.keys(projectedStates);
