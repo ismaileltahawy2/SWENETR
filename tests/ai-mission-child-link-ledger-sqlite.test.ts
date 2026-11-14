@@ -10,6 +10,7 @@ import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snap
 import { planPersistedMissionReconciliation } from "../src/lib/ai/mission-persisted-reconciliation";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
+import { planReadyMissionChildDispatches } from "../src/lib/ai/mission-child-dispatch-readiness";
 import { projectPersistedMissionResults } from "../src/lib/ai/mission-persisted-result-projection";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
@@ -1250,4 +1251,16 @@ test("database prevents persisting a dependent child until its prerequisite succ
   } finally {
     db.close();
   }
+});
+
+
+test("direct child dispatch readiness rejects accessor-backed request fields without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "parentTask", {
+    enumerable: true,
+    get() { calls += 1; return parentEnvelope; },
+  });
+  expect(planReadyMissionChildDispatches(hostile as never))
+    .toMatchObject({ accepted: false, executable: false, reason: "invalid_parent" });
+  expect(calls).toBe(0);
 });
