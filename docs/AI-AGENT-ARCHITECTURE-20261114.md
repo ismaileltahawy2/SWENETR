@@ -203,3 +203,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The server-side intent gate now rejects a proposal that repeats a capability ID, including repeated IDs with conflicting resource IDs.
 - This prevents duplicate candidate entries from being interpreted as independent evidence or from obscuring conflicting target resources. Distinct capabilities still follow the existing ambiguity path and require clarification.
 - Added regression tests for repeated catalog capabilities and conflicting order-timeline resource claims. This is proposal validation only; it does not add capabilities or alter authorization scope.
+
+
+### Ambiguity-before-authorization candidate handling
+- Intent resolution now checks whether the proposal contains exactly one candidate before role filtering. Unknown or role-denied alternatives are not silently discarded to make a remaining candidate appear unique.
+- A proposal with multiple distinct candidates always requires clarification, including when one candidate is not permitted for the authenticated role or is not registered.
+- Added regressions for mixed allowed/role-denied and allowed/unknown candidate sets. Single-candidate role and capability checks remain unchanged.
