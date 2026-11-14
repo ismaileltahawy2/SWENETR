@@ -230,3 +230,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added SQLite regression coverage for valid immutable links and rejected identity, tenant, parent, mode, correlation, policy, capability, resource, step, agent, and time-window widening.
 - The status endpoint now loads linked child task envelopes and states, revalidates every child through `validateMissionChildTask`, and fails closed if any link or row does not match the authenticated owner and validated plan. It then projects child states and returns, but does not apply, the parent reconciliation proposal.
 - Child task creation and per-child authorization/dispatch remain inactive. The migration supplies a durable integrity boundary for a future independently authorized child-task writer; it is not permission to create or execute children. Parent reconciliation remains proposal-only.
+
+### Mission child-link envelope consistency hardening (2026-11-14)
+- Tightened the 0209_ai_mission_child_links database trigger so the parent and child JSON envelopes must independently declare mode=read; matching read-only values in denormalized task-row columns are not sufficient.
+- The parent envelope must also independently match the link tenant and human principal and explicitly declare a null root parent ID. This prevents row/envelope disagreement from passing the database link guard.
+- Added SQLite adversarial cases where task-row columns appear read-only while the corresponding JSON envelope claims execute mode, and where parent envelope identity/root fields disagree with the row.
+- These are database-level consistency checks; the application still performs full strict envelope parsing and mission-step validation.
+- Tests are committed but have not yet been run locally. CI must verify the exact new branch head before this hardening is considered validated.
