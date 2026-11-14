@@ -109,6 +109,14 @@ describe("mission parent reconciliation readiness gate", () => {
     })).toMatchObject({ accepted: true, ready: false, reason: "child_recovery_pending" });
   });
 
+  test("rejects a terminal parent outcome that disagrees with child progress", () => {
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection: { ...projection, terminalParentState: "failed" },
+      recovery,
+    })).toMatchObject({ accepted: true, ready: false, reason: "projection_not_accepted" });
+  });
+
   test("rejects forged or incomplete terminal progress snapshots", () => {
     expect(planMissionParentReconciliation({
       parentTask, parentState: "executing", expectedVersion: 7,
