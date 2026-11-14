@@ -1080,3 +1080,40 @@ test("persisted result projection rejects a child transition during result aggre
     db.close();
   }
 });
+
+
+test("persisted mission entry points reject accessor-backed request fields before database access", async () => {
+  let calls = 0;
+  const hostileAuditInput = Object.defineProperty({}, "parentTaskId", {
+    enumerable: true, get() { calls += 1; return parentId; },
+  });
+  expect(await loadMissionChildAuditSnapshot({} as never, hostileAuditInput as never))
+    .toMatchObject({ ok: false, executable: false, reason: "invalid_input" });
+  expect(await loadMissionRecoverySnapshot({} as never, hostileAuditInput as never))
+    .toMatchObject({ ok: false, executable: false, reason: "child_snapshot_failed" });
+  expect(await planPersistedMissionReconciliation({} as never, hostileAuditInput as never))
+    .toMatchObject({ accepted: false, executable: false, reason: "snapshot_unavailable" });
+  expect(calls).toBe(0);
+});
+
+test("child persistence boundaries reject accessor-backed payloads without invoking getters", async () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "now", {
+    enumerable: true, get() { calls += 1; return now; },
+  });
+  expect(await persistAiMissionChildTask({} as never, hostile as never))
+    .toMatchObject({ ok: false, reason: "invalid_input" });
+  expect(await persistReadyMissionChildren(hostile as never))
+    .toMatchObject({ accepted: false, executable: false, reason: "invalid_plan_or_snapshot" });
+  expect(calls).toBe(0);
+});
+
+test("persisted dispatch readiness rejects accessor-backed request fields without invoking getters", async () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "parentTaskId", {
+    enumerable: true, get() { calls += 1; return parentId; },
+  });
+  expect(await planPersistedMissionChildDispatchReadiness({} as never, hostile as never))
+    .toMatchObject({ accepted: false, executable: false, reason: "snapshot_unavailable" });
+  expect(calls).toBe(0);
+});
