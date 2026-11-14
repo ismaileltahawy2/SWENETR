@@ -28,7 +28,7 @@ import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorizatio
 import { AGENT_CAPABILITIES, listAgentCapabilities } from "../ai/capability-registry";
 import { listRegisteredAgents } from "../ai/agent-registry";
 import { summarizeAiControlPlaneTasks } from "../ai/control-plane-metrics";
-import { evaluateAgentConfigurationReadiness } from "../ai/agent-configuration-readiness";
+import { evaluateAgentConfigurationReadiness, summarizeAgentCapabilityCoverage } from "../ai/agent-configuration-readiness";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
@@ -3104,6 +3104,7 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
   ).all<{ envelope_json: string; state: string }>();
   const metrics = summarizeAiControlPlaneTasks(rows.results ?? []);
   const metricsByCapability = metrics.byCapability;
+  const capabilityCoverage = summarizeAgentCapabilityCoverage(listRegisteredAgents(), listAgentCapabilities());
 
   const capabilities = listAgentCapabilities().map((capability) => ({
     id: capability.id,
@@ -3132,6 +3133,7 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
     ok: true as const,
     agents,
     capabilities,
+    capabilityCoverage,
     metricsWindow: "latest_500_tasks" as const,
     sampledTaskCount: metrics.sampledTaskCount,
     validTaskCount: metrics.validTaskCount,
