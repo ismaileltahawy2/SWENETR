@@ -1523,3 +1523,8 @@ Added `tests/ai-module-boundary.test.ts` and `docs/SWENETR-AI-AND-COMMERCE-DEPEN
 ### Client/server AI bundle isolation — Pass 20 (2026-11-14)
 
 Added `scripts/verify-ai-client-server-boundary.mjs`, `bun run check:ai-client-server-boundary`, and a CircleCI step after the production build. The check requires AI persistence markers in `dist/server` and rejects the seven AI control-plane table names plus selected ledger mutation symbols in `dist/client`. This is a targeted artifact marker contract, not a complete semantic graph or transport/security proof. Exact-head CI is pending. No runtime, schema, financial-policy or deployment change.
+
+
+### AI server-function transport registration coverage — Pass 21 (2026-11-14)
+
+Expanded `scripts/verify-server-function-transport.mjs` from six commerce/account functions to include eight AI endpoints: read adapter, supplier preparation, approval, task history, task events, result readback, pending approval queue and task audit. CircleCI now runs the generated server/client function-ID correspondence check after the normal production build, then the AI server-only bundle marker check. These are build artifact registration/isolation checks, not actual HTTP/RPC session or authorization parity tests. Exact-head CI pending. No runtime or policy changes.
