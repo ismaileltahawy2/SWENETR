@@ -23,10 +23,13 @@ const task = {
 function createDatabase() {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
-  sqlite.exec(readFileSync(
-    new URL("../migrations/0186_ai_task_state_ledger.sql", import.meta.url),
-    "utf8",
-  ));
+  for (const migration of [
+    "0186_ai_task_state_ledger.sql",
+    "0189_ai_task_result_ledger.sql",
+    "0204_ai_success_requires_persisted_result.sql",
+  ]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
+  }
   const db = {
     prepare(sql: string) {
       let values: unknown[] = [];
@@ -65,7 +68,7 @@ describe("durable AI task state ledger", () => {
     }
   });
 
-  test("rejects accessor-backed task envelopes without invoking getters or writing rows", async () => {
+  test("does not mark read or prepare tasks successful before result persistence", async () => {\n    const { sqlite, db } = createDatabase();\n    try {\n      await createAiTaskRun(db, { task, now, actor });\n      expect(() => sqlite.query("UPDATE ai_task_runs SET state=?,version=version+1 WHERE task_id=?")\n        .run("succeeded", task.taskId)).toThrow("successful AI read/prepare task requires a persisted result");\n      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(task.taskId))\n        .toEqual({ state: "queued", version: 0 });\n    } finally {\n      sqlite.close();\n    }\n  });\n  test("rejects accessor-backed task envelopes without invoking getters or writing rows", async () => {
     const { sqlite, db } = createDatabase();
     try {
       let getterCalls = 0;
