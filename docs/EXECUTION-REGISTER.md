@@ -603,3 +603,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Found existing `check:server-transport` checks only six named functions' IDs across generated client/server bundles; it does not prove all 38 functions or HTTP-level behavior.
 - Recorded four route modules missing from the checked-in generated route tree as an unresolved artifact discrepancy. Canonical `bun run build` runs `tsr generate`; no build/regeneration was performed, so runtime reachability is not concluded.
 - Next proof: canonical build, resolve route generation, run transport verifier, broaden ID coverage and add HTTP-level contract tests. No runtime/test/build/deploy changes.
+
+
+## Commerce server-function contract inventory — 2026-11-14
+
+- Added `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS1-20261114.md` covering all 38 server-function declarations at source level.
+- Recorded method, validator presence, `requireDb()` use, explicit `withSession("first-primary")`, and distinct authorization boundaries.
+- Kept session authentication separate from role/ownership, protected admin identity, owner/Budget Surplus authorization, and AI capability authorization. Identified helper-delegated write paths that inline SQL scans would miss.
+- Remaining gates: full Zod schemas, response DTOs, helper/write/recovery closure, branch-level authorization proof, regenerated routes and exact-build transport verification. No runtime/tests/build changes.
