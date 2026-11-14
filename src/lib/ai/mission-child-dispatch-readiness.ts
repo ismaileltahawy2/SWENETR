@@ -106,7 +106,7 @@ export function planReadyMissionChildDispatches(input: {
   const parent: AiTaskEnvelope = parentResult.data;
   if (!["customer", "merchant", "supplier"].includes(input.role) ||
       !isValidAiTaskTimestamp(input.now)) {
-    return { accepted: false, executable: false, reason: "invalid_children" };
+    return { accepted: false, executable: false, reason: "invalid_authorization_context" };
   }
   if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
