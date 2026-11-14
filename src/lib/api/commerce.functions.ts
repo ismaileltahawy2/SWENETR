@@ -572,6 +572,10 @@ async function executeAiCommerceResourceRead(
         });
     if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
     const data = generated.task;
+    if (data.idempotencyKey !== request.requestId ||
+        (request.correlationId !== undefined && data.correlationId !== request.correlationId)) {
+      return { ok: false as const, reason: "task_request_mismatch" as const };
+    }
     if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "human_session_required" as const };
     }
@@ -910,6 +914,78 @@ async function executeAiCommerceResourceRead(
 export const readAiCommerceResource = createServerFn({ method: "POST" })
   .validator(aiReadCommerceResourceInputSchema)
   .handler(async ({ data: request }) => executeAiCommerceResourceRead(request));
+
+/**
+ * Authenticated message-to-answer flow. The intent proposal is untrusted and
+ * grants no authority: the server resolves it against the role-bound registry,
+ * creates the task from the session, and passes that exact task to the existing
+ * ownership checks, specialist dispatcher, and persisted-result composer.
+ */
+export const submitAiConversationRead = createServerFn({ method: "POST" })
+  .validator(z.object({
+    request: aiConversationRequestSchema,
+    intentProposal: aiIntentProposalSchema,
+  }).strict())
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+
+    const parsed = parseAiConversationRequest(data.request);
+    if (!parsed.accepted) {
+      return { ok: false as const, reason: "invalid_conversation_request" as const };
+    }
+    const idempotencyKey = parsed.request.requestId ?? uuid();
+    const prepared = prepareAiConversationTask({
+      requestInput: parsed.request,
+      classifierProposal: data.intentProposal,
+      actor: { id: actor.id, role: actor.role },
+      now: new Date().toISOString(),
+      idempotencyKey,
+    });
+
+    if (prepared.status === "invalid_request") {
+      return { ok: false as const, reason: "invalid_conversation_request" as const };
+    }
+    if (prepared.status === "rejected") {
+      return { ok: false as const, reason: prepared.reason };
+    }
+    if (prepared.status === "clarification_required") {
+      const reason = prepared.resolution.reason;
+      const message = reason === "resource_required"
+        ? "أرسل رقم الطلب حتى أتحقق من حالته."
+        : reason === "ambiguous_candidates"
+          ? "الطلب يحتمل أكثر من معنى. حدّد هل تقصد المنتجات أم التجار أم طلباتك."
+          : reason === "role_not_allowed"
+            ? "هذا النوع من البيانات غير متاح للدور الحالي."
+            : reason === "non_read_capability"
+              ? "هذا المسار غير متاح ضمن عمليات القراءة الآمنة."
+              : reason === "low_confidence"
+                ? "أحتاج إلى توضيح إضافي قبل اختيار البيانات الصحيحة."
+                : reason === "resource_not_allowed"
+                  ? "لا أحتاج إلى معرّف مورد إضافي لهذا الطلب."
+                  : "لم أتمكن من تحديد المطلوب بدقة. وضّح ما تريد الاطلاع عليه.";
+      return {
+        ok: true as const,
+        status: "needs_input" as const,
+        locale: prepared.request.locale,
+        correlationId: prepared.request.correlationId,
+        message,
+      };
+    }
+
+    const task = prepared.task;
+    const capabilityId = task.intent as ReadCapabilityId;
+    const isTimeline = capabilityId === "orders.customer.timeline.read-own"
+      || capabilityId === "orders.merchant.timeline.read-own";
+    return executeAiCommerceResourceRead({
+      capabilityId,
+      requestId: task.idempotencyKey ?? idempotencyKey,
+      ...(isTimeline ? { orderId: task.resourceScope[0].id } : {}),
+      correlationId: task.correlationId,
+      locale: prepared.request.locale,
+    }, task);
+  });
 
 /**
  * Supplier workspace preparation bridge.
