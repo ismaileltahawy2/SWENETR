@@ -187,3 +187,12 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Missing child records remain pending; queued/policy-checked map to pending; dispatched/approval-waiting/executing map to running; successful, failed/rejected/timed-out, and cancelled outcomes are preserved. Impossible snapshots that mark a dependent child running or succeeded before its prerequisites succeed are rejected.
 - Parent terminal outcome is projected only after all steps reach terminal mission states. Partial completion remains explicit.
 - The projection never writes the parent ledger, authorizes, dispatches, retries, or cancels tasks. Wiring it to a persistence transaction and atomic parent-state transition remains future work.
+
+
+### Mission parent reconciliation decision (implemented, not persisted)
+- Added `mission-parent-reconciliation.ts` as a pure decision layer between the child-state projection and the authoritative task-state ledger.
+- Requires a valid root, human-owned, read-only parent envelope; a valid non-negative optimistic version; and an accepted lifecycle projection whose parent ID matches the envelope.
+- Produces either a nonterminal no-change result or a terminal transition proposal limited to the existing task state machine (`succeeded`, `failed`, or `cancelled`). Unsupported transitions fail closed.
+- The returned `expectedVersion` is a compare-and-swap precondition, not a reservation or write. A future server integration must reload the parent and child rows from trusted storage, verify tenant/principal ownership and current version, then call the existing atomic `transitionAiTaskRun` ledger function. It must not trust a client-supplied projection or state snapshot.
+- Added contract tests for terminal proposal generation, nonterminal no-op, allowed/forbidden transitions, parent mismatch, nested/non-read parents, terminal parent replay, malformed projection, and invalid versions.
+- This contract does not persist, authorize, dispatch, retry, or cancel tasks. Parent/child mission persistence and end-to-end reconciliation remain unimplemented.
