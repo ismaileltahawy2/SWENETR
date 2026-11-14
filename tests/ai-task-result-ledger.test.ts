@@ -9,7 +9,7 @@ const task = {
   parentTaskId: null,
   principal: { kind: "human" as const, id: "owner-1" },
   tenantId: "tenant-1",
-  intent: "read_customer_orders",
+  intent: "orders.customer.read-own",
   mode: "read" as const,
   resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
   capabilityIds: ["orders.customer.read-own"],
@@ -28,7 +28,19 @@ const result = {
   warnings: [],
   producedAt: "2026-11-13T10:02:00.000Z",
   sideEffectsPerformed: false as const,
-  output: { orders: [{ id: "order-1", totalMinor: 2500 }] },
+  output: { orders: [{
+    id: "order-1",
+    productId: "product-1",
+    productTitle: "Product",
+    merchantName: "Merchant",
+    quantity: 1,
+    unitPriceMinor: 2500,
+    totalMinor: 2500,
+    currency: "EGP",
+    currencyMinorDigits: 2,
+    status: "pending",
+    createdAt: "2026-11-13T10:01:00.000Z",
+  }] },
 };
 
 function insertActiveTask(db: Database, taskInput: typeof task) {
@@ -68,6 +80,7 @@ function setup() {
     "migrations/0198_ai_read_prepare_expiry_transitions.sql",
     "migrations/0199_ai_result_requires_active_task.sql",
     "migrations/0200_ai_timeout_requires_expiry_and_no_result.sql",
+    "migrations/0201_ai_completed_read_requires_output.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
@@ -144,6 +157,14 @@ describe("AI task result ledger", () => {
     db.close();
   });
 
+  test("database guard rejects completed read results without output", () => {
+    const db = setup();
+    const { output: _output, ...summaryOnly } = result;
+    expect(() => db.prepare("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)").run(
+      task.taskId, task.tenantId, "completed", JSON.stringify(summaryOnly), result.producedAt,
+    )).toThrow();
+    db.close();
+  });
   test("database guard rejects output on prepare tasks and oversized output", () => {
     const db = setup();
     const prepareTask = { ...task, taskId: "33333333-3333-4333-8333-333333333333", mode: "prepare" };
