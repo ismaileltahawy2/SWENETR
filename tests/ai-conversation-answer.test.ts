@@ -80,7 +80,7 @@ describe("evidence-bound conversation answer composer", () => {
 
   test("uses safe localized messages for blocked and failed outcomes", () => {
     const blocked = buildAiConversationAnswer(task, {
-      ...base, status: "blocked", summary: "internal authorization stack trace",
+      ...base, status: "blocked", summary: "internal authorization stack trace", warnings: ["private auth diagnostic"],
     }, "en");
     expect(blocked).toMatchObject({
       status: "blocked",
@@ -88,9 +88,10 @@ describe("evidence-bound conversation answer composer", () => {
       evidence: [],
     });
     expect(JSON.stringify(blocked)).not.toContain("stack trace");
+    expect(JSON.stringify(blocked)).not.toContain("private auth diagnostic");
 
     const failed = buildAiConversationAnswer(task, {
-      ...base, status: "failed", summary: "private database exception",
+      ...base, status: "failed", summary: "private database exception", warnings: ["database password leaked"],
     }, "ar");
     expect(failed).toMatchObject({
       status: "failed",
@@ -98,6 +99,7 @@ describe("evidence-bound conversation answer composer", () => {
       evidence: [],
     });
     expect(JSON.stringify(failed)).not.toContain("private database exception");
+    expect(JSON.stringify(failed)).not.toContain("database password leaked");
   });
 
   test("rejects outputs that violate the task's capability-specific projection", () => {
