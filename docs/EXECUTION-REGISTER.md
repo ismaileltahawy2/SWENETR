@@ -437,3 +437,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed retroactive commission module requires complete scan proof and verified immutable currency release provenance; output is explicitly raw minor-unit analysis with `financialActionAuthorized: false`. No endpoint was found in the inspected commerce API exposing it as a reconciliation command.
 - Confirmed owner Budget Surplus reads are owner-bound and policy updates are audited metadata changes, not settlement. Currency release identity remains absent from some read aggregates.
 - Static inspection only; no tests or operational changes.
+
+
+### 2026-11-14 — Catalog and merchant read projection contract
+- Added `SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md`.
+- Confirmed public catalog, merchant directory and platform counters are bounded display projections; `registrations` counts all account roles, not customers only.
+- Confirmed merchant inventory is an explicit minimal DTO. Merchant dashboard is merchant-scoped but currently uses `SELECT orders.*` and a permissive DTO, including customer contact/delivery details needed operationally plus unrelated columns by wildcard. Recorded explicit-field allowlist as hardening, not a proven cross-account disclosure.
+- Currency aggregate grouping still omits release identity. No runtime/schema/migration changes; tests not run.
