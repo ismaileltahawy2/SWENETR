@@ -71,4 +71,27 @@ test("AI customer order reads reuse the dedicated customer-owned query and proje
   expect(query).not.toContain("delivery_address");
   expect(projection).toContain("CustomerOrderSummary");
   expect(projection).toContain("merchantName: order.merchant_name");
+test("public platform statistics are connected through a strict aggregate-only AI read capability", () => {
+  const registry = read("src/lib/ai/capability-registry.ts");
+  const factory = read("src/lib/ai/server-task-factory.ts");
+  const authorization = read("src/lib/ai/task-authorization.ts");
+  const contract = read("src/lib/ai/task-result-contract.ts");
+  const api = read("src/lib/api/commerce.functions.ts");
+  const query = read("src/lib/commerce/public-stats-queries.ts");
+  const workspace = read("src/routes/ai.tsx");
+
+  expect(registry).toContain('id: "platform.public.stats.read"');
+  expect(factory).toContain('input.capabilityId === "platform.public.stats.read" ? "platform"');
+  expect(authorization).toContain('resource.type !== "public_platform_stats"');
+  expect(contract).toContain('"platform.public.stats.read": z.object({');
+  expect(api).toContain("getPublicPlatformStats(db)");
+  expect(api).toContain('resource.type !== "public_platform_stats"');
+  expect(query).toContain("COUNT(*) FROM users");
+  expect(query).toContain("COUNT(*) FROM products");
+  expect(query).toContain("COUNT(*) FROM orders");
+  expect(workspace).toContain('id: "platform.public.stats.read"');
+  expect(workspace).toContain('value.stats && typeof value.stats === "object"');
+});
+
+
 });
