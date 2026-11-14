@@ -96,6 +96,7 @@ function AdminAiAgentControlPlanePage() {
               <span>صلاحيات غير مخصصة للقراءة مرتبطة بوكلاء: {data.capabilityCoverage.nonReadCapabilityAssignedIds.length}</span>
               <span>صلاحيات مرتبطة بوكلاء مع تفعيل التنفيذ: {data.capabilityCoverage.executionEnabledCapabilityIds.length}</span>
               <span>وكلاء لديهم أخطاء في إعداد الصلاحيات: {data.capabilityCoverage.agentsWithConfigurationIssues.length}</span>
+              {data.capabilityCoverage.agentsWithConfigurationIssues.length > 0 && <ul style={{ margin: 0 }}>{data.capabilityCoverage.agentsWithConfigurationIssues.map((id) => <li key={id}><code>{id}</code></li>)}</ul>}
               {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].length > 0 && (
                 <ul style={{ margin: 0 }}>
                   {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].map((id) => <li key={id}><code>{id}</code></li>)}
