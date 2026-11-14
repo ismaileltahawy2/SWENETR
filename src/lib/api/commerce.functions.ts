@@ -723,13 +723,16 @@ async function executeAiCommerceResourceRead(
 
     const recordAgentDispatchFailure = async (result: AgentDispatchResult) => {
       const timedOut = result.status === "timed_out";
+      const handlerFailed = result.status === "failed";
+      const terminalState = timedOut ? "timed_out" : handlerFailed ? "failed" : "rejected";
       await transitionAiTaskRun(db, {
         taskId: data.taskId,
         from: "policy_checked",
-        to: timedOut ? "timed_out" : "rejected",
+        to: terminalState,
         expectedVersion: 1,
         actor: { kind: "system", id: "swenetr-ai-agent-orchestrator" },
-        reasonCode: timedOut ? "agent_dispatch_timed_out" : "agent_dispatch_failed",
+        reasonCode: timedOut ? "agent_dispatch_timed_out"
+          : handlerFailed ? "agent_handler_failed" : "agent_dispatch_rejected",
         now: new Date().toISOString(),
         ...(timedOut ? { allowDeadlineTimeout: true } : {}),
       });
