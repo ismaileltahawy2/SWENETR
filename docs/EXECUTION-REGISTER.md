@@ -422,3 +422,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed customer/merchant ownership is enforced at server-function and SQL query boundaries; merchant-private dashboard contains contact/delivery details while AI order projections omit them; public stats/directory remain narrow aggregate/display projections.
 - Found repeated currency provenance gap in customer/merchant order DTOs and merchant sales aggregation (`currency`,`currency_minor_digits` only; no immutable release ID). No collision or production data issue inferred.
 - Static inspection only; no tests run; no runtime/schema/migration changes; production D1 applied state unknown.
+
+
+### 2026-11-14 — Cancellation, refund and reversal lifecycle boundary
+- Added `SWENETR-ORDER-CANCELLATION-REFUND-REVERSAL-LIFECYCLE-20261114.md` after tracing merchant cancellation, ambiguous-batch recovery, TAHAWY claims and financial terminal-state guards.
+- Confirmed cancellation is merchant-only and pre-allocation (`pending`/`accepted`); migration 0012 blocks post-allocation cancellation. Exact primary readback prevents duplicate stock restoration.
+- No customer cancellation, refund, chargeback/dispute or general post-fulfillment compensation endpoint was established. Database reversal rows/guards do not establish an available application workflow.
+- Distinguished ambiguous-write recovery from economic compensation. No tests run; no runtime/schema/migration/ledger changes; production D1 applied state unknown.
