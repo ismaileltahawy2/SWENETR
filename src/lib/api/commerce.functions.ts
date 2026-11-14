@@ -545,6 +545,7 @@ async function executeAiCommerceResourceRead(
   request: AiReadCommerceResourceInput,
   preparedTask?: import("../ai/task-contract").AiTaskEnvelope,
 ) {
+
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
@@ -559,13 +560,16 @@ async function executeAiCommerceResourceRead(
       ).bind(request.orderId, actor.id).first<{ id: string }>();
       if (!ownedOrder) return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
-    const generated = createSessionBoundAiTask({
-      actor: { id: actor.id, role: actor.role },
-      capabilityId: request.capabilityId,
-      idempotencyKey: request.requestId,
-      resourceId: request.orderId,
-      now: new Date().toISOString(),
-    });
+    const generated = preparedTask
+      ? { task: preparedTask, resource: preparedTask.resourceScope[0] }
+      : createSessionBoundAiTask({
+          actor: { id: actor.id, role: actor.role },
+          capabilityId: request.capabilityId,
+          idempotencyKey: request.requestId,
+          correlationId: request.correlationId,
+          resourceId: request.orderId,
+          now: new Date().toISOString(),
+        });
     if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
     const data = generated.task;
     if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
@@ -697,6 +701,7 @@ async function executeAiCommerceResourceRead(
           taskId: replay.taskId,
           resource: replayResource,
           data: replay.result.output,
+          answer: buildAiConversationAnswer(recovery.task, recovery.result, request.locale ?? "ar"),
           replayed: true as const,
         };
       } catch {
@@ -727,17 +732,15 @@ async function executeAiCommerceResourceRead(
 
     const completeRead = async <T,>(resourceName: string, resultData: T) => {
       const resultAt = new Date().toISOString();
-      const persisted = await persistAiTaskResult(db, {
-        task: data,
-        result: {
-          schemaVersion: 1, taskId: data.taskId, tenantId: data.tenantId,
-          status: "completed",
-          summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
-          evidence: [{ resourceType: resource.type, resourceId: resource.id }],
-          warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
-          output: resultData,
-        },
-      });
+      const result = {
+        schemaVersion: 1 as const, taskId: data.taskId, tenantId: data.tenantId,
+        status: "completed" as const,
+        summary: "اكتملت القراءة من خلال جلسة الحساب الموثّقة.",
+        evidence: [{ resourceType: resource.type, resourceId: resource.id }],
+        warnings: [] as string[], producedAt: resultAt, sideEffectsPerformed: false as const,
+        output: resultData,
+      };
+      const persisted = await persistAiTaskResult(db, { task: data, result });
       if (!persisted.persisted) {
         await transitionAiTaskRun(db, {
           taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
@@ -758,7 +761,8 @@ async function executeAiCommerceResourceRead(
         reasonCode: "read_result_persisted", now: new Date().toISOString(),
       });
       if (!succeeded.ok) return { ok: false as const, reason: succeeded.reason };
-      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData };
+      const answer = buildAiConversationAnswer(data, result, request.locale ?? "ar");
+      return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData, answer };
     };
 
     try {
