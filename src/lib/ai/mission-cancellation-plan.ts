@@ -18,7 +18,6 @@ export type MissionCancellationPlan =
       cancellable: Array<MissionCancellationCandidate & { to: "cancelled"; reasonCode: "mission_cancel_requested" }>;
       alreadyTerminal: string[];
       requiresInFlightResolution: string[];
-      invalidated: string[];
     }
   | {
       accepted: false;
@@ -56,7 +55,6 @@ export function planMissionChildCancellation(input: {
   }> = [];
   const alreadyTerminal: string[] = [];
   const requiresInFlightResolution: string[] = [];
-  const invalidated: string[] = [];
 
   for (const raw of input.children) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -99,6 +97,5 @@ export function planMissionChildCancellation(input: {
     cancellable,
     alreadyTerminal,
     requiresInFlightResolution,
-    invalidated,
   };
 }
