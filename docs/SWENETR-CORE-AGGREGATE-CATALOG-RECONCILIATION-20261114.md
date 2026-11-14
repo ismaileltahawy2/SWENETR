@@ -121,3 +121,30 @@ This is a vocabulary and target-catalog reconciliation only. It authorizes no sc
 ## 10. Provisional machine-readable context index
 
 A provisional registry is now available at `schemas/swenetr-core-bounded-context-registry-v1.json`. It lists 16 candidate context records, stable provisional IDs, purposes, aggregate roots, source evidence and dependencies. The count remains explicitly unfrozen: the registry is a reconciliation index, not an owner-approved declaration that all 16 must be separate deployable or independently staffed units. The prior "15 contexts" statement remains a historical catalog claim pending reconciliation.
+
+
+## 6. Candidate-count reconciliation against registry v1
+
+The current registry file contains **16 candidate records**. The earlier catalog statement of 15 is retained only as a historical, unresolved count; it is not a competing current registry. The difference is not resolved by deleting or merging a candidate without an explicit domain-owner decision.
+
+The two candidates requiring the most careful distinction are:
+
+### Supplier Workspace — candidate 3
+
+- **Observed source evidence:** supplier is an account role and has an authenticated route; current server capability is AI-assisted preparation only. The preparation result explicitly says supplier offer and inventory ownership contracts are not implemented.
+- **Target responsibility:** supplier-owned profile and future supply-side offer/contract/fulfillment lifecycle.
+- **Boundary from Merchant Workspace:** supplier is a distinct supply-side actor and prospective commercial relationship, not merely a merchant dashboard tab. However, no supplier offer, purchase order, contract or fulfillment aggregate currently proves an independently operating context.
+- **Disposition:** keep as a provisional target context with partial source evidence; do not claim it is implemented or operationally independent.
+
+### Independent Assurance — candidate 16
+
+- **Observed source evidence:** audit facts exist across domain-specific workflows, but the reviewed source does not establish a complete independent assurance case/review aggregate or an independent command authority.
+- **Target responsibility:** cross-context evidence review and independent control assurance, distinct from the Governance & Trust context that owns policy decisions, human approval and trust cases.
+- **Boundary from Governance & Trust:** governance makes or records decisions; assurance independently evaluates evidence and control operation. This separation is architecturally meaningful, but its own lifecycle, reviewer separation, evidence retention and escalation commands remain unproven.
+- **Disposition:** keep as a provisional target context; do not describe its target aggregates as implemented.
+
+### Counting rule
+
+A candidate is a bounded context only when its ownership boundary is supported by a coherent domain purpose, invariants, commands, authoritative facts and explicit dependencies. A role, route, table family, AI capability or audit event alone does not establish a context. Registry v1 therefore remains 16 candidates with an unfrozen count and mixed evidence maturity. A later architecture decision may merge or split candidates only with an explicit rationale and an impact map for aggregate ownership, data authority, command/query boundaries, tests and migration path.
+
+No deployable service, team boundary, database schema split, or authorization boundary is implied by the 16-record registry.
