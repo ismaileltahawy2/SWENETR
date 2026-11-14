@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import { listAgentCapabilities, type ReadCapabilityId } from "./capability-registry";
 
 const boundedId = z.string().trim().min(1).max(128);
 const boundedText = z.string().max(4_000);
-const isoTimestamp = z.string().datetime({ offset: true });
+const isoTimestamp = z.string().refine(isValidAiTaskTimestamp, "Expected a valid timezone-qualified ISO timestamp.");
 const safeCount = z.number().int().safe().nonnegative();
 const minorAmount = z.number().int().safe().nonnegative();
 const currencyCode = z.string().trim().min(1).max(12);
