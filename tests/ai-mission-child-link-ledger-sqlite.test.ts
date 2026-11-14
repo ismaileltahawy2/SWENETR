@@ -1215,6 +1215,17 @@ test("database prevents persisting a dependent child until its prerequisite succ
       expect(transition).toMatchObject({ ok: true, state: to, version: expectedVersion + 1 });
     }
 
+    const backdated = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog_followup",
+      childTask: secondTask,
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-14T10:01:03.000Z", resourceOwners: {},
+      },
+      now: "2026-11-14T10:01:03.000Z",
+    });
+    expect(backdated).toMatchObject({ ok: false, reason: "persistence_conflict" });
+
     const afterSuccess = await persistAiMissionChildTask(asD1(db), {
       parentTask: parentEnvelope, plan: multiPlan as never, stepId: "catalog_followup",
       childTask: secondTask,
