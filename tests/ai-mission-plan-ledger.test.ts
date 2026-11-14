@@ -106,7 +106,7 @@ describe("immutable mission plan persistence boundary", () => {
     })).toMatchObject({ ok: false, reason: "parent_capability_mismatch" });
 
     expect(await persistAiMissionPlan(db, {
-      parentTaskId: parentId, tenantId, principalId, role: "supplier",
+      parentTaskId: parentId, tenantId, principalId, role: "unknown" as never,
       proposal, now: "2026-11-14T10:01:00.000Z",
     })).toMatchObject({ ok: false, reason: "plan_rejected" });
   });
