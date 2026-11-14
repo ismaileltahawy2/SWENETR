@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import type { AiTaskEnvelope } from "./task-contract";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
 import { assessMissionChildRecovery } from "./mission-child-recovery";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
@@ -11,7 +12,7 @@ export type MissionRecoverySnapshotResult =
       ok: true;
       executable: false;
       parentTaskId: string;
-      parentTask: Awaited<ReturnType<typeof loadMissionChildAuditSnapshot>> extends { ok: true; parentTask: infer T } ? T : never;
+      parentTask: AiTaskEnvelope;
       parentState: string;
       parentVersion: number;
       children: Array<{
