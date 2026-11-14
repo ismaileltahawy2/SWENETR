@@ -497,3 +497,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed the API file currently combines 29 core and 9 AI server-function exports with session/rate-limit/database helpers and orchestration. The reviewed commerce query/writer modules accept database dependencies and do not import the API composition root; AI projections use type-only commerce read-model imports and AI policy modules do not own commerce writes.
 - Defined proposed capability-family adapter seams and mandatory preservation rules for actor authorization, first-primary sessions, D1 atomic batches, idempotency, immutable snapshots, primary readback, ledger conservation and AI execution denial.
 - This is a staged target, not an executed runtime refactor. Repository-wide caller/test inventory and a full import-cycle scan remain open. Static inspection only; no local tests or runtime/schema/migration/ledger changes.
+
+
+### 2026-11-14 — Server module split test-coupling constraint
+- Extended the core module boundary document after inspecting test sources. `commerce-security.test.ts`, `order-fulfillment-idempotency.test.ts` and `ai-task-result-api.test.ts` read `commerce.functions.ts` and locate handler bodies by literal source markers; moving handlers will require coordinated test updates, not only preserving exports.
+- Distinguished source-inspection tests from direct domain writer/query tests. Repository tree contains 226 test/spec files; this is an inventory count, not test execution or coverage proof.
+- Recommended replacing brittle positional source slicing with module-scoped and behavioral tests where feasible. Static inspection only; tests not run.
