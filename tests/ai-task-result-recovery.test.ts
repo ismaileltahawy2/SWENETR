@@ -42,6 +42,7 @@ function makeDatabase() {
     "migrations/0203_ai_task_output_requires_completed_status.sql",
     "migrations/0204_ai_success_requires_persisted_result.sql",
     "migrations/0205_ai_task_runs_start_queued.sql",
+    "migrations/0206_ai_persisted_result_completion_only.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   const db = {
