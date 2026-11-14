@@ -117,8 +117,14 @@ export async function transitionAiTaskRun(
         `UPDATE ai_task_runs
          SET state=?,version=?,updated_at=?
          WHERE task_id=? AND state=? AND version=?
-           AND julianday(updated_at) <= julianday(?)`,
-      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion, candidate.now),
+           AND julianday(updated_at) <= julianday(?)
+           AND EXISTS (
+             SELECT 1 FROM ai_task_state_events prior
+             WHERE prior.task_id=ai_task_runs.task_id
+               AND prior.version=?
+               AND julianday(prior.occurred_at) <= julianday(?)
+           )`,
+      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion, candidate.now, candidate.expectedVersion, candidate.now),
       db.prepare(
         `INSERT INTO ai_task_state_events
           (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
