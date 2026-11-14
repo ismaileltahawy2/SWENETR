@@ -47,6 +47,9 @@ function makeDatabase() {
         async first<T>() {
           return (sqlite.query(sql).get(...values as never[]) as T | null) ?? null;
         },
+        async all<T>() {
+          return sqlite.query(sql).all(...values as never[]) as T[];
+        },
         async run() {
           const result = sqlite.query(sql).run(...values as never[]);
           return { meta: { changes: result.changes } };
