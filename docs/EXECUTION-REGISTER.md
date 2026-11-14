@@ -297,3 +297,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Identified unresolved evidence: original identity-table DDL/migration was not located in the inspected migration-name set; complete trigger, reviewer-transition and historical-consumer audit remains open.
 - Confirmed the canonical key is a deterministic normalized specification tuple, not a versioned identity lifecycle or category-specific specification registry.
 - No runtime or schema change. Static source inspection only; no tests run.
+
+### Inventory quantity write ownership inventory — 2026-11-14
+
+- Added `docs/SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md` with source-backed quantity writers, ownership, transaction boundaries, migration guards and test-source crosswalk.
+- Confirmed four quantity paths: initial listing stock, order decrement, one-time cancellation restoration, and explicit merchant restock event whose AFTER INSERT trigger applies quantity.
+- Distinguished cancellation restoration from physical replenishment; cancellation does not append a restock event or advance the restock epoch.
+- Distinguished listing pause/hide route effects from quantity changes.
+- Mapped tests for stock claim, concurrency, idempotent replay, cancellation guards and restock epochs. Test files were inspected only; no local Bun run is claimed.
+- Remaining: exhaustive branch-wide SQL/trigger/script search and historical trigger replacement/drop ordering; no writer extraction or schema change authorized.
