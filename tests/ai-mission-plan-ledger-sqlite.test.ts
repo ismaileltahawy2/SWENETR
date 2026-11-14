@@ -78,7 +78,10 @@ function insertPlan(db: Database, overrides: Record<string, unknown> = {}) {
   };
   db.query(`INSERT INTO ai_mission_plans
     (parent_task_id,tenant_id,principal_id,plan_json,plan_digest,created_at)
-    VALUES ($parent_task_id,$tenant_id,$principal_id,$plan_json,$plan_digest,$created_at)`).run(values);
+    VALUES (?,?,?,?,?,?)`).run(
+      values.parent_task_id, values.tenant_id, values.principal_id,
+      values.plan_json, values.plan_digest, values.created_at,
+    );
 }
 
 test("mission-plan migration binds immutable plans to a policy-checked root task", () => {
