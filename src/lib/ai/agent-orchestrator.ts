@@ -99,18 +99,20 @@ export async function dispatchAgentTask(input: {
   }
 
   const controller = new AbortController();
-  const forwardAbort = () => controller.abort(input.signal?.reason);
-  input.signal?.addEventListener("abort", forwardAbort, { once: true });
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  let onCallerAbort: (() => void) | undefined;
   const interrupted = new Promise<"deadline_exceeded" | "cancelled">((resolve) => {
     timeoutHandle = setTimeout(() => {
       controller.abort("task_deadline_expired");
       resolve("deadline_exceeded");
     }, remainingMs);
-    input.signal?.addEventListener("abort", () => {
+    onCallerAbort = () => {
       controller.abort(input.signal?.reason);
       resolve("cancelled");
-    }, { once: true });
+    };
+    input.signal?.addEventListener("abort", onCallerAbort, { once: true });
+    // Close the race between the initial aborted check and listener registration.
+    if (input.signal?.aborted) onCallerAbort();
   });
 
   try {
@@ -131,6 +133,6 @@ export async function dispatchAgentTask(input: {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_failed" };
   } finally {
     if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
-    input.signal?.removeEventListener("abort", forwardAbort);
+    if (onCallerAbort) input.signal?.removeEventListener("abort", onCallerAbort);
   }
 }
