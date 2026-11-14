@@ -2,7 +2,6 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
 import type { AiTaskEnvelope } from "./task-contract";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
-import { loadAiMissionPlan } from "./mission-plan-ledger";
 import { assessMissionChildRecovery } from "./mission-child-recovery";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 
@@ -66,7 +65,7 @@ export async function loadMissionRecoverySnapshot(
   }));
   const projection = projectMissionLifecycle({
     parentTaskId: loaded.parentTaskId,
-    plan: loadedPlan,
+    plan: loaded.plan,
     children: lifecycleChildren,
     maxConcurrency: input.maxConcurrency,
   });
