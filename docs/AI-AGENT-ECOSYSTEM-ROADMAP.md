@@ -484,3 +484,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The canonical mission child contract and both root/child audit-chain validators now snapshot bounded plain-data inputs before reading nested fields or event arrays.
 - Accessor-backed request, link, task-row, and audit-event collections fail closed without executing getters. This extends the same boundary already applied to the mission planners and persisted loaders.
 - Added adversarial tests for the canonical contract and both audit validators.
+
+### Mission result and dispatch boundary corrections (2026-11-14)
+- Direct child-dispatch readiness now snapshots its outer request using own data descriptors before reading parent, plan, child, role, time, or handler registry fields. Accessor-backed request fields fail closed without invoking getters.
+- Persisted result aggregation now uses the same immutable request snapshot for both the initial audit read and the final race-confirmation read; caller mutation during asynchronous processing cannot redirect the second read.
+- Missing result records are mandatory only for succeeded children, matching the database invariant that success requires a persisted result. Policy-rejected/failed/cancelled tasks may terminate without synthetic result payloads; supplied payloads still must pass strict task/result identity and state matching.
+- Added adversarial request-boundary and policy-rejection regression tests. Dispatch remains proposal-only and result projection remains read-only.
