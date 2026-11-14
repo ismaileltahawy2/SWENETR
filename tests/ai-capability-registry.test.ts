@@ -3,6 +3,7 @@ import {
   AGENT_CAPABILITIES,
   authorizeAgentCapability,
   listAgentCapabilities,
+  isReadCapabilityId,
 } from "../src/lib/ai/capability-registry";
 
 const base = {
@@ -209,5 +210,17 @@ describe("SWENETR agent capability registry", () => {
     })).toMatchObject({ allowed: true, effect: "read" });
   });
 
+
+
+  test("read adapter validator derives its accepted IDs from the registry and excludes prepare capabilities", () => {
+    const registeredReads = listAgentCapabilities().filter((entry) => entry.mode === "read");
+    expect(registeredReads.length).toBeGreaterThan(0);
+    for (const entry of registeredReads) {
+      expect(isReadCapabilityId(entry.id)).toBe(true);
+    }
+    expect(isReadCapabilityId(AGENT_CAPABILITIES.supplierWorkspacePrepare.id)).toBe(false);
+    expect(isReadCapabilityId("finance.money.move")).toBe(false);
+    expect(isReadCapabilityId(null)).toBe(false);
+  });
 
 });
