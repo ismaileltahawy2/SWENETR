@@ -35,6 +35,9 @@ import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
+import { loadAiMissionPlan } from "../ai/mission-plan-ledger";
+import { projectMissionLifecycle } from "../ai/mission-lifecycle-projection";
+import { decideMissionParentReconciliation } from "../ai/mission-parent-reconciliation";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
@@ -2832,6 +2835,82 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
     })),
   };
 });
+
+
+/**
+ * Owner-scoped, read-only mission status. The persisted plan is revalidated
+ * against the current server registry; no child work is created or dispatched.
+ */
+export const getMyAiMissionStatus = createServerFn({ method: "GET" })
+  .validator(z.object({ taskId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+
+    const row = await db.prepare(
+      `SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json,state,version
+       FROM ai_task_runs
+       WHERE task_id=? AND tenant_id=? AND principal_kind='human' AND principal_id=?
+       LIMIT 1`,
+    ).bind(data.taskId, actor.id, actor.id).first<{
+      task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
+      envelope_json: string; state: string; version: number;
+    }>();
+    if (!row) return { ok: false as const, reason: "task_not_found" as const };
+
+    const parsedEnvelope = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
+    if (!parsedEnvelope.success || parsedEnvelope.data.taskId !== row.task_id ||
+        parsedEnvelope.data.tenantId !== actor.id ||
+        parsedEnvelope.data.principal.kind !== "human" ||
+        parsedEnvelope.data.principal.id !== actor.id ||
+        parsedEnvelope.data.parentTaskId !== null || parsedEnvelope.data.mode !== "read" ||
+        row.tenant_id !== actor.id || row.principal_kind !== "human" ||
+        row.principal_id !== actor.id || !Number.isSafeInteger(row.version) || row.version < 0) {
+      return { ok: false as const, reason: "task_scope_mismatch" as const };
+    }
+
+    const loaded = await loadAiMissionPlan(db, {
+      parentTaskId: data.taskId,
+      tenantId: actor.id,
+      principalId: actor.id,
+      role: actor.role,
+    });
+    if (!loaded.ok) return { ok: false as const, reason: loaded.reason };
+
+    // Child-task persistence is intentionally not activated yet. Until each
+    // child has an independently authorized ledger record, the projection
+    // exposes planned steps as pending rather than inferring execution.
+    const projection = projectMissionLifecycle({
+      parentTaskId: data.taskId,
+      plan: loaded.plan,
+      children: [],
+    });
+    if (!projection.accepted) {
+      return { ok: false as const, reason: "mission_integrity_failure" as const };
+    }
+    const reconciliation = decideMissionParentReconciliation({
+      parentTask: parsedEnvelope.data,
+      parentState: row.state,
+      expectedVersion: row.version,
+      projection,
+    });
+    if (!reconciliation.accepted) {
+      return { ok: false as const, reason: "mission_reconciliation_rejected" as const };
+    }
+    return {
+      ok: true as const,
+      taskId: data.taskId,
+      state: row.state,
+      version: row.version,
+      plan: loaded.plan,
+      progress: projection.progress,
+      unresolvedStepIds: projection.unresolvedStepIds,
+      reconciliation,
+      executable: false as const,
+      childDispatchEnabled: false as const,
+    };
+  });
 
 
 /** Read the append-only transition history for one task owned by the current human principal. */
