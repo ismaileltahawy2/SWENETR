@@ -5,6 +5,7 @@ import { loadAiMissionPlan } from "./mission-plan-ledger";
 import type { SwenetrRole } from "./capability-registry";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateMissionRootAuditChain } from "./mission-root-audit-chain";
 import {
   validateMissionChildAuditChain,
@@ -81,6 +82,11 @@ export async function loadMissionChildAuditSnapshot(
     now: string;
   },
 ): Promise<MissionChildAuditSnapshotResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, executable: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (!input || typeof input.parentTaskId !== "string" || !input.parentTaskId.trim() ||
       typeof input.tenantId !== "string" || !input.tenantId.trim() ||
       typeof input.principalId !== "string" || !input.principalId.trim() ||
