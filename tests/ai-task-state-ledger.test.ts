@@ -36,6 +36,7 @@ function createDatabase() {
     "0202_ai_completed_read_requires_exact_evidence.sql",
     "0203_ai_task_output_requires_completed_status.sql",
     "0204_ai_success_requires_persisted_result.sql",
+    "0205_ai_task_runs_start_queued.sql",
   ]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
   }
@@ -72,6 +73,29 @@ describe("durable AI task state ledger", () => {
       expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
         ok: false, reason: "task_conflict",
       });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects direct insertion of non-queued or non-zero-version task runs", () => {
+    const { sqlite } = createDatabase();
+    try {
+      const insert = sqlite.query(`INSERT INTO ai_task_runs
+        (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+         approval_ref,envelope_json,state,version,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+      const envelope = JSON.stringify(task);
+      expect(() => insert.run(
+        task.taskId, task.tenantId, "human", "user-1", "read", null, null,
+        envelope, "succeeded", 0, now, now,
+      )).toThrow("AI task runs must start queued at version zero");
+      expect(() => insert.run(
+        task.taskId, task.tenantId, "human", "user-1", "read", null, null,
+        envelope, "queued", 1, now, now,
+      )).toThrow("AI task runs must start queued at version zero");
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
     } finally {
       sqlite.close();
     }
