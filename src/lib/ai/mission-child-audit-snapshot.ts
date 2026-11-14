@@ -230,7 +230,7 @@ export async function loadMissionChildAuditSnapshot(
     // Re-read every child row and its complete event chain after validation.
     // A transition committed after the first batched read invalidates this
     // composite snapshot even when the parent itself has not changed.
-    const [tasksAfterResult, eventsAfterResult, linksAfterResult] = await db.batch([
+    const [tasksAfterResult, eventsAfterResult, linksAfterResult, parentAfterResult] = await db.batch([
       db.prepare(
         "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id IN (" + placeholders + ")",
       ).bind(...ids),
@@ -240,10 +240,14 @@ export async function loadMissionChildAuditSnapshot(
       db.prepare(
         "SELECT parent_task_id,step_id,child_task_id,tenant_id,principal_id,assigned_agent_id,created_at FROM ai_mission_child_links WHERE parent_task_id=? ORDER BY step_id",
       ).bind(input.parentTaskId),
+      db.prepare(
+        "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
+      ).bind(input.parentTaskId),
     ]);
     const tasksAfter = (tasksAfterResult.results ?? []) as TaskRow[];
     const eventsAfter = (eventsAfterResult.results ?? []) as EventRow[];
     const linksAfter = (linksAfterResult.results ?? []) as LinkRow[];
+    const parentAfter = parentAfterResult.results?.[0] as TaskRow | undefined;
     const stableRows = <T>(rows: T[], keys: (keyof T)[]) =>
       rows.map((row) => keys.map((key) => row[key])).sort((a, b) =>
         JSON.stringify(a).localeCompare(JSON.stringify(b)));
@@ -269,15 +273,7 @@ export async function loadMissionChildAuditSnapshot(
       return { ok: false, executable: false, reason: "audit_chain_invalid" };
     }
 
-    // Re-read the parent after child/event validation. A concurrent parent
-    // transition invalidates this composite read model; callers must reload.
-    const parentAfter = await db.prepare(
-      "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
-    ).bind(input.parentTaskId).first<{
-      task_id: string; tenant_id: string; principal_kind: string;
-      principal_id: string; mode: string; envelope_json: string; state: string;
-      version: number; created_at: string; updated_at: string;
-    }>();
+    // Parent and child rows, event chains, and immutable links were re-read in one final D1 batch.
     if (!parentAfter || parentAfter.task_id !== parent.task_id ||
         parentAfter.tenant_id !== parent.tenant_id ||
         parentAfter.principal_kind !== parent.principal_kind ||
