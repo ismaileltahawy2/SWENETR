@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { persistAiMissionPlan } from "../src/lib/ai/mission-plan-ledger";
+import { loadAiMissionPlan, persistAiMissionPlan } from "../src/lib/ai/mission-plan-ledger";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const principalId = "user-1";
@@ -25,7 +25,7 @@ const proposal = {
 };
 
 function fakeDatabase(state = "policy_checked") {
-  const plans = new Map<string, { tenant_id: string; principal_id: string; plan_digest: string }>();
+  const plans = new Map<string, { tenant_id: string; principal_id: string; plan_digest: string; plan_json: string }>();
   const parent = {
     tenant_id: tenantId,
     principal_kind: "human",
@@ -48,6 +48,7 @@ function fakeDatabase(state = "policy_checked") {
             plans.set(String(args[0]), {
               tenant_id: String(args[1]),
               principal_id: String(args[2]),
+              plan_json: String(args[3]),
               plan_digest: String(args[4]),
             });
             return { meta: { changes: 1 } };
