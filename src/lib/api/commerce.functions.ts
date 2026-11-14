@@ -44,6 +44,7 @@ import { aiConversationRequestSchema, parseAiConversationRequest } from "../ai/c
 import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
 import { classifyAiConversationIntentSafely, defaultAiConversationIntentClassifier } from "../ai/conversation-intent-classifier";
 import { getAiConversationClarificationMessage } from "../ai/conversation-clarification";
+import { AI_AGENT_ECOSYSTEM, validateAgentEcosystemCatalog } from "../ai/agent-ecosystem-catalog";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
@@ -3126,6 +3127,8 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
     agents,
     capabilities,
     capabilityCoverage,
+    ecosystem: AI_AGENT_ECOSYSTEM,
+    ecosystemIntegrity: validateAgentEcosystemCatalog(),
     metricsWindow: "latest_500_tasks" as const,
     sampledTaskCount: metrics.sampledTaskCount,
     validTaskCount: metrics.validTaskCount,
