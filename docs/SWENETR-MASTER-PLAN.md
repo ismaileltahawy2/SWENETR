@@ -1352,3 +1352,11 @@ Added `docs/SWENETR-CORE-ADAPTER-EXTRACTION-READINESS-MATRIX-20261114.md`, mappi
 
 ### Adapter extraction test migration and vertical-slice gate — 2026-11-14
 Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20261114.md`. Mapped the three directly source-coupled test files and their behavioral responsibilities; specified the migration order from pure-domain and D1 integration tests through request-context and TanStack transport proof. Identified `getPublicStats` as a candidate read-only first slice only after exhaustive caller closure and production-build proof. No handler move or runtime change is authorized yet.
+
+
+## Server request-context contract — 2026-11-14
+
+- Added `docs/SWENETR-SERVER-REQUEST-CONTEXT-CONTRACT-AND-PROOF-PLAN-20261114.md` as a source-grounded architecture contract for Worker bindings, D1 handle/session semantics, cookie-backed identity, trusted edge-IP metadata, rate limiting and separate domain authorization layers.
+- The contract explicitly records that `currentUser(db?)` defaults to `requireDb()` (raw binding) and does not universally guarantee `first-primary`; callers requiring that session must pass and preserve the same session-bound handle.
+- It defines 12 proof gates spanning runtime isolation, binding resolution, D1 handle identity, cookie/session behavior, authorization separation, edge IP, rate-limit parity, TanStack transport, write/recovery parity, security regression and exact-head evidence.
+- Caller closure, request-context tests, exact-head build and hosted D1 proof remain open. No runtime extraction or code/schema/financial change is authorized by this record.
