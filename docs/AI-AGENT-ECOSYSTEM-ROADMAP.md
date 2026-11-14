@@ -212,3 +212,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Retrieval verifies the stored SHA-256 digest, validates the stored plan shape, recomputes current capability and specialist assignments from server-owned registries for the authenticated role, and confirms the result remains inside the parent's capability ceiling.
 - Tampered, malformed, stale-registry, cross-tenant, cross-principal, and malformed-input cases fail closed. The loader returns a validated non-executable plan only; it does not authorize child resources or dispatch.
 - Added tests for owner-bound loading, digest tampering, and cross-tenant rejection. The persistence API and loader remain internal primitives; no public mission endpoint is enabled.
+
+
+### Database-level mission-plan structural enforcement (2026-11-14)
+- Strengthened the immutable-plan insert trigger so direct SQL inserts must contain bounded step objects with valid step identifiers, text capability and server-assigned agent identifiers, dependency arrays, and correctly typed optional resource identifiers.
+- The trigger independently rejects capabilities outside the parent task ceiling, duplicate step IDs, duplicate dependencies, self-dependencies, and dependencies that do not identify another stored step.
+- Added SQLite migration regression cases for missing required fields, malformed step IDs, duplicate steps/dependencies, self-dependencies, and unknown dependencies.
+- The application validator remains responsible for full graph cycle detection and canonical topological ordering; the database trigger is a second boundary, not a replacement. SQLite execution of this new test set remains pending CI.
