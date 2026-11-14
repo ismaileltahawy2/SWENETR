@@ -1253,3 +1253,7 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 ### Core read-boundary audit (2026-11-14)
 - See `SWENETR-PUBLIC-CUSTOMER-MERCHANT-READ-BOUNDARY-AUDIT-20261114.md` for public, customer, merchant and AI commerce read scopes and currency-lineage gaps.
 - See `SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md` for financial ledger guard and coordinated lineage rollout requirements.
+
+
+### Cancellation and compensation lifecycle
+- See `SWENETR-ORDER-CANCELLATION-REFUND-REVERSAL-LIFECYCLE-20261114.md` for the supported pre-allocation cancellation boundary and the still-unimplemented refund/post-allocation compensation capability. Preserve fail-closed terminal-state guards until a source-scoped paired-ledger workflow is designed and verified.
