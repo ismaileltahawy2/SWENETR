@@ -127,3 +127,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The capability registry now freezes every policy object and its role/resource allow-lists at runtime, then freezes the exported registry and each returned registry snapshot.
 - This closes the mutation path left by TypeScript `readonly`: server authorization and task construction consume stable policy definitions for the process lifetime.
 - Regression coverage verifies the outer registry, returned snapshots, policy records and both allow-list arrays are frozen.
+
+
+### Trusted resource-owner lookup hardening
+- Authorization now resolves owner facts only from own data properties on the server-provided ownership map. Prototype-inherited entries are ignored, and accessor properties are never invoked.
+- Missing or accessor-backed private-resource ownership fails closed as `resource_owner_unresolved` before capability authorization.
+- Added regressions for inherited owner entries and getter-backed owner entries, including a zero-getter-invocation assertion.
