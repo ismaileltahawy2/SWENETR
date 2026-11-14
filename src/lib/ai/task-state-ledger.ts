@@ -22,7 +22,7 @@ function isValidActor(actor: unknown): actor is Actor {
     && candidate.id.length <= 128;
 }
 
-function isValidTimestamp(value: unknown): value is string {
+export function isValidAiTaskTimestamp(value: unknown): value is string {
   return typeof value === "string"
     && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
     && Number.isFinite(Date.parse(value));
@@ -43,7 +43,7 @@ export async function createAiTaskRun(
   const candidate = safeInput as typeof input;
   const parsed = aiTaskEnvelopeSchema.safeParse(candidate.task);
   const actor = candidate.actor;
-  if (!parsed.success || !isValidActor(actor) || !isValidTimestamp(candidate.now)) {
+  if (!parsed.success || !isValidActor(actor) || !isValidAiTaskTimestamp(candidate.now)) {
     return { ok: false, reason: "invalid_task" };
   }
   const task = parsed.data;
@@ -101,7 +101,7 @@ export async function transitionAiTaskRun(
     || !Number.isSafeInteger(candidate.expectedVersion + 1)
     || typeof candidate.reasonCode !== "string" || !candidate.reasonCode.trim()
     || candidate.reasonCode.length > 128
-    || !isValidActor(candidate.actor) || !isValidTimestamp(candidate.now)
+    || !isValidActor(candidate.actor) || !isValidAiTaskTimestamp(candidate.now)
     || (candidate.allowDeadlineTimeout !== undefined && typeof candidate.allowDeadlineTimeout !== "boolean")) {
     return { ok: false, reason: "invalid_transition" };
   }
