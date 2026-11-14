@@ -109,6 +109,64 @@ describe("read-only specialist adapter boundaries", () => {
     expect(JSON.stringify(result)).not.toContain("delivery_address");
   });
 
+  test("merchant order timeline is constrained by both authenticated merchant and order", async () => {
+    let sql = "";
+    let bindings: unknown[] = [];
+    const db = {
+      prepare(query: string) {
+        sql = query;
+        return {
+          bind(...values: unknown[]) {
+            bindings = values;
+            return {
+              async all() {
+                return { results: [{ id: "event-1", event_type: "accepted", created_at: "2026-11-14T07:30:00.000Z" }] };
+              },
+            };
+          },
+        };
+      },
+    };
+    const task = makeTask({ id: "merchant-1", role: "merchant" }, "orders.merchant.timeline.read-own", "merchant-timeline");
+    task.resourceScope[0].id = "order-9";
+    const result = await createMerchantOperationsHandler(db as never)({ task });
+    expect(sql).toContain("WHERE o.merchant_id = ?");
+    expect(sql).toContain("AND o.id = ?");
+    expect(sql).toContain("e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+    expect(bindings).toEqual(["merchant-1", "order-9"]);
+    expect(result).toMatchObject({ sideEffectsPerformed: false, output: { events: [{ id: "event-1", eventType: "accepted" }] } });
+    expect(JSON.stringify(result)).not.toContain("note");
+  });
+
+  test("buyer order timeline is constrained by both authenticated customer and order", async () => {
+    let sql = "";
+    let bindings: unknown[] = [];
+    const db = {
+      prepare(query: string) {
+        sql = query;
+        return {
+          bind(...values: unknown[]) {
+            bindings = values;
+            return {
+              async all() {
+                return { results: [{ id: "event-2", event_type: "fulfilled", created_at: "2026-11-14T07:45:00.000Z" }] };
+              },
+            };
+          },
+        };
+      },
+    };
+    const task = makeTask({ id: "customer-1", role: "customer" }, "orders.customer.timeline.read-own", "buyer-timeline");
+    task.resourceScope[0].id = "order-10";
+    const result = await createBuyerSupportHandler(db as never)({ task });
+    expect(sql).toContain("WHERE o.customer_user_id = ?");
+    expect(sql).toContain("AND o.id = ?");
+    expect(sql).toContain("e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+    expect(bindings).toEqual(["customer-1", "order-10"]);
+    expect(result).toMatchObject({ sideEffectsPerformed: false, output: { events: [{ id: "event-2", eventType: "fulfilled" }] } });
+    expect(JSON.stringify(result)).not.toContain("note");
+  });
+
   test("specialists reject a mismatched resource before touching the database", async () => {
     let queries = 0;
     const db = { prepare() { queries += 1; throw new Error("query must not run"); } };
