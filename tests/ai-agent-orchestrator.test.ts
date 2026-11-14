@@ -238,6 +238,72 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+
+  test("denies role escalation before invoking any merchant-only specialist", () => {
+    const merchantTask = createSessionBoundAiTask({
+      actor: { id: "customer-role-probe", role: "customer" },
+      capabilityId: "inventory.merchant.read-own",
+      now,
+      idempotencyKey: "customer-cannot-read-merchant-inventory",
+      createId: (() => {
+        let n = 0;
+        return () => (++n === 1
+          ? "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+          : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2");
+      })(),
+    });
+    expect(merchantTask).toBeNull();
+  });
+
+  test("denies direct task routing when authenticated role is outside the assigned agent role set", () => {
+    const task = createSessionBoundAiTask({
+      actor: { id: "merchant-role-probe", role: "merchant" },
+      capabilityId: "inventory.merchant.read-own",
+      now,
+      idempotencyKey: "merchant-role-routing-probe",
+      createId: (() => {
+        let n = 0;
+        return () => (++n === 1
+          ? "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1"
+          : "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2");
+      })(),
+    })!.task;
+    const denied = planAgentDispatch(task, {
+      ...auth,
+      actorId: "merchant-role-probe",
+      tenantId: "merchant-role-probe",
+      role: "customer",
+      resourceOwners: {
+        [resourceOwnerLookupKey(task.resourceScope[0].type, task.resourceScope[0].id)]: "merchant-role-probe",
+      },
+    });
+    expect(denied).toEqual({ accepted: false, reason: "agent_role_denied" });
+  });
+
+  test("does not route prepare-only supplier capabilities to read specialists", () => {
+    const task = createSessionBoundAiTask({
+      actor: { id: "supplier-role-probe", role: "supplier" },
+      capabilityId: "supplier.workspace.prepare",
+      now,
+      idempotencyKey: "supplier-prepare-routing-probe",
+      createId: (() => {
+        let n = 0;
+        return () => (++n === 1
+          ? "cccccccc-cccc-4ccc-8ccc-ccccccccccc1"
+          : "cccccccc-cccc-4ccc-8ccc-ccccccccccc2");
+      })(),
+    })!.task;
+    expect(planAgentDispatch(task, {
+      ...auth,
+      actorId: "supplier-role-probe",
+      tenantId: "supplier-role-probe",
+      role: "supplier",
+      resourceOwners: {
+        [resourceOwnerLookupKey(task.resourceScope[0].type, task.resourceScope[0].id)]: "supplier-role-probe",
+      },
+    })).toEqual({ accepted: false, reason: "unsupported_task_shape" });
+  });
+
   test("private resource ownership remains resolved only through exact typed keys", () => {
     expect(resourceOwnerLookupKey("public_catalog_product", "catalog"))
       .toBe('["public_catalog_product","catalog"]');
