@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import type { MissionCancellationPlan } from "./mission-cancellation-plan";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
 import {
   planMissionParentReconciliation,
@@ -29,6 +30,7 @@ export type PersistedMissionReconciliationResult =
       progress: Extract<ReturnType<typeof import("./mission-lifecycle-projection").projectMissionLifecycle>, { accepted: true }>["progress"];
       unresolvedStepIds: string[];
       reconciliation: MissionReconciliationGateResult;
+      cancellation: MissionCancellationPlan;
     };
 
 /**
@@ -79,5 +81,6 @@ export async function planPersistedMissionReconciliation(
     progress: loaded.projection.progress,
     unresolvedStepIds: loaded.projection.unresolvedStepIds,
     reconciliation,
+    cancellation: loaded.cancellation,
   };
 }
