@@ -3,6 +3,7 @@ import type { SwenetrRole } from "./capability-registry";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import type { MissionCancellationPlan } from "./mission-cancellation-plan";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import {
   planMissionParentReconciliation,
   type MissionReconciliationGateResult,
@@ -51,6 +52,11 @@ export async function planPersistedMissionReconciliation(
     maxConcurrency?: number;
   },
 ): Promise<PersistedMissionReconciliationResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "snapshot_unavailable", detail: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   const loaded = await loadMissionRecoverySnapshot(db, input);
   if (!loaded.ok) {
     return {
