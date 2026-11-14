@@ -3,6 +3,7 @@ import { listAgentCapabilities } from "./capability-registry";
 import { findAgentsForCapability } from "./agent-registry";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { resourceOwnerLookupKey } from "./task-authorization";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export type MissionChildTaskDecision =
   | { accepted: true; executable: false; task: AiTaskEnvelope; stepId: string; assignedAgentId: string }
@@ -23,6 +24,11 @@ export function validateMissionChildTask(input: {
   stepId: string;
   childTask: unknown;
 }): MissionChildTaskDecision {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  input = safeInput as typeof input;
   const parentResult = aiTaskEnvelopeSchema.safeParse(input.parentTask);
   if (!parentResult.success || parentResult.data.mode !== "read" ||
       parentResult.data.parentTaskId !== null || parentResult.data.principal.kind !== "human") {
