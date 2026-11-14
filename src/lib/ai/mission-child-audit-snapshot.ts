@@ -236,7 +236,7 @@ export async function loadMissionChildAuditSnapshot(
     ]);
     const tasksAfter = (tasksAfterResult.results ?? []) as TaskRow[];
     const eventsAfter = (eventsAfterResult.results ?? []) as EventRow[];
-    const stableRows = <T extends Record<string, unknown>>(rows: T[], keys: (keyof T)[]) =>
+    const stableRows = <T>(rows: T[], keys: (keyof T)[]) =>
       rows.map((row) => keys.map((key) => row[key])).sort((a, b) =>
         JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const taskKeys: (keyof TaskRow)[] = [
