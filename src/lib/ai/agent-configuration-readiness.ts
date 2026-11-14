@@ -10,7 +10,9 @@ export type AgentReadinessIssue =
   | "role_policy_mismatch"
   | "capability_assignment_ambiguous"
   | "agent_identity_ambiguous"
-  | "capability_identity_ambiguous";
+  | "capability_identity_ambiguous"
+  | "agent_role_policy_empty"
+  | "capability_policy_invalid";
 
 export interface AgentReadiness {
   agentId: string;
@@ -49,6 +51,7 @@ export function evaluateAgentConfigurationReadiness(
     if (agent.lifecycle !== "active") issues.add("agent_not_active");
     if ((agentIdCounts.get(agent.id) ?? 0) > 1) issues.add("agent_identity_ambiguous");
     if (agent.capabilityIds.length === 0) issues.add("no_capabilities_assigned");
+    if (agent.allowedRoles.length === 0) issues.add("agent_role_policy_empty");
     for (const capabilityId of agent.capabilityIds) {
       if ((capabilityIdCounts.get(capabilityId) ?? 0) > 1) {
         issues.add("capability_identity_ambiguous");
@@ -57,6 +60,9 @@ export function evaluateAgentConfigurationReadiness(
       if (!capability) {
         issues.add("capability_missing");
         continue;
+      }
+      if (capability.allowedRoles.length === 0 || capability.resourceTypes.length === 0 || !capability.id.trim()) {
+        issues.add("capability_policy_invalid");
       }
       if (capability.mode !== "read") issues.add("capability_not_read_only");
       if (capability.executionEnabled || agent.sideEffectsAllowed) {
