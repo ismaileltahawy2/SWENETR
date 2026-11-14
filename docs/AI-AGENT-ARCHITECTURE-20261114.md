@@ -22,6 +22,7 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - `submitAiConversationRead` is now an authenticated message-to-answer server endpoint. It obtains the actor from the current session, validates the bounded request, resolves an untrusted proposal, creates one session-bound task, passes that exact task into the existing read executor, rechecks order ownership, dispatches the specialist, persists the result, and returns the evidence-bound answer. The legacy `readAiCommerceResource` endpoint remains available and now also returns the validated answer.
 - A dependency-free Arabic/English intent fallback recognizes a deliberately small set of catalog, merchant directory, public statistics, customer/merchant order, order timeline, and merchant inventory requests. It is a deterministic rules baseline, not an LLM. An optional proposal may be supplied by a future server-side classifier, but all proposals still pass the same registry/role/read-only gate.
 - The `/ai` workspace now exposes a conversational read interface and preserves the same request UUID across ambiguous transport retries. The existing explicit capability controls and task audit/history remain available.
+- `getAiAgentControlPlane` exposes a read-only owner/admin view of registered agents, capability policy, and per-capability counts from at most the latest 500 task records. `/admin/ai-agents` presents this registry and usage view; it intentionally does not mutate agent lifecycle or permissions.
 
 ## Trust boundaries
 
@@ -44,7 +45,7 @@ Conversation history/memory is not yet persisted. Each request is independently 
 
 1. Add a server-side model-provider adapter only after provider choice, credentials, cost limits, data minimization, and fallback behavior are established; keep its proposal untrusted.
 2. Add bounded, tenant-isolated conversation context with explicit retention, deletion, and no cross-user memory reuse.
-3. Add owner control-plane views over the existing agent registry and task/event records.
+3. Extend the owner control plane with audited lifecycle/configuration changes only after a persisted policy store, approval model, and rollback behavior are specified.
 4. Add verified delegation only after principal identity, capability intersection, tenant/resource inheritance, expiry, revocation, and audit evidence are enforced end-to-end.
 5. Expand specialist coverage only when a bounded capability and its data projection are ready.
 
@@ -55,6 +56,7 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ## Verification record
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
-- Current head `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
-- No local Bun test run is claimed; the verification statement above refers to the exact-head CircleCI check only.
+- Commit `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
+- The integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, and owner control-plane UI/API have been committed after that passing code head. Exact-head CI for the latest implementation is pending and must pass before those additions are marked verified.
+- No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
