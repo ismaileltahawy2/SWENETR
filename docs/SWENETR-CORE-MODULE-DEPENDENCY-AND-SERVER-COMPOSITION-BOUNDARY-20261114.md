@@ -146,3 +146,24 @@ Preserve cookie attributes, expiry handling, session lookup semantics, rate-limi
 ### Extraction order adjustment
 
 Before splitting capability-family server adapters, extract and test the request/session context behind a small, stable server-only interface. Then migrate one low-risk read-only adapter family. Keep owner, reviewer and financial handlers on the original path until the context interface has dedicated security tests. This reduces the risk of accidentally changing authentication semantics across 31 current-user call sites.
+
+
+## Session-context call-site semantics — line-level refinement
+
+A focused scan of every call site refines the earlier counts:
+- All 31 `currentUser` call sites pass an explicit database/session object; there are no zero-argument `currentUser()` invocations in the current API module.
+- 33 call sites explicitly acquire `requireDb().withSession("first-primary")`.
+- Other `requireDb()` uses intentionally do not request a first-primary session, including public catalog/merchant/stats reads and public-message persistence/rate limiting.
+- Registration and login both use first-primary for rate-limit/account/session operations; logout uses first-primary for deletion of the current session.
+- The current `currentUser(db = requireDb())` default parameter is therefore not exercised by the inspected 31 call sites. Removing or changing it may still affect future callers, so treat that as an implementation decision, not a cleanup assumption.
+
+### Required request-context API shape
+
+Do not create a single helper that silently forces first-primary on every database access. The extraction must preserve an explicit choice between:
+- `getDatabase()`: ordinary binding-backed D1 access for existing public/read paths that do not currently request first-primary;
+- `getPrimaryDatabase()`: explicit `withSession("first-primary")` access for actor/session-sensitive and mutation paths;
+- `getSessionActor(db)`: cookie lookup against the exact database handle supplied by the caller, never an internally reacquired handle;
+- `setSessionCookie(...)`: unchanged response header attributes and max-age semantics;
+- narrowly scoped request metadata/rate-limit primitives.
+
+The exact names are illustrative; the semantic distinction is mandatory. Avoid hiding session consistency inside actor lookup. The caller must continue to acquire the database handle first and pass that same handle into actor resolution and subsequent protected reads/writes.
