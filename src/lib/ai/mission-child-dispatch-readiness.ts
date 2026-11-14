@@ -55,7 +55,7 @@ type ChildInput = {
   parentTaskId: string;
   state: AiTaskState;
   version: number;
-  task: unknown;
+  task: AiTaskEnvelope;
   authorizationContext: AiTaskAuthorizationContext;
 };
 
@@ -120,6 +120,13 @@ export function planReadyMissionChildDispatches(input: {
   }
 
   const stepIds = new Set(input.plan.orderedSteps.map((step) => step.stepId));
+  if (stepIds.size !== input.plan.orderedSteps.length ||
+      input.plan.orderedSteps.some((step) =>
+        !step || typeof step.stepId !== "string" || !step.stepId.trim() ||
+        typeof step.assignedAgentId !== "string" || !step.assignedAgentId.trim()
+      )) {
+    return { accepted: false, executable: false, reason: "invalid_plan" };
+  }
   const seenSteps = new Set<string>();
   const seenTasks = new Set<string>();
   const children: ChildInput[] = [];
@@ -145,13 +152,35 @@ export function planReadyMissionChildDispatches(input: {
     if (!Number.isSafeInteger(child.version) || (child.version as number) < 0) {
       return { accepted: false, executable: false, reason: "invalid_version" };
     }
-    if (!isServerAuthorizationContext(child.authorizationContext, parent, input.role, input.now) ||
-        !child.task || typeof child.task !== "object") {
+    if (!isServerAuthorizationContext(child.authorizationContext, parent, input.role, input.now)) {
       return { accepted: false, executable: false, reason: "invalid_authorization_context" };
+    }
+    const contract = validateMissionChildTask({
+      parentTask: parent,
+      plan: input.plan,
+      stepId: child.stepId,
+      childTask: child.task,
+    });
+    if (!contract.accepted || contract.task.taskId !== child.taskId) {
+      return {
+        accepted: false,
+        executable: false,
+        reason: "child_contract_rejected",
+        stepId: child.stepId,
+        detail: contract.accepted ? "child_task_id_mismatch" : contract.reason,
+      };
     }
     seenSteps.add(child.stepId);
     seenTasks.add(child.taskId);
-    children.push(child as unknown as ChildInput);
+    children.push({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      parentTaskId: child.parentTaskId,
+      state: child.state,
+      version: child.version as number,
+      task: contract.task,
+      authorizationContext: child.authorizationContext as AiTaskAuthorizationContext,
+    });
   }
 
   const lifecycle = projectMissionLifecycle({
@@ -188,21 +217,7 @@ export function planReadyMissionChildDispatches(input: {
       continue;
     }
 
-    const contract = validateMissionChildTask({
-      parentTask: parent,
-      plan: input.plan,
-      stepId: child.stepId,
-      childTask: child.task,
-    });
-    if (!contract.accepted || contract.task.taskId !== child.taskId) {
-      return {
-        accepted: false, executable: false, reason: "child_contract_rejected",
-        stepId: child.stepId,
-        detail: contract.accepted ? "child_task_id_mismatch" : contract.reason,
-      };
-    }
-
-    const dispatch = planAgentDispatch(contract.task, child.authorizationContext);
+    const dispatch = planAgentDispatch(child.task, child.authorizationContext);
     if (!dispatch.accepted) {
       return {
         accepted: false, executable: false, reason: "agent_dispatch_rejected",
@@ -211,7 +226,7 @@ export function planReadyMissionChildDispatches(input: {
     }
     const step = stepById.get(child.stepId);
     if (!step || dispatch.agent.id !== step.assignedAgentId ||
-        dispatch.agent.id !== contract.assignedAgentId) {
+        dispatch.agent.id !== step.assignedAgentId) {
       return {
         accepted: false, executable: false, reason: "agent_dispatch_rejected",
         stepId: child.stepId, detail: "server_agent_assignment_mismatch",
