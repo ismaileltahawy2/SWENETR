@@ -4,6 +4,7 @@ import {
   aiTaskEnvelopeSchema,
   canTransitionAiTask,
   isTerminalAiTaskState,
+  isAiTaskState,
 } from "../src/lib/ai/task-contract";
 
 const task = {
@@ -136,6 +137,15 @@ describe("SWENETR AI task contracts", () => {
       ...delegation,
       capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
     }).success).toBe(false);
+  });
+
+  test("fails closed for unknown runtime lifecycle states", () => {
+    expect(isAiTaskState("queued")).toBe(true);
+    expect(isAiTaskState("completed")).toBe(false);
+    expect(isAiTaskState(null)).toBe(false);
+    expect(canTransitionAiTask("unknown", "queued")).toBe(false);
+    expect(canTransitionAiTask("queued", "unknown")).toBe(false);
+    expect(isTerminalAiTaskState("unknown")).toBe(false);
   });
 
   test("enforces an explicit task lifecycle and terminal states", () => {
