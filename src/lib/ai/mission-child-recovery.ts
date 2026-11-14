@@ -35,6 +35,7 @@ export type MissionChildRecoveryAssessment =
       staleRequiresReconciliation: string[];
       requiresInFlightResolution: string[];
       terminal: string[];
+      terminalSteps: Array<{ stepId: string; taskId: string; state: AiTaskState }>;
       healthy: string[];
     }
   | {
@@ -87,6 +88,7 @@ export function assessMissionChildRecovery(input: {
   const staleRequiresReconciliation: string[] = [];
   const requiresInFlightResolution: string[] = [];
   const terminal: string[] = [];
+  const terminalSteps: Array<{ stepId: string; taskId: string; state: AiTaskState }> = [];
   const healthy: string[] = [];
   const nowMs = Date.parse(input.now);
 
@@ -132,6 +134,7 @@ export function assessMissionChildRecovery(input: {
 
     if (isTerminalAiTaskState(state)) {
       terminal.push(child.taskId);
+      terminalSteps.push({ stepId: child.stepId, taskId: child.taskId, state });
       continue;
     }
     if (expired && state === "executing") {
@@ -167,6 +170,7 @@ export function assessMissionChildRecovery(input: {
     staleRequiresReconciliation,
     requiresInFlightResolution,
     terminal,
+    terminalSteps,
     healthy,
   };
 }
