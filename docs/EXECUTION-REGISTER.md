@@ -532,3 +532,8 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
 - Active fulfillment uses current 250bp and 50/20/20/10 helpers; migration 0171 blocks new legacy/mixed-version allocation inserts, while migration 0151 preserves historical 100bp/v1 snapshots. Focused tests distinguish current admission from earlier migration-0151 compatibility fixtures.
 - Clarified that retroactive policy/specification updates do not authorize silent mutation of already persisted historical financial facts. Any historic adjustment needs a separately approved append-only reconciliation/compensation protocol. Static inspection only; no financial data, runtime, schema or migration changes; no tests run.
+
+
+### 2026-11-14 — Bounded-context candidate-count reconciliation
+- Reconciled registry v1's 16 provisional candidates against the earlier historical 15-context catalog statement. The count remains unfrozen; Supplier Workspace and Independent Assurance are retained as target candidates with partial/unproven operational evidence, not declared implemented contexts.
+- Distinguished supplier supply-side future commercial ownership from merchant workspace, and governance decision/approval from independent evidence assurance. No service/database/auth boundary is inferred from the candidate count.
