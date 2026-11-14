@@ -466,7 +466,7 @@ test("fails closed when a child audit event is missing or its chain is tampered"
     db.query("DELETE FROM ai_task_state_events WHERE task_id=?").run(childId);
     const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId,
-      plan: plan as never, now,
+      role: "customer", now,
     });
     expect(snapshot).toMatchObject({
       ok: false, executable: false, reason: "audit_chain_invalid",
