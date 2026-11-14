@@ -61,6 +61,22 @@ describe("AI control-plane task metrics", () => {
     });
   });
 
+  test("aggregates capability metrics into each registered specialist without double-counting", () => {
+    const result = summarizeAiControlPlaneTasks([
+      { envelope_json: envelope("catalog.public.read"), state: "succeeded" },
+      { envelope_json: envelope("catalog.public.read"), state: "rejected" },
+    ]);
+    expect(result.byAgent["catalog-guide"]).toEqual({
+      total: 2,
+      states: { succeeded: 1, rejected: 1 },
+      terminalCount: 2,
+      inFlightCount: 0,
+      successRatePercent: 50,
+    });
+    expect(result.byAgent["buyer-support"]?.total).toBe(0);
+    expect(result.byAgent["buyer-support"]?.successRatePercent).toBeNull();
+  });
+
   test("returns no success rate when no terminal task has completed", () => {
     const result = summarizeAiControlPlaneTasks([
       { envelope_json: envelope("catalog.public.read"), state: "dispatched" },
