@@ -40,6 +40,7 @@ import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
+import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
@@ -2709,22 +2710,14 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
       if (!decision.accepted) {
         return { ok: false as const, reason: "stored_result_invalid" as const };
       }
-      const successfulStatus = task.mode === "read" ? "completed"
-        : task.mode === "prepare" ? "needs_input" : null;
-      const resultMatchesTaskState = row.state === "succeeded"
-        ? decision.result.status === successfulStatus
-        : decision.result.status === "blocked" || decision.result.status === "failed";
-      if (!resultMatchesTaskState) {
+      const readback = projectOwnedAiTaskResultReadback(task, row.state, decision.result);
+      if (!readback) {
         return { ok: false as const, reason: "stored_result_invalid" as const };
       }
       return {
         ok: true as const,
         taskId: task.taskId,
-        status: decision.result.status,
-        summary: decision.result.summary,
-        warnings: decision.result.warnings,
-        producedAt: decision.result.producedAt,
-        output: row.state === "succeeded" ? decision.result.output ?? null : null,
+        ...readback,
       };
     } catch {
       return { ok: false as const, reason: "stored_result_invalid" as const };
