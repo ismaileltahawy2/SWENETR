@@ -178,6 +178,10 @@ describe("durable AI task state ledger", () => {
         .run("succeeded", task.taskId)).toThrow("successful AI read/prepare task requires a persisted result");
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(task.taskId))
         .toEqual({ state: "dispatched", version: 2 });
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "dispatched", to: "failed", expectedVersion: 2,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "read_result_blocked", now,
+      })).toEqual({ ok: true, taskId: task.taskId, state: "failed", version: 3, repeated: false });
     } finally {
       sqlite.close();
     }
