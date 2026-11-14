@@ -25,7 +25,8 @@ import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-qu
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
-import { AGENT_CAPABILITIES } from "../ai/capability-registry";
+import { AGENT_CAPABILITIES, listAgentCapabilities } from "../ai/capability-registry";
+import { listRegisteredAgents } from "../ai/agent-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
@@ -3067,6 +3068,60 @@ export const getAiTaskAudit = createServerFn({ method: "GET" })
     };
   });
 
+
+/** Owner-only, read-only view of the registered agent and capability control plane. */
+export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, agents: [], capabilities: [] };
+  }
+
+  const rows = await db.prepare(
+    "SELECT envelope_json,state FROM ai_task_runs ORDER BY created_at DESC LIMIT 500",
+  ).all<{ envelope_json: string; state: string }>();
+  const metrics = new Map<string, { total: number; states: Record<string, number> }>();
+  for (const row of rows.results ?? []) {
+    try {
+      const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
+      const current = metrics.get(task.intent) ?? { total: 0, states: {} };
+      current.total += 1;
+      current.states[row.state] = (current.states[row.state] ?? 0) + 1;
+      metrics.set(task.intent, current);
+    } catch {
+      // Malformed historical envelopes are excluded from metrics, not interpreted.
+    }
+  }
+
+  const capabilities = listAgentCapabilities().map((capability) => ({
+    id: capability.id,
+    domain: capability.domain,
+    mode: capability.mode,
+    risk: capability.risk,
+    scope: capability.scope,
+    allowedRoles: capability.allowedRoles,
+    resourceTypes: capability.resourceTypes,
+    executionEnabled: capability.executionEnabled,
+    description: capability.description,
+    recentTasks: metrics.get(capability.id) ?? { total: 0, states: {} },
+  }));
+  const agents = listRegisteredAgents().map((agent) => ({
+    ...agent,
+    capabilities: agent.capabilityIds.map((capabilityId) => ({
+      capabilityId,
+      metrics: metrics.get(capabilityId) ?? { total: 0, states: {} },
+    })),
+  }));
+
+  return {
+    ok: true as const,
+    agents,
+    capabilities,
+    metricsWindow: "latest_500_tasks" as const,
+    sampledTaskCount: (rows.results ?? []).length,
+  };
+});
 
 /** Admin-only index of recent AI tasks across all persisted lifecycle states. */
 export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async () => {
