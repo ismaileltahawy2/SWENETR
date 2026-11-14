@@ -1334,3 +1334,7 @@ The current provisional registry's 50 dependency declarations are conceptual and
 
 ### Source composition direction — 2026-11-14
 A focused source scan records 47 imports in `commerce.functions.ts` (26 commerce, 17 AI, 3 framework/validation, 1 binding). Reviewed query/writer modules receive D1 explicitly and do not import the API composition root; reviewed AI modules do not import commerce writers/root. This supports a candidate outer-composition-root boundary but is not a complete import-cycle proof. Preserve server transport, session, authorization and source-coupled tests before any handler extraction. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
+
+
+### Source-code contract dependency graph — 2026-11-14
+A separate source-backed dependency subgraph is now documented in `docs/SWENETR-SOURCE-CODE-CONTRACT-DEPENDENCY-MAP-20261114.md`. It distinguishes static imports, function delegation, D1 transaction coordination and persisted-data ownership instead of conflating them with conceptual context edges. It confirms the current API composition root, reviewed dependency-injected query/writer seams, AI read/evidence boundary, and request/session/test constraints that must be preserved before any extraction. This remains a bounded inspection, not a repository-wide DAG or a runtime refactor authorization.
