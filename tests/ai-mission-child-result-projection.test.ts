@@ -103,6 +103,64 @@ describe("mission child result projection", () => {
     }
   });
 
+  test("projects partial failure and blocks dependent steps without inventing child results", () => {
+    const dependentPlan = {
+      ...plan,
+      orderedSteps: [
+        ...plan.orderedSteps,
+        {
+          stepId: "followup",
+          capabilityId: "catalog.public.read",
+          dependsOn: ["catalog"],
+          assignedAgentId: "catalog-guide",
+        },
+      ],
+    };
+    const result = projectMissionChildResults({
+      parentTask: parent,
+      plan: dependentPlan,
+      children: [{
+        stepId: "catalog",
+        taskId: child.taskId,
+        state: "failed",
+        task: child,
+        result: resultFor("failed"),
+      }],
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      terminalParentState: "failed",
+      progress: {
+        outcome: "failed",
+        states: { catalog: "failed", followup: "blocked" },
+        blockedStepIds: ["followup"],
+      },
+      summary: { total: 1, failed: 1, blocked: 0 },
+    });
+  });
+
+  test("keeps parent nonterminal while a child is awaiting approval", () => {
+    const result = projectMissionChildResults({
+      parentTask: parent,
+      plan,
+      children: [{
+        stepId: "catalog",
+        taskId: child.taskId,
+        state: "awaiting_approval",
+        task: child,
+        result: resultFor("needs_input"),
+      }],
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      terminalParentState: null,
+      progress: { outcome: "running", activeStepIds: ["catalog"] },
+      summary: { needsInput: 1 },
+    });
+  });
+
   test("rejects cross-parent, cross-tenant, and cross-principal child envelopes", () => {
     for (const invalidTask of [
       { ...child, parentTaskId: "44444444-4444-4444-8444-444444444444" },
