@@ -96,7 +96,7 @@ export async function loadMissionChildAuditSnapshot(
     ]);
     const parent = parentResult.results?.[0] as {
       task_id: string; tenant_id: string; principal_kind: string;
-      principal_id: string; envelope_json: string;
+      principal_id: string; envelope_json: string; state: string; version: number;
     } | undefined;
     if (!parent) return { ok: false, executable: false, reason: "parent_not_found" };
 
