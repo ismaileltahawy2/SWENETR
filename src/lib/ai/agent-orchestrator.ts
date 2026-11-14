@@ -27,7 +27,8 @@ export type AgentHandler = (
 export type AgentDispatchResult =
   | { status: "succeeded"; agentId: string; result: AiTaskResult }
   | { status: "rejected"; reason: Extract<AgentDispatchPlan, { accepted: false }>["reason"] }
-  | { status: "failed"; agentId: string; reason: "handler_unavailable" | "handler_failed" | "invalid_agent_result" };
+  | { status: "failed"; agentId: string; reason: "handler_unavailable" | "handler_failed" | "invalid_agent_result" }
+  | { status: "timed_out"; agentId: string; reason: "deadline_exceeded" | "cancelled" };
 
 /**
  * Deterministic, fail-closed routing. One task -> one capability -> one active
@@ -88,14 +89,48 @@ export async function dispatchAgentTask(input: {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_unavailable" };
   }
 
+  const deadline = Date.parse(plan.task.expiresAt);
+  const remainingMs = deadline - Date.now();
+  if (!Number.isFinite(deadline) || remainingMs <= 0) {
+    return { status: "timed_out", agentId: plan.agent.id, reason: "deadline_exceeded" };
+  }
+  if (input.signal?.aborted) {
+    return { status: "timed_out", agentId: plan.agent.id, reason: "cancelled" };
+  }
+
+  const controller = new AbortController();
+  const forwardAbort = () => controller.abort(input.signal?.reason);
+  input.signal?.addEventListener("abort", forwardAbort, { once: true });
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const interrupted = new Promise<"deadline_exceeded" | "cancelled">((resolve) => {
+    timeoutHandle = setTimeout(() => {
+      controller.abort("task_deadline_expired");
+      resolve("deadline_exceeded");
+    }, remainingMs);
+    input.signal?.addEventListener("abort", () => {
+      controller.abort(input.signal?.reason);
+      resolve("cancelled");
+    }, { once: true });
+  });
+
   try {
-    const rawResult = await handler({ task: plan.task, signal: input.signal });
-    const validated = validateAiTaskResult(plan.task, rawResult);
+    const execution = handler({ task: plan.task, signal: controller.signal });
+    const outcome = await Promise.race([
+      execution.then((value) => ({ kind: "result" as const, value })),
+      interrupted.then((reason) => ({ kind: "interrupted" as const, reason })),
+    ]);
+    if (outcome.kind === "interrupted") {
+      return { status: "timed_out", agentId: plan.agent.id, reason: outcome.reason };
+    }
+    const validated = validateAiTaskResult(plan.task, outcome.value);
     if (!validated.accepted || validated.result.sideEffectsPerformed !== false) {
       return { status: "failed", agentId: plan.agent.id, reason: "invalid_agent_result" };
     }
     return { status: "succeeded", agentId: plan.agent.id, result: validated.result };
   } catch {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_failed" };
+  } finally {
+    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+    input.signal?.removeEventListener("abort", forwardAbort);
   }
 }
