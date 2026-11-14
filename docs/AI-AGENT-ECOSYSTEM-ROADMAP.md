@@ -352,3 +352,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 ### Authorization context accessor hardening (2026-11-14)
 - Persisted dispatch-readiness composition now resolves per-child authorization contexts only from own data properties. Accessor-backed entries are treated as missing and are never invoked.
 - Added an SQLite regression test proving a malicious authorization-context getter is not executed and no child state changes.
+
+### Dispatch authorization context binding (2026-11-14)
+- Dispatch readiness now requires each child authorization context to be an own-data-property record whose authenticated actor, tenant, role, and timestamp exactly match the verified parent owner and snapshot clock.
+- Accessor-backed authorization fields are rejected without invocation. Stale authorization clocks or mismatched identity/role cannot be reused to make an expired or differently scoped child appear dispatchable.
+- Added unit coverage for mismatched authorization timestamps.
