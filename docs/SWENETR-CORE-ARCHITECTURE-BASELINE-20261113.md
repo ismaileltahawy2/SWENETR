@@ -248,3 +248,10 @@ The reconciliation now maps the product-facing routes to the 29 non-AI server fu
 This checkpoint does **not** freeze implementation contracts or authorize refactoring. It narrows the next core task to the statement-level write ownership matrix for the five consequential commands identified in the boundary reconciliation. The first public-read extraction remains a candidate only and must follow that matrix.
 
 The core product architecture is the active workstream. PDSE and AI-agent orchestration remain supporting engineering capabilities, not the SWENETR product's core architecture.
+
+
+### 16.1 Core command ownership follow-through — 2026-11-14
+
+The first statement-level trace for the five consequential core commands is recorded in [SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md](./SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md), linked from the core boundary reconciliation.
+
+This confirms that order placement and fulfillment/cancellation are coordinated multi-context transactions; stock replenishment is event-driven through the Inventory-owned restock ledger and trigger; stockout routing is a Route-owned chain/hop process with a legacy compatibility link; and canonical product identity is distinct from merchant listing and stock. The matrix remains partial and does not authorize runtime extraction. The delegated financial-writer, all-stock-writer, and canonical-identity lifecycle traces remain open.
