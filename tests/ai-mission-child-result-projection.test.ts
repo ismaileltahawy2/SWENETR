@@ -178,6 +178,48 @@ describe("mission child result projection", () => {
     }
   });
 
+  test("validates every plan step even when no child result exists for that step", () => {
+    const forgedUnmaterializedStep = {
+      ...plan,
+      orderedSteps: [
+        ...plan.orderedSteps,
+        {
+          stepId: "unmaterialized",
+          capabilityId: "catalog.public.read",
+          dependsOn: ["missing-step"],
+          assignedAgentId: "catalog-guide",
+        },
+      ],
+    };
+    expect(projectMissionChildResults({
+      parentTask: parent,
+      plan: forgedUnmaterializedStep,
+      children: [],
+    })).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_children",
+      detail: "invalid_plan",
+    });
+
+    const cyclicPlan = {
+      ...plan,
+      orderedSteps: [
+        { ...plan.orderedSteps[0]!, dependsOn: ["catalog"] },
+      ],
+    };
+    expect(projectMissionChildResults({
+      parentTask: parent,
+      plan: cyclicPlan,
+      children: [],
+    })).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_children",
+      detail: "invalid_plan",
+    });
+  });
+
   test("rejects accessor-backed plan fields without invoking getters", () => {
     let getterCalls = 0;
     const hostileStep = Object.defineProperty({
