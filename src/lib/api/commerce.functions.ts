@@ -2628,7 +2628,7 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
   const rows = await db.prepare(
     `SELECT r.task_id,r.mode,r.state,r.version,r.created_at AS task_created_at,r.updated_at,
             json_extract(r.envelope_json,'$.intent') AS intent,
-            CASE WHEN r.state='succeeded' THEN x.status ELSE NULL END AS result_status
+            CASE WHEN r.state IN ('succeeded','failed','rejected') THEN x.status ELSE NULL END AS result_status
      FROM ai_task_runs r
      LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
      WHERE r.principal_kind='human' AND r.principal_id=? AND r.tenant_id=?
@@ -2693,7 +2693,7 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
     }>();
 
     if (!row) return { ok: false as const, reason: "task_not_found" as const };
-    if (row.state !== "succeeded" || !row.result_json) {
+    if (!["succeeded", "failed", "rejected"].includes(row.state) || !row.result_json) {
       return { ok: false as const, reason: "result_not_available" as const };
     }
 
@@ -2709,6 +2709,14 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
       if (!decision.accepted) {
         return { ok: false as const, reason: "stored_result_invalid" as const };
       }
+      const successfulStatus = task.mode === "read" ? "completed"
+        : task.mode === "prepare" ? "needs_input" : null;
+      const resultMatchesTaskState = row.state === "succeeded"
+        ? decision.result.status === successfulStatus
+        : decision.result.status === "blocked" || decision.result.status === "failed";
+      if (!resultMatchesTaskState) {
+        return { ok: false as const, reason: "stored_result_invalid" as const };
+      }
       return {
         ok: true as const,
         taskId: task.taskId,
@@ -2716,7 +2724,7 @@ export const getMyAiTaskResult = createServerFn({ method: "GET" })
         summary: decision.result.summary,
         warnings: decision.result.warnings,
         producedAt: decision.result.producedAt,
-        output: decision.result.output ?? null,
+        output: row.state === "succeeded" ? decision.result.output ?? null : null,
       };
     } catch {
       return { ok: false as const, reason: "stored_result_invalid" as const };
