@@ -237,3 +237,12 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added SQLite adversarial cases where task-row columns appear read-only while the corresponding JSON envelope claims execute mode, and where parent envelope identity/root fields disagree with the row.
 - These are database-level consistency checks; the application still performs full strict envelope parsing and mission-step validation.
 - Tests are committed but have not yet been run locally. CI must verify the exact new branch head before this hardening is considered validated.
+
+### Atomic mission child-task persistence primitive (2026-11-14)
+- Added `persistAiMissionChildTask`: it revalidates the parent/step/child contract and performs an independent server-context `authorizeAiTask` check before any write.
+- The child task row, initial immutable state event, and parent-step link are inserted in one D1 batch. The database link trigger remains the final parent/tenant/principal/plan/resource/time-window guard; a rejected link rolls back the task and event.
+- The primitive requires a trusted session-derived authorization context and matching authenticated human principal/tenant. It cannot accept model-provided authority.
+- The child remains `queued` at version zero. No transition to policy_checked, handler dispatch, retry, cancellation fan-out, or parent reconciliation write is performed.
+- Added SQLite-backed tests for successful atomic persistence, session authorization denial with zero writes, and rollback on duplicate parent-step linkage.
+- This primitive is not exposed through a public endpoint and is not called by the mission status reader. A future endpoint must resolve resource ownership from trusted storage before calling it.
+- Tests are committed; local Bun execution is not claimed. Awaiting CI on the exact branch head.
