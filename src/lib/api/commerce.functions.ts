@@ -27,6 +27,7 @@ import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPu
 import { authorizeAiTask, resourceOwnerLookupKey } from "../ai/task-authorization";
 import { AGENT_CAPABILITIES, listAgentCapabilities } from "../ai/capability-registry";
 import { listRegisteredAgents } from "../ai/agent-registry";
+import { summarizeAiControlPlaneTasks } from "../ai/control-plane-metrics";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
@@ -3100,18 +3101,8 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
   const rows = await db.prepare(
     "SELECT envelope_json,state FROM ai_task_runs ORDER BY created_at DESC LIMIT 500",
   ).all<{ envelope_json: string; state: string }>();
-  const metrics = new Map<string, { total: number; states: Record<string, number> }>();
-  for (const row of rows.results ?? []) {
-    try {
-      const task = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
-      const current: { total: number; states: Record<string, number> } = metrics.get(task.intent) ?? { total: 0, states: {} };
-      current.total += 1;
-      current.states[row.state] = (current.states[row.state] ?? 0) + 1;
-      metrics.set(task.intent, current);
-    } catch {
-      // Malformed historical envelopes are excluded from metrics, not interpreted.
-    }
-  }
+  const metrics = summarizeAiControlPlaneTasks(rows.results ?? []);
+  const metricsByCapability = metrics.byCapability;
 
   const capabilities = listAgentCapabilities().map((capability) => ({
     id: capability.id,
@@ -3123,13 +3114,13 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
     resourceTypes: capability.resourceTypes,
     executionEnabled: capability.executionEnabled,
     description: capability.description,
-    recentTasks: metrics.get(capability.id) ?? { total: 0, states: {} },
+    recentTasks: metricsByCapability[capability.id] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
   }));
   const agents = listRegisteredAgents().map((agent) => ({
     ...agent,
     capabilities: agent.capabilityIds.map((capabilityId) => ({
       capabilityId,
-      metrics: metrics.get(capabilityId) ?? { total: 0, states: {} },
+      metrics: metricsByCapability[capabilityId] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
     })),
   }));
 
@@ -3138,7 +3129,10 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
     agents,
     capabilities,
     metricsWindow: "latest_500_tasks" as const,
-    sampledTaskCount: (rows.results ?? []).length,
+    sampledTaskCount: metrics.sampledTaskCount,
+    validTaskCount: metrics.validTaskCount,
+    malformedEnvelopeCount: metrics.malformedEnvelopeCount,
+    unknownStateCount: metrics.unknownStateCount,
   };
 });
 
