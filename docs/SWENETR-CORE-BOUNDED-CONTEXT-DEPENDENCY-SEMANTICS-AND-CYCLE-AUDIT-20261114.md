@@ -123,3 +123,17 @@ Keep the composition root as an outer adapter while extracting narrow, dependenc
 - the exact current-head build, typecheck, security tests and relevant D1 integration tests pass.
 
 The 47-import count is a snapshot of one file, not a module extraction score or a claim that all imports are runtime dependencies. Do not mechanically consolidate or move imports as a substitute for a verified adapter boundary.
+
+
+## Directed-edge evidence classification — 2026-11-14
+
+The 50-edge draft worklist is no longer uniformly unclassified. A conservative evidence pass now records:
+- **34 source_confirmed**: direct source or migration-backed dependencies, including merchant authorization and product/inventory/order use, customer identity/catalog/order paths, order placement and fulfillment coordination, route/stock evidence, commission/financial lineage, and Association/TAHAWY source controls.
+- **10 target_proposed**: supplier operational relationships, AI governance, independent assurance and integration-gateway trust/evidence relationships for which the registry expresses a target architecture but inspected source does not establish an operational contract.
+- **6 unresolved**: intelligence-agents → identity-access, governance-trust → identity-access, governance-trust → financial-ledger, integration-gateway → identity-access, independent-assurance → identity-access, and independent-assurance → financial-ledger.
+
+The worklist remains partially_classified_source_evidence_worklist_not_runtime_contract. Every source-confirmed edge carries a dossier reference and a typed relationship plus transaction scope. These labels describe evidenced dependency semantics, not ownership transfer, independent deployment, direct TypeScript imports between bounded contexts, or a prescribed implementation direction. For cross-aggregate D1 batches, same_database_atomic records the observed transaction coordination seam; it does not mean the consumer owns the provider's tables.
+
+The ten target-proposed edges deliberately retain unresolved transaction scope. The six unresolved edges must not be inferred from adjacency or the fact that a context exists. Further source evidence or owner decisions are required before they can be typed.
+
+This pass does not recompute the conceptual SCCs or claim that source-code import cycles exist. The separate source-code contract subgraph remains the only source-import evidence artifact. No runtime/schema/migration changes; tests not run.
