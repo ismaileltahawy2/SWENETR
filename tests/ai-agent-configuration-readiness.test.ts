@@ -103,6 +103,16 @@ describe("AI agent configuration readiness", () => {
     expect(empty[0]?.issues).toContain("no_capabilities_assigned");
   });
 
+  test("global readiness is false when a registered agent references a missing capability", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const coverage = summarizeAgentCapabilityCoverage(
+      [{ ...agent, capabilityIds: ["missing.capability"] as unknown as typeof agent.capabilityIds }],
+      listAgentCapabilities(),
+    );
+    expect(coverage.configurationReady).toBe(false);
+    expect(coverage.agentsWithConfigurationIssues).toContain(agent.id);
+  });
+
   test("detects missing capability references without throwing", () => {
     const [agent] = Object.values(AI_AGENTS);
     const readiness = evaluateAgentConfigurationReadiness(
