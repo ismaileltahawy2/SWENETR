@@ -224,7 +224,7 @@ export async function loadMissionChildAuditSnapshot(
     // Re-read the parent after child/event validation. A concurrent parent
     // transition invalidates this composite read model; callers must reload.
     const parentAfter = await db.prepare(
-      "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
+      "SELECT task_id,tenant_id,principal_kind,principal_id,mode,envelope_json,state,version,created_at,updated_at FROM ai_task_runs WHERE task_id=? LIMIT 1",
     ).bind(input.parentTaskId).first<{
       task_id: string; tenant_id: string; principal_kind: string;
       principal_id: string; mode: string; envelope_json: string; state: string;
