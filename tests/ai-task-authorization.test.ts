@@ -32,6 +32,12 @@ const context = {
 };
 
 describe("SWENETR AI task authorization preflight", () => {
+  test("resource owner keys preserve tuple boundaries when identifiers contain delimiters", () => {
+    expect(resourceOwnerLookupKey("resource:type", "id")).not.toBe(
+      resourceOwnerLookupKey("resource", "type:id"),
+    );
+  });
+
   test("allows a valid role-, tenant-, owner- and resource-scoped read task", () => {
     expect(authorizeAiTask(task, context)).toEqual({
       allowed: true,
