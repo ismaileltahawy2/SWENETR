@@ -262,4 +262,20 @@ describe("AI task result contract", () => {
   });
 
 
+  test("rejects malformed order timeline event timestamps", () => {
+    const timelineTask = {
+      ...task,
+      intent: "orders.customer.timeline.read-own",
+      resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
+      capabilityIds: ["orders.customer.timeline.read-own"],
+    };
+    const timelineResult = {
+      ...result,
+      evidence: [{ resourceType: "customer_order", resourceId: "order-1" }],
+      output: { events: [{ id: "event-1", eventType: "accepted", createdAt: "2026-02-30T10:00:00.000Z" }] },
+    };
+    expect(validateAiTaskResult(timelineTask, timelineResult))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
 });
