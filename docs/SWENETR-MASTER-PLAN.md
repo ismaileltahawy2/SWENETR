@@ -1464,3 +1464,10 @@ Documentation/source inspection only; no runtime, schema, capability, policy or 
 Added `docs/SWENETR-AI-MODULE-DEPENDENCY-LAYERS-AND-COMPILE-TIME-GUARDS-AUDIT-PASS10-20261114.md`. Inspected imports across all 28 `src/lib/ai/*.ts` modules. Recorded the pure contract/policy layer, narrow D1 workflow ledgers, type-only commerce read-projection boundary, server-function composition root and route/UI layer. No circular import was identified in this static AI-module import review. Confirmed literal-false `executionEnabled` types in both capability and command contracts plus empty command registry provide compile-time fail-closed guards. Added recommended dependency rules and open build/client-isolation/external-caller/production-migration proof gates.
 
 Static source inspection only; no typecheck, build, tests, bundler graph or production D1 verification.
+
+
+### CI pipeline and exact-head test proof — Pass 11 (2026-11-14)
+
+Added `docs/SWENETR-CI-PIPELINE-AND-EXACT-HEAD-TEST-PROOF-MATRIX-PASS11-20261114.md`. Mapped CircleCI order: UI/adaptation checks, lint, route generation/typecheck, Smarter Testing, complete `bun run test`, local D1 migration smoke, PDSE verifiers/artifacts, conditional Worker/transport/HTTP-RPC checks and final standard build. Confirmed the current docs branch is outside the Cloudflare branch allow-list, so those three Worker/transport/HTTP-RPC checks are skipped here while standard build remains configured. Defined exact-SHA evidence requirements and explicitly separated pending status from pass.
+
+Configuration inspection only; no CI/test/build was triggered and no runtime/workflow change.
