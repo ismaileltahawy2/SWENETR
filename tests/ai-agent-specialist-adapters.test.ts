@@ -158,7 +158,7 @@ describe("read-only specialist adapter boundaries", () => {
     };
     const task = makeTask({ id: "customer-1", role: "customer" }, "orders.customer.timeline.read-own", "buyer-timeline");
     const scopedTask = { ...task, resourceScope: task.resourceScope.map((resource) => ({ ...resource, id: "order-10" })) };
-n    const result = await createBuyerSupportHandler(db as never)({ task: scopedTask });
+    const result = await createBuyerSupportHandler(db as never)({ task: scopedTask });
     expect(sql).toContain("WHERE o.customer_user_id = ?");
     expect(sql).toContain("AND o.id = ?");
     expect(sql).toContain("e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
