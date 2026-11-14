@@ -52,6 +52,13 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
+  test("rejects duplicate capability IDs instead of preserving ambiguous task intent", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
+    }).success).toBe(false);
+  });
+
   test("treats resource type and ID as an unambiguous tuple", () => {
     expect(aiTaskEnvelopeSchema.safeParse({
       ...task,
