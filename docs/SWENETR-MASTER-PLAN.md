@@ -1216,3 +1216,8 @@ The machine-readable source reconciliation has been refreshed to the inspected r
 The core command matrix now includes the delegated held-referral settlement writer and its ordered reserve reclassification, destination, attribution/route evidence, audit and commit phases. The architecture distinguishes allocation at fulfillment from later posting of held referral destinations; neither step is a recipient payout. It also separates the TAHAWY source-claim workflow, reporting-only FX conversion and owner-policy audit from order lifecycle ownership.
 
 The scoped stock trace identifies listing initialization, order reservation decrement, cancellation restoration and trigger-applied replenishment. The repository-wide stock writer and trigger search remains incomplete; no absence claim is made. The next work remains evidence completion across all financial source families, inventory writers and canonical identity lifecycle before any runtime extraction.
+
+
+### Canonical aggregate vocabulary reconciliation — 2026-11-14
+
+The existing target aggregate catalogs have been reconciled in `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`. It defines the shared vocabulary for new architecture artifacts and records the unresolved bounded-context count discrepancy rather than preserving competing counts. It also keeps source facts separate from target-only aggregates and identifies where current physical schema combines logical contexts. No schema or runtime contract is authorized by this reconciliation.
