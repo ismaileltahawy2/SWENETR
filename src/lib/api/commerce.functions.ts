@@ -40,7 +40,7 @@ import { validateAiTaskResult } from "../ai/task-result-contract";
 import { buildAiConversationAnswer } from "../ai/conversation-answer";
 import { aiConversationRequestSchema, parseAiConversationRequest } from "../ai/conversation-request-contract";
 import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
-import { defaultAiConversationIntentClassifier } from "../ai/conversation-intent-classifier";
+import { classifyAiConversationIntentSafely, defaultAiConversationIntentClassifier } from "../ai/conversation-intent-classifier";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
@@ -944,10 +944,13 @@ export const submitAiConversationRead = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "invalid_conversation_request" as const };
     }
     const idempotencyKey = parsed.request.requestId ?? uuid();
-    const intentProposal = await defaultAiConversationIntentClassifier.classify({
-      message: parsed.request.message,
-      authenticatedRole: actor.role,
-    });
+    const intentProposal = await classifyAiConversationIntentSafely(
+      defaultAiConversationIntentClassifier,
+      {
+        message: parsed.request.message,
+        authenticatedRole: actor.role,
+      },
+    );
     const prepared = prepareAiConversationTask({
       requestInput: parsed.request,
       classifierProposal: intentProposal,
