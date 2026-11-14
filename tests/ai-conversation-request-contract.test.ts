@@ -132,6 +132,23 @@ describe("bounded AI conversation request and intent resolution", () => {
     });
   });
 
+  test("rejects repeated capability IDs, including conflicting resource claims", () => {
+    expect(resolveAiIntentProposal({ candidates: [
+      { capabilityId: "catalog.public.read", confidence: 0.99 },
+      { capabilityId: "catalog.public.read", confidence: 0.98 },
+    ] }, "customer")).toEqual({
+      status: "rejected",
+      reason: "invalid_proposal",
+    });
+    expect(resolveAiIntentProposal({ candidates: [
+      { capabilityId: "orders.customer.timeline.read-own", confidence: 0.99, resourceId: "order-123" },
+      { capabilityId: "orders.customer.timeline.read-own", confidence: 0.99, resourceId: "order-456" },
+    ] }, "customer")).toEqual({
+      status: "rejected",
+      reason: "invalid_proposal",
+    });
+  });
+
   test("rejects malformed proposals and out-of-range confidence thresholds", () => {
     expect(resolveAiIntentProposal({ candidates: [{ capabilityId: "catalog.public.read", confidence: 2 }] }, "customer"))
       .toEqual({ status: "rejected", reason: "invalid_proposal" });
