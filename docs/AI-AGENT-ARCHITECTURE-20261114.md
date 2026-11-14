@@ -165,3 +165,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Exact branch head `e797fe220128cc0c6ce2032a7281bf3f6945bcf9`: CircleCI `ci/circleci: verify` passed.
 - This verification refers to the remote CI result for that exact commit. No local Bun test run is claimed.
 - Pull request #75 remains Draft and unmerged; no production deployment was performed.
+
+
+### Localized order-timeline answers and event timestamp validation
+- The deterministic conversation answer composer now derives the user-facing timeline summary from the latest validated lifecycle event, selecting by event timestamp rather than relying on database row ordering.
+- Arabic and English summaries distinguish created, accepted, fulfilled, cancelled, and empty timelines; the validated event projection remains unchanged and is still returned as evidence-bound data.
+- The strict result contract now requires every timeline event timestamp to satisfy the shared calendar-aware ISO timestamp validator. Malformed event dates are rejected before answer composition.
+- Regression coverage includes Arabic and English summaries, out-of-order event arrays, empty timelines, and impossible calendar timestamps.
+- CI status for the current code head is recorded separately in PR #75; no local Bun run is claimed.
