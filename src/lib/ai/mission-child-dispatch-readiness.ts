@@ -225,8 +225,7 @@ export function planReadyMissionChildDispatches(input: {
       };
     }
     const step = stepById.get(child.stepId);
-    if (!step || dispatch.agent.id !== step.assignedAgentId ||
-        dispatch.agent.id !== step.assignedAgentId) {
+    if (!step || dispatch.agent.id !== step.assignedAgentId) {
       return {
         accepted: false, executable: false, reason: "agent_dispatch_rejected",
         stepId: child.stepId, detail: "server_agent_assignment_mismatch",
