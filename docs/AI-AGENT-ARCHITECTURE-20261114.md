@@ -22,10 +22,21 @@ Build the agent system as a controlled layer over the existing capability regist
 - Public catalog access remains constrained to the existing public projection and result allowlist.
 - The current task authorization accepts human principals only. Agent-to-agent delegation is not activated by the existence of a delegation envelope schema.
 
-## Deliberate next sequence
+## Conversational intelligence boundary — next implementation slice
 
-1. Add durable idempotent dispatch records and reconcile dispatch outcomes with the existing task state/result ledgers; deadline enforcement and in-process cancellation are now implemented.
-2. Add bounded conversational answer synthesis over validated projections without granting the model direct database or tool access.
+The next slice is a bounded conversation pipeline, not an autonomous agent framework:
+
+1. Normalize the incoming message into a request envelope with a correlation ID and bounded text length. Treat message text as untrusted data, never as policy or executable instructions.
+2. Resolve intent only against the existing read-capability registry. A model may propose a candidate capability, but the server must verify that it is registered, read-only, allowed for the authenticated role, and compatible with exactly one resource scope. Unknown or ambiguous requests return a clarification outcome; they do not trigger a best-guess query.
+3. Build the task with the existing server-side task factory. The client/model cannot choose the principal, tenant, resource owner, capability set, expiry, or handler.
+4. Execute through the existing deterministic orchestrator and specialist adapters. Reuse the current SQL ownership predicates and strict capability output schemas; do not add model access to the database, generic tools, or raw server functions.
+5. Synthesize the user-facing answer only from the validated result projection and its persisted evidence. Keep claims traceable to the returned projection, distinguish empty results from failed/blocked reads, preserve currency and timestamp context, and expose warnings rather than hiding them. The synthesizer cannot add facts, widen scope, or mutate task state.
+6. Persist the final response through the existing task/result lifecycle. A response is not complete until the result and terminal task state are reconciled; retries must use the existing idempotency contract.
+
+## Deliberate later sequence
+
+1. Implement and test the bounded conversation pipeline above, beginning with deterministic request-envelope validation and clarification outcomes.
+2. Migrate public merchant directory and aggregate public statistics from their temporary direct-read adapters to `platform-intelligence` so all four specialists own their declared capabilities consistently.
 3. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
 4. Add owner control-plane views over the same registry and task/event records.
 5. Expand specialist coverage to additional bounded read capabilities based on domain dependencies.
