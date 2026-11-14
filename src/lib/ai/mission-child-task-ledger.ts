@@ -82,7 +82,7 @@ export async function persistAiMissionChildTask(
       ).bind(
         task.taskId, task.tenantId, task.principal.kind, task.principal.id,
         task.mode, task.idempotencyKey ?? null, task.approvalRef ?? null,
-        JSON.stringify(task), input.now, input.now,
+        JSON.stringify(task), task.createdAt, input.now,
       ),
       db.prepare(
         `INSERT INTO ai_task_state_events
