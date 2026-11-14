@@ -170,8 +170,8 @@ function AdminAiAgentControlPlanePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.capabilities.map((capability) => (
-                      <tr key={capability.id}>
+                    {data.capabilities.map((capability, capabilityIndex) => (
+                      <tr key={`${capability.id}-${capabilityIndex}`}>
                         <td style={{ padding: 12, borderBottom: "1px solid currentColor" }}>
                           <code>{capability.id}</code>
                           <div style={{ fontSize: 12, opacity: 0.7 }}>{capability.description}</div>
