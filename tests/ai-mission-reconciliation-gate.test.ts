@@ -72,6 +72,19 @@ describe("mission parent reconciliation readiness gate", () => {
     })).toMatchObject({ accepted: true, ready: false, reason: "parent_snapshot_mismatch" });
   });
 
+  test("rejects forged or incomplete terminal progress snapshots", () => {
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection: { ...projection, progress: { states: { a: "running", b: "succeeded" } } as never },
+      recovery,
+    })).toMatchObject({ accepted: true, ready: false, reason: "projection_not_accepted" });
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection: { ...projection, unresolvedStepIds: ["a"] },
+      recovery,
+    })).toMatchObject({ accepted: true, ready: false, reason: "projection_not_accepted" });
+  });
+
   test("does not turn rejected child assessments into reconciliation decisions", () => {
     expect(planMissionParentReconciliation({
       parentTask, parentState: "executing", expectedVersion: 7,
