@@ -43,7 +43,7 @@ export const AI_AGENTS = {
     trustLevel: "platform_read_only",
     capabilityIds: [
       AGENT_CAPABILITIES.publicMerchantDirectoryRead.id,
-      AGENT_CAPABILITIES.platformPublicStatsRead.id,
+      AGENT_CAPABILITIES.publicPlatformStatsRead.id,
     ],
     allowedRoles: ["customer", "merchant", "supplier"],
     maxResourcesPerTask: 1,
