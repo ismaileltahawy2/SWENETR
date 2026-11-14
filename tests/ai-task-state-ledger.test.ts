@@ -27,8 +27,14 @@ function createDatabase() {
     "0186_ai_task_state_ledger.sql",
     "0187_ai_task_state_transition_guards.sql",
     "0189_ai_task_result_ledger.sql",
+    "0190_ai_task_result_persisted_window_guard.sql",
     "0193_ai_read_prepare_terminal_success.sql",
     "0198_ai_read_prepare_expiry_transitions.sql",
+    "0199_ai_result_requires_active_task.sql",
+    "0200_ai_timeout_requires_expiry_and_no_result.sql",
+    "0201_ai_completed_read_requires_output.sql",
+    "0202_ai_completed_read_requires_exact_evidence.sql",
+    "0203_ai_task_output_requires_completed_status.sql",
     "0204_ai_success_requires_persisted_result.sql",
   ]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration, import.meta.url), "utf8"));
@@ -66,6 +72,36 @@ describe("durable AI task state ledger", () => {
       expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
         ok: false, reason: "task_conflict",
       });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("allows read success only after a valid completed result is persisted", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
+        actor: { kind: "system", id: "policy" }, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "dispatched", expectedVersion: 1,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "adapter_dispatched", now,
+      });
+      const result = JSON.stringify({
+        schemaVersion: 1, taskId: task.taskId, tenantId: task.tenantId,
+        status: "completed", summary: "Read completed", evidence: [
+          { resourceType: "merchant_order", resourceId: "order-1" },
+        ], warnings: [], producedAt: now, sideEffectsPerformed: false,
+        output: { orders: [] },
+      });
+      sqlite.query("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)")
+        .run(task.taskId, task.tenantId, "completed", result, now);
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "dispatched", to: "succeeded", expectedVersion: 2,
+        actor: { kind: "system", id: "adapter" }, reasonCode: "read_result_persisted", now,
+      })).toEqual({ ok: true, taskId: task.taskId, state: "succeeded", version: 3, repeated: false });
     } finally {
       sqlite.close();
     }
