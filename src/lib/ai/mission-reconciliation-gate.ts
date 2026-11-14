@@ -54,7 +54,7 @@ export function planMissionParentReconciliation(input: {
       input.recovery.healthy.some((id) => typeof id !== "string") ||
       input.recovery.terminalSteps.some((child) =>
         !child || typeof child.stepId !== "string" || typeof child.taskId !== "string" ||
-        !["succeeded", "rejected", "failed", "timed_out", "cancelled"].includes(child.state))) {
+        !(["succeeded", "rejected", "failed", "timed_out", "cancelled"] as readonly string[]).includes(child.state))) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "recovery_not_accepted", unresolvedTaskIds: [],
