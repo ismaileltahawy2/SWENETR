@@ -71,6 +71,7 @@ export interface CapabilityCoverageSummary {
   ambiguousReadCapabilityIds: string[];
   nonReadCapabilityAssignedIds: string[];
   executionEnabledCapabilityIds: string[];
+  agentsWithConfigurationIssues: string[];
 }
 
 /** Audits capability-to-active-agent coverage independently from per-agent checks. */
@@ -108,16 +109,22 @@ export function summarizeAgentCapabilityCoverage(
     }
   }
 
+  const agentsWithConfigurationIssues = evaluateAgentConfigurationReadiness(agents, capabilities)
+    .filter((agent) => !agent.configurationReady)
+    .map((agent) => agent.agentId);
+
   return {
     configurationReady:
       unassignedReadCapabilityIds.length === 0 &&
       ambiguousReadCapabilityIds.length === 0 &&
       nonReadCapabilityAssignedIds.length === 0 &&
-      executionEnabledCapabilityIds.length === 0,
+      executionEnabledCapabilityIds.length === 0 &&
+      agentsWithConfigurationIssues.length === 0,
     readCapabilityCount: readCapabilities.length,
     unassignedReadCapabilityIds,
     ambiguousReadCapabilityIds,
     nonReadCapabilityAssignedIds,
     executionEnabledCapabilityIds,
+    agentsWithConfigurationIssues,
   };
 }
