@@ -46,6 +46,8 @@ import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
+import { dispatchAgentTask } from "../ai/agent-orchestrator";
+import { createPublicCatalogGuideHandler } from "../ai/catalog-guide-agent";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -576,8 +578,12 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     }
 
     const now = new Date().toISOString();
-    const authorization = authorizeAiTask(data, {
-      authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
+    const authorizationContext = {
+      authenticated: true,
+      actorId: actor.id,
+      role: actor.role,
+      tenantId: actor.id,
+      now,
       resourceOwners: {
         [resourceOwnerLookupKey("customer_order", actor.id)]: actor.id,
         ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
@@ -587,7 +593,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         [resourceOwnerLookupKey("merchant_order", actor.id)]: actor.id,
         [resourceOwnerLookupKey("merchant_inventory", actor.id)]: actor.id,
       },
-    });
+    };
+    const authorization = authorizeAiTask(data, authorizationContext);
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
 
     const created = await createAiTaskRun(db, {
@@ -733,14 +740,20 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
 
     try {
     switch (capabilityId) {
-      case "catalog.public.read":
+      case "catalog.public.read": {
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const catalog = await listPublicCatalogOffers(db);
-        return await completeRead("public_catalog", {
-          products: catalog.products.map(projectAiPublicCatalogOffer),
+        const dispatched = await dispatchAgentTask({
+          task: data,
+          authorization: authorizationContext,
+          handlers: { "catalog-guide": createPublicCatalogGuideHandler(db) },
         });
+        if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
+          return { ok: false as const, reason: "read_adapter_failed" as const };
+        }
+        return await completeRead("public_catalog", dispatched.result.output);
+      }
       case "platform.public.stats.read":
         if (resource.type !== "public_platform_stats") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
