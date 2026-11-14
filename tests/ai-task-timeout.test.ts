@@ -123,6 +123,21 @@ describe("abandoned AI read/prepare task timeout", () => {
     }
   });
 
+  test("rejects non-ISO timeout timestamps before attempting a state transition", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      await createTask(db);
+      expect(await timeoutUnfinishedAiTask(db, {
+        taskId: task.taskId, principalId: "merchant-1", tenantId: "merchant-1",
+        now: "November 13, 2026",
+      })).toEqual({ timedOut: false, reason: "not_expired" });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("does not time out before expiry or when a result already exists", async () => {
     const { sqlite, db } = makeDatabase();
     try {
