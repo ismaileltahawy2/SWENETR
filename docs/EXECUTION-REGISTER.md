@@ -651,3 +651,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Recorded the route hide as listing status/deletion metadata, not a quantity mutation; clarified that FX remains reporting/comparison valuation and TAHAWY choice remains a ledger record without issuance/live-currency settlement.
 - Inspected AI task state/result/action-manifest/approval/execution-plan ledger writers and migration guards; a persisted approval/plan is not evidence of command dispatch.
 - Remaining: exhaustive source and migration-body scans, migration replacement/application order, hosted D1 state, exact-head build/transport proof, and executed behavioral/recovery tests. No runtime/schema/policy/ledger/payout/deployment changes; extraction remains blocked.
+
+
+## Commission policy versioning and test evidence — Pass 6 (2026-11-14)
+
+- Added `docs/SWENETR-COMMISSION-POLICY-VERSIONING-AND-TEST-EVIDENCE-AUDIT-PASS6-20261114.md`.
+- Confirmed production fulfillment uses `calculateCurrentCommissionFee` (250bp), `calculateFixedCommissionComponents` (50/20/20/10), and the current TAHAWY accrual helpers; allocation, component accruals, fulfillment and route evidence are in the same ordered D1 batch.
+- Clarified migration 0151 historical 100bp defaults vs migration 0171 strict new-row admission (250bp + current split); old helpers and old test fixtures are compatibility-only, not current production path.
+- Mapped source-level test evidence for strict commission admission, arithmetic, fulfillment idempotency, referral settlement/recovery, stockout routes, inventory restock, and AI task state.
+- Test sources were inspected, not executed. No build, runtime, schema, financial policy or deployment change. Exact-head execution/CI artifact proof and exhaustive helper caller closure remain pending.
