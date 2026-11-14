@@ -54,6 +54,27 @@ export function buildAiConversationAnswer(
         ? (labels[latest.eventType as keyof typeof labels] ?? (locale === "ar" ? "آخر تحديث للطلب مسجل." : "The latest order update is recorded."))
         : (locale === "ar" ? "لا توجد أحداث مسجلة لهذا الطلب حتى الآن." : "No events are recorded for this order yet.");
     }
+    const intent = taskInput && typeof taskInput === "object" && "intent" in taskInput
+      ? taskInput.intent
+      : undefined;
+    if (intent === "inventory.merchant.read-own" && Array.isArray(result.output)) {
+      const products = result.output as Array<{ stock?: unknown }>;
+      const zeroStockCount = products.filter((product) => product &&
+        typeof product === "object" && product.stock === 0).length;
+      summary = locale === "ar"
+        ? `المخزون يحتوي على ${products.length} منتج؛ ${zeroStockCount} منها كميته صفر.`
+        : `Inventory contains ${products.length} products; ${zeroStockCount} have zero stock.`;
+    } else if (intent === "orders.merchant.read-own" && Array.isArray(result.output)) {
+      summary = locale === "ar"
+        ? `تم العثور على ${result.output.length} طلب في سجل التاجر.`
+        : `${result.output.length} orders were found in the merchant's order history.`;
+    } else if (intent === "orders.customer.read-own" && result.output &&
+        typeof result.output === "object" && "orders" in result.output &&
+        Array.isArray(result.output.orders)) {
+      summary = locale === "ar"
+        ? `تم العثور على ${result.output.orders.length} طلب في سجل مشترياتك.`
+        : `${result.output.orders.length} orders were found in your purchase history.`;
+    }
     return {
       status: "completed",
       locale,
