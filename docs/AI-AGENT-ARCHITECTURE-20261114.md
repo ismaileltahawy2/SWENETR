@@ -116,3 +116,8 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ### Late-result versus timeout race regression
 - Added a SQLite-backed regression that advances an active read task to `timed_out` after its immutable deadline, then attempts to persist a result whose production timestamp was otherwise within the task window.
 - The database active-task trigger rejects the late insert and the result ledger remains empty. This verifies the timeout-wins branch of the persisted-result race at the database boundary.
+
+
+### Order timeline ownership isolation
+- Added adapter regressions for both merchant and buyer order timelines. Each asserts that SQL binds the authenticated principal and the requested order ID together, and limits returned event types to the customer/merchant-visible lifecycle allow-list.
+- These tests complement the underlying SQL ownership predicates and protect against future adapter refactors that accidentally drop either scope dimension.
