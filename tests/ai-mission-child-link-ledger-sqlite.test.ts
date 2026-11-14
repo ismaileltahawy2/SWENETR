@@ -452,6 +452,30 @@ test("loads a parent-bound child snapshot only after verifying its complete audi
   }
 });
 
+test("rejects a root task row whose persisted mode disagrees with its read-only envelope", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    db.query("UPDATE ai_task_runs SET mode='execute' WHERE task_id=?").run(parentId);
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+    });
+    expect(snapshot).toEqual({
+      ok: false, executable: false, reason: "parent_scope_mismatch",
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("fails closed when a child audit event is missing or its chain is tampered", async () => {
   const db = createDb();
   try {
