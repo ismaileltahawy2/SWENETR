@@ -761,3 +761,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Inspected all 58 tracked `src/lib/commerce/*.ts` modules at source snapshot `f4c20d5ba6687696e8d99e177d6595c497089e17`; no static imports of AI modules, AI server functions or agent dispatch were found.
 - Reaffirmed one-way dependency ownership: commerce domain/query/writer modules must not depend on AI orchestration; AI must use domain-owned interfaces.
 - Full repository graph, generated/build/config and dynamic import closure remain open. No tests/build/runtime/schema/financial-policy changes in this pass.
+ 
+
+## AI consumers in scripts, build configuration and generated routes — Pass 17 (2026-11-14)
+
+- Added `docs/SWENETR-AI-CONSUMER-INVENTORY-SCRIPTS-CONFIG-GENERATED-ROUTES-PASS17-20261114.md`.
+- Inspected all 19 scripts and 14 build/runtime configuration/generated-route files. No AI module import, AI server-function call or AI business dispatcher was found.
+- Classified `test-d1-local.sh` as schema smoke only and PDSE dispatch-readiness tooling as unrelated to AI command dispatch.
+- Remaining gates: global alias/dynamic import closure, client/server bundle proof, transport behavior tests, adversarial local D1 tests and production migration-state verification. No tests/build/runtime/schema/policy changes in this pass.
