@@ -101,7 +101,8 @@ export function validateMissionChildAuditChain(input: {
       typeof row.envelope_json !== "string" ||
       !isValidAiTaskTimestamp(row.created_at) || !isValidAiTaskTimestamp(row.updated_at) ||
       Date.parse(row.created_at) > Date.parse(input.now) ||
-      Date.parse(row.updated_at) > Date.parse(input.now)) {
+      Date.parse(row.updated_at) > Date.parse(input.now) ||
+      Date.parse(link.created_at) > Date.parse(input.now)) {
     return { accepted: false, executable: false, reason: "invalid_task_row" };
   }
 
@@ -173,8 +174,10 @@ export function validateMissionChildAuditChain(input: {
     priorState = event.to_state;
   }
 
+  const firstEvent = input.events[0] as AuditEvent | undefined;
   const lastEvent = input.events[input.events.length - 1] as AuditEvent | undefined;
-  if (!lastEvent || priorState !== row.state || lastEvent.version !== row.version ||
+  if (!firstEvent || firstEvent.occurred_at !== link.created_at ||
+      !lastEvent || priorState !== row.state || lastEvent.version !== row.version ||
       lastEvent.occurred_at !== row.updated_at) {
     return { accepted: false, executable: false, reason: "event_timestamp_mismatch" };
   }
