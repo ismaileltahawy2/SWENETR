@@ -105,3 +105,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ### Handler registry accessor isolation
 - Orchestrator handler lookup now accepts only own data properties whose value is a function. Accessor-backed entries are treated as unavailable without invoking getters, preventing registry lookup from executing arbitrary accessor code.
 - Regression coverage verifies an accessor getter is never invoked during dispatch.
+
+
+### Specialist adapter boundary regression coverage
+- Added direct adapter-level regression coverage for aggregate-only platform statistics, merchant inventory SQL ownership binding, buyer order-history ownership binding, and allow-listed response projections.
+- Added a fail-closed assertion that a merchant resource mismatch is rejected before the adapter touches its database dependency.
+- These tests exercise adapter boundaries with controlled database doubles; they do not claim live database integration or local Bun execution.
