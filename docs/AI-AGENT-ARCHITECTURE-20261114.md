@@ -191,3 +191,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The deterministic fallback normalizes Unicode compatibility forms, removes Arabic diacritics and tatweel, and folds common alef/yaa variants before matching supported intents.
 - Explicitly negated display requests (English and Arabic patterns) now return no candidates instead of accidentally triggering a read operation.
 - Added regression tests for diacritic-bearing Arabic platform-statistics requests and negated catalog-display requests. This remains a narrow parser improvement; it does not broaden capabilities or bypass the server policy gate.
+
+
+### Arabic negation and normalized unsupported filters
+- Extended conservative negation handling to common Arabic forms such as "لا أريد عرض" and "مش محتاج أشوف"; these return no intent candidates.
+- Corrected unsupported-filter keywords to use the same normalized Arabic spellings as the input pipeline. This prevents a normalization step from accidentally making nearby/price/time/stock-filter requests look like supported broad directory or catalog reads.
+- Added regression coverage for the additional negation forms. Existing nearest-merchant and low-stock filter tests remain part of the fallback suite.
