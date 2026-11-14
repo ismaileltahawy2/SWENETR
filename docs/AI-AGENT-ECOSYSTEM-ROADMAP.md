@@ -378,3 +378,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Dispatch readiness no longer relies solely on the TypeScript `ValidatedMissionPlan` type. It snapshots the supplied plan and re-runs the canonical mission-plan validator for the authenticated role.
 - The supplied agent assignment for every step must exactly match the current active server registry. Invalid dependency graphs, role/capability mismatches, duplicate steps, malformed steps, or stale assignments fail closed.
 - Added tests for a forged agent assignment and a null/malformed step entry.
+
+### Dispatch authorization-context integrity gate (implemented, proposal-only)
+- Mission child dispatch readiness now accepts only plain server-shaped authorization contexts with the exact supported authority fields.
+- Accessor-backed identity, tenant, role, clock, or resource-owner facts are rejected without invoking getters.
+- Inherited/custom prototypes, unknown authority fields, symbol keys, malformed owner values, and accessor-backed ownership entries fail closed.
+- Tenant, principal, role, and exact snapshot clock remain bound to the parent mission before an agent candidate can be proposed.
+- Regression tests cover cross-tenant, cross-principal, cross-role, identity accessor, and resource-owner accessor cases.
+- This hardening does not enable dispatch: the readiness result remains executable=false, and handlers are never invoked.
