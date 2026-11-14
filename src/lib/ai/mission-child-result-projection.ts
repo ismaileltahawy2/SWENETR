@@ -4,6 +4,8 @@ import { snapshotPlainData } from "./plain-data-snapshot";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import { validateMissionChildTask } from "./mission-child-task-contract";
+import { listAgentCapabilities } from "./capability-registry";
+import { findAgentsForCapability } from "./agent-registry";
 import type { AiMissionProgress } from "./mission-progress";
 
 export type MissionChildResultInput = {
@@ -97,6 +99,47 @@ export function projectMissionChildResults(input: {
     return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
   }
   if (new Set(stepIds).size !== stepIds.length) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+  }
+  const capabilityRegistry = new Map(listAgentCapabilities().map((entry) => [entry.id, entry]));
+  const planStepIds = new Set(stepIds);
+  const indegree = new Map<string, number>();
+  const dependents = new Map<string, string[]>();
+  for (const rawStep of steps) {
+    const step = rawStep as Record<string, unknown>;
+    const capability = capabilityRegistry.get(step.capabilityId as string);
+    const agents = findAgentsForCapability(step.capabilityId as string);
+    const dependencies = step.dependsOn as string[];
+    if (!capability || capability.mode !== "read" || capability.executionEnabled ||
+        agents.length !== 1 || agents[0]!.id !== step.assignedAgentId ||
+        (step.resourceId !== undefined &&
+          (typeof step.resourceId !== "string" || !step.resourceId.trim() || step.resourceId.length > 128)) ||
+        new Set(dependencies).size !== dependencies.length ||
+        dependencies.includes(step.stepId as string) ||
+        dependencies.some((dependency) => !planStepIds.has(dependency))) {
+      return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+    }
+    indegree.set(step.stepId as string, dependencies.length);
+    for (const dependency of dependencies) {
+      const list = dependents.get(dependency) ?? [];
+      list.push(step.stepId as string);
+      dependents.set(dependency, list);
+    }
+  }
+  const ready = steps.filter((step) =>
+    indegree.get((step as Record<string, unknown>).stepId as string) === 0)
+    .map((step) => (step as Record<string, unknown>).stepId as string);
+  let visitedSteps = 0;
+  while (ready.length > 0) {
+    const current = ready.shift()!;
+    visitedSteps += 1;
+    for (const dependent of dependents.get(current) ?? []) {
+      const remaining = (indegree.get(dependent) ?? 0) - 1;
+      indegree.set(dependent, remaining);
+      if (remaining === 0) ready.push(dependent);
+    }
+  }
+  if (visitedSteps !== steps.length) {
     return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
   }
   const allowedSteps = new Set(stepIds);
