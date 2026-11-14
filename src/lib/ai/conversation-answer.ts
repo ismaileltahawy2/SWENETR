@@ -67,7 +67,7 @@ export function buildAiConversationAnswer(
       message: locale === "ar"
         ? "لا تتوفر الصلاحيات أو الشروط اللازمة لهذا الطلب."
         : "The permissions or conditions required for this request are not available.",
-      warnings: result.warnings,
+      warnings: [],
       evidence: [],
     };
   }
@@ -79,7 +79,7 @@ export function buildAiConversationAnswer(
     message: locale === "ar"
       ? "حدثت مشكلة أثناء معالجة الطلب. لم يتم تأكيد أي تغيير."
       : "A processing error occurred. No change was confirmed.",
-    warnings: result.warnings,
+    warnings: [],
     evidence: [],
   };
 }
