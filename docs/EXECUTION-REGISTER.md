@@ -375,3 +375,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Association eligibility is rechecked at the write boundary against verified exact canonical identity, active membership, active nondeleted in-stock listing and three fulfilled sales. Unresolved eligibility remains reserved; proven unearned/fractional minor-unit remainder enters the Association-specific surplus bucket.
 - Association TAHAWY reward and remainder rows are paired with the minor-unit Association ledger. Claim writer requires beneficiary, fulfilled order, held source and paired Association state/precision; exact source amount/currency/precision are snapshotted and read back. Issuance and live-currency settlement remain disabled.
 - FX conversion writer is separate from commission/ledger settlement; its type-level settlement purpose is not proof of an enabled production route. Legacy 1%/50-40-10 helper remains deprecated/exported; active fulfillment path uses 250bp and fixed 50/20/20/10, but exhaustive production-caller search remains open. No code changes; tests not run; production migration state unknown.
+
+
+### 2026-11-14 — FX settlement fail-closed and partial-compensation evidence classification
+- Confirmed the production FX call site uses purpose=reporting only; writer input/defense-in-depth rejects settlement, and migration 0052 independently blocks settlement-purpose inserts. FX records are immutable valuation evidence, not money movement.
+- Classified SQLite partial-reversal tests and the TAHAWY legacy bridge as disposable/test-only prototypes, not production writer or migration evidence. Production helper remains arithmetic-only; exact full TAHAWY compensation and Association paired controls remain the live reversal guard. Partial-compensation persistence is not implemented by this evidence.
+- No runtime/schema changes; tests not run; production migration state unknown.
