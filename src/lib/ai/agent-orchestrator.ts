@@ -93,10 +93,12 @@ export async function dispatchAgentTask(input: {
   if (!plan.accepted) {
     return { status: "rejected", reason: plan.reason };
   }
-  const handler = Object.prototype.hasOwnProperty.call(input.handlers, plan.agent.id)
-    ? input.handlers[plan.agent.id]
+  const handlerDescriptor = Object.getOwnPropertyDescriptor(input.handlers, plan.agent.id);
+  // Only own data properties are valid registrations; never execute registry getters.
+  const handler = handlerDescriptor && "value" in handlerDescriptor
+    ? handlerDescriptor.value
     : undefined;
-  if (!handler) {
+  if (typeof handler !== "function") {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_unavailable" };
   }
 
