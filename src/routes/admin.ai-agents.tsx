@@ -33,6 +33,7 @@ const READINESS_ISSUE_LABELS: Record<string, string> = {
   role_policy_mismatch: "تعارض بين أدوار الوكيل والصلاحية",
   capability_assignment_ambiguous: "الصلاحية مرتبطة بأكثر من وكيل",
   agent_identity_ambiguous: "معرّف الوكيل مكرر في السجل",
+  capability_identity_ambiguous: "معرّف الصلاحية مكرر في السجل",
 };
 const STATE_LABELS: Record<string, string> = {
   queued: "انتظار",
@@ -94,11 +95,12 @@ function AdminAiAgentControlPlanePage() {
               <span>صلاحيات القراءة المسجلة: {data.capabilityCoverage.readCapabilityCount}</span>
               <span>صلاحيات قراءة بلا وكيل نشط: {data.capabilityCoverage.unassignedReadCapabilityIds.length}</span>
               <span>صلاحيات قراءة مرتبطة بأكثر من وكيل نشط: {data.capabilityCoverage.ambiguousReadCapabilityIds.length}</span>
+              <span>تعريفات صلاحيات ذات معرّفات مكررة: {data.capabilityCoverage.ambiguousCapabilityDefinitionIds.length}</span>
               <span>صلاحيات غير مخصصة للقراءة مرتبطة بوكلاء: {data.capabilityCoverage.nonReadCapabilityAssignedIds.length}</span>
               <span>صلاحيات مرتبطة بوكلاء مع تفعيل التنفيذ: {data.capabilityCoverage.executionEnabledCapabilityIds.length}</span>
               <span>وكلاء لديهم أخطاء في إعداد الصلاحيات: {data.capabilityCoverage.agentsWithConfigurationIssues.length}</span>
               {data.capabilityCoverage.agentsWithConfigurationIssues.length > 0 && <ul style={{ margin: 0 }}>{data.capabilityCoverage.agentsWithConfigurationIssues.map((id) => <li key={id}><code>{id}</code></li>)}</ul>}
-              {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].length > 0 && (
+              {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.ambiguousCapabilityDefinitionIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].length > 0 && (
                 <ul style={{ margin: 0 }}>
                   {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].map((id) => <li key={id}><code>{id}</code></li>)}
                 </ul>
