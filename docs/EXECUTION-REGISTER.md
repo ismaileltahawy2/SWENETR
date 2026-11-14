@@ -348,3 +348,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Reconciled migration 0072 TAHAWY aggregation book: one claim per source entitlement, at most one exact-context compensating reversal, immutable append-only entries, and explicit exclusion of minting, live-currency movement, payout and conversion.
 - Reconfirmed 0098 order commercial snapshot exception is limited to legacy commission-basis initialization before allocation; canonical product identity remains part of the immutable order fact.
 - Updated financial reversal/compensation trace with bounded-context ownership and explicit caveats. No policy or runtime changes; tests not run; full migration audit and production applied-state verification remain open.
+
+
+### 2026-11-14 — Association pool and owner-policy state guards
+- Migrations 0101/0102 enforce Association reward update conservation against the Association allocation pool, reserves and Association Budget Surplus; 0102 adds the surplus projection to the update ceiling.
+- Migrations 0106/0107 enforce paired owner-policy audit/state transitions: append-only audit, audit must match current prior state/version, and setting update requires the matching audit event.
+- Kept Association pool and shared Referral pool as distinct allocation ceilings. Remaining unverified: all source-family INSERT/UPDATE writers, complete Budget Surplus update coverage, full migration audit and production applied state.
