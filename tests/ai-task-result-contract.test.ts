@@ -45,6 +45,8 @@ const result = {
 describe("AI task result contract", () => {
   test("accepts a completed read only when its scoped projection is present", () => {
     expect(validateAiTaskResult(task, result).accepted).toBe(true);
+    expect(validateAiTaskResult(task, { ...result, status: "blocked" }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
     const { output: _output, ...summaryOnly } = result;
     expect(validateAiTaskResult(task, summaryOnly))
       .toEqual({ accepted: false, reason: "invalid_result" });
