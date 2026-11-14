@@ -58,6 +58,6 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
 - Commit `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
-- The integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, owner control-plane UI/API, abort-listener cleanup, and terminal failure-state correction have been committed after that passing code head. Exact-head CI for the latest implementation is pending and must pass before those additions are marked verified.
+- Exact head `5926572807879b25beb93ed627d831637d5fba08`: CircleCI `ci/circleci: verify` passed after the integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, owner control-plane UI/API, abort-listener cleanup, terminal failure-state correction, server-only classification boundary, and account-scoped rate limiting.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
