@@ -82,6 +82,14 @@ export const AI_AGENTS = {
   },
 } as const satisfies Record<string, AgentDefinition>;
 
+/** Freeze registry definitions at runtime; TypeScript readonly alone is erased. */
+for (const agent of Object.values(AI_AGENTS)) {
+  Object.freeze(agent.capabilityIds);
+  Object.freeze(agent.allowedRoles);
+  Object.freeze(agent);
+}
+Object.freeze(AI_AGENTS);
+
 const agentsById = new Map<string, AgentDefinition>(
   Object.values(AI_AGENTS).map((agent) => [agent.id, agent]),
 );
