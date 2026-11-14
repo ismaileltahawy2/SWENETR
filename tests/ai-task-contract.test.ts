@@ -111,6 +111,7 @@ describe("SWENETR AI task contracts", () => {
 
   test("enforces an explicit task lifecycle and terminal states", () => {
     expect(canTransitionAiTask("queued", "policy_checked")).toBe(true);
+    expect(canTransitionAiTask("policy_checked", "failed")).toBe(true);
     expect(canTransitionAiTask("awaiting_approval", "executing")).toBe(true);
     expect(canTransitionAiTask("succeeded", "executing")).toBe(false);
     expect(canTransitionAiTask("cancelled", "dispatched")).toBe(false);
