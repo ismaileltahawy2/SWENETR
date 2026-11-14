@@ -237,3 +237,7 @@ This is a database-integrity safeguard only. It does not enable task dispatch, e
 Migration 0206_ai_persisted_result_completion_only.sql closes the remaining result/state race. Once a read/prepare result has committed, the task can only follow the recovery-safe completion path: policy_checked to dispatched, then dispatched to succeeded. It cannot be cancelled, rejected, failed, timed out, or diverted to approval/execution after the result exists. This preserves the result as a durable completion fact and prevents a terminal non-success state from orphaning a valid stored result.
 
 The state-ledger positive-path test now verifies that cancellation is rejected after result persistence while the permitted completion transition still succeeds. The result-ledger and recovery fixtures also apply migration 0206. This remains a read/prepare integrity boundary; no dispatcher or execute capability is enabled.
+
+### 19.1 Non-success result terminal handling — 2026-11-14
+
+The completion-only database guard is deliberately scoped to the success-equivalent persisted result for each mode: read + completed, or prepare + needs_input. A blocked or failed result does not freeze the task in an active state; the task may still transition to an appropriate failure terminal state. The state-ledger test now checks that a blocked read result cannot produce succeeded but can transition to failed. This avoids orphaning a task merely because a non-success result was durably recorded.
