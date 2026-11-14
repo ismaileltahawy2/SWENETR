@@ -1298,3 +1298,7 @@ The new `docs/SWENETR-UI-ROUTE-TO-SERVER-CAPABILITY-MAP-20261114.md` maps inspec
 
 ## Core module dependency and server composition boundary — 2026-11-14
 The source-backed module review is recorded in `SWENETR-CORE-MODULE-DEPENDENCY-AND-SERVER-COMPOSITION-BOUNDARY-20261114.md`. The current 2,957-line `commerce.functions.ts` combines 29 core and 9 AI server-function exports with session/infrastructure helpers and orchestration. Existing commerce query and writer modules already form useful dependency-injected seams; the reviewed AI capability/task policy and type-only read projections remain separate from commerce write ownership. Adopt the staged capability-family adapter split as the target, but do not split runtime modules until all callers/tests and TanStack server-function export/build behavior are verified. Preserve transaction boundaries, actor scope, first-primary reads, idempotency, readback and ledger guards. No runtime changes or tests are claimed.
+
+
+### Server composition refactor test constraint — 2026-11-14
+The module-boundary review also found source-coupled tests that read `commerce.functions.ts` and slice handlers by literal export markers (`commerce-security.test.ts`, `order-fulfillment-idempotency.test.ts`, `ai-task-result-api.test.ts`). Any adapter split must migrate those assertions in the same change; a compatibility re-export alone will not preserve source-slicing tests. See the core module dependency boundary document. The repository tree lists 226 test/spec files, but no execution or coverage claim is made.
