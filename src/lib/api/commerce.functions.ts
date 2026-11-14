@@ -2859,7 +2859,12 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
     }>();
     if (!row) return { ok: false as const, reason: "task_not_found" as const };
 
-    const parsedEnvelope = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
+    let parsedEnvelope: ReturnType<typeof aiTaskEnvelopeSchema.safeParse>;
+    try {
+      parsedEnvelope = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
+    } catch {
+      return { ok: false as const, reason: "task_scope_mismatch" as const };
+    }
     if (!parsedEnvelope.success || parsedEnvelope.data.taskId !== row.task_id ||
         parsedEnvelope.data.tenantId !== actor.id ||
         parsedEnvelope.data.principal.kind !== "human" ||
