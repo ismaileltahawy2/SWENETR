@@ -472,3 +472,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 
 
 The dependency guard also rejects a dependent child link whose creation timestamp predates the prerequisite's successful state update, preventing a caller from backdating an otherwise valid dependency relationship.
+
+
+### Immutable task creation timestamp alignment (2026-11-14)
+- Root and mission-child task rows now preserve the immutable envelope's `createdAt` in the ledger `created_at` column while recording the actual insertion/initial-event time in `updated_at` and the initial audit event.
+- Root audit validation now permits the initial creation event to occur at insertion time after the envelope timestamp, while still enforcing monotonic chronology and exact row/event final-time agreement.
+- This aligns task-envelope identity, database creation metadata, and append-only event chronology without rewriting the envelope or backdating the audit event.
