@@ -595,3 +595,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Route coverage includes storefront, login, dashboard, customer orders, supplier, AI, admin task review and developer/owner surfaces. Security tests cover several sensitive writes; dedicated domain query tests are not treated as proof of server-wrapper imports.
 - Full caller closure remains open. Next: scan all source/test files at the immutable tree snapshot, parse aliased/re-exported imports, inspect generated router/server transport artifacts, and capture per-export method/validator/DTO/auth/D1/write contracts.
 - No runtime code/schema/financial policy changes; tests/build/deploy not run.
+
+
+## Route and transport boundary audit — 2026-11-14
+
+- Added `docs/SWENETR-TANSTACK-ROUTE-AND-SERVER-TRANSPORT-BOUNDARY-AUDIT-20261114.md`.
+- Found existing `check:server-transport` checks only six named functions' IDs across generated client/server bundles; it does not prove all 38 functions or HTTP-level behavior.
+- Recorded four route modules missing from the checked-in generated route tree as an unresolved artifact discrepancy. Canonical `bun run build` runs `tsr generate`; no build/regeneration was performed, so runtime reachability is not concluded.
+- Next proof: canonical build, resolve route generation, run transport verifier, broaden ID coverage and add HTTP-level contract tests. No runtime/test/build/deploy changes.
