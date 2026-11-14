@@ -133,3 +133,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Authorization now resolves owner facts only from own data properties on the server-provided ownership map. Prototype-inherited entries are ignored, and accessor properties are never invoked.
 - Missing or accessor-backed private-resource ownership fails closed as `resource_owner_unresolved` before capability authorization.
 - Added regressions for inherited owner entries and getter-backed owner entries, including a zero-getter-invocation assertion.
+
+
+### Task audit-event chronology
+- State transitions now require the preceding immutable audit event timestamp to be no later than the proposed transition timestamp, in addition to the task-row chronology guard.
+- The event insert is conditional on the matching prior version and timestamp. If the audit chain is missing or chronologically ahead, the atomic D1 batch fails and rolls back the state update rather than committing a state without its corresponding event.
+- Regression coverage simulates an ahead-of-state legacy audit timestamp and verifies state/version/time and event count remain unchanged.
