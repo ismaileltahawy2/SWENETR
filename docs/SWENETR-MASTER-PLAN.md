@@ -1415,3 +1415,10 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Recorded unresolved public-data policy choices (exact stock, full merchant display name, global aggregate counters) without changing public behavior.
 - Confirmed the architectural distinction between Inventory stock ownership, Order Management atomic reservation/compensation, and append-only merchant restock epochs. No extraction authorization.
 - Static inspection only; no tests/build, production D1 validation, runtime/schema/migration/policy changes, deployment, merge or public release.
+
+
+### Global writer and trigger ownership audit — Pass 5 (2026-11-14)
+
+Added `docs/SWENETR-GLOBAL-WRITER-AND-TRIGGER-OWNERSHIP-AUDIT-PASS5-20261114.md`. Extended the source-side write map across account/registration, product admission, order placement/cancellation/fulfillment, inventory replenishment, stockout routing, held referral settlement, reporting FX, TAHAWY claim choice and AI-support ledgers. Traced the merchant restock event through migration 0172's AFTER INSERT stock mutation; separated that from order cancellation restoration. Cross-checked route epoch snapshots (0173), horizontal entitlement insertion/cap (0174), three-fulfilled-sales eligibility at both hop endpoints (0202), and settlement commit-time entitlement enforcement (0178). Mapped the inspected AI state/result/plan ledger guards and retained the no-dispatch boundary.
+
+This remains a scoped source audit, not exhaustive closure: all 244 source files and all 213 migration bodies were not parsed end-to-end; migration application order/live D1 state, complete trigger replacement history, executed tests/build and exact-head transport proof remain open. No runtime, schema, policy, ledger, payout or deployment changes; no extraction authorization.
