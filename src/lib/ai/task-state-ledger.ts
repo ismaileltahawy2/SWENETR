@@ -122,9 +122,10 @@ export async function transitionAiTaskRun(
              SELECT 1 FROM ai_task_state_events prior
              WHERE prior.task_id=ai_task_runs.task_id
                AND prior.version=?
+               AND prior.to_state=?
                AND julianday(prior.occurred_at) <= julianday(?)
            )`,
-      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion, candidate.now, candidate.expectedVersion, candidate.now),
+      ).bind(candidate.to, nextVersion, candidate.now, candidate.taskId, candidate.from, candidate.expectedVersion, candidate.now, candidate.expectedVersion, candidate.from, candidate.now),
       db.prepare(
         `INSERT INTO ai_task_state_events
           (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
@@ -142,7 +143,7 @@ export async function transitionAiTaskRun(
         stableEventId(candidate.taskId, nextVersion), nextVersion,
         candidate.from, candidate.to, actor.kind, actor.id,
         candidate.reasonCode, candidate.now, candidate.taskId, candidate.to, nextVersion,
-        candidate.expectedVersion, candidate.now,
+        candidate.expectedVersion, candidate.from, candidate.now,
       ),
     ]);
     if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) {
