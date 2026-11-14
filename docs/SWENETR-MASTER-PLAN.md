@@ -1384,3 +1384,6 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Explicitly distinguished session authentication from merchant ownership/role, protected admin identity, dedicated owner/Budget Surplus authorization, and AI capability authorization.
 - Recorded helper-delegated writes and thin public query/projection functions so they are not misclassified by inline SQL scanning.
 - This is pass 1 only: full validator semantics, response DTO fields, helper SQL/write closure, and exact-build transport proof remain open. No runtime code/tests/build changed.
+
+
+- Contract inventory follow-up: added top-level validated input field names for the validated server functions, including the shared `authInput` schema used by registration. Exact field constraints/refinements and response DTOs remain pending; this field-name index is not a replacement for source schemas.
