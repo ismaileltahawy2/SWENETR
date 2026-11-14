@@ -440,3 +440,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Parent version/state and every child's step, task ID, assigned agent, state, version, and latest audit timestamp must still match the initial verified snapshot.
 - Added an integration race test that changes a child after the first snapshot's final child read but during result aggregation; the projection rejects the stale result with `snapshot_changed`.
 - No state transition, result persistence, retry, or dispatch is performed.
+
+
+### Mission control-plane plain-data boundary hardening (2026-11-14)
+- Added bounded plain-data snapshots at the public boundaries of mission progress, lifecycle projection, cancellation planning, recovery assessment, parent reconciliation, and the reconciliation gate.
+- Persisted audit/recovery/reconciliation loaders now snapshot their request context before reading identity, tenant, role, timestamps, or thresholds.
+- Child-task persistence snapshots the complete task/plan/authorization request before contract validation or authorization.
+- Child-result projection snapshots the entire parent/plan/child collection before iteration, preventing accessor-backed array entries or request properties from running during validation.
+- Added adversarial regression tests proving getters are not invoked across these boundaries. Invalid object shapes fail closed; no execution authority or state mutation was added.
