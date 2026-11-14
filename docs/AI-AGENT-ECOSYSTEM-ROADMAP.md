@@ -285,3 +285,5 @@ The contract binds the child to the same human principal, tenant, correlation ID
 
 - Added a pure mission-child audit-chain validator. It binds each child task row to its immutable parent-step link and validates the complete event sequence from version zero through the persisted version, including canonical event IDs, legal state transitions, actor/reason fields, monotonic timestamps, initial-link creation time, and agreement between the final event and task row. Missing, duplicated, reordered, tampered, future-dated, or inconsistent audit history fails closed. The validator performs no reads or writes itself and grants no execution authority.
 - Parent reconciliation now validates the full progress summary shape, rejects empty or inconsistent projections, derives the mission outcome from child states, and rejects duplicate or malformed terminal identities before producing a CAS proposal.
+
+- The parent gate also checks that `readyForAuthorization`, `activeStepIds`, `completedStepIds`, and `blockedStepIds` exactly match the terminal step-state map; forged summary arrays cannot make an inconsistent mission appear reconciled.
