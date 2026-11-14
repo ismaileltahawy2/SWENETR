@@ -7,7 +7,7 @@ Build the agent system as a controlled layer over the existing capability regist
 ## Implemented in this slice
 
 - A distinct agent registry separates agent identity/lifecycle/trust level from capability policy.
-- Three active specialist agents are registered: `catalog-guide` for `catalog.public.read`; `merchant-operations` for merchant-owned inventory, orders and order timelines; and `buyer-support` for customer-owned order history and timelines. Each adapter reuses the existing SQL ownership filters and explicit AI projections.
+- Four active specialist agents are registered: `catalog-guide` for `catalog.public.read`; `platform-intelligence` for the public merchant directory and aggregate platform statistics; `merchant-operations` for merchant-owned inventory, orders and order timelines; and `buyer-support` for customer-owned order history and timelines. Each adapter reuses the existing SQL ownership filters and explicit AI projections.
 - The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, verifies the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. It validates returned data through the existing capability-specific result schema and requires `sideEffectsPerformed: false`.
 - The authenticated `readAiCommerceResource` endpoint routes public catalog, merchant inventory/orders/timelines, and buyer order history/timelines through the corresponding specialist, then persists the result and terminal state using the existing task/result ledgers. Public merchant directory and aggregate public statistics remain on their existing read adapters during staged migration.
@@ -25,10 +25,10 @@ Build the agent system as a controlled layer over the existing capability regist
 ## Deliberate next sequence
 
 1. Add durable idempotent dispatch records and reconcile dispatch outcomes with the existing task state/result ledgers; deadline enforcement and in-process cancellation are now implemented.
-2. Migrate the public merchant directory and aggregate public statistics through dedicated agents.
-3. Add bounded conversational answer synthesis over validated projections without granting the model direct database or tool access.
-4. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
-5. Add owner control-plane views over the same registry and task/event records.
+2. Add bounded conversational answer synthesis over validated projections without granting the model direct database or tool access.
+3. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
+4. Add owner control-plane views over the same registry and task/event records.
+5. Expand specialist coverage to additional bounded read capabilities based on domain dependencies.
 
 ## Explicitly not enabled
 
