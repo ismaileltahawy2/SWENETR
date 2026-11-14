@@ -1326,3 +1326,7 @@ Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0
 
 ### Bounded-context registry interpretation — 2026-11-14
 The machine-readable registry currently contains 16 provisional candidates; the older 15-context statement remains historical and unresolved. Supplier Workspace and Independent Assurance remain target candidates with partial source evidence, not implemented operational contexts. Count and context boundaries stay unfrozen until ownership, invariants, commands, authoritative facts and dependencies are evidenced. See `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`.
+
+
+### Typed context dependency model — 2026-11-14
+The current provisional registry's 50 dependency declarations are conceptual and untyped; graph analysis shows 12 reciprocal pairs and two strongly connected components. These do not prove source-code cycles. Added an edge vocabulary/schema and an explicitly unresolved 50-edge worklist. Before extracting modules, classify each edge as query, command, evidence, coordination, policy, shared-kernel or conceptual relation; preserve owner-written data and D1 transaction seams. Do not derive an extraction order from the untyped graph. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
