@@ -24,6 +24,8 @@ export type PersistedMissionReconciliationResult =
         parentVersion: number;
         childCount: number;
       };
+      progress: Extract<ReturnType<typeof import("./mission-lifecycle-projection").projectMissionLifecycle>, { accepted: true }>["progress"];
+      unresolvedStepIds: string[];
       reconciliation: MissionReconciliationGateResult;
     };
 
@@ -71,6 +73,8 @@ export async function planPersistedMissionReconciliation(
       parentVersion: loaded.parentVersion,
       childCount: loaded.children.length,
     },
+    progress: loaded.projection.progress,
+    unresolvedStepIds: loaded.projection.unresolvedStepIds,
     reconciliation,
   };
 }
