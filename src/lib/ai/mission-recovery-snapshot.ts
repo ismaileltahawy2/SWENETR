@@ -3,6 +3,7 @@ import type { SwenetrRole } from "./capability-registry";
 import type { AiTaskEnvelope } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { assessMissionChildRecovery } from "./mission-child-recovery";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import {
@@ -56,6 +57,11 @@ export async function loadMissionRecoverySnapshot(
     maxConcurrency?: number;
   },
 ): Promise<MissionRecoverySnapshotResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, executable: false, reason: "child_snapshot_failed", detail: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   const loaded = await loadMissionChildAuditSnapshot(db, input);
   if (!loaded.ok) {
     return {
