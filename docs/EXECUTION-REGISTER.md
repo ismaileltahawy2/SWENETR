@@ -288,3 +288,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Explicitly recorded that Association TAHAWY first-time reversal is currently blocked pending paired minor-unit and TAHAWY controls.
 - No ledger, policy, rate, eligibility, status or runtime behavior changed. Static migration/source inspection only; no tests run.
 - Exhaustive trigger coverage across all 213 migration files remains open; the automated sweep did not complete. Next: complete source-writer and trigger inventory, then map every invariant to exact SQLite test assertions.
+
+
+### Canonical product identity lifecycle trace — 2026-11-14
+
+- Extended the core command matrix with the two source-backed identity writes: merchant listing admission creates/reads an `unverified` canonical identity; privileged review conditionally changes status and appends an actor event in one D1 batch.
+- Recorded downstream consumers: stockout route verification, normalized route-chain/hop guards, Association eligibility and fulfillment attribution.
+- Identified unresolved evidence: original identity-table DDL/migration was not located in the inspected migration-name set; complete trigger, reviewer-transition and historical-consumer audit remains open.
+- Confirmed the canonical key is a deterministic normalized specification tuple, not a versioned identity lifecycle or category-specific specification registry.
+- No runtime or schema change. Static source inspection only; no tests run.
