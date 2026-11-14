@@ -515,3 +515,8 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Refined the line-level inventory: all 31 `currentUser` call sites pass an explicit DB handle; none call it with zero arguments. 33 call sites explicitly use `withSession("first-primary")`; other `requireDb()` usages intentionally retain ordinary D1 access for public/read and public-message paths.
 - The target request-context interface must distinguish ordinary D1 from first-primary D1 and must resolve the cookie actor against the exact DB handle supplied by the caller. Do not let actor resolution silently reacquire a different handle or force first-primary on every public query.
 - Registration/login/logout session semantics and response cookie attributes remain invariants. Static inspection only; no runtime changes or tests run.
+
+
+### 2026-11-14 — Credential, rate-limit and request-metadata boundaries
+- Distinguished request IP metadata, D1 rate-limit persistence, credential cryptography and session/cookie resolution as separate security responsibilities. The source review records Cloudflare `cf-connecting-ip` fail-closed behavior, two-day stale-counter cleanup, 15-minute windows, caller-specific keys/thresholds, SHA-256 rate-key hashing and PBKDF2-SHA256 credential derivation (100,000 iterations, 256-bit output, including dummy derivation for unknown accounts).
+- These contracts must remain unchanged during future extraction. No auth implementation was changed and no tests were run.
