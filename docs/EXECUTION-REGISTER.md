@@ -221,3 +221,14 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - No runtime source, schema, migration, test, financial policy, ledger, payout, supplier write path, integration, deployment or production data was changed in this slice.
 - No tests were run; this is a static architecture/source reconciliation artifact.
 - **Next active task:** P0-CORE-1 statement-level write ownership matrix for `placeOrder`, `updateOrderStatus`, `createProduct`, `replenishMerchantProductStock`, and `createStockoutReferral`, tracing each SQL statement to its owning aggregate, migration trigger/constraint, readback/recovery path and tests. Do not begin the public-read extraction until this matrix is complete.
+
+
+### Core command write ownership trace — 2026-11-14
+
+- Added `docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md` for `placeOrder`, `updateOrderStatus`, `createProduct`, `replenishMerchantProductStock`, and `createStockoutReferral`.
+- Mapped the observed SQL write targets to logical aggregate owners and linked relevant migration constraints/triggers and test sources.
+- Confirmed that order placement and order lifecycle transitions are coordinated multi-context transaction boundaries; they must not be split into independent calls without an equivalent reservation/commit/recovery protocol.
+- Confirmed restock is an append-only Inventory event insert whose database trigger applies stock; route creation writes normalized chain/hop and legacy compatibility evidence with notifications in one batch.
+- Recorded the canonical identity/listing transaction question as unresolved, not a confirmed defect.
+- Static source inspection only. No runtime source, schema, migration, test, policy, ledger or production data changed. No tests run.
+- Remaining P0: delegated financial-writer SQL, all stock writers outside the five commands, canonical identity schema/lifecycle, and clean local D1 migration-ledger evidence.
