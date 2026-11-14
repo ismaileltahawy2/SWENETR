@@ -1450,3 +1450,10 @@ Source inspection only; no tests/build/production D1 verification and no runtime
 Added `docs/SWENETR-AI-USER-JOURNEY-AND-RECOVERY-BOUNDARY-AUDIT-PASS8-20261114.md`. Mapped the authenticated read/prepare workspace, role-filtered capability cards, stable request-key handling, own-task/result/event history, admin approval eligibility, manifest-bound approval evidence and immutable audit view. Documented that the current UI explicitly disables approval without a matching execute capability + command; successful approval messaging states no commercial action ran. Traced exact result replay, ledger-only recovery after persisted output, and timeout exclusion for execute tasks with potentially unknown side effects. Added journey truth table and future vertical-slice gates.
 
 Source/test-source inspection only; no test/build/CI or production D1 verification and no runtime changes.
+
+
+### AI domain command readiness and first-slice decision — Pass 9 (2026-11-14)
+
+Added `docs/SWENETR-AI-DOMAIN-COMMAND-READINESS-AND-FIRST-SLICE-DECISION-PASS9-20261114.md`. Compared the current commerce write surface by actor, side effects and coupling. Order placement, fulfillment/cancellation, stock replenishment, stockout routing, canonical identity review, referral settlement, TAHAWY and owner policy remain excluded from generic agent execution due to stock, route, multi-ledger, monetary or trust effects. Identified `markMyNotificationRead` as the lowest-impact existing write worth evaluating for a future pilot, but explicitly did not approve or enable it: dedicated command idempotency, fresh ownership/version checks, command ledger/audit and adversarial tests are still absent. Added the exact future pilot contract and wider staged command-enable sequence.
+
+Documentation/source inspection only; no runtime, schema, capability, policy or test change.
