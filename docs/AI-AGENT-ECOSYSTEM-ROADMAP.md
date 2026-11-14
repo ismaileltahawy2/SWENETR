@@ -318,7 +318,7 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - A SQLite regression test covers a persisted root-mode/envelope mismatch. This remains a fail-closed read-path check; it does not enable execution.
 
 ### Root mission audit-chain verification (2026-11-14)
-- Recovery snapshots now verify the root mission's complete append-only task-state history, not only the root envelope and current row. The validator checks the initial human-created queued event, stable event IDs, contiguous versions, legal transitions, monotonic/non-future timestamps, and exact agreement between the final event and persisted state/version/updated timestamp.
+- Recovery snapshots now verify the root mission's complete append-only task-state history, not only the root envelope and current row. The validator checks the initial human-created queued event at the exact immutable creation timestamp, stable event IDs, contiguous versions, legal transitions, monotonic/non-future timestamps, and exact agreement between the final event and persisted state/version/updated timestamp.
 - A missing or inconsistent root event history fails the mission snapshot closed before child progress or parent reconciliation is projected.
 - The verification is read-only. It does not repair audit history, transition the parent, dispatch children, or authorize execution.
 - Added a SQLite regression test proving that a missing root creation event prevents recovery snapshot acceptance.
