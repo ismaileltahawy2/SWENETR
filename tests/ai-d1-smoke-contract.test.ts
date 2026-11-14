@@ -93,7 +93,14 @@ test("smoke-check trigger names match the checked-in AI migration definitions", 
 test("AI D1 smoke commands remain bound to the local test database", () => {
   expect(smokeScript).toContain('DATABASE="swenetr-d1-test-only"');
   expect(smokeScript).toContain('CONFIG="wrangler.d1-test.jsonc"');
-  const d1Commands = smokeScript.match(/^.*bun run wrangler d1 .*$/gm) ?? [];
+  const d1Commands = smokeScript
+    .split("\\n")
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line.startsWith("bun run wrangler d1 ") ||
+        line.includes('="$(bun run wrangler d1 '),
+    );
   expect(d1Commands.length).toBeGreaterThan(0);
   for (const command of d1Commands) {
     expect(command).toContain('--local --config "$CONFIG"');
