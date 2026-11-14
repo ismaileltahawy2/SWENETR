@@ -1,0 +1,114 @@
+import { describe, expect, test } from "bun:test";
+import { createSessionBoundAiTask } from "../src/lib/ai/server-task-factory";
+import { resourceOwnerLookupKey } from "../src/lib/ai/task-authorization";
+import { planAgentDispatch, dispatchAgentTask } from "../src/lib/ai/agent-orchestrator";
+
+const now = "2026-11-14T08:00:00.000Z";
+const makeTask = () => createSessionBoundAiTask({
+  actor: { id: "customer-1", role: "customer" },
+  capabilityId: "catalog.public.read",
+  now,
+  idempotencyKey: "catalog-request-123",
+  createId: (() => {
+    let n = 0;
+    return () => (++n === 1
+      ? "11111111-1111-4111-8111-111111111111"
+      : "22222222-2222-4222-8222-222222222222");
+  })(),
+})!.task;
+
+const auth = {
+  authenticated: true,
+  actorId: "customer-1",
+  role: "customer" as const,
+  tenantId: "customer-1",
+  now,
+  resourceOwners: {},
+};
+
+const validResult = (task: ReturnType<typeof makeTask>) => ({
+  schemaVersion: 1 as const,
+  taskId: task.taskId,
+  tenantId: task.tenantId,
+  status: "completed" as const,
+  summary: "تم استرجاع المنتجات العامة.",
+  evidence: [{ resourceType: "public_catalog_product", resourceId: "catalog" }],
+  warnings: [],
+  producedAt: now,
+  sideEffectsPerformed: false as const,
+  output: { products: [] },
+});
+
+describe("AI agent orchestrator and first runtime", () => {
+  test("routes a public catalog read to the single registered catalog guide", () => {
+    const plan = planAgentDispatch(makeTask(), auth);
+    expect(plan).toMatchObject({
+      accepted: true,
+      agent: { id: "catalog-guide", capabilityIds: ["catalog.public.read"] },
+    });
+  });
+
+  test("rejects multi-capability or multi-resource tasks before routing", () => {
+    const task = makeTask();
+    expect(planAgentDispatch({
+      ...task,
+      capabilityIds: ["catalog.public.read", "merchants.public.directory.read"],
+    }, auth)).toEqual({ accepted: false, reason: "unsupported_task_shape" });
+    expect(planAgentDispatch({
+      ...task,
+      resourceScope: [...task.resourceScope, { ...task.resourceScope[0], id: "other" }],
+    }, auth)).toEqual({ accepted: false, reason: "unsupported_task_shape" });
+  });
+
+  test("rejects a task whose authenticated principal does not match", () => {
+    expect(planAgentDispatch(makeTask(), { ...auth, actorId: "another-user" }))
+      .toEqual({ accepted: false, reason: "authorization_denied" });
+  });
+
+  test("does not dispatch if the server has no handler for the selected agent", async () => {
+    const result = await dispatchAgentTask({ task: makeTask(), authorization: auth, handlers: {} });
+    expect(result).toEqual({
+      status: "failed", agentId: "catalog-guide", reason: "handler_unavailable",
+    });
+  });
+
+  test("validates handler output and rejects attempted side effects or sensitive fields", async () => {
+    const task = makeTask();
+    const good = await dispatchAgentTask({
+      task, authorization: auth,
+      handlers: { "catalog-guide": async () => validResult(task) },
+    });
+    expect(good.status).toBe("succeeded");
+
+    const bad = await dispatchAgentTask({
+      task, authorization: auth,
+      handlers: { "catalog-guide": async () => ({
+        ...validResult(task), sideEffectsPerformed: true,
+      }) },
+    });
+    expect(bad).toMatchObject({ status: "failed", reason: "invalid_agent_result" });
+
+    const sensitive = await dispatchAgentTask({
+      task, authorization: auth,
+      handlers: { "catalog-guide": async () => ({
+        ...validResult(task), output: { products: [{ id: "p", customerPhone: "01000000000" }] },
+      }) },
+    });
+    expect(sensitive).toMatchObject({ status: "failed", reason: "invalid_agent_result" });
+  });
+
+  test("contains handler failures without retrying or leaking exception data", async () => {
+    const result = await dispatchAgentTask({
+      task: makeTask(), authorization: auth,
+      handlers: { "catalog-guide": async () => { throw new Error("private database detail"); } },
+    });
+    expect(result).toEqual({
+      status: "failed", agentId: "catalog-guide", reason: "handler_failed",
+    });
+  });
+
+  test("private resource ownership remains resolved only through exact typed keys", () => {
+    expect(resourceOwnerLookupKey("public_catalog_product", "catalog"))
+      .toBe('["public_catalog_product","catalog"]');
+  });
+});
