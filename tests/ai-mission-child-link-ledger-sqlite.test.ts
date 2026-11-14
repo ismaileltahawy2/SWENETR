@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
 import { persistReadyMissionChildren } from "../src/lib/ai/mission-child-task-coordinator";
+import { loadMissionChildAuditSnapshot } from "../src/lib/ai/mission-child-audit-snapshot";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -391,6 +392,83 @@ test("coordinator rejects a candidate whose prerequisite has not succeeded witho
       .get(parentId)).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+function asD1Read(db: Database): Pick<D1Database, "prepare" | "batch"> {
+  const adapter = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        allSync() { return db.query(sql).all(...values as never[]); },
+      };
+    },
+    async batch(statements: Array<{ allSync(): unknown[] }>) {
+      const transaction = db.transaction(() => statements.map((statement) => statement.allSync()));
+      return transaction().map((results) => ({ results }));
+    },
+  };
+  return adapter as unknown as Pick<D1Database, "prepare" | "batch">;
+}
+
+test("loads a parent-bound child snapshot only after verifying its complete audit chain", async () => {
+  const db = createDb();
+  try {
+    const child = childEnvelope();
+    const persisted = await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope,
+      plan: plan as never,
+      stepId: "catalog",
+      childTask: child,
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    expect(persisted).toMatchObject({ ok: true, state: "queued" });
+
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      plan: plan as never, now,
+    });
+    expect(snapshot).toMatchObject({
+      ok: true, executable: false, parentTaskId: parentId,
+      children: [{
+        stepId: "catalog", taskId: childId, assignedAgentId: "catalog-guide",
+        state: "queued", version: 0, latestEventAt: now,
+      }],
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("fails closed when a child audit event is missing or its chain is tampered", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    db.query("DELETE FROM ai_task_state_events WHERE task_id=?").run(childId);
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      plan: plan as never, now,
+    });
+    expect(snapshot).toMatchObject({
+      ok: false, executable: false, reason: "audit_chain_invalid",
+      stepId: "catalog", auditReason: "invalid_event_count",
+    });
   } finally {
     db.close();
   }
