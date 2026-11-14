@@ -26,7 +26,10 @@ export type AiTaskAuthorizationDecision =
       | "capability_denied"
       | "execution_disabled" };
 
-const ownerLookupKey = (type: string, id: string) => JSON.stringify([type, id]);
+/** Canonical collision-safe key for resolving a resource owner in trusted context. */
+export function resourceOwnerLookupKey(type: string, id: string): string {
+  return JSON.stringify([type, id]);
+}
 
 /**
  * Pure preflight only: validates a proposed task against trusted session
@@ -69,7 +72,7 @@ export function authorizeAiTask(
 
   for (const capabilityId of task.capabilityIds) {
     for (const resource of task.resourceScope) {
-      const ownerKey = ownerLookupKey(resource.type, resource.id);
+      const ownerKey = resourceOwnerLookupKey(resource.type, resource.id);
       const owner = context.resourceOwners[ownerKey];
       if (resource.type !== "public_catalog_product" && resource.type !== "public_merchant_summary" && resource.type !== "public_platform_stats" && owner === undefined) {
         return { allowed: false, reason: "resource_owner_unresolved" };
