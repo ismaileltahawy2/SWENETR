@@ -13,12 +13,10 @@ export type MissionRecoverySnapshotResult =
       parentTaskId: string;
       parentState: string;
       parentVersion: number;
-      children: Awaited<ReturnType<typeof loadMissionChildAuditSnapshot>> extends infer _T
-        ? Array<{
-            stepId: string; taskId: string; assignedAgentId: string;
-            state: string; version: number; latestEventAt: string;
-          }>
-        : never;
+      children: Array<{
+        stepId: string; taskId: string; assignedAgentId: string;
+        state: string; version: number; latestEventAt: string;
+      }>;
       projection: Extract<ReturnType<typeof projectMissionLifecycle>, { accepted: true }>;
       recovery: Extract<ReturnType<typeof assessMissionChildRecovery>, { accepted: true }>;
     }
