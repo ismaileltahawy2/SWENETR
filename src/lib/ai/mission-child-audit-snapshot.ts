@@ -126,8 +126,7 @@ export async function loadMissionChildAuditSnapshot(
         parentEnvelope.principal.kind !== "human" || parentEnvelope.principal.id !== input.principalId ||
         parentEnvelope.parentTaskId !== null || parentEnvelope.mode !== "read" ||
         !isAiTaskState(parent.state) || !Number.isSafeInteger(parent.version) || parent.version < 0 ||
-        Date.parse(input.now) < Date.parse(parentEnvelope.createdAt) ||
-        Date.parse(input.now) >= Date.parse(parentEnvelope.expiresAt)) {
+        Date.parse(input.now) < Date.parse(parentEnvelope.createdAt)) {
       return { ok: false, executable: false, reason: "parent_scope_mismatch" };
     }
 
