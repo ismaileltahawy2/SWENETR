@@ -60,7 +60,6 @@ export type MissionRootAuditChainResult =
  * and lifecycle transitions are checked against the canonical task state machine.
  */
 export function validateMissionRootAuditChain(input: {
-  task: unknown;
   row: unknown;
   events: unknown;
   now: string;
@@ -91,8 +90,7 @@ export function validateMissionRootAuditChain(input: {
     return { accepted: false, executable: false, reason: "invalid_envelope" };
   }
   const task: AiTaskEnvelope = parsed.data;
-  if (!isRecord(input.task) ||
-      task.taskId !== row.task_id ||
+  if (task.taskId !== row.task_id ||
       task.tenantId !== row.tenant_id ||
       task.principal.kind !== row.principal_kind ||
       task.principal.id !== row.principal_id ||
