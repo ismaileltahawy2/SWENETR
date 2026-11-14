@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { AiTaskAuthorizationContext } from "./task-authorization";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { deriveAiMissionProgress, type AiMissionStepState } from "./mission-progress";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import {
   persistAiMissionChildTask,
   type PersistMissionChildTaskResult,
@@ -38,17 +39,47 @@ export async function persistReadyMissionChildren(input: {
   now: string;
   maxConcurrency?: number;
 }): Promise<MissionChildBatchResult> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  const allowed = new Set([
+    "db", "parentTask", "plan", "states", "candidates", "now", "maxConcurrency",
+  ]);
+  if (Reflect.ownKeys(input).some((key) =>
+    typeof key !== "string" || !allowed.has(key) ||
+    !("value" in (descriptors[key] ?? {}))
+  )) {
+    return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+  }
+  const read = (key: string) => descriptors[key]?.value;
+  const db = read("db") as Database;
+  if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
+    return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+  }
+  const safePayload = snapshotPlainData({
+    parentTask: read("parentTask"),
+    plan: read("plan"),
+    states: read("states"),
+    candidates: read("candidates"),
+    now: read("now"),
+    ...(read("maxConcurrency") === undefined ? {} : { maxConcurrency: read("maxConcurrency") }),
+  });
+  if (!safePayload || typeof safePayload !== "object" || Array.isArray(safePayload)) {
+    return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+  }
+  const candidate = { ...(safePayload as object), db } as typeof input;
   const progress = deriveAiMissionProgress(
-    input.plan,
-    input.states,
-    input.maxConcurrency ?? 2,
+    candidate.plan,
+    candidate.states,
+    candidate.maxConcurrency ?? 2,
   );
   if (!progress.accepted) {
     return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
   }
 
   const candidateByStep = new Map<string, MissionChildPersistenceCandidate>();
-  for (const candidate of input.candidates) {
+  for (const candidate of candidate.candidates) {
     if (!candidate || typeof candidate.stepId !== "string" ||
         candidateByStep.has(candidate.stepId)) {
       return { accepted: false, executable: false, reason: "duplicate_candidate" };
@@ -69,13 +100,13 @@ export async function persistReadyMissionChildren(input: {
   // audit ordering. Each insert remains independently atomic at the database.
   for (const stepId of selectedStepIds) {
     const candidate = candidateByStep.get(stepId)!;
-    const result = await persistAiMissionChildTask(input.db, {
-      parentTask: input.parentTask,
-      plan: input.plan,
+    const result = await persistAiMissionChildTask(candidate.db, {
+      parentTask: candidate.parentTask,
+      plan: candidate.plan,
       stepId,
       childTask: candidate.childTask,
       authorizationContext: candidate.authorizationContext,
-      now: input.now,
+      now: candidate.now,
     });
     results.push({ stepId, result });
   }
