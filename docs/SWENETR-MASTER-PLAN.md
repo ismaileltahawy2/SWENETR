@@ -1306,3 +1306,7 @@ The module-boundary review also found source-coupled tests that read `commerce.f
 
 ### Shared server request context — architecture sequencing
 The core module dependency boundary document now records the measured cross-cutting concentration in `commerce.functions.ts`: 38 server-function registrations, 41 database resolver references, 31 current-user lookups and 8 direct binding accesses. Extract a narrow server-only request/session context and verify cookie, actor, role, owner/reviewer and first-primary semantics before splitting handler families. This extraction is a target, not implemented code; no runtime changes or tests are claimed.
+
+
+### Request-context database consistency invariant — 2026-11-14
+The request/session extraction contract has been refined: 31 current-user lookups all receive an explicit DB handle, and 33 call sites explicitly request `first-primary`; public/read paths also use ordinary D1 access. Preserve this distinction. Actor lookup must use the exact handle supplied by the caller, not reacquire a separate connection. No implementation or test execution is claimed; see the core module dependency boundary document.
