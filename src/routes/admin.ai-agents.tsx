@@ -32,6 +32,7 @@ const READINESS_ISSUE_LABELS: Record<string, string> = {
   capability_execution_enabled: "تأثيرات جانبية أو تنفيذ مفعّل",
   role_policy_mismatch: "تعارض بين أدوار الوكيل والصلاحية",
   capability_assignment_ambiguous: "الصلاحية مرتبطة بأكثر من وكيل",
+  agent_identity_ambiguous: "معرّف الوكيل مكرر في السجل",
 };
 const STATE_LABELS: Record<string, string> = {
   queued: "انتظار",
