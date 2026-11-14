@@ -114,6 +114,13 @@ describe("AI task result contract", () => {
     })).toEqual({ accepted: false, reason: "resource_out_of_scope" });
   });
 
+  test("rejects impossible result calendar timestamps before window comparison", () => {
+    expect(validateAiTaskResult(task, {
+      ...result,
+      producedAt: "2026-02-30T10:02:00.000Z",
+    })).toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
   test("rejects timestamps outside the task validity window", () => {
     expect(validateAiTaskResult(task, {
       ...result,
