@@ -587,3 +587,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Recorded key existing semantics: optional Cloudflare D1 binding; raw `requireDb()` versus explicitly session-bound `withSession("first-primary")`; cookie-backed `currentUser` with a raw-DB default; trusted `cf-connecting-ip` dependency; 15-minute rate-limit window; and separate AI/owner authorization layers.
 - Ordered next work: complete server-export caller inventory, classify every `currentUser` call, trace D1 handle continuity, map TanStack transport contracts, and add behavior-equivalence tests before any extraction.
 - No runtime source, schema, tests, financial behavior, production configuration, merge or deployment changed. Tests/build were not run.
+
+
+## Direct-caller inventory — 2026-11-14
+
+- Committed `docs/SWENETR-SERVER-FUNCTION-DIRECT-CALLER-INVENTORY-20261114.md`; 38 server-function exports were identified and direct route/component/test references were mapped for a bounded subset.
+- Route coverage includes storefront, login, dashboard, customer orders, supplier, AI, admin task review and developer/owner surfaces. Security tests cover several sensitive writes; dedicated domain query tests are not treated as proof of server-wrapper imports.
+- Full caller closure remains open. Next: scan all source/test files at the immutable tree snapshot, parse aliased/re-exported imports, inspect generated router/server transport artifacts, and capture per-export method/validator/DTO/auth/D1/write contracts.
+- No runtime code/schema/financial policy changes; tests/build/deploy not run.
