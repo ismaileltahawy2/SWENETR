@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
+import { listAgentCapabilities, type ReadCapabilityId } from "./capability-registry";
 
 const boundedId = z.string().trim().min(1).max(128);
 const boundedText = z.string().max(4_000);
@@ -107,9 +108,9 @@ const capabilityOutputSchemas = {
   "orders.merchant.timeline.read-own": z.object({
     events: z.array(orderTimelineRecord).max(100),
   }).strict(),
-} as const;
+} as const satisfies Record<ReadCapabilityId, z.ZodTypeAny>;
 
-const capabilityResourceTypes: Record<keyof typeof capabilityOutputSchemas, string> = {
+const capabilityResourceTypes: Record<ReadCapabilityId, string> = {
   "catalog.public.read": "public_catalog_product",
   "merchants.public.directory.read": "public_merchant_summary",
   "platform.public.stats.read": "public_platform_stats",
