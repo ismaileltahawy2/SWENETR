@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import type { SwenetrRole } from "./capability-registry";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
 import {
   planMissionParentReconciliation,
@@ -39,7 +39,7 @@ export async function planPersistedMissionReconciliation(
     parentTaskId: string;
     tenantId: string;
     principalId: string;
-    plan: ValidatedMissionPlan;
+    role: SwenetrRole;
     now: string;
     staleAfterMs: number;
     maxConcurrency?: number;
