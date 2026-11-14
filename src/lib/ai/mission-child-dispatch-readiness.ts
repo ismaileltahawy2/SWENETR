@@ -21,7 +21,6 @@ export type MissionChildDispatchReadiness =
         taskId: string;
         expectedVersion: number;
         agentId: string;
-        task: AiTaskEnvelope;
       }>;
       deferred: Array<{
         stepId: string;
@@ -234,7 +233,6 @@ export function planReadyMissionChildDispatches(input: {
       taskId: child.taskId,
       expectedVersion: child.version,
       agentId: dispatch.agent.id,
-      task: dispatch.task,
     });
   }
 
