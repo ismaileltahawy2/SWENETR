@@ -1221,3 +1221,8 @@ The scoped stock trace identifies listing initialization, order reservation decr
 ### Canonical aggregate vocabulary reconciliation — 2026-11-14
 
 The existing target aggregate catalogs have been reconciled in `docs/SWENETR-CORE-AGGREGATE-CATALOG-RECONCILIATION-20261114.md`. It defines the shared vocabulary for new architecture artifacts and records the unresolved bounded-context count discrepancy rather than preserving competing counts. It also keeps source facts separate from target-only aggregates and identifies where current physical schema combines logical contexts. No schema or runtime contract is authorized by this reconciliation.
+
+
+### Financial reversal and compensation architecture — 2026-11-14
+
+The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md`. It separates source entitlements, held reserves, reserve reclassification, beneficiary destination evidence, TAHAWY claims, Association paired projections, Budget Surplus and reporting-only currency valuation. A pure partial-reversal arithmetic validator is not a persistence writer. Association TAHAWY first-time reversal is explicitly blocked by the paired-projection migration guard until both minor-unit and TAHAWY projections can be compensated atomically. No financial rule or runtime behavior was changed.
