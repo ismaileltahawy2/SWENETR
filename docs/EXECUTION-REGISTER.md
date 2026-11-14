@@ -777,3 +777,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Inspected eight remaining tracked TS/TSX/JS source files and ten adjacent non-AI tests; no additional AI task consumer was found.
 - Identified three non-AI source-coupled tests reading `commerce.functions.ts`; they remain refactor migration dependencies.
 - Caller mapping is substantially expanded but not formally exhaustive for computed imports, aliases, generated/runtime references or external consumers. No runtime/schema/policy changes; no tests/build run.
+ 
+
+## AI/commerce source dependency guard — Pass 19 (2026-11-14)
+
+- Added `tests/ai-module-boundary.test.ts` with two recursive source-level contracts: route/component imports are restricted to the pure capability registry exception; commerce modules cannot import AI modules.
+- Added `docs/SWENETR-AI-AND-COMMERCE-DEPENDENCY-GUARD-PASS19-20261114.md`.
+- The test covers static, side-effect and literal dynamic imports plus relative and `@/` alias resolution. It does not prove computed imports, custom alias indirection, generated/runtime loading, client bundles or transport parity.
+- Test added but not run locally; exact-head CI pending. No runtime/schema/financial policy changes and no AI command execution enabled.
