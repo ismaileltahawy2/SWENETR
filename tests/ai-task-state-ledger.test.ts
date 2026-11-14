@@ -354,6 +354,32 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("does not mutate task state when its preceding audit event is missing", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      sqlite.exec("DROP TRIGGER trg_ai_task_state_events_no_delete");
+      sqlite.query("DELETE FROM ai_task_state_events WHERE task_id=? AND version=0").run(task.taskId);
+
+      const result = await transitionAiTaskRun(db, {
+        taskId: task.taskId,
+        from: "queued",
+        to: "policy_checked",
+        expectedVersion: 0,
+        actor: { kind: "system", id: "policy" },
+        reasonCode: "missing_prior_event",
+        now: "2026-11-13T10:01:30.000Z",
+      });
+      expect(result).toEqual({ ok: false, reason: "state_conflict" });
+      expect(sqlite.query("SELECT state,version,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0, updated_at: now });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects a transition earlier than its preceding audit event and rolls back state", async () => {
     const { sqlite, db } = createDatabase();
     try {
