@@ -1239,3 +1239,12 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 - Added `docs/SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md` with the exact ten-field key normalization, merchant admission sequence, owner-only review compare-and-set plus same-batch audit event, and downstream consumer gates.
 - Recorded two material gaps: original identity table DDL / complete trigger inventory remain unlocated, and identity admission plus listing creation are separate application database calls rather than one atomic batch.
 - No runtime, schema, migration, identity key, review permission, financial policy or deployment change was made.
+
+
+## Core financial ownership follow-through — 2026-11-14
+
+- Extended `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` with migration-backed shared referral-share conservation (0103/0104), exact reward-to-allocation/order/currency binding (0097/0100), and TAHAWY aggregation claim/reversal book invariants (0072).
+- The referral share is one allocation-level ceiling consumed by Referral Tree rewards, Transaction Referral rewards, referral reserves and referral Budget Surplus. TAHAWY aggregation remains separate from live-currency settlement, minting, payout and conversion.
+- Order commercial snapshots, commission allocation facts and downstream destination evidence remain distinct facts with separate ownership.
+- Corrected the identity-origin finding: migration 0005 contains the original identity DDL and append-only identity-event guards. Identity-row key immutability/versioning remains an unresolved design gap, not a verified guarantee.
+- No runtime/schema/financial policy changes or deployment. Tests not run; exhaustive migration/write audit and production applied-state verification remain open.
