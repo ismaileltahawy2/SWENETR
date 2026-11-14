@@ -8,7 +8,8 @@ export type AgentReadinessIssue =
   | "capability_not_read_only"
   | "capability_execution_enabled"
   | "role_policy_mismatch"
-  | "capability_assignment_ambiguous";
+  | "capability_assignment_ambiguous"
+  | "agent_identity_ambiguous";
 
 export interface AgentReadiness {
   agentId: string;
@@ -27,6 +28,10 @@ export function evaluateAgentConfigurationReadiness(
 ): AgentReadiness[] {
   const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
   const assignmentCounts = new Map<string, number>();
+  const agentIdCounts = new Map<string, number>();
+  for (const agent of agents) {
+    agentIdCounts.set(agent.id, (agentIdCounts.get(agent.id) ?? 0) + 1);
+  }
   for (const agent of agents) {
     if (agent.lifecycle !== "active") continue;
     for (const capabilityId of agent.capabilityIds) {
@@ -37,6 +42,7 @@ export function evaluateAgentConfigurationReadiness(
   return agents.map((agent) => {
     const issues = new Set<AgentReadinessIssue>();
     if (agent.lifecycle !== "active") issues.add("agent_not_active");
+    if ((agentIdCounts.get(agent.id) ?? 0) > 1) issues.add("agent_identity_ambiguous");
     if (agent.capabilityIds.length === 0) issues.add("no_capabilities_assigned");
     for (const capabilityId of agent.capabilityIds) {
       const capability = capabilityById.get(capabilityId);
