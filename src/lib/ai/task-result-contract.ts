@@ -110,16 +110,13 @@ const capabilityOutputSchemas = {
   }).strict(),
 } as const satisfies Record<ReadCapabilityId, z.ZodTypeAny>;
 
-const capabilityResourceTypes: Record<ReadCapabilityId, string> = {
-  "catalog.public.read": "public_catalog_product",
-  "merchants.public.directory.read": "public_merchant_summary",
-  "platform.public.stats.read": "public_platform_stats",
-  "orders.customer.read-own": "customer_order",
-  "orders.merchant.read-own": "merchant_order",
-  "inventory.merchant.read-own": "merchant_inventory",
-  "orders.customer.timeline.read-own": "customer_order",
-  "orders.merchant.timeline.read-own": "merchant_order",
-};
+// Resource identity is sourced from the same registry as authorization;
+// adding or changing a capability cannot silently leave a stale resource map.
+const capabilityResourceTypes = Object.fromEntries(
+  listAgentCapabilities()
+    .filter((entry) => entry.mode === "read")
+    .map((entry) => [entry.id, entry.resourceTypes[0]]),
+) as Record<ReadCapabilityId, string>;
 
 const boundedReadOutput = z.union([
   z.record(z.string(), z.unknown()),
