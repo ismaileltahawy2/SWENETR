@@ -57,6 +57,28 @@ export function buildAiConversationAnswer(
     const intent = taskInput && typeof taskInput === "object" && "intent" in taskInput
       ? taskInput.intent
       : undefined;
+    if (intent === "catalog.public.read" && result.output &&
+        typeof result.output === "object" && "products" in result.output &&
+        Array.isArray(result.output.products)) {
+      const count = result.output.products.length;
+      summary = locale === "ar"
+        ? `تم العثور على ${count} منتج في الكتالوج العام.`
+        : `${count} ${count === 1 ? "product was" : "products were"} found in the public catalog.`;
+    } else if (intent === "merchants.public.directory.read" && result.output &&
+        typeof result.output === "object" && "merchants" in result.output &&
+        Array.isArray(result.output.merchants)) {
+      const count = result.output.merchants.length;
+      summary = locale === "ar"
+        ? `تم العثور على ${count} تاجر في دليل التجار.`
+        : `${count} ${count === 1 ? "merchant was" : "merchants were"} found in the merchant directory.`;
+    } else if (intent === "platform.public.stats.read" && result.output &&
+        typeof result.output === "object" && "stats" in result.output &&
+        result.output.stats && typeof result.output.stats === "object") {
+      const stats = result.output.stats as { registrations: number; products: number; orders: number; completed: number };
+      summary = locale === "ar"
+        ? `إحصاءات المنصة: ${stats.registrations} تسجيل، ${stats.products} منتج، ${stats.orders} طلب، منها ${stats.completed} طلب مكتمل.`
+        : `Platform statistics: ${stats.registrations} registrations, ${stats.products} products, ${stats.orders} orders, including ${stats.completed} completed.`;
+    }
     if (intent === "inventory.merchant.read-own" && Array.isArray(result.output)) {
       const products = result.output as Array<{ stock?: unknown }>;
       const zeroStockCount = products.filter((product) => product &&
@@ -67,13 +89,13 @@ export function buildAiConversationAnswer(
     } else if (intent === "orders.merchant.read-own" && Array.isArray(result.output)) {
       summary = locale === "ar"
         ? `تم العثور على ${result.output.length} طلب في سجل التاجر.`
-        : `${result.output.length} orders were found in the merchant's order history.`;
+        : `${result.output.length} ${result.output.length === 1 ? "order was" : "orders were"} found in the merchant's order history.`;
     } else if (intent === "orders.customer.read-own" && result.output &&
         typeof result.output === "object" && "orders" in result.output &&
         Array.isArray(result.output.orders)) {
       summary = locale === "ar"
         ? `تم العثور على ${result.output.orders.length} طلب في سجل مشترياتك.`
-        : `${result.output.orders.length} orders were found in your purchase history.`;
+        : `${result.output.orders.length} ${result.output.orders.length === 1 ? "order was" : "orders were"} found in your purchase history.`;
     }
     return {
       status: "completed",
