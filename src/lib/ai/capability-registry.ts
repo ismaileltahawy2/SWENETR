@@ -133,6 +133,20 @@ export const AGENT_CAPABILITIES = {
 } as const satisfies Record<string, AgentCapability>;
 
 export type CapabilityId = (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES]["id"];
+type RegisteredCapability = (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES];
+export type ReadCapabilityId = Extract<RegisteredCapability, { mode: "read" }>["id"];
+
+const readCapabilityIds = new Set<string>(
+  Object.values(AGENT_CAPABILITIES)
+    .filter((entry) => entry.mode === "read")
+    .map((entry) => entry.id),
+);
+
+/** Runtime guard used by server validators to keep read adapters in sync with policy. */
+export function isReadCapabilityId(value: unknown): value is ReadCapabilityId {
+  return typeof value === "string" && readCapabilityIds.has(value);
+}
+
 
 export interface CapabilityRequest {
   capabilityId: string;
