@@ -71,3 +71,17 @@ describe("bounded AI mission progress scheduler", () => {
     expect(result).toMatchObject({ accepted: true, executable: false });
   });
 });
+
+
+test("rejects accessor-backed plan and progress snapshots without invoking getters", () => {
+  let calls = 0;
+  const hostilePlan = Object.defineProperty({}, "accepted", {
+    enumerable: true, get() { calls += 1; return true; },
+  });
+  const hostileSnapshot = Object.defineProperty({}, "a", {
+    enumerable: true, get() { calls += 1; return "pending"; },
+  });
+  expect(deriveAiMissionProgress(hostilePlan as never, {})).toMatchObject({ accepted: false, reason: "invalid_plan" });
+  expect(deriveAiMissionProgress(plan, hostileSnapshot)).toMatchObject({ accepted: false, reason: "invalid_snapshot" });
+  expect(calls).toBe(0);
+});
