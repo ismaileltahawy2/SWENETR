@@ -1492,6 +1492,34 @@ test("persisted result projection accepts handler-failed children without synthe
 });
 
 
+test("coordinator rejects malformed candidate batches before any database write", async () => {
+  const db = createDb();
+  try {
+    const missing = await persistReadyMissionChildren({
+      db: asD1(db), parentTask: parentEnvelope, plan,
+      states: { catalog: "pending" }, now,
+    } as never);
+    expect(missing).toEqual({
+      accepted: false, executable: false, reason: "invalid_plan_or_snapshot",
+    });
+
+    const malformed = await persistReadyMissionChildren({
+      db: asD1(db), parentTask: parentEnvelope, plan,
+      states: { catalog: "pending" }, candidates: [null], now,
+    } as never);
+    expect(malformed).toEqual({
+      accepted: false, executable: false, reason: "invalid_plan_or_snapshot",
+    });
+
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_runs WHERE task_id<>?")
+      .get(parentId)).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("coordinator reports partial persistence explicitly when one child commit conflicts", async () => {
   const db = createDb();
   const independentPlan = {
