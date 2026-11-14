@@ -13,12 +13,15 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. Handler results are validated against the capability-specific output schema and require `sideEffectsPerformed: false`.
 - The task/result lifecycle persists successful results and reconciles terminal task state using the existing ledgers. Idempotent retries replay the exact stored task result rather than re-running the adapter.
 - Dispatch enforces the immutable task deadline with an abort signal and race boundary. Caller cancellation is forwarded, and failures/timeouts are reconciled to terminal states.
-- The bounded conversation request contract accepts only message text, locale, and a correlation UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields.
+- The bounded conversation request contract accepts message text, locale, a correlation UUID, and an optional stable request UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields.
 - Intent proposals are treated as untrusted. The server-side gate intersects candidate capabilities with the registry and authenticated role, accepts only one high-confidence read capability, and requires explicit order IDs for order-timeline reads.
 - `prepareAiConversationTask` composes request validation, intent gating, and the existing session-bound task factory. It takes the actor from trusted server context and a separate server-generated idempotency key; it does not trust classifier-selected agent IDs or handler implementations.
 - The request correlation UUID is propagated unchanged into the generated task envelope. Correlation and idempotency remain separate fields.
 - Invalid task-factory context is reported as task creation failure rather than being mislabeled as a role denial.
 - `buildAiConversationAnswer` validates the result against the original task scope and capability-specific output schema before presenting it. Completed output/evidence pass through only after validation; blocked and failed responses use fixed safe messages and suppress internal diagnostics.
+- `submitAiConversationRead` is now an authenticated message-to-answer server endpoint. It obtains the actor from the current session, validates the bounded request, resolves an untrusted proposal, creates one session-bound task, passes that exact task into the existing read executor, rechecks order ownership, dispatches the specialist, persists the result, and returns the evidence-bound answer. The legacy `readAiCommerceResource` endpoint remains available and now also returns the validated answer.
+- A dependency-free Arabic/English intent fallback recognizes a deliberately small set of catalog, merchant directory, public statistics, customer/merchant order, order timeline, and merchant inventory requests. It is a deterministic rules baseline, not an LLM. An optional proposal may be supplied by a future server-side classifier, but all proposals still pass the same registry/role/read-only gate.
+- The `/ai` workspace now exposes a conversational read interface and preserves the same request UUID across ambiguous transport retries. The existing explicit capability controls and task audit/history remain available.
 
 ## Trust boundaries
 
@@ -31,11 +34,15 @@ Build AI agents as a controlled orchestration layer over the existing capability
 
 ## Current integration boundary
 
-The request parser, intent gate, task-preparation coordinator, specialist dispatcher, persistence lifecycle, and answer composer exist as server-side building blocks. The coordinator is not yet exposed as a complete conversational server endpoint: there is no configured model-provider/classifier invocation in this slice, and the answer composer is not yet the final response layer of a single message-to-answer endpoint. A server endpoint must obtain classifier proposals on the server, revalidate order ownership before task execution, pass authenticated session context to the task factory, dispatch through the orchestrator, and compose the response only from the persisted, validated result.
+The end-to-end authenticated message-to-answer path is now wired for a bounded read-only intent set. The server endpoint accepts the message and optional untrusted classifier proposal, derives identity from the session, runs the intent gate and task factory, and hands the exact prepared task to the existing commerce read executor. The executor performs ownership checks, deterministic specialist dispatch, result persistence and answer composition. The `/ai` workspace exposes this conversational flow.
+
+The current default intent proposer is deterministic keyword/rule matching in Arabic and English. It is a safe functional baseline for a narrow set of intents, not a language model and not general natural-language understanding. A model-provider adapter is deliberately not configured. Unsupported or ambiguous phrasing must request clarification instead of guessing. Order-timeline requests require an explicit order ID; ownership is checked against the authenticated account before dispatch.
+
+Conversation history/memory is not yet persisted. Each request is independently scoped; no cross-message or cross-user memory is assumed.
 
 ## Next implementation sequence
 
-1. Add the authenticated conversation endpoint that wires request intake, server-side classifier adapter, intent gate, task factory, resource ownership check, orchestrator, result persistence, and answer composer into one request lifecycle.
+1. Add a server-side model-provider adapter only after provider choice, credentials, cost limits, data minimization, and fallback behavior are established; keep its proposal untrusted.
 2. Add bounded, tenant-isolated conversation context with explicit retention, deletion, and no cross-user memory reuse.
 3. Add owner control-plane views over the existing agent registry and task/event records.
 4. Add verified delegation only after principal identity, capability intersection, tenant/resource inheritance, expiry, revocation, and audit evidence are enforced end-to-end.
