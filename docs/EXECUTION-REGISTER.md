@@ -458,3 +458,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Traced ten-field normalized identity key, unverified creation, separate listing insert, reviewer binding, compare-and-set status update and immutable actor-attributed event batch.
 - Recorded the non-atomic identity/listing creation window as a possible orphan outcome, not a confirmed defect; identity lifecycle graph and key immutability remain unresolved policy/schema gaps.
 - Downstream route and Association checks require verified identity but also enforce additional eligibility conditions. Static inspection only; no tests or operational changes.
+
+
+### 2026-11-14 — Account, session, role and privileged-actor boundaries
+- Added `SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md`.
+- Traced registration transaction (account + initial session + optional verified referral ancestry), login/session cookie, current-user role resolution and single-session logout.
+- Recorded role self-selection versus actual business verification; supplier-specific lifecycle commands were not present in the inspected commerce API export inventory.
+- Distinguished `SWENETR_ADMIN_USER_ID` reviewer authority from `SWENETR_OWNER_USER_ID` owner/financial-policy authority; do not merge these capability namespaces.
+- Account role change, suspension, deletion, credential recovery and global session revocation remain undefined in the inspected API surface. Static inspection only; no tests or operational changes.
