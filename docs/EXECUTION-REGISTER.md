@@ -660,3 +660,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Clarified migration 0151 historical 100bp defaults vs migration 0171 strict new-row admission (250bp + current split); old helpers and old test fixtures are compatibility-only, not current production path.
 - Mapped source-level test evidence for strict commission admission, arithmetic, fulfillment idempotency, referral settlement/recovery, stockout routes, inventory restock, and AI task state.
 - Test sources were inspected, not executed. No build, runtime, schema, financial policy or deployment change. Exact-head execution/CI artifact proof and exhaustive helper caller closure remain pending.
+
+
+## AI agent control-plane and execution boundary — Pass 7 (2026-11-14)
+
+- Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`.
+- Confirmed registered AI capabilities are read/prepare only and all have `executionEnabled: false`; critical money, reserve, commission, entitlement, identity, owner-policy, publication and deployment capabilities are explicitly denied.
+- Confirmed action-command registry is empty; action manifests and execution plans are non-dispatchable. The inspected API composition root does not wire the standalone manifest persistence, plan persistence or approval-consumption helpers into a business dispatcher.
+- Clarified approval consumption lifecycle: immutable consumption INSERT → migration 0188 trigger → task state executing + matching event; migration 0191 enforces manifest digest and approval evidence. This is still not a business command dispatch.
+- Added future command-execution gates: domain-owned schema, fresh resource/version checks, idempotency/readback, exact human approval, atomic writer, audit/recovery tests and explicit release authorization.
+- No runtime/policy/dispatcher changes; no tests/build executed; production D1 migration state unverified.
