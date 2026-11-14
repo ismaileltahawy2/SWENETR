@@ -392,3 +392,9 @@ Verified identity is consumed by stockout route insertion (0110), normalized rou
 - Identity changes must not silently rewrite historical orders, route snapshots, Association eligibility snapshots or attribution evidence.
 
 Before extracting Product Identity from Product & Catalog, locate and map its table DDL, all status/identity triggers, review event constraints, every writer, and tests for duplicate-key admission, concurrent admission, reviewer authorization, stale-status review, invalid transition, batch rollback and immutable historical consumers.
+
+## 11. Inventory quantity write ownership — expanded source trace
+
+The dedicated inventory quantity dossier is [SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md](./SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md). It distinguishes four quantity paths: listing initialization, order reservation decrement, one-time cancellation restoration and explicit merchant replenishment via immutable event + trigger. It also distinguishes listing pause/hide from quantity mutation and cancellation restoration from physical replenishment.
+
+The source trace confirms that `commerce.functions.ts` contains two direct stock UPDATE statements (order decrement and cancellation restore); replenishment is applied by the AFTER INSERT trigger on `product_inventory_restock_events`. This is limited to the inspected API file, not an exhaustive repository-wide absence claim. Test sources are mapped in the dossier; no local tests were run.
