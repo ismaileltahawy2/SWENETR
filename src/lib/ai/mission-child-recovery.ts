@@ -137,7 +137,9 @@ export function assessMissionChildRecovery(input: {
       requiresInFlightResolution.push(child.taskId);
       continue;
     }
-    if (expired && canTransitionAiTask(state, "timed_out")) {
+    const deadlineTimeoutAllowed = state === "queued" || state === "policy_checked" ||
+      canTransitionAiTask(state, "timed_out");
+    if (expired && deadlineTimeoutAllowed) {
       timeoutCandidates.push({
         stepId: child.stepId,
         taskId: child.taskId,
