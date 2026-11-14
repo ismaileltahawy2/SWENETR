@@ -413,3 +413,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Forged plan agent assignments and child capability substitutions fail closed before result aggregation.
 - The projection now uses the bounded plain-data snapshot for all subsequent plan reads, including lifecycle reduction; accessor-backed plan fields are rejected without invoking getters.
 - Added adversarial regression tests for assignment and capability substitution. The projection remains read-only and non-executable; it does not persist results, dispatch agents, retry, or transition task states.
+
+
+### Complete mission graph validation before result aggregation (2026-11-14)
+- The result projection validates every plan step against the server capability and agent registries, including steps that do not yet have persisted child results.
+- Unknown capabilities, non-read capabilities, stale or forged agent assignments, invalid dependency references, duplicate dependencies, self-dependencies, and dependency cycles fail closed before lifecycle aggregation.
+- Added regression coverage for forged unmaterialized steps and dependency cycles. This remains a read-only projection with no persistence, state transitions, retries, or dispatch.
