@@ -24,6 +24,14 @@ const MODE_LABELS: Record<string, string> = {
   prepare: "تحضير",
   execute: "تنفيذ",
 };
+const READINESS_ISSUE_LABELS: Record<string, string> = {
+  agent_not_active: "الوكيل غير نشط",
+  capability_missing: "صلاحية غير موجودة",
+  capability_not_read_only: "الصلاحية ليست للقراءة فقط",
+  capability_execution_enabled: "تأثيرات جانبية أو تنفيذ مفعّل",
+  role_policy_mismatch: "تعارض بين أدوار الوكيل والصلاحية",
+  capability_assignment_ambiguous: "الصلاحية مرتبطة بأكثر من وكيل",
+};
 const STATE_LABELS: Record<string, string> = {
   queued: "انتظار",
   policy_checked: "فحص الصلاحيات",
@@ -88,12 +96,17 @@ function AdminAiAgentControlPlanePage() {
                       <h3 style={{ margin: 0 }}>{agent.name}</h3>
                       <code>{agent.id} · v{agent.version}</code>
                     </div>
-                    <strong>{agent.lifecycle === "active" ? "نشط" : agent.lifecycle === "suspended" ? "موقوف" : "متقاعد"}</strong>
+                    <div style={{ display: "grid", gap: 4, textAlign: "left" }}>
+                      <strong>{agent.lifecycle === "active" ? "نشط" : agent.lifecycle === "suspended" ? "موقوف" : "متقاعد"}</strong>
+                      <strong>{agent.configurationReadiness.configurationReady ? "إعداد متسق" : "إعداد يحتاج مراجعة"}</strong>
+                    </div>
                   </div>
                   <p style={{ margin: 0, opacity: 0.75 }}>
                     المجال: {agent.domain} · مستوى الثقة: {TRUST_LABELS[agent.trustLevel] ?? agent.trustLevel}
                     {" · "}الأدوار: {agent.allowedRoles.map((role) => ROLE_LABELS[role] ?? role).join("، ")}
                   </p>
+                  <p style={{ margin: 0 }}>فحص اتساق الإعداد: {agent.configurationReadiness.configurationReady ? "اجتاز" : "لم يجتز"} · الصلاحيات المفحوصة: {agent.configurationReadiness.checkedCapabilityCount}</p>
+                  {agent.configurationReadiness.issues.length > 0 && <ul style={{ margin: 0, color: "#b45309" }}>{agent.configurationReadiness.issues.map((issue) => <li key={issue}>{READINESS_ISSUE_LABELS[issue] ?? issue}</li>)}</ul>}
                   <p style={{ margin: 0 }}>السماح بالتأثيرات الجانبية: {agent.sideEffectsAllowed ? "نعم" : "لا"} · الحد الأقصى للموارد في المهمة: {agent.maxResourcesPerTask}</p>
                   <div>
                     <strong>الصلاحيات المربوطة</strong>
@@ -146,7 +159,7 @@ function AdminAiAgentControlPlanePage() {
                 </table>
               </div>
             </section>
-            <p style={{ fontSize: 13, opacity: 0.68 }}>مؤشرات الاستخدام محسوبة من آخر 500 مهمة فقط. نسبة النجاح = المهام الناجحة ÷ النتائج النهائية (نجاح أو رفض أو فشل أو انتهاء مهلة أو إلغاء)، ولا تدخل المهام الجارية في المقام. السجلات ذات المغلفات غير الصالحة أو الحالات غير المعروفة مستبعدة من مؤشرات الصلاحيات وتظهر في ملخص جودة البيانات. حالة الوكيل والتفويض ثابتتان في سجل المصدر؛ لا توجد أزرار إيقاف أو تعديل صلاحيات في هذه النسخة.</p>
+            <p style={{ fontSize: 13, opacity: 0.68 }}>مؤشرات الاستخدام محسوبة من آخر 500 مهمة فقط. نسبة النجاح = المهام الناجحة ÷ النتائج النهائية (نجاح أو رفض أو فشل أو انتهاء مهلة أو إلغاء)، ولا تدخل المهام الجارية في المقام. السجلات ذات المغلفات غير الصالحة أو الحالات غير المعروفة مستبعدة من مؤشرات الصلاحيات وتظهر في ملخص جودة البيانات. فحص الجاهزية هنا يتحقق من اتساق سجل الوكلاء مع سجل الصلاحيات فقط، ولا يقيس صحة العمال أو قاعدة البيانات أو مزود خارجي. حالة الوكيل والتفويض ثابتتان في سجل المصدر؛ لا توجد أزرار إيقاف أو تعديل صلاحيات في هذه النسخة.</p>
           </>
         )}
       </section>
