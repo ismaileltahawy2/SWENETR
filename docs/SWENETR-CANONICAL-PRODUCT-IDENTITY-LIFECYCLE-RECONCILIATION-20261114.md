@@ -101,3 +101,35 @@ Migration 0002 was inspected and defines users, sessions, products, orders and o
 - Product Listing remains the referenced offer row and carries merchant ownership and stock in the current persistence model.
 - Legacy Stockout Route is append-only route-decision evidence; normalized Route Chain/Hop and Order Snapshot records provide the later explicit route lineage.
 - Route evidence consumers require verified canonical identity, but they independently validate listing ownership, availability, fulfilled-sale evidence and route continuity.
+
+
+## 10. Original schema provenance located — migration 0005
+
+The originating DDL is now confirmed in `migrations/0005_merchant_association_pool.sql` (the migration filename is broader than the schema it contains). It creates both canonical identity tables and attaches identity references to the original product/order records.
+
+### `canonical_product_identities` — persisted contract
+- `id` is the text primary key.
+- `brand` and `model` are required text columns.
+- `variant`, `capacity_spec`, `memory_spec`, `color`, `region_version`, and `barcode` are non-null text columns defaulting to the empty string.
+- `condition` is constrained to `new`, `used`, `refurbished`, or `other`.
+- `canonical_key` is non-null and unique; it is the persisted composite identity key.
+- `verification_status` defaults to `unverified` and is constrained to `unverified`, `verified`, `held`, or `rejected`.
+- `verified_at` is nullable; `created_at` defaults to the current SQLite datetime.
+- Index `idx_product_identity_verification` covers `(verification_status, canonical_key)`.
+
+### Identity references and review evidence
+- Migration 0005 adds nullable `products.canonical_product_id` and `orders.canonical_product_id`, each referencing the identity table, with separate lookup indexes.
+- `canonical_product_identity_events` stores event ID, identity FK, actor FK, previous/new constrained status, required note, and timestamp; an index orders events by identity and creation time.
+- `trg_identity_review_events_no_update` and `trg_identity_review_events_no_delete` make review events immutable and non-deletable.
+- In the inspected originating DDL, there is no trigger making identity rows or `canonical_key` immutable, and no database-level allowed-transition graph for the four review statuses. The application handler's compare-and-set behavior is therefore a separate control, not a schema-enforced transition policy.
+
+### Important model-to-schema mismatch to preserve in future work
+The TypeScript key builder serializes ten ordered tuple values, including manufacturing year and condition. The table stores most tuple dimensions as columns but does not define a dedicated `manufacturing_year` column; route guards later extract the year from JSON position `$[2]` of `canonical_key`. The canonical key therefore acts as a compatibility-critical serialized contract between application code and SQL triggers. Any future change to tuple ordering, normalization, or field semantics must be treated as a versioned data-contract migration, not a local refactor.
+
+### Confirmed limitations of the current DDL
+- `canonical_product_identities` has a unique key and verification lookup index, but the originating migration does not add a no-update/no-delete trigger for identity records.
+- Review event immutability is enforced; identity key/status immutability and status-transition authorization are not established by this migration itself.
+- The table has no explicit key-version column. The JSON tuple's positional semantics are implicit in the application builder and downstream SQL expressions.
+- Product and order identity references are nullable, preserving legacy/unmatched records; consumers must explicitly fail closed when identity is required.
+
+This resolves the original table provenance. It does not establish which migrations have been applied to production D1, nor does it prove live data quality or current production trigger state.
