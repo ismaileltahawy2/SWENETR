@@ -40,7 +40,7 @@ describe("evidence-bound conversation answer composer", () => {
       status: "completed",
       locale: "ar",
       title: "تمت معالجة طلبك",
-      summary: base.summary,
+      summary: "تمت قراءة البيانات المطلوبة بنجاح.",
       data: output,
       evidence: base.evidence,
       warnings: [],
@@ -72,10 +72,37 @@ describe("evidence-bound conversation answer composer", () => {
       status: "needs_input",
       locale: "ar",
       title: "نحتاج إلى توضيح",
-      message: "من فضلك حدد رقم الطلب.",
+      message: "يرجى تقديم البيانات المطلوبة لاستكمال الطلب.",
       warnings: [],
       evidence: [],
     });
+  });
+
+  test("does not pass through arbitrary completed or clarification summaries", () => {
+    const completed = buildAiConversationAnswer(task, {
+      ...base,
+      status: "completed",
+      summary: "internal SQL query and private customer details",
+      output: { products: [] },
+    }, "en");
+    expect(completed).toMatchObject({
+      status: "completed",
+      summary: "The requested data was read successfully.",
+    });
+    expect(JSON.stringify(completed)).not.toContain("internal SQL");
+    expect(JSON.stringify(completed)).not.toContain("private customer");
+
+    const needsInput = buildAiConversationAnswer(task, {
+      ...base,
+      status: "needs_input",
+      summary: "internal auth failure and private stack trace",
+      evidence: [],
+    }, "en");
+    expect(needsInput).toMatchObject({
+      status: "needs_input",
+      message: "Please provide the required information to continue.",
+    });
+    expect(JSON.stringify(needsInput)).not.toContain("stack trace");
   });
 
   test("uses safe localized messages for blocked and failed outcomes", () => {
