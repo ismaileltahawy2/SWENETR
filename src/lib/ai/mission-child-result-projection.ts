@@ -1,5 +1,5 @@
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
-import { aiTaskEnvelopeSchema, isTerminalAiTaskState, type AiTaskState } from "./task-contract";
+import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskState } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
 export type MissionChildResultInput = {
@@ -101,7 +101,7 @@ export function projectMissionChildResults(input: {
         task.correlationId !== parsedParent.data.correlationId || task.mode !== "read") {
       return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
     }
-    if (!isTerminalAiTaskState(child.state)) {
+    if (!isAiTaskState(child.state)) {
       return { accepted: false, executable: false, reason: "child_not_terminal", stepId: child.stepId };
     }
 
@@ -117,7 +117,7 @@ export function projectMissionChildResults(input: {
     }
     const expectedState = decision.result.status === "completed" ? "succeeded" :
       decision.result.status === "failed" ? "failed" :
-      decision.result.status === "blocked" ? "rejected" : null;
+      decision.result.status === "blocked" ? "rejected" : "awaiting_approval";
     if (expectedState === null || child.state !== expectedState) {
       return {
         accepted: false,
