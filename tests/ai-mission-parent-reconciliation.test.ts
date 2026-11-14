@@ -70,9 +70,12 @@ describe("pure mission parent reconciliation decision", () => {
     })).toMatchObject({ accepted: false, reason: "parent_not_read_only" });
   });
 
-  test("rejects terminal parents, invalid versions, and malformed projections", () => {
+  test("makes matching terminal replays idempotent and rejects conflicting terminal projections", () => {
     expect(decideMissionParentReconciliation({
       parentTask, parentState: "succeeded", expectedVersion: 5, projection: projection("succeeded"),
+    })).toMatchObject({ accepted: true, executable: false, action: "no_change", to: null, reason: "already_in_target_state" });
+    expect(decideMissionParentReconciliation({
+      parentTask, parentState: "succeeded", expectedVersion: 5, projection: projection("failed"),
     })).toMatchObject({ accepted: false, reason: "parent_already_terminal" });
     expect(decideMissionParentReconciliation({
       parentTask, parentState: "executing", expectedVersion: -1, projection: projection("failed"),
