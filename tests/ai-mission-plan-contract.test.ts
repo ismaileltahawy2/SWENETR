@@ -134,3 +134,15 @@ describe("bounded read-only AI mission plan contract", () => {
     }
   });
 });
+
+
+test("rejects accessor-backed mission proposals without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "goal", {
+    enumerable: true,
+    get() { calls += 1; return validCustomerPlan.goal; },
+  });
+  expect(validateAiMissionPlanProposal(hostile, "customer"))
+    .toEqual({ accepted: false, executable: false, reason: "invalid_proposal" });
+  expect(calls).toBe(0);
+});
