@@ -1,365 +1,445 @@
 {
   "schema_version": "1.0.0",
   "date": "2026-11-14",
-  "status": "draft_unclassified_worklist_not_runtime_contract",
+  "status": "partially_classified_source_evidence_worklist_not_runtime_contract",
   "source_registry": "schemas/swenetr-core-bounded-context-registry-v1.json",
   "edge_schema": "schemas/swenetr-core-context-dependency-edge-v1.schema.json",
   "counts": {
     "contexts": 16,
     "edges": 50,
-    "unclassified": 50
+    "source_confirmed": 34,
+    "target_proposed": 10,
+    "unresolved": 6
   },
   "edges": [
     {
       "from": "identity-access",
       "to": "merchant-business-workspace",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Scoped business membership and delegated-grant lifecycle are target-only; current role/session checks do not implement that workspace contract."
     },
     {
       "from": "identity-access",
       "to": "supplier-workspace",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Supplier-specific membership and verification lifecycle is not established in current commerce surface."
     },
     {
       "from": "merchant-business-workspace",
       "to": "identity-access",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Merchant commands resolve the current session actor and enforce the merchant role; this is an authorization dependency, not a membership-management implementation."
     },
     {
       "from": "merchant-business-workspace",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "command_request",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-PRODUCT-IDENTITY-MERCHANT-LISTING-AND-SUPPLIER-WORKSPACE-BOUNDARIES-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Merchant product creation creates/reuses a shared canonical identity and then creates a merchant-owned listing; the writes are separate, not one atomic unit."
     },
     {
       "from": "merchant-business-workspace",
       "to": "inventory-availability",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "command_request",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Merchant replenishment is actor-owned and records a restock event whose database trigger applies the quantity change."
     },
     {
       "from": "merchant-business-workspace",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Merchant dashboard and order reads are actor-scoped projections of merchant orders."
     },
     {
       "from": "supplier-workspace",
       "to": "identity-access",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Supplier workspace is currently AI profile preparation only; operational supplier account authority is target-only."
     },
     {
       "from": "supplier-workspace",
       "to": "merchant-business-workspace",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Supplier-to-merchant commercial membership/relationship contract is not implemented in inspected source."
     },
     {
       "from": "supplier-workspace",
       "to": "route-fulfillment",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Supplier fulfillment participation is not established; no supplier offer/order fulfillment command found."
     },
     {
       "from": "product-catalog",
       "to": "merchant-business-workspace",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CANONICAL-IDENTITY-CREATION-REVIEW-LIFECYCLE-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Product listings are merchant-owned; canonical identity is shared and distinct from the merchant listing."
     },
     {
       "from": "product-catalog",
       "to": "inventory-availability",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "conceptual_relation",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Listing stock is persisted on the product row; quantity ownership and restock events are separate write rules over that product listing."
     },
     {
       "from": "inventory-availability",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "conceptual_relation",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Inventory quantity is physically stored as products.stock; replenishment trigger updates that field."
     },
     {
       "from": "inventory-availability",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Order placement conditionally decrements stock and creates the order/event in one D1 batch; cancellation restores stock under guarded terminal transition."
     },
     {
       "from": "inventory-availability",
       "to": "route-fulfillment",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Route eligibility reads stock and durable restock epoch; the route epoch is a snapshot and not inventory ownership."
     },
     {
       "from": "demand-customer",
       "to": "identity-access",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Customer-owned order reads and customer role checks depend on authenticated account context."
     },
     {
       "from": "demand-customer",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Public customer-facing discovery consumes the bounded public catalog projection."
     },
     {
       "from": "demand-customer",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "command_request",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Customer order placement creates the order and created event while decrementing stock; customer order reads are account-scoped."
     },
     {
       "from": "order-management",
       "to": "identity-access",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Order placement and customer order reads resolve the session actor; customer ownership is enforced at the read boundary."
     },
     {
       "from": "order-management",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Order placement reads the selected merchant listing and freezes its price, currency and canonical identity snapshot."
     },
     {
       "from": "order-management",
       "to": "inventory-availability",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Conditional stock decrement is part of the order placement atomic batch."
     },
     {
       "from": "order-management",
       "to": "route-fulfillment",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Optional route intent and immutable route snapshots are validated and persisted with order placement; fulfillment records route evidence."
     },
     {
       "from": "order-management",
       "to": "attribution-commission",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Fulfillment coordinates commission allocation and component accruals with the order terminal transition in a guarded D1 batch."
     },
     {
       "from": "route-fulfillment",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Route discovery and merchant routing validate the exact canonical identity and receiving product listing."
     },
     {
       "from": "route-fulfillment",
       "to": "inventory-availability",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Route admission checks current stock and restock epoch; entitlement cap is scoped to beneficiary/product/epoch."
     },
     {
       "from": "route-fulfillment",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "event_evidence",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Order placement stores route snapshots; fulfillment writes route fulfillment evidence in the fulfillment batch."
     },
     {
       "from": "route-fulfillment",
       "to": "attribution-commission",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "event_evidence",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Route participant and fulfillment evidence feed transaction-referral attribution and held settlement; payout remains disabled."
     },
     {
       "from": "pricing-currency",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "conceptual_relation",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Product listing price and currency precision are part of the commercial snapshot; currency-definition release identity is a known missing lineage field."
     },
     {
       "from": "pricing-currency",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "event_evidence",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Order placement snapshots listed price, currency and precision; replay does not reprice from mutable current listing."
     },
     {
       "from": "pricing-currency",
       "to": "financial-ledger",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "conceptual_relation",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Financial facts carry currency and precision in several paths, but immutable currency-definition release identity is not consistently persisted."
     },
     {
       "from": "attribution-commission",
       "to": "identity-access",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Referral reserve settlement requires an authenticated merchant actor and derives beneficiaries/attribution from verified source records."
     },
     {
       "from": "attribution-commission",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Commission allocation is bound to the fulfilled order and its immutable policy/basis snapshots."
     },
     {
       "from": "attribution-commission",
       "to": "route-fulfillment",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Transaction referral settlement consumes verified route chain, hop, participant and fulfillment evidence."
     },
     {
       "from": "attribution-commission",
       "to": "financial-ledger",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Fulfillment accrues commission components and reserves with pool conservation; held referral reserve settlement is a distinct later transaction."
     },
     {
       "from": "financial-ledger",
       "to": "attribution-commission",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-OWNER-MERCHANT-TAHAWY-READ-PATH-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Financial owner read models join surplus entries to commission allocations and order context."
     },
     {
       "from": "financial-ledger",
       "to": "pricing-currency",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "conceptual_relation",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Financial aggregates group by currency and precision today; release identity is not consistently available."
     },
     {
       "from": "financial-ledger",
       "to": "order-management",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "query_contract",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Financial records are linked to order/allocation sources and require source-state/fulfilled-order validation."
     },
     {
       "from": "tahawy-association",
       "to": "attribution-commission",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "workflow_coordination",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "Association component accrual and TAHAWY paired reward evidence are created within fulfillment allocation controls."
     },
     {
       "from": "tahawy-association",
       "to": "financial-ledger",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "event_evidence",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md"
+      ],
+      "transaction_scope": "same_database_atomic",
+      "notes": "TAHAWY claims are source-linked append-only aggregation-book entries; issuance and live-currency settlement remain disabled."
     },
     {
       "from": "tahawy-association",
       "to": "product-catalog",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
-      "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "kind": "policy_authorization",
+      "evidence_status": "source_confirmed",
+      "evidence_refs": [
+        "docs/SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md"
+      ],
+      "transaction_scope": "none",
+      "notes": "Association eligibility requires verified exact canonical identity and an active, nondeleted, in-stock merchant listing."
     },
     {
       "from": "intelligence-agents",
@@ -368,16 +448,18 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     },
     {
       "from": "intelligence-agents",
       "to": "governance-trust",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Target relationship only: AI governance policy/delegation contract needs explicit owner and authorization boundary."
     },
     {
       "from": "governance-trust",
@@ -386,16 +468,18 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     },
     {
       "from": "governance-trust",
       "to": "independent-assurance",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Target-only independent assurance boundary; operational independence and evidence interface not established."
     },
     {
       "from": "governance-trust",
@@ -404,7 +488,7 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     },
     {
       "from": "integration-gateway",
@@ -413,25 +497,29 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     },
     {
       "from": "integration-gateway",
       "to": "governance-trust",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Target-only integration admission/trust policy; no gateway runtime contract established."
     },
     {
       "from": "integration-gateway",
       "to": "independent-assurance",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Target-only evidence/audit integration; no operational assurance connector established."
     },
     {
       "from": "independent-assurance",
@@ -440,16 +528,18 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     },
     {
       "from": "independent-assurance",
       "to": "governance-trust",
-      "kind": "unclassified",
-      "evidence_status": "unresolved",
-      "evidence_refs": [],
+      "kind": "conceptual_relation",
+      "evidence_status": "target_proposed",
+      "evidence_refs": [
+        "schemas/swenetr-core-bounded-context-registry-v1.json"
+      ],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "Target-only assurance findings/reporting relationship; no implementation evidence establishes an operational feedback contract."
     },
     {
       "from": "independent-assurance",
@@ -458,7 +548,8 @@
       "evidence_status": "unresolved",
       "evidence_refs": [],
       "transaction_scope": "unresolved",
-      "notes": "Inherited from registry v1 dependencies array; relationship semantics and source contract not yet classified."
+      "notes": "No direct source contract for this directed edge was established in this pass; retain as unresolved rather than infer from context adjacency."
     }
-  ]
+  ],
+  "classification_method": "Only direct source-backed dependencies are source_confirmed; target-only capabilities are target_proposed; all remaining registry edges stay unresolved."
 }
