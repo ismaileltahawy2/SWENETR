@@ -197,3 +197,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Extended conservative negation handling to common Arabic forms such as "لا أريد عرض" and "مش محتاج أشوف"; these return no intent candidates.
 - Corrected unsupported-filter keywords to use the same normalized Arabic spellings as the input pipeline. This prevents a normalization step from accidentally making nearby/price/time/stock-filter requests look like supported broad directory or catalog reads.
 - Added regression coverage for the additional negation forms. Existing nearest-merchant and low-stock filter tests remain part of the fallback suite.
+
+
+### Duplicate capability proposal rejection
+- The server-side intent gate now rejects a proposal that repeats a capability ID, including repeated IDs with conflicting resource IDs.
+- This prevents duplicate candidate entries from being interpreted as independent evidence or from obscuring conflicting target resources. Distinct capabilities still follow the existing ambiguity path and require clarification.
+- Added regression tests for repeated catalog capabilities and conflicting order-timeline resource claims. This is proposal validation only; it does not add capabilities or alter authorization scope.
