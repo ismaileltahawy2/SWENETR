@@ -99,3 +99,13 @@ describe("read-only mission lifecycle projection", () => {
       .toMatchObject({ accepted: false, reason: "invalid_children" });
   });
 });
+
+
+test("rejects accessor-backed lifecycle input without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "parentTaskId", {
+    enumerable: true, get() { calls += 1; return parentTaskId; },
+  });
+  expect(projectMissionLifecycle(hostile as never)).toMatchObject({ accepted: false });
+  expect(calls).toBe(0);
+});
