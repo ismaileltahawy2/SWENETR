@@ -196,3 +196,12 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The returned `expectedVersion` is a compare-and-swap precondition, not a reservation or write. A future server integration must reload the parent and child rows from trusted storage, verify tenant/principal ownership and current version, then call the existing atomic `transitionAiTaskRun` ledger function. It must not trust a client-supplied projection or state snapshot.
 - Added contract tests for terminal proposal generation, nonterminal no-op, allowed/forbidden transitions, parent mismatch, nested/non-read parents, idempotent matching terminal replay and conflicting terminal projection, malformed projection, and invalid versions.
 - This contract does not persist, authorize, dispatch, retry, or cancel tasks. Parent/child mission persistence and end-to-end reconciliation remain unimplemented.
+
+
+### Immutable mission-plan persistence foundation (implemented, not dispatched)
+- Added migration `0208_ai_mission_plan_ledger.sql` and the `ai_mission_plans` append-only table, uniquely bound to one root task.
+- Database insertion guards require the parent task to exist in `policy_checked`, be human-owned and read-only, match tenant/principal identity, remain within its original task time window, and contain every capability referenced by the plan. The plan must be explicitly accepted, non-executable, and bounded to 1–8 steps.
+- Update and delete are prohibited so a persisted plan cannot be silently rewritten or removed from its audit history.
+- Added `mission-plan-ledger.ts`: revalidates the proposal against the server capability/agent registry and trusted role, checks the persisted parent envelope and capability ceiling, computes a SHA-256 digest, and supports exact idempotent replay while rejecting a conflicting second plan.
+- Added focused tests for persistence, exact replay, tenant/principal mismatch, parent readiness/expiry, role rejection, and capability-ceiling widening.
+- This is a persistence primitive, not an activated mission endpoint. It does not create child tasks, authorize child resources, dispatch agents, or transition parent state. Server integration must still derive actor/tenant/role from the session and reload trusted parent state.
