@@ -1330,3 +1330,7 @@ The machine-readable registry currently contains 16 provisional candidates; the 
 
 ### Typed context dependency model — 2026-11-14
 The current provisional registry's 50 dependency declarations are conceptual and untyped; graph analysis shows 12 reciprocal pairs and two strongly connected components. These do not prove source-code cycles. Added an edge vocabulary/schema and an explicitly unresolved 50-edge worklist. Before extracting modules, classify each edge as query, command, evidence, coordination, policy, shared-kernel or conceptual relation; preserve owner-written data and D1 transaction seams. Do not derive an extraction order from the untyped graph. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
+
+
+### Source composition direction — 2026-11-14
+A focused source scan records 47 imports in `commerce.functions.ts` (26 commerce, 17 AI, 3 framework/validation, 1 binding). Reviewed query/writer modules receive D1 explicitly and do not import the API composition root; reviewed AI modules do not import commerce writers/root. This supports a candidate outer-composition-root boundary but is not a complete import-cycle proof. Preserve server transport, session, authorization and source-coupled tests before any handler extraction. See `docs/SWENETR-CORE-BOUNDED-CONTEXT-DEPENDENCY-SEMANTICS-AND-CYCLE-AUDIT-20261114.md`.
