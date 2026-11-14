@@ -179,3 +179,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The deterministic answer composer now summarizes merchant inventory using only validated projection fields: total listed products and the count whose stock is exactly zero. It deliberately does not invent a low-stock threshold or infer availability from product status.
 - Customer and merchant order-history reads now report the number of returned orders in Arabic or English. The underlying validated order projection remains unchanged and is still included as structured data.
 - Regression coverage verifies the inventory zero-stock count and both customer/merchant order-history paths. These are presentation-only changes; ownership checks, SQL projections, task evidence, and read-only execution boundaries are unchanged.
+
+
+### Public read summaries and count grammar
+- The deterministic conversation composer now summarizes public catalog and merchant-directory result counts, and exposes the four validated aggregate platform counters (registrations, products, orders, completed orders) without introducing additional data access.
+- English singular/plural wording is selected from the returned count for catalog and order-history summaries. Arabic summaries remain localized and use only schema-validated counts.
+- Added regression coverage for empty public catalog results, merchant directory counts, and aggregate platform statistics. All summaries remain presentation-only; structured projections and evidence are passed through unchanged.
