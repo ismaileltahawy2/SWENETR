@@ -1314,3 +1314,7 @@ The request/session extraction contract has been refined: 31 current-user lookup
 
 ### Security infrastructure decomposition — 2026-11-14
 Request/session infrastructure must not become an undifferentiated auth module. The source-backed boundary document separately specifies trusted request IP metadata, D1 rate-limit persistence, credential cryptography and session/cookie resolution, including current window/retention/key and PBKDF2 behavior. Preserve these independently during future refactoring; no implementation changes or test claims.
+
+
+### AI-to-commerce ownership invariant — 2026-11-14
+The AI subsystem is an orchestration/read-projection/preparation/approval-evidence layer, not an alternate commerce command authority. Current capability execution remains disabled and no executable command is registered. Supplier workspace remains preparation-only. Human approval is evidence, not a substitute for domain authorization or a commerce writer. See `docs/SWENETR-AI-ADAPTER-AND-COMMERCE-OWNERSHIP-BOUNDARY-20261114.md` for the handler matrix, test coupling and future execution gate.
