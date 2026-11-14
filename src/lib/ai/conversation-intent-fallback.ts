@@ -9,8 +9,19 @@ export function proposeAiIntentFromMessage(
   message: string,
   role: SwenetrRole,
 ): { candidates: Array<{ capabilityId: string; confidence: number; resourceId?: string }> } {
-  const text = message.toLocaleLowerCase();
+  const text = message.normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .trim();
   const candidates: Array<{ capabilityId: string; confidence: number; resourceId?: string }> = [];
+
+  // Do not turn explicitly negated display requests into read operations.
+  // This conservative guard intentionally prefers clarification over guessing.
+  if (/\\b(don't|do not|never|stop)\\s+(show|display|list|find)\\b/.test(text) ||
+      /(لا\\s*(تعرض|تظهر|تجيب)|عدم\\s*(عرض|اظهار)|متعرضش|مش\\s*عايز\\s*(اشوف|اشوفش))/.test(text)) {
+    return { candidates: [] };
+  }
   const hasUnsupportedQualifier =
     /\b(under|below|over|above|between|cheapest|cheaper|expensive|price|brand|category|near|nearby|last week|last month|today|yesterday|low stock|out of stock)\b|أقل|أكثر|أرخص|أغلى|السعر|سعر|فئة|تصنيف|أقرب|بالقرب|آخر أسبوع|آخر شهر|اليوم|أمس|قليل المخزون|نفد المخزون/.test(text);
   const add = (capabilityId: string, resourceId?: string) => {
