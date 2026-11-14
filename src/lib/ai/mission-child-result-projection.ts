@@ -65,6 +65,11 @@ export function projectMissionChildResults(input: {
   plan: ValidatedMissionPlan;
   children: unknown;
 }): MissionChildResultProjection {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  input = safeInput as typeof input;
   if (!input || typeof input !== "object") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
