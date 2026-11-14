@@ -1,0 +1,101 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import type { AiTaskAuthorizationContext } from "./task-authorization";
+import type { SwenetrRole } from "./capability-registry";
+import type { AgentHandler } from "./agent-orchestrator";
+import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
+import {
+  planReadyMissionChildDispatches,
+  type MissionChildDispatchReadiness,
+} from "./mission-child-dispatch-readiness";
+
+type Database = Pick<D1Database, "prepare" | "batch">;
+
+export type PersistedMissionDispatchReadinessResult =
+  | {
+      accepted: true;
+      executable: false;
+      parentTaskId: string;
+      readiness: Extract<MissionChildDispatchReadiness, { accepted: true }>;
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason: "snapshot_unavailable" | "authorization_context_missing" | "readiness_rejected";
+      detail?: string;
+    };
+
+/**
+ * Composes the durable audit-verified mission snapshot with per-child,
+ * server-derived authorization contexts and the server-owned handler registry.
+ * The returned candidates are readiness proposals only; this function never
+ * transitions tasks or invokes a handler.
+ */
+export async function planPersistedMissionChildDispatchReadiness(
+  db: Database,
+  input: {
+    parentTaskId: string;
+    tenantId: string;
+    principalId: string;
+    role: SwenetrRole;
+    now: string;
+    authorizationByTaskId: Readonly<Record<string, AiTaskAuthorizationContext>>;
+    handlers: Readonly<Record<string, AgentHandler | undefined>>;
+  },
+): Promise<PersistedMissionDispatchReadinessResult> {
+  const snapshot = await loadMissionChildAuditSnapshot(db, {
+    parentTaskId: input.parentTaskId,
+    tenantId: input.tenantId,
+    principalId: input.principalId,
+    role: input.role,
+    now: input.now,
+  });
+  if (!snapshot.ok) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "snapshot_unavailable",
+      detail: snapshot.reason,
+    };
+  }
+
+  const children = snapshot.children.map((child) => {
+    const authorizationContext = input.authorizationByTaskId[child.taskId];
+    return authorizationContext ? {
+      stepId: child.stepId,
+      taskId: child.taskId,
+      parentTaskId: snapshot.parentTaskId,
+      state: child.state,
+      version: child.version,
+      task: child.task,
+      authorizationContext,
+    } : null;
+  });
+  if (children.some((child) => child === null)) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    };
+  }
+
+  const readiness = planReadyMissionChildDispatches({
+    parentTask: snapshot.parentTask,
+    plan: snapshot.plan,
+    children,
+    handlers: input.handlers,
+  });
+  if (!readiness.accepted) {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "readiness_rejected",
+      detail: readiness.reason,
+    };
+  }
+  return {
+    accepted: true,
+    executable: false,
+    parentTaskId: snapshot.parentTaskId,
+    readiness,
+  };
+}
