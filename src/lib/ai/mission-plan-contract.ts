@@ -33,7 +33,9 @@ export type MissionPlanRejectionReason =
   | "capability_not_read_only"
   | "capability_role_denied"
   | "agent_unavailable"
-  | "agent_role_denied";
+  | "agent_role_denied"
+  | "resource_required"
+  | "resource_not_allowed";
 
 export type ValidatedMissionPlan =
   | { accepted: true; executable: false; goal: string; orderedSteps: Array<{
@@ -104,6 +106,10 @@ export function validateAiMissionPlanProposal(
   }
 
   const capabilities = new Map(listAgentCapabilities().map((capability) => [capability.id, capability]));
+  const timelineCapabilities = new Set([
+    "orders.customer.timeline.read-own",
+    "orders.merchant.timeline.read-own",
+  ]);
   const assignments = new Map<string, string>();
   for (const step of steps) {
     const capability = capabilities.get(step.capabilityId);
@@ -113,6 +119,13 @@ export function validateAiMissionPlanProposal(
     }
     if (!capability.allowedRoles.includes(authenticatedRole)) {
       return { accepted: false, executable: false, reason: "capability_role_denied" };
+    }
+    const requiresResource = timelineCapabilities.has(capability.id);
+    if (requiresResource && !step.resourceId) {
+      return { accepted: false, executable: false, reason: "resource_required" };
+    }
+    if (!requiresResource && step.resourceId !== undefined) {
+      return { accepted: false, executable: false, reason: "resource_not_allowed" };
     }
     const agents = findAgentsForCapability(capability.id);
     if (agents.length !== 1) return { accepted: false, executable: false, reason: "agent_unavailable" };
