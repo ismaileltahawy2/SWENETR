@@ -90,6 +90,7 @@ describe("mission child result projection", () => {
     ]) {
       const result = projectMissionChildResults({
         parentTask: parent,
+        plan,
         children: [{
           stepId: "catalog", taskId: child.taskId, state: item.state,
           task: child, result: resultFor(item.status),
@@ -110,6 +111,7 @@ describe("mission child result projection", () => {
     ]) {
       expect(projectMissionChildResults({
         parentTask: parent,
+        plan,
         children: [{
           stepId: "catalog", taskId: child.taskId, state: "succeeded",
           task: invalidTask, result: completedResult,
@@ -121,6 +123,7 @@ describe("mission child result projection", () => {
   test("rejects result task or tenant mismatch and result/state disagreement", () => {
     expect(projectMissionChildResults({
       parentTask: parent,
+      plan,
       children: [{
         stepId: "catalog", taskId: child.taskId, state: "succeeded", task: child,
         result: { ...completedResult, taskId: "55555555-5555-4555-8555-555555555555" },
@@ -129,6 +132,7 @@ describe("mission child result projection", () => {
 
     expect(projectMissionChildResults({
       parentTask: parent,
+      plan,
       children: [{
         stepId: "catalog", taskId: child.taskId, state: "failed", task: child,
         result: completedResult,
@@ -157,6 +161,7 @@ describe("mission child result projection", () => {
     });
     expect(projectMissionChildResults({
       parentTask: parent,
+      plan,
       children: [{
         stepId: "catalog", taskId: child.taskId, state: "succeeded",
         task: child, result: hostile,
