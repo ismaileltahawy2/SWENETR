@@ -81,6 +81,7 @@ function setup() {
     "migrations/0199_ai_result_requires_active_task.sql",
     "migrations/0200_ai_timeout_requires_expiry_and_no_result.sql",
     "migrations/0201_ai_completed_read_requires_output.sql",
+    "migrations/0202_ai_completed_read_requires_exact_evidence.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
@@ -157,6 +158,23 @@ describe("AI task result ledger", () => {
     db.close();
   });
 
+  test("database guard rejects completed read results without exactly one evidence record", () => {
+    const db = setup();
+    const noEvidence = { ...result, evidence: [] };
+    const duplicateEvidence = {
+      ...result,
+      evidence: [
+        { resourceType: "customer_order", resourceId: "order-1" },
+        { resourceType: "customer_order", resourceId: "order-1" },
+      ],
+    };
+    for (const invalid of [noEvidence, duplicateEvidence]) {
+      expect(() => db.prepare("INSERT INTO ai_task_results (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)").run(
+        task.taskId, task.tenantId, "completed", JSON.stringify(invalid), invalid.producedAt,
+      )).toThrow();
+    }
+    db.close();
+  });
   test("database guard rejects completed read results without output", () => {
     const db = setup();
     const { output: _output, ...summaryOnly } = result;
