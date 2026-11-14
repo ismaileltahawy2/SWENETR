@@ -1,4 +1,5 @@
 import { aiTaskEnvelopeSchema, AI_TASK_STATES, isTerminalAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
+import { listRegisteredAgents } from "./agent-registry";
 
 export interface AiControlPlaneTaskRow {
   envelope_json: string;
@@ -15,6 +16,7 @@ export interface AiCapabilityTaskMetrics {
 
 export interface AiControlPlaneMetrics {
   byCapability: Record<string, AiCapabilityTaskMetrics>;
+  byAgent: Record<string, AiCapabilityTaskMetrics>;
   sampledTaskCount: number;
   validTaskCount: number;
   malformedEnvelopeCount: number;
@@ -74,8 +76,34 @@ export function summarizeAiControlPlaneTasks(
       : Math.round(((metrics.states.succeeded ?? 0) / metrics.terminalCount) * 10_000) / 100;
   }
 
+  const byAgent = Object.create(null) as Record<string, AiCapabilityTaskMetrics>;
+  for (const agent of listRegisteredAgents()) {
+    const aggregate: AiCapabilityTaskMetrics = {
+      total: 0,
+      states: {},
+      terminalCount: 0,
+      inFlightCount: 0,
+      successRatePercent: null,
+    };
+    for (const capabilityId of agent.capabilityIds) {
+      const capabilityMetrics = byCapability[capabilityId];
+      if (!capabilityMetrics) continue;
+      aggregate.total += capabilityMetrics.total;
+      aggregate.terminalCount += capabilityMetrics.terminalCount;
+      aggregate.inFlightCount += capabilityMetrics.inFlightCount;
+      for (const [state, count] of Object.entries(capabilityMetrics.states)) {
+        aggregate.states[state] = (aggregate.states[state] ?? 0) + count;
+      }
+    }
+    aggregate.successRatePercent = aggregate.terminalCount === 0
+      ? null
+      : Math.round(((aggregate.states.succeeded ?? 0) / aggregate.terminalCount) * 10_000) / 100;
+    byAgent[agent.id] = aggregate;
+  }
+
   return {
     byCapability,
+    byAgent,
     sampledTaskCount: rows.length,
     validTaskCount,
     malformedEnvelopeCount,
