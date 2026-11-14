@@ -1,5 +1,6 @@
 import { isAiTaskState, type AiTaskState } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { deriveAiMissionProgress, type AiMissionProgress, type AiMissionStepState } from "./mission-progress";
 
 export type MissionChildTaskRecord = {
@@ -28,27 +29,32 @@ export function projectMissionLifecycle(input: {
   children: unknown;
   maxConcurrency?: number;
 }): MissionLifecycleProjection {
-  if (typeof input.parentTaskId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.parentTaskId)) {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
     return { accepted: false, executable: false, reason: "invalid_parent_id" };
   }
-  if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
-      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
-      input.plan.orderedSteps.length > 8) {
+  const candidate = safeInput as typeof input;
+  if (typeof candidate.parentTaskId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.parentTaskId)) {
+    return { accepted: false, executable: false, reason: "invalid_parent_id" };
+  }
+  if (!candidate.plan || candidate.plan.accepted !== true || candidate.plan.executable !== false ||
+      !Array.isArray(candidate.plan.orderedSteps) || candidate.plan.orderedSteps.length < 1 ||
+      candidate.plan.orderedSteps.length > 8) {
     return { accepted: false, executable: false, reason: "invalid_plan" };
   }
-  if (!Array.isArray(input.children) || input.children.length > input.plan.orderedSteps.length) {
+  if (!Array.isArray(candidate.children) || candidate.children.length > candidate.plan.orderedSteps.length) {
     return { accepted: false, executable: false, reason: "invalid_children" };
   }
 
-  const stepIds = new Set(input.plan.orderedSteps.map((step) => step.stepId));
+  const stepIds = new Set(candidate.plan.orderedSteps.map((step) => step.stepId));
   const seenSteps = new Set<string>();
   const seenTasks = new Set<string>();
   const states: Record<string, AiMissionStepState> = Object.fromEntries(
-    input.plan.orderedSteps.map((step) => [step.stepId, "pending" as const]),
+    candidate.plan.orderedSteps.map((step) => [step.stepId, "pending" as const]),
   );
 
-  for (const raw of input.children) {
+  for (const raw of candidate.children) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { accepted: false, executable: false, reason: "invalid_children" };
     }
@@ -66,7 +72,7 @@ export function projectMissionLifecycle(input: {
     if (!child.taskId.trim() || seenTasks.has(child.taskId)) {
       return { accepted: false, executable: false, reason: "duplicate_task" };
     }
-    if (child.parentTaskId !== input.parentTaskId) {
+    if (child.parentTaskId !== candidate.parentTaskId) {
       return { accepted: false, executable: false, reason: "parent_link_mismatch" };
     }
     if (!isAiTaskState(child.state)) {
@@ -79,7 +85,7 @@ export function projectMissionLifecycle(input: {
 
   // A persisted child cannot legitimately be running or complete before its
   // declared prerequisites have succeeded. Reject impossible ledger snapshots.
-  for (const step of input.plan.orderedSteps) {
+  for (const step of candidate.plan.orderedSteps) {
     if (states[step.stepId] === "running" || states[step.stepId] === "succeeded") {
       if (step.dependsOn.some((dependency) => states[dependency] !== "succeeded")) {
         return { accepted: false, executable: false, reason: "invalid_progress" };
@@ -87,11 +93,11 @@ export function projectMissionLifecycle(input: {
     }
   }
 
-  const progress = deriveAiMissionProgress(input.plan, states, input.maxConcurrency ?? 2);
+  const progress = deriveAiMissionProgress(candidate.plan, states, candidate.maxConcurrency ?? 2);
   if (!progress.accepted) {
     return { accepted: false, executable: false, reason: "invalid_progress" };
   }
-  const unresolvedStepIds = input.plan.orderedSteps
+  const unresolvedStepIds = candidate.plan.orderedSteps
     .map((step) => step.stepId)
     .filter((stepId) => ["pending", "running"].includes(progress.states[stepId]!));
   const terminalParentState = progress.outcome === "succeeded" ? "succeeded" :
@@ -101,7 +107,7 @@ export function projectMissionLifecycle(input: {
   return {
     accepted: true,
     executable: false,
-    parentTaskId: input.parentTaskId,
+    parentTaskId: candidate.parentTaskId,
     progress,
     unresolvedStepIds,
     terminalParentState,
