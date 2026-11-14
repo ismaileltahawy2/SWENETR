@@ -233,3 +233,18 @@ The branch now has a filename-level catalog of all 206 migration files, includin
 The inventory also traces the 0118 stockout-notification trigger-name collision to the explicit drop/recreate repair in migration 0119 and the corresponding migration tests. This is source/test evidence only; no local D1 migration run or deployed database ledger inspection is claimed.
 
 The remaining migration SQL semantics and applied database state are still open P0 reconciliation work. No migration renumbering or schema change is authorized by the catalog.
+
+
+## 16. Core boundary reconciliation checkpoint — 2026-11-14
+
+The current core source map is recorded in [SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md](./SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md). It was prepared from baseline commit `a2d6d21fb47e77c2b69f2cb691b139d57bcd5b6c` on `docs/parallel-development-engine-20261110`.
+
+The reconciliation now maps the product-facing routes to the 29 non-AI server functions, separates the nine AI-support exports from the product core, and identifies the current cross-context transaction seams:
+- order placement coordinates stock decrement, order/event creation and optional route snapshots in one D1 batch;
+- order fulfillment/cancellation coordinates order state, inventory disposition, route evidence and downstream financial allocation/reserve facts;
+- product listing creation relates canonical identity, merchant offer and stock, while the physical stock field remains on the listing row;
+- current order events are not a general transactional outbox.
+
+This checkpoint does **not** freeze implementation contracts or authorize refactoring. It narrows the next core task to the statement-level write ownership matrix for the five consequential commands identified in the boundary reconciliation. The first public-read extraction remains a candidate only and must follow that matrix.
+
+The core product architecture is the active workstream. PDSE and AI-agent orchestration remain supporting engineering capabilities, not the SWENETR product's core architecture.
