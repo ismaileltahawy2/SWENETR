@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -73,7 +74,7 @@ function createDb(parent = parentEnvelope) {
     );
   db.query(`INSERT INTO ai_mission_plans
     (parent_task_id,tenant_id,principal_id,plan_json,plan_digest,created_at)
-    VALUES (?,?,?,?,?,?)`).run(parentId, tenantId, principalId, JSON.stringify(plan), "a".repeat(64), now);
+    VALUES (?,?,?,?,?,?)`).run(parentId, tenantId, principalId, JSON.stringify(plan), createHash("sha256").update(JSON.stringify(plan)).digest("hex"), now);
   return db;
 }
 
@@ -436,7 +437,7 @@ test("loads a parent-bound child snapshot only after verifying its complete audi
 
     const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId,
-      plan: plan as never, now,
+      role: "customer", now,
     });
     expect(snapshot).toMatchObject({
       ok: true, executable: false, parentTaskId: parentId,
@@ -491,7 +492,7 @@ test("composes verified child ledger, lifecycle, and recovery into one read-only
     });
     const result = await loadMissionRecoverySnapshot(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId,
-      plan: plan as never, now, staleAfterMs: 300_000, maxConcurrency: 1,
+      role: "customer", now, staleAfterMs: 300_000, maxConcurrency: 1,
     });
     expect(result).toMatchObject({
       ok: true, executable: false, parentTaskId: parentId,
@@ -529,7 +530,7 @@ test("persisted reconciliation planner uses verified storage and never advances 
     });
     const result = await planPersistedMissionReconciliation(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId,
-      plan: plan as never, now, staleAfterMs: 300_000,
+      role: "customer", now, staleAfterMs: 300_000,
     });
     expect(result).toMatchObject({
       accepted: true, executable: false,
