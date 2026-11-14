@@ -1232,3 +1232,10 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 - Added `docs/SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md` to trace durable restock epochs, normalized/legacy route compatibility, horizontal entitlement admission and its three-per-merchant/product/epoch cap, the three-fulfilled-sales database guard for both route-hop parties, and the separate in-stock Association guards.
 - Linked this evidence into `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md`. No runtime, schema, policy, financial, deployment or public-release change was made. This is a bounded migration review, not an exhaustive audit of all 213 migrations.
+
+
+## Canonical product identity lifecycle — 2026-11-14
+
+- Added `docs/SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md` with the exact ten-field key normalization, merchant admission sequence, owner-only review compare-and-set plus same-batch audit event, and downstream consumer gates.
+- Recorded two material gaps: original identity table DDL / complete trigger inventory remain unlocated, and identity admission plus listing creation are separate application database calls rather than one atomic batch.
+- No runtime, schema, migration, identity key, review permission, financial policy or deployment change was made.
