@@ -77,6 +77,16 @@ export function projectMissionLifecycle(input: {
     states[child.stepId] = mapTaskStateToMissionState(child.state);
   }
 
+  // A persisted child cannot legitimately be running or complete before its
+  // declared prerequisites have succeeded. Reject impossible ledger snapshots.
+  for (const step of input.plan.orderedSteps) {
+    if (states[step.stepId] === "running" || states[step.stepId] === "succeeded") {
+      if (step.dependsOn.some((dependency) => states[dependency] !== "succeeded")) {
+        return { accepted: false, executable: false, reason: "invalid_progress" };
+      }
+    }
+  }
+
   const progress = deriveAiMissionProgress(input.plan, states, input.maxConcurrency ?? 2);
   if (!progress.accepted) {
     return { accepted: false, executable: false, reason: "invalid_progress" };
