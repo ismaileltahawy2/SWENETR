@@ -269,7 +269,7 @@ function AiWorkspacePage() {
     }
   }
 
-  async function runCapability(capability: CapabilityId)
+  async function runCapability(capability: CapabilityId) {
     if (!account || busy) return;
     setBusy(true);
     setMessage("");
