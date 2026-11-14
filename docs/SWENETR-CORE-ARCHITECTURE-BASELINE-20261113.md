@@ -270,3 +270,7 @@ The two pre-existing target aggregate catalogs are reconciled in [SWENETR-CORE-A
 ### Financial reversal/compensation boundary — 2026-11-14
 
 The core architecture now references `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` for source-family guards, immutable ledger evidence and unresolved compensation gaps. This is source reconciliation only; it does not authorize any reversal writer or financial behavior change.
+
+### Inventory quantity ownership closure pass — 2026-11-14
+
+The core write map now has a dedicated source dossier at `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. It separates listing initialization, order decrement, cancellation restore and event-driven merchant restock, and distinguishes listing pause/hide from stock quantity. The current `commerce.functions.ts` has two direct stock UPDATE statements; restock quantity is applied by the 0172 trigger. Repository-wide trigger/writer completeness remains open.
