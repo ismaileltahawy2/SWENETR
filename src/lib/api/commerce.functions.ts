@@ -2876,6 +2876,7 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
       progress: planned.progress,
       unresolvedStepIds: planned.unresolvedStepIds,
       reconciliation: planned.reconciliation,
+      cancellation: planned.cancellation,
       executable: false as const,
       childDispatchEnabled: false as const,
     };
