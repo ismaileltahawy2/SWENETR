@@ -586,6 +586,7 @@ test("composes the verified persisted snapshot with server authorization and han
       accepted: true,
       executable: false,
       parentTaskId: parentId,
+      parentVersion: 0,
       readiness: {
         accepted: true,
         executable: false,
