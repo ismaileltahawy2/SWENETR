@@ -578,13 +578,13 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const authorization = authorizeAiTask(data, {
       authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
       resourceOwners: {
-        [`customer_order:${actor.id}`]: actor.id,
+        [JSON.stringify(["customer_order", actor.id])]: actor.id,
         ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
-          ? { [`customer_order:${request.orderId}`]: actor.id } : {}),
+          ? { [JSON.stringify(["customer_order", request.orderId])]: actor.id } : {}),
         ...(capabilityId === "orders.merchant.timeline.read-own" && request.orderId
-          ? { [`merchant_order:${request.orderId}`]: actor.id } : {}),
-        [`merchant_order:${actor.id}`]: actor.id,
-        [`merchant_inventory:${actor.id}`]: actor.id,
+          ? { [JSON.stringify(["merchant_order", request.orderId])]: actor.id } : {}),
+        [JSON.stringify(["merchant_order", actor.id])]: actor.id,
+        [JSON.stringify(["merchant_inventory", actor.id])]: actor.id,
       },
     });
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
@@ -865,7 +865,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const authorization = authorizeAiTask(data, {
       authenticated: true, actorId: actor.id, role: actor.role, tenantId: actor.id, now,
-      resourceOwners: { [`supplier_workspace:${actor.id}`]: actor.id },
+      resourceOwners: { [JSON.stringify(["supplier_workspace", actor.id])]: actor.id },
     });
     if (!authorization.allowed) return { ok: false as const, reason: authorization.reason };
     if (authorization.effect !== "prepare_only") {
