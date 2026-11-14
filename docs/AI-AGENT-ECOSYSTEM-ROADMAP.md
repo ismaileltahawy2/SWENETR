@@ -501,3 +501,7 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Mission plan persistence, plan loading, and the plan-proposal validator now snapshot untrusted inputs before schema parsing or database access.
 - Persisted dispatch readiness now copies every per-child authorization context and the server-owned handler registry before its first asynchronous storage read. Later caller mutations cannot swap identity/tenant facts or remove/replace handlers mid-validation.
 - Added getter-rejection and asynchronous mutation regression tests. The copied handler registry remains proposal-only; no handler is invoked.
+### Result projection race and failure-path regression closure (2026-11-14)
+- Added an asynchronous mutation regression proving the final result-confirmation read remains bound to the original request snapshot.
+- Added a durable SQLite handler-failure path (queued → policy_checked → failed) and verified that the mission projection accepts the terminal failure without fabricating a result row.
+- Policy rejection without a result is covered separately. Successful child completion remains the only state that requires a persisted result record.
