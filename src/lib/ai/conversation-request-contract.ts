@@ -13,6 +13,7 @@ export const aiConversationRequestSchema = z.object({
   message: boundedMessage,
   locale: z.enum(["ar", "en"]).default("ar"),
   correlationId: z.string().uuid(),
+  requestId: z.string().uuid().optional(),
 }).strict();
 
 export type AiConversationRequest = z.infer<typeof aiConversationRequestSchema>;
