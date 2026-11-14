@@ -687,3 +687,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Mapped stable idempotency keys, exact-scope result replay, persisted-result-only recovery without adapter rerun, and timeout exclusion for execute tasks with unknown side-effect outcomes.
 - Recorded source-level test coverage and future UI/domain vertical-slice gates.
 - No tests/build/CI or production D1 verification; no runtime change.
+
+
+## AI domain command readiness and first-slice decision — Pass 9 (2026-11-14)
+
+- Added `docs/SWENETR-AI-DOMAIN-COMMAND-READINESS-AND-FIRST-SLICE-DECISION-PASS9-20261114.md`.
+- Classified existing commerce writers by identity boundary and side effects. High-impact stock/order/fulfillment/referral/commission/TAHAWY/identity/owner-policy writers remain excluded from generic agent execution.
+- Recorded `markMyNotificationRead` only as a future low-impact pilot candidate, not approved or enabled; command idempotency, fresh ownership/version checks, immutable evidence and dedicated adversarial tests remain prerequisites.
+- No runtime, migration, policy, test or deployment changes.
