@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  classifyAiConversationIntentSafely,
   defaultAiConversationIntentClassifier,
   DeterministicAiConversationIntentClassifier,
   type AiConversationIntentClassifier,
@@ -39,4 +40,32 @@ describe("server-side conversation intent classifier port", () => {
     expect(result).not.toHaveProperty("actorId");
     expect(result).not.toHaveProperty("tenantId");
   });
+
+  test("fails closed to clarification when a future provider adapter throws", async () => {
+    const unavailable: AiConversationIntentClassifier = {
+      async classify() {
+        throw new Error("provider credential or transport detail");
+      },
+    };
+    await expect(classifyAiConversationIntentSafely(unavailable, {
+      message: "اعرض المنتجات",
+      authenticatedRole: "customer",
+    })).resolves.toEqual({ candidates: [] });
+  });
+
+  test("preserves a provider proposal as untrusted data for the policy gate", async () => {
+    const malformed: AiConversationIntentClassifier = {
+      async classify() {
+        return { candidates: [{ capabilityId: "finance.money.move", confidence: 1, sql: "DROP TABLE" }] };
+      },
+    };
+    const proposal = await classifyAiConversationIntentSafely(malformed, {
+      message: "اعرض المنتجات",
+      authenticatedRole: "customer",
+    });
+    expect(proposal).toEqual({
+      candidates: [{ capabilityId: "finance.money.move", confidence: 1, sql: "DROP TABLE" }],
+    });
+  });
+
 });
