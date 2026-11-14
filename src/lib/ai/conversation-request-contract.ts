@@ -109,8 +109,8 @@ export function parseAiConversationRequest(input: unknown):
   | { accepted: false; reason: "invalid_request" } {
   const parsed = aiConversationRequestSchema.safeParse(input);
   if (!parsed.success) return { accepted: false, reason: "invalid_request" };
-  // Remove invisible control characters while preserving normal Arabic/Unicode.
-  const message = parsed.data.message.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, "").trim();
+  // Strip C0 controls and DEL while preserving Arabic and other Unicode text.
+  const message = parsed.data.message.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
   if (!message) return { accepted: false, reason: "invalid_request" };
   return { accepted: true, request: { ...parsed.data, message } };
 }
