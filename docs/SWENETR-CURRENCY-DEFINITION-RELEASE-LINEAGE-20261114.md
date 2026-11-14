@@ -106,3 +106,8 @@ No migration should be authored until the table-by-table writer/read/trigger dep
 ## 7. Verification classification
 
 Static inspection of current source and migrations only. Migrations 0181–0184 are inspected as checked-in source, not confirmed applied to production D1. No Bun tests were run in this pass. No runtime code, schema, financial record, currency release or production state was changed.
+
+
+## 8. Read-model consumer audit addendum — 2026-11-14
+
+The focused consumer audit is recorded in `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md`. It confirms that the merchant dashboard currently groups fulfilled sales by `(currency, currency_minor_digits)` without a release identity; this becomes a merge risk once multiple releases with the same code/exponent exist. The generic `money-amount.ts` tuple validator is explicitly not imported by production paths, so its correct semantics do not establish production adoption. Budget Surplus entries inherit currency through allocation FK and are protected by immutable/no-delete and pool-conservation guards, but the checked-in guards compare currency code only and do not yet prove release lineage. Owner-only access is a separate authorization gate. No runtime or schema changes; tests not run.
