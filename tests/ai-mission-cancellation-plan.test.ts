@@ -57,3 +57,15 @@ describe("read-only mission child cancellation planner", () => {
     })).toMatchObject({ accepted: false, reason: "invalid_version" });
   });
 });
+
+
+test("rejects accessor-backed cancellation snapshots without invoking getters", () => {
+  let calls = 0;
+  const hostileChild = Object.defineProperty({}, "taskId", {
+    enumerable: true, get() { calls += 1; return "child-1"; },
+  });
+  expect(planMissionChildCancellation({
+    parentTaskId, children: [hostileChild],
+  })).toMatchObject({ accepted: false, executable: false });
+  expect(calls).toBe(0);
+});
