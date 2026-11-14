@@ -26,7 +26,6 @@ describe("read-only mission child cancellation planner", () => {
       ],
       alreadyTerminal: ["child-3"],
       requiresInFlightResolution: ["child-4"],
-      invalidated: [],
     });
   });
 
