@@ -1275,3 +1275,8 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 ### Canonical product identity lifecycle boundary
 - Canonical identity is a shared specification/verification fact; seller listing and inventory remain separate logical facts. Creation and review behavior, the separate-statement creation window, reviewer compare-and-set/audit protocol, and unresolved transition graph are documented in `SWENETR-CANONICAL-IDENTITY-CREATION-REVIEW-LIFECYCLE-20261114.md`.
 - Do not freeze identity transition rules, key versioning, or atomic first-listing creation until the domain owner approves the lifecycle contract.
+
+
+### Account and privileged-actor architecture boundary
+- Authentication/session identity, account role, business verification and privileged owner/reviewer capabilities must remain distinct. Registration's self-selected role does not itself establish verified merchant/supplier status. See `SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md`.
+- Preserve separate `SWENETR_ADMIN_USER_ID` and `SWENETR_OWNER_USER_ID` capability boundaries unless an explicit security decision authorizes consolidation. Define account lifecycle and role-change semantics before adding those commands.
