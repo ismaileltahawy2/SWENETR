@@ -57,7 +57,7 @@ describe("read-only mission child recovery assessment", () => {
       parentTaskId, now, staleAfterMs: 30_000,
       children: [
         child("stale", "task-stale", "dispatched", { updatedAt: "2026-11-14T11:00:00.000Z" }),
-        child("healthy", "task-healthy", "policy_checked"),
+        child("healthy", "task-healthy", "policy_checked", { updatedAt: "2026-11-14T11:59:45.000Z" }),
         child("done", "task-done", "succeeded", { updatedAt: "2026-11-14T10:00:00.000Z" }),
       ],
     });
