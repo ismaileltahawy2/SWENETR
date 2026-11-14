@@ -1,0 +1,204 @@
+import type { AiTaskAuthorizationContext } from "./task-authorization";
+import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
+import { projectMissionLifecycle } from "./mission-lifecycle-projection";
+import { validateMissionChildTask } from "./mission-child-task-contract";
+import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { isAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
+
+export type MissionChildDispatchReadiness =
+  | {
+      accepted: true;
+      executable: false;
+      ready: Array<{
+        stepId: string;
+        taskId: string;
+        expectedVersion: number;
+        agentId: string;
+        task: AiTaskEnvelope;
+      }>;
+      deferred: Array<{
+        stepId: string;
+        taskId: string;
+        state: AiTaskState;
+        reason: "not_queued" | "dependency_or_concurrency" | "handler_unavailable";
+      }>;
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason:
+        | "invalid_parent"
+        | "invalid_plan"
+        | "invalid_children"
+        | "duplicate_step"
+        | "duplicate_task"
+        | "parent_link_mismatch"
+        | "invalid_state"
+        | "invalid_version"
+        | "child_contract_rejected"
+        | "agent_dispatch_rejected";
+      stepId?: string;
+      detail?: string;
+    };
+
+type ChildInput = {
+  stepId: string;
+  taskId: string;
+  parentTaskId: string;
+  state: AiTaskState;
+  version: number;
+  task: unknown;
+  authorizationContext: AiTaskAuthorizationContext;
+};
+
+/**
+ * Builds a proposal-only dispatch readiness view from an already verified
+ * mission snapshot plus independently server-derived authorization contexts.
+ * It checks dependency/concurrency readiness, child contracts, active agent
+ * routing, authorization, and own-property handler registration. It never
+ * invokes a handler or changes task state.
+ */
+export function planReadyMissionChildDispatches(input: {
+  parentTask: unknown;
+  plan: ValidatedMissionPlan;
+  children: unknown;
+  handlers: Readonly<Record<string, AgentHandler | undefined>>;
+}): MissionChildDispatchReadiness {
+  if (!input.parentTask || typeof input.parentTask !== "object" ||
+      Array.isArray(input.parentTask)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const parent = input.parentTask as AiTaskEnvelope;
+  if (parent.mode !== "read" || parent.parentTaskId !== null ||
+      parent.principal?.kind !== "human" || typeof parent.taskId !== "string") {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
+      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
+      input.plan.orderedSteps.length > 8) {
+    return { accepted: false, executable: false, reason: "invalid_plan" };
+  }
+  if (!Array.isArray(input.children) || input.children.length > input.plan.orderedSteps.length) {
+    return { accepted: false, executable: false, reason: "invalid_children" };
+  }
+
+  const stepIds = new Set(input.plan.orderedSteps.map((step) => step.stepId));
+  const seenSteps = new Set<string>();
+  const seenTasks = new Set<string>();
+  const children: ChildInput[] = [];
+  for (const raw of input.children) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return { accepted: false, executable: false, reason: "invalid_children" };
+    }
+    const child = raw as Record<string, unknown>;
+    if (typeof child.stepId !== "string" || !stepIds.has(child.stepId) ||
+        typeof child.taskId !== "string" || !child.taskId.trim() ||
+        typeof child.parentTaskId !== "string" || child.parentTaskId !== parent.taskId) {
+      return { accepted: false, executable: false, reason: "parent_link_mismatch" };
+    }
+    if (seenSteps.has(child.stepId)) {
+      return { accepted: false, executable: false, reason: "duplicate_step" };
+    }
+    if (seenTasks.has(child.taskId)) {
+      return { accepted: false, executable: false, reason: "duplicate_task" };
+    }
+    if (!isAiTaskState(child.state)) {
+      return { accepted: false, executable: false, reason: "invalid_state" };
+    }
+    if (!Number.isSafeInteger(child.version) || (child.version as number) < 0) {
+      return { accepted: false, executable: false, reason: "invalid_version" };
+    }
+    if (!child.authorizationContext || typeof child.authorizationContext !== "object" ||
+        !child.task || typeof child.task !== "object") {
+      return { accepted: false, executable: false, reason: "invalid_children" };
+    }
+    seenSteps.add(child.stepId);
+    seenTasks.add(child.taskId);
+    children.push(child as unknown as ChildInput);
+  }
+
+  const lifecycle = projectMissionLifecycle({
+    parentTaskId: parent.taskId,
+    plan: input.plan,
+    children: children.map((child) => ({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      parentTaskId: child.parentTaskId,
+      state: child.state,
+    })),
+  });
+  if (!lifecycle.accepted) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: lifecycle.reason };
+  }
+  const readySteps = new Set(lifecycle.progress.readyForAuthorization);
+  const stepById = new Map(input.plan.orderedSteps.map((step) => [step.stepId, step]));
+  const ready: Extract<MissionChildDispatchReadiness, { accepted: true }>["ready"] = [];
+  const deferred: Extract<MissionChildDispatchReadiness, { accepted: true }>["deferred"] = [];
+
+  for (const child of children) {
+    if (child.state !== "queued") {
+      deferred.push({
+        stepId: child.stepId, taskId: child.taskId, state: child.state,
+        reason: "not_queued",
+      });
+      continue;
+    }
+    if (!readySteps.has(child.stepId)) {
+      deferred.push({
+        stepId: child.stepId, taskId: child.taskId, state: child.state,
+        reason: "dependency_or_concurrency",
+      });
+      continue;
+    }
+
+    const contract = validateMissionChildTask({
+      parentTask: parent,
+      plan: input.plan,
+      stepId: child.stepId,
+      childTask: child.task,
+    });
+    if (!contract.accepted || contract.task.taskId !== child.taskId) {
+      return {
+        accepted: false, executable: false, reason: "child_contract_rejected",
+        stepId: child.stepId,
+        detail: contract.accepted ? "child_task_id_mismatch" : contract.reason,
+      };
+    }
+
+    const dispatch = planAgentDispatch(contract.task, child.authorizationContext);
+    if (!dispatch.accepted) {
+      return {
+        accepted: false, executable: false, reason: "agent_dispatch_rejected",
+        stepId: child.stepId, detail: dispatch.reason,
+      };
+    }
+    const step = stepById.get(child.stepId);
+    if (!step || dispatch.agent.id !== step.assignedAgentId ||
+        dispatch.agent.id !== contract.assignedAgentId) {
+      return {
+        accepted: false, executable: false, reason: "agent_dispatch_rejected",
+        stepId: child.stepId, detail: "server_agent_assignment_mismatch",
+      };
+    }
+
+    const descriptor = Object.getOwnPropertyDescriptor(input.handlers, dispatch.agent.id);
+    const handler = descriptor && "value" in descriptor ? descriptor.value : undefined;
+    if (typeof handler !== "function") {
+      deferred.push({
+        stepId: child.stepId, taskId: child.taskId, state: child.state,
+        reason: "handler_unavailable",
+      });
+      continue;
+    }
+
+    ready.push({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      expectedVersion: child.version,
+      agentId: dispatch.agent.id,
+      task: dispatch.task,
+    });
+  }
+
+  return { accepted: true, executable: false, ready, deferred };
+}
