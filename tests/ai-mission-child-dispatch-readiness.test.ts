@@ -81,6 +81,8 @@ describe("mission child dispatch readiness", () => {
         authorizationContext,
       }],
       handlers: { "catalog-guide": handler },
+      role: "customer",
+      now: authorizationContext.now,
     });
     expect(result).toMatchObject({
       accepted: true,
@@ -126,6 +128,8 @@ describe("mission child dispatch readiness", () => {
         authorizationContext,
       }],
       handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
     });
     expect(result).toMatchObject({
       accepted: true,
@@ -161,6 +165,8 @@ describe("mission child dispatch readiness", () => {
         authorizationContext,
       }],
       handlers,
+      role: "customer",
+      now: authorizationContext.now,
     });
     expect(result).toMatchObject({
       accepted: true,
@@ -188,6 +194,8 @@ describe("mission child dispatch readiness", () => {
         authorizationContext,
       }],
       handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
     });
     expect(result).toMatchObject({
       accepted: false,
