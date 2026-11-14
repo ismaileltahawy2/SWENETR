@@ -303,3 +303,8 @@ The core command/write matrix and financial reversal trace now include the actua
 ## Commission, Association and TAHAWY command ownership — 2026-11-14
 
 The core command/write matrix now traces the fulfillment allocation command and the separate TAHAWY claim command. The fulfillment batch records the current 2.5% gross-sale commission split into 50/20/20/10, four held TAHAWY component accruals, referral reserve, Association rewards/reserves/surplus and route/order evidence, with component and pool conservation guards. Association eligibility is rechecked against exact verified canonical identity and live listing/membership/sales evidence at write time. Association TAHAWY rows are paired to their minor-unit reward context. The later TAHAWY claim is append-only, source-linked and exact-readback verified; issuance and live-currency settlement remain disabled. The old 1% / 50-40-10 helper remains deprecated/exported for historical compatibility and still needs exhaustive production-caller reconciliation. See the command/write matrix and financial reversal trace.
+
+
+## FX and compensation capability boundary — 2026-11-14
+
+The production FX conversion call site currently writes reporting-purpose valuation snapshots only. The writer restricts purposes to reporting/comparison, and migration 0052 independently blocks settlement-purpose inserts. FX conversion records are immutable valuations, not transfers. Partial-reversal SQLite examples and the TAHAWY legacy bridge are test-only prototypes; they do not establish a production partial-compensation ledger or writer. Production reversal remains subject to exact full TAHAWY compensation and Association paired controls. Details are in the command/write matrix and financial reversal/compensation trace.
