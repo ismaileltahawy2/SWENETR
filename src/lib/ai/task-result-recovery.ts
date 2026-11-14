@@ -6,6 +6,12 @@ import { transitionAiTaskRun } from "./task-state-ledger";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
+function isValidRecoveryTimestamp(value: unknown): value is string {
+  return typeof value === "string"
+    && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)
+    && Number.isFinite(Date.parse(value));
+}
+
 type PersistedTaskResultRow = {
   envelope_json: string;
   result_json: string | null;
@@ -69,7 +75,7 @@ export async function recoverPersistedAiTaskCompletion(
   }
   const requestInput = safeInput as typeof input;
   if (typeof requestInput.taskId !== "string" || !requestInput.taskId.trim()
-    || typeof requestInput.now !== "string"
+    || !isValidRecoveryTimestamp(requestInput.now)
     || !requestInput.request || typeof requestInput.request !== "object"
     || Array.isArray(requestInput.request)
     || typeof requestInput.request.idempotencyKey !== "string"
