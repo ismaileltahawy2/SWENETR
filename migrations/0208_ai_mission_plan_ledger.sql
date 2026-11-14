@@ -34,14 +34,14 @@ WHEN NOT EXISTS (
       SELECT 1
       FROM json_each(NEW.plan_json,'$.orderedSteps') step
       WHERE json_type(step.value) <> 'object'
-         OR json_type(step.value,'$.stepId') <> 'text'
+         OR json_type(step.value,'$.stepId') IS NOT 'text'
          OR length(json_extract(step.value,'$.stepId')) NOT BETWEEN 1 AND 48
          OR json_extract(step.value,'$.stepId') GLOB '*[^a-z0-9_-]*'
-         OR json_type(step.value,'$.capabilityId') <> 'text'
+         OR json_type(step.value,'$.capabilityId') IS NOT 'text'
          OR length(trim(json_extract(step.value,'$.capabilityId'))) NOT BETWEEN 1 AND 128
-         OR json_type(step.value,'$.assignedAgentId') <> 'text'
+         OR json_type(step.value,'$.assignedAgentId') IS NOT 'text'
          OR length(trim(json_extract(step.value,'$.assignedAgentId'))) NOT BETWEEN 1 AND 128
-         OR json_type(step.value,'$.dependsOn') <> 'array'
+         OR json_type(step.value,'$.dependsOn') IS NOT 'array'
          OR (json_type(step.value,'$.resourceId') IS NOT NULL
              AND json_type(step.value,'$.resourceId') <> 'text')
          OR NOT EXISTS (
@@ -50,7 +50,7 @@ WHEN NOT EXISTS (
          )
          OR EXISTS (
            SELECT 1 FROM json_each(step.value,'$.dependsOn') dep
-           WHERE json_type(dep.value) <> 'text'
+           WHERE dep.type <> 'text'
               OR dep.value=json_extract(step.value,'$.stepId')
               OR NOT EXISTS (
                 SELECT 1 FROM json_each(NEW.plan_json,'$.orderedSteps') target
