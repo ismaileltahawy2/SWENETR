@@ -1318,3 +1318,7 @@ Request/session infrastructure must not become an undifferentiated auth module. 
 
 ### AI-to-commerce ownership invariant — 2026-11-14
 The AI subsystem is an orchestration/read-projection/preparation/approval-evidence layer, not an alternate commerce command authority. Current capability execution remains disabled and no executable command is registered. Supplier workspace remains preparation-only. Human approval is evidence, not a substitute for domain authorization or a commerce writer. See `docs/SWENETR-AI-ADAPTER-AND-COMMERCE-OWNERSHIP-BOUNDARY-20261114.md` for the handler matrix, test coupling and future execution gate.
+
+
+### Commission policy versioning and retroactivity — 2026-11-14
+Current new allocations are 250bp gross sale with 50/20/20/10 split. Migration 0171 enforces this for new inserts; historical 100bp/v1 rows are preserved unchanged. Treat retroactive project-policy adoption separately from adjustments to already persisted transactions: the latter require an approved reconciliation/compensation design and must not be implemented by rewriting historical facts. See `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
