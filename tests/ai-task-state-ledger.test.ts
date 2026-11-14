@@ -79,6 +79,8 @@ describe("durable AI task state ledger", () => {
       });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
         .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT created_at,updated_at FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ created_at: task.createdAt, updated_at: now });
       expect(sqlite.query("SELECT from_state,to_state,version FROM ai_task_state_events WHERE task_id=?")
         .get(task.taskId)).toEqual({ from_state: null, to_state: "queued", version: 0 });
       expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
