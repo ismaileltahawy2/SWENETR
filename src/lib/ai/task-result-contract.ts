@@ -80,7 +80,7 @@ const merchantInventoryRecord = z.object({
 const orderTimelineRecord = z.object({
   id: boundedId,
   eventType: z.enum(["created", "accepted", "fulfilled", "cancelled"]),
-  createdAt: boundedText,
+  createdAt: isoTimestamp,
 }).strict();
 
 /**
