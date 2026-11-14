@@ -24,6 +24,8 @@ WHEN NOT EXISTS (
     AND json_extract(r.envelope_json,'$.tenantId')=NEW.tenant_id
     AND json_extract(r.envelope_json,'$.principal.kind')='human'
     AND json_extract(r.envelope_json,'$.principal.id')=NEW.principal_id
+    AND julianday(NEW.created_at)>=julianday(json_extract(r.envelope_json,'$.createdAt'))
+    AND julianday(NEW.created_at)<julianday(json_extract(r.envelope_json,'$.expiresAt'))
     AND json_extract(NEW.plan_json,'$.accepted')=1
     AND json_extract(NEW.plan_json,'$.executable')=0
     AND json_type(NEW.plan_json,'$.orderedSteps')='array'
