@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { summarizeAiControlPlaneTasks } from "../src/lib/ai/control-plane-metrics";
+import { aggregateAgentCapabilityMetrics, summarizeAiControlPlaneTasks } from "../src/lib/ai/control-plane-metrics";
 
 const envelope = (intent: string) => JSON.stringify({
   schemaVersion: 1,
@@ -75,6 +75,28 @@ describe("AI control-plane task metrics", () => {
     });
     expect(result.byAgent["buyer-support"]?.total).toBe(0);
     expect(result.byAgent["buyer-support"]?.successRatePercent).toBeNull();
+  });
+
+  test("deduplicates repeated capability IDs when aggregating agent metrics", () => {
+    const capabilityMetrics = {
+      "catalog.public.read": {
+        total: 3,
+        states: { succeeded: 2, failed: 1 },
+        terminalCount: 3,
+        inFlightCount: 0,
+        successRatePercent: 66.67,
+      },
+    };
+    expect(aggregateAgentCapabilityMetrics(
+      ["catalog.public.read", "catalog.public.read"],
+      capabilityMetrics,
+    )).toEqual({
+      total: 3,
+      states: { succeeded: 2, failed: 1 },
+      terminalCount: 3,
+      inFlightCount: 0,
+      successRatePercent: 66.67,
+    });
   });
 
   test("returns no success rate when no terminal task has completed", () => {
