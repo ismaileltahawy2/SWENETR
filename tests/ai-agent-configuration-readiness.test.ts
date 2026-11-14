@@ -157,6 +157,30 @@ describe("AI agent configuration readiness", () => {
     expect(coverage.ambiguousCapabilityDefinitionIds).toContain(capability.id);
   });
 
+  test("rejects empty role and resource policies instead of reporting false readiness", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const capability = listAgentCapabilities().find((entry) => entry.id === agent.capabilityIds[0])!;
+    const emptyAgentRoles = { ...agent, allowedRoles: [] as unknown as typeof agent.allowedRoles };
+    const emptyCapabilityPolicy = {
+      ...capability,
+      allowedRoles: [] as unknown as typeof capability.allowedRoles,
+      resourceTypes: [] as unknown as typeof capability.resourceTypes,
+    };
+    const agentReadiness = evaluateAgentConfigurationReadiness(
+      [emptyAgentRoles],
+      listAgentCapabilities(),
+    );
+    expect(agentReadiness[0]?.configurationReady).toBe(false);
+    expect(agentReadiness[0]?.issues).toContain("agent_role_policy_empty");
+
+    const capabilityReadiness = evaluateAgentConfigurationReadiness(
+      [agent],
+      [emptyCapabilityPolicy],
+    );
+    expect(capabilityReadiness[0]?.configurationReady).toBe(false);
+    expect(capabilityReadiness[0]?.issues).toContain("capability_policy_invalid");
+  });
+
   test("detects missing capability references without throwing", () => {
     const [agent] = Object.values(AI_AGENTS);
     const readiness = evaluateAgentConfigurationReadiness(
