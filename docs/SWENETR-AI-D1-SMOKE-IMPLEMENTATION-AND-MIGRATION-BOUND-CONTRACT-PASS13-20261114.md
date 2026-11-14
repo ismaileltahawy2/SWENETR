@@ -52,9 +52,17 @@ Changes are committed to the documentation/architecture branch. Source files wer
 
 The next evidence step is to run the exact-head full test suite and `bun run test:d1:local` in a supported environment, then record the exact SHA and output. Do not mark the smoke check passed before that run.
 
-## 5. Change record
+
+
+## 6. Post-commit CI verification addendum
+
+After the implementation and source-contract commits, CircleCI `ci/circleci: verify` reported **success** for exact branch HEAD `37c19562c24c03d85fdb9d5571070108519bec66`. The configured job includes the full `bun run test` suite, `bun run test:d1:local`, and the standard `bun run build`; a successful job therefore supplies CI execution evidence for those configured steps on that SHA. The job's terminal summary/counts were not separately retrieved in this audit, so no individual test count is asserted.
+
+The current documentation branch is not in the Cloudflare conditional allow-list. Consequently `build:cloudflare`, `check:server-transport` and `test:http-rpc-security` remain skipped on this branch. This success does not prove those branch-gated checks or production D1 state. The CI run is evidence for the implementation SHA above; any later documentation commit requires its own exact-head status check.
+
+## 7. Change record
 
 - Modified `scripts/test-d1-local.sh` to assert seven AI ledger tables and 41 AI control-plane triggers.
 - Added `tests/ai-d1-smoke-contract.test.ts` with five migration-bound and local-only command contracts.
 - No schema migration, runtime AI behavior, capability registry, command registry, commerce writer, commission policy, inventory policy, production setting or deployment changed.
-- No tests, build or D1 migration command was executed.
+- The authoring pass did not manually run tests or D1 commands; the subsequent exact-head CircleCI job succeeded and executed the configured full test, local D1 smoke and standard build steps.
