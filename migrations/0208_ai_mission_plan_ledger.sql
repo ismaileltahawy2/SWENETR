@@ -36,6 +36,7 @@ WHEN NOT EXISTS (
       WHERE json_type(step.value) <> 'object'
          OR json_type(step.value,'$.stepId') IS NOT 'text'
          OR length(json_extract(step.value,'$.stepId')) NOT BETWEEN 1 AND 48
+         OR substr(json_extract(step.value,'$.stepId'),1,1) NOT GLOB '[a-z]'
          OR json_extract(step.value,'$.stepId') GLOB '*[^a-z0-9_-]*'
          OR json_type(step.value,'$.capabilityId') IS NOT 'text'
          OR length(trim(json_extract(step.value,'$.capabilityId'))) NOT BETWEEN 1 AND 128
