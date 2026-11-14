@@ -26,6 +26,7 @@ const MODE_LABELS: Record<string, string> = {
 };
 const READINESS_ISSUE_LABELS: Record<string, string> = {
   agent_not_active: "الوكيل غير نشط",
+  no_capabilities_assigned: "لا توجد صلاحيات مربوطة بالوكيل",
   capability_missing: "صلاحية غير موجودة",
   capability_not_read_only: "الصلاحية ليست للقراءة فقط",
   capability_execution_enabled: "تأثيرات جانبية أو تنفيذ مفعّل",
