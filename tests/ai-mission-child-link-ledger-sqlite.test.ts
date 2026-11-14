@@ -990,3 +990,48 @@ test("persisted result projection rejects accessor-backed result collection with
   expect(result).toMatchObject({ accepted: false, executable: false, reason: "invalid_results" });
   expect(getterCalls).toBe(0);
 });
+
+
+test("rejects a child transition committed between audit snapshot reads", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const base = asD1Read(db);
+    let batchCount = 0;
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: never[]) {
+        const result = await base.batch(statements as never);
+        batchCount += 1;
+        if (batchCount === 2) {
+          const transition = await transitionAiTaskRun(asD1(db), {
+            taskId: childId, from: "queued", to: "policy_checked",
+            expectedVersion: 0,
+            actor: { kind: "system", id: "snapshot-race-test" },
+            reasonCode: "snapshot_race_test",
+            now: "2026-11-14T10:01:01.000Z",
+          });
+          expect(transition).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+        }
+        return result;
+      },
+    } as unknown as Pick<D1Database, "prepare" | "batch">;
+    const result = await loadMissionChildAuditSnapshot(racingDb, {
+      parentTaskId: parentId, tenantId, principalId,
+      role: "customer", now: "2026-11-14T10:01:02.000Z",
+    });
+    expect(result).toMatchObject({
+      ok: false, executable: false, reason: "audit_chain_invalid",
+    });
+  } finally {
+    db.close();
+  }
+});
