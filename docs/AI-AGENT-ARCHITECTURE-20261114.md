@@ -62,6 +62,7 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Exact head `89241fa917046d191c81a100d9e0fecfb501d27e`: CircleCI `ci/circleci: verify` passed after the integrated conversation endpoint, Arabic/English deterministic intent fallback, `/ai` conversational interface, owner control-plane UI/API, abort-listener cleanup, terminal failure-state correction, server-only classification boundary, and account-scoped rate limiting.
 - Exact head `6a35bb10771d890d3e00616718e2c177b2408607`: CircleCI `ci/circleci: verify` passed after correcting C0/DEL control-character stripping in conversation input and adding an embedded-control regression test.
 - Exact code head `fd2d39b601626b1f4899aa63590044a54aa2e9a2`: CircleCI `ci/circleci: verify` passed after classifier failure isolation and strict-gate regression coverage.
+- Exact head `2694a68fbbd43c09e2bf0a02a363041ae898d60c`: CircleCI `ci/circleci: verify` passed after validated control-plane metrics, terminal-only success-rate calculations, data-quality accounting, UI integration, and focused tests.
 - New `ai-control-plane-metrics` unit coverage verifies terminal-only success-rate calculation, in-flight exclusion, malformed-envelope and unknown-state accounting, and safe handling of arbitrary intent keys.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
