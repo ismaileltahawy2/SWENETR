@@ -1310,3 +1310,7 @@ The core module dependency boundary document now records the measured cross-cutt
 
 ### Request-context database consistency invariant — 2026-11-14
 The request/session extraction contract has been refined: 31 current-user lookups all receive an explicit DB handle, and 33 call sites explicitly request `first-primary`; public/read paths also use ordinary D1 access. Preserve this distinction. Actor lookup must use the exact handle supplied by the caller, not reacquire a separate connection. No implementation or test execution is claimed; see the core module dependency boundary document.
+
+
+### Security infrastructure decomposition — 2026-11-14
+Request/session infrastructure must not become an undifferentiated auth module. The source-backed boundary document separately specifies trusted request IP metadata, D1 rate-limit persistence, credential cryptography and session/cookie resolution, including current window/retention/key and PBKDF2 behavior. Preserve these independently during future refactoring; no implementation changes or test claims.
