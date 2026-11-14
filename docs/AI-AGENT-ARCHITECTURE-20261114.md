@@ -48,6 +48,6 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ## Verification record
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
-- Conversation task-preparation code and tests were subsequently added and refined. Their exact-head CircleCI status must be checked before claiming verification.
-- No local Bun test run is claimed.
+- Current head `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
+- No local Bun test run is claimed; the verification statement above refers to the exact-head CircleCI check only.
 - Pull request #75 remains Draft and unmerged.
