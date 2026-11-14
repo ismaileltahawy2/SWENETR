@@ -623,3 +623,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Explicitly retained all financial and AI capability boundaries: no payout/live-currency settlement, no TAHAWY issuance, and no AI command execution is implied by these workflows.
 - Next: helper SQL/trigger closure and response transport schemas, then repository-wide caller/test proof and exact-head build/transport tests before any extraction.
 - Static inspection only; no tests/build, runtime/schema/migration/financial changes, deployment, merge or public publication.
+
+
+## High-impact helper/write closure — Pass 3 (2026-11-14)
+
+- Committed `docs/SWENETR-HIGH-IMPACT-SERVER-HELPER-AND-WRITE-CLOSURE-AUDIT-PASS3-20261114.md`.
+- Mapped the referral settlement helper chain, verified source/route/ancestry gates, pure plan/snapshot/path helpers, fixed bulk-SQL allowlist, actual ledger tables, ordered batch, exact readback and bounded retry behavior.
+- Traced placement/fulfillment recovery, FX immutable idempotent persistence and AI human-approval evidence chain; recorded stockout route write families and the boundary between public route queries and route mutations.
+- Remaining: exhaustive fulfillment/stockout trigger closure, all writers, ancestry migration/test parity, repository-wide caller closure, same-session behavior tests, canonical build/transport proof and production D1 state.
+- Documentation/static inspection only; no tests/build or operational changes.
