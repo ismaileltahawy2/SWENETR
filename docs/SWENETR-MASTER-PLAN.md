@@ -1443,3 +1443,10 @@ No runtime, capability, approval, command or dispatch changes; no tests/build ex
 Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`. Source audit distinguishes the existing read/prepare AI task control plane from a business-command execution runtime. Registered capabilities currently set `executionEnabled: false`; the action command registry is empty; manifests and execution plans are non-dispatchable; approval and one-time consumption evidence are separate; migration 0188 advances task state only after the consumption insert. No connected business dispatcher/domain command adapter was found in the inspected API composition root. Defined the domain-owned, idempotent, version-checked, human-approved vertical-slice gates required before any agent command can execute.
 
 Source inspection only; no tests/build/production D1 verification and no runtime or policy changes.
+
+
+### AI user journey and recovery boundary — Pass 8 (2026-11-14)
+
+Added `docs/SWENETR-AI-USER-JOURNEY-AND-RECOVERY-BOUNDARY-AUDIT-PASS8-20261114.md`. Mapped the authenticated read/prepare workspace, role-filtered capability cards, stable request-key handling, own-task/result/event history, admin approval eligibility, manifest-bound approval evidence and immutable audit view. Documented that the current UI explicitly disables approval without a matching execute capability + command; successful approval messaging states no commercial action ran. Traced exact result replay, ledger-only recovery after persisted output, and timeout exclusion for execute tasks with potentially unknown side effects. Added journey truth table and future vertical-slice gates.
+
+Source/test-source inspection only; no test/build/CI or production D1 verification and no runtime changes.
