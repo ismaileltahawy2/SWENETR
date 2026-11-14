@@ -111,4 +111,27 @@ describe("immutable mission plan persistence boundary", () => {
       proposal, now: "2026-11-14T10:01:00.000Z",
     })).toMatchObject({ ok: false, reason: "plan_rejected" });
   });
+
+  test("loads only the owner-bound plan after digest and current registry revalidation", async () => {
+    const { db, plans } = fakeDatabase();
+    const input = {
+      parentTaskId: parentId, tenantId, principalId, role: "customer" as const,
+      proposal, now: "2026-11-14T10:01:00.000Z",
+    };
+    await persistAiMissionPlan(db, input);
+    const loaded = await loadAiMissionPlan(db, {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+    });
+    expect(loaded).toMatchObject({ ok: true, executable: false, plan: { accepted: true } });
+    expect(await loadAiMissionPlan(db, {
+      parentTaskId: parentId, tenantId: "tenant-other", principalId, role: "customer",
+    })).toMatchObject({ ok: false, reason: "parent_scope_mismatch" });
+
+    const saved = plans.get(parentId)!;
+    plans.set(parentId, { ...saved, plan_json: saved.plan_json.replace("Read the public catalog", "Tampered plan") });
+    expect(await loadAiMissionPlan(db, {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+    })).toMatchObject({ ok: false, reason: "plan_integrity_failure" });
+  });
+
 });
