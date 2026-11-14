@@ -28,7 +28,7 @@ const context = {
   role: "merchant" as const,
   tenantId: "tenant-1",
   now: "2026-11-13T10:02:00.000Z",
-  resourceOwners: { "merchant_order:order-1": "user-1" },
+  resourceOwners: { [JSON.stringify(["merchant_order", "order-1"])]: "user-1" },
 };
 
 describe("SWENETR AI task authorization preflight", () => {
@@ -112,7 +112,7 @@ describe("SWENETR AI task authorization preflight", () => {
   test("rejects owner mismatch and unresolved private-resource ownership", () => {
     expect(authorizeAiTask(task, {
       ...context,
-      resourceOwners: { "merchant_order:order-1": "user-2" },
+      resourceOwners: { [JSON.stringify(["merchant_order", "order-1"])]: "user-2" },
     })).toEqual({ allowed: false, reason: "capability_denied" });
     expect(authorizeAiTask(task, { ...context, resourceOwners: {} })).toEqual({
       allowed: false, reason: "resource_owner_unresolved",
@@ -149,7 +149,7 @@ describe("SWENETR AI task authorization preflight", () => {
     expect(authorizeAiTask(timelineTask, {
       ...context,
       role: "customer",
-      resourceOwners: { "customer_order:order-1": "user-1" },
+      resourceOwners: { [JSON.stringify(["customer_order", "order-1"])]: "user-1" },
     })).toMatchObject({ allowed: true, effect: "read" });
     expect(authorizeAiTask(timelineTask, {
       ...context,
@@ -171,7 +171,7 @@ describe("SWENETR AI task authorization preflight", () => {
       ...context,
       actorId: "supplier-1",
       role: "supplier",
-      resourceOwners: { "supplier_workspace:supplier-1": "supplier-1" },
+      resourceOwners: { [JSON.stringify(["supplier_workspace", "supplier-1"])]: "supplier-1" },
     })).toMatchObject({ allowed: true, effect: "prepare_only" });
   });
   test("allows public platform statistics without resolving a private resource owner", () => {
