@@ -135,3 +135,18 @@ describe("immutable mission plan persistence boundary", () => {
   });
 
 });
+
+
+test("mission plan ledger entry points reject accessor-backed requests without invoking getters", async () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "parentTaskId", {
+    enumerable: true,
+    get() { calls += 1; return parentId; },
+  });
+  const { db } = fakeDatabase();
+  expect(await persistAiMissionPlan(db, hostile as never))
+    .toMatchObject({ ok: false, reason: "invalid_input" });
+  expect(await loadAiMissionPlan(db, hostile as never))
+    .toMatchObject({ ok: false, reason: "invalid_input" });
+  expect(calls).toBe(0);
+});
