@@ -23,6 +23,7 @@
     "test": "bun test tests/*.test.ts",
     "test:d1:local": "bash scripts/test-d1-local.sh",
     "check:server-transport": "node scripts/verify-server-function-transport.mjs",
+    "check:ai-client-server-boundary": "node scripts/verify-ai-client-server-boundary.mjs",
     "test:http-rpc-security": "bun run build:cloudflare:fault-test && SWENETR_TEST_D1_BATCH_FAULT=1 node scripts/test-http-rpc-security.mjs",
     "pdse:impact": "node scripts/pdse-impact-analyzer.mjs",
     "pdse:inventory": "node scripts/pdse-source-evidence-inventory.mjs",
