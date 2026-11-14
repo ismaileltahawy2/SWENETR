@@ -67,4 +67,18 @@ describe("deterministic conversation intent fallback", () => {
     expect(proposeAiIntentFromMessage("غيّر نسبة العمولة", "merchant").candidates)
       .toEqual([]);
   });
+  test("normalizes Arabic diacritics and alef variants before matching", () => {
+    expect(proposeAiIntentFromMessage("إِحْصَائِيَّاتُ الْمَنْصَّة", "customer").candidates)
+      .toEqual([{ capabilityId: "platform.public.stats.read", confidence: 0.92 }]);
+  });
+
+  test("does not convert explicitly negated display requests into read intents", () => {
+    expect(proposeAiIntentFromMessage("Don't show products", "customer").candidates)
+      .toEqual([]);
+    expect(proposeAiIntentFromMessage("لا تعرض المنتجات", "customer").candidates)
+      .toEqual([]);
+    expect(proposeAiIntentFromMessage("متعرضش المنتجات", "customer").candidates)
+      .toEqual([]);
+  });
+
 });
