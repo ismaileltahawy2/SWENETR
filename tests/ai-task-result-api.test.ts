@@ -33,7 +33,8 @@ describe("AI task result API read boundaries", () => {
     expect(eventQuerySource).toContain("JOIN ai_task_runs r ON r.task_id=e.task_id");
     expect(eventQuerySource).toContain("r.tenant_id=?");
     expect(eventQuerySource).toContain("r.principal_kind='human' AND r.principal_id=?");
-    expect(eventQuerySource).toContain("ORDER BY e.version ASC LIMIT 50");
+    expect(eventQuerySource).toContain("ORDER BY e.version DESC LIMIT 50");
+    expect(eventQuerySource).toContain("[...(rows.results ?? [])].reverse().map");
     expect(eventQuerySource).not.toContain("actor_id");
   });
 
