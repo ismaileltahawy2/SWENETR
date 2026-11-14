@@ -744,3 +744,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Mapped nine AI server-function exports to the direct route consumers and documented the server composition root, session-bound request path, empty action-command registry, and non-dispatchable manifest/plan contracts.
 - Explicitly left global caller closure open: aliases, re-exports, wrappers, dynamic imports, generated references, scripts, tests and every tracked source file have not all been exhaustively scanned.
 - No runtime, migration, schema, capability, financial-policy, ledger or deployment change. No tests/build/typecheck or production D1 verification in this pass.
+ 
+
+## AI consumer inventory across routes, components and tests — Pass 15 (2026-11-14)
+
+- Added `docs/SWENETR-AI-CONSUMER-INVENTORY-ROUTE-COMPONENT-TEST-SCAN-PASS15-20261114.md`.
+- Inspected 47 route/non-UI component TSX files, 15 component barrels, 17 app/server support modules and all 37 AI/task/approval-named tests at source snapshot `8635b9b2daccb232d86ae14e9d4eba158ea316dc`.
+- Confirmed direct consumers: AI workspace, supplier prepare-only route, admin approvals, admin task index and admin audit detail. No additional AI route/component consumers were found in the bounded scan.
+- Classified AI unit/integration tests separately from source-coupled contracts reading `commerce.functions.ts` and route files; these tests must migrate with any future composition-root split.
+- Global caller closure remains open for commerce modules, generated artifacts, scripts/config, aliases/re-exports and dynamic references. No tests/build/typecheck, runtime changes or production D1 verification in this pass.
