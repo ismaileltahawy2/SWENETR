@@ -184,6 +184,6 @@ The contract binds the child to the same human principal, tenant, correlation ID
 ### Mission lifecycle projection foundation (2026-11-14)
 - Added a read-only reducer that maps persisted child task lifecycle states into the bounded mission progress model.
 - Enforces parent linkage, known step membership, unique child task and step identities, bounded child count, and valid task states.
-- Missing child records remain pending; queued/policy-checked map to pending; dispatched/approval-waiting/executing map to running; successful, failed/rejected/timed-out, and cancelled outcomes are preserved.
+- Missing child records remain pending; queued/policy-checked map to pending; dispatched/approval-waiting/executing map to running; successful, failed/rejected/timed-out, and cancelled outcomes are preserved. Impossible snapshots that mark a dependent child running or succeeded before its prerequisites succeed are rejected.
 - Parent terminal outcome is projected only after all steps reach terminal mission states. Partial completion remains explicit.
 - The projection never writes the parent ledger, authorizes, dispatches, retries, or cancels tasks. Wiring it to a persistence transaction and atomic parent-state transition remains future work.
