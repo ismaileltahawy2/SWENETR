@@ -381,3 +381,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed the production FX call site uses purpose=reporting only; writer input/defense-in-depth rejects settlement, and migration 0052 independently blocks settlement-purpose inserts. FX records are immutable valuation evidence, not money movement.
 - Classified SQLite partial-reversal tests and the TAHAWY legacy bridge as disposable/test-only prototypes, not production writer or migration evidence. Production helper remains arithmetic-only; exact full TAHAWY compensation and Association paired controls remain the live reversal guard. Partial-compensation persistence is not implemented by this evidence.
 - No runtime/schema changes; tests not run; production migration state unknown.
+
+
+### 2026-11-14 — Legacy commission admission and TAHAWY choice/read limitations
+- Current fulfillment API imports only the 250bp fee and 50/20/20/10 split helpers; deprecated 1%/50-40-10 helper is not called in that command. Migration 0171 rejects new legacy allocations but preserves pre-migration historical rows; its tests document both sides. Full repository-wide caller exhaustion remains open; no deletion.
+- TAHAWY choice endpoint rejects direct_live_currency despite the validator enum; accepted threshold choice only appends evidence and never issues/pays/converts. Populated aggregation book summary currently fails closed because trusted currency-definition release evidence is absent from persisted claim context. This is a concrete read-model limitation requiring architecture design before enabling balances.
+- No runtime/schema changes; tests inspected, not run; production migration state unknown.
