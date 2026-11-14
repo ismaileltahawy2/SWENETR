@@ -22,12 +22,14 @@ WHEN NOT EXISTS (
     AND parent.principal_kind='human'
     AND parent.principal_id=NEW.principal_id
     AND parent.mode='read'
+    AND parent.state='policy_checked'
     AND json_valid(parent.envelope_json)
     AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
     AND child.tenant_id=NEW.tenant_id
     AND child.principal_kind='human'
     AND child.principal_id=NEW.principal_id
     AND child.mode='read'
+    AND child.state IN ('queued','policy_checked')
     AND json_valid(child.envelope_json)
     AND json_extract(child.envelope_json,'$.taskId')=NEW.child_task_id
     AND json_extract(child.envelope_json,'$.parentTaskId')=NEW.parent_task_id
