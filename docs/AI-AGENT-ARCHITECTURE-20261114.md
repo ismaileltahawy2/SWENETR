@@ -65,6 +65,7 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Exact code head `fd2d39b601626b1f4899aa63590044a54aa2e9a2`: CircleCI `ci/circleci: verify` passed after classifier failure isolation and strict-gate regression coverage.
 - Exact head `2694a68fbbd43c09e2bf0a02a363041ae898d60c`: CircleCI `ci/circleci: verify` passed after validated control-plane metrics, terminal-only success-rate calculations, data-quality accounting, UI integration, and focused tests.
 - New `ai-control-plane-metrics` unit coverage verifies terminal-only success-rate calculation, in-flight exclusion, malformed-envelope and unknown-state accounting, and safe handling of arbitrary intent keys.
-- New `ai-agent-configuration-readiness` unit coverage verifies current registry consistency, inactive-agent blocking, role-policy drift, duplicate assignments, unsafe capability modes, execution enablement, and missing capability references. These tests were added in the current branch update; CI verification is pending for the resulting exact head.
+- New `ai-agent-configuration-readiness` unit coverage verifies current registry consistency, inactive-agent blocking, role-policy drift, duplicate active assignments, suspended-agent exclusion from active ambiguity, empty-agent rejection, unsafe capability modes, execution enablement, and missing capability references.
+- Exact head `7681c51ef95b5c70278565d3c36fb53c3de463b0`: CircleCI `ci/circleci: verify` passed after agent configuration-readiness integration, owner UI reporting, and focused edge-case tests.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
