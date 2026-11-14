@@ -36,7 +36,7 @@ The next slice is a bounded conversation pipeline, not an autonomous agent frame
 ## Deliberate later sequence
 
 1. Implement and test the bounded conversation pipeline above, beginning with deterministic request-envelope validation and clarification outcomes.
-2. Migrate public merchant directory and aggregate public statistics from their temporary direct-read adapters to `platform-intelligence` so all four specialists own their declared capabilities consistently.
+2. Add the evidence-bound answer composer over validated specialist projections. It must preserve source evidence, distinguish empty data from blocked/failed reads, and never introduce facts absent from the result.
 3. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
 4. Add owner control-plane views over the same registry and task/event records.
 5. Expand specialist coverage to additional bounded read capabilities based on domain dependencies.
@@ -61,3 +61,6 @@ The first implementation slice of the conversation pipeline is now present:
 Focused tests were added for envelope bounds, untrusted identity rejection, Unicode/control handling, single-candidate resolution, ambiguity, confidence threshold, unknown and role-denied capabilities, non-read capability denial, and explicit resource requirements.
 
 **Verification state:** CircleCI `ci/circleci: verify` is pending on the current head `f16b60e537b1ad7c34cb617aedca422c2d62ce97`. No passing test result is claimed until that exact-head check completes.
+
+
+The public merchant directory and aggregate public statistics have now been migrated to the `platform-intelligence` specialist. The adapter reuses the existing public queries and explicit allow-list projections; it returns merchant display names/listing counts or aggregate counters only. Focused repository-contract tests cover both paths. This migration is complete; it is no longer a pending roadmap item.
