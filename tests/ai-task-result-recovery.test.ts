@@ -344,6 +344,27 @@ describe("persisted AI task result recovery", () => {
     }
   });
 
+
+  test("accepts strict ISO timestamps with fractional seconds and explicit offsets", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      await seedPersistedReadResult(db);
+      const recovered = await recoverPersistedAiTaskCompletion(db, {
+        taskId: readTask.taskId,
+        request: {
+          idempotencyKey: readTask.idempotencyKey,
+          capabilityId: readTask.capabilityIds[0],
+          principalId: readTask.principal.id,
+          tenantId: readTask.tenantId,
+          mode: "read",
+        },
+        now: "2026-11-13T12:03:00.125+02:00",
+      });
+      expect(recovered).toMatchObject({ recovered: true, state: "succeeded" });
+    } finally {
+      sqlite.close();
+    }
+  });
   test("rejects malformed recovery timestamps before database access", async () => {
     const { sqlite, db } = makeDatabase();
     try {
