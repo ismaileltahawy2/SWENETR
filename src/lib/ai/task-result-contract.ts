@@ -33,7 +33,10 @@ const publicPlatformStatsRecord = z.object({
   products: safeCount,
   orders: safeCount,
   completed: safeCount,
-}).strict();
+}).strict().refine(
+  (stats) => stats.completed <= stats.orders,
+  { message: "Completed orders cannot exceed total orders." },
+);
 
 const customerOrderRecord = z.object({
   id: boundedId,
