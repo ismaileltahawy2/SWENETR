@@ -50,4 +50,16 @@ describe("AI task result API read boundaries", () => {
     expect(routeSource).not.toContain("event.actorId");
   });
 
+
+  test("read API capability validation is derived from the canonical registry", () => {
+    const start = source.indexOf("export const readAiCommerceResource");
+    const end = source.indexOf("export const prepareAiSupplierWorkspace", start);
+    const handler = source.slice(start, end);
+    expect(source).toContain('import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry"');
+    expect(handler).toContain("capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId)");
+    expect(handler).not.toContain("capabilityId: z.enum([");
+    expect(handler).toContain("capabilityId: request.capabilityId,");
+    expect(handler).not.toContain("request.capabilityId as AiUserCapability");
+  });
+
 });
