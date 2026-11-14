@@ -239,15 +239,30 @@ describe("mission child dispatch readiness", () => {
       now: authorizationContext.now,
     });
     expect(result).toMatchObject({
-      accepted: true,
+      accepted: false,
       executable: false,
-      ready: [],
-      deferred: [{
-        stepId: "catalog",
-        reason: "handler_unavailable",
-      }],
+      reason: "invalid_handler_registry",
     });
     expect(getterCalls).toBe(0);
+  });
+
+  test("rejects inherited handler registries", () => {
+    const handlers = Object.create({
+      "catalog-guide": async () => ({}),
+    });
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [],
+      handlers,
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_handler_registry",
+    });
   });
 
   test("snapshots child inputs without invoking task-envelope getters", () => {
@@ -430,6 +445,34 @@ describe("mission child dispatch readiness", () => {
       reason: "invalid_authorization_context",
     });
     expect(getterCalls).toBe(0);
+  });
+
+  test("rejects unknown authorization authority fields", () => {
+    const context = {
+      ...authorizationContext,
+      canExecute: true,
+    };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext: context as unknown as AiTaskAuthorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_authorization_context",
+    });
   });
 
 });
