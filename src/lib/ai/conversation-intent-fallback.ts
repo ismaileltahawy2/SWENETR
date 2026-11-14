@@ -10,7 +10,7 @@ export function proposeAiIntentFromMessage(
   role: SwenetrRole,
 ): { candidates: Array<{ capabilityId: string; confidence: number; resourceId?: string }> } {
   const text = message.normalize("NFKC").toLocaleLowerCase()
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
     .trim();
@@ -18,8 +18,8 @@ export function proposeAiIntentFromMessage(
 
   // Do not turn explicitly negated display requests into read operations.
   // This conservative guard intentionally prefers clarification over guessing.
-  if (/\\b(don't|do not|never|stop)\\s+(show|display|list|find)\\b/.test(text) ||
-      /(لا\\s*(تعرض|تظهر|تجيب)|عدم\\s*(عرض|اظهار)|متعرضش|مش\\s*عايز\\s*(اشوف|اشوفش))/.test(text)) {
+  if (/\b(don't|do not|never|stop)\s+(show|display|list|find)\b/.test(text) ||
+      /(لا\s*(تعرض|تظهر|تجيب)|عدم\s*(عرض|اظهار)|متعرضش|مش\s*عايز\s*(اشوف|اشوفش))/.test(text)) {
     return { candidates: [] };
   }
   const hasUnsupportedQualifier =
