@@ -452,6 +452,31 @@ test("loads a parent-bound child snapshot only after verifying its complete audi
   }
 });
 
+test("fails closed when the root mission audit history is incomplete", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    db.exec("DROP TRIGGER trg_ai_task_state_events_no_delete");
+    db.query("DELETE FROM ai_task_state_events WHERE task_id=? AND version=0").run(parentId);
+    const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+    });
+    expect(snapshot).toEqual({
+      ok: false, executable: false, reason: "parent_scope_mismatch",
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("fails closed when a child audit event is missing or its chain is tampered", async () => {
   const db = createDb();
   try {
@@ -464,6 +489,7 @@ test("fails closed when a child audit event is missing or its chain is tampered"
       },
       now,
     });
+    db.exec("DROP TRIGGER trg_ai_task_state_events_no_delete");
     db.query("DELETE FROM ai_task_state_events WHERE task_id=?").run(childId);
     const snapshot = await loadMissionChildAuditSnapshot(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId,
