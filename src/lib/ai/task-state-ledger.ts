@@ -125,11 +125,18 @@ export async function transitionAiTaskRun(
          SELECT ?,task_id,?, ?, ?, ?, ?, ?, ?
          FROM ai_task_runs
          WHERE task_id=? AND state=? AND version=?
+           AND EXISTS (
+             SELECT 1 FROM ai_task_state_events prior
+             WHERE prior.task_id=ai_task_runs.task_id
+               AND prior.version=?
+               AND julianday(prior.occurred_at) <= julianday(?)
+           )
          `
       ).bind(
         stableEventId(candidate.taskId, nextVersion), nextVersion,
         candidate.from, candidate.to, actor.kind, actor.id,
         candidate.reasonCode, candidate.now, candidate.taskId, candidate.to, nextVersion,
+        candidate.expectedVersion, candidate.now,
       ),
     ]);
     if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) {
