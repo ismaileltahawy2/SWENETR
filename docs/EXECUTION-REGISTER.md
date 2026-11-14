@@ -451,3 +451,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Traced first-primary command, immutable request identity, frozen listed-price/currency snapshot, conditional stock decrement, order/event creation, route intent/snapshot and rollback sentinel.
 - Exact primary readback and route snapshot completeness are required before success/replay. Ambiguous outcomes fail closed and must not trigger blind duplicate submission.
 - Confirmed this is an unpaid order request, not payment or commission collection. Currency-definition release ID remains absent from the order snapshot. Static inspection only; no tests or operational changes.
+
+
+### 2026-11-14 — Canonical identity creation and review lifecycle
+- Added `SWENETR-CANONICAL-IDENTITY-CREATION-REVIEW-LIFECYCLE-20261114.md`.
+- Traced ten-field normalized identity key, unverified creation, separate listing insert, reviewer binding, compare-and-set status update and immutable actor-attributed event batch.
+- Recorded the non-atomic identity/listing creation window as a possible orphan outcome, not a confirmed defect; identity lifecycle graph and key immutability remain unresolved policy/schema gaps.
+- Downstream route and Association checks require verified identity but also enforce additional eligibility conditions. Static inspection only; no tests or operational changes.
