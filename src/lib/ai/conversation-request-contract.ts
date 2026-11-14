@@ -56,6 +56,12 @@ export function resolveAiIntentProposal(
   if (parsed.data.candidates.length === 0) {
     return { status: "clarification_required", reason: "no_candidate" };
   }
+  // A capability may appear only once in a proposal. Repeated entries can
+  // disguise duplicate or conflicting resource claims as separate evidence.
+  const proposedCapabilityIds = parsed.data.candidates.map((candidate) => candidate.capabilityId);
+  if (new Set(proposedCapabilityIds).size !== proposedCapabilityIds.length) {
+    return { status: "rejected", reason: "invalid_proposal" };
+  }
 
   const registered = new Map(listAgentCapabilities().map((capability) => [capability.id, capability]));
   const eligible = parsed.data.candidates.filter((candidate) => {
