@@ -73,7 +73,11 @@ export function authorizeAiTask(
   for (const capabilityId of task.capabilityIds) {
     for (const resource of task.resourceScope) {
       const ownerKey = resourceOwnerLookupKey(resource.type, resource.id);
-      const owner = context.resourceOwners[ownerKey];
+      const ownerDescriptor = Object.getOwnPropertyDescriptor(context.resourceOwners, ownerKey);
+      // Ownership facts must be own data properties; ignore inherited values and never invoke getters.
+      const owner = ownerDescriptor && "value" in ownerDescriptor
+        ? ownerDescriptor.value as string | null
+        : undefined;
       if (resource.type !== "public_catalog_product" && resource.type !== "public_merchant_summary" && resource.type !== "public_platform_stats" && owner === undefined) {
         return { allowed: false, reason: "resource_owner_unresolved" };
       }
