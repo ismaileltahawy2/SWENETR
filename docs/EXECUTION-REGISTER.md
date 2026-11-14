@@ -314,3 +314,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed migration 0172's AFTER INSERT trigger is the restock quantity applier; its BEFORE INSERT trigger validates merchant/product/current-stock/epoch consistency.
 - Added this distinction and evidence limits to the inventory ownership dossier.
 - Review covered the product/stock/route-named migration subset and selected order migrations, not all 213 migrations. Full historical trigger replacement/drop-order audit remains open.
+
+
+### 2026-11-14 — Canonical identity provenance and route-consumer trace
+- Extended `SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md` with confirmed migration evidence: 0108's foreign key to canonical identity, 0110's verified/non-empty-key trigger, 0111's year and fulfilled-sales guard, and 0146–0147's normalized route-chain, hop, compatibility-link, order-snapshot and product-exclusivity records.
+- Confirmed `migrations/0002_commerce_core.sql` defines the initial users/sessions/products/orders/order-events core but not the canonical identity tables.
+- The original identity DDL remains unresolved. A complete source scan of migrations 0001–0107 was not completed; do not treat the provenance search as exhaustive. No runtime/schema/financial changes or local tests were performed.
