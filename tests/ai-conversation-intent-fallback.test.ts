@@ -36,6 +36,11 @@ describe("deterministic conversation intent fallback", () => {
       }]);
   });
 
+  test("does not mistake ordinary status wording for an order identifier", () => {
+    expect(proposeAiIntentFromMessage("Track order status", "customer").candidates)
+      .toEqual([{ capabilityId: "orders.customer.timeline.read-own", confidence: 0.92 }]);
+  });
+
   test("maps merchant inventory only for merchant role", () => {
     expect(proposeAiIntentFromMessage("اعرض مخزوني", "merchant").candidates[0]?.capabilityId)
       .toBe("inventory.merchant.read-own");
