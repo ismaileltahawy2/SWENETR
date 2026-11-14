@@ -1,4 +1,6 @@
 import type { AiTaskAuthorizationContext } from "./task-authorization";
+import type { SwenetrRole } from "./capability-registry";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import { validateMissionChildTask } from "./mission-child-task-contract";
@@ -64,11 +66,35 @@ type ChildInput = {
  * routing, authorization, and own-property handler registration. It never
  * invokes a handler or changes task state.
  */
+function isServerAuthorizationContext(
+  value: unknown,
+  parent: AiTaskEnvelope,
+  role: SwenetrRole,
+  now: string,
+): value is AiTaskAuthorizationContext {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const read = (key: string) => {
+    const descriptor = Object.getOwnPropertyDescriptor(record, key);
+    return descriptor && "value" in descriptor ? descriptor.value : undefined;
+  };
+  const resourceOwners = read("resourceOwners");
+  return read("authenticated") === true &&
+    read("actorId") === parent.principal.id &&
+    read("tenantId") === parent.tenantId &&
+    read("role") === role &&
+    read("now") === now &&
+    !!resourceOwners && typeof resourceOwners === "object" &&
+    !Array.isArray(resourceOwners);
+}
+
 export function planReadyMissionChildDispatches(input: {
   parentTask: unknown;
   plan: ValidatedMissionPlan;
   children: unknown;
   handlers: Readonly<Record<string, AgentHandler | undefined>>;
+  role: SwenetrRole;
+  now: string;
 }): MissionChildDispatchReadiness {
   const parentResult = aiTaskEnvelopeSchema.safeParse(input.parentTask);
   if (!parentResult.success || parentResult.data.mode !== "read" ||
@@ -77,6 +103,10 @@ export function planReadyMissionChildDispatches(input: {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
   const parent: AiTaskEnvelope = parentResult.data;
+  if (!["customer", "merchant", "supplier"].includes(input.role) ||
+      !isValidAiTaskTimestamp(input.now)) {
+    return { accepted: false, executable: false, reason: "invalid_children" };
+  }
   if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
@@ -115,7 +145,7 @@ export function planReadyMissionChildDispatches(input: {
     if (!Number.isSafeInteger(child.version) || (child.version as number) < 0) {
       return { accepted: false, executable: false, reason: "invalid_version" };
     }
-    if (!child.authorizationContext || typeof child.authorizationContext !== "object" ||
+    if (!isServerAuthorizationContext(child.authorizationContext, parent, input.role, input.now) ||
         !child.task || typeof child.task !== "object") {
       return { accepted: false, executable: false, reason: "invalid_children" };
     }
