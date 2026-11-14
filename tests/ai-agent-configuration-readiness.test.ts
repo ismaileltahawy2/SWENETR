@@ -124,7 +124,7 @@ describe("AI agent configuration readiness", () => {
       listAgentCapabilities(),
     );
     expect(readiness.every((entry) => !entry.configurationReady)).toBe(true);
-    expect(readiness.every((entry) => entry.issues).map((entry) => entry.issues)).toEqual([
+    expect(readiness.map((entry) => entry.issues)).toEqual([
       expect.arrayContaining(["agent_identity_ambiguous"]),
       expect.arrayContaining(["agent_identity_ambiguous"]),
     ]);
