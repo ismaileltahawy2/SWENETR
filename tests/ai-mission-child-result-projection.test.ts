@@ -16,6 +16,17 @@ const parent = {
   createdAt: "2026-11-14T10:00:00.000Z",
   expiresAt: "2026-11-14T10:10:00.000Z",
 };
+const plan = {
+  accepted: true as const,
+  executable: false as const,
+  goal: "Read catalog",
+  orderedSteps: [{
+    stepId: "catalog",
+    capabilityId: "catalog.public.read",
+    dependsOn: [],
+    assignedAgentId: "catalog-guide",
+  }],
+};
 const child = {
   schemaVersion: 1,
   taskId: "33333333-3333-4333-8333-333333333333",
@@ -58,6 +69,7 @@ describe("mission child result projection", () => {
   test("projects a completed child result without enabling execution", () => {
     expect(projectMissionChildResults({
       parentTask: parent,
+      plan,
       children: [{
         stepId: "catalog", taskId: child.taskId, state: "succeeded",
         task: child, result: completedResult,
@@ -129,7 +141,7 @@ describe("mission child result projection", () => {
       stepId: "catalog", taskId: child.taskId, state: "succeeded",
       task: child, result: completedResult,
     };
-    expect(projectMissionChildResults({ parentTask: parent, children: [entry, entry] }))
+    expect(projectMissionChildResults({ parentTask: parent, plan, children: [entry, entry] }))
       .toMatchObject({ accepted: false, reason: "duplicate_step" });
     expect(projectMissionChildResults({ parentTask: parent, children: [entry, { ...entry, stepId: "other" }] }))
       .toMatchObject({ accepted: false, reason: "duplicate_task" });
