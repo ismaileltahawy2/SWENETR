@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
+import { persistReadyMissionChildren } from "../src/lib/ai/mission-child-task-coordinator";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -302,6 +303,94 @@ test("rolls back child task and audit event if the database rejects the parent-s
       .get(duplicateChild.taskId)).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
       .get(duplicateChild.taskId)).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("coordinator persists only dependency-ready candidates within the concurrency window", async () => {
+  const db = createDb();
+  try {
+    const result = await persistReadyMissionChildren({
+      db: asD1(db),
+      parentTask: parentEnvelope,
+      plan,
+      states: { catalog: "pending" },
+      candidates: [{
+        stepId: "catalog",
+        childTask: childEnvelope(),
+        authorizationContext: {
+          authenticated: true,
+          actorId: principalId,
+          role: "customer",
+          tenantId,
+          now,
+          resourceOwners: {},
+        },
+      }],
+      now,
+      maxConcurrency: 1,
+    });
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      selectedStepIds: ["catalog"],
+      results: [{ stepId: "catalog", result: { ok: true, state: "queued" } }],
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("coordinator rejects a candidate whose prerequisite has not succeeded without writing", async () => {
+  const db = createDb();
+  const dependentPlan = {
+    ...plan,
+    orderedSteps: [
+      ...plan.orderedSteps,
+      {
+        stepId: "catalog-followup",
+        capabilityId: "catalog.public.read",
+        dependsOn: ["catalog"],
+        assignedAgentId: "catalog-guide",
+      },
+    ],
+  };
+  try {
+    const result = await persistReadyMissionChildren({
+      db: asD1(db),
+      parentTask: parentEnvelope,
+      plan: dependentPlan,
+      states: { catalog: "pending", "catalog-followup": "pending" },
+      candidates: [{
+        stepId: "catalog-followup",
+        childTask: {
+          ...childEnvelope(),
+          taskId: "44444444-4444-4444-8444-444444444444",
+        },
+        authorizationContext: {
+          authenticated: true,
+          actorId: principalId,
+          role: "customer",
+          tenantId,
+          now,
+          resourceOwners: {},
+        },
+      }],
+      now,
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "candidate_not_ready",
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_runs WHERE task_id<>?")
+      .get(parentId)).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
