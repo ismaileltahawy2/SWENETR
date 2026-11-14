@@ -132,6 +132,14 @@ export const AGENT_CAPABILITIES = {
   }),
 } as const satisfies Record<string, AgentCapability>;
 
+/** Runtime immutability: exported policy objects must not be mutable by JS consumers. */
+for (const entry of Object.values(AGENT_CAPABILITIES)) {
+  Object.freeze(entry.resourceTypes);
+  Object.freeze(entry.allowedRoles);
+  Object.freeze(entry);
+}
+Object.freeze(AGENT_CAPABILITIES);
+
 export type CapabilityId = (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES]["id"];
 type RegisteredCapability = (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES];
 export type ReadCapabilityId = Extract<RegisteredCapability, { mode: "read" }>["id"];
@@ -231,5 +239,5 @@ export function authorizeAgentCapability(request: CapabilityRequest): Capability
 }
 
 export function listAgentCapabilities(): readonly (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES][] {
-  return Object.values(AGENT_CAPABILITIES);
+  return Object.freeze(Object.values(AGENT_CAPABILITIES));
 }
