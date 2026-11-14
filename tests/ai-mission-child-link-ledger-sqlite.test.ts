@@ -657,7 +657,7 @@ test("persisted dispatch readiness never invokes an authorization-context getter
     });
     const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
       parentTaskId: parentId, tenantId, principalId, role: "customer", now,
-      authorizationByTaskId,
+      authorizationByTaskId: authorizationByTaskId as never,
       handlers: { "catalog-guide": async () => ({}) },
     });
     expect(result).toEqual({
