@@ -21,8 +21,6 @@ import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-e
 import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-conservation";
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
-import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
-import { getPublicPlatformStats } from "../commerce/public-stats-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
@@ -31,7 +29,7 @@ import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { getAiActionCommand } from "../ai/action-command-registry";
 import { validateAiActionManifest } from "../ai/action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiPublicCatalogOffer, projectAiPublicMerchantSummary, projectAiPublicPlatformStats } from "../ai/commerce-read-projections";
+import { projectAiPublicCatalogOffer } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 
