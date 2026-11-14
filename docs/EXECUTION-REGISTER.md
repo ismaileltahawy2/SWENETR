@@ -563,3 +563,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Updated the dependency semantics/cycle audit and schemas/swenetr-core-context-dependency-edges-v1-draft.json. This is conceptual-edge evidence classification, not a TypeScript import DAG, ownership transfer or runtime contract. No runtime/schema/migration changes; tests not run.
 
 - Added explicit owner-decision actions to each of the six unresolved context edges: AI delegation identity, governance authorization/financial policy, integration principal and secret custody, independent assurance identity/independence and read-only ledger evidence. No implementation authorization is implied.
+
+
+
+### 2026-11-14 — Core adapter extraction readiness matrix
+- Added `docs/SWENETR-CORE-ADAPTER-EXTRACTION-READINESS-MATRIX-20261114.md`.
+- Mapped all 38 server exports to proposed adapter families and separated current route evidence from domain ownership and extraction risk.
+- Made caller/test closure, TanStack transport proof, same-handle session semantics, source-coupled test migration, domain write ownership, transaction/readback equivalence, security equivalence and exact-head validation mandatory gates.
+- No runtime or financial behavior changed; no tests were run. The architecture remains documentation-only and extraction is not yet authorized.
