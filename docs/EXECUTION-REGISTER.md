@@ -571,3 +571,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Mapped all 38 server exports to proposed adapter families and separated current route evidence from domain ownership and extraction risk.
 - Made caller/test closure, TanStack transport proof, same-handle session semantics, source-coupled test migration, domain write ownership, transaction/readback equivalence, security equivalence and exact-head validation mandatory gates.
 - No runtime or financial behavior changed; no tests were run. The architecture remains documentation-only and extraction is not yet authorized.
+
+
+### 2026-11-14 — Adapter extraction test migration gate
+- Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20261114.md`.
+- Inspected and mapped source coupling in `tests/commerce-security.test.ts` (778 lines), `tests/order-fulfillment-idempotency.test.ts` (557 lines) and `tests/ai-task-result-api.test.ts`.
+- Separated brittle source-position assertions from behavioral obligations: order lifecycle, session same-handle, login rate limits, stock rollback, commission conservation, identity reviewer authorization, TAHAWY read-only state and AI tenant/principal scope.
+- Selected `getPublicStats` as a candidate—not approved—first vertical slice, subject to caller closure, public DTO privacy, exact binding semantics and TanStack production-build/re-export proof.
+- No runtime/source/schema/migration/ledger/policy changes; tests and production build not run. Extraction remains blocked pending evidence.
