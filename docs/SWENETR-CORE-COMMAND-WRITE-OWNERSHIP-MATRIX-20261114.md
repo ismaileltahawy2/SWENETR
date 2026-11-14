@@ -1,0 +1,257 @@
+# SWENETR — Core Command Write Ownership Matrix
+
+**Document ID:** SWN-ARCH-CORE-013  
+**Version:** 0.1.0  
+**Date:** 2026-11-14  
+**Status:** Partial statement-level source trace; not runtime acceptance or implementation authorization  
+**Parent:** `SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md`  
+**Inspected baseline:** `a2d6d21fb47e77c2b69f2cb691b139d57bcd5b6c`
+
+## 1. Purpose and scope
+
+This matrix traces the five core commands selected as the first modular-monolith boundary review:
+- `placeOrder`
+- `updateOrderStatus`
+- `createProduct`
+- `replenishMerchantProductStock`
+- `createStockoutReferral`
+
+It records the current application write path, logical aggregate owner, database enforcement, readback/recovery behavior, and relevant checked-in test sources. It does not redesign the commands or authorize a runtime refactor.
+
+**Important:** A test file listed below is present in the repository; this document does not claim that it ran or passed. Migration references identify inspected source contracts, not a claim that every migration was applied to a live or hosted database.
+
+## 2. Aggregate ownership vocabulary
+
+| Aggregate / context | Authoritative facts in this trace |
+|---|---|
+| Product Listing — Product & Catalog | Seller-owned listing identity, listing status, description/category, price snapshot and product-to-canonical-identity link |
+| Canonical Product Identity — Product & Catalog | Canonical specification key and reviewer-controlled verification status |
+| Inventory Position — Inventory & Availability | Current available stock and the durable replenishment/restock-epoch history; current schema still stores stock on `products` |
+| Order — Order Management | Order identity, immutable sale snapshot, lifecycle state, customer/order audit events |
+| Route Chain / Hop — Route & Fulfillment | Root route, sequential merchant/product hops, active attempt facts and append-only order route snapshots |
+| Attribution & Commission — Attribution & Commission | Eligibility evidence, commission allocation and component attribution facts |
+| Ledger / Reserve — Financial Ledger & Settlement | Held liabilities, source-family postings, reserve settlement and compensation evidence |
+| Notification — Experience / Messaging | Actor-targeted notification facts; notifications do not create route or financial authority |
+
+A database foreign key or a batched write does not transfer aggregate ownership. The application service may coordinate a transaction while each fact remains owned by its domain.
+
+## 3. Command trace
+
+### 3.1 `placeOrder`
+
+**Primary context:** Order Management application service coordinating Inventory & Availability and, optionally, Route & Fulfillment.
+
+**Identity and preconditions**
+- Uses a `first-primary` D1 session.
+- Resolves the current session; only a customer-role session is bound to `customer_user_id`. The current path also permits an order without a customer account identity.
+- Requires a UUID idempotency key. It reads an existing order by key before rate limiting or inventory mutation and compares the canonical request attributes before treating it as a replay.
+- Derives seller, price, currency, precision, canonical identity and stock from the persisted product row; client values do not set these facts.
+- A supplied stockout route must resolve to a valid route intent for the exact receiving product/merchant and verified canonical identity.
+
+**Write set and ownership**
+
+| Statement / write target | Logical owner | Database / transaction guard |
+|---|---|---|
+| Conditional `UPDATE products SET stock=stock-?` | Inventory & Availability | Requires active non-deleted listing, sufficient stock, exact owner, price/currency/precision/canonical snapshot; included in the D1 batch |
+| `INSERT orders` | Order Management | Conditional on the preceding stock update; order/product seller consistency trigger; total arithmetic trigger; precision snapshot trigger; status/immutability guards |
+| `INSERT order_events(created)` | Order Management | Conditional on the order existing; exact creation event is required for success |
+| Optional `INSERT stockout_route_order_intents` | Route & Fulfillment | Trigger requires exact pending order, route, receiving seller/product, canonical identity and idempotency match |
+| Optional `INSERT stockout_route_order_snapshots` | Route & Fulfillment, immutable order-linked evidence | Snapshot must bind to the exact order and route chain |
+| Optional `INSERT stockout_route_order_snapshot_hops` | Route & Fulfillment | Copies the exact ordered hop prefix for the order snapshot |
+| `order_creation_guard` / `route_snapshot_guard` sentinel inserts | Transaction integrity guard, not a business aggregate | NOT NULL/constraint failure forces batch rollback if required rows or complete route evidence are missing |
+
+**Transaction and recovery**
+- Stock decrement, order insert, created event and optional route evidence are submitted in one D1 batch.
+- A rejected batch acknowledgement is not assumed to mean rollback. The handler reads back the exact order ID and creation event, then checks request identity and complete route snapshot. If readback is unavailable, it returns an uncertain result and instructs the caller not to blindly resubmit.
+- A concurrent request winning the unique idempotency key is reconciled against the same request payload.
+
+**Relevant migration contracts**
+- `0009_order_snapshot_integrity.sql`: order total equals quantity × unit price; allocated attribution cannot be rewritten.
+- `0010_order_state_machine.sql`: pending → accepted/cancelled; accepted → fulfilled/cancelled; fulfilled/cancelled terminal.
+- `0011_order_merchant_product_consistency.sql`: order merchant must match product owner.
+- `0060_order_request_idempotency.sql`: unique partial index on non-null order idempotency key.
+- `0120_stockout_route_order_evidence.sql`: route intent and fulfilled evidence are immutable and bound to the exact order.
+- `0146_stockout_route_chains_and_order_snapshots.sql` and `0147_stockout_route_product_chain_exclusivity.sql`: ordered route chains/hops and product-chain exclusivity.
+- `0184_product_order_currency_precision_snapshot.sql`: product/order precision is pinned and order precision must match the exact product snapshot.
+
+**Relevant test sources**
+- `tests/order-placement-idempotency.test.ts`
+- `tests/order-placement-stock-claim.test.ts`
+- `tests/order-stock-concurrency.test.ts`
+- `tests/d1-batch-readback.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+- `tests/stockout-referral-routes-migration.test.ts`
+
+**Architecture conclusion:** this is a multi-context atomic application transaction. Keep it coordinated in the modular monolith until an alternative reservation/commit protocol proves the same atomicity, idempotency and readback properties. Do not split it into independent HTTP calls.
+
+### 3.2 `updateOrderStatus`
+
+**Primary context:** Order Management command coordinator. It currently spans Inventory, Route & Fulfillment, Attribution & Commission, and Financial Ledger.
+
+**Identity and preconditions**
+- Uses a `first-primary` D1 session and requires an authenticated merchant.
+- Every order lookup/update is scoped to `orders.merchant_id = authenticated merchant ID`.
+- Server enforces the state machine; the UI is not the authority.
+- Cancellation and fulfillment retries are reconciled against exact persisted event/allocation/route evidence.
+
+**Transition-specific writes**
+
+| Transition | Observed write targets | Logical owners | Transaction guard / recovery |
+|---|---|---|---|
+| Pending → accepted | `orders`, `order_events` | Order Management | Conditional state update, actor-owned accepted event, guard row forces rollback if exact event/state is absent |
+| Pending/accepted → cancelled | `orders`, `products`, `order_events` | Order Management + Inventory & Availability | One batch changes order state, restores product stock once, writes actor-owned cancellation event and guard; replay/readback prevents a second stock restoration |
+| Accepted → fulfilled | `orders`, `order_events`, `commission_allocations`, `commission_component_accruals`, `commission_reserves`, `association_pool_rewards`, `association_reward_tahawy`, `budget_surplus_tahawy_entries`, `budget_surplus_entries`, and route fulfillment evidence tables | Order Management + Attribution & Commission + Financial Ledger + Route & Fulfillment | Conditional allocation before terminal fulfillment; current policy and exact order snapshot; evidence/guard rows; batch recovery and exact primary readback |
+| Fulfilled replay | Read-only verification plus possible held referral-reserve settlement through `settleHeldReferralReserve` | Financial Ledger & Settlement | Requires exact allocation, four component accruals, conservation and route evidence before accepting replay; settlement remains held/non-payout |
+
+The fulfillment function also delegates held referral reserve processing to the separate settlement writer. That writer has its own attribution snapshot, destination, idempotency and ledger constraints; it must not be merged into the Order aggregate during extraction.
+
+**Relevant migration contracts**
+- `0010_order_state_machine.sql` and `0012_allocated_order_cannot_be_cancelled.sql`: lifecycle and post-allocation cancellation boundary.
+- `0034_commission_allocation_financial_facts_immutable.sql`, `0046_commission_allocation_reconciliation_guard.sql`, `0064_fixed_commission_components_and_referral_ledgers.sql`, `0065_versioned_commission_split_guard.sql`, `0151_commission_rate_250bp_versioned.sql`, and `0171_commission_allocation_current_policy_admission.sql`: allocation and current policy integrity.
+- `0120_stockout_route_order_evidence.sql`, `0146_stockout_route_chains_and_order_snapshots.sql`, and later route-evidence guards: route/order/fulfillment linkage.
+- Referral/Association/TAHAWY and reserve migrations provide family-specific immutable, conservation and terminal-state constraints; these require their own detailed writer crosswalk before any financial extraction.
+
+**Relevant test sources**
+- `tests/order-fulfillment-idempotency.test.ts`
+- `tests/fulfillment-batch-recovery.test.ts`
+- `tests/d1-batch-readback.test.ts`
+- `tests/commerce-ledger-sqlite.test.ts`
+- `tests/commission-allocation-current-policy-admission.test.ts`
+- `tests/association-fulfillment-stock-contract.test.ts`
+- `tests/referral-settlement-writer-sqlite.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+
+**Architecture conclusion:** Order Management owns the lifecycle, not all downstream facts. Keep this handler as an application coordinator until a complete statement-level financial writer map and transaction/recovery contract are available. Never move a subset of its writes without preserving the existing all-or-reconciled result.
+
+### 3.3 `createProduct`
+
+**Primary context:** Product & Catalog, coordinating Canonical Product Identity.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires the merchant role.
+- Seller identity is derived from the authenticated user.
+- If brand and model are supplied, the command builds a canonical specification key, inserts/reuses the canonical identity, reads its ID, and links the new listing.
+- Listing price is converted to minor units under the current EGP/two-digit writer path; initial stock is written on the product row.
+
+**Write set**
+1. Conditional canonical identity insert/reuse in `canonical_product_identities`.
+2. Read canonical identity by unique canonical key.
+3. Insert merchant-owned row in `products` with listing fields, price, EGP precision, initial stock and optional canonical identity.
+
+**Ownership and integrity**
+- Canonical specification and verification status belong to Product & Catalog's canonical identity record.
+- Seller offer, listing state, price and canonical identity link belong to Product Listing.
+- Stock is logically Inventory & Availability, although it is physically stored on `products`.
+- Canonical identity review is a separate reviewer-only operation; creating a listing does not make the identity verified.
+
+**Open transaction question**
+The identity insert and product insert are separate D1 statements in the current handler, not one explicit batch. A listing insert failure after identity creation can leave a canonical identity row without the new listing. The current schema may intentionally permit reusable canonical identities, so this is not classified as a confirmed defect. The owner/lifecycle contract must decide whether unreferenced identities are valid durable catalog facts or should be created atomically with the first listing. Do not silently change this behavior.
+
+**Relevant test sources**
+- `tests/canonical-product-identity.test.ts`
+- `tests/merchant-product-primary-write.test.ts`
+- `tests/order-merchant-consistency.test.ts`
+
+**Architecture conclusion:** preserve the distinction between canonical identity, merchant listing and inventory. Define canonical identity lifecycle/ownership before introducing a separate catalog service or table migration.
+
+### 3.4 `replenishMerchantProductStock`
+
+**Primary context:** Inventory & Availability.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires merchant role.
+- The product ID is scoped to `products.owner_id = authenticated merchant ID`.
+- Requires a bounded positive quantity and UUID idempotency key.
+- Same-key replay is accepted only when product, merchant and quantity match.
+
+**Write set**
+- The handler executes one shared SQL statement from `src/lib/commerce/restock-event-sql.ts`: an `INSERT ... SELECT` into `product_inventory_restock_events`.
+- The insert snapshots prior stock, quantity, resulting stock, event kind, restock epoch and idempotency key.
+- The database's `AFTER INSERT` trigger updates `products.stock`; the handler itself does not issue a direct stock UPDATE.
+- The handler reads the event back after success, and reconciles by idempotency key after an ambiguous write acknowledgement.
+
+**Relevant migration contract**
+- `0172_product_inventory_restock_events.sql`: validates merchant/product/current-stock/actor/epoch, applies resulting stock, and makes replenishment events append-only.
+- `0173_stockout_route_restock_epoch_snapshot.sql`: requires route evidence to bind to the current durable source restock epoch.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` and subsequent horizontal entitlement guards: bind future route rewards to the exact restock epoch and cap entitlements.
+
+**Relevant test sources**
+- `tests/product-inventory-restock-events.test.ts`
+- `tests/merchant-inventory-restock-ui.test.ts`
+- `tests/stockout-referral-routes-migration.test.ts`
+
+**Architecture conclusion:** this is the strongest current example of an Inventory-owned command with append-only event evidence and database-owned stock application. Preserve the event insert as the authoritative write path; do not replace it with a direct stock update.
+
+### 3.5 `createStockoutReferral`
+
+**Primary context:** Route & Fulfillment, coordinating Inventory availability and merchant notifications.
+
+**Identity and preconditions**
+- Uses a `first-primary` session and requires merchant role.
+- Origin listing must belong to the actor, be active, not deleted, have zero stock, have a verified canonical identity, and meet the persisted fulfilled-sales threshold.
+- Receiver must be another merchant, own an active non-deleted matching canonical listing, have positive stock and meet the same prior-sales threshold.
+- Subsequent hops must continue from the exact previous receiving product and merchant. The chain is capped at three hops.
+- A same-key replay must match origin/receiver/chain and have both durable notifications plus the expected route status.
+
+**Write set**
+
+| Statement / table | Logical owner | Enforcement |
+|---|---|---|
+| Optional `INSERT stockout_route_chains` | Route & Fulfillment | Root merchant/product and verified canonical identity trigger; immutable chain |
+| `INSERT stockout_route_hops` | Route & Fulfillment | Exact parent hop, sequential order, source/receiver ownership, stockout/availability, verified identity and restock-epoch triggers |
+| `INSERT stockout_referral_routes` | Route & Fulfillment (legacy compatibility evidence) | Unique attempt/idempotency, exact identity, three-sales, merchant receiver, notification sequence and immutable status guards |
+| `INSERT stockout_route_legacy_hop_links` | Route & Fulfillment | Binds the legacy route row to the exact normalized chain/hop |
+| Two `INSERT user_notifications` | Experience / Messaging | Durable origin and receiving merchant notifications are required before route status may become notified |
+| `UPDATE stockout_referral_routes` to `restock_notified` | Route & Fulfillment | Trigger requires exactly both route-linked notifications |
+| Third-hop `UPDATE stockout_referral_routes` to `listing_hidden` | Route & Fulfillment; listing effect in Product & Catalog | Trigger permits hiding only after notification on attempt three; after-update trigger pauses/deletes the root listing |
+| Route commit guard notification | Transaction integrity guard | Forces the D1 batch to fail unless route status, notifications and final listing state are complete |
+
+**Transaction and recovery**
+- Chain (when new), hop, legacy route, link, both notifications and route-status changes are submitted in one D1 batch.
+- `executeD1BatchWithReadback` reconciles an ambiguous acknowledgement by the exact idempotency key.
+- The handler verifies each required batch result and/or exact readback before returning success.
+- The final third-hop listing hide is a database-trigger side effect; it is not a separate uncoordinated UI write.
+
+**Relevant migration contracts**
+- `0108_stockout_referral_routes.sql` through `0117_stockout_route_notification_status_guard.sql`: legacy route eligibility, status and notification invariants.
+- `0120_stockout_route_order_evidence.sql`: order intent and fulfilled route evidence.
+- `0146_stockout_route_chains_and_order_snapshots.sql` and `0147_stockout_route_product_chain_exclusivity.sql`: normalized chain/hop and order snapshot model.
+- `0172_product_inventory_restock_events.sql` and `0173_stockout_route_restock_epoch_snapshot.sql`: durable restock epochs.
+- `0202_stockout_route_hop_requires_three_fulfilled_sales.sql`: database-level three-sale threshold for both source and receiving merchants.
+
+**Relevant test sources**
+- `tests/stockout-referral-routes-migration.test.ts`
+- `tests/stockout-referral-eligibility.test.ts`
+- `tests/stockout-route-queries.test.ts`
+- `tests/stockout-route-storefront-contract.test.ts`
+- `tests/product-inventory-restock-events.test.ts`
+
+**Architecture conclusion:** Route & Fulfillment is a distinct context with an intentional compatibility bridge between the legacy route row and normalized chain/hop model. Keep the link exact and append-only. Do not create direct route writes from UI, notifications or agents.
+
+## 4. Consolidated current write ownership findings
+
+1. **All current product-stock mutations identified in these five command paths** are:
+   - initial stock on product listing creation;
+   - conditional decrement during order placement;
+   - one-time restoration during order cancellation;
+   - trigger-applied increment from a durable merchant restock event.
+   This is a scoped finding from the five inspected commands, not a claim that every repository writer has been searched.
+2. The physical `products.stock` field is a cross-context coupling point. Inventory is the logical owner, but Product Listing and Order Management currently write it during creation, reservation and cancellation coordination.
+3. The order and fulfillment command is the largest cross-context coordinator. It must be decomposed only after the full financial writer, reserve, route-evidence and compensation matrix is complete.
+4. The stockout route model has both legacy route records and normalized chain/hop records. The compatibility link is part of the integrity contract, not disposable duplication.
+5. Product identity creation is currently a separate statement from listing creation. Whether orphan/reusable canonical identity rows are valid remains a lifecycle decision, not a confirmed bug.
+6. Existing order events are transactional order history/audit facts, not a generic platform outbox.
+
+## 5. Remaining gaps before implementation extraction
+
+- Complete the financial statement-level matrix inside `updateOrderStatus`, including all helper-delegated settlement SQL, every reserve destination and exact rollback/recovery test.
+- Trace every stock writer outside these five commands and every trigger that mutates `products.stock`.
+- Map canonical identity table creation, unique-key rules, verification event lifecycle and deletion/retention policy to its owning context.
+- Reconcile all order/route/fulfillment triggers and migration ordering against the actual clean local D1 migration ledger; static inspection is not D1 acceptance.
+- Confirm the exact test commands and exact-HEAD CI execution evidence before marking any path tested.
+
+## 6. Non-authorization
+
+This matrix authorizes no code extraction, schema change, migration, policy change, financial writer change, ledger write, payout, supplier write path, integration activation, deployment, merge or public release.
+
+**Next safe action:** finish the delegated financial-writer and all-stock-writer trace, then choose the public-read extraction candidate from the parent boundary reconciliation. Keep order placement, fulfillment, cancellation, restock and route command semantics unchanged until their owning contracts are reviewed.
