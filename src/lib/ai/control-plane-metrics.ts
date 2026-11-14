@@ -1,4 +1,4 @@
-import { aiTaskEnvelopeSchema, AI_TASK_STATES, isTerminalAiTaskState, type AiTaskState } from "./task-contract";
+import { aiTaskEnvelopeSchema, AI_TASK_STATES, isTerminalAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
 
 export interface AiControlPlaneTaskRow {
   envelope_json: string;
@@ -35,7 +35,7 @@ export function summarizeAiControlPlaneTasks(
   let unknownStateCount = 0;
 
   for (const row of rows) {
-    let envelope;
+    let envelope: AiTaskEnvelope;
     try {
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
       if (!parsed.success) {
