@@ -42,7 +42,7 @@ import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
-import { dispatchAgentTask } from "../ai/agent-orchestrator";
+import { dispatchAgentTask, type AgentDispatchResult } from "../ai/agent-orchestrator";
 import { createPublicCatalogGuideHandler } from "../ai/catalog-guide-agent";
 import { createMerchantOperationsHandler } from "../ai/merchant-operations-agent";
 import { createBuyerSupportHandler } from "../ai/buyer-support-agent";
@@ -701,6 +701,21 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     });
     if (!checked.ok) return { ok: false as const, reason: checked.reason };
 
+    const recordAgentDispatchFailure = async (result: AgentDispatchResult) => {
+      const timedOut = result.status === "timed_out";
+      await transitionAiTaskRun(db, {
+        taskId: data.taskId,
+        from: "policy_checked",
+        to: timedOut ? "timed_out" : "rejected",
+        expectedVersion: 1,
+        actor: { kind: "system", id: "swenetr-ai-agent-orchestrator" },
+        reasonCode: timedOut ? "agent_dispatch_timed_out" : "agent_dispatch_failed",
+        now: new Date().toISOString(),
+        ...(timedOut ? { allowDeadlineTimeout: true } : {}),
+      });
+      return { ok: false as const, reason: "read_adapter_failed" as const };
+    };
+
     const completeRead = async <T,>(resourceName: string, resultData: T) => {
       const resultAt = new Date().toISOString();
       const persisted = await persistAiTaskResult(db, {
@@ -749,7 +764,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "catalog-guide": createPublicCatalogGuideHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("public_catalog", dispatched.result.output);
       }
@@ -762,7 +777,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("public_platform_stats", dispatched.result.output);
       }
@@ -775,7 +790,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("public_merchants", dispatched.result.output);
       }
@@ -788,7 +803,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("merchant_order_timeline", dispatched.result.output);
       }
@@ -801,7 +816,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "buyer-support": createBuyerSupportHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("customer_order_timeline", dispatched.result.output);
       }
@@ -814,7 +829,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "buyer-support": createBuyerSupportHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("customer_orders", dispatched.result.output);
       }
@@ -827,7 +842,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("merchant_orders", dispatched.result.output);
       }
@@ -840,7 +855,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
-          return { ok: false as const, reason: "read_adapter_failed" as const };
+          return await recordAgentDispatchFailure(dispatched);
         }
         return await completeRead("merchant_inventory", dispatched.result.output);
       }
