@@ -2,6 +2,8 @@ import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract"
 import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskState } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { projectMissionLifecycle } from "./mission-lifecycle-projection";
+import type { AiMissionProgress } from "./mission-progress";
 
 export type MissionChildResultInput = {
   stepId: string;
@@ -16,6 +18,8 @@ export type MissionChildResultProjection =
       accepted: true;
       executable: false;
       parentTaskId: string;
+      progress: AiMissionProgress;
+      terminalParentState: "succeeded" | "failed" | "cancelled" | null;
       results: Array<{
         stepId: string;
         taskId: string;
@@ -163,10 +167,26 @@ export function projectMissionChildResults(input: {
     });
   }
 
+  const lifecycle = projectMissionLifecycle({
+    parentTaskId: parsedParent.data.taskId,
+    plan: input.plan,
+    children: projected.map((item) => ({
+      stepId: item.stepId,
+      taskId: item.taskId,
+      parentTaskId: parsedParent.data.taskId,
+      state: item.taskState,
+    })),
+  });
+  if (!lifecycle.accepted) {
+    return { accepted: false, executable: false, reason: "invalid_child_state", detail: lifecycle.reason };
+  }
+
   return {
     accepted: true,
     executable: false,
     parentTaskId: parsedParent.data.taskId,
+    progress: lifecycle.progress,
+    terminalParentState: lifecycle.terminalParentState,
     results: projected,
     summary: {
       total: projected.length,
