@@ -795,3 +795,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added `docs/SWENETR-AI-CLIENT-SERVER-BUNDLE-ISOLATION-PASS20-20261114.md`.
 - Contract requires server bundle AI persistence markers and rejects AI ledger tables/mutation symbols in client JavaScript output.
 - This check has not yet been verified by exact-head CI. It does not replace TanStack HTTP/RPC transport tests or full security/DTO/session parity proofs. No runtime/schema/financial policy changes.
+ 
+
+## AI server-function transport registration coverage — Pass 21 (2026-11-14)
+
+- Expanded generated transport ID checks to eight AI server functions in addition to the existing six functions.
+- CircleCI runs `check:server-transport` and `check:ai-client-server-boundary` after the normal production build on this branch.
+- Added `docs/SWENETR-AI-SERVER-FUNCTION-TRANSPORT-REGISTRATION-PASS21-20261114.md`.
+- These checks prove build-time registration/client-ID correspondence and selected server-only marker isolation only; they do not prove HTTP/RPC runtime, session, authorization, DTO/error or D1 semantics.
+- Exact-head CI pending; no runtime/schema/financial-policy changes or AI execution enablement.
