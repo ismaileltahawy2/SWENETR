@@ -70,11 +70,22 @@ export function decideMissionParentReconciliation(input: {
   if (input.projection.parentTaskId !== parent.taskId) {
     return { accepted: false, executable: false, reason: "parent_mismatch" };
   }
+  const target = input.projection.terminalParentState;
   if (isTerminalAiTaskState(input.parentState)) {
+    if (target === input.parentState) {
+      return {
+        accepted: true,
+        executable: false,
+        action: "no_change",
+        parentTaskId: parent.taskId,
+        from: input.parentState,
+        to: null,
+        expectedVersion: input.expectedVersion,
+        reason: "already_in_target_state",
+      };
+    }
     return { accepted: false, executable: false, reason: "parent_already_terminal" };
   }
-
-  const target = input.projection.terminalParentState;
   if (target === null) {
     return {
       accepted: true,
