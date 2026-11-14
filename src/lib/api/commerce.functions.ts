@@ -2891,9 +2891,9 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
               c.mode AS child_mode
        FROM ai_mission_child_links l
        LEFT JOIN ai_task_runs c ON c.task_id=l.child_task_id
-       WHERE l.parent_task_id=? AND l.tenant_id=? AND l.principal_id=?
+       WHERE l.parent_task_id=?
        ORDER BY l.created_at ASC,l.step_id ASC`,
-    ).bind(data.taskId, actor.id, actor.id).all<{
+    ).bind(data.taskId).all<{
       step_id: string; child_task_id: string; parent_task_id: string;
       tenant_id: string; principal_id: string; assigned_agent_id: string;
       created_at: string; envelope_json: string | null; state: string | null;
