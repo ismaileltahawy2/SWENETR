@@ -1248,3 +1248,8 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 - Order commercial snapshots, commission allocation facts and downstream destination evidence remain distinct facts with separate ownership.
 - Corrected the identity-origin finding: migration 0005 contains the original identity DDL and append-only identity-event guards. Identity-row key immutability/versioning remains an unresolved design gap, not a verified guarantee.
 - No runtime/schema/financial policy changes or deployment. Tests not run; exhaustive migration/write audit and production applied-state verification remain open.
+
+
+### Core read-boundary audit (2026-11-14)
+- See `SWENETR-PUBLIC-CUSTOMER-MERCHANT-READ-BOUNDARY-AUDIT-20261114.md` for public, customer, merchant and AI commerce read scopes and currency-lineage gaps.
+- See `SWENETR-FINANCIAL-ENTITLEMENT-RESERVE-GUARD-MATRIX-20261114.md` for financial ledger guard and coordinated lineage rollout requirements.
