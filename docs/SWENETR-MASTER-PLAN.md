@@ -1478,3 +1478,8 @@ Configuration inspection only; no CI/test/build was triggered and no runtime/wor
 Added `docs/SWENETR-AI-MIGRATION-CHAIN-AND-D1-SMOKE-COVERAGE-GAP-AUDIT-PASS12-20261114.md`. Mapped migrations 0185–0206 and focused AI SQLite test subsets. Confirmed `scripts/test-d1-local.sh` applies the complete migration set twice and checks every migration name in `d1_migrations`, but currently contains no AI-specific table/trigger assertions. This is a smoke-contract coverage gap, not evidence of migration failure. Recommended local-only checks for all seven AI ledgers and critical state/result/approval/manifest/plan triggers before any command is enabled.
 
 Inspection only; no migration, script, test, runtime or CI configuration changed and no D1 command was run.
+
+
+### AI D1 smoke implementation and migration-bound contract — Pass 13 (2026-11-14)
+
+Added `docs/SWENETR-AI-D1-SMOKE-IMPLEMENTATION-AND-MIGRATION-BOUND-CONTRACT-PASS13-20261114.md`. Extended `scripts/test-d1-local.sh` with local-only checks for all seven AI control-plane ledger tables and 41 task/result/approval/manifest/execution-plan guards. Added `tests/ai-d1-smoke-contract.test.ts` to verify that the smoke script names those objects, each name exists in checked-in migration SQL 0185–0206, and every D1 command remains explicitly local/test-config bound. No migration or runtime AI capability was changed. The test and D1 harness have not been executed; exact-head runtime evidence remains pending.
