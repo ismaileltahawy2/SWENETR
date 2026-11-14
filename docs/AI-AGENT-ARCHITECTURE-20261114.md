@@ -11,7 +11,8 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - Public catalog, public merchant directory, aggregate public statistics, merchant-owned inventory/orders/timelines, and customer-owned order history/timelines are routed through their assigned specialists by the authenticated `readAiCommerceResource` server function.
 - The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, rechecks the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. Handler results are validated against the capability-specific output schema and require `sideEffectsPerformed: false`.
-- State transition persistence no longer suppresses a task-event uniqueness conflict. If the append-only audit event cannot be inserted, the database batch fails and rolls back the preceding state update; a regression fixture with an occupied future event version verifies the task remains unchanged.\n- Task-state transitions now enforce nondecreasing event time at the database update boundary (`julianday(updated_at) <= julianday(now)`) in addition to optimistic version checks. An out-of-order transition is rejected as a state conflict and cannot append an audit event; regression coverage verifies both the unchanged task row and event count.
+- State transition persistence no longer suppresses a task-event uniqueness conflict. If the append-only audit event cannot be inserted, the database batch fails and rolls back the preceding state update; a regression fixture with an occupied future event version verifies the task remains unchanged.
+- Task-state transitions now enforce nondecreasing event time at the database update boundary (`julianday(updated_at) <= julianday(now)`) in addition to optimistic version checks. An out-of-order transition is rejected as a state conflict and cannot append an audit event; regression coverage verifies both the unchanged task row and event count.
 - The task/result lifecycle persists successful results and reconciles terminal task state using the existing ledgers. Idempotent retries replay the exact stored task result rather than re-running the adapter.
 - Dispatch enforces the immutable task deadline with an abort signal and race boundary. Caller cancellation is forwarded, its listener is removed after completion, and handler failures, policy rejections, and timeouts are reconciled to distinct terminal states.
 - The bounded conversation request contract accepts message text, locale, a correlation UUID, and an optional stable request UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields. Its normalization strips actual C0 control characters and DEL while preserving Arabic and other Unicode; embedded-control regression coverage is included.
@@ -71,7 +72,9 @@ Conversation history/memory is not yet persisted. Each request is independently 
 
 No model-provider integration, autonomous tool discovery, agent-created capabilities, agent-to-agent delegation, writes, financial operations, approvals, publication, deployment, or production side effects are enabled by this architecture slice.
 
-- The timeout helper now validates the supplied clock value against the same strict timezone-qualified ISO timestamp shape used by the task-state ledger. Malformed clock input is rejected before a transition attempt, keeping timeout outcomes deterministic instead of surfacing as a misleading state conflict. A focused regression test verifies that task state and event history remain unchanged.\n\n## Verification record
+- The timeout helper now validates the supplied clock value against the same strict timezone-qualified ISO timestamp shape used by the task-state ledger. Malformed clock input is rejected before a transition attempt, keeping timeout outcomes deterministic instead of surfacing as a misleading state conflict. A focused regression test verifies that task state and event history remain unchanged.
+
+## Verification record
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
 - Commit `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
@@ -151,3 +154,14 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Both the task-row update and event append now require the exact prior audit-event version, its `to_state` equal to the transition's `from` state, and a timestamp no later than the proposed transition.
 - This verifies continuity of the persisted state/event chain before changing task state; missing, future-dated, or state-divergent prior events fail closed.
 - Regression coverage includes missing prior events and a prior event whose state diverges from the task transition source.
+
+
+### Latest audit-chain source-state continuity
+- The task-row update and event append both require the exact preceding audit-event version, the event's destination state to equal the transition's declared source state, and a prior event timestamp no later than the proposed transition timestamp.
+- This prevents a task row from advancing when its audit chain is missing, future-dated, or inconsistent with the declared source state. The event append repeats the same predicate inside the atomic batch as a second consistency boundary.
+- Regression coverage corrupts the prior event's destination state and verifies the transition is rejected without changing the task row.
+
+### Verification — 2026-11-14
+- Exact branch head `e797fe220128cc0c6ce2032a7281bf3f6945bcf9`: CircleCI `ci/circleci: verify` passed.
+- This verification refers to the remote CI result for that exact commit. No local Bun test run is claimed.
+- Pull request #75 remains Draft and unmerged; no production deployment was performed.
