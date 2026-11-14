@@ -43,16 +43,40 @@ export async function planPersistedMissionChildDispatchReadiness(
     handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<PersistedMissionDispatchReadinessResult> {
-  if (!input.authorizationByTaskId ||
-      typeof input.authorizationByTaskId !== "object" ||
-      Array.isArray(input.authorizationByTaskId)) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { accepted: false, executable: false, reason: "snapshot_unavailable" };
+  }
+  const requestDescriptors = Object.getOwnPropertyDescriptors(input);
+  const allowedRequestKeys = new Set([
+    "parentTaskId", "tenantId", "principalId", "role", "now",
+    "authorizationByTaskId", "handlers",
+  ]);
+  const requestKeys = Reflect.ownKeys(input);
+  if (requestKeys.some((key) => typeof key !== "string" ||
+      !allowedRequestKeys.has(key) ||
+      !( "value" in (requestDescriptors[key] ?? {}) ))) {
+    return { accepted: false, executable: false, reason: "snapshot_unavailable" };
+  }
+  const readRequest = (key: string) => requestDescriptors[key]?.value;
+  const request = {
+    parentTaskId: readRequest("parentTaskId"),
+    tenantId: readRequest("tenantId"),
+    principalId: readRequest("principalId"),
+    role: readRequest("role"),
+    now: readRequest("now"),
+    authorizationByTaskId: readRequest("authorizationByTaskId"),
+    handlers: readRequest("handlers"),
+  } as typeof input;
+  if (!request.authorizationByTaskId ||
+      typeof request.authorizationByTaskId !== "object" ||
+      Array.isArray(request.authorizationByTaskId)) {
     return {
       accepted: false,
       executable: false,
       reason: "authorization_context_missing",
     };
   }
-  const authorizationMap = input.authorizationByTaskId as Readonly<Record<string, unknown>>;
+  const authorizationMap = request.authorizationByTaskId as Readonly<Record<string, unknown>>;
   const mapPrototype = Object.getPrototypeOf(authorizationMap);
   if (mapPrototype !== Object.prototype && mapPrototype !== null) {
     return {
@@ -75,11 +99,11 @@ export async function planPersistedMissionChildDispatchReadiness(
   }
 
   const snapshot = await loadMissionChildAuditSnapshot(db, {
-    parentTaskId: input.parentTaskId,
-    tenantId: input.tenantId,
-    principalId: input.principalId,
-    role: input.role,
-    now: input.now,
+    parentTaskId: request.parentTaskId,
+    tenantId: request.tenantId,
+    principalId: request.principalId,
+    role: request.role,
+    now: request.now,
   });
   if (!snapshot.ok) {
     return {
@@ -126,9 +150,9 @@ export async function planPersistedMissionChildDispatchReadiness(
     parentTask: snapshot.parentTask,
     plan: snapshot.plan,
     children,
-    handlers: input.handlers,
-    role: input.role,
-    now: input.now,
+    handlers: request.handlers,
+    role: request.role,
+    now: request.now,
   });
   if (!readiness.accepted) {
     return {
