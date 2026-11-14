@@ -6,6 +6,7 @@ import {
   type AiTaskState,
 } from "./task-contract";
 import type { MissionLifecycleProjection } from "./mission-lifecycle-projection";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export type MissionParentReconciliationDecision =
   | {
@@ -44,7 +45,12 @@ export function decideMissionParentReconciliation(input: {
   expectedVersion: number;
   projection: MissionLifecycleProjection;
 }): MissionParentReconciliationDecision {
-  const parsed = aiTaskEnvelopeSchema.safeParse(input.parentTask);
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const candidate = safeInput as typeof input;
+  const parsed = aiTaskEnvelopeSchema.safeParse(candidate.parentTask);
   if (!parsed.success) {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
@@ -55,32 +61,32 @@ export function decideMissionParentReconciliation(input: {
   if (parent.mode !== "read" || parent.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "parent_not_read_only" };
   }
-  if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) {
+  if (!Number.isSafeInteger(candidate.expectedVersion) || candidate.expectedVersion < 0) {
     return { accepted: false, executable: false, reason: "invalid_version" };
   }
-  if (!isAiTaskState(input.parentState)) {
+  if (!isAiTaskState(candidate.parentState)) {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
-  if (!input.projection || input.projection.accepted !== true ||
-      input.projection.executable !== false ||
-      typeof input.projection.parentTaskId !== "string" ||
-      !["succeeded", "failed", "cancelled", null].includes(input.projection.terminalParentState)) {
+  if (!candidate.projection || candidate.projection.accepted !== true ||
+      candidate.projection.executable !== false ||
+      typeof candidate.projection.parentTaskId !== "string" ||
+      !["succeeded", "failed", "cancelled", null].includes(candidate.projection.terminalParentState)) {
     return { accepted: false, executable: false, reason: "invalid_projection" };
   }
-  if (input.projection.parentTaskId !== parent.taskId) {
+  if (candidate.projection.parentTaskId !== parent.taskId) {
     return { accepted: false, executable: false, reason: "parent_mismatch" };
   }
-  const target = input.projection.terminalParentState;
-  if (isTerminalAiTaskState(input.parentState)) {
-    if (target === input.parentState) {
+  const target = candidate.projection.terminalParentState;
+  if (isTerminalAiTaskState(candidate.parentState)) {
+    if (target === candidate.parentState) {
       return {
         accepted: true,
         executable: false,
         action: "no_change",
         parentTaskId: parent.taskId,
-        from: input.parentState,
+        from: candidate.parentState,
         to: null,
-        expectedVersion: input.expectedVersion,
+        expectedVersion: candidate.expectedVersion,
         reason: "already_in_target_state",
       };
     }
@@ -92,25 +98,25 @@ export function decideMissionParentReconciliation(input: {
       executable: false,
       action: "no_change",
       parentTaskId: parent.taskId,
-      from: input.parentState,
+      from: candidate.parentState,
       to: null,
-      expectedVersion: input.expectedVersion,
+      expectedVersion: candidate.expectedVersion,
       reason: "mission_nonterminal",
     };
   }
-  if (target === input.parentState) {
+  if (target === candidate.parentState) {
     return {
       accepted: true,
       executable: false,
       action: "no_change",
       parentTaskId: parent.taskId,
-      from: input.parentState,
+      from: candidate.parentState,
       to: null,
-      expectedVersion: input.expectedVersion,
+      expectedVersion: candidate.expectedVersion,
       reason: "already_in_target_state",
     };
   }
-  if (!canTransitionAiTask(input.parentState, target)) {
+  if (!canTransitionAiTask(candidate.parentState, target)) {
     return { accepted: false, executable: false, reason: "transition_not_allowed" };
   }
   return {
@@ -118,9 +124,9 @@ export function decideMissionParentReconciliation(input: {
     executable: false,
     action: "suggest_transition",
     parentTaskId: parent.taskId,
-    from: input.parentState,
+    from: candidate.parentState,
     to: target,
-    expectedVersion: input.expectedVersion,
+    expectedVersion: candidate.expectedVersion,
     reason: "terminal_projection",
   };
 }
