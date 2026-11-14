@@ -695,3 +695,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Classified existing commerce writers by identity boundary and side effects. High-impact stock/order/fulfillment/referral/commission/TAHAWY/identity/owner-policy writers remain excluded from generic agent execution.
 - Recorded `markMyNotificationRead` only as a future low-impact pilot candidate, not approved or enabled; command idempotency, fresh ownership/version checks, immutable evidence and dedicated adversarial tests remain prerequisites.
 - No runtime, migration, policy, test or deployment changes.
+
+
+## AI module dependency layers and compile-time guards — Pass 10 (2026-11-14)
+
+- Added `docs/SWENETR-AI-MODULE-DEPENDENCY-LAYERS-AND-COMPILE-TIME-GUARDS-AUDIT-PASS10-20261114.md`.
+- Inspected imports for all 28 AI library modules; classified pure contracts/policies, D1 ledgers, type-only commerce projections, server-function composition and UI. No cycle found in the inspected AI-only source import graph.
+- Confirmed literal-false execution types and empty command registry prevent casual command enablement; recorded architecture lint and exact-head bundler/client-isolation proof as open.
+- Static inspection only; no tests/typecheck/build or production D1 verification.
