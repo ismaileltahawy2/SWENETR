@@ -240,3 +240,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Recorded duplicate numeric migration prefixes: 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202.
 - Added explicit AI-support route entries while keeping them outside the SWENETR product-core journey count.
 - This is static repository inventory only; no migration runner or live D1 state was inspected by this update.
+
+
+### Financial and inventory ownership trace extension — 2026-11-14
+
+- Extended `docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md` with the delegated `settleHeldReferralReserve` writer's ordered write phases, exact readback, conservation checks and no-payout boundary.
+- Distinguished commission allocation during fulfillment from later referral reserve reclassification into held destination ledgers.
+- Separated Order Management, Inventory, Route & Fulfillment, Referral Attribution, Transaction Referral, Financial Ledger, Budget Surplus, TAHAWY claim, reporting FX and owner-policy audit responsibilities.
+- Expanded the scoped stock write map: initial listing stock, order decrement, cancellation restore, and trigger-applied restock event. The repository-wide stock-writer search remains incomplete; no absence claim is made.
+- No business rule, commission percentage, ledger, reserve, TAHAWY, FX or payout behavior changed. Documentation-only source inspection; no tests run.
+- Remaining core audit: enumerate all ledger-family triggers/no-replace constraints and complete the repository-wide stock-writer and canonical identity lifecycle search before any code extraction.
