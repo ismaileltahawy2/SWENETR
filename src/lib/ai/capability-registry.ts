@@ -9,8 +9,8 @@ export interface AgentCapability {
   mode: CapabilityMode;
   risk: CapabilityRisk;
   scope: "public" | "same_tenant";
-  resourceTypes: readonly string[];
-  allowedRoles: readonly SwenetrRole[];
+  resourceTypes: readonly [string, ...string[]];
+  allowedRoles: readonly [SwenetrRole, ...SwenetrRole[]];
   executionEnabled: false;
   description: string;
 }
