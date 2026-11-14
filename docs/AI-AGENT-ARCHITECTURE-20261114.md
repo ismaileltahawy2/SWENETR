@@ -24,6 +24,7 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - The `/ai` workspace now exposes a conversational read interface and preserves the same request UUID across ambiguous transport retries. The existing explicit capability controls and task audit/history remain available.
 - `getAiAgentControlPlane` exposes a read-only owner/admin view of registered agents, capability policy, and per-capability counts from at most the latest 500 task records. `/admin/ai-agents` presents this registry and usage view; it intentionally does not mutate agent lifecycle or permissions.
 - Control-plane task metrics now validate each persisted task envelope and lifecycle state before aggregation, separately count malformed envelopes and unknown states, report in-flight counts, and calculate success rate only across terminal outcomes. Invalid records are excluded rather than silently presented as valid activity; the denominator and 500-row sample boundary are disclosed in the owner UI.
+- `evaluateAgentConfigurationReadiness` derives configuration readiness from the agent registry and capability policy. It blocks inactive agents, missing capability references, non-read or execution-enabled capabilities, role-policy drift, and ambiguous capability assignments. The owner API and `/admin/ai-agents` view expose the result and its reasons. This is explicitly a registry-consistency check, not a runtime health signal for workers, databases, or providers.
 - The task lifecycle now distinguishes a handler failure from a policy rejection. A new database guard migration permits a task to reach `failed` directly from `policy_checked` when the dispatcher cannot complete a handler.
 
 ## Trust boundaries
@@ -64,5 +65,6 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Exact code head `fd2d39b601626b1f4899aa63590044a54aa2e9a2`: CircleCI `ci/circleci: verify` passed after classifier failure isolation and strict-gate regression coverage.
 - Exact head `2694a68fbbd43c09e2bf0a02a363041ae898d60c`: CircleCI `ci/circleci: verify` passed after validated control-plane metrics, terminal-only success-rate calculations, data-quality accounting, UI integration, and focused tests.
 - New `ai-control-plane-metrics` unit coverage verifies terminal-only success-rate calculation, in-flight exclusion, malformed-envelope and unknown-state accounting, and safe handling of arbitrary intent keys.
+- New `ai-agent-configuration-readiness` unit coverage verifies current registry consistency, inactive-agent blocking, role-policy drift, duplicate assignments, unsafe capability modes, execution enablement, and missing capability references. These tests were added in the current branch update; CI verification is pending for the resulting exact head.
 - No local Bun test run is claimed; verification statements refer only to the exact-head CircleCI checks.
 - Pull request #75 remains Draft and unmerged.
