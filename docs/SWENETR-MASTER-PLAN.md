@@ -1518,3 +1518,8 @@ Added `docs/SWENETR-AI-CALLER-CLOSURE-RESIDUAL-SOURCE-AND-TEST-CROSSCHECK-PASS18
 ### AI/commerce source dependency guard — Pass 19 (2026-11-14)
 
 Added `tests/ai-module-boundary.test.ts` and `docs/SWENETR-AI-AND-COMMERCE-DEPENDENCY-GUARD-PASS19-20261114.md`. The new source contract recursively rejects route/component imports of AI modules except the documented pure capability-registry presentation import in `routes/ai.tsx`, and rejects commerce-to-AI imports. It covers static, side-effect and literal dynamic import specifiers with relative and `@/` alias resolution. The guard has not yet been executed; computed imports, custom aliases, generated code, bundle isolation and transport parity remain outside its proof. No runtime or financial-policy change.
+
+
+### Client/server AI bundle isolation — Pass 20 (2026-11-14)
+
+Added `scripts/verify-ai-client-server-boundary.mjs`, `bun run check:ai-client-server-boundary`, and a CircleCI step after the production build. The check requires AI persistence markers in `dist/server` and rejects the seven AI control-plane table names plus selected ledger mutation symbols in `dist/client`. This is a targeted artifact marker contract, not a complete semantic graph or transport/security proof. Exact-head CI is pending. No runtime, schema, financial-policy or deployment change.
