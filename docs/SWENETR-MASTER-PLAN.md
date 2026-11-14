@@ -1197,3 +1197,10 @@ The active product-architecture workstream is now tracked in `docs/SWENETR-CORE-
 This source-backed map distinguishes the SWENETR commerce core from PDSE and AI-support tooling, inventories current product routes and server entrypoints, and identifies the order/inventory/route/financial transaction seams that must remain intact during modular-monolith decomposition.
 
 **Current status:** architecture reconciliation only; no implementation contract is frozen and no runtime or financial behavior is changed. The next task is the statement-level write ownership matrix for the five core commands listed in the reconciliation artifact. The public-read module extraction is intentionally deferred until that matrix establishes the relevant invariants and test coverage.
+
+
+### Core command ownership matrix — 2026-11-14
+
+The first statement-level write ownership trace is now recorded in `docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md`. It covers order placement, order acceptance/cancellation/fulfillment, product listing creation, inventory replenishment and stockout route creation. It links current write targets to logical domain owners, migration guards, readback behavior and test sources.
+
+The current architecture must preserve the atomic/reconciled order-placement boundary, the cross-context fulfillment coordinator, trigger-applied restock event path and immutable route-chain compatibility link. This is still source reconciliation, not an authorization to refactor. Delegated financial writes, all stock writers, and canonical identity lifecycle remain open before any runtime extraction.
