@@ -207,6 +207,39 @@ describe("mission child dispatch readiness", () => {
     expect(getterCalls).toBe(0);
   });
 
+  test("snapshots child inputs without invoking task-envelope getters", () => {
+    let getterCalls = 0;
+    const untrustedTask = Object.defineProperty({}, "taskId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return childTask.taskId;
+      },
+    });
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: untrustedTask,
+        authorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_children",
+    });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects a malformed terminal child before treating it as merely non-queued", () => {
     const result = planReadyMissionChildDispatches({
       parentTask,
