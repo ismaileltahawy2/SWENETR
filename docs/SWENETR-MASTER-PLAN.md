@@ -1498,3 +1498,8 @@ Added `docs/SWENETR-AI-EXTERNAL-CALLER-AND-COMPOSITION-ROOT-BOUNDARY-AUDIT-PASS1
 ### AI consumer inventory across routes, components and tests — Pass 15 (2026-11-14)
 
 Added `docs/SWENETR-AI-CONSUMER-INVENTORY-ROUTE-COMPONENT-TEST-SCAN-PASS15-20261114.md`. Inspected the bounded set of 47 route/non-UI component TSX files, 15 component barrels, 17 app/server support modules and all 37 AI/task/approval-named tests at source snapshot `8635b9b2daccb232d86ae14e9d4eba158ea316dc`. Confirmed the five mapped AI route consumers, supplier route's prepare-only use, absence of other AI consumers in the inspected component set, and the distinction between AI module tests and source-coupled tests. Remaining commerce-module, generated-artifact, script/config and repository-wide dynamic/re-export scans remain open. No runtime or policy changes.
+
+
+### AI-to-commerce dependency direction — Pass 16 (2026-11-14)
+
+Added `docs/SWENETR-AI-TO-COMMERCE-DEPENDENCY-DIRECTION-SCAN-PASS16-20261114.md`. Fetched all 58 tracked `src/lib/commerce/*.ts` modules at source snapshot `f4c20d5ba6687696e8d99e177d6595c497089e17` and found no static AI-module, AI-server-function or agent-task dispatch imports. This supports, but does not prove globally, the intended one-way dependency rule: commerce owns domain behavior and AI orchestration must not become a dependency of commerce writers or query modules. Generated/build/config and dynamic import closure remain open. Documentation-only; no tests/build/runtime changes.
