@@ -26,8 +26,47 @@ export function deriveAiMissionProgress(
   maxConcurrency = 2,
 ): AiMissionProgress | { accepted: false; executable: false; reason:
   "invalid_plan" | "invalid_snapshot" | "invalid_concurrency" } {
-  if (!plan.accepted || plan.executable !== false || !Array.isArray(plan.orderedSteps) ||
+  if (!plan || typeof plan !== "object" || plan.accepted !== true ||
+      plan.executable !== false || typeof plan.goal !== "string" ||
+      !Array.isArray(plan.orderedSteps) ||
       plan.orderedSteps.length < 1 || plan.orderedSteps.length > 8) {
+    return { accepted: false, executable: false, reason: "invalid_plan" };
+  }
+  const planIds = new Set<string>();
+  for (const step of plan.orderedSteps) {
+    if (!step || typeof step !== "object" ||
+        typeof step.stepId !== "string" || !/^[a-z][a-z0-9_-]{0,47}$/.test(step.stepId) ||
+        planIds.has(step.stepId) || typeof step.capabilityId !== "string" ||
+        !step.capabilityId.trim() || typeof step.assignedAgentId !== "string" ||
+        !step.assignedAgentId.trim() || !Array.isArray(step.dependsOn) ||
+        step.dependsOn.some((id) => typeof id !== "string")) {
+      return { accepted: false, executable: false, reason: "invalid_plan" };
+    }
+    planIds.add(step.stepId);
+  }
+  for (const step of plan.orderedSteps) {
+    if (new Set(step.dependsOn).size !== step.dependsOn.length ||
+        step.dependsOn.includes(step.stepId) ||
+        step.dependsOn.some((dependency) => !planIds.has(dependency))) {
+      return { accepted: false, executable: false, reason: "invalid_plan" };
+    }
+  }
+  // Reject forged cyclic graphs even if a caller bypasses the plan validator.
+  const visited = new Set<string>();
+  const visiting = new Set<string>();
+  const byId = new Map(plan.orderedSteps.map((step) => [step.stepId, step]));
+  const hasCycle = (id: string): boolean => {
+    if (visiting.has(id)) return true;
+    if (visited.has(id)) return false;
+    visiting.add(id);
+    for (const dependency of byId.get(id)!.dependsOn) {
+      if (hasCycle(dependency)) return true;
+    }
+    visiting.delete(id);
+    visited.add(id);
+    return false;
+  };
+  if (plan.orderedSteps.some((step) => hasCycle(step.stepId))) {
     return { accepted: false, executable: false, reason: "invalid_plan" };
   }
   if (!Number.isSafeInteger(maxConcurrency) || maxConcurrency < 1 || maxConcurrency > 3) {
