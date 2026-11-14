@@ -1513,3 +1513,8 @@ Added `docs/SWENETR-AI-CONSUMER-INVENTORY-SCRIPTS-CONFIG-GENERATED-ROUTES-PASS17
 ### Residual source and adjacent test caller cross-check — Pass 18 (2026-11-14)
 
 Added `docs/SWENETR-AI-CALLER-CLOSURE-RESIDUAL-SOURCE-AND-TEST-CROSSCHECK-PASS18-20261114.md`. Inspected the eight remaining unreviewed tracked TS/TSX/JS source files and ten adjacent account/security/commerce/stockout tests. No additional AI task consumer was found. Three non-AI tests read the shared commerce composition root for other contracts and must be considered in any future extraction. This substantially expands the bounded caller map but does not prove the absence of computed imports, unresolved aliases, generated/runtime references or external consumers. No runtime or policy changes.
+
+
+### AI/commerce source dependency guard — Pass 19 (2026-11-14)
+
+Added `tests/ai-module-boundary.test.ts` and `docs/SWENETR-AI-AND-COMMERCE-DEPENDENCY-GUARD-PASS19-20261114.md`. The new source contract recursively rejects route/component imports of AI modules except the documented pure capability-registry presentation import in `routes/ai.tsx`, and rejects commerce-to-AI imports. It covers static, side-effect and literal dynamic import specifiers with relative and `@/` alias resolution. The guard has not yet been executed; computed imports, custom aliases, generated code, bundle isolation and transport parity remain outside its proof. No runtime or financial-policy change.
