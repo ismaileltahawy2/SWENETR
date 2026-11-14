@@ -26,7 +26,8 @@ describe("AI agent configuration readiness", () => {
 
   test("detects unassigned, duplicate, and prepare capability assignments", () => {
     const [agent] = Object.values(AI_AGENTS);
-    const [readCapability, ...remaining] = listAgentCapabilities();
+    const readCapability = listAgentCapabilities().find((entry) => entry.mode === "read")!;
+    const remaining = listAgentCapabilities().filter((entry) => entry.id !== readCapability.id);
     const prepareCapability = {
       ...readCapability,
       id: "test.prepare.capability",
