@@ -674,6 +674,81 @@ test("persisted dispatch readiness never invokes an authorization-context getter
   }
 });
 
+test("persisted dispatch readiness rejects authorization maps with extra child grants", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const authorizationByTaskId = {
+      [childId]: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      "99999999-9999-4999-8999-999999999999": {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+    };
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId,
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("persisted dispatch readiness rejects inherited authorization-map prototypes", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const authorizationByTaskId = Object.assign(
+      Object.create({ [childId]: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      } }),
+      {},
+    );
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId,
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "authorization_context_missing",
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("mission cancellation projection never proposes force-cancelling an executing child", async () => {
   const db = createDb();
   try {
