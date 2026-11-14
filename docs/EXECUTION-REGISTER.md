@@ -579,3 +579,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Separated brittle source-position assertions from behavioral obligations: order lifecycle, session same-handle, login rate limits, stock rollback, commission conservation, identity reviewer authorization, TAHAWY read-only state and AI tenant/principal scope.
 - Selected `getPublicStats` as a candidate—not approved—first vertical slice, subject to caller closure, public DTO privacy, exact binding semantics and TanStack production-build/re-export proof.
 - No runtime/source/schema/migration/ledger/policy changes; tests and production build not run. Extraction remains blocked pending evidence.
+
+
+## Server request-context contract — 2026-11-14
+
+- Committed `docs/SWENETR-SERVER-REQUEST-CONTEXT-CONTRACT-AND-PROOF-PLAN-20261114.md` with branch-source evidence and an explicit proof matrix.
+- Recorded key existing semantics: optional Cloudflare D1 binding; raw `requireDb()` versus explicitly session-bound `withSession("first-primary")`; cookie-backed `currentUser` with a raw-DB default; trusted `cf-connecting-ip` dependency; 15-minute rate-limit window; and separate AI/owner authorization layers.
+- Ordered next work: complete server-export caller inventory, classify every `currentUser` call, trace D1 handle continuity, map TanStack transport contracts, and add behavior-equivalence tests before any extraction.
+- No runtime source, schema, tests, financial behavior, production configuration, merge or deployment changed. Tests/build were not run.
