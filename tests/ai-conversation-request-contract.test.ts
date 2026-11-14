@@ -94,6 +94,23 @@ describe("bounded AI conversation request and intent resolution", () => {
     });
   });
 
+  test("does not discard denied alternatives to make an ambiguous proposal appear unique", () => {
+    expect(resolveAiIntentProposal({ candidates: [
+      { capabilityId: "catalog.public.read", confidence: 0.99 },
+      { capabilityId: "inventory.merchant.read-own", confidence: 0.99 },
+    ] }, "customer")).toEqual({
+      status: "clarification_required",
+      reason: "ambiguous_candidates",
+    });
+    expect(resolveAiIntentProposal({ candidates: [
+      { capabilityId: "catalog.public.read", confidence: 0.99 },
+      { capabilityId: "future.unregistered.read", confidence: 0.99 },
+    ] }, "customer")).toEqual({
+      status: "clarification_required",
+      reason: "ambiguous_candidates",
+    });
+  });
+
   test("does not let a classifier select unknown, role-denied or non-read capabilities", () => {
     expect(resolveAiIntentProposal({ candidates: [
       { capabilityId: "finance.money.move", confidence: 1 },
