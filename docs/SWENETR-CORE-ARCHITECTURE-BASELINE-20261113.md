@@ -274,3 +274,8 @@ The core architecture now references `SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TR
 ### Inventory quantity ownership closure pass — 2026-11-14
 
 The core write map now has a dedicated source dossier at `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. It separates listing initialization, order decrement, cancellation restore and event-driven merchant restock, and distinguishes listing pause/hide from stock quantity. The current `commerce.functions.ts` has two direct stock UPDATE statements; restock quantity is applied by the 0172 trigger. Repository-wide trigger/writer completeness remains open.
+
+
+## Inventory and stockout entitlement evidence — 2026-11-14
+
+The current persistence model keeps `products.stock` on the Product Listing row while Inventory & Availability is the logical owner of quantity and replenishment semantics. The source-backed write inventory is recorded in `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. The restock-epoch and horizontal-entitlement trigger chain, including migrations 0172–0174, 0180 and 0202, is reconciled in `SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md`. These are evidence maps, not authorization to change schema, extract services, or alter eligibility/financial policy. Historical route epochs that are NULL remain unknown; production applied-migration state is unverified.
