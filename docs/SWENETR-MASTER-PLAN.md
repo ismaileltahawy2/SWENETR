@@ -1338,3 +1338,7 @@ A focused source scan records 47 imports in `commerce.functions.ts` (26 commerce
 
 ### Source-code contract dependency graph — 2026-11-14
 A separate source-backed dependency subgraph is now documented in `docs/SWENETR-SOURCE-CODE-CONTRACT-DEPENDENCY-MAP-20261114.md`. It distinguishes static imports, function delegation, D1 transaction coordination and persisted-data ownership instead of conflating them with conceptual context edges. It confirms the current API composition root, reviewed dependency-injected query/writer seams, AI read/evidence boundary, and request/session/test constraints that must be preserved before any extraction. This remains a bounded inspection, not a repository-wide DAG or a runtime refactor authorization.
+
+
+### Bounded-context dependency evidence status — 2026-11-14
+The 50 conceptual directed edges now have a conservative evidence status: 34 source-confirmed, 10 target-proposed and six unresolved. See schemas/swenetr-core-context-dependency-edges-v1-draft.json and the dependency semantics/cycle audit. Source-confirmed means the relationship has supporting inspected source or migration evidence; it does not mean the contexts are independently deployed or that a direct module import exists. Target-proposed edges remain architectural proposals, and unresolved edges cannot be inferred from registry adjacency. Runtime extraction and ownership decisions remain separately gated.
