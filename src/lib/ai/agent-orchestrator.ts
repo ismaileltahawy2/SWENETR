@@ -93,7 +93,9 @@ export async function dispatchAgentTask(input: {
   if (!plan.accepted) {
     return { status: "rejected", reason: plan.reason };
   }
-  const handler = input.handlers[plan.agent.id];
+  const handler = Object.prototype.hasOwnProperty.call(input.handlers, plan.agent.id)
+    ? input.handlers[plan.agent.id]
+    : undefined;
   if (!handler) {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_unavailable" };
   }
