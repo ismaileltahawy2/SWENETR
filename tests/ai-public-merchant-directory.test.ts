@@ -8,6 +8,7 @@ test("public merchant directory remains on the registered read-only capability p
   const factory = read("src/lib/ai/server-task-factory.ts");
   const authorization = read("src/lib/ai/task-authorization.ts");
   const api = read("src/lib/api/commerce.functions.ts");
+  const agent = read("src/lib/ai/public-platform-intelligence-agent.ts");
   const query = read("src/lib/commerce/public-merchant-queries.ts");
   const projection = read("src/lib/ai/commerce-read-projections.ts");
   const workspace = read("src/routes/ai.tsx");
@@ -16,8 +17,9 @@ test("public merchant directory remains on the registered read-only capability p
   expect(factory).toContain('input.capabilityId === "merchants.public.directory.read" ? "merchants"');
   expect(authorization).toContain('resource.type !== "public_merchant_summary"');
   expect(api).toContain('"merchants.public.directory.read"');
-  expect(api).toContain("listPublicMerchantSummaries(db)");
-  expect(api).toContain(".map(projectAiPublicMerchantSummary)");
+  expect(api).toContain('"platform-intelligence": createPublicPlatformIntelligenceHandler(db)');
+  expect(agent).toContain("listPublicMerchantSummaries(db)");
+  expect(agent).toContain(".map(projectAiPublicMerchantSummary)");
   expect(query).toContain("users.role='merchant'");
   expect(query).toContain("users.full_name");
   expect(query).toContain("COUNT(products.id) AS product_count");
@@ -84,6 +86,7 @@ test("public platform statistics remain aggregate-only and capability constraine
   const authorization = read("src/lib/ai/task-authorization.ts");
   const contract = read("src/lib/ai/task-result-contract.ts");
   const api = read("src/lib/api/commerce.functions.ts");
+  const agent = read("src/lib/ai/public-platform-intelligence-agent.ts");
   const query = read("src/lib/commerce/public-stats-queries.ts");
   const workspace = read("src/routes/ai.tsx");
 
@@ -91,8 +94,9 @@ test("public platform statistics remain aggregate-only and capability constraine
   expect(factory).toContain('input.capabilityId === "platform.public.stats.read" ? "platform"');
   expect(authorization).toContain('resource.type !== "public_platform_stats"');
   expect(contract).toContain('"platform.public.stats.read": z.object({');
-  expect(api).toContain("getPublicPlatformStats(db)");
-  expect(api).toContain("projectAiPublicPlatformStats(await getPublicPlatformStats(db))");
+  expect(api).toContain('"platform-intelligence": createPublicPlatformIntelligenceHandler(db)');
+  expect(agent).toContain("getPublicPlatformStats(db)");
+  expect(agent).toContain("projectAiPublicPlatformStats(await getPublicPlatformStats(db))");
   expect(query).toContain("COUNT(*) FROM users");
   expect(query).toContain("COUNT(*) FROM products");
   expect(query).toContain("COUNT(*) FROM orders");
