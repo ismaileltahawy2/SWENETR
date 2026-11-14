@@ -11,6 +11,7 @@ export function proposeAiIntentFromMessage(
 ): { candidates: Array<{ capabilityId: string; confidence: number; resourceId?: string }> } {
   const text = message.toLocaleLowerCase();
   const candidates: Array<{ capabilityId: string; confidence: number; resourceId?: string }> = [];
+  const hasUnsupportedQualifier = /\\b(under|below|over|above|between|cheapest|cheaper|expensive|price|brand|category|near|nearby|last week|last month|today|yesterday|low stock|out of stock)\\b|أقل|أكثر|أرخص|أغلى|السعر|سعر|فئة|تصنيف|أقرب|بالقرب|آخر أسبوع|آخر شهر|اليوم|أمس|قليل المخزون|نفد المخزون/.test(text);
   const add = (capabilityId: string, resourceId?: string) => {
     candidates.push({
       capabilityId,
