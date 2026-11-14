@@ -386,3 +386,6 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Tenant, principal, role, and exact snapshot clock remain bound to the parent mission before an agent candidate can be proposed.
 - Regression tests cover cross-tenant, cross-principal, cross-role, identity accessor, and resource-owner accessor cases.
 - This hardening does not enable dispatch: the readiness result remains executable=false, and handlers are never invoked.
+- Handler registries are also restricted to plain own-data-property maps; inherited handler entries, symbols, and accessor-backed entries are rejected before readiness evaluation.
+- The persisted composition layer requires an exact one-to-one authorization-context map for the verified child-task set; inherited maps, extra grants, missing entries, and accessor-backed entries are rejected.
+- SQLite regression tests confirm these rejections leave child task state and version unchanged.
