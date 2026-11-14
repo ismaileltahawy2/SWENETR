@@ -1280,3 +1280,9 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 ### Account and privileged-actor architecture boundary
 - Authentication/session identity, account role, business verification and privileged owner/reviewer capabilities must remain distinct. Registration's self-selected role does not itself establish verified merchant/supplier status. See `SWENETR-ACCOUNT-SESSION-ROLE-AND-PRIVILEGED-ACTOR-BOUNDARIES-20261114.md`.
 - Preserve separate `SWENETR_ADMIN_USER_ID` and `SWENETR_OWNER_USER_ID` capability boundaries unless an explicit security decision authorizes consolidation. Define account lifecycle and role-change semantics before adding those commands.
+
+
+### Merchant and supplier bounded-context boundary
+- Keep canonical product identity, merchant listing, merchant inventory, supplier onboarding/verification, supplier offer/supply and order fulfillment as distinct coordinated contexts. See `SWENETR-MERCHANT-PRODUCT-LIFECYCLE-AND-SUPPLIER-WORKSPACE-BOUNDARY-20261114.md`.
+- Supplier role and AI workspace preparation do not constitute verified supplier status or commercial capability. Supplier offers, inventory, order acceptance/fulfillment and pricing remain explicitly blocked until ownership and onboarding contracts are designed.
+- Any future merchant listing edit/re-activation must preserve immutable order snapshots and add explicit concurrency/idempotency and canonical-review rules.
