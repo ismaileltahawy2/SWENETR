@@ -1450,3 +1450,43 @@ test("persisted result projection keeps the original request snapshot across its
     db.close();
   }
 });
+
+
+test("persisted result projection accepts handler-failed children without synthetic result records", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const policy = await transitionAiTaskRun(asD1(db), {
+      taskId: childId, from: "queued", to: "policy_checked", expectedVersion: 0,
+      actor: { kind: "system", id: "policy" },
+      reasonCode: "policy_checked", now: "2026-11-14T10:01:01.000Z",
+    });
+    expect(policy).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+    const failed = await transitionAiTaskRun(asD1(db), {
+      taskId: childId, from: "policy_checked", to: "failed", expectedVersion: 1,
+      actor: { kind: "system", id: "agent-orchestrator" },
+      reasonCode: "handler_failed", now: "2026-11-14T10:01:02.000Z",
+    });
+    expect(failed).toMatchObject({ ok: true, state: "failed", version: 2 });
+    const projection = await projectPersistedMissionResults(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-14T10:01:03.000Z", staleAfterMs: 300_000, results: [],
+    });
+    expect(projection).toMatchObject({
+      accepted: true, executable: false,
+      progress: { outcome: "failed", states: { catalog: "failed" } },
+      terminalParentState: "failed",
+      summary: { total: 0 },
+    });
+  } finally {
+    db.close();
+  }
+});
