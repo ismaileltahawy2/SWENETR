@@ -107,8 +107,8 @@ function AdminAiAgentControlPlanePage() {
 
             <section style={{ display: "grid", gap: 12 }}>
               <h2 style={{ margin: 0 }}>الوكلاء المسجلون ({data.agents.length})</h2>
-              {data.agents.map((agent) => (
-                <article key={agent.id} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
+              {data.agents.map((agent, agentIndex) => (
+                <article key={`${agent.id}-${agentIndex}`} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                     <div>
                       <h3 style={{ margin: 0 }}>{agent.name}</h3>
@@ -137,8 +137,8 @@ function AdminAiAgentControlPlanePage() {
                   <div>
                     <strong>الصلاحيات المربوطة</strong>
                     <ul style={{ marginBottom: 0 }}>
-                      {agent.capabilities.map((capability) => (
-                        <li key={capability.capabilityId} style={{ marginBlock: 6 }}>
+                      {agent.capabilities.map((capability, capabilityIndex) => (
+                        <li key={`${capability.capabilityId}-${capabilityIndex}`} style={{ marginBlock: 6 }}>
                           <code>{capability.capabilityId}</code>
                           {" · "}إجمالي آخر المهام: {capability.metrics.total}
                           {" · "}نجاح: {capability.metrics.states.succeeded ?? 0}
