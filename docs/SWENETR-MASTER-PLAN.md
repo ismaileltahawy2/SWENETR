@@ -1205,3 +1205,7 @@ The first statement-level write ownership trace is now recorded in `docs/SWENETR
 
 The current architecture must preserve the atomic/reconciled order-placement boundary, the cross-context fulfillment coordinator, trigger-applied restock event path and immutable route-chain compatibility link. This is still source reconciliation, not an authorization to refactor. Delegated financial writes, all stock writers, and canonical identity lifecycle remain open before any runtime extraction.
 \n\n### Fulfillment financial sub-transaction architecture trace — 2026-11-14\n\nThe core command matrix now distinguishes the order fulfillment allocation transaction from the separate held referral reserve settlement writer. The latter reclassifies held reserve amounts into held reward/surplus destinations, persists path/route evidence and commits an audit record; it does not pay recipients or enable external money movement. Attribution, ledger, route and inventory ownership boundaries remain separate. Reversal/compensation lineage and full test-to-statement traceability remain open before any writer extraction.\n
+
+### Core repository inventory refresh — 2026-11-14
+
+The machine-readable source reconciliation has been refreshed to the inspected repository snapshot: 213 migrations, 20 route-directory entries and 145 test-directory entries. Duplicate numeric migration prefixes and the separate AI-support route surface are now explicitly recorded. These are source-tree counts only and do not prove applied migration order or production database state.
