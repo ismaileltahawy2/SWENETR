@@ -1264,3 +1264,37 @@ test("direct child dispatch readiness rejects accessor-backed request fields wit
     .toMatchObject({ accepted: false, executable: false, reason: "invalid_parent" });
   expect(calls).toBe(0);
 });
+
+
+test("persisted result projection accepts policy-rejected children without synthetic result records", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const rejected = await transitionAiTaskRun(asD1(db), {
+      taskId: childId, from: "queued", to: "rejected", expectedVersion: 0,
+      actor: { kind: "system", id: "policy" },
+      reasonCode: "policy_rejected", now: "2026-11-14T10:01:01.000Z",
+    });
+    expect(rejected).toMatchObject({ ok: true, state: "rejected", version: 1 });
+    const projection = await projectPersistedMissionResults(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-14T10:01:02.000Z", staleAfterMs: 300_000, results: [],
+    });
+    expect(projection).toMatchObject({
+      accepted: true, executable: false,
+      progress: { outcome: "failed", states: { catalog: "failed" } },
+      terminalParentState: "failed",
+      summary: { total: 0 },
+    });
+  } finally {
+    db.close();
+  }
+});
