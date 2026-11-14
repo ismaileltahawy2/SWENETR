@@ -58,20 +58,34 @@ export function projectMissionChildResults(input: {
   plan: ValidatedMissionPlan;
   children: unknown;
 }): MissionChildResultProjection {
-  const parentSnapshot = snapshotPlainData(input?.parentTask);
+  if (!input || typeof input !== "object") {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const parentSnapshot = snapshotPlainData(input.parentTask);
   const parsedParent = aiTaskEnvelopeSchema.safeParse(parentSnapshot);
   if (!parsedParent.success || parsedParent.data.mode !== "read" ||
       parsedParent.data.parentTaskId !== null || parsedParent.data.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
-  if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
-      !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
-      input.plan.orderedSteps.length > 8 ||
-      new Set(input.plan.orderedSteps.map((step) => step.stepId)).size !== input.plan.orderedSteps.length) {
+  const planSnapshot = snapshotPlainData(input.plan);
+  if (!planSnapshot || typeof planSnapshot !== "object" || Array.isArray(planSnapshot)) {
     return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
   }
-  const allowedSteps = new Set(input.plan.orderedSteps.map((step) => step.stepId));
-  if (!Array.isArray(input.children) || input.children.length > input.plan.orderedSteps.length) {
+  const planRecord = planSnapshot as Record<string, unknown>;
+  const steps = planRecord.orderedSteps;
+  if (planRecord.accepted !== true || planRecord.executable !== false ||
+      !Array.isArray(steps) || steps.length < 1 || steps.length > 8 ||
+      steps.some((step) => !step || typeof step !== "object" || Array.isArray(step) ||
+        typeof (step as Record<string, unknown>).stepId !== "string" ||
+        !/^[a-z][a-z0-9_-]{0,47}$/.test((step as Record<string, unknown>).stepId as string))) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+  }
+  const stepIds = steps.map((step) => (step as Record<string, unknown>).stepId as string);
+  if (new Set(stepIds).size !== stepIds.length) {
+    return { accepted: false, executable: false, reason: "invalid_children", detail: "invalid_plan" };
+  }
+  const allowedSteps = new Set(stepIds);
+  if (!Array.isArray(input.children) || input.children.length > steps.length) {
     return { accepted: false, executable: false, reason: "invalid_children" };
   }
 
