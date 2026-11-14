@@ -419,3 +419,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The result projection validates every plan step against the server capability and agent registries, including steps that do not yet have persisted child results.
 - Unknown capabilities, non-read capabilities, stale or forged agent assignments, invalid dependency references, duplicate dependencies, self-dependencies, and dependency cycles fail closed before lifecycle aggregation.
 - Added regression coverage for forged unmaterialized steps and dependency cycles. This remains a read-only projection with no persistence, state transitions, retries, or dispatch.
+
+
+### Audit-bound persisted mission result projection (2026-11-14)
+- Added a read-only composition layer that first loads the verified parent/child audit snapshot and then binds each supplied result to the exact persisted child task envelope and task ID.
+- Results are rejected for unknown or duplicate child IDs, invalid task/tenant/resource evidence, task/result status disagreement, or missing results for terminal result-bearing child states.
+- The authoritative lifecycle progress and parent version come from the verified persisted snapshot, not caller-supplied state or version fields.
+- Result collections are snapshotted as bounded plain data before inspection; accessor-backed values are rejected without invoking getters.
+- SQLite regression coverage verifies the snapshot-bound projection, unchanged parent/child ledger states, duplicate/unknown result rejection, and state/result disagreement. No result persistence, state transition, retry, or dispatch is enabled.
