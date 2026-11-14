@@ -60,6 +60,8 @@ WHEN NOT EXISTS (
         AND json_extract(parent_resource.value,'$.id')=json_extract(child.envelope_json,'$.resourceScope[0].id')
         AND json_extract(parent_resource.value,'$.tenantId')=NEW.tenant_id
     )
+    AND julianday(json_extract(child.envelope_json,'$.createdAt'))>=julianday(json_extract(parent.envelope_json,'$.createdAt'))
+    AND julianday(json_extract(child.envelope_json,'$.expiresAt'))<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
     AND julianday(NEW.created_at)>=julianday(json_extract(parent.envelope_json,'$.createdAt'))
     AND julianday(NEW.created_at)<julianday(json_extract(parent.envelope_json,'$.expiresAt'))
     AND julianday(NEW.created_at)>=julianday(json_extract(child.envelope_json,'$.createdAt'))
