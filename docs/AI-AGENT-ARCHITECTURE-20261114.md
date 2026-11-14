@@ -221,3 +221,13 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The deterministic conversation parser now normalizes both Arabic-Indic and Persian digits to ASCII before extracting an explicitly labeled order ID.
 - This allows Arabic users to provide order identifiers using their keyboard's native digit set while preserving the existing requirement that the identifier be explicitly labeled and then ownership-checked by the server.
 - Added regression coverage for both digit sets. No identifier is inferred from ordinary status wording.
+
+
+## Unified ecosystem roster and system-wide delivery plan
+
+- Added `docs/AI-AGENT-ECOSYSTEM-ROADMAP.md` as the cross-agent architecture map: shared runtime, mission planning, policy enforcement, specialist boundaries, autonomy tiers, workstreams, and definition of done.
+- Added `src/lib/ai/agent-ecosystem-catalog.ts` as the canonical product-level roster. It distinguishes active product responsibilities from planned specialists and validates that active entries map to real runtime registrations.
+- The owner-only control plane now exposes and displays the full roster, each specialist's responsibility, autonomy boundary, dependencies, and whether a runtime registration exists.
+- The catalog is descriptive only. Planned finance, engineering, fraud, marketing, channel, shopping, compatibility, demand, opportunity, product-management, and AI-evolution agents receive no executable registration, capability, handler, credential, or data access.
+- Added regression coverage for unique catalog identities, runtime reference integrity, immutability, non-dispatchability of planned entries, and approval-gated finance/engineering/evolution boundaries.
+- This consolidates the product-level agent ecosystem without falsely enabling unrestricted delegation. Multi-agent mission execution remains a distinct implementation workstream and is explicitly disabled until each child task can be independently authorized, scoped, cancelled, audited, and reduced.
