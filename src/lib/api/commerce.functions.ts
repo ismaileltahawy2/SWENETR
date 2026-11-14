@@ -560,12 +560,12 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     if (data.principal.kind !== "human" || data.principal.id !== actor.id) {
       return { ok: false as const, reason: "human_session_required" as const };
     }
-    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1 || data.intent !== data.capabilityIds[0]) {
+    if (data.mode !== "read" || data.resourceScope.length !== 1 || data.capabilityIds.length !== 1 || data.intent !== data.capabilityIds[0] || data.capabilityIds[0] !== request.capabilityId) {
       return { ok: false as const, reason: "unsupported_read_request" as const };
     }
 
     const resource = data.resourceScope[0];
-    const capabilityId = data.capabilityIds[0];
+    const capabilityId: ReadCapabilityId = request.capabilityId;
     const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
       : resource.type === "public_merchant_summary" ? "merchants"
         : resource.type === "public_platform_stats" ? "platform"
