@@ -1266,3 +1266,7 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 ### Read-model payload discipline
 - Public catalog/directory/counters remain display-only. Label public registrations as total accounts, not customers. Keep merchant order reads merchant-scoped and replace wildcard DTO expansion with explicit operational fields before expanding the dashboard contract. See `SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md`.
+
+
+### Order placement transaction boundary
+- Treat stock decrement, pending order, one created event and optional immutable route snapshot as one atomic placement unit. Replays validate immutable request identity and durable evidence, not current mutable product price. This is not payment/settlement. See `SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md`.
