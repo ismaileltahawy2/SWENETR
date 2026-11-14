@@ -127,6 +127,28 @@ describe("AI agent orchestrator and first runtime", () => {
     expect(invoked).toBe(false);
   });
 
+  test("forwards in-flight caller cancellation and terminates the dispatch", async () => {
+    const task = makeTask();
+    const controller = new AbortController();
+    const pending = dispatchAgentTask({
+      task,
+      authorization: auth,
+      signal: controller.signal,
+      handlers: {
+        "catalog-guide": async ({ signal }) => await new Promise((resolve) => {
+          signal?.addEventListener("abort", () => resolve(validResult(task)), { once: true });
+        }),
+      },
+    });
+    await Promise.resolve();
+    controller.abort("caller_cancelled");
+    expect(await pending).toEqual({
+      status: "timed_out",
+      agentId: "catalog-guide",
+      reason: "cancelled",
+    });
+  });
+
   test("contains handler failures without retrying or leaking exception data", async () => {
     const result = await dispatchAgentTask({
       task: makeTask(), authorization: auth,
