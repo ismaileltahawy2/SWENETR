@@ -268,3 +268,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - The earlier count of 15 is retained as a prior reported value, not silently overwritten. The canonical count remains unfrozen until owner review and table/trigger ownership mapping.
 - Registry is a target index, not a runtime module map, service split, schema contract or implementation authorization.
 - No runtime code, schema, migration or financial behavior changed. No tests run.
+
+
+### Order/route/fulfillment source-to-target lifecycle reconciliation — 2026-11-14
+
+- Extended `docs/SWENETR-ORDER-ROUTE-FULFILLMENT-STATE-MACHINE-20261113.md` with the current source transition table and exact write/atomicity boundaries.
+- Distinguished implemented `pending → accepted → fulfilled/cancelled` order states from target-only `fulfillment_in_progress`, `exception` and `cancellation_pending` states.
+- Confirmed current order placement decrements listing stock directly in the same batch; a separate Stock Reservation aggregate/table is target-only.
+- Distinguished stockout-specific chain/hop statuses and immutable legacy compatibility links from a universal marketplace route state machine.
+- Recorded placement, cancellation, fulfillment, restock and stockout reroute as separate transaction boundaries to preserve.
+- Static source/migration review only. No lifecycle code, schema or business behavior changed; no tests run.
