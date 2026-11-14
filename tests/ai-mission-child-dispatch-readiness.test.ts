@@ -332,4 +332,104 @@ describe("mission child dispatch readiness", () => {
       detail: "child_task_id_mismatch",
     });
   });
+
+  test("rejects authorization contexts bound to another tenant, principal, or role", () => {
+    const cases = [
+      { ...authorizationContext, tenantId: "tenant-other" },
+      { ...authorizationContext, actorId: "user-other" },
+      { ...authorizationContext, role: "merchant" as const },
+    ];
+    for (const context of cases) {
+      const result = planReadyMissionChildDispatches({
+        parentTask,
+        plan: plan as never,
+        children: [{
+          stepId: "catalog",
+          taskId: childTask.taskId,
+          parentTaskId: parentTask.taskId,
+          state: "queued",
+          version: 0,
+          task: childTask,
+          authorizationContext: context,
+        }],
+        handlers: { "catalog-guide": async () => ({}) },
+        role: "customer",
+        now: authorizationContext.now,
+      });
+      expect(result).toMatchObject({
+        accepted: false,
+        executable: false,
+        reason: "invalid_authorization_context",
+      });
+    }
+  });
+
+  test("rejects accessor-backed authorization fields without invoking them", () => {
+    let getterCalls = 0;
+    const context = Object.defineProperties({}, {
+      authenticated: { enumerable: true, value: true },
+      actorId: { enumerable: true, get() { getterCalls += 1; return "user-1"; } },
+      role: { enumerable: true, value: "customer" },
+      tenantId: { enumerable: true, value: "user-1" },
+      now: { enumerable: true, value: authorizationContext.now },
+      resourceOwners: { enumerable: true, value: {} },
+    });
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext: context as AiTaskAuthorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_authorization_context",
+    });
+    expect(getterCalls).toBe(0);
+  });
+
+  test("rejects accessor-backed resource ownership facts without invoking them", () => {
+    let getterCalls = 0;
+    const resourceOwners = Object.defineProperty({}, '["public_catalog_product","catalog-root"]', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return "user-1";
+      },
+    });
+    const context = { ...authorizationContext, resourceOwners };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext: context as unknown as AiTaskAuthorizationContext,
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_authorization_context",
+    });
+    expect(getterCalls).toBe(0);
+  });
+
 });
