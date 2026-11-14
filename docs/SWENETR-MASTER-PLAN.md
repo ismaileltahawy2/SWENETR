@@ -1387,3 +1387,12 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 
 
 - Contract inventory follow-up: added top-level validated input field names for the validated server functions, including the shared `authInput` schema used by registration. Exact field constraints/refinements and response DTOs remain pending; this field-name index is not a replacement for source schemas.
+
+
+## High-impact server-function contract inventory — Pass 2 (2026-11-14)
+
+- Added `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS2-20261114.md` for eight high-impact handlers: order placement, order status/fulfillment, stockout route creation, held referral settlement, reporting FX conversion, owner project-share exception, TAHAWY aggregation choice and AI human approval.
+- Captured exact Zod input constraints, actor/ownership gates, first-primary session usage, write/transaction and helper boundaries, source-observed result unions, replay/readback behavior and key migration families.
+- Reaffirmed that held referral destinations are not payout, reporting FX is not settlement, TAHAWY choice is not issuance/live-currency movement, and AI approval is evidence rather than command execution.
+- Identified remaining pass-3 work: complete helper/SQL/trigger closure, all response/transport contracts, repository-wide caller/test closure, same-session contract tests, exact TanStack build/transport proof and production D1 migration-state verification.
+- Static source inspection only. No runtime/schema/migration/financial policy/ledger changes; no tests/build/deploy; no merge or public release.
