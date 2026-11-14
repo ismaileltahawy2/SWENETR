@@ -19,4 +19,17 @@ describe("AI task result API read boundaries", () => {
     expect(handler).toContain("r.state,x.result_json");
     expect(handler).toContain('if (row.state !== "succeeded" || !row.result_json)');
   });
+  test("task event history is scoped to the authenticated task owner", () => {
+    const start = source.indexOf("export const listMyAiTaskStateEvents");
+    const end = source.indexOf("/** Return a persisted result", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const handler = source.slice(start, end);
+    expect(handler).toContain("JOIN ai_task_runs r ON r.task_id=e.task_id");
+    expect(handler).toContain("r.tenant_id=?");
+    expect(handler).toContain("r.principal_kind='human' AND r.principal_id=?");
+    expect(handler).toContain("ORDER BY e.version ASC LIMIT 50");
+    expect(handler).not.toContain("actor_id");
+  });
+
 });
