@@ -261,3 +261,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Terminal children are reported separately. Executing children are never force-cancelled because the current state machine deliberately has no `executing → cancelled` edge; they require an explicit in-flight resolution path.
 - The planner does not write to the ledger, revoke credentials, dispatch, retry, or claim that cancellation has completed. A future server endpoint must reload each row and use the state ledger CAS to apply proposals.
 - Added tests for cancellable vs terminal vs executing states, cross-parent rejection, duplicate identities, invalid states, and invalid versions. Local Bun execution remains unverified.
+
+### Mission child recovery assessment boundary (2026-11-14)
+- Added a pure recovery assessor over trusted child snapshots. It validates parent linkage, unique step/task identities, state, optimistic version, strict timestamps, and rejects future-dated updates.
+- Expired queued and policy-checked children produce versioned timeout proposals that explicitly require the ledger's `allowDeadlineTimeout` gate. Expired dispatched or approval-waiting children produce proposals only where the canonical state machine permits timeout.
+- Expired executing children are never timed out automatically; they are routed to explicit in-flight resolution because an external effect may already have occurred. Stale but unexpired children are marked for reconciliation, not retried.
+- Terminal and healthy children are separated. The assessor is non-executable and performs no database writes, dispatch, retries, cancellation, or parent reconciliation.
+- Added contract tests for timeout boundaries, stale/healthy/terminal classification, executing-task protection, malformed timestamps, duplicate identities, cross-parent links, and invalid versions/thresholds. Local Bun execution remains unverified; CI must verify the exact branch head.
