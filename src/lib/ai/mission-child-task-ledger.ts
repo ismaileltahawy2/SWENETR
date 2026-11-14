@@ -4,6 +4,7 @@ import { authorizeAiTask, type AiTaskAuthorizationContext } from "./task-authori
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
@@ -32,6 +33,11 @@ export async function persistAiMissionChildTask(
     now: string;
   },
 ): Promise<PersistMissionChildTaskResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (!isValidAiTaskTimestamp(input.now) ||
       !input.authorizationContext || input.authorizationContext.authenticated !== true ||
       input.authorizationContext.now !== input.now) {
