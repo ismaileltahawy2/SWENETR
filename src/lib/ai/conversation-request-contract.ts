@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { listAgentCapabilities, type CapabilityMode, type SwenetrRole } from "./capability-registry";
+import { listAgentCapabilities, type SwenetrRole } from "./capability-registry";
 
 const boundedMessage = z.string().trim().min(1).max(2_000);
 const boundedId = z.string().trim().min(1).max(128);
