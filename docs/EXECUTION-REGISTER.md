@@ -520,3 +520,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 ### 2026-11-14 — Credential, rate-limit and request-metadata boundaries
 - Distinguished request IP metadata, D1 rate-limit persistence, credential cryptography and session/cookie resolution as separate security responsibilities. The source review records Cloudflare `cf-connecting-ip` fail-closed behavior, two-day stale-counter cleanup, 15-minute windows, caller-specific keys/thresholds, SHA-256 rate-key hashing and PBKDF2-SHA256 credential derivation (100,000 iterations, 256-bit output, including dummy derivation for unknown accounts).
 - These contracts must remain unchanged during future extraction. No auth implementation was changed and no tests were run.
+
+
+### 2026-11-14 — AI adapter and commerce ownership boundary
+- Added `docs/SWENETR-AI-ADAPTER-AND-COMMERCE-OWNERSHIP-BOUNDARY-20261114.md` after inspecting all nine AI-support server handlers, capability/action registries, task/approval/result modules and focused tests.
+- AI read adapters call commerce read queries and allowlist projections; AI ledgers persist workflow evidence only. Supplier workspace is preparation-only. Admin approval records task-bound human evidence and does not itself execute a commerce command. All current capabilities remain `executionEnabled: false`; the action-command registry is empty.
+- Recorded required separation: future execution needs a concrete domain-owned command and its own authorization, state validation, idempotency, transactional writer, readback/recovery, audit and tests. Static inspection only; no tests or runtime changes.
