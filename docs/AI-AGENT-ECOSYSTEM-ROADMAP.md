@@ -433,3 +433,10 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The audit snapshot loader now re-reads all child task rows and their complete event chains after validation, in addition to its existing parent re-read.
 - Any child row/version/state/envelope or event-chain change between the initial batched read and final validation rejects the composite snapshot.
 - Added a SQLite race regression that commits a child state transition between the two reads and verifies the snapshot fails closed. The loader does not retry or repair the changed task.
+
+
+### Result aggregation final snapshot confirmation (2026-11-14)
+- Persisted result aggregation now reloads the verified mission snapshot immediately before returning.
+- Parent version/state and every child's step, task ID, assigned agent, state, version, and latest audit timestamp must still match the initial verified snapshot.
+- Added an integration race test that changes a child after the first snapshot's final child read but during result aggregation; the projection rejects the stale result with `snapshot_changed`.
+- No state transition, result persistence, retry, or dispatch is performed.
