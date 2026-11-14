@@ -8,6 +8,7 @@ import { persistReadyMissionChildren } from "../src/lib/ai/mission-child-task-co
 import { loadMissionChildAuditSnapshot } from "../src/lib/ai/mission-child-audit-snapshot";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionReconciliation } from "../src/lib/ai/mission-persisted-reconciliation";
+import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -551,6 +552,58 @@ test("composes verified child ledger, lifecycle, and recovery into one read-only
   }
 });
 
+
+test("mission cancellation projection never proposes force-cancelling an executing child", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const transitions = [
+      { from: "queued", to: "policy_checked", expectedVersion: 0, at: "2026-11-14T10:01:01.000Z" },
+      { from: "policy_checked", to: "dispatched", expectedVersion: 1, at: "2026-11-14T10:01:02.000Z" },
+      { from: "dispatched", to: "executing", expectedVersion: 2, at: "2026-11-14T10:01:03.000Z" },
+    ] as const;
+    for (const transition of transitions) {
+      const result = await transitionAiTaskRun(asD1(db), {
+        taskId: childId,
+        from: transition.from,
+        to: transition.to,
+        expectedVersion: transition.expectedVersion,
+        actor: { kind: "system", id: "mission-test-worker" },
+        reasonCode: "mission_test_transition",
+        now: transition.at,
+      });
+      expect(result).toMatchObject({ ok: true, state: transition.to });
+    }
+
+    const snapshot = await loadMissionRecoverySnapshot(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      role: "customer", now: "2026-11-14T10:01:04.000Z",
+      staleAfterMs: 300_000,
+    });
+    expect(snapshot).toMatchObject({
+      ok: true,
+      cancellation: {
+        accepted: true,
+        executable: false,
+        cancellable: [],
+        alreadyTerminal: [],
+        requiresInFlightResolution: [childId],
+      },
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "executing", version: 3 });
+  } finally {
+    db.close();
+  }
+});
 
 test("persisted reconciliation planner uses verified storage and never advances a parent task", async () => {
   const db = createDb();
