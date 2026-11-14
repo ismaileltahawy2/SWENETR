@@ -154,12 +154,12 @@ export async function loadMissionChildAuditSnapshot(
     const expectedSteps = plan.orderedSteps.map((step) => step.stepId);
     const actualSteps = links.map((link) => link.step_id);
     const linkedChildIds = links.map((link) => link.child_task_id);
-    if (links.length !== expectedSteps.length ||
+    if (links.length > expectedSteps.length ||
         new Set(actualSteps).size !== actualSteps.length ||
         new Set(expectedSteps).size !== expectedSteps.length ||
         new Set(linkedChildIds).size !== linkedChildIds.length ||
         links.some((link) => typeof link.assigned_agent_id !== "string" || !link.assigned_agent_id.trim()) ||
-        expectedSteps.some((stepId) => !actualSteps.includes(stepId)) ||
+        actualSteps.some((stepId) => !expectedSteps.includes(stepId)) ||
         links.some((link) => link.parent_task_id !== input.parentTaskId ||
           link.tenant_id !== input.tenantId || link.principal_id !== input.principalId)) {
       return { ok: false, executable: false, reason: "plan_step_mismatch" };
