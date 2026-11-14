@@ -1,0 +1,163 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const parentId = "11111111-1111-4111-8111-111111111111";
+const childId = "33333333-3333-4333-8333-333333333333";
+const tenantId = "tenant-1";
+const principalId = "user-1";
+const now = "2026-11-14T10:01:00.000Z";
+const parentEnvelope = {
+  schemaVersion: 1,
+  taskId: parentId,
+  parentTaskId: null,
+  principal: { kind: "human", id: principalId },
+  tenantId,
+  intent: "mission.read",
+  mode: "read",
+  resourceScope: [{ type: "public_catalog_product", id: "catalog-root", tenantId }],
+  capabilityIds: ["catalog.public.read"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-14T10:00:00.000Z",
+  expiresAt: "2026-11-14T10:10:00.000Z",
+};
+const plan = {
+  accepted: true,
+  executable: false,
+  goal: "Read catalog",
+  orderedSteps: [{
+    stepId: "catalog",
+    capabilityId: "catalog.public.read",
+    dependsOn: [],
+    assignedAgentId: "catalog-guide",
+  }],
+};
+
+function createDb() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const root = new URL("../migrations/", import.meta.url).pathname;
+  for (const name of [
+    "0186_ai_task_state_ledger.sql",
+    "0187_ai_task_state_transition_guards.sql",
+    "0205_ai_task_runs_start_queued.sql",
+    "0207_ai_policy_checked_failure_transition.sql",
+    "0208_ai_mission_plan_ledger.sql",
+    "0209_ai_mission_child_links.sql",
+  ]) db.exec(readFileSync(root + name, "utf8"));
+
+  db.query(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
+      parentId, tenantId, "human", principalId, "read", JSON.stringify(parentEnvelope),
+      parentEnvelope.createdAt, parentEnvelope.createdAt,
+    );
+  db.query(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,0,NULL,'queued','human',?,'task_created',?)`).run(
+      "ai-task-event:" + parentId + ":0", parentId, principalId, parentEnvelope.createdAt,
+    );
+  db.query("UPDATE ai_task_runs SET state='policy_checked',version=1,updated_at=? WHERE task_id=? AND state='queued' AND version=0")
+    .run(now, parentId);
+  db.query(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,1,'queued','policy_checked','system','policy','task_policy_authorized',?)`).run(
+      "ai-task-event:" + parentId + ":1", parentId, now,
+    );
+  db.query(`INSERT INTO ai_mission_plans
+    (parent_task_id,tenant_id,principal_id,plan_json,plan_digest,created_at)
+    VALUES (?,?,?,?,?,?)`).run(parentId, tenantId, principalId, JSON.stringify(plan), "a".repeat(64), now);
+  return db;
+}
+
+function childEnvelope(overrides: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 1,
+    taskId: childId,
+    parentTaskId: parentId,
+    principal: { kind: "human", id: principalId },
+    tenantId,
+    intent: "catalog.public.read",
+    mode: "read",
+    resourceScope: [{ type: "public_catalog_product", id: "catalog-root", tenantId }],
+    capabilityIds: ["catalog.public.read"],
+    policyVersion: "policy-v1",
+    correlationId: parentEnvelope.correlationId,
+    createdAt: "2026-11-14T10:00:30.000Z",
+    expiresAt: "2026-11-14T10:09:00.000Z",
+    ...overrides,
+  };
+}
+
+function insertChild(db: Database, envelope = childEnvelope()) {
+  db.query(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
+      childId, envelope.tenantId, envelope.principal.kind, envelope.principal.id,
+      envelope.mode, JSON.stringify(envelope), envelope.createdAt, envelope.createdAt,
+    );
+}
+
+function insertLink(db: Database, overrides: Record<string, unknown> = {}) {
+  const link = {
+    parent_task_id: parentId,
+    step_id: "catalog",
+    child_task_id: childId,
+    tenant_id: tenantId,
+    principal_id: principalId,
+    assigned_agent_id: "catalog-guide",
+    created_at: now,
+    ...overrides,
+  };
+  db.query(`INSERT INTO ai_mission_child_links
+    (parent_task_id,step_id,child_task_id,tenant_id,principal_id,assigned_agent_id,created_at)
+    VALUES (?,?,?,?,?,?,?)`).run(
+      link.parent_task_id, link.step_id, link.child_task_id, link.tenant_id,
+      link.principal_id, link.assigned_agent_id, link.created_at,
+    );
+}
+
+test("mission child link binds one immutable child task to its exact validated step", () => {
+  const db = createDb();
+  try {
+    insertChild(db);
+    insertLink(db);
+    expect(db.query("SELECT parent_task_id,step_id,child_task_id,assigned_agent_id FROM ai_mission_child_links").get())
+      .toEqual({
+        parent_task_id: parentId, step_id: "catalog", child_task_id: childId,
+        assigned_agent_id: "catalog-guide",
+      });
+    expect(() => db.query("UPDATE ai_mission_child_links SET step_id='other' WHERE child_task_id=?").run(childId)).toThrow();
+    expect(() => db.query("DELETE FROM ai_mission_child_links WHERE child_task_id=?").run(childId)).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("mission child link rejects identity, scope, capability, resource, and assignment widening", () => {
+  const cases: Array<{ child?: Record<string, unknown>; link?: Record<string, unknown> }> = [
+    { child: { tenantId: "tenant-2" } },
+    { child: { principal: { kind: "human", id: "user-2" } } },
+    { child: { parentTaskId: "44444444-4444-4444-8444-444444444444" } },
+    { child: { mode: "execute" } },
+    { child: { correlationId: "55555555-5555-4555-8555-555555555555" } },
+    { child: { policyVersion: "policy-v2" } },
+    { child: { capabilityIds: ["catalog.public.read", "platform.public.stats.read"] } },
+    { child: { resourceScope: [{ type: "public_catalog_product", id: "outside", tenantId }] } },
+    { link: { step_id: "missing" } },
+    { link: { assigned_agent_id: "buyer-support" } },
+    { link: { tenant_id: "tenant-2" } },
+    { link: { principal_id: "user-2" } },
+  ];
+  for (const entry of cases) {
+    const db = createDb();
+    try {
+      insertChild(db, childEnvelope(entry.child));
+      expect(() => insertLink(db, entry.link)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_links").get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
