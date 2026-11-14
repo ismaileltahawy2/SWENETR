@@ -149,3 +149,14 @@ test("accepts a root creation event recorded after the immutable envelope creati
     accepted: true, executable: false, state: "queued", version: 0,
   });
 });
+
+
+test("rejects accessor-backed root audit records without invoking getters", () => {
+  let calls = 0;
+  const hostileRow = Object.defineProperty({}, "task_id", {
+    enumerable: true, get() { calls += 1; return task.taskId; },
+  });
+  expect(validateMissionRootAuditChain({ row: hostileRow, events: [], now }))
+    .toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
+  expect(calls).toBe(0);
+});
