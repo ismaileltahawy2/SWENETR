@@ -34,6 +34,8 @@ const READINESS_ISSUE_LABELS: Record<string, string> = {
   capability_assignment_ambiguous: "الصلاحية مرتبطة بأكثر من وكيل",
   agent_identity_ambiguous: "معرّف الوكيل مكرر في السجل",
   capability_identity_ambiguous: "معرّف الصلاحية مكرر في السجل",
+  agent_role_policy_empty: "لا توجد أدوار مسموح بها للوكيل",
+  capability_policy_invalid: "تعريف الصلاحية يفتقد أدوارًا أو أنواع موارد صالحة",
 };
 const STATE_LABELS: Record<string, string> = {
   queued: "انتظار",
