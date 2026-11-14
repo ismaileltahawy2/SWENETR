@@ -6,6 +6,7 @@ import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledg
 import { persistReadyMissionChildren } from "../src/lib/ai/mission-child-task-coordinator";
 import { loadMissionChildAuditSnapshot } from "../src/lib/ai/mission-child-audit-snapshot";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
+import { planPersistedMissionReconciliation } from "../src/lib/ai/mission-persisted-reconciliation";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -508,6 +509,40 @@ test("composes verified child ledger, lifecycle, and recovery into one read-only
         healthy: [childId], terminal: [], timeoutCandidates: [],
       },
     });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("persisted reconciliation planner uses verified storage and never advances a parent task", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const result = await planPersistedMissionReconciliation(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId,
+      plan: plan as never, now, staleAfterMs: 300_000,
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false,
+      snapshot: { parentTaskId: parentId, parentState: "policy_checked", parentVersion: 1, childCount: 1 },
+      reconciliation: {
+        accepted: true, executable: false, ready: false,
+        reason: "projection_not_accepted",
+      },
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(parentId))
+      .toEqual({ state: "policy_checked", version: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?").get(parentId))
+      .toEqual({ count: 2 });
   } finally {
     db.close();
   }
