@@ -11,11 +11,13 @@ This catalog records the migration files visible in the branch directory, their 
 
 ## Inventory summary
 
-- Migration files found: **207**
-- Numeric range: **0001–0202**
+- Migration files found in the 2026-11-13 base inventory: **207**; five AI integrity migrations were added on 2026-11-14, bringing the observed total to **212**.
+- Numeric range after the 2026-11-14 additions: **0001–0205**
 - Missing numeric prefixes within that range: **0054, 0133, 0142**
-- Duplicate numeric prefixes: **0116: 0116_stockout_receiver_must_be_merchant.sql + 0116_tahawy_aggregation_source_reservation.sql; 0117: 0117_stockout_route_notification_status_guard.sql + 0117_tahawy_claim_requires_fulfilled_order.sql; 0118: 0118_association_tahawy_floor_remainder_surplus.sql + 0118_stockout_notification_identity_immutable.sql + 0118_stockout_notifications_are_append_only.sql; 0119: 0119_scope_notification_audit_guards.sql + 0119_tahawy_aggregation_source_amount_required.sql; 0122: 0122_association_requires_three_fulfilled_sales.sql + 0122_referral_reserve_reclassification_ledger.sql; 0123: 0123_referral_reserve_net_pool_conservation.sql + 0123_stockout_route_requires_real_sales.sql; 0180: 0180_association_requires_in_stock_matching_product.sql + 0180_referral_tree_reward_payout_disabled.sql**
+- Duplicate numeric prefixes: **0201: 0201_ai_action_manifest_ledger.sql + 0201_ai_completed_read_requires_output.sql; 0202: 0202_ai_completed_read_requires_exact_evidence.sql + 0202_stockout_route_hop_requires_three_fulfilled_sales.sql; 0116: 0116_stockout_receiver_must_be_merchant.sql + 0116_tahawy_aggregation_source_reservation.sql; 0117: 0117_stockout_route_notification_status_guard.sql + 0117_tahawy_claim_requires_fulfilled_order.sql; 0118: 0118_association_tahawy_floor_remainder_surplus.sql + 0118_stockout_notification_identity_immutable.sql + 0118_stockout_notifications_are_append_only.sql; 0119: 0119_scope_notification_audit_guards.sql + 0119_tahawy_aggregation_source_amount_required.sql; 0122: 0122_association_requires_three_fulfilled_sales.sql + 0122_referral_reserve_reclassification_ledger.sql; 0123: 0123_referral_reserve_net_pool_conservation.sql + 0123_stockout_route_requires_real_sales.sql; 0180: 0180_association_requires_in_stock_matching_product.sql + 0180_referral_tree_reward_payout_disabled.sql**
 - Migration `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` was added after the initial inventory to close the source-merchant eligibility gap; it has not been applied to a deployed database.
+- Five AI integrity migrations were added after the base inventory: `0201_ai_completed_read_requires_output.sql`, `0202_ai_completed_read_requires_exact_evidence.sql`, `0203_ai_task_output_requires_completed_status.sql`, `0204_ai_success_requires_persisted_result.sql`, and `0205_ai_task_runs_start_queued.sql`.
+- The `0201` and `0202` duplicate prefixes are ordered deterministically by the complete filename under lexical migration ordering. The new AI guards do not depend on the corresponding same-prefix stockout/action-manifest migrations; confirm the configured D1 runner's lexical order before any deployment. No production database migration is claimed.
 
 ## Sequence anomalies requiring review
 
@@ -30,6 +32,8 @@ This catalog records the migration files visible in the branch directory, their 
 - `0122`: `0122_association_requires_three_fulfilled_sales.sql` and `0122_referral_reserve_reclassification_ledger.sql` share the same numeric prefix. Confirm the migration runner's lexical ordering and whether this is intentional.
 - `0123`: `0123_referral_reserve_net_pool_conservation.sql` and `0123_stockout_route_requires_real_sales.sql` share the same numeric prefix. Confirm the migration runner's lexical ordering and whether this is intentional.
 - `0180`: `0180_association_requires_in_stock_matching_product.sql` and `0180_referral_tree_reward_payout_disabled.sql` share the same numeric prefix. Confirm the migration runner's lexical ordering and whether this is intentional.
+- `0201`: `0201_ai_action_manifest_ledger.sql` and `0201_ai_completed_read_requires_output.sql` share the same numeric prefix.
+- `0202`: `0202_ai_completed_read_requires_exact_evidence.sql` and `0202_stockout_route_hop_requires_three_fulfilled_sales.sql` share the same numeric prefix.
 
 These are filename-level observations only. A missing prefix may be intentional, and duplicate prefixes may still be deterministically ordered by full filename. Neither should be changed without checking migration tooling, deployment history and database migration records.
 
