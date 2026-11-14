@@ -526,3 +526,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added `docs/SWENETR-AI-ADAPTER-AND-COMMERCE-OWNERSHIP-BOUNDARY-20261114.md` after inspecting all nine AI-support server handlers, capability/action registries, task/approval/result modules and focused tests.
 - AI read adapters call commerce read queries and allowlist projections; AI ledgers persist workflow evidence only. Supplier workspace is preparation-only. Admin approval records task-bound human evidence and does not itself execute a commerce command. All current capabilities remain `executionEnabled: false`; the action-command registry is empty.
 - Recorded required separation: future execution needs a concrete domain-owned command and its own authorization, state validation, idempotency, transactional writer, readback/recovery, audit and tests. Static inspection only; no tests or runtime changes.
+
+
+### 2026-11-14 — Commission version and retroactive-policy boundary
+- Added `docs/SWENETR-COMMISSION-POLICY-VERSION-COMPATIBILITY-AND-RETROACTIVE-BOUNDARY-20261114.md`.
+- Active fulfillment uses current 250bp and 50/20/20/10 helpers; migration 0171 blocks new legacy/mixed-version allocation inserts, while migration 0151 preserves historical 100bp/v1 snapshots. Focused tests distinguish current admission from earlier migration-0151 compatibility fixtures.
+- Clarified that retroactive policy/specification updates do not authorize silent mutation of already persisted historical financial facts. Any historic adjustment needs a separately approved append-only reconciliation/compensation protocol. Static inspection only; no financial data, runtime, schema or migration changes; no tests run.
