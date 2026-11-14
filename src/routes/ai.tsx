@@ -22,6 +22,32 @@ type TaskEvents = Extract<TaskEventsResponse, { ok: true }>["events"];
 type StoredResultResponse = Awaited<ReturnType<typeof getMyAiTaskResult>>;
 type StoredTaskResult = Extract<StoredResultResponse, { ok: true }>;
 
+const TASK_STATE_LABELS: Record<string, string> = {
+  queued: "في قائمة الانتظار",
+  policy_checked: "اجتازت فحص الصلاحيات",
+  dispatched: "أُرسلت للمعالجة",
+  awaiting_approval: "بانتظار الموافقة",
+  executing: "قيد التنفيذ",
+  succeeded: "اكتملت",
+  rejected: "مرفوضة",
+  failed: "فشلت",
+  timed_out: "انتهت مهلتها",
+  cancelled: "أُلغيت",
+};
+const TASK_REASON_LABELS: Record<string, string> = {
+  task_created: "إنشاء المهمة",
+  task_policy_authorized: "اجتياز فحص الصلاحيات",
+  policy_checked: "تأكيد فحص السياسة",
+  adapter_completed: "اكتمال القراءة",
+  persisted_result_recovery_dispatched: "استعادة المعالجة بعد حفظ النتيجة",
+  persisted_result_recovery_succeeded: "تأكيد اكتمال المهمة بعد الاستعادة",
+};
+const TASK_ACTOR_LABELS: Record<string, string> = {
+  human: "مستخدم",
+  system: "النظام",
+  agent: "وكيل ذكي",
+};
+
 const FIELD_LABELS: Record<string, string> = {
   id: "رقم السجل", title: "المنتج", productTitle: "المنتج", productId: "معرف المنتج", displayName: "اسم التاجر", activeProductCount: "عدد المنتجات النشطة", description: "الوصف",
   category: "التصنيف", price_minor: "السعر", priceMinor: "السعر",
@@ -290,8 +316,8 @@ function AiWorkspacePage() {
                       <ol style={{ margin: 0, paddingInlineStart: 22, display: "grid", gap: 8 }}>
                         {selectedTaskEvents.events.map((event) => (
                           <li key={event.version}>
-                            <strong>{event.toState}</strong>
-                            <span> · {event.reasonCode} · {event.actorKind}</span>
+                            <strong>{TASK_STATE_LABELS[event.toState] ?? event.toState}</strong>
+                            <span> · {TASK_REASON_LABELS[event.reasonCode] ?? event.reasonCode} · {TASK_ACTOR_LABELS[event.actorKind] ?? event.actorKind}</span>
                             <small style={{ display: "block", opacity: 0.68 }}>{new Date(event.occurredAt).toLocaleString("ar-EG")}</small>
                           </li>
                         ))}
