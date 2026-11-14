@@ -344,4 +344,26 @@ describe("persisted AI task result recovery", () => {
     }
   });
 
+  test("rejects malformed recovery timestamps before database access", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      const outcome = await recoverPersistedAiTaskCompletion(db, {
+        taskId: readTask.taskId,
+        request: {
+          idempotencyKey: readTask.idempotencyKey,
+          capabilityId: readTask.capabilityIds[0],
+          principalId: readTask.principal.id,
+          tenantId: readTask.tenantId,
+          mode: "read",
+        },
+        now: "November 14, 2026",
+      });
+      expect(outcome).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });
