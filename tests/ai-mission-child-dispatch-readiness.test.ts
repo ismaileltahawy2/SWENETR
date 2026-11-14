@@ -143,6 +143,49 @@ describe("mission child dispatch readiness", () => {
     });
   });
 
+  test("rejects a forged plan assignment that differs from the active server registry", () => {
+    const forgedPlan = {
+      ...plan,
+      orderedSteps: [{
+        ...plan.orderedSteps[0],
+        assignedAgentId: "buyer-support",
+      }],
+    };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: forgedPlan as never,
+      children: [],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_plan",
+    });
+  });
+
+  test("rejects malformed plan steps without dereferencing them", () => {
+    const malformedPlan = {
+      ...plan,
+      orderedSteps: [null],
+    };
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: malformedPlan as never,
+      children: [],
+      handlers: {},
+      role: "customer",
+      now: authorizationContext.now,
+    });
+    expect(result).toMatchObject({
+      accepted: false,
+      executable: false,
+      reason: "invalid_plan",
+    });
+  });
+
   test("rejects authorization context whose actor or clock differs from the verified snapshot", () => {
     const result = planReadyMissionChildDispatches({
       parentTask,
