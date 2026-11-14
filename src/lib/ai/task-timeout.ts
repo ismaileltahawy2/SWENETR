@@ -67,8 +67,11 @@ export async function timeoutUnfinishedAiTask(
   }
   if (row.result_json) return { timedOut: false, reason: "result_already_persisted" };
 
-  const now = Date.parse(input.now);
-  const expiresAt = Date.parse(task.expiresAt);
+  const isTimestamp = (value: unknown): value is string => typeof value === "string"
+    && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)
+    && Number.isFinite(Date.parse(value));
+  const now = isTimestamp(input.now) ? Date.parse(input.now) : Number.NaN;
+  const expiresAt = isTimestamp(task.expiresAt) ? Date.parse(task.expiresAt) : Number.NaN;
   if (!Number.isFinite(now) || !Number.isFinite(expiresAt) || now < expiresAt) {
     return { timedOut: false, reason: "not_expired" };
   }
