@@ -505,3 +505,7 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added an asynchronous mutation regression proving the final result-confirmation read remains bound to the original request snapshot.
 - Added a durable SQLite handler-failure path (queued → policy_checked → failed) and verified that the mission projection accepts the terminal failure without fabricating a result row.
 - Policy rejection without a result is covered separately. Successful child completion remains the only state that requires a persisted result record.
+### Explicit partial child-persistence outcomes (2026-11-14)
+- The dependency-aware child coordinator now reports whether the selected batch was fully persisted, partially persisted, not persisted, or had no candidates selected.
+- It returns exact persisted and failed step IDs alongside each atomic child result, preventing a valid coordinator request from being mistaken for an all-success batch.
+- Added a SQLite regression where the first independent child commits and the second conflicts on a reused task ID; the response must identify the partial commit precisely.
