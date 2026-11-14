@@ -215,3 +215,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Extracted clarification copy into a pure server-side helper keyed by the validated request locale and the finite clarification-reason union.
 - English requests now receive English clarification messages; Arabic requests receive Arabic messages. Fixed copy is used without interpolating classifier diagnostics, credentials, or untrusted values.
 - Added coverage for all seven clarification reasons in both locales and a fixed-copy assertion. This is presentation-layer localization; authorization decisions and candidate resolution are unchanged.
+
+
+### Arabic-Indic order identifier normalization
+- The deterministic conversation parser now normalizes both Arabic-Indic and Persian digits to ASCII before extracting an explicitly labeled order ID.
+- This allows Arabic users to provide order identifiers using their keyboard's native digit set while preserving the existing requirement that the identifier be explicitly labeled and then ownership-checked by the server.
+- Added regression coverage for both digit sets. No identifier is inferred from ordinary status wording.
