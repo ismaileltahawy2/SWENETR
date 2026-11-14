@@ -5,6 +5,10 @@ import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
 import { assessMissionChildRecovery } from "./mission-child-recovery";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
+import {
+  planMissionChildCancellation,
+  type MissionCancellationPlan,
+} from "./mission-cancellation-plan";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
@@ -23,6 +27,7 @@ export type MissionRecoverySnapshotResult =
       }>;
       projection: Extract<ReturnType<typeof projectMissionLifecycle>, { accepted: true }>;
       recovery: Extract<ReturnType<typeof assessMissionChildRecovery>, { accepted: true }>;
+      cancellation: MissionCancellationPlan;
     }
   | {
       ok: false;
@@ -78,6 +83,17 @@ export async function loadMissionRecoverySnapshot(
     };
   }
 
+  const cancellation = planMissionChildCancellation({
+    parentTaskId: loaded.parentTaskId,
+    children: loaded.children.map((child) => ({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      parentTaskId: loaded.parentTaskId,
+      state: child.state,
+      version: child.version,
+    })),
+  });
+
   const recovery = assessMissionChildRecovery({
     parentTaskId: loaded.parentTaskId,
     children: loaded.children.map((child) => ({
@@ -110,5 +126,6 @@ export async function loadMissionRecoverySnapshot(
     children: loaded.children.map(({ task: _task, ...child }) => child),
     projection,
     recovery,
+    cancellation,
   };
 }
