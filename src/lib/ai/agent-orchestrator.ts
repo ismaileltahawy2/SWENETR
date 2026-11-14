@@ -52,7 +52,7 @@ export function planAgentDispatch(
   if (candidates.length !== 1) return { accepted: false, reason: "ambiguous_agent" };
 
   const agent = candidates[0];
-  if (!agent || !agent.allowedRoles.includes(authorization.role ?? ("" as never))) {
+  if (!agent || !authorization.role || !agent.allowedRoles.includes(authorization.role)) {
     return { accepted: false, reason: "agent_role_denied" };
   }
   if (!agent.capabilityIds.includes(task.capabilityIds[0] as never) ||
