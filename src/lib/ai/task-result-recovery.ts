@@ -2,15 +2,10 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
-import { transitionAiTaskRun } from "./task-state-ledger";
+import { isValidAiTaskTimestamp, transitionAiTaskRun } from "./task-state-ledger";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
-function isValidRecoveryTimestamp(value: unknown): value is string {
-  return typeof value === "string"
-    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-    && Number.isFinite(Date.parse(value));
-}
 
 type PersistedTaskResultRow = {
   envelope_json: string;
@@ -75,7 +70,7 @@ export async function recoverPersistedAiTaskCompletion(
   }
   const requestInput = safeInput as typeof input;
   if (typeof requestInput.taskId !== "string" || !requestInput.taskId.trim()
-    || !isValidRecoveryTimestamp(requestInput.now)
+    || !isValidAiTaskTimestamp(requestInput.now)
     || !requestInput.request || typeof requestInput.request !== "object"
     || Array.isArray(requestInput.request)
     || typeof requestInput.request.idempotencyKey !== "string"
