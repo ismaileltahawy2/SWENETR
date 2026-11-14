@@ -328,3 +328,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Identified a compatibility-critical implicit contract: application key construction serializes ten ordered tuple fields; later SQL route guards extract manufacturing year from JSON tuple index `$[2]`. No explicit key-version column or dedicated manufacturing-year column exists in the original identity table.
 - The originating DDL does not itself provide identity-row/key immutability or a database-enforced status-transition graph. Application compare-and-set and owner authorization remain distinct controls.
 - Updated the identity lifecycle reconciliation dossier. Production applied-migration state and live data remain unverified; no runtime/schema changes or local tests performed.
+
+
+### 2026-11-14 — Canonical identity frozen into order snapshots
+- Traced migration 0030: after a commission allocation exists, the expanded `trg_allocated_order_attribution_immutable` blocks changing `orders.canonical_product_id` together with the other financial attribution fields.
+- Traced migration 0062: `trg_order_commercial_snapshot_immutable` freezes the same identity reference from order creation, with only the documented legacy commission-basis initialization exception.
+- Recorded the resulting temporal rule: an order's canonical identity is historical attribution and must not be silently rewritten; any correction requires an explicit separately governed correction/compensation path.
+- This is targeted migration evidence, not an exhaustive semantic audit of all migrations or confirmation of production D1 application state.
