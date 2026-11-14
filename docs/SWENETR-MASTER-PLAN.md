@@ -1376,3 +1376,11 @@ Added `docs/SWENETR-ADAPTER-EXTRACTION-TEST-MIGRATION-AND-VERTICAL-SLICE-GATE-20
 - Existing `check:server-transport` proves generated server/client ID correspondence for six functions only; it does not cover all 38 exports or full HTTP/session/DTO/error semantics.
 - Recorded a generated-route discrepancy: four source route modules (`/developer`, `/admin/approvals`, `/admin/ai-tasks/`, `/admin/ai-tasks/$taskId`) are absent from the checked-in `routeTree.gen.ts` snapshot. This remains unresolved, not labeled a runtime defect, because canonical build regenerates the route tree and was not run.
 - Extraction remains blocked on canonical build/route regeneration, exact-build transport proof and caller closure. No runtime change or test/build claim.
+
+
+## Commerce server-function contract inventory — 2026-11-14
+
+- Added `docs/SWENETR-COMMERCE-SERVER-FUNCTION-CONTRACT-INVENTORY-PASS1-20261114.md` with a source-derived inventory of all 38 `createServerFn` exports: HTTP method, presence of explicit validator, D1 binding use, explicit D1 session use, and distinct source-level authorization boundary.
+- Explicitly distinguished session authentication from merchant ownership/role, protected admin identity, dedicated owner/Budget Surplus authorization, and AI capability authorization.
+- Recorded helper-delegated writes and thin public query/projection functions so they are not misclassified by inline SQL scanning.
+- This is pass 1 only: full validator semantics, response DTO fields, helper SQL/write closure, and exact-build transport proof remain open. No runtime code/tests/build changed.
