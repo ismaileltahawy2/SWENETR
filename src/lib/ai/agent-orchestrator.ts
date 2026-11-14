@@ -26,7 +26,8 @@ export type AgentHandler = (
 
 export type AgentDispatchResult =
   | { status: "succeeded"; agentId: string; result: AiTaskResult }
-  | { status: "failed"; agentId: string | null; reason: "handler_unavailable" | "handler_failed" | "invalid_agent_result" };
+  | { status: "rejected"; reason: AgentDispatchPlan extends { accepted: false; reason: infer R } ? R : never }
+  | { status: "failed"; agentId: string; reason: "handler_unavailable" | "handler_failed" | "invalid_agent_result" };
 
 /**
  * Deterministic, fail-closed routing. One task -> one capability -> one active
@@ -80,7 +81,7 @@ export async function dispatchAgentTask(input: {
 }): Promise<AgentDispatchResult> {
   const plan = planAgentDispatch(input.task, input.authorization);
   if (!plan.accepted) {
-    return { status: "failed", agentId: null, reason: "handler_unavailable" };
+    return { status: "rejected", reason: plan.reason };
   }
   const handler = input.handlers[plan.agent.id];
   if (!handler) {
