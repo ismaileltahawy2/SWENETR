@@ -554,6 +554,7 @@ test("persisted reconciliation planner uses verified storage and never advances 
 test("refuses to build recovery snapshots from a tampered stored mission plan", async () => {
   const db = createDb();
   try {
+    db.exec("DROP TRIGGER trg_ai_mission_plans_no_update");
     db.query("UPDATE ai_mission_plans SET plan_digest=? WHERE parent_task_id=?")
       .run("f".repeat(64), parentId);
     const result = await loadMissionChildAuditSnapshot(asD1Read(db), {
