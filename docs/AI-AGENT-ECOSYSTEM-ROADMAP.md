@@ -478,3 +478,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Root and mission-child task rows now preserve the immutable envelope's `createdAt` in the ledger `created_at` column while recording the actual insertion/initial-event time in `updated_at` and the initial audit event.
 - Root audit validation now permits the initial creation event to occur at insertion time after the envelope timestamp, while still enforcing monotonic chronology and exact row/event final-time agreement.
 - This aligns task-envelope identity, database creation metadata, and append-only event chronology without rewriting the envelope or backdating the audit event.
+
+
+### Canonical contract and audit-validator input hardening (2026-11-14)
+- The canonical mission child contract and both root/child audit-chain validators now snapshot bounded plain-data inputs before reading nested fields or event arrays.
+- Accessor-backed request, link, task-row, and audit-event collections fail closed without executing getters. This extends the same boundary already applied to the mission planners and persisted loaders.
+- Added adversarial tests for the canonical contract and both audit validators.
