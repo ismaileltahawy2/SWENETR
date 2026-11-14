@@ -5,6 +5,7 @@ import {
   readAiCommerceResource,
   prepareAiSupplierWorkspace,
   listMyAiTaskRuns,
+  listMyAiTaskStateEvents,
   getMyAiTaskResult,
 } from "@/lib/api/commerce.functions";
 
@@ -16,6 +17,8 @@ type PrepareResult = Awaited<ReturnType<typeof prepareAiSupplierWorkspace>>;
 type WorkspaceResult = ReadResult | PrepareResult;
 type TaskHistoryResult = Awaited<ReturnType<typeof listMyAiTaskRuns>>;
 type TaskHistory = Extract<TaskHistoryResult, { ok: true }>["tasks"];
+type TaskEventsResponse = Awaited<ReturnType<typeof listMyAiTaskStateEvents>>;
+type TaskEvents = Extract<TaskEventsResponse, { ok: true }>["events"];
 type StoredResultResponse = Awaited<ReturnType<typeof getMyAiTaskResult>>;
 type StoredTaskResult = Extract<StoredResultResponse, { ok: true }>;
 
@@ -95,6 +98,8 @@ function AiWorkspacePage() {
   const [result, setResult] = useState<WorkspaceResult | null>(null);
   const [taskHistory, setTaskHistory] = useState<TaskHistory>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedTaskEvents, setSelectedTaskEvents] = useState<{ taskId: string; events: TaskEvents } | null>(null);
+  const [eventsLoadingTaskId, setEventsLoadingTaskId] = useState<string | null>(null);
   const [selectedTaskResult, setSelectedTaskResult] = useState<StoredTaskResult | null>(null);
   const [resultLoadingTaskId, setResultLoadingTaskId] = useState<string | null>(null);
   const [pendingRequestIds, setPendingRequestIds] = useState<Record<string, string>>({});
@@ -131,6 +136,22 @@ function AiWorkspacePage() {
       setMessage("تعذر تحديث سجل المهام.");
     } finally {
       setHistoryLoading(false);
+    }
+  }
+
+  async function loadTaskEvents(taskId: string) {
+    if (eventsLoadingTaskId) return;
+    setEventsLoadingTaskId(taskId);
+    setSelectedTaskEvents(null);
+    setMessage("");
+    try {
+      const response = await listMyAiTaskStateEvents({ data: { taskId } });
+      if (response.ok) setSelectedTaskEvents({ taskId, events: response.events });
+      else setMessage("تعذر استرجاع سجل انتقالات المهمة: " + response.reason);
+    } catch {
+      setMessage("تعذر استرجاع سجل انتقالات المهمة.");
+    } finally {
+      setEventsLoadingTaskId(null);
     }
   }
 
@@ -261,6 +282,20 @@ function AiWorkspacePage() {
                       <button type="button" className="sw-button" disabled={resultLoadingTaskId !== null} onClick={() => void loadStoredTaskResult(task.taskId)}>
                         {resultLoadingTaskId === task.taskId ? "جارٍ استرجاع النتيجة…" : "عرض النتيجة المحفوظة"}
                       </button>
+                    ) : null}
+                    <button type="button" className="sw-button" disabled={eventsLoadingTaskId !== null} onClick={() => void loadTaskEvents(task.taskId)}>
+                      {eventsLoadingTaskId === task.taskId ? "جارٍ استرجاع سجل الحالات…" : "عرض سجل انتقالات المهمة"}
+                    </button>
+                    {selectedTaskEvents?.taskId === task.taskId ? (
+                      <ol style={{ margin: 0, paddingInlineStart: 22, display: "grid", gap: 8 }}>
+                        {selectedTaskEvents.events.map((event) => (
+                          <li key={event.version}>
+                            <strong>{event.toState}</strong>
+                            <span> · {event.reasonCode} · {event.actorKind}</span>
+                            <small style={{ display: "block", opacity: 0.68 }}>{new Date(event.occurredAt).toLocaleString("ar-EG")}</small>
+                          </li>
+                        ))}
+                      </ol>
                     ) : null}
                   </article>
                 ))}
