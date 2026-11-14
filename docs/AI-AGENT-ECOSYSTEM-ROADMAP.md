@@ -301,3 +301,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Expired root missions remain eligible for read-only recovery assessment; expiry must not prevent the system from identifying expired child work. A regression test verifies timeout proposals are surfaced while parent and child ledger rows remain unchanged.
 - The endpoint currently classifies a child as stale after five minutes without a recorded state event. This is an observation threshold only and does not itself authorize any state change.
 - The D1-backed loader, recovery composition, and persisted reconciliation planner have SQLite-backed regression coverage. Local Bun execution remains unverified; CI status must be checked against the exact branch head.
+
+### Mission status availability while reconciliation is pending (2026-11-14)
+- The authenticated mission-status endpoint now returns the verified parent/plan/progress snapshot even when the reconciliation gate cannot yet propose a parent transition. Readability of valid mission status is no longer coupled to terminal-reconciliation readiness.
+- The gate's accepted/rejected proposal remains explicit in the response; no rejected proposal is applied. Invalid or unavailable persisted snapshots still fail closed.
+- Exact head after this endpoint refinement is tracked by the branch CI status. No local Bun execution is claimed.
