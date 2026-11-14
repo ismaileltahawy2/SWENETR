@@ -1410,3 +1410,43 @@ test("persisted dispatch readiness freezes authorization and handler registries 
     db.close();
   }
 });
+
+
+test("persisted result projection keeps the original request snapshot across its confirmation read", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const request = {
+      parentTaskId: parentId, tenantId, principalId, role: "customer" as const,
+      now, staleAfterMs: 300_000, results: [],
+    };
+    const base = asD1Read(db);
+    let mutated = false;
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: never[]) {
+        const result = await base.batch(statements as never);
+        if (!mutated) {
+          mutated = true;
+          request.parentTaskId = "99999999-9999-4999-8999-999999999999";
+        }
+        return result;
+      },
+    } as unknown as Pick<D1Database, "prepare" | "batch">;
+    const projection = await projectPersistedMissionResults(racingDb, request);
+    expect(projection).toMatchObject({
+      accepted: true, executable: false, parentTaskId: parentId,
+      progress: { outcome: "running" },
+    });
+  } finally {
+    db.close();
+  }
+});
