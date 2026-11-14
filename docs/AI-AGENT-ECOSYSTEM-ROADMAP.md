@@ -494,3 +494,6 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The audit snapshot's final consistency pass now re-reads the immutable parent-to-child link set alongside child task rows and complete event chains.
 - A child link inserted after the initial link read invalidates the composite snapshot with snapshot_changed, rather than returning a stale partial mission view.
 - Added a SQLite race regression that inserts a second independent child during snapshot assembly and verifies fail-closed behavior.
+### Reconciliation snapshot prototype compatibility (2026-11-14)
+- Corrected the reconciliation gate to accept both ordinary and null-prototype state maps. The shared plain-data snapshotter intentionally emits null-prototype records; rejecting those maps made valid reconciliation proposals fail closed unconditionally.
+- Existing positive gate coverage exercises the full proposal path; no persistence or parent-state transition was enabled.
