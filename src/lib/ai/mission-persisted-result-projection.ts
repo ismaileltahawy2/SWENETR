@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
+import type { AiMissionProgress } from "./mission-progress";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
@@ -21,8 +22,7 @@ export type PersistedMissionResultProjection =
       executable: false;
       parentTaskId: string;
       parentVersion: number;
-      progress: ReturnType<typeof loadMissionRecoverySnapshot> extends Promise<infer T>
-        ? Extract<T, { ok: true }>["projection"]["progress"] : never;
+      progress: AiMissionProgress;
       terminalParentState: "succeeded" | "failed" | "cancelled" | null;
       results: Array<{
         stepId: string;
