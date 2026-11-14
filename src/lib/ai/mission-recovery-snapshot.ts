@@ -11,6 +11,7 @@ export type MissionRecoverySnapshotResult =
       ok: true;
       executable: false;
       parentTaskId: string;
+      parentTask: Awaited<ReturnType<typeof loadMissionChildAuditSnapshot>> extends { ok: true; parentTask: infer T } ? T : never;
       parentState: string;
       parentVersion: number;
       children: Array<{
@@ -99,6 +100,7 @@ export async function loadMissionRecoverySnapshot(
     ok: true,
     executable: false,
     parentTaskId: loaded.parentTaskId,
+    parentTask: loaded.parentTask,
     parentState: loaded.parentState,
     parentVersion: loaded.parentVersion,
     children: loaded.children.map(({ task: _task, ...child }) => child),
