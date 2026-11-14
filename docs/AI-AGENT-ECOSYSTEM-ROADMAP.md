@@ -469,3 +469,6 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - A child-link insert now fails at the database boundary unless every dependency declared by that plan step already has an immutable child link whose task is `succeeded`, read-only, and bound to the same tenant and human principal.
 - The guard closes the gap left by caller-supplied progress snapshots: even a stale or forged coordinator snapshot cannot persist a dependent child early.
 - Added SQLite integration coverage proving a dependent child is rejected while its prerequisite is queued, then accepted after the prerequisite reaches succeeded through versioned state transitions.
+
+
+The dependency guard also rejects a dependent child link whose creation timestamp predates the prerequisite's successful state update, preventing a caller from backdating an otherwise valid dependency relationship.
