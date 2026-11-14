@@ -1,0 +1,50 @@
+import { describe, expect, test } from "bun:test";
+import { proposeAiIntentFromMessage } from "../src/lib/ai/conversation-intent-fallback";
+
+describe("deterministic conversation intent fallback", () => {
+  test("maps common Arabic and English public catalog requests", () => {
+    expect(proposeAiIntentFromMessage("Show available products", "customer").candidates)
+      .toEqual([{ capabilityId: "catalog.public.read", confidence: 0.92 }]);
+    expect(proposeAiIntentFromMessage("اعرض المنتجات المتاحة", "customer").candidates)
+      .toEqual([{ capabilityId: "catalog.public.read", confidence: 0.92 }]);
+  });
+
+  test("maps public merchant directory and platform statistics", () => {
+    expect(proposeAiIntentFromMessage("Show the merchant directory", "customer").candidates[0]?.capabilityId)
+      .toBe("merchants.public.directory.read");
+    expect(proposeAiIntentFromMessage("اعرض إحصائيات المنصة", "supplier").candidates[0]?.capabilityId)
+      .toBe("platform.public.stats.read");
+  });
+
+  test("selects customer and merchant order history only for the matching role", () => {
+    expect(proposeAiIntentFromMessage("اعرض طلباتي", "customer").candidates[0]?.capabilityId)
+      .toBe("orders.customer.read-own");
+    expect(proposeAiIntentFromMessage("Show my orders", "merchant").candidates[0]?.capabilityId)
+      .toBe("orders.merchant.read-own");
+    expect(proposeAiIntentFromMessage("Show my orders", "supplier").candidates)
+      .toEqual([]);
+  });
+
+  test("requires order IDs for timeline intent and never invents one", () => {
+    expect(proposeAiIntentFromMessage("أين وصل طلبي؟", "customer").candidates)
+      .toEqual([{ capabilityId: "orders.customer.timeline.read-own", confidence: 0.92 }]);
+    expect(proposeAiIntentFromMessage("Track order #ORD-123", "customer").candidates)
+      .toEqual([{
+        capabilityId: "orders.customer.timeline.read-own",
+        confidence: 0.92,
+        resourceId: "ORD-123",
+      }]);
+  });
+
+  test("maps merchant inventory only for merchant role", () => {
+    expect(proposeAiIntentFromMessage("اعرض مخزوني", "merchant").candidates[0]?.capabilityId)
+      .toBe("inventory.merchant.read-own");
+    expect(proposeAiIntentFromMessage("show my stock", "customer").candidates)
+      .toEqual([]);
+  });
+
+  test("returns no candidates for unsupported requests instead of guessing", () => {
+    expect(proposeAiIntentFromMessage("غيّر نسبة العمولة", "merchant").candidates)
+      .toEqual([]);
+  });
+});
