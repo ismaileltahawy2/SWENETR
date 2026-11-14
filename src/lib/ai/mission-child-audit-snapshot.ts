@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { aiTaskEnvelopeSchema, isAiTaskState } from "./task-contract";
+import { aiTaskEnvelopeSchema, isAiTaskState, type AiTaskEnvelope } from "./task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
@@ -28,6 +28,7 @@ export type MissionChildAuditSnapshotResult =
   | {
       ok: true;
       parentTaskId: string;
+      parentTask: AiTaskEnvelope;
       parentState: string;
       parentVersion: number;
       children: Array<{
@@ -192,6 +193,7 @@ export async function loadMissionChildAuditSnapshot(
 
     return {
       ok: true, parentTaskId: input.parentTaskId,
+      parentTask: parentEnvelope,
       parentState: parent.state, parentVersion: parent.version,
       children, executable: false,
     };
