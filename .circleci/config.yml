@@ -94,6 +94,9 @@ jobs:
       - run:
           name: Build production bundle
           command: bun run build
+      - run:
+          name: Verify AI server-only bundle isolation
+          command: bun run check:ai-client-server-boundary
 
 workflows:
   build-and-test:
