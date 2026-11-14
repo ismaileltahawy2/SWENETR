@@ -56,6 +56,15 @@ describe("bounded AI mission progress scheduler", () => {
       .toMatchObject({ accepted: false, reason: "invalid_plan" });
   });
 
+  test("rejects running or succeeded steps whose prerequisites have not succeeded", () => {
+    expect(deriveAiMissionProgress(plan, {
+      a: "pending", b: "pending", c: "running", d: "pending",
+    })).toMatchObject({ accepted: false, reason: "invalid_snapshot" });
+    expect(deriveAiMissionProgress(plan, {
+      a: "failed", b: "succeeded", c: "succeeded", d: "pending",
+    })).toMatchObject({ accepted: false, reason: "invalid_snapshot" });
+  });
+
   test("rejects malformed snapshots, excess active steps, and invalid concurrency", () => {
     expect(deriveAiMissionProgress(plan, { a: "pending" })).toMatchObject({ accepted: false, reason: "invalid_snapshot" });
     expect(deriveAiMissionProgress(plan, { a: "pending", b: "pending", c: "pending", d: "pending", extra: "pending" }))
