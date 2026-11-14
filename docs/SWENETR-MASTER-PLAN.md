@@ -1302,3 +1302,7 @@ The source-backed module review is recorded in `SWENETR-CORE-MODULE-DEPENDENCY-A
 
 ### Server composition refactor test constraint — 2026-11-14
 The module-boundary review also found source-coupled tests that read `commerce.functions.ts` and slice handlers by literal export markers (`commerce-security.test.ts`, `order-fulfillment-idempotency.test.ts`, `ai-task-result-api.test.ts`). Any adapter split must migrate those assertions in the same change; a compatibility re-export alone will not preserve source-slicing tests. See the core module dependency boundary document. The repository tree lists 226 test/spec files, but no execution or coverage claim is made.
+
+
+### Shared server request context — architecture sequencing
+The core module dependency boundary document now records the measured cross-cutting concentration in `commerce.functions.ts`: 38 server-function registrations, 41 database resolver references, 31 current-user lookups and 8 direct binding accesses. Extract a narrow server-only request/session context and verify cookie, actor, role, owner/reviewer and first-primary semantics before splitting handler families. This extraction is a target, not implemented code; no runtime changes or tests are claimed.
