@@ -524,6 +524,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     capabilityId: z.enum([
       "catalog.public.read",
       "merchants.public.directory.read",
+      "platform.public.stats.read",
       "orders.customer.read-own",
       "orders.customer.timeline.read-own",
       "orders.merchant.timeline.read-own",
@@ -575,7 +576,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const capabilityId = data.capabilityIds[0];
     const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
       : resource.type === "public_merchant_summary" ? "merchants"
-        : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
+        : resource.type === "public_platform_stats" ? "platform"
+          : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
     if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
@@ -676,7 +678,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
           : capabilityId === "merchants.public.directory.read" ? "public_merchants"
-            : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
+            : capabilityId === "platform.public.stats.read" ? "public_platform_stats"
+              : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
             : capabilityId === "orders.merchant.timeline.read-own" ? "merchant_order_timeline"
               : capabilityId === "orders.customer.read-own" ? "customer_orders"
             : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
@@ -744,6 +747,13 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         const catalog = await listPublicCatalogOffers(db);
         return await completeRead("public_catalog", {
           products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
+      case "platform.public.stats.read":
+        if (resource.type !== "public_platform_stats") {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("public_platform_stats", {
+          stats: await getPublicPlatformStats(db),
         });
       case "merchants.public.directory.read":
         if (resource.type !== "public_merchant_summary") {
