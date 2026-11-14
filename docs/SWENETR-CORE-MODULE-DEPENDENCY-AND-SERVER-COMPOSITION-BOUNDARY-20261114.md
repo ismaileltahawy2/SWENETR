@@ -167,3 +167,20 @@ Do not create a single helper that silently forces first-primary on every databa
 - narrowly scoped request metadata/rate-limit primitives.
 
 The exact names are illustrative; the semantic distinction is mandatory. Avoid hiding session consistency inside actor lookup. The caller must continue to acquire the database handle first and pass that same handle into actor resolution and subsequent protected reads/writes.
+
+
+## Security primitives that must not be bundled indiscriminately
+
+The same API prelude also owns several security mechanisms that are adjacent to, but not identical with, session resolution:
+- `requestIp()` reads Cloudflare's `cf-connecting-ip` header and returns null when absent/blank; registration/login/public-message flows fail closed or stop when an IP cannot be established.
+- `incrementRateLimit()` persists counters in D1, removes counters older than two days, and resets a key after a 15-minute window. Registration, login, order placement, public messages and owner policy updates use distinct key construction and thresholds.
+- Registration/login hash rate-limit identifiers with SHA-256 before persistence; login also combines IP-wide and IP/account keys.
+- Password derivation uses PBKDF2, SHA-256, 100,000 iterations and a 256-bit derived key. Login performs derivation against a dummy salt when the account lookup does not yield a usable credential row, reducing account-enumeration timing differences.
+
+These mechanisms should be separated by responsibility in any future implementation:
+1. request metadata adapter (trusted edge header policy);
+2. rate-limit persistence service (D1 counter semantics, retention, windows and caller-specific key policy);
+3. credential cryptography module (PBKDF2 parameters and dummy-work behavior);
+4. session/cookie module (token lookup, expiry and response cookie).
+
+Do not put all four behind a generic `auth.ts` without preserving the distinct contracts. A refactor must retain the exact rate-limit key scopes and thresholds and must not change the trusted-IP policy or credential derivation parameters incidentally. The current pass records these contracts; it does not change them.
