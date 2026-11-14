@@ -3123,6 +3123,7 @@ export const getAiAgentControlPlane = createServerFn({ method: "GET" }).handler(
   const agents = registeredAgents.map((agent) => ({
     ...agent,
     configurationReadiness: readinessByAgent.get(agent.id) ?? { agentId: agent.id, configurationReady: false, issues: ["capability_missing"], checkedCapabilityCount: 0 },
+    recentTasks: metrics.byAgent[agent.id] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
     capabilities: agent.capabilityIds.map((capabilityId) => ({
       capabilityId,
       metrics: metricsByCapability[capabilityId] ?? { total: 0, states: {}, terminalCount: 0, inFlightCount: 0, successRatePercent: null },
