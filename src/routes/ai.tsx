@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { listAgentCapabilities, type CapabilityId } from "@/lib/ai/capability-registry";
 import {
   getAccount,
   readAiCommerceResource,
@@ -54,6 +55,59 @@ const TASK_RESULT_STATUS_LABELS: Record<string, string> = {
   needs_input: "تحتاج بيانات إضافية",
   blocked: "متوقفة لحين حل عائق",
   failed: "فشلت",
+};
+const ACTION_PRESENTATION: Record<CapabilityId, {
+  title: string;
+  description: string;
+  needsOrderId?: boolean;
+}> = {
+  "catalog.public.read": {
+    title: "استعراض كتالوج المنتجات",
+    description: "قراءة العروض العامة المتاحة.",
+  },
+  "merchants.public.directory.read": {
+    title: "استعراض التجار",
+    description: "عرض أسماء التجار وعدد منتجاتهم النشطة دون بيانات الاتصال أو الحسابات الخاصة.",
+  },
+  "platform.public.stats.read": {
+    title: "مؤشرات المنصة العامة",
+    description: "قراءة مؤشرات إجمالية للحسابات والمنتجات والطلبات دون عرض سجلات الأفراد أو تفاصيل المعاملات.",
+  },
+  "orders.customer.read-own": {
+    title: "متابعة طلباتي",
+    description: "قراءة طلبات حساب العميل الحالي فقط.",
+  },
+  "orders.customer.timeline.read-own": {
+    title: "تاريخ طلب محدد",
+    description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.",
+    needsOrderId: true,
+  },
+  "orders.merchant.read-own": {
+    title: "متابعة طلبات المتجر",
+    description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.",
+  },
+  "orders.merchant.timeline.read-own": {
+    title: "تاريخ طلب محدد",
+    description: "عرض أحداث دورة حياة طلب تابع لمتجرك فقط.",
+    needsOrderId: true,
+  },
+  "inventory.merchant.read-own": {
+    title: "مراجعة المخزون",
+    description: "قراءة مخزون التاجر الحالي دون أي تعديل.",
+  },
+  "supplier.workspace.prepare": {
+    title: "تجهيز مساحة المورد",
+    description: "تجهيز عرض لحالة الحساب والمتطلبات؛ دون إنشاء عروض توريد.",
+  },
+};
+const CAPABILITY_MODE_LABELS: Record<string, string> = {
+  read: "قراءة فقط",
+  prepare: "تحضير دون تنفيذ",
+  execute: "تنفيذ",
+};
+const CAPABILITY_SCOPE_LABELS: Record<string, string> = {
+  public: "بيانات عامة",
+  same_tenant: "بيانات الحساب نفسه",
 };
 const TASK_ACTOR_LABELS: Record<string, string> = {
   human: "مستخدم",
@@ -215,7 +269,7 @@ function AiWorkspacePage() {
     }
   }
 
-  async function runCapability(capability: "catalog.public.read" | "merchants.public.directory.read" | "platform.public.stats.read" | "orders.customer.read-own" | "orders.customer.timeline.read-own" | "orders.merchant.read-own" | "orders.merchant.timeline.read-own" | "inventory.merchant.read-own" | "supplier.workspace.prepare") {
+  async function runCapability(capability: CapabilityId)
     if (!account || busy) return;
     setBusy(true);
     setMessage("");
@@ -252,17 +306,15 @@ function AiWorkspacePage() {
     }
   }
 
-  const actions = [
-    { id: "catalog.public.read" as const, title: "استعراض كتالوج المنتجات", description: "قراءة العروض العامة المتاحة.", roles: ["customer", "merchant", "supplier"] },
-    { id: "merchants.public.directory.read" as const, title: "استعراض التجار", description: "عرض أسماء التجار وعدد منتجاتهم النشطة دون بيانات الاتصال أو الحسابات الخاصة.", roles: ["customer", "merchant", "supplier"] },
-    { id: "platform.public.stats.read" as const, title: "مؤشرات المنصة العامة", description: "قراءة مؤشرات إجمالية للحسابات والمنتجات والطلبات دون عرض سجلات الأفراد أو تفاصيل المعاملات.", roles: ["customer", "merchant", "supplier"] },
-    { id: "orders.customer.read-own" as const, title: "متابعة طلباتي", description: "قراءة طلبات حساب العميل الحالي فقط.", roles: ["customer"] },
-    { id: "orders.customer.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب يخص حسابك فقط.", roles: ["customer"], needsOrderId: true },
-    { id: "orders.merchant.read-own" as const, title: "متابعة طلبات المتجر", description: "قراءة طلبات التاجر مع استبعاد بيانات الاتصال الحساسة.", roles: ["merchant"] },
-    { id: "orders.merchant.timeline.read-own" as const, title: "تاريخ طلب محدد", description: "عرض أحداث دورة حياة طلب تابع لمتجرك فقط.", roles: ["merchant"], needsOrderId: true },
-    { id: "inventory.merchant.read-own" as const, title: "مراجعة المخزون", description: "قراءة مخزون التاجر الحالي دون أي تعديل.", roles: ["merchant"] },
-    { id: "supplier.workspace.prepare" as const, title: "تجهيز مساحة المورد", description: "تجهيز عرض لحالة الحساب والمتطلبات؛ دون إنشاء عروض توريد.", roles: ["supplier"] },
-  ];
+  const actions = listAgentCapabilities().map((capability) => ({
+    id: capability.id,
+    title: ACTION_PRESENTATION[capability.id].title,
+    description: ACTION_PRESENTATION[capability.id].description,
+    needsOrderId: ACTION_PRESENTATION[capability.id].needsOrderId ?? false,
+    roles: capability.allowedRoles,
+    mode: capability.mode,
+    scope: capability.scope,
+  }));
 
   return (
     <main className="sw-page" dir="rtl" style={{ minHeight: "100vh", padding: "32px 20px" }}>
@@ -298,7 +350,8 @@ function AiWorkspacePage() {
                 <article key={action.id} style={{ padding: 20, border: "1px solid currentColor", borderRadius: 14, display: "grid", gap: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>{action.title}</h2>
                   <p style={{ margin: 0, opacity: 0.75 }}>{action.description}</p>
-                  <button type="button" className="sw-button sw-button-gold" disabled={busy || ("needsOrderId" in action && action.needsOrderId && !timelineOrderId.trim())} onClick={() => void runCapability(action.id)}>
+                  <small style={{ opacity: 0.7 }}>{CAPABILITY_MODE_LABELS[action.mode]} · {CAPABILITY_SCOPE_LABELS[action.scope]}</small>
+                  <button type="button" className="sw-button sw-button-gold" disabled={busy || (action.needsOrderId && !timelineOrderId.trim())} onClick={() => void runCapability(action.id)}>
                     {busy ? "جارٍ معالجة المهمة…" : "بدء المهمة"}
                   </button>
                 </article>
