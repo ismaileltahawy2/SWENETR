@@ -279,3 +279,8 @@ The core write map now has a dedicated source dossier at `SWENETR-INVENTORY-QUAN
 ## Inventory and stockout entitlement evidence — 2026-11-14
 
 The current persistence model keeps `products.stock` on the Product Listing row while Inventory & Availability is the logical owner of quantity and replenishment semantics. The source-backed write inventory is recorded in `SWENETR-INVENTORY-QUANTITY-WRITE-OWNERSHIP-20261114.md`. The restock-epoch and horizontal-entitlement trigger chain, including migrations 0172–0174, 0180 and 0202, is reconciled in `SWENETR-STOCKOUT-RESTOCK-EPOCH-AND-ENTITLEMENT-CONTRACT-20261114.md`. These are evidence maps, not authorization to change schema, extract services, or alter eligibility/financial policy. Historical route epochs that are NULL remain unknown; production applied-migration state is unverified.
+
+
+## Canonical product identity lifecycle reconciliation — 2026-11-14
+
+The identity key, merchant admission path, privileged review command and downstream route/Association gates are traced in `SWENETR-CANONICAL-PRODUCT-IDENTITY-LIFECYCLE-RECONCILIATION-20261114.md`. The originating identity-table DDL and complete trigger history remain unresolved; the listing-admission sequence is not one atomic batch. Do not freeze the schema contract or refactor the command until those evidence gaps are closed.
