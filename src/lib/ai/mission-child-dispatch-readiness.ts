@@ -125,28 +125,54 @@ export function planReadyMissionChildDispatches(input: {
   role: SwenetrRole;
   now: string;
 }): MissionChildDispatchReadiness {
-  const parentResult = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.parentTask));
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  const allowedKeys = new Set(["parentTask", "plan", "children", "handlers", "role", "now"]);
+  if (Reflect.ownKeys(input).some((key) =>
+    typeof key !== "string" || !allowedKeys.has(key) ||
+    !("value" in (descriptors[key] ?? {}))
+  )) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const read = (key: string) => descriptors[key]?.value;
+  const safePayload = snapshotPlainData({
+    parentTask: read("parentTask"),
+    plan: read("plan"),
+    children: read("children"),
+    role: read("role"),
+    now: read("now"),
+  });
+  if (!safePayload || typeof safePayload !== "object" || Array.isArray(safePayload)) {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  const request = {
+    ...(safePayload as object),
+    handlers: read("handlers"),
+  } as typeof input;
+  const parentResult = aiTaskEnvelopeSchema.safeParse(request.parentTask);
   if (!parentResult.success || parentResult.data.mode !== "read" ||
       parentResult.data.parentTaskId !== null ||
       parentResult.data.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
   const parent: AiTaskEnvelope = parentResult.data;
-  const plan = snapshotPlainData(input.plan) as ValidatedMissionPlan | null;
-  const childrenInput = snapshotPlainData(input.children);
-  if (!["customer", "merchant", "supplier"].includes(input.role) ||
-      !isValidAiTaskTimestamp(input.now)) {
+  const plan = snapshotPlainData(request.plan) as ValidatedMissionPlan | null;
+  const childrenInput = snapshotPlainData(request.children);
+  if (!["customer", "merchant", "supplier"].includes(request.role) ||
+      !isValidAiTaskTimestamp(request.now)) {
     return { accepted: false, executable: false, reason: "invalid_authorization_context" };
   }
-  if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
+  if (!request.handlers || typeof request.handlers !== "object" || Array.isArray(request.handlers)) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
-  const handlerPrototype = Object.getPrototypeOf(input.handlers);
+  const handlerPrototype = Object.getPrototypeOf(request.handlers);
   if (handlerPrototype !== Object.prototype && handlerPrototype !== null) {
     return { accepted: false, executable: false, reason: "invalid_handler_registry" };
   }
-  const handlerDescriptors = Object.getOwnPropertyDescriptors(input.handlers);
-  for (const key of Reflect.ownKeys(input.handlers)) {
+  const handlerDescriptors = Object.getOwnPropertyDescriptors(request.handlers);
+  for (const key of Reflect.ownKeys(request.handlers)) {
     if (typeof key !== "string" || !("value" in (handlerDescriptors[key] ?? {}))) {
       return { accepted: false, executable: false, reason: "invalid_handler_registry" };
     }
@@ -172,7 +198,7 @@ export function planReadyMissionChildDispatches(input: {
       ...(step.resourceId !== undefined ? { resourceId: step.resourceId } : {}),
       dependsOn: step.dependsOn,
     })),
-  }, input.role);
+  }, request.role);
   if (!revalidatedPlan.accepted ||
       revalidatedPlan.orderedSteps.length !== plan.orderedSteps.length ||
       revalidatedPlan.orderedSteps.some((step, index) =>
@@ -210,7 +236,7 @@ export function planReadyMissionChildDispatches(input: {
     if (!Number.isSafeInteger(child.version) || (child.version as number) < 0) {
       return { accepted: false, executable: false, reason: "invalid_version" };
     }
-    if (!isServerAuthorizationContext(child.authorizationContext, parent, input.role, input.now)) {
+    if (!isServerAuthorizationContext(child.authorizationContext, parent, request.role, request.now)) {
       return { accepted: false, executable: false, reason: "invalid_authorization_context" };
     }
     const contract = validateMissionChildTask({
@@ -290,7 +316,7 @@ export function planReadyMissionChildDispatches(input: {
       };
     }
 
-    const descriptor = Object.getOwnPropertyDescriptor(input.handlers, dispatch.agent.id);
+    const descriptor = Object.getOwnPropertyDescriptor(request.handlers, dispatch.agent.id);
     const handler = descriptor && "value" in descriptor ? descriptor.value : undefined;
     if (typeof handler !== "function") {
       deferred.push({
