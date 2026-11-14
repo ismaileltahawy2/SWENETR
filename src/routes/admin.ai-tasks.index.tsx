@@ -38,6 +38,7 @@ function AdminAiTaskIndexPage() {
           <p style={{ opacity: 0.72 }}>متابعة المهام وحالاتها ونتائجها وخططها وسجل الموافقات من مصدر واحد.</p>
           <nav style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             <a href="/admin/approvals">الموافقات المعلقة</a>
+            <a href="/admin/ai-agents">سجل الوكلاء والصلاحيات</a>
             <a href="/admin/ai-tasks">تحديث القائمة</a>
           </nav>
         </header>
