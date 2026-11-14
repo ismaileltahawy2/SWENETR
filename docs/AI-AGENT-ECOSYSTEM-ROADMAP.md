@@ -509,3 +509,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The dependency-aware child coordinator now reports whether the selected batch was fully persisted, partially persisted, not persisted, or had no candidates selected.
 - It returns exact persisted and failed step IDs alongside each atomic child result, preventing a valid coordinator request from being mistaken for an all-success batch.
 - Added a SQLite regression where the first independent child commits and the second conflicts on a reused task ID; the response must identify the partial commit precisely.
+
+### Shared mission dependency-state invariant (2026-11-14)
+- The common mission progress scheduler now independently rejects any snapshot that marks a dependent step `running` or `succeeded` before every declared prerequisite is `succeeded`.
+- This invariant previously existed in the persisted lifecycle projection but was not enforced by direct scheduler callers such as the child-persistence coordinator. Enforcing it in the shared reducer prevents forged or stale state snapshots from being interpreted as valid progress at a lower boundary.
+- Added direct regression cases for both premature running and premature success. The change is validation-only; it does not authorize, persist, or dispatch work.
+- Exact code head `8b1daca5f2b0b1f97f99a06fffa470d8d17042b6`: CircleCI `ci/circleci: verify` passed. No local Bun test run is claimed.
