@@ -84,10 +84,17 @@ export async function persistReadyMissionChildren(input: {
     return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
   }
 
+  if (!Array.isArray(request.candidates) || request.candidates.length > 8) {
+    return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+  }
+
   const candidateByStep = new Map<string, MissionChildPersistenceCandidate>();
   for (const candidate of request.candidates) {
-    if (!candidate || typeof candidate.stepId !== "string" ||
-        candidateByStep.has(candidate.stepId)) {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate) ||
+        typeof candidate.stepId !== "string" || !/^[a-z][a-z0-9_-]{0,47}$/.test(candidate.stepId)) {
+      return { accepted: false, executable: false, reason: "invalid_plan_or_snapshot" };
+    }
+    if (candidateByStep.has(candidate.stepId)) {
       return { accepted: false, executable: false, reason: "duplicate_candidate" };
     }
     candidateByStep.set(candidate.stepId, candidate);
