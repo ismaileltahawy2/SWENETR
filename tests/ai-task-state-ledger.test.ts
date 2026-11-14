@@ -88,6 +88,41 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+
+  test("rejects accessor-backed ledger envelopes without invoking getters", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      let getterCalls = 0;
+      const hostileCreate = Object.defineProperty({ now, actor }, "task", {
+        enumerable: true,
+        get() { getterCalls += 1; return task; },
+      });
+      expect(await createAiTaskRun(db, hostileCreate as never))
+        .toEqual({ ok: false, reason: "invalid_task" });
+
+      const hostileTransition = Object.defineProperty({
+        taskId: task.taskId,
+        from: "queued" as const,
+        to: "policy_checked" as const,
+        expectedVersion: 0,
+        actor,
+        reasonCode: "policy_preflight_passed",
+        now,
+      }, "actor", {
+        enumerable: true,
+        get() { getterCalls += 1; return actor; },
+      });
+      expect(await transitionAiTaskRun(db, hostileTransition as never))
+        .toEqual({ ok: false, reason: "invalid_transition" });
+      expect(getterCalls).toBe(0);
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_state_events").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
   test("advances state with optimistic version and appends a matching event", async () => {
     const { sqlite, db } = createDatabase();
     try {
