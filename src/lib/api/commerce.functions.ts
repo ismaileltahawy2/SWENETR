@@ -2866,17 +2866,6 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
         childDispatchEnabled: false as const,
       };
     }
-    if (!planned.reconciliation.accepted) {
-      return {
-        ok: false as const,
-        reason: "mission_reconciliation_rejected" as const,
-        detail: planned.reconciliation.reason,
-        snapshot: planned.snapshot,
-        executable: false as const,
-        childDispatchEnabled: false as const,
-      };
-    }
-
     return {
       ok: true as const,
       taskId: planned.snapshot.parentTaskId,
