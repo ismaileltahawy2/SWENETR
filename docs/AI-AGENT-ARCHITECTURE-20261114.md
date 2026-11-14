@@ -44,3 +44,20 @@ The next slice is a bounded conversation pipeline, not an autonomous agent frame
 ## Explicitly not enabled
 
 No model-provider integration, autonomous tool discovery, agent-created capabilities, agent-to-agent delegation, writes, financial operations, approvals, publication, deployment, or production side effects are enabled by this architecture slice.
+
+
+## Conversation intake and intent gate — implemented, CI pending
+
+The first implementation slice of the conversation pipeline is now present:
+
+- `aiConversationRequestSchema` accepts only bounded message text, Arabic/English locale, and a correlation UUID. Actor, role, tenant, permissions, handler, tools, and SQL are not client fields.
+- `parseAiConversationRequest` trims the request and removes invisible control characters while preserving normal Arabic/Unicode text.
+- `aiIntentProposalSchema` treats classifier output as untrusted and bounds candidate count, identifier length, and confidence.
+- `resolveAiIntentProposal` intersects proposed capability IDs with the server capability registry and authenticated role. It resolves only one registered read capability above the confidence threshold.
+- Empty, ambiguous, low-confidence, role-denied, prepare/write, unknown, or resource-incomplete proposals produce clarification/rejection outcomes rather than speculative dispatch.
+- Order timeline reads require an explicit order resource ID. Other reads reject model-supplied resource IDs; the server task factory continues to derive their resource identity.
+- The intent gate never accepts an agent ID, SQL, URL, arbitrary tool name, actor identity, tenant identity, or a model-selected handler.
+
+Focused tests were added for envelope bounds, untrusted identity rejection, Unicode/control handling, single-candidate resolution, ambiguity, confidence threshold, unknown and role-denied capabilities, non-read capability denial, and explicit resource requirements.
+
+**Verification state:** CircleCI `ci/circleci: verify` is pending on the current head `f16b60e537b1ad7c34cb617aedca422c2d62ce97`. No passing test result is claimed until that exact-head check completes.
