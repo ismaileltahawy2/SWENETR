@@ -727,3 +727,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Updated `scripts/test-d1-local.sh`: local-only presence checks for seven AI ledger tables and 41 critical AI triggers.
 - Added `tests/ai-d1-smoke-contract.test.ts`: five source contracts tie script object names to migration SQL and require all D1 commands to use the local test config without remote/preview flags.
 - No migration or runtime behavior changed. Test and D1 smoke are not yet run; do not mark verified.
+
+
+### Pass 13 exact-head CI evidence
+
+- CircleCI `ci/circleci: verify`: success at `37c19562c24c03d85fdb9d5571070108519bec66`.
+- Configured job includes full test suite, local D1 migration smoke and standard build.
+- Cloudflare build/transport/HTTP-RPC checks were skipped by branch allow-list; production D1 state remains unverified.
+- This evidence is tied to the listed SHA only; later commits need fresh status verification.
