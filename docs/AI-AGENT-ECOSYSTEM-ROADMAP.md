@@ -280,3 +280,5 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Follow-up hardening: the parent gate also rejects incomplete projections, unresolved step IDs, and any projected step that is not in a terminal state before offering a parent transition.
 
 - Terminal reconciliation now retains and verifies the exact child `stepId → taskId → terminal state` mapping. Matching only the number of terminal children is insufficient; mismatched step identities, duplicate task IDs, state disagreements, and malformed recovery collections fail closed.
+
+- Parent outcome is independently recomputed from the projected terminal child states (success, failure/partial, or cancellation) and must equal the supplied lifecycle outcome; a forged parent outcome is rejected before the CAS proposal.
