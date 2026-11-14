@@ -88,6 +88,20 @@ function AdminAiAgentControlPlanePage() {
               {" · "}<strong>حالات غير معروفة:</strong> {data.unknownStateCount}
             </section>
 
+            <section style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
+              <strong>سلامة ربط الصلاحيات بالوكلاء: {data.capabilityCoverage.configurationReady ? "متسق" : "يحتاج مراجعة"}</strong>
+              <span>صلاحيات القراءة المسجلة: {data.capabilityCoverage.readCapabilityCount}</span>
+              <span>صلاحيات قراءة بلا وكيل نشط: {data.capabilityCoverage.unassignedReadCapabilityIds.length}</span>
+              <span>صلاحيات قراءة مرتبطة بأكثر من وكيل نشط: {data.capabilityCoverage.ambiguousReadCapabilityIds.length}</span>
+              <span>صلاحيات غير مخصصة للقراءة مرتبطة بوكلاء: {data.capabilityCoverage.nonReadCapabilityAssignedIds.length}</span>
+              <span>صلاحيات مرتبطة بوكلاء مع تفعيل التنفيذ: {data.capabilityCoverage.executionEnabledCapabilityIds.length}</span>
+              {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].length > 0 && (
+                <ul style={{ margin: 0 }}>
+                  {[...data.capabilityCoverage.unassignedReadCapabilityIds, ...data.capabilityCoverage.ambiguousReadCapabilityIds, ...data.capabilityCoverage.nonReadCapabilityAssignedIds, ...data.capabilityCoverage.executionEnabledCapabilityIds].map((id) => <li key={id}><code>{id}</code></li>)}
+                </ul>
+              )}
+            </section>
+
             <section style={{ display: "grid", gap: 12 }}>
               <h2 style={{ margin: 0 }}>الوكلاء المسجلون ({data.agents.length})</h2>
               {data.agents.map((agent) => (
