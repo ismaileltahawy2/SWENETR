@@ -179,3 +179,11 @@ Added `mission-child-task-contract.ts` as the first parent/child integration bou
 
 The contract binds the child to the same human principal, tenant, correlation ID, policy version, and parent time window; requires exactly the step's single read capability and server-assigned agent; and constrains the child resource to the parent's declared resource scope. It rejects execution-mode children and does not authorize, persist, dispatch, retry, or cancel tasks. Each child still requires independent session-bound authorization before any runtime handler can be called.
 
+
+
+### Mission lifecycle projection foundation (2026-11-14)
+- Added a read-only reducer that maps persisted child task lifecycle states into the bounded mission progress model.
+- Enforces parent linkage, known step membership, unique child task and step identities, bounded child count, and valid task states.
+- Missing child records remain pending; queued/policy-checked map to pending; dispatched/approval-waiting/executing map to running; successful, failed/rejected/timed-out, and cancelled outcomes are preserved.
+- Parent terminal outcome is projected only after all steps reach terminal mission states. Partial completion remains explicit.
+- The projection never writes the parent ledger, authorizes, dispatches, retries, or cancels tasks. Wiring it to a persistence transaction and atomic parent-state transition remains future work.
