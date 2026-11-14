@@ -3,6 +3,7 @@ import type { AiTaskAuthorizationContext } from "./task-authorization";
 import type { SwenetrRole } from "./capability-registry";
 import type { AgentHandler } from "./agent-orchestrator";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import {
   planReadyMissionChildDispatches,
   type MissionChildDispatchReadiness,
@@ -58,6 +59,9 @@ export async function planPersistedMissionChildDispatchReadiness(
     return { accepted: false, executable: false, reason: "snapshot_unavailable" };
   }
   const readRequest = (key: string) => requestDescriptors[key]?.value;
+  if (Object.getPrototypeOf(input) !== Object.prototype && Object.getPrototypeOf(input) !== null) {
+    return { accepted: false, executable: false, reason: "snapshot_unavailable" };
+  }
   const request = {
     parentTaskId: readRequest("parentTaskId"),
     tenantId: readRequest("tenantId"),
@@ -97,6 +101,34 @@ export async function planPersistedMissionChildDispatchReadiness(
       reason: "authorization_context_missing",
     };
   }
+  const safeAuthorizationMap = Object.create(null) as Record<string, unknown>;
+  for (const key of authorizationKeys as string[]) {
+    const safeContext = snapshotPlainData(authorizationDescriptors[key]!.value);
+    if (!safeContext || typeof safeContext !== "object" || Array.isArray(safeContext)) {
+      return { accepted: false, executable: false, reason: "authorization_context_missing" };
+    }
+    safeAuthorizationMap[key] = safeContext;
+  }
+
+  const handlerRegistry = request.handlers;
+  if (!handlerRegistry || typeof handlerRegistry !== "object" || Array.isArray(handlerRegistry)) {
+    return { accepted: false, executable: false, reason: "readiness_rejected", detail: "invalid_handler_registry" };
+  }
+  const handlerPrototype = Object.getPrototypeOf(handlerRegistry);
+  if (handlerPrototype !== Object.prototype && handlerPrototype !== null) {
+    return { accepted: false, executable: false, reason: "readiness_rejected", detail: "invalid_handler_registry" };
+  }
+  const handlerDescriptors = Object.getOwnPropertyDescriptors(handlerRegistry);
+  const handlerKeys = Reflect.ownKeys(handlerRegistry);
+  if (handlerKeys.some((key) => typeof key !== "string" ||
+      !("value" in (handlerDescriptors[key] ?? {})) ||
+      !(handlerDescriptors[key]!.value === undefined || typeof handlerDescriptors[key]!.value === "function"))) {
+    return { accepted: false, executable: false, reason: "readiness_rejected", detail: "invalid_handler_registry" };
+  }
+  const safeHandlers = Object.create(null) as Record<string, AgentHandler | undefined>;
+  for (const key of handlerKeys as string[]) safeHandlers[key] = handlerDescriptors[key]!.value;
+  request.authorizationByTaskId = safeAuthorizationMap as typeof request.authorizationByTaskId;
+  request.handlers = safeHandlers;
 
   const snapshot = await loadMissionChildAuditSnapshot(db, {
     parentTaskId: request.parentTaskId,
