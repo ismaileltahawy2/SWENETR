@@ -143,7 +143,9 @@ export async function loadAiMissionPlan(
   db: Database,
   input: { parentTaskId: string; tenantId: string; principalId: string; role: SwenetrRole },
 ): Promise<LoadAiMissionPlanResult> {
-  if (!input.parentTaskId.trim() || !input.tenantId.trim() || !input.principalId.trim()) {
+  if (typeof input.parentTaskId !== "string" || !input.parentTaskId.trim() ||
+      typeof input.tenantId !== "string" || !input.tenantId.trim() ||
+      typeof input.principalId !== "string" || !input.principalId.trim()) {
     return { ok: false, reason: "invalid_input" };
   }
   type Row = {
