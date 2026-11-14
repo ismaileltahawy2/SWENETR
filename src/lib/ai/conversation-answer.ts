@@ -1,0 +1,82 @@
+import { aiTaskResultSchema, type AiTaskResult } from "./task-result-contract";
+
+export type AiConversationAnswer =
+  | {
+      status: "completed";
+      locale: "ar" | "en";
+      title: string;
+      summary: string;
+      data?: AiTaskResult["output"];
+      evidence: AiTaskResult["evidence"];
+      warnings: string[];
+    }
+  | {
+      status: "needs_input" | "blocked" | "failed";
+      locale: "ar" | "en";
+      title: string;
+      message: string;
+      warnings: string[];
+      evidence: [];
+    };
+
+/**
+ * Deterministic presentation boundary for validated task results.
+ * It does not ask a model to invent narrative: completed data is passed
+ * through unchanged from the strict projection; unsafe/internal failure
+ * summaries and evidence are not exposed to the end user.
+ */
+export function buildAiConversationAnswer(
+  resultInput: unknown,
+  locale: "ar" | "en",
+): AiConversationAnswer | null {
+  const parsed = aiTaskResultSchema.safeParse(resultInput);
+  if (!parsed.success) return null;
+  const result = parsed.data;
+
+  if (result.status === "completed") {
+    return {
+      status: "completed",
+      locale,
+      title: locale === "ar" ? "تمت معالجة طلبك" : "Your request is complete",
+      summary: result.summary,
+      ...(result.output !== undefined ? { data: result.output } : {}),
+      evidence: result.evidence,
+      warnings: result.warnings,
+    };
+  }
+
+  if (result.status === "needs_input") {
+    return {
+      status: "needs_input",
+      locale,
+      title: locale === "ar" ? "نحتاج إلى توضيح" : "A clarification is needed",
+      message: result.summary,
+      warnings: result.warnings,
+      evidence: [],
+    };
+  }
+
+  if (result.status === "blocked") {
+    return {
+      status: "blocked",
+      locale,
+      title: locale === "ar" ? "لا يمكن تنفيذ الطلب بهذه الصلاحيات" : "This request is not permitted",
+      message: locale === "ar"
+        ? "لا تتوفر الصلاحيات أو الشروط اللازمة لهذا الطلب."
+        : "The permissions or conditions required for this request are not available.",
+      warnings: result.warnings,
+      evidence: [],
+    };
+  }
+
+  return {
+    status: "failed",
+    locale,
+    title: locale === "ar" ? "تعذر إكمال الطلب" : "The request could not be completed",
+    message: locale === "ar"
+      ? "حدثت مشكلة أثناء معالجة الطلب. لم يتم تأكيد أي تغيير."
+      : "A processing error occurred. No change was confirmed.",
+    warnings: result.warnings,
+    evidence: [],
+  };
+}
