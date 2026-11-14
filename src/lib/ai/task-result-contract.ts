@@ -206,7 +206,7 @@ export function validateAiTaskResult(
   }
 
   if (result.output !== undefined) {
-    if (task.mode !== "read" || task.capabilityIds.length !== 1) {
+    if (result.status !== "completed" || task.mode !== "read" || task.capabilityIds.length !== 1) {
       return { accepted: false, reason: "invalid_result" };
     }
     const capabilityId = task.capabilityIds[0] as keyof typeof capabilityOutputSchemas;
