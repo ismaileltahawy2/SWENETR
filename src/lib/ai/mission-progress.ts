@@ -84,7 +84,9 @@ export function deriveAiMissionProgress(
     readyForAuthorization.length > 0 ? "ready" : "running";
   else if (failures === 0) outcome = "succeeded";
   else if (completedStepIds.length > 0) outcome = "partial";
-  else if (stepIds.every((id) => states[id] === "cancelled")) outcome = "cancelled";
+  else if (completedStepIds.length === 0 &&
+    stepIds.some((id) => states[id] === "cancelled") &&
+    stepIds.every((id) => ["cancelled", "blocked"].includes(states[id]))) outcome = "cancelled";
   else outcome = "failed";
 
   return {
