@@ -361,3 +361,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Confirmed complementary database upper-bound guards: 0103/0104 shared referral ceiling; 0101/0102 distinct Association ceiling; 0097/0100 exact referral allocation/order/currency binding.
 - Traced TAHAWY aggregation handler source/beneficiary checks, Association paired minor-unit projection, source amount/currency/precision snapshot, idempotent claim insertion and exact readback/replay; issuance and live-currency settlement remain disabled.
 - Corrected the command-matrix historical statement: identity DDL is in migration 0005; identity key immutability/version guard remains absent in that originating DDL. No runtime change; tests not run; production D1 state unknown.
+
+
+### 2026-11-14 — Runtime held-referral settlement and two-stage fulfillment boundary
+- Located and traced the actual writer src/lib/commerce/referral-settlement-writer.ts, its merchant API entrypoint and primary-session requirement. It derives amounts, attribution, beneficiaries, route evidence and destinations server-side from allocation ID only.
+- Documented ordered atomic D1 phases: preparing header → reclassification ledger → surplus/reward destinations → path/route evidence → actor audit → commit. Exact readback checks row sets, reserve gross/consumed/pending, full referral-share conservation, path/reward equality and audit identity/time.
+- Confirmed successful reclassification leaves reserve status reserved and destinations held; no payout/release/live-currency movement. Fulfillment and referral settlement are separate commits; a failed/unverified second stage leaves the order fulfilled and reports settlementPending.
+- Confirmed reversal boundary: status-only referral reward reversal is blocked; pure partial-ledger arithmetic is not a persisted compensation writer. No generic referral compensation workflow is established. No runtime changes; tests not run; production migration state unknown.
