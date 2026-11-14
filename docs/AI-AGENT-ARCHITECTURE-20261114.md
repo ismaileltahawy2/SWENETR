@@ -185,3 +185,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The deterministic conversation composer now summarizes public catalog and merchant-directory result counts, and exposes the four validated aggregate platform counters (registrations, products, orders, completed orders) without introducing additional data access.
 - English singular/plural wording is selected from the returned count for catalog and order-history summaries. Arabic summaries remain localized and use only schema-validated counts.
 - Added regression coverage for empty public catalog results, merchant directory counts, and aggregate platform statistics. All summaries remain presentation-only; structured projections and evidence are passed through unchanged.
+
+
+### Conservative multilingual intent normalization
+- The deterministic fallback normalizes Unicode compatibility forms, removes Arabic diacritics and tatweel, and folds common alef/yaa variants before matching supported intents.
+- Explicitly negated display requests (English and Arabic patterns) now return no candidates instead of accidentally triggering a read operation.
+- Added regression tests for diacritic-bearing Arabic platform-statistics requests and negated catalog-display requests. This remains a narrow parser improvement; it does not broaden capabilities or bypass the server policy gate.
