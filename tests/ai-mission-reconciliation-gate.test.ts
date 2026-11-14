@@ -169,3 +169,15 @@ describe("mission parent reconciliation readiness gate", () => {
     })).toMatchObject({ accepted: true, executable: false, ready: false, reason: "recovery_not_accepted" });
   });
 });
+
+
+test("rejects accessor-backed reconciliation gate inputs without invoking getters", () => {
+  let calls = 0;
+  const hostile = Object.defineProperty({}, "projection", {
+    enumerable: true, get() { calls += 1; return projection; },
+  });
+  expect(planMissionParentReconciliation(hostile as never)).toMatchObject({
+    accepted: false, executable: false, reason: "invalid_input",
+  });
+  expect(calls).toBe(0);
+});
