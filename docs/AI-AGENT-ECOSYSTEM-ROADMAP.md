@@ -411,4 +411,5 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The child-result projection now reuses the canonical mission child-task contract before validating or aggregating a result.
 - Each result is therefore bound not only to the parent, tenant, principal, and correlation ID, but also to the exact plan step capability, resource scope, policy/time window, and current server-resolved agent assignment.
 - Forged plan agent assignments and child capability substitutions fail closed before result aggregation.
+- The projection now uses the bounded plain-data snapshot for all subsequent plan reads, including lifecycle reduction; accessor-backed plan fields are rejected without invoking getters.
 - Added adversarial regression tests for assignment and capability substitution. The projection remains read-only and non-executable; it does not persist results, dispatch agents, retry, or transition task states.
