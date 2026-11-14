@@ -23,6 +23,34 @@ export interface AiControlPlaneMetrics {
   unknownStateCount: number;
 }
 
+/** Aggregate unique capability metrics for one agent; duplicate registry entries must not inflate counts. */
+export function aggregateAgentCapabilityMetrics(
+  capabilityIds: readonly string[],
+  byCapability: Readonly<Record<string, AiCapabilityTaskMetrics>>,
+): AiCapabilityTaskMetrics {
+  const aggregate: AiCapabilityTaskMetrics = {
+    total: 0,
+    states: {},
+    terminalCount: 0,
+    inFlightCount: 0,
+    successRatePercent: null,
+  };
+  for (const capabilityId of new Set(capabilityIds)) {
+    const metrics = byCapability[capabilityId];
+    if (!metrics) continue;
+    aggregate.total += metrics.total;
+    aggregate.terminalCount += metrics.terminalCount;
+    aggregate.inFlightCount += metrics.inFlightCount;
+    for (const [state, count] of Object.entries(metrics.states)) {
+      aggregate.states[state] = (aggregate.states[state] ?? 0) + count;
+    }
+  }
+  aggregate.successRatePercent = aggregate.terminalCount === 0
+    ? null
+    : Math.round(((aggregate.states.succeeded ?? 0) / aggregate.terminalCount) * 10_000) / 100;
+  return aggregate;
+}
+
 /**
  * Builds bounded, aggregate-only control-plane metrics from persisted task
  * rows. Invalid historical records are counted as data-quality issues and
@@ -78,27 +106,8 @@ export function summarizeAiControlPlaneTasks(
 
   const byAgent = Object.create(null) as Record<string, AiCapabilityTaskMetrics>;
   for (const agent of listRegisteredAgents()) {
-    const aggregate: AiCapabilityTaskMetrics = {
-      total: 0,
-      states: {},
-      terminalCount: 0,
-      inFlightCount: 0,
-      successRatePercent: null,
-    };
-    for (const capabilityId of agent.capabilityIds) {
-      const capabilityMetrics = byCapability[capabilityId];
-      if (!capabilityMetrics) continue;
-      aggregate.total += capabilityMetrics.total;
-      aggregate.terminalCount += capabilityMetrics.terminalCount;
-      aggregate.inFlightCount += capabilityMetrics.inFlightCount;
-      for (const [state, count] of Object.entries(capabilityMetrics.states)) {
-        aggregate.states[state] = (aggregate.states[state] ?? 0) + count;
-      }
-    }
-    aggregate.successRatePercent = aggregate.terminalCount === 0
-      ? null
-      : Math.round(((aggregate.states.succeeded ?? 0) / aggregate.terminalCount) * 10_000) / 100;
-    byAgent[agent.id] = aggregate;
+    byAgent[agent.id] = aggregateAgentCapabilityMetrics(agent.capabilityIds, byCapability);
+
   }
 
   return {
