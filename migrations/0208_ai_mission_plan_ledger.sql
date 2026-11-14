@@ -1,0 +1,54 @@
+-- Immutable, parent-bound storage for validated non-executable mission plans.
+CREATE TABLE IF NOT EXISTS ai_mission_plans (
+  parent_task_id TEXT PRIMARY KEY REFERENCES ai_task_runs(task_id),
+  tenant_id TEXT NOT NULL CHECK (length(trim(tenant_id)) BETWEEN 1 AND 128),
+  principal_id TEXT NOT NULL CHECK (length(trim(principal_id)) BETWEEN 1 AND 128),
+  plan_json TEXT NOT NULL CHECK (json_valid(plan_json)),
+  plan_digest TEXT NOT NULL CHECK (length(plan_digest)=64 AND plan_digest NOT GLOB '*[^0-9a-f]*'),
+  created_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_ai_mission_plans_parent_scope
+BEFORE INSERT ON ai_mission_plans
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM ai_task_runs r
+  WHERE r.task_id=NEW.parent_task_id
+    AND r.tenant_id=NEW.tenant_id
+    AND r.principal_kind='human'
+    AND r.principal_id=NEW.principal_id
+    AND r.mode='read'
+    AND r.state='policy_checked'
+    AND json_valid(r.envelope_json)
+    AND json_extract(r.envelope_json,'$.parentTaskId') IS NULL
+    AND json_extract(r.envelope_json,'$.tenantId')=NEW.tenant_id
+    AND json_extract(r.envelope_json,'$.principal.kind')='human'
+    AND json_extract(r.envelope_json,'$.principal.id')=NEW.principal_id
+    AND json_extract(NEW.plan_json,'$.accepted')=1
+    AND json_extract(NEW.plan_json,'$.executable')=0
+    AND json_type(NEW.plan_json,'$.orderedSteps')='array'
+    AND json_array_length(NEW.plan_json,'$.orderedSteps') BETWEEN 1 AND 8
+    AND NOT EXISTS (
+      SELECT 1
+      FROM json_each(NEW.plan_json,'$.orderedSteps') step
+      WHERE NOT EXISTS (
+        SELECT 1 FROM json_each(r.envelope_json,'$.capabilityIds') cap
+        WHERE cap.value=json_extract(step.value,'$.capabilityId')
+      )
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'AI mission plan parent scope is invalid');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_ai_mission_plans_no_update
+BEFORE UPDATE ON ai_mission_plans
+BEGIN
+  SELECT RAISE(ABORT, 'AI mission plans are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_ai_mission_plans_no_delete
+BEFORE DELETE ON ai_mission_plans
+BEGIN
+  SELECT RAISE(ABORT, 'AI mission plans are retained for audit');
+END;
