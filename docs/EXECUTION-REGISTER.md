@@ -555,3 +555,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added `docs/SWENETR-SOURCE-CODE-CONTRACT-DEPENDENCY-MAP-20261114.md` as a distinct source-backed subgraph, not a relabeling of the conceptual bounded-context graph.
 - Recorded confirmed API composition imports, server-function-to-query delegation, order-placement/fulfillment coordination seams, AI read/evidence separation, server-only binding/request-session constraints and source-coupled test extraction gates.
 - Kept confidence boundaries explicit: focused import scan only; no repository-wide import DAG, complete SQL read/write graph, production D1 state or all-callers proof is claimed. No runtime/schema/migration changes; tests not run.
+
+
+### 2026-11-14 — Bounded-context edge evidence classification
+- Classified the 50 directed registry edges conservatively: 34 source-confirmed, 10 target-proposed, six unresolved.
+- Source-confirmed entries now carry a dossier evidence reference, typed relationship and transaction scope; target-only supplier/AI governance/assurance/integration contracts remain proposals; unresolved edges remain explicitly untyped.
+- Updated the dependency semantics/cycle audit and schemas/swenetr-core-context-dependency-edges-v1-draft.json. This is conceptual-edge evidence classification, not a TypeScript import DAG, ownership transfer or runtime contract. No runtime/schema/migration changes; tests not run.
