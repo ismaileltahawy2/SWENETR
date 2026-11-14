@@ -194,7 +194,8 @@ export function validateAiTaskResult(
   }
   // A completed read must carry the capability-shaped projection it claims
   // to have produced; summary/evidence alone are not a completed read result.
-  if (task.mode === "read" && result.status === "completed" && result.output === undefined) {
+  if (task.mode === "read" && result.status === "completed" &&
+      (result.output === undefined || result.evidence.length !== 1)) {
     return { accepted: false, reason: "invalid_result" };
   }
   if (result.taskId !== task.taskId) {
