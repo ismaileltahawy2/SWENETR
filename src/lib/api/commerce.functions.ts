@@ -790,13 +790,18 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         return await completeRead("merchant_inventory",
           (await listMerchantInventory(db, actor.id)).products.map(projectAiMerchantInventory));
-      default:
+      default: {
+        // Compile-time exhaustiveness: every registered read capability must have
+        // an explicit server adapter before it can be shipped.
+        const unsupportedCapability: never = capabilityId;
+        void unsupportedCapability;
         await transitionAiTaskRun(db, {
           taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
           actor: { kind: "system", id: "swenetr-ai-read-adapter" },
           reasonCode: "capability_denied", now: new Date().toISOString(),
         });
         return { ok: false as const, reason: "capability_denied" as const };
+      }
     }
     } catch {
       const current = await db.prepare(
