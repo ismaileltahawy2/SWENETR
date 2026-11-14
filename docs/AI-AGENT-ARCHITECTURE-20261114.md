@@ -7,9 +7,10 @@ Build the agent system as a controlled layer over the existing capability regist
 ## Implemented in this slice
 
 - A distinct agent registry separates agent identity/lifecycle/trust level from capability policy.
-- The first active agent is `catalog-guide`, assigned only `catalog.public.read`.
+- The first active agent is `catalog-guide`, assigned only `catalog.public.read`; its server adapter calls the existing `listPublicCatalogOffers` query and `projectAiPublicCatalogOffer` allow-list.
 - The deterministic orchestrator accepts exactly one read capability and one resource, resolves exactly one active agent, verifies the authenticated human principal and tenant/resource authorization, and denies ambiguous or unsupported requests.
 - The dispatcher invokes only a server-supplied handler registered under the resolved agent ID. It validates returned data through the existing capability-specific result schema and requires `sideEffectsPerformed: false`.
+- The authenticated `readAiCommerceResource` endpoint now routes the public catalog capability through this agent, then persists the result and terminal state using the existing task/result ledgers. Other read capabilities remain on their existing adapters during staged migration.
 - Handler exceptions are contained. No automatic retry, durable dispatch, delegation, or state-changing operation is enabled.
 
 ## Trust boundaries
@@ -22,13 +23,12 @@ Build the agent system as a controlled layer over the existing capability regist
 
 ## Deliberate next sequence
 
-1. Wire the catalog guide handler to the existing public catalog read projection at the authenticated server boundary.
-2. Add execution persistence through the existing task state/result ledgers; do not introduce another ledger.
-3. Add bounded timeout/cancellation and idempotent dispatch records.
-4. Add merchant inventory/order agent using existing owner-scoped read adapters.
-5. Add buyer order/tracking agent using customer-owned read adapters.
-6. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
-7. Add owner control-plane views over the same registry and task/event records.
+1. Add bounded timeout/cancellation and idempotent dispatch records while preserving the existing task state/result ledgers.
+2. Add merchant inventory/order agent using existing owner-scoped read adapters.
+3. Add buyer order/tracking agent using customer-owned read adapters.
+4. Migrate the public merchant directory and aggregate public statistics through dedicated agents.
+5. Add verified delegation only after principal identity, capability intersection, tenant/resource scope inheritance, expiry, and revocation are enforced end-to-end.
+6. Add owner control-plane views over the same registry and task/event records.
 
 ## Explicitly not enabled
 
