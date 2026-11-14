@@ -30,6 +30,7 @@ export type MissionChildRecoveryAssessment =
   | {
       accepted: true;
       executable: false;
+      parentTaskId: string;
       timeoutCandidates: TimeoutCandidate[];
       staleRequiresReconciliation: string[];
       requiresInFlightResolution: string[];
@@ -161,6 +162,7 @@ export function assessMissionChildRecovery(input: {
   return {
     accepted: true,
     executable: false,
+    parentTaskId: input.parentTaskId,
     timeoutCandidates,
     staleRequiresReconciliation,
     requiresInFlightResolution,
