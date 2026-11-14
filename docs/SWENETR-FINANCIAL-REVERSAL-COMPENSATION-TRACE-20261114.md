@@ -165,3 +165,12 @@ Call-site inspection found one production invocation of persistCurrencyConversio
 The partial reversal SQL test files are explicitly prototypes. Their SQLite schemas are disposable and do not demonstrate production migration coverage or a production persistence command. The TAHAWY legacy bridge test explicitly injects its partial-compensation table/view/triggers as test-only SQL after production migrations 0072/0079/0157. Consequently these tests must not be cited as proof that production supports partial compensation. The production helper validates arithmetic only; production TAHAWY source reversal is still guarded by exact legacy full compensation and Association paired controls. A production partial-compensation writer/table/trigger protocol remains a design gap, not an implemented feature.
 
 No runtime changes; tests were not run; production D1 migration state remains unknown.
+
+
+## 11. Historical commission compatibility and TAHAWY read/choice limitations — 2026-11-14
+
+The active fulfillment handler imports current 250bp and fixed 50/20/20/10 helpers only. The deprecated calculateCommissionAllocation helper (100bp and 50/40/10) is not called by that handler. Migration 0171 blocks every new allocation that does not carry the current rate/split versions, while its migration test preserves a v1 historical allocation inserted before the admission migration. The legacy helper remains in the module for historical test/compatibility arithmetic; its complete repository-wide production caller graph is not yet proven empty, so deletion is not warranted.
+
+The TAHAWY choice endpoint's schema accepts a direct_live_currency enum value but the handler rejects it before any write. The only accepted route currently records swenetr_threshold choice evidence; it does not issue, release, pay or convert. In addition, the account aggregation summary refuses to present a non-empty claim book because the persisted claim schema lacks a trusted currency-definition release identifier needed by the newer context summarizer. This is a fail-closed read limitation, not proof of missing source claims. A compatible, versioned currency-definition evidence model is a prerequisite to safely exposing a populated cross-context balance summary.
+
+No runtime/schema changes; tests were inspected but not run; production migration application state unknown.
