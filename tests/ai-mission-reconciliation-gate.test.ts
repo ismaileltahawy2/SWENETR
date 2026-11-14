@@ -19,7 +19,11 @@ const projection = {
 const recovery = {
   accepted: true as const, executable: false as const, parentTaskId,
   timeoutCandidates: [], staleRequiresReconciliation: [],
-  requiresInFlightResolution: [], terminal: ["task-a", "task-b"], healthy: [],
+  requiresInFlightResolution: [], terminal: ["task-a", "task-b"],
+  terminalSteps: [
+    { stepId: "a", taskId: "task-a", state: "succeeded" as const },
+    { stepId: "b", taskId: "task-b", state: "succeeded" as const },
+  ], healthy: [],
 };
 
 describe("mission parent reconciliation readiness gate", () => {
@@ -70,6 +74,31 @@ describe("mission parent reconciliation readiness gate", () => {
       projection: { ...projection, parentTaskId: "33333333-3333-4333-8333-333333333333" },
       recovery,
     })).toMatchObject({ accepted: true, ready: false, reason: "parent_snapshot_mismatch" });
+  });
+
+  test("rejects a terminal child set that does not map one-to-one to projected steps", () => {
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection,
+      recovery: {
+        ...recovery,
+        terminalSteps: [
+          { stepId: "a", taskId: "task-a", state: "succeeded" },
+          { stepId: "other", taskId: "task-b", state: "succeeded" },
+        ],
+      },
+    })).toMatchObject({ accepted: true, ready: false, reason: "child_recovery_pending" });
+    expect(planMissionParentReconciliation({
+      parentTask, parentState: "executing", expectedVersion: 7,
+      projection,
+      recovery: {
+        ...recovery,
+        terminalSteps: [
+          { stepId: "a", taskId: "task-a", state: "failed" },
+          { stepId: "b", taskId: "task-b", state: "succeeded" },
+        ],
+      },
+    })).toMatchObject({ accepted: true, ready: false, reason: "child_recovery_pending" });
   });
 
   test("rejects forged or incomplete terminal progress snapshots", () => {
