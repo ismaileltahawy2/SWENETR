@@ -23,6 +23,7 @@ WHEN EXISTS (
       OR prior_task.principal_kind <> 'human'
       OR prior_task.principal_id <> NEW.principal_id
       OR prior_task.mode <> 'read'
+      OR julianday(NEW.created_at) < julianday(prior_task.updated_at)
     )
 )
 BEGIN
