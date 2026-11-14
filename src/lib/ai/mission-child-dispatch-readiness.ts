@@ -3,7 +3,12 @@ import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
 import { validateMissionChildTask } from "./mission-child-task-contract";
 import type { ValidatedMissionPlan } from "./mission-plan-contract";
-import { isAiTaskState, type AiTaskEnvelope, type AiTaskState } from "./task-contract";
+import {
+  aiTaskEnvelopeSchema,
+  isAiTaskState,
+  type AiTaskEnvelope,
+  type AiTaskState,
+} from "./task-contract";
 
 export type MissionChildDispatchReadiness =
   | {
@@ -64,14 +69,15 @@ export function planReadyMissionChildDispatches(input: {
   children: unknown;
   handlers: Readonly<Record<string, AgentHandler | undefined>>;
 }): MissionChildDispatchReadiness {
-  if (!input.parentTask || typeof input.parentTask !== "object" ||
-      Array.isArray(input.parentTask)) {
+  const parentResult = aiTaskEnvelopeSchema.safeParse(input.parentTask);
+  if (!parentResult.success || parentResult.data.mode !== "read" ||
+      parentResult.data.parentTaskId !== null ||
+      parentResult.data.principal.kind !== "human") {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
-  const parent = input.parentTask as AiTaskEnvelope;
-  if (parent.mode !== "read" || parent.parentTaskId !== null ||
-      parent.principal?.kind !== "human" || typeof parent.taskId !== "string") {
-    return { accepted: false, executable: false, reason: "invalid_parent" };
+  const parent: AiTaskEnvelope = parentResult.data;
+  if (!input.handlers || typeof input.handlers !== "object" || Array.isArray(input.handlers)) {
+    return { accepted: false, executable: false, reason: "invalid_children" };
   }
   if (!input.plan || input.plan.accepted !== true || input.plan.executable !== false ||
       !Array.isArray(input.plan.orderedSteps) || input.plan.orderedSteps.length < 1 ||
