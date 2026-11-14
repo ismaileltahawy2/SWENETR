@@ -109,7 +109,7 @@ export type AiTaskState = (typeof AI_TASK_STATES)[number];
 
 const ALLOWED_TASK_TRANSITIONS: Readonly<Record<AiTaskState, readonly AiTaskState[]>> = {
   queued: ["policy_checked", "rejected", "cancelled"],
-  policy_checked: ["dispatched", "awaiting_approval", "rejected", "cancelled"],
+  policy_checked: ["dispatched", "awaiting_approval", "rejected", "failed", "cancelled"],
   dispatched: ["awaiting_approval", "executing", "succeeded", "rejected", "failed", "timed_out", "cancelled"],
   awaiting_approval: ["executing", "rejected", "cancelled", "timed_out"],
   executing: ["succeeded", "failed", "timed_out"],
