@@ -101,6 +101,28 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+  test("does not invoke accessor-backed handler registry entries", async () => {
+    let getterCalls = 0;
+    const handlers = Object.defineProperty({}, "catalog-guide", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return async () => validResult(makeTask());
+      },
+    }) as Record<string, ((context: { task: ReturnType<typeof makeTask> }) => Promise<unknown>) | undefined>;
+    const result = await dispatchAgentTask({
+      task: makeTask(),
+      authorization: auth,
+      handlers,
+    });
+    expect(getterCalls).toBe(0);
+    expect(result).toEqual({
+      status: "failed",
+      agentId: "catalog-guide",
+      reason: "handler_unavailable",
+    });
+  });
+
   test("passes a deeply frozen task scope to the registered agent handler", async () => {
     const task = makeTask();
     let frozenScope = false;
