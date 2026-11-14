@@ -306,3 +306,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The authenticated mission-status endpoint now returns the verified parent/plan/progress snapshot even when the reconciliation gate cannot yet propose a parent transition. Readability of valid mission status is no longer coupled to terminal-reconciliation readiness.
 - The gate's accepted/rejected proposal remains explicit in the response; no rejected proposal is applied. Invalid or unavailable persisted snapshots still fail closed.
 - Exact head after this endpoint refinement is tracked by the branch CI status. No local Bun execution is claimed.
+
+### Composite mission snapshot race hardening (2026-11-14)
+- The persisted mission child snapshot now rejects duplicate child-task IDs across step links and malformed assigned-agent references before constructing a read model.
+- After validating child task rows and complete event chains, the loader re-reads the parent row and compares identity, tenant/principal, immutable envelope, state, and version. If the parent changed during the composite read, the snapshot is rejected and must be reloaded.
+- This is a read-consistency guard, not a lock or authorization to mutate. Any future transition still requires the existing expected-version compare-and-swap path.
