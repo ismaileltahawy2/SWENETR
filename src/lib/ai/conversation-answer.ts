@@ -39,7 +39,7 @@ export function buildAiConversationAnswer(
       status: "completed",
       locale,
       title: locale === "ar" ? "تمت معالجة طلبك" : "Your request is complete",
-      summary: result.summary,
+      summary: locale === "ar" ? "تمت قراءة البيانات المطلوبة بنجاح." : "The requested data was read successfully.",
       ...(result.output !== undefined ? { data: result.output } : {}),
       evidence: result.evidence,
       warnings: result.warnings.length > 0
@@ -53,7 +53,9 @@ export function buildAiConversationAnswer(
       status: "needs_input",
       locale,
       title: locale === "ar" ? "نحتاج إلى توضيح" : "A clarification is needed",
-      message: result.summary,
+      message: locale === "ar"
+        ? "يرجى تقديم البيانات المطلوبة لاستكمال الطلب."
+        : "Please provide the required information to continue.",
       warnings: [],
       evidence: [],
     };
