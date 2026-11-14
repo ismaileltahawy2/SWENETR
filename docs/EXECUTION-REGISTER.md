@@ -719,3 +719,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Mapped AI migrations 0185–0206 and focused test migration subsets; identified two distinct 0201 filenames with independent inspected triggers.
 - Found that local D1 smoke verifies all migration names are recorded and selected commerce guards, but has no AI table/trigger assertions. Recorded this as a coverage gap and specified local-only additions.
 - No migrations/tests/scripts/CI changes; no D1/test/build execution.
+
+
+## AI D1 smoke implementation and migration-bound contract — Pass 13 (2026-11-14)
+
+- Added `docs/SWENETR-AI-D1-SMOKE-IMPLEMENTATION-AND-MIGRATION-BOUND-CONTRACT-PASS13-20261114.md`.
+- Updated `scripts/test-d1-local.sh`: local-only presence checks for seven AI ledger tables and 41 critical AI triggers.
+- Added `tests/ai-d1-smoke-contract.test.ts`: five source contracts tie script object names to migration SQL and require all D1 commands to use the local test config without remote/preview flags.
+- No migration or runtime behavior changed. Test and D1 smoke are not yet run; do not mark verified.
