@@ -95,3 +95,15 @@ describe("read-only mission child recovery assessment", () => {
     })).toMatchObject({ accepted: false, reason: "invalid_version" });
   });
 });
+
+
+test("rejects accessor-backed recovery snapshots without invoking getters", () => {
+  let calls = 0;
+  const hostileChild = Object.defineProperty({}, "stepId", {
+    enumerable: true, get() { calls += 1; return "step"; },
+  });
+  expect(assessMissionChildRecovery({
+    parentTaskId, now, staleAfterMs: 1000, children: [hostileChild],
+  })).toMatchObject({ accepted: false, executable: false });
+  expect(calls).toBe(0);
+});
