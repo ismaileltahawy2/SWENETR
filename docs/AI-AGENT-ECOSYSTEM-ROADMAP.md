@@ -357,3 +357,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Dispatch readiness now requires each child authorization context to be an own-data-property record whose authenticated actor, tenant, role, and timestamp exactly match the verified parent owner and snapshot clock.
 - Accessor-backed authorization fields are rejected without invocation. Stale authorization clocks or mismatched identity/role cannot be reused to make an expired or differently scoped child appear dispatchable.
 - Added unit coverage for mismatched authorization timestamps.
+
+### Validate terminal child contracts before readiness deferral (2026-11-14)
+- Hardened the pure dispatch-readiness planner so every linked child task is contract-validated against the verified parent mission, exact step, capability, resource scope, identity, tenant, correlation, policy version, and assigned agent before lifecycle projection.
+- Previously, non-queued children were deferred before their child envelope was rechecked by this planner. Although the persisted snapshot independently verified them, the pure planner now enforces the same invariant for every state and rejects a terminal child whose task ID does not match its link.
+- The planner also rejects duplicate or malformed step IDs/agent assignments in its supplied plan shape.
+- Added a regression test for a succeeded child with a mismatched envelope task ID; it must fail closed rather than be accepted as a normal non-queued child.
