@@ -15,6 +15,7 @@ export type PersistedMissionDispatchReadinessResult =
       accepted: true;
       executable: false;
       parentTaskId: string;
+      parentVersion: number;
       readiness: Extract<MissionChildDispatchReadiness, { accepted: true }>;
     }
   | {
@@ -113,6 +114,7 @@ export async function planPersistedMissionChildDispatchReadiness(
     accepted: true,
     executable: false,
     parentTaskId: snapshot.parentTaskId,
+    parentVersion: snapshot.parentVersion,
     readiness,
   };
 }
