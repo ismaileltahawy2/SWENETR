@@ -368,3 +368,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The pure mission dispatch-readiness planner now snapshots the parent envelope, validated plan, and complete child collection through the existing bounded plain-data snapshotter before schema or lifecycle checks.
 - Accessor-backed task fields, hidden properties, custom prototypes, cycles, and unsupported object shapes are rejected before planning; child task getters are not invoked.
 - Added regression coverage for an accessor-backed child task envelope.
+
+### Parent version binding for dispatch readiness (2026-11-14)
+- Persisted dispatch-readiness results now include the verified root mission version alongside the parent ID and each ready child's observed version.
+- These versions are compare-and-swap observations only. Any future dispatch transition must reload the audit-verified snapshot and compare both parent and child versions before an independently authorized ledger transition.
+- SQLite integration assertions verify the root version is returned with the readiness proposal.
