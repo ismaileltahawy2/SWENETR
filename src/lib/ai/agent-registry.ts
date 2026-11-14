@@ -7,7 +7,7 @@ export interface AgentDefinition {
   id: string;
   version: 1;
   name: string;
-  domain: "catalog" | "merchant_operations" | "buyer_support";
+  domain: "catalog" | "merchant_operations" | "buyer_support" | "platform_intelligence";
   lifecycle: AgentLifecycle;
   trustLevel: AgentTrustLevel;
   capabilityIds: readonly CapabilityId[];
@@ -30,6 +30,21 @@ export const AI_AGENTS = {
     lifecycle: "active",
     trustLevel: "platform_read_only",
     capabilityIds: [AGENT_CAPABILITIES.catalogPublicRead.id],
+    allowedRoles: ["customer", "merchant", "supplier"],
+    maxResourcesPerTask: 1,
+    sideEffectsAllowed: false,
+  },
+  platformIntelligence: {
+    id: "platform-intelligence",
+    version: 1,
+    name: "Public Platform Intelligence",
+    domain: "platform_intelligence",
+    lifecycle: "active",
+    trustLevel: "platform_read_only",
+    capabilityIds: [
+      AGENT_CAPABILITIES.publicMerchantDirectoryRead.id,
+      AGENT_CAPABILITIES.platformPublicStatsRead.id,
+    ],
     allowedRoles: ["customer", "merchant", "supplier"],
     maxResourcesPerTask: 1,
     sideEffectsAllowed: false,
