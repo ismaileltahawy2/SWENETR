@@ -1,0 +1,110 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import type { ValidatedMissionPlan } from "./mission-plan-contract";
+import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
+import { assessMissionChildRecovery } from "./mission-child-recovery";
+import { projectMissionLifecycle } from "./mission-lifecycle-projection";
+
+type Database = Pick<D1Database, "prepare" | "batch">;
+
+export type MissionRecoverySnapshotResult =
+  | {
+      ok: true;
+      executable: false;
+      parentTaskId: string;
+      parentState: string;
+      parentVersion: number;
+      children: Awaited<ReturnType<typeof loadMissionChildAuditSnapshot>> extends infer _T
+        ? Array<{
+            stepId: string; taskId: string; assignedAgentId: string;
+            state: string; version: number; latestEventAt: string;
+          }>
+        : never;
+      projection: Extract<ReturnType<typeof projectMissionLifecycle>, { accepted: true }>;
+      recovery: Extract<ReturnType<typeof assessMissionChildRecovery>, { accepted: true }>;
+    }
+  | {
+      ok: false;
+      executable: false;
+      reason:
+        | "child_snapshot_failed"
+        | "lifecycle_projection_failed"
+        | "recovery_assessment_failed";
+      detail?: string;
+    };
+
+/**
+ * Produces one verified, read-only recovery view from persisted mission data.
+ * The audit-chain loader is the sole source of child records; lifecycle and
+ * recovery projections are derived from that same verified snapshot.
+ */
+export async function loadMissionRecoverySnapshot(
+  db: Database,
+  input: {
+    parentTaskId: string;
+    tenantId: string;
+    principalId: string;
+    plan: ValidatedMissionPlan;
+    now: string;
+    staleAfterMs: number;
+    maxConcurrency?: number;
+  },
+): Promise<MissionRecoverySnapshotResult> {
+  const loaded = await loadMissionChildAuditSnapshot(db, input);
+  if (!loaded.ok) {
+    return {
+      ok: false, executable: false, reason: "child_snapshot_failed",
+      detail: loaded.reason,
+    };
+  }
+
+  const lifecycleChildren = loaded.children.map((child) => ({
+    stepId: child.stepId,
+    taskId: child.taskId,
+    parentTaskId: loaded.parentTaskId,
+    state: child.state,
+  }));
+  const projection = projectMissionLifecycle({
+    parentTaskId: loaded.parentTaskId,
+    plan: input.plan,
+    children: lifecycleChildren,
+    maxConcurrency: input.maxConcurrency,
+  });
+  if (!projection.accepted) {
+    return {
+      ok: false, executable: false, reason: "lifecycle_projection_failed",
+      detail: projection.reason,
+    };
+  }
+
+  const recovery = assessMissionChildRecovery({
+    parentTaskId: loaded.parentTaskId,
+    children: loaded.children.map((child) => ({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      parentTaskId: loaded.parentTaskId,
+      state: child.state,
+      version: child.version,
+      updatedAt: child.latestEventAt,
+      expiresAt: child.task.expiresAt,
+    })),
+    now: input.now,
+    staleAfterMs: input.staleAfterMs,
+  });
+  if (!recovery.accepted) {
+    return {
+      ok: false, executable: false, reason: "recovery_assessment_failed",
+      detail: recovery.reason,
+    };
+  }
+
+  return {
+    ok: true,
+    executable: false,
+    parentTaskId: loaded.parentTaskId,
+    parentState: loaded.parentState,
+    parentVersion: loaded.parentVersion,
+    children: loaded.children.map(({ task: _task, ...child }) => child),
+    projection,
+    recovery,
+  };
+}
