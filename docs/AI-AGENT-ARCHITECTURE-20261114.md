@@ -231,3 +231,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The catalog is descriptive only. Planned finance, engineering, fraud, marketing, channel, shopping, compatibility, demand, opportunity, product-management, and AI-evolution agents receive no executable registration, capability, handler, credential, or data access.
 - Added regression coverage for unique catalog identities, runtime reference integrity, immutability, non-dispatchability of planned entries, and approval-gated finance/engineering/evolution boundaries.
 - This consolidates the product-level agent ecosystem without falsely enabling unrestricted delegation. Multi-agent mission execution remains a distinct implementation workstream and is explicitly disabled until each child task can be independently authorized, scoped, cancelled, audited, and reduced.
+
+
+### Bounded mission planning foundation
+- Added a strict multi-step mission proposal contract with a maximum of eight steps, unique identities, valid dependency references, duplicate/self-dependency rejection, cycle detection, and stable topological ordering.
+- Each step is checked against the server capability registry and resolves to exactly one active registered specialist. Role, read-only mode, execution-disabled state, and explicit order-resource requirements are validated.
+- Planner input cannot supply agent IDs, handlers, tools, SQL, URLs, identity, tenant, role, or execution controls.
+- The returned plan is explicitly non-executable. It does not create tasks or authorize resources; child tasks still require independent session-bound authorization and audit integration.
+- Added regression coverage for graph integrity, policy boundaries, role denial, resource scope, and injection rejection. Mission dispatch/delegation remains disabled.
