@@ -34,6 +34,37 @@ export const AI_AGENTS = {
     maxResourcesPerTask: 1,
     sideEffectsAllowed: false,
   },
+  merchantOperations: {
+    id: "merchant-operations",
+    version: 1,
+    name: "Merchant Operations Assistant",
+    domain: "merchant_operations",
+    lifecycle: "active",
+    trustLevel: "tenant_read_only",
+    capabilityIds: [
+      AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
+      AGENT_CAPABILITIES.merchantInventoryReadOwn.id,
+      AGENT_CAPABILITIES.merchantOrderTimelineReadOwn.id,
+    ],
+    allowedRoles: ["merchant"],
+    maxResourcesPerTask: 1,
+    sideEffectsAllowed: false,
+  },
+  buyerSupport: {
+    id: "buyer-support",
+    version: 1,
+    name: "Buyer Order Support",
+    domain: "buyer_support",
+    lifecycle: "active",
+    trustLevel: "tenant_read_only",
+    capabilityIds: [
+      AGENT_CAPABILITIES.customerOrdersReadOwn.id,
+      AGENT_CAPABILITIES.customerOrderTimelineReadOwn.id,
+    ],
+    allowedRoles: ["customer"],
+    maxResourcesPerTask: 1,
+    sideEffectsAllowed: false,
+  },
 } as const satisfies Record<string, AgentDefinition>;
 
 const agentsById = new Map<string, AgentDefinition>(
