@@ -81,7 +81,7 @@ describe("mission child append-only audit chain validation", () => {
     })).toMatchObject({ accepted: false, reason: "task_identity_mismatch" });
     expect(validateMissionChildAuditChain({
       link: { ...link, child_task_id: parentId }, taskRow: row, events, now,
-    })).toMatchObject({ accepted: false, reason: "invalid_task_row" });
+    })).toMatchObject({ accepted: false, reason: "task_identity_mismatch" });
     expect(validateMissionChildAuditChain({
       link, taskRow: { ...row, envelope_json: "{" }, events, now,
     })).toMatchObject({ accepted: false, reason: "invalid_envelope" });
