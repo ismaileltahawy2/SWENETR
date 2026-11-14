@@ -490,3 +490,7 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Persisted result aggregation now uses the same immutable request snapshot for both the initial audit read and the final race-confirmation read; caller mutation during asynchronous processing cannot redirect the second read.
 - Missing result records are mandatory only for succeeded children, matching the database invariant that success requires a persisted result. Policy-rejected/failed/cancelled tasks may terminate without synthetic result payloads; supplied payloads still must pass strict task/result identity and state matching.
 - Added adversarial request-boundary and policy-rejection regression tests. Dispatch remains proposal-only and result projection remains read-only.
+### Mission snapshot link-set race closure (2026-11-14)
+- The audit snapshot's final consistency pass now re-reads the immutable parent-to-child link set alongside child task rows and complete event chains.
+- A child link inserted after the initial link read invalidates the composite snapshot with snapshot_changed, rather than returning a stale partial mission view.
+- Added a SQLite race regression that inserts a second independent child during snapshot assembly and verifies fail-closed behavior.
