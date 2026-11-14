@@ -536,6 +536,15 @@ test("composes verified child ledger, lifecycle, and recovery into one read-only
         accepted: true, executable: false,
         healthy: [childId], terminal: [], timeoutCandidates: [],
       },
+      cancellation: {
+        accepted: true, executable: false,
+        cancellable: [{
+          stepId: "catalog", taskId: childId, state: "queued", version: 0,
+          to: "cancelled", reasonCode: "mission_cancel_requested",
+        }],
+        alreadyTerminal: [],
+        requiresInFlightResolution: [],
+      },
     });
   } finally {
     db.close();
@@ -565,6 +574,13 @@ test("persisted reconciliation planner uses verified storage and never advances 
       reconciliation: {
         accepted: true, executable: false, ready: false,
         reason: "projection_not_accepted",
+      },
+      cancellation: {
+        accepted: true, executable: false,
+        cancellable: [{
+          stepId: "catalog", taskId: childId, state: "queued", version: 0,
+          to: "cancelled", reasonCode: "mission_cancel_requested",
+        }],
       },
     });
     expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(parentId))
