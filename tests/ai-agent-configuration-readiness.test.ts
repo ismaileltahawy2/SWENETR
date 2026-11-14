@@ -50,6 +50,24 @@ describe("AI agent configuration readiness", () => {
     expect(readiness[0]?.issues).toContain("capability_execution_enabled");
   });
 
+
+  test("does not count suspended assignments as active ambiguity and rejects empty agents", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const active = evaluateAgentConfigurationReadiness(
+      [agent, { ...agent, id: "suspended-copy", lifecycle: "suspended" }],
+      listAgentCapabilities(),
+    );
+    expect(active[0]?.configurationReady).toBe(true);
+    expect(active[0]?.issues).not.toContain("capability_assignment_ambiguous");
+
+    const empty = evaluateAgentConfigurationReadiness(
+      [{ ...agent, capabilityIds: [] }],
+      listAgentCapabilities(),
+    );
+    expect(empty[0]?.configurationReady).toBe(false);
+    expect(empty[0]?.issues).toContain("no_capabilities_assigned");
+  });
+
   test("detects missing capability references without throwing", () => {
     const [agent] = Object.values(AI_AGENTS);
     const readiness = evaluateAgentConfigurationReadiness(
