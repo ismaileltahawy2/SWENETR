@@ -482,3 +482,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Counted 29 core account/commerce/financial/messaging functions, 9 AI-support functions, and one separate technical example export. This resolves the apparent count ambiguity by keeping the example outside the domain surface.
 - Classified every core export by operation and inspected actor/ownership boundary; documented AI adapters as non-authoritative over commerce writes and distinguished public discovery, financial reads, reporting conversion, claims, and held reserve reclassification from settlement/payout.
 - Cross-linked existing detailed lifecycle and writer audits rather than claiming a fresh full UI call-site or deployment inventory. Static inspection only; no local tests, runtime/schema/migration/ledger changes, or production D1 verification.
+
+
+### 2026-11-14 — UI route to server capability reconciliation
+- Added `SWENETR-UI-ROUTE-TO-SERVER-CAPABILITY-MAP-20261114.md` after inspecting direct imports/calls in the public storefront, login, merchant dashboard, customer orders, supplier, AI, owner/developer, and admin AI task routes plus the shared public-page component.
+- Mapped route-level user journeys to server exports and identified five sensitive core exports without direct calls in the inspected route/component set: reporting FX conversion, canonical identity review, TAHAWY aggregation read/claim, and held referral reserve reclassification.
+- Absence from this bounded route review is explicitly not treated as proof of unused code; repository-wide callers/tests remain to be searched before any deprecation.
+- Confirmed supplier workspace is AI preparation only, and owner/developer surface is Budget Surplus read plus project-share exception metadata, not a full owner console.
+- Static inspection only; no local tests or runtime/schema/migration/ledger changes.
