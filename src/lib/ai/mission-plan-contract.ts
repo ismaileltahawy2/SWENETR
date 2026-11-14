@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { listAgentCapabilities, type SwenetrRole } from "./capability-registry";
 import { findAgentsForCapability } from "./agent-registry";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 const boundedStepId = z.string().regex(/^[a-z][a-z0-9_-]{0,47}$/);
 const boundedCapabilityId = z.string().trim().min(1).max(128);
@@ -56,7 +57,9 @@ export function validateAiMissionPlanProposal(
   input: unknown,
   authenticatedRole: SwenetrRole,
 ): ValidatedMissionPlan {
-  const parsed = aiMissionPlanProposalSchema.safeParse(input);
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput) return { accepted: false, executable: false, reason: "invalid_proposal" };
+  const parsed = aiMissionPlanProposalSchema.safeParse(safeInput);
   if (!parsed.success) return { accepted: false, executable: false, reason: "invalid_proposal" };
 
   const steps = parsed.data.steps;
