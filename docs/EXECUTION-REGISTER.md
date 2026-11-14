@@ -549,3 +549,9 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added a separate source-code composition observation to the context dependency audit: `commerce.functions.ts` has 47 static import declarations (26 commerce, 17 AI, 3 framework/validation, 1 binding). The AI capability registry is imported in two declarations.
 - Reviewed query modules and referral settlement writer receive D1 through explicit parameters and do not import the API composition root/binding accessor; reviewed AI policy/task modules do not import the commerce root or commerce writers. This is focused seam evidence, not a repository-wide import DAG proof.
 - Extraction remains gated on complete callers/tests, TanStack server-function build/serialization, same-handle actor/session semantics, and exact-head security/D1 tests.
+
+
+### 2026-11-14 — Source-code contract dependency subgraph
+- Added `docs/SWENETR-SOURCE-CODE-CONTRACT-DEPENDENCY-MAP-20261114.md` as a distinct source-backed subgraph, not a relabeling of the conceptual bounded-context graph.
+- Recorded confirmed API composition imports, server-function-to-query delegation, order-placement/fulfillment coordination seams, AI read/evidence separation, server-only binding/request-session constraints and source-coupled test extraction gates.
+- Kept confidence boundaries explicit: focused import scan only; no repository-wide import DAG, complete SQL read/write graph, production D1 state or all-callers proof is claimed. No runtime/schema/migration changes; tests not run.
