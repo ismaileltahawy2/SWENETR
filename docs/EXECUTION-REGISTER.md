@@ -306,3 +306,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Distinguished listing pause/hide route effects from quantity changes.
 - Mapped tests for stock claim, concurrency, idempotent replay, cancellation guards and restock epochs. Test files were inspected only; no local Bun run is claimed.
 - Remaining: exhaustive branch-wide SQL/trigger/script search and historical trigger replacement/drop ordering; no writer extraction or schema change authorized.
+
+
+### Route-triggered listing availability vs quantity writes — 2026-11-14
+
+- Targeted migration review identified route-triggered listing pause/soft-delete in migrations 0115 and 0146; both require stock already be zero and do not mutate quantity.
+- Confirmed migration 0172's AFTER INSERT trigger is the restock quantity applier; its BEFORE INSERT trigger validates merchant/product/current-stock/epoch consistency.
+- Added this distinction and evidence limits to the inventory ownership dossier.
+- Review covered the product/stock/route-named migration subset and selected order migrations, not all 213 migrations. Full historical trigger replacement/drop-order audit remains open.
