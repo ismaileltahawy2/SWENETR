@@ -136,6 +136,7 @@ export async function transitionAiTaskRun(
              SELECT 1 FROM ai_task_state_events prior
              WHERE prior.task_id=ai_task_runs.task_id
                AND prior.version=?
+               AND prior.to_state=?
                AND julianday(prior.occurred_at) <= julianday(?)
            )
          `
