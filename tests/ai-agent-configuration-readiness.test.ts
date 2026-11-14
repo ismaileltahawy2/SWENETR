@@ -26,7 +26,7 @@ describe("AI agent configuration readiness", () => {
     });
   });
 
-  test("detects role-policy drift, unsafe modes, and duplicate assignments", () => {
+  test("detects role-policy drift and duplicate assignments", () => {
     const [agent] = Object.values(AI_AGENTS);
     const capability = listAgentCapabilities().find((entry) => entry.id === agent.capabilityIds[0]);
     expect(capability).toBeDefined();
@@ -37,6 +37,17 @@ describe("AI agent configuration readiness", () => {
     );
     expect(readiness[0]?.issues).toContain("role_policy_mismatch");
     expect(readiness[0]?.issues).toContain("capability_assignment_ambiguous");
+  });
+
+
+  test("blocks prepare-mode or execution-enabled capability assignments", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const [capability] = listAgentCapabilities();
+    const unsafeCapability = { ...capability, mode: "prepare", executionEnabled: true } as typeof capability;
+    const readiness = evaluateAgentConfigurationReadiness([agent], [unsafeCapability]);
+    expect(readiness[0]?.configurationReady).toBe(false);
+    expect(readiness[0]?.issues).toContain("capability_not_read_only");
+    expect(readiness[0]?.issues).toContain("capability_execution_enabled");
   });
 
   test("detects missing capability references without throwing", () => {
