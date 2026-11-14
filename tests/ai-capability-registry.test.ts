@@ -191,4 +191,23 @@ describe("SWENETR agent capability registry", () => {
     });
     expect(AGENT_CAPABILITIES.supplierWorkspacePrepare.id).not.toContain("inventory");
   });
+  test("exposes aggregate public platform statistics without granting private record access", () => {
+    const capability = AGENT_CAPABILITIES.publicPlatformStatsRead;
+    expect(capability).toMatchObject({
+      id: "platform.public.stats.read",
+      domain: "platform",
+      scope: "public",
+      mode: "read",
+      executionEnabled: false,
+      resourceTypes: ["public_platform_stats"],
+      allowedRoles: ["customer", "merchant", "supplier"],
+    });
+    expect(authorizeAgentCapability({
+      ...base, role: "customer", resourceType: "public_platform_stats",
+      resourceTenantId: "customer-tenant", resourceOwnerId: null,
+      capabilityId: capability.id,
+    })).toMatchObject({ allowed: true, effect: "read" });
+  });
+
+
 });
