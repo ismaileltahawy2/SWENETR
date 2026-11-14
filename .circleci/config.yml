@@ -95,6 +95,9 @@ jobs:
           name: Build production bundle
           command: bun run build
       - run:
+          name: Verify generated server-function transport IDs
+          command: bun run check:server-transport
+      - run:
           name: Verify AI server-only bundle isolation
           command: bun run check:ai-client-server-boundary
 
