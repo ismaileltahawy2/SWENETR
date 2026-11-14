@@ -735,3 +735,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Configured job includes full test suite, local D1 migration smoke and standard build.
 - Cloudflare build/transport/HTTP-RPC checks were skipped by branch allow-list; production D1 state remains unverified.
 - This evidence is tied to the listed SHA only; later commits need fresh status verification.
+
+
+## AI external callers and composition-root boundary — Pass 14 (2026-11-14)
+
+- Added `docs/SWENETR-AI-EXTERNAL-CALLER-AND-COMPOSITION-ROOT-BOUNDARY-AUDIT-PASS14-20261114.md`.
+- At source HEAD `b6d2a69aad6f34084533941077fe47e030c7f095`, inspected `src/lib/api/commerce.functions.ts` and the four AI-facing routes: `/ai`, `/admin/approvals`, `/admin/ai-tasks/`, and `/admin/ai-tasks/$taskId`.
+- Mapped nine AI server-function exports to the direct route consumers and documented the server composition root, session-bound request path, empty action-command registry, and non-dispatchable manifest/plan contracts.
+- Explicitly left global caller closure open: aliases, re-exports, wrappers, dynamic imports, generated references, scripts, tests and every tracked source file have not all been exhaustively scanned.
+- No runtime, migration, schema, capability, financial-policy, ledger or deployment change. No tests/build/typecheck or production D1 verification in this pass.
