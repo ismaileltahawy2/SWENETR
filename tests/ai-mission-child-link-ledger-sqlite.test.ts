@@ -1035,3 +1035,48 @@ test("rejects a child transition committed between audit snapshot reads", async 
     db.close();
   }
 });
+
+
+test("persisted result projection rejects a child transition during result aggregation", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const base = asD1Read(db);
+    let batchCount = 0;
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: never[]) {
+        const result = await base.batch(statements as never);
+        batchCount += 1;
+        if (batchCount === 3) {
+          const transition = await transitionAiTaskRun(asD1(db), {
+            taskId: childId, from: "queued", to: "policy_checked",
+            expectedVersion: 0,
+            actor: { kind: "system", id: "result-race-test" },
+            reasonCode: "result_race_test",
+            now: "2026-11-14T10:01:01.000Z",
+          });
+          expect(transition).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+        }
+        return result;
+      },
+    } as unknown as Pick<D1Database, "prepare" | "batch">;
+    const result = await projectPersistedMissionResults(racingDb, {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-14T10:01:02.000Z", staleAfterMs: 300_000, results: [],
+    });
+    expect(result).toMatchObject({
+      accepted: false, executable: false, reason: "snapshot_changed",
+    });
+  } finally {
+    db.close();
+  }
+});
