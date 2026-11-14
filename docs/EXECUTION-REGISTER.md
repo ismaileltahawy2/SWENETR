@@ -341,3 +341,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Reconfirmed the four quantity write mechanisms in source: listing initial stock insert, order-placement decrement, guarded cancellation restoration, and event-triggered merchant replenishment.
 - Added the migration guard chain: 0056 safe integer/range checks; 0172 event validation, epoch derivation, stock application and append-only protection; 0173 route epoch snapshots with historical NULL preservation; 0202 three fulfilled exact-identity sales for both route endpoints; 0180 Association's active/in-stock exact-product guard.
 - Clarified logical ownership boundaries while retaining the current modular-monolith storage model. The migration/SQL search is not exhaustive; tests were inspected but not run, and production D1 applied-migration state remains unknown.
+
+
+### 2026-11-14 — Financial aggregate boundaries and TAHAWY claim-book ownership
+- Reconciled migrations 0103/0104: Referral Tree rewards, Transaction Referral rewards, referral reserves and referral Budget Surplus consume one aggregate `commission_allocations.referral_share_minor` ceiling; 0097/0100 bind reward rows to exact allocation/order/currency on insert/update.
+- Reconciled migration 0072 TAHAWY aggregation book: one claim per source entitlement, at most one exact-context compensating reversal, immutable append-only entries, and explicit exclusion of minting, live-currency movement, payout and conversion.
+- Reconfirmed 0098 order commercial snapshot exception is limited to legacy commission-basis initialization before allocation; canonical product identity remains part of the immutable order fact.
+- Updated financial reversal/compensation trace with bounded-context ownership and explicit caveats. No policy or runtime changes; tests not run; full migration audit and production applied-state verification remain open.
