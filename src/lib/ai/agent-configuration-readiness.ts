@@ -9,7 +9,8 @@ export type AgentReadinessIssue =
   | "capability_execution_enabled"
   | "role_policy_mismatch"
   | "capability_assignment_ambiguous"
-  | "agent_identity_ambiguous";
+  | "agent_identity_ambiguous"
+  | "capability_identity_ambiguous";
 
 export interface AgentReadiness {
   agentId: string;
@@ -29,6 +30,10 @@ export function evaluateAgentConfigurationReadiness(
   const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
   const assignmentCounts = new Map<string, number>();
   const agentIdCounts = new Map<string, number>();
+  const capabilityIdCounts = new Map<string, number>();
+  for (const capability of capabilities) {
+    capabilityIdCounts.set(capability.id, (capabilityIdCounts.get(capability.id) ?? 0) + 1);
+  }
   for (const agent of agents) {
     agentIdCounts.set(agent.id, (agentIdCounts.get(agent.id) ?? 0) + 1);
   }
@@ -45,6 +50,9 @@ export function evaluateAgentConfigurationReadiness(
     if ((agentIdCounts.get(agent.id) ?? 0) > 1) issues.add("agent_identity_ambiguous");
     if (agent.capabilityIds.length === 0) issues.add("no_capabilities_assigned");
     for (const capabilityId of agent.capabilityIds) {
+      if ((capabilityIdCounts.get(capabilityId) ?? 0) > 1) {
+        issues.add("capability_identity_ambiguous");
+      }
       const capability = capabilityById.get(capabilityId);
       if (!capability) {
         issues.add("capability_missing");
@@ -75,6 +83,7 @@ export interface CapabilityCoverageSummary {
   readCapabilityCount: number;
   unassignedReadCapabilityIds: string[];
   ambiguousReadCapabilityIds: string[];
+  ambiguousCapabilityDefinitionIds: string[];
   nonReadCapabilityAssignedIds: string[];
   executionEnabledCapabilityIds: string[];
   agentsWithConfigurationIssues: string[];
@@ -96,6 +105,9 @@ export function summarizeAgentCapabilityCoverage(
   const readCapabilities = capabilities.filter((capability) => capability.mode === "read");
   const unassignedReadCapabilityIds: string[] = [];
   const ambiguousReadCapabilityIds: string[] = [];
+  const ambiguousCapabilityDefinitionIds = [...new Set(capabilities
+    .filter((capability, index) => capabilities.findIndex((entry) => entry.id === capability.id) !== index)
+    .map((capability) => capability.id))];
   const nonReadCapabilityAssignedIds: string[] = [];
   const executionEnabledCapabilityIds: string[] = [];
 
@@ -123,12 +135,14 @@ export function summarizeAgentCapabilityCoverage(
     configurationReady:
       unassignedReadCapabilityIds.length === 0 &&
       ambiguousReadCapabilityIds.length === 0 &&
+      ambiguousCapabilityDefinitionIds.length === 0 &&
       nonReadCapabilityAssignedIds.length === 0 &&
       executionEnabledCapabilityIds.length === 0 &&
       agentsWithConfigurationIssues.length === 0,
     readCapabilityCount: readCapabilities.length,
     unassignedReadCapabilityIds,
     ambiguousReadCapabilityIds,
+    ambiguousCapabilityDefinitionIds,
     nonReadCapabilityAssignedIds,
     executionEnabledCapabilityIds,
     agentsWithConfigurationIssues,
