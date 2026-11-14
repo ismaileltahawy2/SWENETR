@@ -278,3 +278,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Distinguished stockout-specific chain/hop statuses and immutable legacy compatibility links from a universal marketplace route state machine.
 - Recorded placement, cancellation, fulfillment, restock and stockout reroute as separate transaction boundaries to preserve.
 - Static source/migration review only. No lifecycle code, schema or business behavior changed; no tests run.
+
+
+### Financial reversal and compensation ownership trace — 2026-11-14
+
+- Added `docs/SWENETR-FINANCIAL-REVERSAL-COMPENSATION-TRACE-20261114.md` across commission allocation/reserves, Referral Tree, Transaction Referral, Association, TAHAWY aggregation, Budget Surplus, reporting FX and owner policy.
+- Confirmed TAHAWY source-claim compensation guard (0079), exact held-beneficiary claim guard (0152), paired Association reversal hard block (0157), reward reclassification requirement (0130), and no-replace protections (0163–0168).
+- Distinguished the pure `partial-ledger-reversal.ts` validator from a persistence/authorization writer; no generic reversal writer is assumed.
+- Explicitly recorded that Association TAHAWY first-time reversal is currently blocked pending paired minor-unit and TAHAWY controls.
+- No ledger, policy, rate, eligibility, status or runtime behavior changed. Static migration/source inspection only; no tests run.
+- Exhaustive trigger coverage across all 213 migration files remains open; the automated sweep did not complete. Next: complete source-writer and trigger inventory, then map every invariant to exact SQLite test assertions.
