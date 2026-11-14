@@ -71,7 +71,7 @@ Conversation history/memory is not yet persisted. Each request is independently 
 
 No model-provider integration, autonomous tool discovery, agent-created capabilities, agent-to-agent delegation, writes, financial operations, approvals, publication, deployment, or production side effects are enabled by this architecture slice.
 
-## Verification record
+- The timeout helper now validates the supplied clock value against the same strict timezone-qualified ISO timestamp shape used by the task-state ledger. Malformed clock input is rejected before a transition attempt, keeping timeout outcomes deterministic instead of surfacing as a misleading state conflict. A focused regression test verifies that task state and event history remain unchanged.\n\n## Verification record
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
 - Commit `0af283b8713e806e694745ba4d302dc5b48b6dc1`: CircleCI `ci/circleci: verify` passed after the conversation task-preparation implementation, correlation propagation, and focused tests.
