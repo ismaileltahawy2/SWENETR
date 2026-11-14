@@ -139,3 +139,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - State transitions now require the preceding immutable audit event timestamp to be no later than the proposed transition timestamp, in addition to the task-row chronology guard.
 - The event insert is conditional on the matching prior version and timestamp. If the audit chain is missing or chronologically ahead, the atomic D1 batch fails and rolls back the state update rather than committing a state without its corresponding event.
 - Regression coverage simulates an ahead-of-state legacy audit timestamp and verifies state/version/time and event count remain unchanged.
+
+
+### Audit-chain prerequisite for state mutation
+- The task-row UPDATE itself now requires the exact preceding audit-event version and a non-future event timestamp. This is checked before mutation, not only during the subsequent event append.
+- This closes a partial-commit edge case where a missing prior event could otherwise allow the task row to advance while the append step affected zero rows.
+- Added regression coverage that removes a prior event in a controlled in-memory database and verifies the task row remains unchanged.
