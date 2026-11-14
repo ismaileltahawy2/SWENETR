@@ -94,4 +94,38 @@ describe("owner-scoped AI task state event query", () => {
       sqlite.close();
     }
   });
+  test("returns the newest 50 events in chronological order", async () => {
+    const descendingRows = Array.from({ length: 50 }, (_, index) => {
+      const version = 59 - index;
+      return {
+        version,
+        from_state: version === 0 ? null : "dispatched",
+        to_state: version === 59 ? "succeeded" : "dispatched",
+        actor_kind: "system",
+        reason_code: "transition",
+        occurred_at: `2026-11-14T07:${String(version).padStart(2, "0")}:00.000Z`,
+      };
+    });
+    let sql = "";
+    const db = {
+      prepare(statement: string) {
+        sql = statement;
+        return {
+          bind() {
+            return {
+              all: async () => ({ results: descendingRows }),
+            };
+          },
+        };
+      },
+    };
+    const events = await listOwnedAiTaskStateEvents(db as never, {
+      taskId, tenantId: "tenant-1", principalId: "user-1",
+    });
+    expect(sql).toContain("ORDER BY e.version DESC LIMIT 50");
+    expect(events).toHaveLength(50);
+    expect(events[0]?.version).toBe(10);
+    expect(events[49]?.version).toBe(59);
+  });
+
 });
