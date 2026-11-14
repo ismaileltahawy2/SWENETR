@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AI_AGENTS } from "../src/lib/ai/agent-registry";
 import { listAgentCapabilities } from "../src/lib/ai/capability-registry";
-import { evaluateAgentConfigurationReadiness } from "../src/lib/ai/agent-configuration-readiness";
+import { evaluateAgentConfigurationReadiness, summarizeAgentCapabilityCoverage } from "../src/lib/ai/agent-configuration-readiness";
 
 describe("AI agent configuration readiness", () => {
   test("all registered specialists have consistent read-only capability assignments", () => {
@@ -12,6 +12,40 @@ describe("AI agent configuration readiness", () => {
     expect(readiness).toHaveLength(Object.keys(AI_AGENTS).length);
     expect(readiness.every((entry) => entry.configurationReady)).toBe(true);
     expect(readiness.every((entry) => entry.checkedCapabilityCount > 0)).toBe(true);
+  });
+
+
+  test("reports complete active coverage for the current read capability registry", () => {
+    const coverage = summarizeAgentCapabilityCoverage(Object.values(AI_AGENTS), listAgentCapabilities());
+    expect(coverage.configurationReady).toBe(true);
+    expect(coverage.readCapabilityCount).toBeGreaterThan(0);
+    expect(coverage.unassignedReadCapabilityIds).toEqual([]);
+    expect(coverage.ambiguousReadCapabilityIds).toEqual([]);
+    expect(coverage.nonReadCapabilityAssignedIds).toEqual([]);
+  });
+
+  test("detects unassigned, duplicate, and prepare capability assignments", () => {
+    const [agent] = Object.values(AI_AGENTS);
+    const [readCapability, ...remaining] = listAgentCapabilities();
+    const prepareCapability = {
+      ...readCapability,
+      id: "test.prepare.capability",
+      mode: "prepare",
+      executionEnabled: false,
+    } as typeof readCapability;
+    const coverage = summarizeAgentCapabilityCoverage(
+      [
+        { ...agent, capabilityIds: [] },
+        { ...agent, id: "duplicate-one", capabilityIds: [readCapability.id] },
+        { ...agent, id: "duplicate-two", capabilityIds: [readCapability.id] },
+        { ...agent, id: "prepare-assignment", capabilityIds: [prepareCapability.id] as unknown as typeof agent.capabilityIds },
+      ],
+      [readCapability, ...remaining, prepareCapability],
+    );
+    expect(coverage.configurationReady).toBe(false);
+    expect(coverage.unassignedReadCapabilityIds.length).toBeGreaterThan(0);
+    expect(coverage.ambiguousReadCapabilityIds).toContain(readCapability.id);
+    expect(coverage.nonReadCapabilityAssignedIds).toContain("test.prepare.capability");
   });
 
   test("does not treat inactive agents as configuration-ready", () => {
