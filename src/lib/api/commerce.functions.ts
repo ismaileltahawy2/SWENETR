@@ -36,6 +36,9 @@ import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
+import { buildAiConversationAnswer } from "../ai/conversation-answer";
+import { aiConversationRequestSchema, aiIntentProposalSchema, parseAiConversationRequest } from "../ai/conversation-request-contract";
+import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
@@ -522,20 +525,26 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  * collections; SQL query functions still enforce ownership independently.
  * This adapter intentionally has no write/dispatch path.
  */
-export const readAiCommerceResource = createServerFn({ method: "POST" })
-  .validator(z.object({
-    capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
-    requestId: z.string().uuid(),
-    orderId: z.string().trim().min(1).max(120).optional(),
-  }).strict().superRefine((request, context) => {
-    if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
-      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
-    }
-    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
-      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
-    }
-  }))
-  .handler(async ({ data: request }) => {
+const aiReadCommerceResourceInputSchema = z.object({
+  capabilityId: z.custom<ReadCapabilityId>(isReadCapabilityId),
+  requestId: z.string().uuid(),
+  orderId: z.string().trim().min(1).max(120).optional(),
+  correlationId: z.string().uuid().optional(),
+  locale: z.enum(["ar", "en"]).optional(),
+}).strict().superRefine((request, context) => {
+  if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
+    context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
+  }
+  if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
+    context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
+  }
+});
+type AiReadCommerceResourceInput = z.infer<typeof aiReadCommerceResourceInputSchema>;
+
+async function executeAiCommerceResourceRead(
+  request: AiReadCommerceResourceInput,
+  preparedTask?: import("../ai/task-contract").AiTaskEnvelope,
+) {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
@@ -892,7 +901,11 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       }
       return { ok: false as const, reason: "read_adapter_failed" as const };
     }
-  });
+}
+
+export const readAiCommerceResource = createServerFn({ method: "POST" })
+  .validator(aiReadCommerceResourceInputSchema)
+  .handler(async ({ data: request }) => executeAiCommerceResourceRead(request));
 
 /**
  * Supplier workspace preparation bridge.
