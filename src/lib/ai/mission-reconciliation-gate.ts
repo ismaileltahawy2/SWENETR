@@ -78,7 +78,8 @@ export function planMissionParentReconciliation(input: {
       !Array.isArray(candidate.projection.progress.blockedStepIds) ||
       !candidate.projection.progress.states ||
       typeof candidate.projection.progress.states !== "object" ||
-      Object.getPrototypeOf(candidate.projection.progress.states) !== Object.prototype ||
+      (Object.getPrototypeOf(candidate.projection.progress.states) !== Object.prototype &&
+        Object.getPrototypeOf(candidate.projection.progress.states) !== null) ||
       Array.isArray(candidate.projection.progress.states) ||
       Object.keys(candidate.projection.progress.states).length === 0 ||
       !Array.isArray(candidate.projection.unresolvedStepIds) ||
