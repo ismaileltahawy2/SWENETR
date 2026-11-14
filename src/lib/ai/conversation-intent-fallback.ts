@@ -19,7 +19,7 @@ export function proposeAiIntentFromMessage(
     });
   };
 
-  const orderIdMatch = text.match(/(?:order|الطلب|طلب)\s*(?:number|no\.?|#|رقم)?\s*([a-z0-9_-]{3,128})/i);
+  const orderIdMatch = text.match(/(?:order|الطلب|طلب)\s*(?:number|no\.?|#|رقم)\s*([a-z0-9_-]{3,128})/i);
   const orderId = orderIdMatch?.[1];
   const asksTimeline = /\b(track|tracking|status|where is|where's)\b/.test(text)
     || /(تتبع|حالة الطلب|اين وصل|أين وصل|فين وصل|مكان الطلب)/.test(text);
