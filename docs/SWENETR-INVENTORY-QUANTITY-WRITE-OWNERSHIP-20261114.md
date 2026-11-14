@@ -89,3 +89,25 @@ A targeted migration review found two route-triggered writes to `products` that 
 These are availability state transitions, not inventory quantity writes. They must be owned/coordinated with Route & Fulfillment and Product Listing, while the quantity remains unchanged. Migration 0172 is the only quantity-applying trigger identified in this targeted migration set: `trg_product_inventory_restock_event_apply` sets stock to the event's exact resulting quantity after the event validation trigger has accepted it.
 
 This targeted review covered the stock/product/route-named migration subset and selected order migrations, not all 213 files. Historical trigger drop/recreate ordering still requires a complete migration-chain review.
+
+
+## 7. Cross-check against the canonical identity and database guard chain — 2026-11-14
+
+The source reinspection confirms the quantity-writer inventory in `src/lib/api/commerce.functions.ts`:
+
+1. Listing admission inserts the initial stock value into `products`. Canonical identity admission occurs before the listing insert, so the two writes are not one atomic operation.
+2. Order placement performs a conditional stock decrement and, in the same D1 batch, inserts the order snapshot, creation event and optional route intent/snapshot. The decrement predicate rechecks listing status, deletion, stock, merchant ownership, price, currency, precision and canonical identity.
+3. Cancellation restores the order quantity only after the guarded order transition to `cancelled`; `changes()=1` gates the restore and the batch/readback checks the expected event and state.
+4. Merchant replenishment inserts an event using `INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL`. Migration 0172 validates merchant/actor ownership, active listing, exact previous stock, matching canonical identity, resulting quantity, idempotency and next epoch. Its AFTER INSERT trigger applies the resulting stock. Event update/delete are rejected.
+
+Migration 0056 independently constrains stock values on product insert/update to SQLite integers between zero and JavaScript's maximum safe integer. It is a range/type guard, not a universal ownership guard: the actual write ownership and business invariants still depend on the specific command and event triggers.
+
+Migration 0173 requires every newly inserted normalized or legacy stockout route to carry the current persisted source restock epoch. It explicitly leaves historical rows NULL because their prior epoch is unknown; no reconstruction from current stock is permitted. Migration 0202 independently requires at least three fulfilled orders for both source and receiving merchants for the exact canonical identity. Migration 0180 requires an active, non-deleted, in-stock exact matching product for Association reward insertion.
+
+### Architectural boundary reinforced
+Inventory quantity remains physically stored on `products.stock`, while Inventory & Availability logically owns quantity semantics. Product Listing owns listing identity/merchant offer attributes; Order Management owns reservation/decrement and cancellation restoration; Inventory owns explicit replenishment event/epoch; Route & Fulfillment consumes immutable route/epoch evidence. This is a logical ownership split over the existing modular monolith, not a claim that separate runtime services or tables already exist.
+
+### Remaining caveats
+- A repository-wide exhaustive search of every SQL statement, migration, script and maintenance operation that could write `products.stock` is not complete.
+- The local test files were inspected but not executed in this session.
+- The database migration state applied to production D1 is unknown.
