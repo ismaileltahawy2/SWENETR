@@ -2,7 +2,8 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
-import { isValidAiTaskTimestamp, transitionAiTaskRun } from "./task-state-ledger";
+import { transitionAiTaskRun } from "./task-state-ledger";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
