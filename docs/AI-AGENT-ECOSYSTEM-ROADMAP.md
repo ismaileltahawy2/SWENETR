@@ -1,0 +1,139 @@
+# SWENETR AI Agent Ecosystem — Unified Architecture & Delivery Roadmap
+
+Date: 2026-11-14  
+Status: Architecture baseline and implementation roadmap; not a claim that every planned agent is deployed.
+
+## 1. Product objective
+
+SWENETR is being developed toward an AI Economic Operating System. Its end-to-end business loop is:
+
+Human Intent → Mission → AI Agents → Commerce / Services / Resources → Negotiation → Money / Barter / Digital Assets → Settlement → Fulfillment → Trust → After-Sales → Learning → Opportunity.
+
+This is a target architecture, not a statement that every stage is currently implemented. The system must evolve as one connected platform rather than a collection of unrelated chatbots.
+
+## 2. Shared agent platform
+
+Every specialist uses the same platform contracts and governance boundaries:
+
+1. **Identity & context boundary** — authenticated human identity, role, tenant, and ownership are derived server-side. Client/model identity claims are rejected.
+2. **Intent gateway** — bounded message input, locale, correlation and idempotency; deterministic fallback; optional provider adapter only behind an untrusted proposal interface.
+3. **Mission/workflow planner** — turns an accepted intent into a typed, bounded plan. Plans declare required capabilities, resources, dependencies, deadlines, and expected evidence. A plan is not authorization.
+4. **Policy & permission engine** — intersects actor role, tenant, ownership, capability, agent lifecycle, risk, and resource type. Deny by default.
+5. **Orchestrator** — dispatches only registered agents and server-owned handlers. Enforces task bounds, cancellation, deadlines, idempotency, and result contracts.
+6. **Specialist adapters** — narrow allow-listed read models and domain logic; no generic database access or arbitrary tool discovery.
+7. **Evidence/result validator** — schema-checks output, provenance, timestamps, warnings, and side-effect declaration before accepting a result.
+8. **Conversation/mission response layer** — composes localized explanations from validated results only; asks for clarification when the plan is ambiguous or unsupported.
+9. **Task, result, and audit ledgers** — preserve state transitions, idempotency, evidence, and chronology. Never create a parallel money ledger.
+10. **Observability & evaluation** — per-agent and per-capability throughput, terminal outcomes, latency/error evidence, configuration integrity, regression evaluations, and bounded owner-only diagnostics.
+11. **Knowledge and evolution governance** — proposals, evaluations, versioned change records, canary/test evidence, human approval, rollback, and changelog. An agent cannot promote or rewrite itself.
+
+## 3. Specialist roster and current implementation boundary
+
+The canonical product roster is maintained in `src/lib/ai/agent-ecosystem-catalog.ts`. The catalog is descriptive. Only entries explicitly marked active and mapped to an existing runtime registration are dispatchable.
+
+### Active runtime specialists
+
+- **Product & Catalog Agent** — public catalog projection; runtime: `catalog-guide`.
+- **Inventory Operations Agent** — authenticated merchant's own stock projection; runtime: `merchant-operations`.
+- **Merchant Sales & Orders Agent** — merchant-owned orders and visible lifecycle events; runtime: `merchant-operations`.
+- **Buyer Support Agent** — buyer-owned orders and visible lifecycle events; runtime: `buyer-support`.
+- **Platform Intelligence Agent** — public merchant directory and aggregate platform counters; runtime: `platform-intelligence`.
+
+The four runtime agents are the execution units; the five active catalog entries are product-facing responsibilities mapped onto those registered specialists. This distinction prevents counting product capabilities as separate deployed workers.
+
+### Planned specialists
+
+- **Customer Shopping Assistant** — guided discovery and comparison proposals.
+- **Marketing & Growth Agent** — campaign/content proposals; no autonomous spend or publication.
+- **Sales Channel Operations Agent** — POS, store, online, QR and external-channel readiness proposals.
+- **Finance & Settlement Intelligence Agent** — ledger explanation and reconciliation proposals only; money movement, reserve release, and commission changes remain outside agent authority.
+- **Product Management Agent** — requirements, dependency maps, prioritization, and architecture proposals.
+- **Engineering & Code Agent** — code analysis and patch proposals with test evidence; merge/release/deploy require explicit authorization.
+- **Fraud & Abuse Detection Agent** — evidence-based risk flags; no autonomous account suspension or balance changes.
+- **Product Compatibility Agent** — explicit attribute/evidence matching; no replacement of exact policy with guessed similarity.
+- **Demand & Market Intelligence Agent** — aggregate demand/supply analysis with provenance and freshness.
+- **Problem & Opportunity Radar Agent** — identifies unmet needs and alternative trade routes; outputs reviewed opportunities.
+- **AI Evolution & Quality Agent** — evaluation and improvement proposals; cannot self-modify or self-promote.
+
+Planned entries have no runtime identity, capabilities, handler, or data access. They must not be treated as active merely because they appear in the roadmap or owner UI.
+
+## 4. Cross-agent workflow model
+
+The target workflow is a bounded mission graph, not unrestricted agent-to-agent chat:
+
+- A mission has one authenticated initiating principal and one correlation ID.
+- A planner may declare a finite set of specialist steps and explicit dependencies.
+- Each step is independently capability-authorized and tenant/resource-scoped.
+- A downstream step receives only the minimum validated output required by its declared input contract, not the upstream agent's entire context.
+- No step can expand the mission's authority, role, tenant, resource scope, deadline, or side-effect budget.
+- Cycles, unbounded fan-out, duplicate step IDs, duplicate resource claims, and undeclared dependencies are invalid.
+- A workflow with mixed permissions is not made safe by the most permissive agent; every step must pass its own authorization.
+- Results are joined by a deterministic workflow reducer. Conflicts, missing evidence, stale inputs, or partial failures remain visible and trigger clarification/review rather than fabricated completion.
+- Retries are idempotent and limited to explicitly retryable read operations. Cancellation propagates to all active child tasks.
+- Delegation remains dormant until principal identity, capability intersection, tenant/resource inheritance, expiry, revocation, and audit evidence are implemented and tested end-to-end.
+
+### Current boundary
+
+The live conversation resolver currently accepts exactly one capability and one resource per task. Compound proposals require clarification; they are not silently truncated or auto-executed. The current orchestrator dispatches one active specialist per task. This is an intentional safety boundary, not completed multi-agent workflow orchestration.
+
+## 5. Autonomy tiers
+
+- **Read-only:** access only approved projections. No mutations, messages, publication, money movement, or external side effects.
+- **Proposal-only:** create a typed recommendation or draft in a non-authoritative state. Human/system approval is required before any consequential action.
+- **Approval-gated:** prepare a command proposal with evidence and policy checks; a separate server-side approval and execution service must authorize it. The agent itself never receives the execution credential or generic write tool.
+- **Prohibited from agent authority:** money transfer, commission/rate changes, reserve release, entitlement changes, identity/role grants, verification overrides, audit deletion, public publication, production deployment, and irreversible account actions.
+
+Legal Route First — Execution Second. Human approval is mandatory for sensitive decisions. Approval records must be bound to the exact command, actor, scope, amount/data snapshot, expiry, and idempotency key.
+
+## 6. Delivery sequence — integrated workstreams
+
+### Workstream A — Core runtime and governance
+Unify registry, capability policy, task envelopes, dispatch, result validation, cancellation, idempotency, and audit chain. Add complete contract tests and fail-closed registry integrity checks.
+
+### Workstream B — Mission planning and multi-agent coordination
+Introduce a versioned mission schema, dependency graph validator, bounded step planner, capability-intersection evaluator, deterministic scheduler, cancellation propagation, partial-failure model, and result reducer. Keep execution disabled until every step passes independent authorization and the delegation threat model is closed.
+
+### Workstream C — Specialist domain coverage
+Build each specialist around domain read models, explicit evidence, privacy minimization, and one capability contract at a time. Start with shopping/product discovery, channel readiness, market intelligence, compatibility, and merchant operations; financial/fraud/engineering autonomy stays proposal or approval-gated.
+
+### Workstream D — Conversation and user experience
+Use one conversation surface with role-aware agent routing, visible mission progress, clarification prompts, evidence/source summaries, safe retry/cancel, and persisted user-owned history only after retention/deletion policy is specified. Never expose hidden chain-of-thought or internal credentials.
+
+### Workstream E — Owner control plane
+Expose roster, lifecycle, configuration readiness, capability coverage, task outcomes, data-quality warnings, and evaluation evidence. Configuration readiness must not be represented as worker/provider/database health. Any future lifecycle/policy mutation needs an audited approval and rollback model.
+
+### Workstream F — Quality, learning, and evolution
+Build deterministic unit/contract/integration/security suites, scenario evaluations in Arabic and English, prompt-injection tests, tenant isolation tests, privacy checks, replay/race tests, regression baselines, and release gates. Evolution agent may propose changes only; no self-modification.
+
+## 7. Definition of done for an agent
+
+An agent is not "complete" because its name exists in a registry. Completion requires:
+
+- documented responsibility, exclusions, input/output schemas, and autonomy tier;
+- registered capability policy with least-privilege role/resource/tenant scope;
+- server-side identity and ownership enforcement;
+- deterministic registered handler and allow-listed data projection;
+- task lifecycle, deadline, cancellation, idempotency, and audit integration;
+- result validation, evidence provenance, localized safe response;
+- positive, negative, adversarial, privacy, and regression tests;
+- owner control-plane visibility and measurable operational evidence;
+- CI passing on the exact commit SHA;
+- legal/security/human approval where the domain requires it.
+
+Until then, mark the entry planned or foundation, not active.
+
+## 8. Operating rules
+
+- Preserve free-tools-first and zero-cost operation until a paid dependency is unavoidable and approved.
+- Do not add an LLM provider, model credentials, autonomous tool discovery, or unrestricted agent delegation by default.
+- No agent receives direct SQL, generic browser access, arbitrary APIs, or a write-capable tool.
+- Do not change approved commission, wallet, settlement, or accounting rules as part of agent development.
+- Keep all financial records in the existing authoritative ledgers; agent task/result/audit records are not money ledgers.
+- Do not publish or deploy the public platform before explicit authorization.
+- Maintain Architecture, Roadmap, Knowledge Base, Business Model, IP Registry, changelog, and tested/untested evidence as separate durable project records.
+
+## 9. Verification status
+
+This document defines the target architecture and delivery gates. The current implementation is a bounded read-only conversational runtime with four registered specialist execution units, owner-only configuration/metrics visibility, and a product-level roster catalog. Multi-agent mission execution, persistent conversation memory, provider-backed language understanding, and proposal/approval workflows for the planned specialists are not yet implemented.
+
+No local Bun execution is implied by source edits. CI status must be checked against the exact branch head and recorded separately. Pull request #75 remains Draft and unmerged until explicitly authorized.
