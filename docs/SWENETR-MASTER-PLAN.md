@@ -1262,3 +1262,7 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 ### Read-boundary architecture — stockout and financial analysis
 - Preserve distinct public route discovery, merchant route operations, order route snapshots and fulfillment evidence. A discovered route ID is never an authorization or stock reservation.
 - Keep retroactive commission analysis non-operative until scan completeness, currency release provenance, reviewed authority and append-only compensation are all established. See `SWENETR-STOCKOUT-RETROACTIVE-ASSOCIATION-READ-BOUNDARY-AUDIT-20261114.md`.
+
+
+### Read-model payload discipline
+- Public catalog/directory/counters remain display-only. Label public registrations as total accounts, not customers. Keep merchant order reads merchant-scoped and replace wildcard DTO expansion with explicit operational fields before expanding the dashboard contract. See `SWENETR-CATALOG-MERCHANT-READ-PROJECTION-CONTRACT-20261114.md`.
