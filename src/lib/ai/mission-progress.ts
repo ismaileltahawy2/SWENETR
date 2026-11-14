@@ -89,6 +89,18 @@ export function deriveAiMissionProgress(
   }
 
   const states = Object.fromEntries(entries) as Record<string, AiMissionStepState>;
+
+  // A running or succeeded step proves that its prerequisites completed first.
+  // Enforce this in the shared scheduler as well as the persisted lifecycle
+  // projection so callers cannot bypass dependency ordering with a forged
+  // state snapshot.
+  for (const step of plan.orderedSteps) {
+    if ((states[step.stepId] === "running" || states[step.stepId] === "succeeded") &&
+        step.dependsOn.some((dependency) => states[dependency] !== "succeeded")) {
+      return { accepted: false, executable: false, reason: "invalid_snapshot" };
+    }
+  }
+
   const activeStepIds = stepIds.filter((id) => states[id] === "running");
   if (activeStepIds.length > maxConcurrency) {
     return { accepted: false, executable: false, reason: "invalid_snapshot" };
