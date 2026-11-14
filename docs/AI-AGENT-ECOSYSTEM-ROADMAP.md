@@ -276,3 +276,5 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The gate rejects mismatched mission snapshots and failed recovery/projection validation. When ready, it delegates to the existing parent decision contract and preserves its optimistic expected version.
 - This does not write state, execute timeout proposals, load data, authorize actors, or dispatch work. The integration caller must reload trusted parent/child ledger state and use atomic CAS transitions.
 - Added focused tests for ready terminal missions, unapplied timeout proposals, stale/in-flight children, snapshot mismatch, and rejected assessments.
+
+- Follow-up hardening: the parent gate also rejects incomplete projections, unresolved step IDs, and any projected step that is not in a terminal state before offering a parent transition.
