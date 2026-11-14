@@ -1,4 +1,4 @@
-import { aiTaskResultSchema, type AiTaskResult } from "./task-result-contract";
+import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 
 export type AiConversationAnswer =
   | {
@@ -26,12 +26,13 @@ export type AiConversationAnswer =
  * summaries and evidence are not exposed to the end user.
  */
 export function buildAiConversationAnswer(
+  taskInput: unknown,
   resultInput: unknown,
   locale: "ar" | "en",
 ): AiConversationAnswer | null {
-  const parsed = aiTaskResultSchema.safeParse(resultInput);
-  if (!parsed.success) return null;
-  const result = parsed.data;
+  const decision = validateAiTaskResult(taskInput, resultInput);
+  if (!decision.accepted) return null;
+  const result = decision.result;
 
   if (result.status === "completed") {
     return {
