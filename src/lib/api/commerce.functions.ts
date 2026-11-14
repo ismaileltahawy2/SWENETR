@@ -39,6 +39,7 @@ import { validateAiTaskResult } from "../ai/task-result-contract";
 import { buildAiConversationAnswer } from "../ai/conversation-answer";
 import { aiConversationRequestSchema, aiIntentProposalSchema, parseAiConversationRequest } from "../ai/conversation-request-contract";
 import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
+import { proposeAiIntentFromMessage } from "../ai/conversation-intent-fallback";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
@@ -924,7 +925,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
 export const submitAiConversationRead = createServerFn({ method: "POST" })
   .validator(z.object({
     request: aiConversationRequestSchema,
-    intentProposal: aiIntentProposalSchema,
+    intentProposal: aiIntentProposalSchema.optional(),
   }).strict())
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
@@ -936,9 +937,11 @@ export const submitAiConversationRead = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "invalid_conversation_request" as const };
     }
     const idempotencyKey = parsed.request.requestId ?? uuid();
+    const intentProposal = data.intentProposal
+      ?? proposeAiIntentFromMessage(parsed.request.message, actor.role);
     const prepared = prepareAiConversationTask({
       requestInput: parsed.request,
-      classifierProposal: data.intentProposal,
+      classifierProposal: intentProposal,
       actor: { id: actor.id, role: actor.role },
       now: new Date().toISOString(),
       idempotencyKey,
