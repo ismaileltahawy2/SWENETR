@@ -278,3 +278,5 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Added focused tests for ready terminal missions, unapplied timeout proposals, stale/in-flight children, snapshot mismatch, and rejected assessments.
 
 - Follow-up hardening: the parent gate also rejects incomplete projections, unresolved step IDs, and any projected step that is not in a terminal state before offering a parent transition.
+
+- Terminal reconciliation now retains and verifies the exact child `stepId → taskId → terminal state` mapping. Matching only the number of terminal children is insufficient; mismatched step identities, duplicate task IDs, state disagreements, and malformed recovery collections fail closed.
