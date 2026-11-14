@@ -1,0 +1,153 @@
+import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
+import { aiTaskEnvelopeSchema, isTerminalAiTaskState, type AiTaskState } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
+
+export type MissionChildResultInput = {
+  stepId: string;
+  taskId: string;
+  state: AiTaskState;
+  task: unknown;
+  result: unknown;
+};
+
+export type MissionChildResultProjection =
+  | {
+      accepted: true;
+      executable: false;
+      parentTaskId: string;
+      results: Array<{
+        stepId: string;
+        taskId: string;
+        taskState: AiTaskState;
+        resultStatus: AiTaskResult["status"];
+        outcome: "succeeded" | "failed" | "blocked" | "needs_input";
+      }>;
+      summary: {
+        total: number;
+        succeeded: number;
+        failed: number;
+        blocked: number;
+        needsInput: number;
+      };
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason:
+        | "invalid_parent"
+        | "invalid_children"
+        | "duplicate_step"
+        | "duplicate_task"
+        | "child_identity_mismatch"
+        | "child_not_terminal"
+        | "result_rejected"
+        | "result_state_mismatch";
+      stepId?: string;
+      detail?: string;
+    };
+
+/**
+ * Validates a complete, caller-supplied set of child results against the
+ * verified parent identity and each persisted child envelope/state.
+ * This is a projection only: it never writes results, advances task states,
+ * retries work, or dispatches another agent.
+ */
+export function projectMissionChildResults(input: {
+  parentTask: unknown;
+  children: unknown;
+}): MissionChildResultProjection {
+  const parentSnapshot = snapshotPlainData(input?.parentTask);
+  const parsedParent = aiTaskEnvelopeSchema.safeParse(parentSnapshot);
+  if (!parsedParent.success || parsedParent.data.mode !== "read" ||
+      parsedParent.data.parentTaskId !== null || parsedParent.data.principal.kind !== "human") {
+    return { accepted: false, executable: false, reason: "invalid_parent" };
+  }
+  if (!Array.isArray(input.children) || input.children.length > 8) {
+    return { accepted: false, executable: false, reason: "invalid_children" };
+  }
+
+  const seenSteps = new Set<string>();
+  const seenTasks = new Set<string>();
+  const projected: Extract<MissionChildResultProjection, { accepted: true }>["results"] = [];
+
+  for (const raw of input.children) {
+    const snapshot = snapshotPlainData(raw);
+    if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+      return { accepted: false, executable: false, reason: "invalid_children" };
+    }
+    const child = snapshot as Record<string, unknown>;
+    if (typeof child.stepId !== "string" || !/^[a-z][a-z0-9_-]{0,47}$/.test(child.stepId) ||
+        typeof child.taskId !== "string" || !child.taskId.trim() ||
+        typeof child.state !== "string" || !Array.isArray(input.children)) {
+      return { accepted: false, executable: false, reason: "invalid_children" };
+    }
+    if (seenSteps.has(child.stepId)) {
+      return { accepted: false, executable: false, reason: "duplicate_step", stepId: child.stepId };
+    }
+    if (seenTasks.has(child.taskId)) {
+      return { accepted: false, executable: false, reason: "duplicate_task", stepId: child.stepId };
+    }
+    seenSteps.add(child.stepId);
+    seenTasks.add(child.taskId);
+
+    const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(child.task));
+    if (!parsedTask.success) {
+      return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
+    }
+    const task = parsedTask.data;
+    if (task.taskId !== child.taskId || task.parentTaskId !== parsedParent.data.taskId ||
+        task.tenantId !== parsedParent.data.tenantId ||
+        task.principal.kind !== "human" || task.principal.id !== parsedParent.data.principal.id ||
+        task.correlationId !== parsedParent.data.correlationId || task.mode !== "read") {
+      return { accepted: false, executable: false, reason: "child_identity_mismatch", stepId: child.stepId };
+    }
+    if (!isTerminalAiTaskState(child.state)) {
+      return { accepted: false, executable: false, reason: "child_not_terminal", stepId: child.stepId };
+    }
+
+    const decision = validateAiTaskResult(task, child.result);
+    if (!decision.accepted) {
+      return {
+        accepted: false,
+        executable: false,
+        reason: "result_rejected",
+        stepId: child.stepId,
+        detail: decision.reason,
+      };
+    }
+    const expectedState = decision.result.status === "completed" ? "succeeded" :
+      decision.result.status === "failed" ? "failed" :
+      decision.result.status === "blocked" ? "rejected" : null;
+    if (expectedState === null || child.state !== expectedState) {
+      return {
+        accepted: false,
+        executable: false,
+        reason: "result_state_mismatch",
+        stepId: child.stepId,
+      };
+    }
+    projected.push({
+      stepId: child.stepId,
+      taskId: child.taskId,
+      taskState: child.state as AiTaskState,
+      resultStatus: decision.result.status,
+      outcome: decision.result.status === "completed" ? "succeeded" :
+        decision.result.status === "failed" ? "failed" :
+        decision.result.status === "blocked" ? "blocked" : "needs_input",
+    });
+  }
+
+  return {
+    accepted: true,
+    executable: false,
+    parentTaskId: parsedParent.data.taskId,
+    results: projected,
+    summary: {
+      total: projected.length,
+      succeeded: projected.filter((item) => item.outcome === "succeeded").length,
+      failed: projected.filter((item) => item.outcome === "failed").length,
+      blocked: projected.filter((item) => item.outcome === "blocked").length,
+      needsInput: projected.filter((item) => item.outcome === "needs_input").length,
+    },
+  };
+}
