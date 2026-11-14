@@ -28,6 +28,8 @@ export type MissionChildAuditSnapshotResult =
   | {
       ok: true;
       parentTaskId: string;
+      parentState: string;
+      parentVersion: number;
       children: Array<{
         stepId: string;
         taskId: string;
@@ -85,7 +87,7 @@ export async function loadMissionChildAuditSnapshot(
   try {
     const [parentResult, linksResult] = await db.batch([
       db.prepare(
-        "SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+        "SELECT task_id,tenant_id,principal_kind,principal_id,envelope_json,state,version FROM ai_task_runs WHERE task_id=? LIMIT 1",
       ).bind(input.parentTaskId),
       db.prepare(
         "SELECT parent_task_id,step_id,child_task_id,tenant_id,principal_id,assigned_agent_id,created_at FROM ai_mission_child_links WHERE parent_task_id=? ORDER BY step_id",
@@ -187,7 +189,11 @@ export async function loadMissionChildAuditSnapshot(
       });
     }
 
-    return { ok: true, parentTaskId: input.parentTaskId, children, executable: false };
+    return {
+      ok: true, parentTaskId: input.parentTaskId,
+      parentState: parent.state, parentVersion: parent.version,
+      children, executable: false,
+    };
   } catch {
     return { ok: false, executable: false, reason: "persistence_read_failed" };
   }
