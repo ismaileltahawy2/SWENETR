@@ -632,3 +632,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Traced placement/fulfillment recovery, FX immutable idempotent persistence and AI human-approval evidence chain; recorded stockout route write families and the boundary between public route queries and route mutations.
 - Remaining: exhaustive fulfillment/stockout trigger closure, all writers, ancestry migration/test parity, repository-wide caller closure, same-session behavior tests, canonical build/transport proof and production D1 state.
 - Documentation/static inspection only; no tests/build or operational changes.
+
+
+## Inventory and public read-model audit — Pass 4 (2026-11-14)
+
+- Added `docs/SWENETR-INVENTORY-WRITE-OWNERSHIP-AND-PUBLIC-READ-PRIVACY-AUDIT-PASS4-20261114.md`.
+- Captured the stock write paths found in the API composition root: listing initial stock, order decrement, cancellation restore and event-triggered restock. Cancellation is not a restock epoch; restock event is append-only and its AFTER INSERT trigger updates stock.
+- Audited four public GET projections and exact fields/filters: public catalog, merchant summaries, aggregate stats and stockout route options. Public route IDs are discovery only; order placement revalidates authoritative route facts.
+- Open decisions: exact stock visibility, public merchant display name, all-time aggregate exposure; global source/migration trigger closure and production D1 verification remain unproven.
+- No tests/build/operational changes; no code extraction authorized.
