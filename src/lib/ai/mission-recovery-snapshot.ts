@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
 import type { AiTaskEnvelope } from "./task-contract";
+import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { loadMissionChildAuditSnapshot } from "./mission-child-audit-snapshot";
 import { assessMissionChildRecovery } from "./mission-child-recovery";
 import { projectMissionLifecycle } from "./mission-lifecycle-projection";
@@ -13,6 +14,7 @@ export type MissionRecoverySnapshotResult =
       executable: false;
       parentTaskId: string;
       parentTask: AiTaskEnvelope;
+      plan: ValidatedMissionPlan;
       parentState: string;
       parentVersion: number;
       children: Array<{
@@ -102,6 +104,7 @@ export async function loadMissionRecoverySnapshot(
     executable: false,
     parentTaskId: loaded.parentTaskId,
     parentTask: loaded.parentTask,
+    plan: loaded.plan,
     parentState: loaded.parentState,
     parentVersion: loaded.parentVersion,
     children: loaded.children.map(({ task: _task, ...child }) => child),
