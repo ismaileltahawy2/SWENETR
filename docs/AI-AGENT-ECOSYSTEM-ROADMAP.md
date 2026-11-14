@@ -427,3 +427,9 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - The authoritative lifecycle progress and parent version come from the verified persisted snapshot, not caller-supplied state or version fields.
 - Result collections are snapshotted as bounded plain data before inspection; accessor-backed values are rejected without invoking getters.
 - SQLite regression coverage verifies the snapshot-bound projection, unchanged parent/child ledger states, duplicate/unknown result rejection, and state/result disagreement. No result persistence, state transition, retry, or dispatch is enabled.
+
+
+### Child-ledger race revalidation (2026-11-14)
+- The audit snapshot loader now re-reads all child task rows and their complete event chains after validation, in addition to its existing parent re-read.
+- Any child row/version/state/envelope or event-chain change between the initial batched read and final validation rejects the composite snapshot.
+- Added a SQLite race regression that commits a child state transition between the two reads and verifies the snapshot fails closed. The loader does not retry or repair the changed task.
