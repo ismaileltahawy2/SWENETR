@@ -293,3 +293,8 @@ The financial reversal/compensation dossier now includes the shared referral-poo
 This is a source-level reconciliation. It does not authorize a new financial writer, policy change, ledger mutation, or service extraction. Budget Surplus update-path completeness, full migration trigger coverage, test execution and production D1 applied state remain open.
 
 **Identity DDL correction:** the originating `canonical_product_identities` and `canonical_product_identity_events` DDL is now located in migration 0005. The earlier statement that the original DDL remained unlocated is superseded. The identity table itself has no key immutability/version trigger in that originating migration; event rows are append-only, while order snapshots freeze canonical identity.
+
+
+## Held referral settlement writer boundary — 2026-11-14
+
+The core command/write matrix and financial reversal trace now include the actual runtime writer in src/lib/commerce/referral-settlement-writer.ts. It commits verified attribution, reserve reclassification, held reward/surplus destinations, route/path evidence and actor audit in one D1 batch with exact primary readback. This is a second transaction after fulfillment; successful completion does not release the reserve or pay beneficiaries. An unverified second stage leaves the order fulfilled and referral allocation pending. Status-only referral reversal is blocked, and no generic persisted referral compensation writer is established. See the command/write matrix and financial reversal/compensation trace for the detailed source contract and caveats.
