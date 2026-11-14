@@ -174,4 +174,18 @@ describe("SWENETR AI task authorization preflight", () => {
       resourceOwners: { "supplier_workspace:supplier-1": "supplier-1" },
     })).toMatchObject({ allowed: true, effect: "prepare_only" });
   });
+  test("allows public platform statistics without resolving a private resource owner", () => {
+    const publicStatsTask = {
+      ...task,
+      intent: "platform.public.stats.read",
+      resourceScope: [{ type: "public_platform_stats", id: "platform", tenantId: "tenant-1" }],
+      capabilityIds: ["platform.public.stats.read"],
+    };
+    expect(authorizeAiTask(publicStatsTask, {
+      ...context,
+      resourceOwners: {},
+    })).toMatchObject({ allowed: true, effect: "read" });
+  });
+
+
 });
