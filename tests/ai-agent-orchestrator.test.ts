@@ -164,6 +164,34 @@ describe("AI agent orchestrator and first runtime", () => {
     }
   });
 
+  test("routes public merchant directory and aggregate statistics to platform intelligence", () => {
+    for (const capabilityId of [
+      "merchants.public.directory.read",
+      "platform.public.stats.read",
+    ] as const) {
+      const task = createSessionBoundAiTask({
+        actor: { id: "customer-public", role: "customer" },
+        capabilityId,
+        now,
+        idempotencyKey: `public-${capabilityId}-123`,
+        createId: (() => {
+          let n = 0;
+          return () => (++n === 1
+            ? "99999999-9999-4999-8999-999999999991"
+            : "99999999-9999-4999-8999-999999999992");
+        })(),
+      })!.task;
+      const publicAuth = {
+        ...auth, actorId: "customer-public", tenantId: "customer-public",
+        resourceOwners: {},
+      };
+      expect(planAgentDispatch(task, publicAuth)).toMatchObject({
+        accepted: true,
+        agent: { id: "platform-intelligence" },
+      });
+    }
+  });
+
   test("routes customer order history to buyer support without granting merchant capabilities", () => {
     const task = createSessionBoundAiTask({
       actor: { id: "customer-2", role: "customer" },
