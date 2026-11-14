@@ -231,3 +231,9 @@ The result lifecycle now has a database-enforced completion contract:
 Migration 0205_ai_task_runs_start_queued.sql now enforces that every newly inserted task run starts in queued state at version zero. This closes the direct-SQL insertion path that could otherwise manufacture an already-succeeded or in-flight task without traversing the transition ledger. The state-ledger test fixture applies this guard and verifies that both a terminal initial state and a non-zero initial version are rejected. The application writer remains responsible for atomically inserting the queued run and its initial append-only event.
 
 This is a database-integrity safeguard only. It does not enable task dispatch, execute capabilities, production migration or deployment.
+
+## 19. Persisted-result completion serialization — 2026-11-14
+
+Migration 0206_ai_persisted_result_completion_only.sql closes the remaining result/state race. Once a read/prepare result has committed, the task can only follow the recovery-safe completion path: policy_checked to dispatched, then dispatched to succeeded. It cannot be cancelled, rejected, failed, timed out, or diverted to approval/execution after the result exists. This preserves the result as a durable completion fact and prevents a terminal non-success state from orphaning a valid stored result.
+
+The state-ledger positive-path test now verifies that cancellation is rejected after result persistence while the permitted completion transition still succeeds. The result-ledger and recovery fixtures also apply migration 0206. This remains a read/prepare integrity boundary; no dispatcher or execute capability is enabled.
