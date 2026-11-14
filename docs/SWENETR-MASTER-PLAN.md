@@ -1270,3 +1270,8 @@ The source-family reversal/compensation trace is recorded in `docs/SWENETR-FINAN
 
 ### Order placement transaction boundary
 - Treat stock decrement, pending order, one created event and optional immutable route snapshot as one atomic placement unit. Replays validate immutable request identity and durable evidence, not current mutable product price. This is not payment/settlement. See `SWENETR-ORDER-PLACEMENT-ATOMICITY-IDEMPOTENCY-CONTRACT-20261114.md`.
+
+
+### Canonical product identity lifecycle boundary
+- Canonical identity is a shared specification/verification fact; seller listing and inventory remain separate logical facts. Creation and review behavior, the separate-statement creation window, reviewer compare-and-set/audit protocol, and unresolved transition graph are documented in `SWENETR-CANONICAL-IDENTITY-CREATION-REVIEW-LIFECYCLE-20261114.md`.
+- Do not freeze identity transition rules, key versioning, or atomic first-listing creation until the domain owner approves the lifecycle contract.
