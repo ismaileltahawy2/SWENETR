@@ -38,6 +38,7 @@ import { listOwnedAiTaskStateEvents } from "../ai/task-state-event-queries";
 import { loadAiMissionPlan } from "../ai/mission-plan-ledger";
 import { projectMissionLifecycle } from "../ai/mission-lifecycle-projection";
 import { decideMissionParentReconciliation } from "../ai/mission-parent-reconciliation";
+import { validateMissionChildTask } from "../ai/mission-child-task-contract";
 
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
@@ -2883,13 +2884,57 @@ export const getMyAiMissionStatus = createServerFn({ method: "GET" })
     });
     if (!loaded.ok) return { ok: false as const, reason: loaded.reason };
 
-    // Child-task persistence is intentionally not activated yet. Until each
-    // child has an independently authorized ledger record, the projection
-    // exposes planned steps as pending rather than inferring execution.
+    const childRows = await db.prepare(
+      `SELECT l.step_id,l.child_task_id,l.parent_task_id,l.tenant_id,l.principal_id,
+              l.assigned_agent_id,l.created_at,c.envelope_json,c.state,c.tenant_id AS child_tenant_id,
+              c.principal_kind AS child_principal_kind,c.principal_id AS child_principal_id,
+              c.mode AS child_mode
+       FROM ai_mission_child_links l
+       LEFT JOIN ai_task_runs c ON c.task_id=l.child_task_id
+       WHERE l.parent_task_id=? AND l.tenant_id=? AND l.principal_id=?
+       ORDER BY l.created_at ASC,l.step_id ASC`,
+    ).bind(data.taskId, actor.id, actor.id).all<{
+      step_id: string; child_task_id: string; parent_task_id: string;
+      tenant_id: string; principal_id: string; assigned_agent_id: string;
+      created_at: string; envelope_json: string | null; state: string | null;
+      child_tenant_id: string | null; child_principal_kind: string | null;
+      child_principal_id: string | null; child_mode: string | null;
+    }>();
+    const children = [];
+    for (const childRow of childRows.results ?? []) {
+      if (!childRow.envelope_json || childRow.state === null ||
+          childRow.child_tenant_id !== actor.id || childRow.child_principal_kind !== "human" ||
+          childRow.child_principal_id !== actor.id || childRow.child_mode !== "read" ||
+          childRow.tenant_id !== actor.id || childRow.principal_id !== actor.id ||
+          childRow.parent_task_id !== data.taskId) {
+        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
+      }
+      let childEnvelope: unknown;
+      try { childEnvelope = JSON.parse(childRow.envelope_json); } catch {
+        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
+      }
+      const childDecision = validateMissionChildTask({
+        parentTask: parsedEnvelope.data,
+        plan: loaded.plan,
+        stepId: childRow.step_id,
+        childTask: childEnvelope,
+      });
+      if (!childDecision.accepted || childDecision.task.taskId !== childRow.child_task_id ||
+          childDecision.assignedAgentId !== childRow.assigned_agent_id) {
+        return { ok: false as const, reason: "mission_child_integrity_failure" as const };
+      }
+      children.push({
+        stepId: childDecision.stepId,
+        taskId: childDecision.task.taskId,
+        parentTaskId: childDecision.task.parentTaskId!,
+        state: childRow.state,
+      });
+    }
+
     const projection = projectMissionLifecycle({
       parentTaskId: data.taskId,
       plan: loaded.plan,
-      children: [],
+      children,
     });
     if (!projection.accepted) {
       return { ok: false as const, reason: "mission_integrity_failure" as const };
