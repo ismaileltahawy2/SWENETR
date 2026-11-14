@@ -43,6 +43,7 @@ import { buildAiConversationAnswer } from "../ai/conversation-answer";
 import { aiConversationRequestSchema, parseAiConversationRequest } from "../ai/conversation-request-contract";
 import { prepareAiConversationTask } from "../ai/conversation-task-preparation";
 import { classifyAiConversationIntentSafely, defaultAiConversationIntentClassifier } from "../ai/conversation-intent-classifier";
+import { getAiConversationClarificationMessage } from "../ai/conversation-clarification";
 import { projectOwnedAiTaskResultReadback } from "../ai/task-result-readback";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
@@ -968,20 +969,10 @@ export const submitAiConversationRead = createServerFn({ method: "POST" })
       return { ok: false as const, reason: prepared.reason };
     }
     if (prepared.status === "clarification_required") {
-      const reason = prepared.resolution.reason;
-      const message = reason === "resource_required"
-        ? "أرسل رقم الطلب حتى أتحقق من حالته."
-        : reason === "ambiguous_candidates"
-          ? "الطلب يحتمل أكثر من معنى. حدّد هل تقصد المنتجات أم التجار أم طلباتك."
-          : reason === "role_not_allowed"
-            ? "هذا النوع من البيانات غير متاح للدور الحالي."
-            : reason === "non_read_capability"
-              ? "هذا المسار غير متاح ضمن عمليات القراءة الآمنة."
-              : reason === "low_confidence"
-                ? "أحتاج إلى توضيح إضافي قبل اختيار البيانات الصحيحة."
-                : reason === "resource_not_allowed"
-                  ? "لا أحتاج إلى معرّف مورد إضافي لهذا الطلب."
-                  : "لم أتمكن من تحديد المطلوب بدقة. وضّح ما تريد الاطلاع عليه.";
+      const message = getAiConversationClarificationMessage(
+        prepared.resolution.reason,
+        prepared.request.locale,
+      );
       return {
         ok: true as const,
         status: "needs_input" as const,
