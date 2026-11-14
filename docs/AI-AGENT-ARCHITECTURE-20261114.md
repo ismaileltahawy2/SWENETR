@@ -16,6 +16,8 @@ Build AI agents as a controlled orchestration layer over the existing capability
 - The bounded conversation request contract accepts only message text, locale, and a correlation UUID. It rejects client-supplied identity, tenant, permissions, handler, tool, and SQL fields.
 - Intent proposals are treated as untrusted. The server-side gate intersects candidate capabilities with the registry and authenticated role, accepts only one high-confidence read capability, and requires explicit order IDs for order-timeline reads.
 - `prepareAiConversationTask` composes request validation, intent gating, and the existing session-bound task factory. It takes the actor from trusted server context and a separate server-generated idempotency key; it does not trust classifier-selected agent IDs or handler implementations.
+- The request correlation UUID is propagated unchanged into the generated task envelope. Correlation and idempotency remain separate fields.
+- Invalid task-factory context is reported as task creation failure rather than being mislabeled as a role denial.
 - `buildAiConversationAnswer` validates the result against the original task scope and capability-specific output schema before presenting it. Completed output/evidence pass through only after validation; blocked and failed responses use fixed safe messages and suppress internal diagnostics.
 
 ## Trust boundaries
@@ -29,7 +31,7 @@ Build AI agents as a controlled orchestration layer over the existing capability
 
 ## Current integration boundary
 
-The request parser, intent gate, task-preparation coordinator, specialist dispatcher, persistence lifecycle, and answer composer exist as separate server-side building blocks. The coordinator is not yet exposed as a complete conversational server endpoint: there is no configured model-provider/classifier invocation in this slice, and the answer composer is not yet the final response layer of a single message-to-answer endpoint. A server endpoint must obtain classifier proposals on the server, revalidate order ownership before task execution, pass authenticated session context to the task factory, dispatch through the orchestrator, and compose the response only from the persisted, validated result.
+The request parser, intent gate, task-preparation coordinator, specialist dispatcher, persistence lifecycle, and answer composer exist as server-side building blocks. The coordinator is not yet exposed as a complete conversational server endpoint: there is no configured model-provider/classifier invocation in this slice, and the answer composer is not yet the final response layer of a single message-to-answer endpoint. A server endpoint must obtain classifier proposals on the server, revalidate order ownership before task execution, pass authenticated session context to the task factory, dispatch through the orchestrator, and compose the response only from the persisted, validated result.
 
 ## Next implementation sequence
 
@@ -46,6 +48,6 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 ## Verification record
 
 - Commit `c5cbde99944c0feaac369df39afad40706e74412`: CircleCI `ci/circleci: verify` passed.
-- Commit `2bcc747c88e5cf2b86d3e9394ebaa73376ad6774`: CircleCI `ci/circleci: verify` was pending when this document was updated. Do not treat the new coordinator/tests as verified until that exact-head check passes.
+- Conversation task-preparation code and tests were subsequently added and refined. Their exact-head CircleCI status must be checked before claiming verification.
 - No local Bun test run is claimed.
 - Pull request #75 remains Draft and unmerged.
