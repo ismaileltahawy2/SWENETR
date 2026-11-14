@@ -363,3 +363,8 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Previously, non-queued children were deferred before their child envelope was rechecked by this planner. Although the persisted snapshot independently verified them, the pure planner now enforces the same invariant for every state and rejects a terminal child whose task ID does not match its link.
 - The planner also rejects duplicate or malformed step IDs/agent assignments in its supplied plan shape.
 - Added a regression test for a succeeded child with a mismatched envelope task ID; it must fail closed rather than be accepted as a normal non-queued child.
+
+### Plain-data boundary for dispatch readiness inputs (2026-11-14)
+- The pure mission dispatch-readiness planner now snapshots the parent envelope, validated plan, and complete child collection through the existing bounded plain-data snapshotter before schema or lifecycle checks.
+- Accessor-backed task fields, hidden properties, custom prototypes, cycles, and unsupported object shapes are rejected before planning; child task getters are not invoked.
+- Added regression coverage for an accessor-backed child task envelope.
