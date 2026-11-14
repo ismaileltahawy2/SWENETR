@@ -670,3 +670,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Clarified approval consumption lifecycle: immutable consumption INSERT → migration 0188 trigger → task state executing + matching event; migration 0191 enforces manifest digest and approval evidence. This is still not a business command dispatch.
 - Added future command-execution gates: domain-owned schema, fresh resource/version checks, idempotency/readback, exact human approval, atomic writer, audit/recovery tests and explicit release authorization.
 - No runtime/policy/dispatcher changes; no tests/build executed; production D1 migration state unverified.
+
+
+## AI agent control plane and execution boundary — Pass 7 (2026-11-14)
+
+- Added `docs/SWENETR-AI-AGENT-CONTROL-PLANE-AND-EXECUTION-BOUNDARY-AUDIT-PASS7-20261114.md`.
+- Verified source-level boundary: read/prepare capability registry only; action command registry empty; manifest/plan non-dispatchable; human approval and one-time consumption are evidence/control transitions, not business execution; no connected dispatcher found in inspected API composition root.
+- Recorded ten mandatory gates for future narrow domain-owned command slices, including fresh ownership/version checks, idempotency/recovery, exact-digest approval, atomic writer and deny-by-default high-impact actions.
+- Documentation/source inspection only. No tests/build/D1 verification or runtime changes.
