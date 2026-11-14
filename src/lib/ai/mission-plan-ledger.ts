@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { isValidAiTaskTimestamp } from "./task-timestamp";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiMissionPlanProposal } from "./mission-plan-contract";
 import type { SwenetrRole } from "./capability-registry";
 
@@ -39,6 +40,11 @@ export async function persistAiMissionPlan(
     now: string;
   },
 ): Promise<PersistAiMissionPlanResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (typeof input.parentTaskId !== "string" || !input.parentTaskId.trim() ||
       typeof input.tenantId !== "string" || !input.tenantId.trim() ||
       typeof input.principalId !== "string" || !input.principalId.trim() ||
@@ -143,6 +149,11 @@ export async function loadAiMissionPlan(
   db: Database,
   input: { parentTaskId: string; tenantId: string; principalId: string; role: SwenetrRole },
 ): Promise<LoadAiMissionPlanResult> {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  input = safeInput as typeof input;
   if (typeof input.parentTaskId !== "string" || !input.parentTaskId.trim() ||
       typeof input.tenantId !== "string" || !input.tenantId.trim() ||
       typeof input.principalId !== "string" || !input.principalId.trim()) {
