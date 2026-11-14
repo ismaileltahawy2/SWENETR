@@ -241,3 +241,9 @@ The state-ledger positive-path test now verifies that cancellation is rejected a
 ### 19.1 Non-success result terminal handling — 2026-11-14
 
 The completion-only database guard is deliberately scoped to the success-equivalent persisted result for each mode: read + completed, or prepare + needs_input. A blocked or failed result does not freeze the task in an active state; the task may still transition to an appropriate failure terminal state. The state-ledger test now checks that a blocked read result cannot produce succeeded but can transition to failed. This avoids orphaning a task merely because a non-success result was durably recorded.
+
+## 20. Owner-visible terminal result explanations — 2026-11-14
+
+The account AI workspace can now retrieve an explanatory result for an owned task after either success or a terminal failure/rejection. Successful read tasks expose only their validated capability projection; successful prepare tasks expose the needs-input explanation without a data projection; failed/blocked tasks expose summary and warnings only, never output data. Active tasks and mismatched task/result-state combinations remain unavailable. Task history now labels terminal result statuses in Arabic and offers the saved-result action for these terminal explanations.
+
+Implementation is isolated in task-result-readback.ts and covered by owner-readback unit tests. The API continues to scope every lookup by the authenticated human principal and tenant.
