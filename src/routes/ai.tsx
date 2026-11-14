@@ -110,7 +110,7 @@ function TaskResultView({ data }: { data: unknown }) {
       <p style={{ margin: 0, opacity: 0.72 }}>عدد السجلات: {records.length}</p>
       {records.map((record, index) => (
         <article key={String(record.id ?? index)} style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? record.displayName ?? ((record.eventType ?? record.event_type) ? formatTaskValue("eventType", record.eventType ?? record.event_type, record) : "سجل رقم " + (index + 1)))}</h3>
+          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? record.displayName ?? (record.registrations !== undefined ? "مؤشرات المنصة العامة" : ((record.eventType ?? record.event_type) ? formatTaskValue("eventType", record.eventType ?? record.event_type, record) : "سجل رقم " + (index + 1))))}</h3>
           <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
             {Object.entries(selectAiTaskResultFields(record)).filter(([key]) => key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
               <div key={key} style={{ minWidth: 0 }}>
