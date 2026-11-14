@@ -3,6 +3,7 @@ import type { AgentCapability } from "./capability-registry";
 
 export type AgentReadinessIssue =
   | "agent_not_active"
+  | "no_capabilities_assigned"
   | "capability_missing"
   | "capability_not_read_only"
   | "capability_execution_enabled"
@@ -27,6 +28,7 @@ export function evaluateAgentConfigurationReadiness(
   const capabilityById = new Map(capabilities.map((capability) => [capability.id, capability]));
   const assignmentCounts = new Map<string, number>();
   for (const agent of agents) {
+    if (agent.lifecycle !== "active") continue;
     for (const capabilityId of agent.capabilityIds) {
       assignmentCounts.set(capabilityId, (assignmentCounts.get(capabilityId) ?? 0) + 1);
     }
@@ -35,6 +37,7 @@ export function evaluateAgentConfigurationReadiness(
   return agents.map((agent) => {
     const issues = new Set<AgentReadinessIssue>();
     if (agent.lifecycle !== "active") issues.add("agent_not_active");
+    if (agent.capabilityIds.length === 0) issues.add("no_capabilities_assigned");
     for (const capabilityId of agent.capabilityIds) {
       const capability = capabilityById.get(capabilityId);
       if (!capability) {
