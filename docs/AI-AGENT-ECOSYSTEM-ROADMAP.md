@@ -397,3 +397,11 @@ The contract binds the child to the same human principal, tenant, correlation ID
 - Result status must agree with the persisted task lifecycle state: completed/succeeded, failed/failed, blocked/rejected, and needs_input/awaiting_approval.
 - The projection emits only a bounded summary and per-step outcomes. It does not persist results, transition tasks, retry, dispatch, or authorize business effects.
 - Added regression coverage for valid outcomes, cross-scope identity, duplicate links, mismatched result identity/state, and accessor-backed result rejection.
+
+### Parent mission result aggregation and partial-failure projection (2026-11-14)
+- The child-result projection now composes validated child outcomes with the canonical mission lifecycle reducer.
+- A failed, rejected, timed-out, or cancelled prerequisite blocks dependent steps transitively; no synthetic child task or result is created for blocked steps.
+- The parent outcome remains nonterminal while any child is active/awaiting input, and becomes terminal only when the full dependency graph is terminal.
+- A mission with both successful and unsuccessful branches is reported as a partial/failure outcome according to the canonical progress reducer; successful work is retained in the projection while blocked dependents are explicitly counted.
+- Added regression coverage for failed prerequisite propagation and approval-waiting parent state.
+- This remains a read-only projection; it does not reconcile the parent ledger or trigger retries, compensation, cancellation, or dispatch.
