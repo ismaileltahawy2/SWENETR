@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
+import type { ValidatedMissionPlan } from "./mission-plan-contract";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
 import {
   planMissionParentReconciliation,
@@ -20,6 +21,7 @@ export type PersistedMissionReconciliationResult =
       executable: false;
       snapshot: {
         parentTaskId: string;
+        plan: ValidatedMissionPlan;
         parentState: string;
         parentVersion: number;
         childCount: number;
@@ -69,6 +71,7 @@ export async function planPersistedMissionReconciliation(
     executable: false,
     snapshot: {
       parentTaskId: loaded.parentTaskId,
+      plan: loaded.plan,
       parentState: loaded.parentState,
       parentVersion: loaded.parentVersion,
       childCount: loaded.children.length,
