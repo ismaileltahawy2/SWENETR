@@ -393,3 +393,10 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Reconciled migrations 0181–0184 with current product/order, fulfillment, referral settlement, Association and TAHAWY claim paths. Source-time exponent snapshots now exist for product/order and reward sources; 0181/0182 enforce exact source/pair precision on claims.
 - Remaining architectural gap is immutable currency-definition release identity, not merely precision: product → order → allocation → all descendants → TAHAWY claim/reversal/read model, plus independent FX/gold source/target release identities.
 - Added `docs/SWENETR-CURRENCY-DEFINITION-RELEASE-LINEAGE-20261114.md` with canonical tuple, current evidence, ordered migration gates and regression matrix. No runtime/schema change; no migration authored; no Bun tests; production D1 application state unknown. Registry/legal/owner activation gates remain open.
+
+
+### 2026-11-14 — Financial read-model and Budget Surplus currency lineage
+- Added `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-LINEAGE-AUDIT-20261114.md` after inspecting merchant dashboard queries, money context primitives, TAHAWY aggregation, retroactive commission classification, owner-only Budget Surplus access and migrations 0063/0104/0121.
+- Identified a concrete forward-compatibility gap: merchant fulfilled-sales aggregation groups by currency + precision only; it must include immutable definition release identity before multiple releases can safely coexist.
+- Confirmed `money-amount.ts` provides strict full-tuple grouping semantics but is not imported by production paths. Budget Surplus is allocation-linked, currency-checked, immutable and no-delete, while its current database guards do not yet compare release identity.
+- Kept owner authorization separate from accounting-context validation. No runtime/schema/migration/ledger changes; no tests run; production D1 state unknown.
