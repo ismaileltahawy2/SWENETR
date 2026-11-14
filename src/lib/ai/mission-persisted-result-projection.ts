@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { SwenetrRole } from "./capability-registry";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
 import { loadMissionRecoverySnapshot } from "./mission-recovery-snapshot";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 
@@ -52,7 +53,8 @@ export async function projectPersistedMissionResults(
     results: unknown;
   },
 ): Promise<PersistedMissionResultProjection> {
-  if (!input || !Array.isArray(input.results) || input.results.length > 8) {
+  const safeResults = snapshotPlainData(input?.results);
+  if (!Array.isArray(safeResults) || safeResults.length > 8) {
     return { accepted: false, executable: false, reason: "invalid_results" };
   }
   const snapshot = await loadMissionRecoverySnapshot(db, input);
@@ -64,7 +66,7 @@ export async function projectPersistedMissionResults(
   const seen = new Set<string>();
   const projected: Extract<PersistedMissionResultProjection, { accepted: true }>["results"] = [];
 
-  for (const raw of input.results) {
+  for (const raw of safeResults) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { accepted: false, executable: false, reason: "invalid_results" };
     }
