@@ -40,7 +40,13 @@ export function planMissionParentReconciliation(input: {
   if (!input || typeof input !== "object" || !input.projection || !input.recovery) {
     return { accepted: false, executable: false, reason: "invalid_input" };
   }
-  if (input.recovery.accepted !== true) {
+  if (input.recovery.accepted !== true ||
+      !Array.isArray(input.recovery.timeoutCandidates) ||
+      !Array.isArray(input.recovery.staleRequiresReconciliation) ||
+      !Array.isArray(input.recovery.requiresInFlightResolution) ||
+      !Array.isArray(input.recovery.terminal) ||
+      !Array.isArray(input.recovery.terminalSteps) ||
+      !Array.isArray(input.recovery.healthy)) {
     return {
       accepted: true, executable: false, ready: false,
       reason: "recovery_not_accepted", unresolvedTaskIds: [],
@@ -51,6 +57,7 @@ export function planMissionParentReconciliation(input: {
       typeof input.projection.progress !== "object" ||
       !input.projection.progress.states ||
       typeof input.projection.progress.states !== "object" ||
+      Object.getPrototypeOf(input.projection.progress.states) !== Object.prototype ||
       Array.isArray(input.projection.progress.states) ||
       !Array.isArray(input.projection.unresolvedStepIds) ||
       input.projection.terminalParentState === null ||
@@ -77,7 +84,11 @@ export function planMissionParentReconciliation(input: {
     state === "succeeded" ? "succeeded" :
     state === "cancelled" ? "cancelled" :
     ["rejected", "failed", "timed_out"].includes(state) ? "failed" : "nonterminal";
+  const terminalTaskIds = terminalSteps.map((child) => child.taskId);
   const terminalMappingMatches = terminalSteps.length === stepIds.length &&
+    new Set(terminalTaskIds).size === terminalTaskIds.length &&
+    input.recovery.terminal.length === terminalTaskIds.length &&
+    input.recovery.terminal.every((taskId) => terminalTaskIds.includes(taskId)) &&
     stepIds.every((stepId) => {
       const child = terminalByStep.get(stepId);
       return child !== undefined &&
