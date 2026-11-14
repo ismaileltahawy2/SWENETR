@@ -28,6 +28,13 @@ const publicMerchantRecord = z.object({
   activeProductCount: safeCount,
 }).strict();
 
+const publicPlatformStatsRecord = z.object({
+  registrations: safeCount,
+  products: safeCount,
+  orders: safeCount,
+  completed: safeCount,
+}).strict();
+
 const customerOrderRecord = z.object({
   id: boundedId,
   productId: boundedId,
@@ -83,6 +90,9 @@ const capabilityOutputSchemas = {
   "merchants.public.directory.read": z.object({
     merchants: z.array(publicMerchantRecord).max(100),
   }).strict(),
+  "platform.public.stats.read": z.object({
+    stats: publicPlatformStatsRecord,
+  }).strict(),
   "orders.customer.read-own": z.object({
     orders: z.array(customerOrderRecord).max(100),
   }).strict(),
@@ -99,6 +109,7 @@ const capabilityOutputSchemas = {
 const capabilityResourceTypes: Record<keyof typeof capabilityOutputSchemas, string> = {
   "catalog.public.read": "public_catalog_product",
   "merchants.public.directory.read": "public_merchant_summary",
+  "platform.public.stats.read": "public_platform_stats",
   "orders.customer.read-own": "customer_order",
   "orders.merchant.read-own": "merchant_order",
   "inventory.merchant.read-own": "merchant_inventory",
