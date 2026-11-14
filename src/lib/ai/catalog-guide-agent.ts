@@ -1,9 +1,12 @@
-import type { D1Database } from "@cloudflare/workers-types";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { projectAiPublicCatalogOffer } from "./commerce-read-projections";
 import type { AgentHandler } from "./agent-orchestrator";
 
-type CatalogReadDatabase = Pick<D1Database, "prepare">;
+type CatalogReadDatabase = {
+  prepare(query: string): {
+    all<T>(): Promise<{ results?: T[] }>;
+  };
+};
 
 /**
  * Creates the server-side catalog-guide adapter from the existing public
