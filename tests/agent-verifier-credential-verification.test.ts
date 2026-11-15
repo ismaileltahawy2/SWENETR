@@ -203,6 +203,7 @@ describe("independent verifier bearer authentication", () => {
       verifierId: "verifier:provider-readback",
       verifierVersion: "1.0.0",
       sourceSystem: "provider-x",
+      implementationSha256: "c".repeat(64),
       verifierGrantId: "verifier-grant:exact",
       attemptId: "attempt:exact",
       effectId: "effect:exact",
