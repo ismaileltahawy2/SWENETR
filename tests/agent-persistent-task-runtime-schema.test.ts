@@ -10,6 +10,7 @@ import { failAgentTask } from "../src/lib/agents/fail-agent-task.server";
 import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
 import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
+import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -101,6 +102,35 @@ describe("persistent agent task runtime migration 0186", () => {
     db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:other','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:other:idem',150,150)").run("f".repeat(64),"1".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:other','mission:other','other','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:other:idem',150,150)").run("2".repeat(64));
     expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:other',1,?)").run(now)).toThrow();
+  });
+
+
+  test("dispatches only dependency-ready tasks after exact capability authorization", async () => {
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:dependent','mission:test','dependent','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:dependent:idem',150,150)").run("e".repeat(64));
+    db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:dependent','task:test',0,200)").run();
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const blocked = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:dependent", idempotencyKey: "dispatch:dependent:idem", dispatchLifetimeSeconds: 60,
+    });
+    expect(blocked.status).toBe("not_ready");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:dependent'").get()).toEqual({ status: "queued" });
+    const dispatched = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:test", idempotencyKey: "dispatch:source:idem", dispatchLifetimeSeconds: 60,
+    });
+    expect(dispatched.status).toBe("dispatched");
+    if (dispatched.status !== "dispatched") return;
+    expect(db.query("SELECT status,current_dispatch_id FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({ status: "dispatched", current_dispatch_id: dispatched.dispatchId });
+    expect(db.query("SELECT status,workload_id FROM agent_task_dispatches WHERE dispatch_id=?").get(dispatched.dispatchId))
+      .toEqual({ status: "issued", workload_id: "workload:test" });
+    const replay = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:test", idempotencyKey: "dispatch:source:idem", dispatchLifetimeSeconds: 60,
+    });
+    expect(replay.status).toBe("already_dispatched");
+    const blockedAfterDispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:dependent", idempotencyKey: "dispatch:dependent:retry", dispatchLifetimeSeconds: 60,
+    });
+    expect(blockedAfterDispatch.status).toBe("not_ready");
   });
 
   test("extends a lease only with the current token, generation and exact policy scope", async () => {
