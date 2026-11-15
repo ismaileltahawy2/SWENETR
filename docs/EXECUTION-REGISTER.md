@@ -5599,3 +5599,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added a SQLite runtime scenario simulating a lost claim response: the lease expires, recovery marks the not-yet-running task `expired`, releases the lease, and a repeated claim is rejected.
 - [ ] Verify the exact commit through CI. The scenario is authored but not yet locally executed; no CI result is claimed yet.
 - [ ] Keep claim primitive unexposed until a trusted authenticated workload route and explicit ambiguous-response UX/operations policy exist.
+
+
+## Human-review idempotent replay authorization — 2026-11-15
+
+- [x] Hardened `resolveAgentTaskReview` so the task and current tenant/requester authorization are reloaded before an idempotent replay can return a prior review identifier or resolution.
+- [ ] Add a regression test proving a matching idempotency key cannot replay across tenant scope or after reviewer authorization is absent.
+- [ ] Re-run the complete test suite and verify the exact commit's CI result. The first observed CircleCI status for commit `a0e9917a7936fb6c5bc7fb6474a78f86a567ead6` was **pending**; no test pass is claimed.
+- [ ] Keep human-review resume, effect authorization/execution and Worker exposure disabled until their separate authorization, dispatch and reconciliation gates are implemented and tested.
