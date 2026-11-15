@@ -1326,3 +1326,6 @@ The latest hardening pass aligns claim, heartbeat, completion and reconciled fai
 Validated task output is now separated from the append-only event stream in an immutable result vault (migration 0187). Writes are bound to a succeeded task, the registered output schema and the assigned workload's agent. Completion canonicalizes JSON, enforces a 64 KiB bound, catches validator failures, and stores only result hash/reference metadata in the task event. A result-read API is deliberately deferred until a separate authorization contract exists.
 
 SQLite-backed tests now exercise claim-to-completion, rejected output, trusted reconciliation evidence and both pre-start expiry and unknown-running-outcome recovery. Exact-head CI and live D1 verification remain pending.
+
+
+CircleCI verification passed for task-runtime code-and-test commit `33a3579cd7981b9aa53b2b3fa5c17faf64ff4d30`, including the SQLite-backed claim/completion, result-vault, heartbeat, failure-verification and lease-recovery contracts. This verifies the repository CI test suite at that exact commit only; live D1 and production behavior remain unverified.
