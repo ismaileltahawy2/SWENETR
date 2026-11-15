@@ -400,6 +400,8 @@ describe("persistent agent task runtime migration 0186", () => {
   test("resolves quarantined tasks only with verified human reconciliation evidence", async () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
     db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
+    expect(() => db.query("UPDATE agent_tasks SET status='failed' WHERE task_id='task:test'").run()).toThrow();
+    expect(() => db.query("UPDATE agent_tasks SET status='dispatched' WHERE task_id='task:test'").run()).toThrow();
     const reviewer = {
       authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
       canReviewTenantTasks: false,
