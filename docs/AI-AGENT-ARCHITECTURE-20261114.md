@@ -350,8 +350,16 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 
 - Added a read-only recovery inspection API that distinguishes `prepared_unresolved`, `outcome_unknown`, terminal provider outcomes, and evidence-backed `reconciled` state. It never authorizes retry or invokes a provider; invalid input and database inspection failure are distinct from a genuinely missing effect. SQLite coverage verifies unresolved, missing, unknown, reconciled, and invalid-input states (`f14506d40c80e9983e6adb123d1dff50c8bedfbd`, `14f04b9f8c1334c9a34327b8b279091a6070e6d0`, `a88d8e89d42c956f2f476674434c367841ee92b0`).
 
-- Added canonical SHA-256 payload hashing using sorted JSON object keys, so semantically identical object payloads produce the same digest while changed payloads produce a different digest. Unsupported non-JSON payloads fail closed. The effect-preparation API still requires the caller to supply this digest; provider execution remains disabled. Tests cover key-order stability, changed payloads, and unsupported values (`64938071a179802dd4abb7fd35342ea2e9885ae0`, `e96c510cd0abaa4726a04887db62e503c99dd146`).
+- Added canonical SHA-256 payload hashing using sorted JSON object keys, so semantically identical object payloads produce the same digest while changed payloads produce a different digest. Unsupported non-JSON payloads fail closed. The effect-preparation API now accepts the JSON-shaped payload and computes its canonical SHA-256 digest internally after a defensive plain-data snapshot; callers can no longer provide or forge the persisted payload digest. Provider execution remains disabled. Tests cover key-order stability, changed payloads, and unsupported values (`64938071a179802dd4abb7fd35342ea2e9885ae0`, `e96c510cd0abaa4726a04887db62e503c99dd146`).
 
 - Idempotency replay equivalence now binds the full operation identity: task, agent, attempt, effect name, retry mode, target, operation, and payload digest. Reusing the same key with a changed operation/target/retry contract is rejected as a conflict, not treated as a harmless duplicate (`2322721941fbd7cf8646167fba8c8a5a9330fae7`, `f87cb970a344a7cd4fb555517c33fb2309b126b6`).
 
 - Additional regression guards prove that a known `succeeded` outcome cannot be reconciled as though it were unknown, and that the original outcome receipt cannot be rewritten. This preserves the distinction between authoritative provider outcomes and later reconciliation evidence (`d0c87c2cf775a9a7d61bd0f806702a120bee030b`).
+
+
+### Persistence-boundary payload hashing (2026-11-15)
+- `prepareMissionChildEffect` now accepts the effect payload itself instead of a caller-supplied `payloadSha256` value.
+- It snapshots and validates the payload as plain JSON data, computes the canonical SHA-256 digest internally, and persists that computed digest. Invalid/non-JSON payloads fail closed before the insert.
+- The SQLite regression now verifies the persisted digest equals the digest computed from the actual payload, that changed payload content conflicts under the same idempotency key, and that equivalent payload replay remains a duplicate.
+- This closes the caller-forged-digest gap at the persistence API boundary. It does not enable provider invocation, automatic retries, or external effects.
+- Verification for this increment is pending CI on the exact resulting branch head; no local Bun test run is claimed.
