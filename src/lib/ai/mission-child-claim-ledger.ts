@@ -241,6 +241,9 @@ export async function inspectAiMissionChildExecutionClaim(
         AND child.mode='read'
         AND child.state='queued'
         AND child.version=claim.task_version
+        AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
+        AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
+        AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
         AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(?)
        JOIN ai_task_runs parent
          ON parent.task_id=claim.parent_task_id
@@ -250,6 +253,10 @@ export async function inspectAiMissionChildExecutionClaim(
         AND parent.mode='read'
         AND parent.state='policy_checked'
         AND parent.version=claim.parent_version
+        AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+        AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+        AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
+        AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
         AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
        WHERE claim.task_id=? AND claim.parent_task_id=?
          AND claim.tenant_id=? AND claim.principal_id=?
