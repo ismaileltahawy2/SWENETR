@@ -780,6 +780,37 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
         return {status:"conflict" as const};
       return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
     }
+    // Recover a committed decision even if the client lost its response and
+    // retries with a fresh idempotency key. Never create a second decision.
+    const existingDecision=await db.prepare(
+      `SELECT approval.approval_id,approval.decision,approval.approver_user_id,
+        approval.reviewer_grant_id,e.status AS effect_status,
+        reviewer.status AS reviewer_status,reviewer.expires_at_epoch_seconds AS reviewer_expires,
+        EXISTS(SELECT 1 FROM agent_approval_events revoked
+          WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked') AS approval_revoked
+       FROM agent_approval_records approval
+       JOIN agent_effect_intents e ON e.effect_sha256=approval.effect_sha256
+         AND e.policy_version=approval.policy_version
+       LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
+       WHERE approval.effect_sha256=? LIMIT 1`,
+    ).bind(effect.effect_sha256).first<{
+      approval_id:string;decision:"approved"|"rejected";approver_user_id:string;
+      reviewer_grant_id:string|null;effect_status:string;reviewer_status:string|null;
+      reviewer_expires:number|null;approval_revoked:number;
+    }>();
+    if(existingDecision){
+      if(existingDecision.approver_user_id!==actorId ||
+        existingDecision.decision!==data.decision || !existingDecision.reviewer_grant_id)
+        return {status:"conflict" as const};
+      if(existingDecision.decision==="rejected" && existingDecision.effect_status==="rejected")
+        return {status:"already_decided" as const,approvalId:existingDecision.approval_id,decision:existingDecision.decision};
+      if(existingDecision.decision==="approved" && existingDecision.effect_status==="authorized" &&
+        existingDecision.reviewer_status==="active" &&
+        existingDecision.reviewer_expires!==null && existingDecision.reviewer_expires>now &&
+        existingDecision.approval_revoked===0)
+        return {status:"already_decided" as const,approvalId:existingDecision.approval_id,decision:existingDecision.decision};
+      return {status:"rejected" as const};
+    }
     if(effect.status!=="approval_pending" || effect.expires_at_epoch_seconds<=now ||
       effect.task_status!=="running" || effect.current_lease_id!==effect.effect_lease_id ||
       effect.lease_released!==null || effect.lease_expires<effect.expires_at_epoch_seconds ||
