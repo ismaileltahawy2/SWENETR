@@ -12,6 +12,7 @@ import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-c
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 import { claimMissionChildExecutionLease, inspectMissionChildExecutionReadiness, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
+import { prepareMissionChildExecution } from "../src/lib/ai/mission-child-execution-service";
 import { createMissionChildEffectContract, hashMissionChildEffectPayload, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation, inspectMissionChildEffectRecovery } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
@@ -1062,6 +1063,52 @@ test("dispatch service authorizes the claimed child before committing its durabl
   } finally { db.close(); }
 });
 
+
+test("durable execution preparation reserves and revalidates the full chain without starting a handler", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
+      },
+      handlers: { "catalog-guide": async () => { throw new Error("must never execute"); } },
+    });
+    expect(dispatched).toMatchObject({ accepted: true, executable: false });
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    const prepared = await prepareMissionChildExecution(asD1(db), {
+      executionId: "execution-prepared-0001",
+      dispatchId: dispatched.dispatchId,
+      taskId: childId,
+      workerId: "worker-executor",
+      leaseToken: "execution-prepared-token-0001",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
+      inspectedAt: "2026-11-15T07:00:47.000Z",
+    });
+    expect(prepared).toMatchObject({
+      accepted: true, executable: false, state: "reserved",
+      executionId: "execution-prepared-0001", dispatchId: dispatched.dispatchId,
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      agentId: "catalog-guide", attempt: 1,
+      nextGate: "trusted_handler_binding",
+    });
+    expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?").get("execution-prepared-0001"))
+      .toEqual({ execution_phase: "reserved", status: "claimed" });
+  } finally { db.close(); }
+});
 
 test("execution lease is acquired once for a durable dispatch receipt and never executes a handler", async () => {
   const db = await setup();
