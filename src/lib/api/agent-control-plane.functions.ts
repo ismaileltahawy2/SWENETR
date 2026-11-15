@@ -664,8 +664,28 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
             details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
            VALUES (?,'user',?,'agent.reviewer_grant_issued','agent_reviewer_grant',?,?,?,?,?)`,
         ).bind(uuid(),actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+        db.prepare(
+          `INSERT OR IGNORE INTO agent_review_notifications
+           (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
+           SELECT lower(hex(randomblob(16))),reviewer.reviewer_user_id,e.effect_id,reviewer.grant_id,
+             'approval_requested','مقترح وكيل يحتاج مراجعتك',
+             'يوجد مقترح ضمن نطاق التفويض الممنوح لك. افتح مركز المراجعة لفحصه.',?
+           FROM agent_reviewer_grants reviewer
+           JOIN agent_effect_intents e
+             ON e.status='approval_pending' AND e.approval_class='human'
+            AND e.resource_type=reviewer.resource_type AND e.resource_id=reviewer.resource_id
+            AND e.operation=reviewer.operation AND e.policy_version=reviewer.policy_version
+           JOIN agent_tasks t ON t.task_id=e.task_id AND t.tenant_id=reviewer.tenant_id
+             AND t.required_capability_id=reviewer.capability_id
+           JOIN agent_missions m ON m.mission_id=t.mission_id
+           WHERE reviewer.grant_id=? AND reviewer.status='active'
+             AND reviewer.not_before_epoch_seconds<=?
+             AND reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
+             AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=reviewer.reviewer_user_id)`,
+        ).bind(now,grantId,now),
       ]);
-      if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
+      if(results.some(result=>result.success!==true) ||
+        !results[0]?.meta?.changes || !results[1]?.meta?.changes)
         return {status:"conflict" as const};
     } catch { return {status:"conflict" as const}; }
     return {status:"created" as const,grantId};
