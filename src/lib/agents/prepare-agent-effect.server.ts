@@ -127,7 +127,7 @@ export async function prepareAgentEffect(
       row.workload_expires_at < input.expiresAtEpochSeconds ||
       row.agent_status !== "active" || row.grant_status !== "active" ||
       row.grant_not_before > now || row.grant_expires_at < input.expiresAtEpochSeconds ||
-      row.capability_status !== "active" || row.policy_decision !== "allow" ||
+      row.capability_status !== "active" || row.approval_class !== "none" || row.policy_decision !== "allow" ||
       row.policy_created_at > now ||
       (row.policy_expires_at !== null && row.policy_expires_at < input.expiresAtEpochSeconds)) {
     return { status: "rejected" };
@@ -156,7 +156,7 @@ export async function prepareAgentEffect(
   }
 
   const effectId = crypto.randomUUID();
-  const status = row.approval_class === "none" ? "prepared" : "approval_pending";
+  const status = "prepared";
   try {
     const insertEffect = db.prepare(
       `INSERT INTO agent_effect_intents
