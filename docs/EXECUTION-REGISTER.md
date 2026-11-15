@@ -910,3 +910,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - The authenticated actor continues to be derived from `currentUser()` on the first-primary session, and the immutable approval recorder independently compares the evidence approver with that authenticated ID.
 - Positive approval recording remains blocked by the absence of a registered executable domain command. This pass does not establish external identity-provider integration or enable business execution.
 - No production roles/bindings, financial rules, schema/migrations, ledgers, deployment or publication changed. Exact-head CI pending.
+
+
+## AI approval expired-session denial — Pass 29 (2026-11-15)
+
+- Added `docs/SWENETR-AI-APPROVAL-EXPIRED-SESSION-DENIAL-PASS29-20261115.md`.
+- Extended the disposable Worker/D1 fixture with an expired session belonging to the configured AI admin and verified that an approval POST using that cookie is denied with `not_authorized`.
+- Together with Pass 28, this tests caller-supplied identity rejection and expiry enforcement at the actual Worker/RPC boundary.
+- Positive approval recording remains blocked because no executable domain command is registered. No production authority, financial, schema, ledger, payout, deployment or publication changes. Exact-head CI pending.
