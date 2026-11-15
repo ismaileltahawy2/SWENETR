@@ -1014,3 +1014,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Added regression coverage in `tests/ai-execution-plan.test.ts` for dependency progression, blocked propagation, independent branches, warning/approval evidence, malformed outcomes, duplicate edges and cycles.
 - No scheduler, task claim, child-task persistence, delegation revocation ledger, agent invocation or command dispatch was added. Plans remain non-dispatchable.
 - CI was pending on commit `0dc4566791f4d3c06b5890f7751f44e2990b0e51`; documentation updates followed, so verify the latest PR HEAD before claiming test success.
+
+
+## D0 persistence audit — parent-child and delegation evidence (2026-11-15)
+
+- Inspected `migrations/0186_ai_task_state_ledger.sql`: task envelopes are immutable and task events append-only, but `ai_task_runs` has no relational `parent_task_id` column/self-FK. Parent linkage is currently inside `envelope_json` only.
+- Inspected `migrations/0192_ai_task_execution_plan_ledger.sql`: plans are one-per-task and immutable; SQL guards bind task/tenant/policy and constrain operations, capabilities, resources and dependency graph. This does not create delegation evidence.
+- No delegation-grant/revocation evidence table was found in the inspected migration files. The finding is scoped to the files inspected, not an exhaustive repository inventory.
+- D3 must decide and test a tenant-safe relational parent-child link or dedicated delegation relation, with atomic child/grant persistence and authoritative revocation checks. Do not treat JSON parentTaskId or the pure delegation validator as database-enforced authority.
+- D1 readiness helper is a pure projection only; the future scheduler must load authenticated persisted predecessor outcomes before using it.
+- Latest test commit `1ff4aa49445788ff7bffc91928a99e9243d18ed6` added timeout, cancellation and policy-skip coverage. CI was pending when this register update was authored; recheck the latest PR HEAD before claiming success.
