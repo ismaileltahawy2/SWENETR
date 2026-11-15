@@ -298,3 +298,12 @@ Prepared effect intents are deliberately non-executable: the current database st
 Added an immutable review-resolution record and a server-only resolver for terminal fail/cancel decisions. The resolver requires a verified reviewer, tenant/requester authorization, no unreleased lease and a trusted reconciliation-evidence verifier. Database triggers require the review record before status transition and block direct task resumption until fresh dispatch authorization is implemented.
 
 CircleCI passed for code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`.
+
+
+## Mission scheduler and result-read boundary
+
+Added a bounded mission scheduler that selects only dependency-ready queued tasks, resolves a trusted workload for the assigned agent, and dispatches through the capability authorization service. No task execution or automatic retry is performed.
+
+Added a distinct result-read service. It requires requester ownership or explicit server-derived task-result permission within the tenant and verifies the result hash before returning content. Reading mission progress does not grant access to result payloads.
+
+CircleCI passed for code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`.
