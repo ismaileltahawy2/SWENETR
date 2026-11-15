@@ -126,14 +126,21 @@ export async function claimAgentTask(
          AND w.not_before_epoch_seconds<=? AND w.expires_at_epoch_seconds>?
          AND a.lifecycle_state='active')
        AND EXISTS (SELECT 1 FROM agent_capability_grants g JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+         JOIN agent_tasks t ON t.task_id=agent_tasks.task_id
          WHERE g.grant_id=(SELECT grant_id FROM agent_task_dispatches WHERE dispatch_id=?)
          AND g.workload_id=? AND g.status='active' AND g.expires_at_epoch_seconds>?
-         AND c.status='active')
+         AND c.status='active' AND t.assigned_agent_id=? AND g.capability_id=t.required_capability_id
+         AND g.tenant_id=t.tenant_id AND g.resource_type=t.resource_type AND g.resource_id=t.resource_id
+         AND g.operation=t.operation AND g.policy_version=t.policy_version)
        AND EXISTS (SELECT 1 FROM agent_policy_decisions p
+         JOIN agent_tasks t ON t.task_id=agent_tasks.task_id
          WHERE p.decision_id=(SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?)
-         AND p.decision='allow' AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))`,
+         AND p.decision='allow' AND p.workload_id=? AND p.tenant_id=t.tenant_id
+         AND p.capability_id=t.required_capability_id AND p.resource_type=t.resource_type
+         AND p.resource_id=t.resource_id AND p.operation=t.operation AND p.policy_version=t.policy_version
+         AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))`,
     ).bind(leaseId,now,input.taskId,input.dispatchId,now,input.dispatchId,input.workloadId,now,
-      input.workloadId,input.agentId,now,now,input.dispatchId,input.workloadId,now,input.dispatchId,now),
+      input.workloadId,input.agentId,now,now,input.dispatchId,input.workloadId,now,input.agentId,input.dispatchId,input.workloadId,now),
     db.prepare(
       `INSERT INTO agent_task_leases
        (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
