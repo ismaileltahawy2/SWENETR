@@ -12,6 +12,7 @@ import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
+import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
@@ -69,6 +70,7 @@ beforeEach(() => {
   db.exec(effectIntentMigration);
   db.exec(taskReviewMigration);
   db.exec(approvalBindingMigration);
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0194_agent_effect_approval_pending_insert.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -126,6 +128,47 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+
+  test("routes capability-declared human approval effects to approval_pending without authorizing execution", async () => {
+    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval','test.approval','record','read','internal',1,'human','policy-v1','active')").run();
+    db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:approval','workload:test','cap:approval','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:approval:idem')").run();
+    db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval','agent','agent:test','workload:test','grant:approval','tenant:test','cap:approval','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:approval:idem')").run("f".repeat(64));
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:approval','mission:test','approval-task','agent:test','cap:approval','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:approval:idem',150,150)").run("1".repeat(64));
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:approval", idempotencyKey: "dispatch:approval:idem", dispatchLifetimeSeconds: 120,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if (dispatch.status !== "dispatched") return;
+    const claimed = await claimAgentTask(makeD1Adapter(db),{
+      taskId: "task:approval", dispatchId: dispatch.dispatchId, workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:approval:idem", leaseDurationSeconds: 120,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db),{
+      taskId: "task:approval", leaseId: claimed.leaseId, dispatchId: dispatch.dispatchId,
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:approval:idem",
+    });
+    expect(started.status).toBe("started");
+    const pending = await prepareAgentEffect(makeD1Adapter(db),{
+      taskId: "task:approval", leaseId: claimed.leaseId, dispatchId: dispatch.dispatchId,
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, effectType: "record.annotation.prepare",
+      payload: { annotation: "requires human review" },
+      expiresAtEpochSeconds: Math.floor(Date.now()/1000)+60, idempotencyKey: "effect:approval:idem",
+    });
+    expect(pending.status).toBe("approval_pending");
+    if (pending.status !== "approval_pending") return;
+    expect(db.query("SELECT status,approval_class,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({ status: "approval_pending", approval_class: "human", approval_id: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect_approval_requested'").get())
+      .toEqual({ count: 1 });
+    expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(pending.effectId)).toThrow();
+    expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
+  });
 
   test("prepares an immutable effect intent only behind a live running lease", async () => {
     const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
