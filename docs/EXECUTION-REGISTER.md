@@ -804,3 +804,12 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added `docs/SWENETR-AI-SERVER-FUNCTION-TRANSPORT-REGISTRATION-PASS21-20261114.md`.
 - These checks prove build-time registration/client-ID correspondence and selected server-only marker isolation only; they do not prove HTTP/RPC runtime, session, authorization, DTO/error or D1 semantics.
 - Exact-head CI pending; no runtime/schema/financial-policy changes or AI execution enablement.
+
+
+## Core architecture branch Worker/RPC verification gate — Pass 22 (2026-11-15)
+
+- Added `docs/SWENETR-CORE-ARCHITECTURE-WORKER-RPC-VERIFICATION-PASS22-20261115.md`.
+- Added `docs/core-architecture-boundary-map-20261114` to the existing CircleCI Cloudflare verification branch allow-list.
+- The branch now invokes the disposable local Cloudflare Worker build, generated server-function transport-ID check and HTTP/RPC security harness.
+- This is CI scope only. No runtime, migration, production D1, financial policy, ledger, capability or deployment behavior changed.
+- Exact-head CI must confirm the Worker build and HTTP/RPC harness; AI-specific HTTP/RPC tenant-isolation tests remain a separate open gate.
