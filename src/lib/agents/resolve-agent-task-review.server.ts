@@ -132,7 +132,9 @@ export async function resolveAgentTaskReview(
   });
   const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(details));
   const evidenceSha256 = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
-  const batch = await db.batch([
+  let batch: Awaited<ReturnType<D1Database["batch"]>>;
+  try {
+    batch = await db.batch([
     db.prepare(
       `INSERT INTO agent_task_review_resolutions
        (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
@@ -157,7 +159,13 @@ export async function resolveAgentTaskReview(
          AND changes()=1`,
     ).bind(crypto.randomUUID(),input.taskId,input.resolution,input.reasonCode,reviewer.userId,
       evidenceSha256,details,input.idempotencyKey+":event",now,input.taskId,input.resolution,reviewId),
-  ]);
+    ]);
+  } catch {
+    // A concurrent reviewer may win the unique task/idempotency constraint
+    // after both callers pass the read checks. Treat that race as a conflict,
+    // not an uncaught server exception; the winning transaction remains intact.
+    return { status: "conflict" };
+  }
   if (batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "conflict" };
   return { status: "resolved", reviewId, resolution: input.resolution };
