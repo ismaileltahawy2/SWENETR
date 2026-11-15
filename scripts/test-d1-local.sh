@@ -439,3 +439,23 @@ for LOCKED_FIELD in 'NEW.status' 'NEW.bucket_key' 'NEW.reason' 'NEW.allocation_i
     exit 1
   }
 done
+
+
+# Agent control-plane schema smoke checks. These run only against the local test D1.
+for TABLE in agent_registry agent_workload_identities agent_capability_definitions agent_capability_grants agent_policy_decisions agent_approval_records agent_approval_events agent_audit_events; do
+  AGENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$AGENT_TABLE_CHECK"
+  printf '%s' "$AGENT_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: agent control-plane table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_agent_capability_grant_insert_guard trg_agent_capability_grant_update_guard trg_agent_capability_grant_revoke_descendants trg_agent_workload_status_revokes_grants trg_agent_registry_suspend_revokes_authority trg_agent_audit_events_no_update trg_agent_audit_events_no_delete; do
+  AGENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$AGENT_TRIGGER_CHECK"
+  printf '%s' "$AGENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: agent control-plane guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
