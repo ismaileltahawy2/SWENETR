@@ -53,6 +53,10 @@ WHEN NOT EXISTS (
   JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
   JOIN agent_policy_decisions p ON p.decision_id=NEW.policy_decision_id
   WHERE t.task_id=NEW.task_id
+    AND NEW.approval_id IS NULL
+    AND ((NEW.approval_class='none' AND NEW.status='prepared')
+      OR (NEW.approval_class IN ('human','owner') AND NEW.status='approval_pending'))
+    AND d.task_id=t.task_id
     AND t.status='running'
     AND t.execution_started_at_epoch_seconds IS NOT NULL
     AND t.current_lease_id=NEW.lease_id
@@ -181,6 +185,43 @@ WHEN NEW.effect_id IS NOT OLD.effect_id
         AND approval.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
         AND NOT EXISTS (SELECT 1 FROM agent_approval_events revoked
           WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked')
+    )
+  )
+  OR (
+    NEW.status='executing' AND (
+      NEW.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+      OR NOT EXISTS (
+        SELECT 1 FROM agent_tasks t
+        JOIN agent_task_leases l ON l.lease_id=NEW.lease_id
+        JOIN agent_task_dispatches d ON d.dispatch_id=NEW.dispatch_id
+        JOIN agent_workload_identities w ON w.workload_id=NEW.workload_id
+        JOIN agent_registry a ON a.agent_id=w.agent_id
+        JOIN agent_capability_grants g ON g.grant_id=NEW.grant_id
+        JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+        JOIN agent_policy_decisions p ON p.decision_id=NEW.policy_decision_id
+        WHERE t.task_id=NEW.task_id AND t.status='running'
+          AND t.execution_started_at_epoch_seconds IS NOT NULL AND t.current_lease_id=NEW.lease_id
+          AND l.task_id=t.task_id AND l.dispatch_id=d.dispatch_id AND l.workload_id=NEW.workload_id
+          AND l.released_at_epoch_seconds IS NULL AND l.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+          AND d.task_id=t.task_id AND d.status='claimed' AND d.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+          AND w.agent_id=t.assigned_agent_id AND w.status='active'
+          AND w.not_before_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+          AND w.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+          AND a.lifecycle_state='active'
+          AND g.workload_id=NEW.workload_id AND g.status='active'
+          AND g.capability_id=t.required_capability_id AND g.tenant_id=t.tenant_id
+          AND g.resource_type=t.resource_type AND g.resource_id=t.resource_id
+          AND g.operation=t.operation AND g.policy_version=t.policy_version
+          AND g.not_before_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+          AND g.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+          AND c.status='active' AND c.approval_class=NEW.approval_class
+          AND p.decision='allow' AND p.workload_id=NEW.workload_id AND p.grant_id=NEW.grant_id
+          AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
+          AND p.resource_type=t.resource_type AND p.resource_id=t.resource_id
+          AND p.operation=t.operation AND p.policy_version=t.policy_version
+          AND p.created_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+          AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER))
+      )
     )
   )
   OR (NEW.status='committed' AND
