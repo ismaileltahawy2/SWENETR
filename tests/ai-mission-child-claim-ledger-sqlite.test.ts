@@ -874,3 +874,72 @@ test("final claimed-child authorization gate rejects identity drift and absent h
     } finally { db.close(); }
   }
 });
+
+
+test("final authorization snapshots the handler registry before asynchronous persistence reads", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    let originalInvoked = false;
+    const originalHandler = async () => { originalInvoked = true; return {}; };
+    const handlers: Record<string, (() => Promise<unknown>) | undefined> = {
+      "catalog-guide": originalHandler,
+    };
+    const pending = authorizeClaimedMissionChildForDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1,
+      role: "customer", now: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
+      },
+      handlers,
+    });
+    handlers["catalog-guide"] = async () => { throw new Error("late replacement"); };
+    const result = await pending;
+    expect(result).toMatchObject({
+      accepted: true, executable: false, agentId: "catalog-guide",
+    });
+    expect(originalInvoked).toBe(false);
+  } finally { db.close(); }
+});
+
+test("final authorization rejects accessor-backed handler registrations before storage access", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    let getterCalled = false;
+    const handlers = Object.defineProperty({}, "catalog-guide", {
+      enumerable: true,
+      get() { getterCalled = true; return async () => ({}); },
+    });
+    const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1,
+      role: "customer", now: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
+      },
+      handlers,
+    });
+    expect(result).toMatchObject({
+      accepted: false, executable: false, reason: "handler_unavailable",
+    });
+    expect(getterCalled).toBe(false);
+  } finally { db.close(); }
+});
