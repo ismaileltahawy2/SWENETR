@@ -918,3 +918,17 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Extended the disposable Worker/D1 fixture with an expired session belonging to the configured AI admin and verified that an approval POST using that cookie is denied with `not_authorized`.
 - Together with Pass 28, this tests caller-supplied identity rejection and expiry enforcement at the actual Worker/RPC boundary.
 - Positive approval recording remains blocked because no executable domain command is registered. No production authority, financial, schema, ledger, payout, deployment or publication changes. Exact-head CI pending.
+
+
+## AI approval expired-session denial — Pass 29 exact-head verification (2026-11-15)
+
+- The disposable Worker/RPC test rejects an approval POST using an expired session for the configured AI-admin user with not_authorized.
+- Exact branch HEAD checked: 8a5ae9a8290b841beaf6d5d1f11acde567d34173.
+- CircleCI ci/circleci: verify: success. This confirms the configured CI workflow for this exact commit; it does not establish production D1 migration state, external identity-provider coverage, successful approval recording or executable business dispatch.
+
+## Integrated multi-agent operating architecture — 2026-11-15
+
+- Added docs/SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md.
+- Consolidated the central orchestrator, customer/merchant/supplier/product/inventory/order/referral/finance/legal/compliance/assurance/owner specialist families, shared task contract, mission lifecycle, authority boundaries, cross-agent consistency, recovery and release gates.
+- Explicitly separated source-supported foundations from target-only mission scheduling, specialist runtime, independent assurance and command dispatch. The command registry remains empty and the existing notification-read candidate remains unapproved/unimplemented.
+- Documentation-only. No runtime, schema, migration, capability, financial policy, ledger, payout, production binding, deployment or publication changed. No new test claim is made.
