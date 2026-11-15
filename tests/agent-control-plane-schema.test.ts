@@ -175,6 +175,33 @@ describe("agent control-plane identity and policy migration", () => {
     ).toEqual({ status: "revoked" });
   });
 
+
+  test("retiring a previously suspended agent revokes its suspended workload identity", () => {
+    seedActiveAgent("agent:retire", "retire-me", "workload:retire");
+    db.query(
+      "UPDATE agent_registry SET lifecycle_state='suspended',updated_at='2026-11-15T01:00:00Z' WHERE agent_id='agent:retire'",
+    ).run();
+    db.query(
+      "UPDATE agent_registry SET lifecycle_state='retired',retired_at='2026-11-15T02:00:00Z',updated_at='2026-11-15T02:00:00Z' WHERE agent_id='agent:retire'",
+    ).run();
+
+    expect(
+      db.query("SELECT status FROM agent_workload_identities WHERE workload_id='workload:retire'").get(),
+    ).toEqual({ status: "revoked" });
+  });
+
+  test("deprecating a capability revokes its active grants", () => {
+    seedActiveAgent("agent:capability", "capability-agent", "workload:capability");
+    seedCapability();
+    insertGrant({ grantId: "grant:deprecated", workloadId: "workload:capability" });
+    db.query(
+      "UPDATE agent_capability_definitions SET status='deprecated',updated_at='2026-11-15T03:00:00Z' WHERE capability_id='cap:catalog-read'",
+    ).run();
+    expect(
+      db.query("SELECT status FROM agent_capability_grants WHERE grant_id='grant:deprecated'").get(),
+    ).toEqual({ status: "revoked" });
+  });
+
   test("keeps registry, grant and identity security facts immutable", () => {
     seedActiveAgent("agent:immutable", "immutable", "workload:immutable");
     seedCapability();
