@@ -73,6 +73,7 @@ beforeEach(() => {
   db.exec(approvalBindingMigration);
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0194_agent_effect_approval_pending_insert.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0195_agent_approval_decision_transition.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0196_agent_approval_revocation_boundary.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -190,6 +191,16 @@ describe("persistent agent task runtime migration 0186", () => {
       SELECT 'approval:duplicate','agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
         'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
       .run(evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
+    db.query(`INSERT INTO agent_approval_events
+      (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('revoke:db-test',?,'revoked','owner:test','operator_cancelled','revoke:db-test:idem',?)`)
+      .run(approvalId,now+1);
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({ status: "rejected" });
+    expect(() => db.query(`INSERT INTO agent_approval_events
+      (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('revoke:duplicate',?,'revoked','owner:test','operator_cancelled','revoke:duplicate:idem',?)`)
+      .run(approvalId,now+2)).toThrow();
   });
 
   test("prepares an immutable effect intent only behind a live running lease", async () => {
