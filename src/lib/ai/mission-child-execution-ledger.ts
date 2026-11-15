@@ -241,6 +241,14 @@ export async function settleMissionChildExecutionLease(
          )
          AND julianday(started_at)<=julianday(?)
          AND (
+           (?='expired_before_start' AND execution_started_at IS NULL)
+           OR (
+             ?<>'expired_before_start'
+             AND execution_started_at IS NOT NULL
+             AND julianday(execution_started_at)<=julianday(?)
+           )
+         )
+         AND (
            ? NOT IN ('completed','failed')
            OR NOT EXISTS (
              SELECT 1
@@ -261,7 +269,8 @@ export async function settleMissionChildExecutionLease(
          )`,
     ).bind(
       status,phase,v.finishedAt,v.outcomeCode,v.executionId,v.workerId,v.leaseToken,
-      priorPhase,v.status,v.finishedAt,v.status,v.finishedAt,v.finishedAt,v.status,
+      priorPhase,v.status,v.finishedAt,v.status,v.finishedAt,v.finishedAt,
+      v.status,v.status,v.finishedAt,v.status,
     ).run();
     if (result.meta.changes !== 1) {
       return { accepted: false, executable: false, reason: "lease_not_owned" };
