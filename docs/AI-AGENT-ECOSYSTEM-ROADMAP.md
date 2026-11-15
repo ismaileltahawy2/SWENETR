@@ -667,7 +667,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 
 ### Persistence-boundary payload hashing (2026-11-15)
 - `prepareMissionChildEffect` now accepts the effect payload itself instead of a caller-supplied `payloadSha256` value.
-- It snapshots and validates the payload as plain JSON data, computes the canonical SHA-256 digest internally, and persists that computed digest. Invalid/non-JSON payloads fail closed before the insert.
+- It snapshots and validates the payload as plain JSON data, computes the canonical SHA-256 digest internally, and persists that computed digest. Invalid/non-JSON payloads and accessor-backed payloads fail closed before the insert; regression coverage verifies that getters are not invoked.
 - The SQLite regression now verifies the persisted digest equals the digest computed from the actual payload, that changed payload content conflicts under the same idempotency key, and that equivalent payload replay remains a duplicate.
 - This closes the caller-forged-digest gap at the persistence API boundary. It does not enable provider invocation, automatic retries, or external effects.
 - Verification for this increment is pending CI on the exact resulting branch head; no local Bun test run is claimed.
+
+- Reconciliation authorization remains an explicit server-boundary requirement: `reconcilerId` is audit metadata, not an authorization credential. Any future route invoking `recordMissionChildEffectReconciliation` must authenticate and authorize a privileged reconciler independently; no such route or production reconciliation permission is enabled by this ledger service.
