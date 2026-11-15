@@ -5243,3 +5243,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] A0 evidence baseline remains open: inventory every AI migration, server entrypoint, state transition, permission boundary, effect adapter, test and exact-head CI result.
 - [ ] A1–A9 implementation phases remain ordered future work; this documentation does not claim runtime implementation, test execution or production readiness.
 - **Boundary:** documentation only on `fix/commission-reserve-terminal-states`. No runtime code, migration, database, financial ledger, payout, deployment or public release changed.
+
+
+## 2026-11-15 — A0 evidence correction: reverted migration is not current branch implementation
+
+- [x] Compared the default-branch history: commit `f0584ed61528e5e01cfbd81deee8105fde1258f5` introduced migration 0225; commit `fcdb29615cff7aefd07c7313db5720c3cac66463` explicitly reverted it.
+- [x] Queried `migrations/0225_ai_mission_child_effect_start_timestamp_guard.sql` directly on `fix/commission-reserve-terminal-states`; GitHub returned NOT_FOUND. The migration is not counted as present on the working branch.
+- [x] Corrected the architecture document so historical/reverted code is not presented as current implementation evidence.
+- [ ] A0 remains open: establish the working-branch AI source inventory from actual branch files, including migration history, server entrypoints, task transitions, policy enforcement, effect adapters and tests.
+- **Boundary:** read-only repository inspection plus documentation correction only. No runtime code, migration, database, financial state, deployment or public release changed.
