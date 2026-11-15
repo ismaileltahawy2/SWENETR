@@ -941,3 +941,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Added tests for valid subset delegation, resource and capability escalation, forged delegator/delegate identity, cross-tenant scope, parent mismatch, expired delegation, child expiry overflow, delegation expiry overflow, duplicate scope entries, resource-type substitution, mode escalation and future child creation.
 - This is contract validation only. It does not authenticate an agent, persist or check revocation state, create child tasks, schedule work, or dispatch commands. Callers must still load immutable parent/delegation evidence from trusted storage and enforce revocation atomically at the authoritative boundary.
 - Exact-head CI pending; no production capability, command registry, schema/migration, financial policy, ledger, deployment or publication changed.
+
+
+## Bounded agent delegation contract — exact-head CI verification (2026-11-15)
+
+- Exact verified branch commit: `f8cf1cf1d1ac01daaaa6b235de4a7fbfa9a6bac3`.
+- CircleCI `ci/circleci: verify`: success.
+- The added delegation contract suite contains eight test cases covering subset delegation, resource/capability escalation, identity spoofing, tenant/parent mismatch, expiry/lifetime constraints, duplicate entries, resource-type substitution, operation-mode escalation, future child timestamps and ambiguous resource identifiers.
+- This CI result verifies the configured repository workflow on this exact commit. It does not establish a persisted delegation/revocation runtime, agent authentication, scheduler, command dispatcher or production execution.
