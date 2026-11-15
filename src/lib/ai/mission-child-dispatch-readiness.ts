@@ -36,6 +36,7 @@ export type MissionChildDispatchReadiness =
       executable: false;
       reason:
         | "invalid_parent"
+        | "parent_expired"
         | "invalid_handler_registry"
         | "invalid_authorization_context"
         | "invalid_plan"
