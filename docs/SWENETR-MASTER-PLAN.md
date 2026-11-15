@@ -1350,3 +1350,12 @@ The branch now persists validated mission drafts and task DAGs through a server-
 A dependency-aware dispatch service checks that the workload belongs to the assigned active agent, all prerequisites succeeded, time windows are valid, and the exact capability grant allows the task. It persists policy_checked and dispatched events and a bounded dispatch record. Approval-required decisions do not create dispatches.
 
 Migration 0190 versions each task input schema. CircleCI passed on exact code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`. Worker routes, human approval resolution, queue execution, mission cancellation/aggregation writes, retry policy and live D1 verification remain open.
+
+
+### Prepared effect-intent boundary
+
+A new immutable effect-intent ledger stores bounded canonical payloads, their hashes and the exact task/dispatch/lease/workload/grant/policy snapshot. The database rejects intents unless the task has crossed the persisted execution-start boundary and all authority windows cover the intent expiry. Approval class and approved-effect hash/policy/authority are enforced by database constraints and triggers.
+
+The server-only preparation service rechecks the live lease token and generation, exact task scope and policy, enforces idempotency, and atomically writes the intent plus audit evidence. This is preparation only: no adapter is executed and no commerce, financial or external effect is performed.
+
+CircleCI passed on exact code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`. Approval resolution, authorized transition, adapter execution, postcondition readback, unknown-outcome reconciliation, Worker routes and live D1 remain open.
