@@ -12,6 +12,7 @@ import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
+import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -337,6 +338,20 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toEqual({ terminal_reason: "task_failed_reconciled" });
   });
 
+
+
+  test("expires an unclaimed dispatch without issuing a replacement", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:expired','task:test','workload:test','grant:test','decision:test',1,100,101,'dispatch:expired:idem')").run();
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id='dispatch:expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const result = await recoverExpiredAgentDispatch(makeD1Adapter(db),{
+      taskId: "task:test", dispatchId: "dispatch:expired", idempotencyKey: "dispatch:recovery:idem",
+    });
+    expect(result.status).toBe("expired");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "expired" });
+    expect(db.query("SELECT status FROM agent_task_dispatches WHERE dispatch_id='dispatch:expired'").get()).toEqual({ status: "expired" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:test'").get()).toEqual({ count: 1 });
+  });
 
   test("expires a claimed lease only when execution has not started", async () => {
     const now = Math.floor(Date.now()/1000);
