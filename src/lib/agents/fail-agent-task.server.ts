@@ -81,14 +81,19 @@ export async function failAgentTask(
     typeof verifyReconciliationEvidence !== "function"
   ) return { status: "invalid_request" };
 
-  const evidenceVerified = await verifyReconciliationEvidence({
-    taskId: input.taskId,
-    dispatchId: input.dispatchId,
-    workloadId: input.workloadId,
-    agentId: input.agentId,
-    evidenceId: input.reconciliationEvidenceId,
-    evidenceSha256: input.reconciliationEvidenceSha256,
-  }).catch(() => false);
+  let evidenceVerified = false;
+  try {
+    evidenceVerified = await verifyReconciliationEvidence({
+      taskId: input.taskId,
+      dispatchId: input.dispatchId,
+      workloadId: input.workloadId,
+      agentId: input.agentId,
+      evidenceId: input.reconciliationEvidenceId,
+      evidenceSha256: input.reconciliationEvidenceSha256,
+    }) === true;
+  } catch {
+    evidenceVerified = false;
+  }
   if (!evidenceVerified) return { status: "rejected" };
 
   const now = Math.floor(Date.now()/1000);
