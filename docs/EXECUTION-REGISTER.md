@@ -5310,3 +5310,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
 - [ ] This is not the persisted identity registry, central approval engine, authentication mechanism, mission orchestrator, or effect executor. No external action is permitted by this helper alone.
 - **Boundary:** no D1 migration, production database, commerce/financial logic, secrets, access policy, deployment, or public release changed.
+
+
+### AI Agent P0 — mission lifecycle transition guard (2026-11-15)
+
+- [x] Added `src/lib/agents/mission-state-machine.ts` with deterministic draft/planned/authorized/running/terminal/human-review transitions.
+- [x] Required validated plans, policy re-evaluation, approval evidence, dispatch evidence, explicit cancellation, terminal child-task aggregation and human-review resolution at the corresponding transition boundaries.
+- [x] Added exact task-count conservation and blocked terminal-state rewrites.
+- [x] Added `tests/agent-mission-state-machine.test.ts` covering positive and negative transition paths.
+- [x] Added `docs/AI-AGENT-P0-MISSION-LIFECYCLE-20261115.md` documenting the implementation and its non-persistent boundary.
+- [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
+- **Boundary:** pure transition validation only; no persistent mission/task records, worker dispatch, queue, D1 migration, external effect, commerce/financial mutation, deployment, or public release.
