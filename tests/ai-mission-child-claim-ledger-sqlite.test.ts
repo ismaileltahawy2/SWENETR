@@ -1270,6 +1270,8 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(intent).toMatchObject({ accepted: true, executable: false });
+    expect(db.query("SELECT effect_name,idempotency_key FROM ai_mission_child_effect_intents WHERE effect_id=?").get("effect-intent-01"))
+      .toEqual({ effect_name: "publish-order", idempotency_key: contract.idempotencyKey });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_outcomes").get())
       .toEqual({ count: 0 });
     const outcome = await recordMissionChildEffectOutcome(asD1(db), {
