@@ -5795,3 +5795,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added `revokeAgentVerifierCredential`: audited, immutable credential revocation in D1 precedes secret deletion; if deletion is unconfirmed the credential remains unusable and the secret reference must be quarantined.
 - [x] Provisioning and authentication now bind a live `started` attempt to the exact current lease generation, active workload/agent, running task and unexpired unreleased lease. `outcome_unknown` remains eligible for read-only reconciliation after executor lease expiry.
 - [x] CircleCI passed for the verifier credential provisioning and lease-fencing implementation commit `75e779bc3dcefc475d826b04d06bd09920bbd8e6` (workflow: https://app.circleci.com/workflow/4e40d4ca-ee24-497e-8990-9ef7e0f4b082/job/e6f803a5-7159-487d-b00a-9c68b0dc96e9). The later combined test-fixture commits remain pending at the time of this entry.
+
+
+
+### Authenticated verifier evidence writer — 2026-11-15
+
+- [x] Added `recordAgentEffectVerificationEvidence`: authenticates the verifier bearer credential, rechecks exact attempt/effect and immutable digests, verifies the payload hash, invokes only a narrow injected read-only lookup, evaluates the expected postcondition, and writes append-only evidence bound to the exact verifier grant.
+- [x] Adapter source system and implementation SHA-256 must match the authenticated verifier registry record. A confirmed-applied external reference must equal the authoritative provider readback reference.
+- [x] Evidence stores only bounded verdict/reference/identity/scope metadata and a canonical evidence digest; raw provider observations and payload data are not persisted. The service does not commit effects or permit retries.
+- [x] Added SQLite coverage for credential issuance followed by authenticated read-only observation, deterministic postcondition evaluation and exact grant-bound evidence insertion.
+- [ ] CircleCI for combined evidence-writer/test commit `e06de46dc5731c41e043cda974c7748a33093131` is pending.
+- [ ] No concrete provider adapter, provider secret, owner-facing provisioning route, scheduler, atomic commit service or production secret-store binding exists. No provider has been queried and no external effect has been enabled.
