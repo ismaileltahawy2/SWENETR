@@ -5684,3 +5684,14 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 - [x] Added owner reviewer-grant administration to `src/routes/agents.tsx`: issue exact-scope grants, inspect the latest 100 grants, and revoke active grants with an immutable reason event.
 - [x] TanStack route generation and CircleCI passed for exact reviewer page commit `6292881c673d9a754292824357fe05e94b0ee25e` and exact owner grant UI commit `06721d95cc8a88f54d1c5f246294e03809029ecb`.
 - [ ] Reviewer notifications, direct inbox navigation for non-owner account roles, controlled task resume, adapter execution, production D1 migration and live D1 verification remain outstanding.
+
+
+### Approved effect read gate — 2026-11-15
+
+- [x] Added `readAuthorizedAgentEffect` as a server-only service. It returns an approved proposal only to the exact authenticated workload holding the current lease ID, generation and raw lease token; only the token hash is compared against the persisted hash.
+- [x] Revalidates task execution state, lease, dispatch, workload, agent, capability, grant, policy decision, approval record and approval expiry at read time.
+- [x] Human approvals additionally require the reviewer grant to remain active and unexpired. Revocation immediately blocks further reads.
+- [x] Verifies the payload SHA-256 and recomputes the immutable effect descriptor digest before returning the payload.
+- [x] Regression tests cover valid read, wrong lease token, wrong workload and read denial after reviewer-grant revocation.
+- [x] CircleCI passed for exact service-and-test commit `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`.
+- [ ] No authenticated Worker route, queue consumer or external adapter is connected. This is a read gate only; it does not start execution or perform external effects.
