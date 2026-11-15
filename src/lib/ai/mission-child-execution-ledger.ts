@@ -115,7 +115,7 @@ export async function startMissionChildExecution(
   try {
     const result = await db.prepare(
       `UPDATE ai_mission_child_execution_leases
-       SET execution_phase='running'
+       SET execution_phase='running',execution_started_at=?
        WHERE execution_id=? AND worker_id=? AND lease_token=?
          AND status='claimed' AND execution_phase='reserved'
          AND julianday(started_at)<=julianday(?)
@@ -171,7 +171,7 @@ export async function startMissionChildExecution(
                  julianday(json_extract(parent.envelope_json,'$.expiresAt'))
          )`,
     ).bind(
-      v.executionId,v.workerId,v.leaseToken,v.startedAt,v.startedAt,
+      v.startedAt,v.executionId,v.workerId,v.leaseToken,v.startedAt,v.startedAt,
       v.startedAt,v.startedAt,
     ).run();
     if (result.meta.changes !== 1) {
