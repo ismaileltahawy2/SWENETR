@@ -168,3 +168,116 @@ export async function claimAiMissionChildExecution(
     return { ok: false, executable: false, reason: "persistence_failed" };
   }
 }
+
+export type MissionChildClaimInspection =
+  | {
+      accepted: true;
+      executable: false;
+      taskId: string;
+      parentTaskId: string;
+      workerId: string;
+      attempt: number;
+      taskVersion: number;
+      parentVersion: number;
+      leaseExpiresAt: string;
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason: "invalid_input" | "claim_not_owned" | "claim_expired" | "persistence_failed";
+    };
+
+/**
+ * Revalidates current lease ownership and both task versions from storage.
+ * This is a preflight observation only; it does not authorize a handler,
+ * transition task state, or return execution permission.
+ */
+export async function inspectAiMissionChildExecutionClaim(
+  db: Database,
+  input: {
+    taskId: string;
+    parentTaskId: string;
+    tenantId: string;
+    principalId: string;
+    workerId: string;
+    leaseToken: string;
+    expectedTaskVersion: number;
+    expectedParentVersion: number;
+    now: string;
+  },
+): Promise<MissionChildClaimInspection> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const value = safe as typeof input;
+  const nonblank = (item: unknown, max: number) =>
+    typeof item === "string" && item.trim().length > 0 && item.length <= max;
+  if (!nonblank(value.taskId, 128) || !nonblank(value.parentTaskId, 128) ||
+      !nonblank(value.tenantId, 128) || !nonblank(value.principalId, 128) ||
+      !nonblank(value.workerId, 128) || !nonblank(value.leaseToken, 256) ||
+      value.leaseToken.length < 16 ||
+      !Number.isSafeInteger(value.expectedTaskVersion) || value.expectedTaskVersion < 0 ||
+      !Number.isSafeInteger(value.expectedParentVersion) || value.expectedParentVersion < 0 ||
+      !isValidAiTaskTimestamp(value.now)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+
+  try {
+    const row = await db.prepare(
+      `SELECT claim.task_id,claim.parent_task_id,claim.worker_id,claim.attempt,
+              claim.task_version,claim.parent_version,claim.lease_expires_at
+       FROM ai_mission_child_claims claim
+       JOIN ai_mission_child_links link
+         ON link.child_task_id=claim.task_id
+        AND link.parent_task_id=claim.parent_task_id
+        AND link.tenant_id=claim.tenant_id
+        AND link.principal_id=claim.principal_id
+       JOIN ai_task_runs child
+         ON child.task_id=claim.task_id
+        AND child.tenant_id=claim.tenant_id
+        AND child.principal_kind='human'
+        AND child.principal_id=claim.principal_id
+        AND child.mode='read'
+        AND child.state='queued'
+        AND child.version=claim.task_version
+        AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(?)
+       JOIN ai_task_runs parent
+         ON parent.task_id=claim.parent_task_id
+        AND parent.tenant_id=claim.tenant_id
+        AND parent.principal_kind='human'
+        AND parent.principal_id=claim.principal_id
+        AND parent.mode='read'
+        AND parent.state='policy_checked'
+        AND parent.version=claim.parent_version
+        AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
+       WHERE claim.task_id=? AND claim.parent_task_id=?
+         AND claim.tenant_id=? AND claim.principal_id=?
+         AND claim.worker_id=? AND claim.lease_token=?
+         AND claim.task_version=? AND claim.parent_version=?
+         AND julianday(claim.lease_expires_at)>julianday(?)
+       LIMIT 1`,
+    ).bind(
+      value.now, value.now, value.taskId, value.parentTaskId,
+      value.tenantId, value.principalId, value.workerId, value.leaseToken,
+      value.expectedTaskVersion, value.expectedParentVersion, value.now,
+    ).first<{
+      task_id: string; parent_task_id: string; worker_id: string; attempt: number;
+      task_version: number; parent_version: number; lease_expires_at: string;
+    }>();
+    if (!row) return { accepted: false, executable: false, reason: "claim_not_owned" };
+    return {
+      accepted: true,
+      executable: false,
+      taskId: row.task_id,
+      parentTaskId: row.parent_task_id,
+      workerId: row.worker_id,
+      attempt: row.attempt,
+      taskVersion: row.task_version,
+      parentVersion: row.parent_version,
+      leaseExpiresAt: row.lease_expires_at,
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "persistence_failed" };
+  }
+}
