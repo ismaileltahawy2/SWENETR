@@ -106,12 +106,12 @@ export async function prepareMissionChildEffect(
     const result = await db.prepare(
       `INSERT INTO ai_mission_child_effect_intents
         (effect_id,execution_id,task_id,agent_id,attempt,idempotency_key,
-         idempotency_mode,target,operation,payload_sha256,prepared_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+         idempotency_mode,target,operation,effect_name,payload_sha256,prepared_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).bind(
       v.effectId,v.executionId,v.taskId,v.agentId,v.attempt,
       v.contract.idempotencyKey,v.contract.retryMode,v.target,v.operation,
-      v.payloadSha256,v.preparedAt,
+      v.contract.effectName,v.payloadSha256,v.preparedAt,
     ).run();
     if (result.meta.changes !== 1) {
       return { accepted: false, executable: false, reason: "persistence_failed" };
