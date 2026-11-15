@@ -78,6 +78,12 @@ export async function commitAuthorizedMissionChildDispatch(
          WHERE task_id=? AND tenant_id=? AND principal_kind='human'
            AND principal_id=? AND mode='read' AND state='policy_checked'
            AND version=? AND julianday(updated_at)<=julianday(?)
+           AND json_extract(envelope_json,'$.taskId')=task_id
+           AND json_extract(envelope_json,'$.parentTaskId')=?
+           AND json_extract(envelope_json,'$.tenantId')=?
+           AND json_extract(envelope_json,'$.principal.kind')='human'
+           AND json_extract(envelope_json,'$.principal.id')=?
+           AND json_extract(envelope_json,'$.mode')='read'
            AND julianday(?)<=julianday(json_extract(envelope_json,'$.expiresAt'))
            AND EXISTS (
              SELECT 1 FROM ai_task_state_events prior
@@ -119,7 +125,7 @@ export async function commitAuthorizedMissionChildDispatch(
         nextVersion,value.dispatchedAt,value.taskId,value.tenantId,value.principalId,
         value.expectedTaskVersion,value.dispatchedAt,value.parentTaskId,value.tenantId,
         value.principalId,value.dispatchedAt,value.expectedTaskVersion,value.dispatchedAt,
-        value.dispatchedAt,value.dispatchedAt,value.dispatchedAt,
+        value.dispatchedAt,value.dispatchedAt,
         value.parentTaskId,value.tenantId,value.principalId,value.workerId,value.leaseToken,
         value.attempt,value.expectedTaskVersion,value.expectedParentVersion,value.dispatchedAt,
       ),
