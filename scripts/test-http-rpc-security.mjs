@@ -163,6 +163,8 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-b','RPC Test Combined Customer','rpc-customer-b@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-admin-ai','RPC Test AI Admin','rpc-admin-ai@example.invalid','unused','unused','merchant');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -293,6 +295,8 @@ INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-admin-ai','rpc-admin-ai',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
 CREATE TRIGGER rpc_force_order_insert_failure
@@ -915,7 +919,7 @@ VALUES
       nonAdminRecentAiTasks.response.status + " " + nonAdminRecentAiTasks.body.slice(0, 800));
   }
   const configuredAdminRecentAiTasks = await getServerFunction(listRecentAiTasksId, {
-    cookie: "swenetr_session=rpc-session-owner-policy",
+    cookie: "swenetr_session=rpc-session-admin-ai",
   });
   if (configuredAdminRecentAiTasks.response.status >= 500 ||
       !configuredAdminRecentAiTasks.body.includes("tasks")) {
@@ -923,7 +927,7 @@ VALUES
       configuredAdminRecentAiTasks.response.status + " " + configuredAdminRecentAiTasks.body.slice(0, 800));
   }
   const configuredAdminApprovalQueue = await getServerFunction(listPendingAiTaskApprovalsId, {
-    cookie: "swenetr_session=rpc-session-owner-policy",
+    cookie: "swenetr_session=rpc-session-admin-ai",
   });
   if (configuredAdminApprovalQueue.response.status >= 500 ||
       configuredAdminApprovalQueue.body.includes("not_authorized")) {
@@ -951,7 +955,7 @@ VALUES
     resourceId: "rpc-order-own",
     policyVersion: "rpc-test-policy-v1",
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
-  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  }, { cookie: "swenetr_session=rpc-session-admin-ai" });
   if (configuredAdminMissingTaskApproval.response.status >= 500 ||
       !configuredAdminMissingTaskApproval.body.includes("task_not_found")) {
     throw new Error("Configured AI admin did not pass authorization to the missing-task lookup boundary: HTTP " +
