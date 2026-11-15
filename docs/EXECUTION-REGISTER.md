@@ -5288,3 +5288,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Compared recursive trees: `main` has 4 migration files and 6 test files; `fix/commission-reserve-terminal-states` has 172 migration files and 132 test files.
 - [x] Recorded that the working branch is the advanced implementation branch for current inspection and that the histories must not be mirrored/merged/reset without explicit owner approval and divergence review.
 - **Boundary:** read-only tree comparison and documentation only.
+
+
+## AI-agent platform components 1–8 — implementation contract checkpoint (2026-11-15)
+
+- [x] Defined one integrated implementation blueprint for components 1–8 in `docs/AI-AGENT-IMPLEMENTATION-BLUEPRINT-20261115.md`: identity/capability registry; mission orchestrator; dispatch/execution runtime; permission/approval engine; shared memory/knowledge; independent audit; domain-agent adapters; executive control center.
+- [x] Rechecked exact-head CircleCI status for commit `3323384f569df5517498037bd029be5a7f197018`: `ci/circleci: verify` = **success**. This is verification of that earlier commit only, not of the new blueprint commit or any runtime.
+- [ ] **P0 BLOCKER — authoritative application source:** root `README.md` states full application source migration from the current Higgsfield project is incomplete. It does not identify the authoritative source repository/ref, migration commit or source-to-target mapping. Obtain/confirm the exact authoritative source revision and migration status before code integration.
+- [ ] **P0 BLOCKER — platform bindings:** reconcile actual app manifest, Worker/D1 bindings, deployment-generated configuration, authentication/session and source migration before selecting queue/lease storage or adding migrations. Current Wrangler identifiers are placeholders; do not assume KV, Queue or Durable Object availability.
+- [ ] Runtime implementation for all eight components remains **BLOCKED / NOT STARTED**; no runtime tests were run for this blueprint. Do not mark components complete based on the specification.
+- [ ] After source readiness: map/reuse existing runtime if present; implement components in dependency order (1 + 4 → 2 → 3 → 5 → 6 → 7 → 8); add exact-head automated tests/CI and verify no commerce/financial/public-release boundary is crossed.
+- No production data, secrets, money, public access, deployment, main branch or production configuration was changed by this checkpoint.
