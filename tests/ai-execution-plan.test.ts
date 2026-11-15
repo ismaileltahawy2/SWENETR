@@ -473,4 +473,20 @@ describe("AI declarative execution plan", () => {
       blockedStepIds: [],
     });
   });
+
+  test("rejects persisted task outcomes that appear before their prerequisites", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      middle: "succeeded_with_valid_result",
+    })).toEqual({ accepted: false, reason: "dependency_outcome_conflict" });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      root: "failed",
+      middle: "succeeded_with_valid_result",
+      leaf: "succeeded_with_valid_result",
+    })).toEqual({ accepted: false, reason: "dependency_outcome_conflict" });
+  });
 });
