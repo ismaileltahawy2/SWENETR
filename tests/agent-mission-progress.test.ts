@@ -24,6 +24,16 @@ describe("mission progress aggregation", () => {
     expect(progress.blockedTaskKeys).toEqual(["publish"]);
   });
 
+  test("escalates queued descendants when a prerequisite reaches an unsuccessful terminal state", () => {
+    const progress = deriveMissionProgress([
+      task("source", "failed"),
+      task("dependent", "queued", ["source"]),
+    ], 200);
+    expect(progress.status).toBe("needs_human_review");
+    expect(progress.blockedTaskKeys).toEqual(["dependent"]);
+    expect(progress.eligibleTaskKeys).toEqual([]);
+  });
+
   test("aggregates active execution and escalates unknown outcomes", () => {
     expect(deriveMissionProgress([
       task("a", "succeeded"), task("b", "running"),
