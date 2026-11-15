@@ -1,0 +1,194 @@
+import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import type { D1Database } from "@cloudflare/workers-types";
+import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
+import { claimAiMissionChildExecution } from "../src/lib/ai/mission-child-claim-ledger";
+import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+
+const parentId = "11111111-1111-4111-8111-111111111111";
+const childId = "33333333-3333-4333-8333-333333333333";
+const tenantId = "tenant-1";
+const principalId = "user-1";
+const now = "2026-11-15T07:00:00.000Z";
+const parent = {
+  schemaVersion: 1, taskId: parentId, parentTaskId: null,
+  principal: { kind: "human", id: principalId }, tenantId,
+  intent: "mission.read", mode: "read",
+  resourceScope: [{ type: "public_catalog_product", id: "catalog-root", tenantId }],
+  capabilityIds: ["catalog.public.read"], policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-15T06:59:00.000Z",
+  expiresAt: "2026-11-15T07:10:00.000Z",
+};
+const plan = {
+  accepted: true, executable: false, goal: "Read catalog",
+  orderedSteps: [{
+    stepId: "catalog", capabilityId: "catalog.public.read",
+    dependsOn: [], assignedAgentId: "catalog-guide",
+  }],
+};
+const child = {
+  schemaVersion: 1, taskId: childId, parentTaskId: parentId,
+  principal: { kind: "human", id: principalId }, tenantId,
+  intent: "catalog.public.read", mode: "read",
+  resourceScope: [{ type: "public_catalog_product", id: "catalog-root", tenantId }],
+  capabilityIds: ["catalog.public.read"], policyVersion: "policy-v1",
+  correlationId: parent.correlationId,
+  createdAt: "2026-11-15T06:59:30.000Z",
+  expiresAt: "2026-11-15T07:09:00.000Z",
+};
+
+function asD1(db: Database): Pick<D1Database, "prepare" | "batch"> {
+  const adapter = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        runSync() { return db.query(sql).run(...values as never[]); },
+        first() { return db.query(sql).get(...values as never[]); },
+      };
+    },
+    async batch(statements: Array<{ runSync(): { changes: number } }>) {
+      const transaction = db.transaction(() => statements.map((statement) => statement.runSync()));
+      return transaction().map((result) => ({ meta: { changes: result.changes } }));
+    },
+  };
+  return adapter as unknown as Pick<D1Database, "prepare" | "batch">;
+}
+
+async function setup() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const root = new URL("../migrations/", import.meta.url).pathname;
+  for (const name of [
+    "0186_ai_task_state_ledger.sql",
+    "0187_ai_task_state_transition_guards.sql",
+    "0205_ai_task_runs_start_queued.sql",
+    "0207_ai_policy_checked_failure_transition.sql",
+    "0208_ai_mission_plan_ledger.sql",
+    "0209_ai_mission_child_links.sql",
+    "0210_ai_mission_dependency_persistence_guard.sql",
+    "0211_ai_mission_child_execution_claims.sql",
+  ]) db.exec(readFileSync(root + name, "utf8"));
+
+  db.query(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
+    parentId, tenantId, "human", principalId, "read", JSON.stringify(parent),
+    parent.createdAt, parent.createdAt,
+  );
+  db.query(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,0,NULL,'queued','human',?,'task_created',?)`).run(
+    `ai-task-event:${parentId}:0`, parentId, principalId, parent.createdAt,
+  );
+  db.query("UPDATE ai_task_runs SET state='policy_checked',version=1,updated_at=? WHERE task_id=? AND state='queued' AND version=0")
+    .run(now, parentId);
+  db.query(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,1,'queued','policy_checked','system','policy','task_policy_authorized',?)`).run(
+    `ai-task-event:${parentId}:1`, parentId, now,
+  );
+  const serializedPlan = JSON.stringify(plan);
+  db.query(`INSERT INTO ai_mission_plans
+    (parent_task_id,tenant_id,principal_id,plan_json,plan_digest,created_at)
+    VALUES (?,?,?,?,?,?)`).run(
+    parentId, tenantId, principalId, serializedPlan,
+    createHash("sha256").update(serializedPlan).digest("hex"), now,
+  );
+
+  const persisted = await persistAiMissionChildTask(asD1(db), {
+    parentTask: parent, plan: plan as never, stepId: "catalog", childTask: child,
+    authorizationContext: {
+      authenticated: true, actorId: principalId, role: "customer",
+      tenantId, now, resourceOwners: {},
+    },
+    now,
+  });
+  expect(persisted).toMatchObject({ ok: true, state: "queued" });
+  return db;
+}
+
+const claimInput = (overrides: Record<string, unknown> = {}) => ({
+  taskId: childId, parentTaskId: parentId, tenantId, principalId,
+  workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+  expectedTaskVersion: 0, expectedParentVersion: 1,
+  now, leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+  ...overrides,
+});
+
+test("mission child claim is exclusive while its durable lease is active", async () => {
+  const db = await setup();
+  try {
+    const first = await claimAiMissionChildExecution(asD1(db), claimInput());
+    const second = await claimAiMissionChildExecution(asD1(db), claimInput({
+      workerId: "worker-beta", leaseToken: "lease-token-00000002",
+    }));
+    expect(first).toMatchObject({
+      ok: true, executable: false, attempt: 1, reclaimed: false,
+      taskVersion: 0, parentVersion: 1,
+    });
+    expect(second).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally { db.close(); }
+});
+
+test("expired mission child lease can be reclaimed once with a new durable attempt", async () => {
+  const db = await setup();
+  try {
+    const first = await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(first).toMatchObject({ ok: true, attempt: 1 });
+    const reclaimed = await claimAiMissionChildExecution(asD1(db), claimInput({
+      workerId: "worker-beta", leaseToken: "lease-token-00000002",
+      now: "2026-11-15T07:02:01.000Z",
+      leaseExpiresAt: "2026-11-15T07:04:00.000Z",
+    }));
+    expect(reclaimed).toMatchObject({
+      ok: true, executable: false, attempt: 2, reclaimed: true,
+      workerId: "worker-beta",
+    });
+    expect(db.query("SELECT event_type,attempt FROM ai_mission_child_claim_events ORDER BY attempt").all())
+      .toEqual([{ event_type: "claimed", attempt: 1 }, { event_type: "reclaimed", attempt: 2 }]);
+  } finally { db.close(); }
+});
+
+test("claim rejects stale parent versions and cancelled parent missions", async () => {
+  const db = await setup();
+  try {
+    const stale = await claimAiMissionChildExecution(asD1(db), claimInput({
+      expectedParentVersion: 0,
+    }));
+    expect(stale).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    const cancelled = await transitionAiTaskRun(asD1(db), {
+      taskId: parentId, from: "policy_checked", to: "cancelled",
+      expectedVersion: 1, actor: { kind: "human", id: principalId },
+      reasonCode: "owner_cancelled", now: "2026-11-15T07:00:01.000Z",
+    });
+    expect(cancelled).toMatchObject({ ok: true, state: "cancelled", version: 2 });
+    const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+      expectedParentVersion: 2,
+      now: "2026-11-15T07:00:02.000Z",
+      leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+    }));
+    expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("claim enforces bounded positive lease duration before touching storage", async () => {
+  const db = await setup();
+  try {
+    const result = await claimAiMissionChildExecution(asD1(db), claimInput({
+      leaseExpiresAt: "2026-11-15T07:06:00.000Z",
+    }));
+    expect(result).toEqual({ ok: false, executable: false, reason: "invalid_input" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
