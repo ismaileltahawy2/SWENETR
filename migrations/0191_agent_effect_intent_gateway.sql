@@ -131,8 +131,8 @@ WHEN NEW.effect_id IS NOT OLD.effect_id
   OR NEW.created_at_epoch_seconds IS NOT OLD.created_at_epoch_seconds
   OR NEW.expires_at_epoch_seconds IS NOT OLD.expires_at_epoch_seconds
   OR NOT (
-    (OLD.status='prepared' AND NEW.status IN ('authorized','rejected'))
-    OR (OLD.status='approval_pending' AND NEW.status IN ('authorized','rejected'))
+    (OLD.status='prepared' AND NEW.status='rejected')
+    OR (OLD.status='approval_pending' AND NEW.status='rejected')
     OR (OLD.status='authorized' AND NEW.status IN ('executing','rejected'))
     OR (OLD.status='executing' AND NEW.status IN ('committed','rejected','outcome_unknown'))
     OR (OLD.status='outcome_unknown' AND NEW.status IN ('committed','rejected'))
