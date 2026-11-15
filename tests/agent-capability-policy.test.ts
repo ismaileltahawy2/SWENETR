@@ -57,6 +57,12 @@ describe("agent capability policy", () => {
     expect(
       evaluateCapabilityGrant(principal, { ...grant, expiresAtEpochSeconds: Number.NaN }, request).reason,
     ).toBe("invalid_context");
+    expect(
+      evaluateCapabilityGrant(principal, { ...grant, expiresAtEpochSeconds: 99 }, request).reason,
+    ).toBe("invalid_context");
+    expect(
+      evaluateCapabilityGrant(principal, { ...grant, approvalClass: "unknown" as never }, request).reason,
+    ).toBe("invalid_context");
   });
 
   test("denies inactive or unauthenticated principals", () => {
