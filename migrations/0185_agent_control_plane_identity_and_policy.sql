@@ -409,7 +409,11 @@ BEGIN
         WHEN NEW.lifecycle_state='retired' THEN CAST(strftime('%s','now') AS INTEGER)
         ELSE NULL
       END
-  WHERE agent_id=NEW.agent_id AND status='active';
+  WHERE agent_id=NEW.agent_id
+    AND (
+      (NEW.lifecycle_state='suspended' AND status='active')
+      OR (NEW.lifecycle_state='retired' AND status IN ('active','suspended'))
+    );
 
   UPDATE agent_capability_grants
   SET status='revoked',
