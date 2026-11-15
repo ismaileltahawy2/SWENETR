@@ -1319,3 +1319,10 @@ These are implementation artifacts, not yet operationally enabled. Bun, D1 integ
 
 
 The latest hardening pass aligns claim, heartbeat, completion and reconciled failure with the exact task authority scope (assigned agent, capability, tenant, resource, operation and policy version). Lease expiry is bounded by the persisted policy decision expiry. Terminal failure requires effect reconciliation in both the transition contract and persistence primitive. Automated execution remains disabled pending exact-head CI, runtime/concurrency tests and authenticated orchestration integration.
+
+
+### Agent task result vault — 2026-11-15
+
+Validated task output is now separated from the append-only event stream in an immutable result vault (migration 0187). Writes are bound to a succeeded task, the registered output schema and the assigned workload's agent. Completion canonicalizes JSON, enforces a 64 KiB bound, catches validator failures, and stores only result hash/reference metadata in the task event. A result-read API is deliberately deferred until a separate authorization contract exists.
+
+SQLite-backed tests now exercise claim-to-completion, rejected output, trusted reconciliation evidence and both pre-start expiry and unknown-running-outcome recovery. Exact-head CI and live D1 verification remain pending.
