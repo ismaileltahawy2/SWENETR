@@ -145,7 +145,8 @@ describe("per-workload bearer credential verification", () => {
     const wrongIssuer = await makeToken({ iss: "other-issuer" });
     const wrongAudience = await makeToken({ aud: "other-runtime" });
     const longLived = await makeToken({ exp: Math.floor(Date.now() / 1000) + 301 });
-    for (const token of [wrongIssuer, wrongAudience, longLived]) {
+    const expired = await makeToken({ exp: Math.floor(Date.now() / 1000) - 1 });
+    for (const token of [wrongIssuer, wrongAudience, longLived, expired]) {
       const principal = await verifyAgentWorkloadBearerCredential(
         makeD1Adapter(sqlite), "Bearer " + token, resolver,
         "swenetr-agent-issuer", "swenetr-agent-runtime",
@@ -168,5 +169,11 @@ describe("per-workload bearer credential verification", () => {
     );
     expect(unavailable).toBeNull();
     expect(weakSecret).toBeNull();
+    const resolverFailure = await verifyAgentWorkloadBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + token,
+      { async resolve() { throw new Error("secret store unavailable"); } },
+      "swenetr-agent-issuer", "swenetr-agent-runtime",
+    );
+    expect(resolverFailure).toBeNull();
   });
 });
