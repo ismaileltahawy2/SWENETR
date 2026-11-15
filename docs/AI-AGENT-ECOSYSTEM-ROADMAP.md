@@ -552,3 +552,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The lease is not an execution permit. A future worker must atomically verify current lease ownership/token, versions, parent state, full audit chain, and authorization immediately before any dispatch or state transition. No handler execution, lease renewal/release, or production side effects are enabled.
 
 - Claim acquisition also rejects an expired child envelope or expired root mission envelope at the SQL boundary; SQLite regressions cover each deadline independently. Implementation: `cae09ad250cf9cbadd9c64bb42f0efe46875f195`; tests: `90d9d34e30eeb61059ed68dcbbeb0ad5d3b710c9`.
+
+- Added a read-only worker-claim inspection boundary that revalidates exact worker/token ownership, current child and parent versions/states, immutable link scope, both task deadlines, and lease expiry. Its success response remains explicitly non-executable; it is not handler authorization. SQLite regressions cover wrong owner, expired lease, and parent cancellation/version drift. Implementation `2bb752e66ba5ea55bb78f577c1a28da36b1b3df9`; tests `f6a9fc4e7b4478e626b9c3c62c725a29e8de7515`.
