@@ -727,3 +727,10 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added a CAS-time and database-trigger guard that revalidates the child, parent, immutable dispatch receipt, and exact active claim attempt at the actual start instant.
 - Added immutable `execution_started_at` evidence via migration 0222. A reserved lease cannot advance after parent cancellation or claim expiry, even if the execution lease itself remains live.
 - SQLite regression tests cover authorization drift and attempts to bypass the service with direct SQL. Handler binding/invocation remains a separate, disabled gate.
+
+
+### Effect-aware execution settlement — 2026-11-15
+
+- Completed/failed execution states are now blocked while any prepared effect lacks an outcome receipt or any unknown effect lacks independent reconciliation evidence.
+- Migration 0223 adds the database-level guard; SQLite regression coverage includes direct-SQL bypass attempts.
+- External effect execution/retry remains disabled. Reconciler authorization still needs its own privileged identity boundary before any production use.
