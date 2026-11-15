@@ -159,14 +159,14 @@ export async function completeAgentTask(
       `UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='task_succeeded'
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
          AND lease_token_sha256=? AND released_at_epoch_seconds IS NULL AND expires_at_epoch_seconds>?
-         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='succeeded')`,
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='succeeded') AND changes()=1`,
     ).bind(now,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,now,input.taskId,input.leaseId),
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
        SELECT ?,?,?, 'succeeded','validated_result_persisted','agent',?,?,?,?,?
        WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='succeeded' AND current_lease_id=?)
-         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?)`,
+         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?) AND changes()=1`,
     ).bind(eventId,input.taskId,row.task_status,input.workloadId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
   ]);
