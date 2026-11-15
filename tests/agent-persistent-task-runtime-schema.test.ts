@@ -12,6 +12,7 @@ import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
+import { readAuthorizedAgentEffect } from "../src/lib/agents/read-authorized-agent-effect.server";
 import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
@@ -939,6 +940,29 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(approvalId,now,effectExpiry,"approval:human:good:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({status:"authorized",approval_id:approvalId});
+    const workloadPrincipal = {authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const readable = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,
+    });
+    expect(readable.status).toBe("ok");
+    if(readable.status==="ok"){
+      expect(readable.effect.approvalId).toBe(approvalId);
+      expect(readable.effect.payload).toEqual({annotation:"tenant-scoped human review"});
+      expect(readable.effect.effectSha256).toBe(pending.effectSha256);
+    }
+    const wrongToken = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:"not-the-lease-token",
+    });
+    expect(wrongToken.status).toBe("not_authorized");
+    const wrongWorkload = await readAuthorizedAgentEffect(makeD1Adapter(db),{
+      authenticated:true as const,workloadId:"workload:other",agentId:"agent:test",
+    },{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,
+    });
+    expect(wrongWorkload.status).toBe("not_found");
     db.query(`INSERT INTO agent_reviewer_grant_events
       (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('reviewer-revoke:test','reviewer-grant:exact','revoked','owner:test',
@@ -947,6 +971,11 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({status:"revoked"});
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({status:"rejected"});
+    const afterRevocation = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,
+    });
+    expect(afterRevocation.status).toBe("not_authorized");
     expect(db.query("SELECT event_type,from_status,to_status,reviewer_grant_id,actor_user_id,reason_code FROM agent_effect_events WHERE effect_id=?").get(pending.effectId))
       .toEqual({event_type:"reviewer_grant_revoked",from_status:"authorized",to_status:"rejected",
         reviewer_grant_id:"reviewer-grant:exact",actor_user_id:"owner:test",reason_code:"reviewer_removed"});
