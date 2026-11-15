@@ -118,7 +118,10 @@ function AccountPage() {
         <a className="sw-brand" href="/">
           <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
         </a>
-        <a className="sw-nav-cta" href="/">{t("العودة للمتجر ↗", "Back to store ↗")}</a>
+        <nav>
+          <a href="/agent-approvals">{t("مركز مراجعة الوكلاء", "Agent review center")}</a>
+          <a className="sw-nav-cta" href="/">{t("العودة للمتجر ↗", "Back to store ↗")}</a>
+        </nav>
       </header>
       <section className="sw-auth-layout">
         <div className="sw-auth-story">
