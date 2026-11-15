@@ -1070,3 +1070,55 @@ export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
     }>();
     return {grants:result.results??[]};
   });
+
+
+/** Read the current user's durable approval inbox, scoped to still-pending work. */
+export const listMyAgentReviewNotifications=createServerFn({method:"GET"})
+  .handler(async ()=>{
+    const reviewerId=await requireAuthenticatedAgentReviewer();
+    const now=Math.floor(Date.now()/1000);
+    const result=await requireDatabase().prepare(
+      `SELECT n.notification_id,n.effect_id,n.kind,n.title,n.message,
+        n.created_at_epoch_seconds,n.read_at_epoch_seconds,
+        e.effect_type,e.resource_type,e.resource_id,e.operation,e.expires_at_epoch_seconds,
+        t.tenant_id
+       FROM agent_review_notifications n
+       JOIN agent_effect_intents e ON e.effect_id=n.effect_id
+       JOIN agent_tasks t ON t.task_id=e.task_id
+       JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=n.reviewer_grant_id
+       WHERE n.user_id=? AND e.status='approval_pending' AND e.expires_at_epoch_seconds>?
+         AND reviewer.reviewer_user_id=? AND reviewer.status='active'
+         AND reviewer.not_before_epoch_seconds<=?
+         AND reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
+         AND reviewer.tenant_id=t.tenant_id AND reviewer.capability_id=t.required_capability_id
+         AND reviewer.resource_type=e.resource_type AND reviewer.resource_id=e.resource_id
+         AND reviewer.operation=e.operation AND reviewer.policy_version=e.policy_version
+       ORDER BY n.created_at_epoch_seconds DESC LIMIT 50`,
+    ).bind(reviewerId,now,reviewerId,now).all<{
+      notification_id:string;effect_id:string;kind:string;title:string;message:string;
+      created_at_epoch_seconds:number;read_at_epoch_seconds:number|null;
+      effect_type:string;resource_type:string;resource_id:string;operation:string;
+      expires_at_epoch_seconds:number;tenant_id:string;
+    }>();
+    return {notifications:result.results??[]};
+  });
+
+const markAgentReviewNotificationReadInput=z.object({
+  notificationId:z.string().trim().min(8).max(160),
+});
+
+/** One-way read acknowledgement for the authenticated recipient only. */
+export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
+  .validator(markAgentReviewNotificationReadInput)
+  .handler(async ({data})=>{
+    const reviewerId=await requireAuthenticatedAgentReviewer();
+    const now=Math.floor(Date.now()/1000);
+    const result=await requireDatabase().prepare(
+      "UPDATE agent_review_notifications SET read_at_epoch_seconds=? WHERE notification_id=? AND user_id=? AND read_at_epoch_seconds IS NULL",
+    ).bind(now,data.notificationId,reviewerId).run();
+    if((result.meta?.changes??0)===1) return {status:"read" as const};
+    const existing=await requireDatabase().prepare(
+      "SELECT read_at_epoch_seconds FROM agent_review_notifications WHERE notification_id=? AND user_id=? LIMIT 1",
+    ).bind(data.notificationId,reviewerId).first<{read_at_epoch_seconds:number|null}>();
+    return existing ? {status:"already_read" as const} : {status:"not_found" as const};
+  });
