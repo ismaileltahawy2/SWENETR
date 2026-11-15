@@ -1043,3 +1043,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - The readiness helper's precondition is now explicit: callers must supply a plan already accepted by `validateAiExecutionPlan`; readiness rechecks graph structure but does not authenticate task scope or recompute the digest.
 - Latest exact-head CI was pending at commit `56483c3795edefabe989c125c3c80e6e73e4698e`; documentation updates followed, so verify the latest PR HEAD before claiming the new tests passed.
 - No persistence, dispatch, business command, financial operation, migration or deployment added.
+
+
+## Agent-spec reconciliation and fail-closed dependency correction — 2026-11-15
+
+- Reconciled the new operating blueprint with the existing `SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md` and `SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md`. The catalogue defines 13 specialist families (including Marketing/Growth and Administrative/Technical); the planner spec governs mission envelope, limits, topological ordering, retry/recovery, synthesis and emergency stop. The delegation/DAG document is now a focused supplement, not a competing scheduler or ledger proposal.
+- Tightened readiness semantics: `explicitly_skipped_by_policy` now blocks required dependents. The current plan schema has no explicit optional-edge field, so a skip cannot silently satisfy a dependency. Optional edges require a future typed and validated contract.
+- A recorded human approval remains a workflow dependency signal only; it does not authorize a business command.
+- Added regression expectation that timeout, cancellation and policy skip all block dependent steps.
+- CI must be checked on the latest head after this correction; no scheduler, persistence migration, business command or deployment was enabled.
