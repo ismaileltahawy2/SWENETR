@@ -69,7 +69,7 @@ export async function prepareMissionChildEffect(
     contract: MissionChildEffectContract;
     target: string;
     operation: string;
-    payloadSha256: string;
+    payload: unknown;
     preparedAt: string;
   },
 ): Promise<MissionChildEffectIntentResult> {
@@ -84,13 +84,16 @@ export async function prepareMissionChildEffect(
       !textOk(v.taskId,128) || !textOk(v.agentId,128) ||
       !Number.isSafeInteger(v.attempt) || v.attempt < 1 ||
       !textOk(v.target,200) || !textOk(v.operation,128) ||
-      !/^[a-f0-9]{64}$/.test(v.payloadSha256) ||
       !isValidAiTaskTimestamp(v.preparedAt) ||
       !v.contract || v.contract.taskId !== v.taskId ||
       v.contract.agentId !== v.agentId || v.contract.attempt !== v.attempt ||
       !textOk(v.contract.effectName,128) ||
       !["provider_keyed","transactional","manual_no_retry"].includes(v.contract.retryMode) ||
       !textOk(v.contract.idempotencyKey,512)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const payloadSha256 = await hashMissionChildEffectPayload(v.payload);
+  if (!payloadSha256) {
     return { accepted: false, executable: false, reason: "invalid_input" };
   }
   const expectedContract = createMissionChildEffectContract({
@@ -111,7 +114,7 @@ export async function prepareMissionChildEffect(
     ).bind(
       v.effectId,v.executionId,v.taskId,v.agentId,v.attempt,
       v.contract.idempotencyKey,v.contract.retryMode,v.target,v.operation,
-      v.contract.effectName,v.payloadSha256,v.preparedAt,
+      v.contract.effectName,payloadSha256,v.preparedAt,
     ).run();
     if (result.meta.changes !== 1) {
       return { accepted: false, executable: false, reason: "persistence_failed" };
@@ -146,7 +149,7 @@ export async function prepareMissionChildEffect(
         existing.idempotency_mode === v.contract.retryMode &&
         existing.target === v.target &&
         existing.operation === v.operation;
-      if (!sameIdentity || existing.payload_sha256 !== v.payloadSha256) {
+      if (!sameIdentity || existing.payload_sha256 !== payloadSha256) {
         return { accepted: false, executable: false, reason: "idempotency_payload_mismatch" };
       }
       return { accepted: false, executable: false, reason: "effect_already_prepared" };
