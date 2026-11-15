@@ -1297,3 +1297,15 @@ Defined the persistence and transaction contract for missions, immutable task sc
 ### Persistent agent task runtime — schema implementation slice (2026-11-15)
 
 Added source migration `0186_persistent_agent_task_runtime.sql` and isolated SQLite schema tests. The schema records immutable mission/task intent, append-only plan revisions and task events, dispatch-to-workload/grant/decision binding, and lease generations with token-hash-only storage. This is not yet a runtime: atomic claim/heartbeat/completion services, concurrency acceptance and independent security review remain open. Migration 0186 has not been applied to Trade or Network production.
+
+
+### Persistent agent execution — implementation progress (2026-11-15)
+
+The P0 runtime now has source-level primitives for task claim, lease heartbeat and validated completion persistence:
+- Claim binds execution to the current dispatch, active workload/agent, exact grant/capability and a live allow decision.
+- Lease tokens are returned once; only SHA-256 hashes are stored.
+- Heartbeats use generation fencing and bounded expiry.
+- Completion requires server-side output-schema validation and atomically records task success, lease release and an append-only event.
+- Remaining before operational use: authenticated route integration, validator registry integration, failure/abstention/expiry recovery, result retrieval, concurrency and D1 integration tests, production secret-store adapter, queue/worker orchestration and explicit deployment approval.
+
+These modules remain unverified against live D1. No production schema changes or external effects have been executed.
