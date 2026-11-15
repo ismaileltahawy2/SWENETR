@@ -102,6 +102,7 @@ export async function heartbeatAgentTaskLease(
     row.dispatch_expires_at,
     row.workload_expires_at,
     row.grant_expires_at,
+    row.policy_expires_at ?? Number.MAX_SAFE_INTEGER,
     row.task_deadline_epoch_seconds ?? Number.MAX_SAFE_INTEGER,
   );
   if (expiresAt <= now || expiresAt < row.expires_at_epoch_seconds) {
