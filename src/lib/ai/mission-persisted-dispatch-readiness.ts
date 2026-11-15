@@ -10,6 +10,10 @@ import {
 } from "./mission-child-dispatch-readiness";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
+type ClaimRow = {
+  task_id: string; parent_task_id: string; tenant_id: string; principal_id: string;
+  task_version: number; parent_version: number; lease_expires_at: string;
+};
 
 export type PersistedMissionDispatchReadinessResult =
   | {
@@ -158,6 +162,23 @@ export async function planPersistedMissionChildDispatchReadiness(
     };
   }
 
+  let claims: ClaimRow[] = [];
+  if (snapshot.children.length > 0) {
+    try {
+      const claimResult = await db.prepare(
+        "SELECT task_id,parent_task_id,tenant_id,principal_id,task_version,parent_version,lease_expires_at FROM ai_mission_child_claims WHERE parent_task_id=?",
+      ).bind(snapshot.parentTaskId).all<ClaimRow>();
+      claims = claimResult.results ?? [];
+    } catch {
+      return { accepted: false, executable: false, reason: "snapshot_unavailable", detail: "claim_snapshot_unavailable" };
+    }
+  }
+  const claimByTaskId = new Map(claims
+    .filter((claim) => claim.parent_task_id === snapshot.parentTaskId &&
+      claim.tenant_id === request.tenantId && claim.principal_id === request.principalId &&
+      claim.parent_version === snapshot.parentVersion)
+    .map((claim) => [claim.task_id, claim]));
+
   const expectedTaskIds = new Set(snapshot.children.map((child) => child.taskId));
   if (authorizationKeys.length !== expectedTaskIds.size ||
       authorizationKeys.some((key) => typeof key !== "string" || !expectedTaskIds.has(key))) {
@@ -181,6 +202,10 @@ export async function planPersistedMissionChildDispatchReadiness(
       version: child.version,
       task: child.task,
       authorizationContext,
+      leaseExpiresAt: (() => {
+        const claim = claimByTaskId.get(child.taskId);
+        return claim && claim.task_version === child.version ? claim.lease_expires_at : null;
+      })(),
     } : null;
   });
   if (children.some((child) => child === null)) {
