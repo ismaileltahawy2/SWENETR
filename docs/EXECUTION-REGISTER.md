@@ -1024,3 +1024,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - D3 must decide and test a tenant-safe relational parent-child link or dedicated delegation relation, with atomic child/grant persistence and authoritative revocation checks. Do not treat JSON parentTaskId or the pure delegation validator as database-enforced authority.
 - D1 readiness helper is a pure projection only; the future scheduler must load authenticated persisted predecessor outcomes before using it.
 - Latest test commit `1ff4aa49445788ff7bffc91928a99e9243d18ed6` added timeout, cancellation and policy-skip coverage. CI was pending when this register update was authored; recheck the latest PR HEAD before claiming success.
+
+
+## D1 readiness implementation — exact-head CI result (2026-11-15)
+
+- Exact PR HEAD verified: `a0a6fdec18a974161ea39be0e8d40227b2056ced`.
+- CircleCI `ci/circleci: verify`: success. Workflow: https://app.circleci.com/workflow/08e66aba-d1bc-4b01-afd2-e500131bef5a.
+- This CI run includes the deterministic readiness helper and its tests for success progression, waiting descendants, failure propagation, independent branches, approval/warning outcomes, explicit policy skip, timeout, cancellation, stale outcomes, invalid outcome maps, duplicate dependency edges and cycles.
+- The result confirms the configured CI workflow for this exact commit only. It does not establish production D1 state, persisted delegation grants/revocation, an active scheduler, agent dispatch or business command execution.
+- PR #76 remains a review artifact; no merge, deployment or publication was performed.
