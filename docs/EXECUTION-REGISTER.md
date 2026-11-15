@@ -5616,3 +5616,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added an authorized replay case proving the evidence verifier is not re-run after a matching authorized resolution.
 - [ ] Await the exact test commit's CircleCI result before marking this coverage tested. Commit: `4418bea2e066e6683bf3c4a8e266d236f93eafae`; observed status: **pending**.
 - [ ] Do not enable review resume, effect authorization/execution, or worker dispatch as part of this regression change.
+
+
+## Concurrent human-review resolution hardening — 2026-11-15
+
+The terminal review resolver now handles a concurrent resolution race at the atomic D1 batch boundary. If two authorized reviewers pass the initial read/evidence checks but only one can insert the unique immutable review record, the losing call returns the typed `conflict` result rather than leaking a database exception. The winning transaction remains authoritative. A deterministic two-caller regression test was added; it is **authored, not yet executed or CI-verified**.
