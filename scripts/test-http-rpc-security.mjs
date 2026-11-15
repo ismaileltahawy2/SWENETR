@@ -1054,10 +1054,10 @@ VALUES
   });
   if (ownerTaskResult.response.status >= 500 ||
       !ownerTaskResult.body.includes(createdAiTaskId) ||
-      !ownerTaskResult.body.includes('"ok":true') ||
+      ownerTaskResult.okValue !== true ||
       otherMerchantTaskResult.response.status >= 500 ||
       !otherMerchantTaskResult.body.includes("task_not_found") ||
-      otherMerchantTaskResult.body.includes('"ok":true')) {
+      otherMerchantTaskResult.okValue === true) {
     throw new Error("AI task result RPC did not enforce owner-only result readback: owner=" +
       ownerTaskResult.body.slice(0, 1200) + " other=" + otherMerchantTaskResult.body.slice(0, 1200));
   }
@@ -1079,6 +1079,7 @@ VALUES
       financialOwnerTaskAudit.response.status >= 500 ||
       !financialOwnerTaskAudit.body.includes("not_authorized") ||
       configuredAdminTaskAudit.response.status >= 500 ||
+      configuredAdminTaskAudit.okValue !== true ||
       !configuredAdminTaskAudit.body.includes(createdAiTaskId) ||
       !configuredAdminTaskAudit.body.includes("read_result_persisted")) {
     throw new Error("AI task audit RPC did not enforce admin-only access while preserving configured-admin readback: merchant=" +
