@@ -189,3 +189,8 @@ The initial owner-gated API slice is now present: session-derived owner verifica
 ### Owner registry control surface update (2026-11-15)
 
 The owner UI now creates inert draft agent/capability definitions and exposes guarded lifecycle actions. The server derives owner identity from the session and protected owner binding; lifecycle changes and their append-only audit event are batched together. Suspension/retirement/deprecation cascades revoke dependent grants. Runtime workload authentication, credential issuance, capability grant APIs, policy decision evaluation and approval verification remain NOT implemented. Latest UI/API exact-head CI must be verified separately.
+
+
+### Capability authorization runtime status (2026-11-15)
+
+A server-only authorization service now performs exact D1 grant lookup, workload/agent lifecycle revalidation, risk-ceiling enforcement, approval-class routing and atomic decision/audit persistence. Tests use an isolated SQLite adapter. It deliberately accepts only a `VerifiedAgentWorkload` contract; credential verification/token issuance and trusted middleware are NOT implemented, and this service must not be exposed to browser callers until that boundary exists.
