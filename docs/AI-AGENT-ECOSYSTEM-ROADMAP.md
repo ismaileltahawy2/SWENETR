@@ -554,3 +554,8 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Claim acquisition also rejects an expired child envelope or expired root mission envelope at the SQL boundary; SQLite regressions cover each deadline independently. Implementation: `cae09ad250cf9cbadd9c64bb42f0efe46875f195`; tests: `90d9d34e30eeb61059ed68dcbbeb0ad5d3b710c9`.
 
 - Added a read-only worker-claim inspection boundary that revalidates exact worker/token ownership, current child and parent versions/states, immutable link scope, both task deadlines, and lease expiry. Its success response remains explicitly non-executable; it is not handler authorization. SQLite regressions cover wrong owner, expired lease, and parent cancellation/version drift. Implementation `2bb752e66ba5ea55bb78f577c1a28da36b1b3df9`; tests `f6a9fc4e7b4478e626b9c3c62c725a29e8de7515`.
+
+### Database-enforced claim lifecycle invariants (2026-11-15)
+- Added migration `0212_ai_mission_child_claim_guards.sql`: the database rejects claim replacement before the prior lease expires, non-monotonic attempts, version drift, invalid lease windows, and reclaim attempts whose parent/child/link no longer match the required live states and deadlines.
+- Claim rows cannot be deleted; append-only attempt events remain immutable. The guard complements, rather than replaces, the conditional claim statement and preflight inspection.
+- Added SQLite regressions for early replacement and deletion rejection. Migration: `374f3e0efd50ccd40cf0a7eead6d1eafcc554c30`; tests: `3f2fe886349b26cd8de6117720d90598e1f10d3f`. CI is pending for the current head.
