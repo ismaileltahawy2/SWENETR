@@ -1248,3 +1248,8 @@ Added a pure, fail-closed capability-policy foundation on `fix/commission-reserv
 ### Mission lifecycle guard — first orchestrator state contract (2026-11-15)
 
 Added `src/lib/agents/mission-state-machine.ts` and focused regression coverage. Mission transitions now have a pure deterministic guard for plan validation, policy/approval evidence, dispatch evidence, child-task terminal aggregation, cancellation, human review and terminal-state immutability. This is a state-transition primitive only: no persistent orchestrator, worker dispatch, queue, D1 migration or external effects exist yet. Exact-head CI is pending. See `docs/AI-AGENT-P0-MISSION-LIFECYCLE-20261115.md` and `docs/EXECUTION-REGISTER.md`.
+
+
+### Approval evidence guard — payload-bound human authorization (2026-11-15)
+
+Added `src/lib/agents/approval-evidence.ts` and `tests/agent-approval-evidence.test.ts`. The pure validator binds an approval to the exact effect hash and policy version, rejects self-approval and non-human approvers, enforces authority-class strength, and rejects expired/revoked/rejected evidence. The approval record and owner authority must still be established by a trusted server-side registry; no approval is created or any effect executed by this helper. Exact-head CI is pending. See `docs/AI-AGENT-P0-APPROVAL-EVIDENCE-20261115.md`.
