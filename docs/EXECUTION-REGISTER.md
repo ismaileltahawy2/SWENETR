@@ -5331,3 +5331,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added `docs/AI-AGENT-P0-APPROVAL-EVIDENCE-20261115.md` documenting the trusted-record boundary.
 - [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
 - **Boundary:** evidence validation only; approver authentication, owner identity verification, approval persistence, effect execution, D1 migration, commerce/financial mutation, deployment and public release remain outside this slice.
+
+
+### AI Agent P0 — task dispatch and execution lease guard (2026-11-15)
+
+- [x] Added `src/lib/agents/task-execution-state-machine.ts` for policy-check, dispatch, workload-bound claim, lease, execution-start, terminal result, expiry, cancellation and human-review transitions.
+- [x] Required exact dispatched workload identity, live lease evidence and persisted execution-start evidence before running.
+- [x] Routed unknown running outcomes to human review; prohibited blind expiry/replay and required effect reconciliation before cancelling running tasks.
+- [x] Added `tests/agent-task-execution-state-machine.test.ts` and `docs/AI-AGENT-P0-TASK-EXECUTION-20261115.md`.
+- [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
+- **Boundary:** pure transition validation only. No queue, worker, lease acquisition/heartbeat, persistence, external effect, D1 migration, commerce/financial mutation, deployment or public release.
