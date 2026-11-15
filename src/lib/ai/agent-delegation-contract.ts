@@ -84,8 +84,13 @@ export function validateAgentDelegation(
   }
   const parentResources = new Set(parent.resourceScope.map((resource) => JSON.stringify([resource.type, resource.id])));
   const parentResourceIds = new Set(parent.resourceScope.map((resource) => resource.id));
+  const resourceIdCounts = new Map<string, number>();
+  for (const resource of parent.resourceScope) {
+    resourceIdCounts.set(resource.id, (resourceIdCounts.get(resource.id) ?? 0) + 1);
+  }
   const delegatedResources = new Set(delegation.resourceIds);
-  if (delegation.resourceIds.some((resourceId) => !parentResourceIds.has(resourceId))
+  if (delegation.resourceIds.some((resourceId) => !parentResourceIds.has(resourceId)
+      || resourceIdCounts.get(resourceId) !== 1)
     || child.resourceScope.some((resource) => !delegatedResources.has(resource.id)
       || !parentResources.has(JSON.stringify([resource.type, resource.id])))) {
     return { accepted: false, reason: "resource_scope_escalation" };
