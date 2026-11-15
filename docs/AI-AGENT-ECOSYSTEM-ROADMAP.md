@@ -699,3 +699,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Updated SQLite integration coverage to assert fail-closed authorization and to exercise lower-level dispatch-receipt/lease/effect-ledger invariants independently of handler authorization. No handler is invoked by those ledger tests.
 - The active commerce-read path still uses `dispatchAgentTask` as a separate transitional server-side path. Current inspected call sites construct their handler maps inside server code from server-owned adapter factories; that path is not yet linked to the durable dispatch/lease/effect ledgers and must not authorize future side-effecting agents.
 - Exact branch head `0da692185b2173bbf8d46766595be40381ac417e`: CircleCI `ci/circleci: verify` passed. No local Bun test run is claimed. PR #75 remains Draft/open/unmerged; no deployment or handler activation occurred.
+
+### Transitional dispatcher input boundary hardening (2026-11-15)
+- `dispatchAgentTask` now validates its top-level input shape before property access, rejects unknown fields and accessor-backed inputs, and accepts only plain handler maps containing own data properties with function values.
+- Its authorization context is copied through the plain-data snapshot utility and checked for required identity, role, tenant, timestamp, and resource-owner structure before routing.
+- Added regression coverage for top-level getters, unknown input keys, inherited handler maps, and accessor-backed handler entries. CircleCI passed on exact branch head `ded79c2202ce42b8393b904f064a07453b6a660d`.
+- This is input hardening only. The legacy read dispatcher still uses server-supplied handler maps and remains outside the durable mission-child dispatch, execution-lease, and effect-journal chain. No side-effecting handler was enabled; no local test run, merge, or deployment is claimed.
