@@ -1533,3 +1533,6 @@ Expanded `scripts/verify-server-function-transport.mjs` from six commerce/accoun
 ### AI Worker HTTP/RPC role-boundary tests — Pass 23 (2026-11-15)
 
 Added `docs/SWENETR-AI-WORKER-RPC-ROLE-BOUNDARY-PASS23-20261115.md` and extended the disposable local Worker HTTP/RPC harness with AI role-boundary negative-path tests. The tests cover unauthenticated history access, authenticated task history, supplier-only preparation, customer-only timeline role checks, and admin-only approval queue/recording. Seven AI ledger table counts are compared before and after to ensure denied/prepare-only requests do not write. This is a test-only change; cross-tenant populated-record isolation and successful privileged lifecycle coverage remain open until separately tested. Exact-head CI pending.
+
+
+Pass 23 follow-through: the Worker/RPC harness now also creates one valid merchant-owned read task, confirms the task is visible only in the owning merchant's task-history response, and verifies order count, stock and commission-allocation state are unchanged by the read adapter. The expected local AI ledger result is one task, four state events and one result, with no approval/consumption/manifest/plan rows. Result/event endpoint cross-tenant isolation remains open.
