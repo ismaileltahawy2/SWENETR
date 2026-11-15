@@ -188,3 +188,11 @@ The service is a reusable authentication primitive only. No token issuer/provisi
 ## 14. Independence-domain enforcement — 2026-11-15
 
 Verifier authentication now also compares the registered verifier `independence_domain` with the executing agent's registered `domain_key`; matching domains are rejected before the secret is resolved. Migration 0204 adds the same separation check at the immutable evidence-insert boundary, so a database evidence write cannot pass merely because verifier and workload IDs differ. The independent domain is a declared governance boundary, not cryptographic proof of organizational independence; the owner must review the domain assignment and verifier implementation before activation.
+
+## 15. Verifier credential rotation and scoped issuance — 2026-11-15
+
+Migration 0205 changes the verifier credential key from one credential per verifier implementation version to a monotonically increasing credential version. Old credential rows remain retained and independently suspendable/revocable. A database trigger requires the next sequential version, an active read-only verifier implementation and a bounded credential lifetime. The migration preserves existing 0203 credential rows as version 1.
+
+The server-only `provisionAgentVerifierCredential` primitive now issues a short-lived HS256 bearer token bound to one exact verifier grant, execution attempt, effect ID, and immutable effect/payload digests. It re-reads the current registry, grant, tenant/resource scope, attempt/effect state, and executor trust domain before generating a secret. Secret bytes are written only through an injected secret-store interface; D1 stores only the opaque reference and metadata. The primitive records an audit event and attempts secret cleanup if persistence fails.
+
+This is not yet an owner-facing or production-enabled provisioning path. The caller must authenticate the owner independently and supply a server-owned secret-store implementation. No such secret-store binding is currently configured in the Trade app bindings, so no API route is wired and no production credential is issued. The bearer token is returned once by the primitive and must be delivered over a secure, non-logged channel before any future integration.
