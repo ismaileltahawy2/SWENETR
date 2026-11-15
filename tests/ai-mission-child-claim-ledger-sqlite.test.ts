@@ -90,6 +90,7 @@ async function setup() {
     "0220_ai_mission_child_effect_journal.sql",
     "0221_ai_mission_child_effect_reconciliation.sql",
     "0222_ai_mission_child_execution_start_binding.sql",
+    "0223_ai_mission_child_execution_effect_settlement_guard.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1482,6 +1483,97 @@ test("execution start rejects an expired parent-child claim even while the execu
     expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?")
       .get("execution-expired-claim")).toEqual({
       execution_phase: "reserved", status: "claimed",
+    });
+  } finally { db.close(); }
+});
+
+
+test("execution settlement waits for every prepared effect receipt and unknown-outcome reconciliation", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await commitTestDispatch(db);
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-effect-settlement", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "worker-executor",
+      leaseToken: "execution-effect-settlement-token",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
+    });
+    const started = await startMissionChildExecution(asD1(db), {
+      executionId: "execution-effect-settlement", workerId: "worker-executor",
+      leaseToken: "execution-effect-settlement-token",
+      startedAt: "2026-11-15T07:00:47.000Z",
+    });
+    expect(started).toMatchObject({ accepted: true, phase: "running" });
+    const contract = createMissionChildEffectContract({
+      taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "publish-order",
+    }, "manual_no_retry");
+    if (!contract) throw new Error("effect contract expected");
+    const intent = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-settlement-01", executionId: "execution-effect-settlement",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "publish",
+      payload: { orderId: "order-settlement-1" },
+      preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(intent).toMatchObject({ accepted: true, executable: false });
+
+    const unresolved = await settleMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-effect-settlement", workerId: "worker-executor",
+      leaseToken: "execution-effect-settlement-token",
+      finishedAt: "2026-11-15T07:00:50.000Z",
+      status: "completed", outcomeCode: "handler_completed",
+    });
+    expect(unresolved).toEqual({
+      accepted: false, executable: false, reason: "lease_not_owned",
+    });
+    expect(() => db.query(`UPDATE ai_mission_child_execution_leases
+      SET status='completed',execution_phase='completed',finished_at=?,outcome_code=?
+      WHERE execution_id=?`).run(
+      "2026-11-15T07:00:50.000Z", "handler_completed", "execution-effect-settlement",
+    )).toThrow();
+
+    const unknown = await recordMissionChildEffectOutcome(asD1(db), {
+      outcomeId: "effect-settlement-unknown", effectId: "effect-settlement-01",
+      outcome: "outcome_unknown", providerReceiptId: null,
+      evidenceSha256: "a".repeat(64), observedAt: "2026-11-15T07:00:51.000Z",
+    });
+    expect(unknown).toMatchObject({ accepted: true, outcome: "outcome_unknown" });
+    const stillUnknown = await settleMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-effect-settlement", workerId: "worker-executor",
+      leaseToken: "execution-effect-settlement-token",
+      finishedAt: "2026-11-15T07:00:52.000Z",
+      status: "completed", outcomeCode: "handler_completed",
+    });
+    expect(stillUnknown).toEqual({
+      accepted: false, executable: false, reason: "lease_not_owned",
+    });
+
+    const reconciled = await recordMissionChildEffectReconciliation(asD1(db), {
+      reconciliationId: "effect-settlement-reconciliation",
+      effectId: "effect-settlement-01", resolvedOutcome: "succeeded",
+      providerReceiptId: "provider-receipt-settlement-1",
+      evidenceSha256: "c".repeat(64),
+      reconciledAt: "2026-11-15T07:00:55.000Z",
+      reconcilerId: "independent-auditor",
+    });
+    expect(reconciled).toMatchObject({ accepted: true, resolvedOutcome: "succeeded" });
+    const settled = await settleMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-effect-settlement", workerId: "worker-executor",
+      leaseToken: "execution-effect-settlement-token",
+      finishedAt: "2026-11-15T07:00:56.000Z",
+      status: "completed", outcomeCode: "handler_completed",
+    });
+    expect(settled).toMatchObject({
+      accepted: true, status: "completed", phase: "completed",
     });
   } finally { db.close(); }
 });
