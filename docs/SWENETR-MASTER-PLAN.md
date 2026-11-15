@@ -1590,3 +1590,8 @@ Pass 27 verification: CircleCI `ci/circleci: verify` succeeded on exact test com
 ### AI approval RPC identity input hardening — Pass 28 (2026-11-15)
 
 Added `docs/SWENETR-AI-APPROVAL-RPC-IDENTITY-INPUT-HARDENING-PASS28-20261115.md`. The approval endpoint now rejects unknown request fields, including caller-supplied approver/requester identity and approval timestamps. The disposable local Worker/RPC harness attempts those forged fields under the configured AI-admin session and requires a validation error. Server-side actor derivation and the approval recorder's authenticated-ID equality check remain the trust boundary. A positive approval record is still not reachable because no executable domain command is registered; no business dispatch or production authority change is enabled. Exact-head CI pending.
+
+
+### AI approval expired-session denial — Pass 29 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EXPIRED-SESSION-DENIAL-PASS29-20261115.md`. The local Worker/RPC harness now submits an approval request using an expired session belonging to the configured AI administrator and requires `not_authorized`. This complements Pass 28's rejection of caller-supplied approver/requester identity and approval timestamp fields. The result verifies expiry enforcement for this endpoint in the disposable test environment; it does not enable a successful approval record or business command execution. Exact-head CI pending.
