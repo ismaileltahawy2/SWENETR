@@ -333,3 +333,5 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - A prepared intent without a receipt is unresolved, not permission to resend. `outcome_unknown` is not automatically retried. Provider-keyed retry is only a declared contract mode; no provider invocation or retry worker is enabled by this change.
 - SQLite integration tests cover intent binding to a running lease, receipt persistence, duplicate rejection, immutable records, and rejection without a running execution. Additional tests cover deterministic effect keys.
 - Migration `b7a789c7ba4f552da6b0a040c4787b7d011cd914`; service `08b5310fef248040026b87fc2403e5362c5ca8a2`; integration tests `9dcf9ab8b6b397a70c5043fa4862bccd5576b91`; key tests `eb1acd2408cb5990f8bdb6d0e693c0dac93c9983`.
+
+- Persistence-boundary hardening recomputes the effect idempotency key from the supplied task/agent/attempt/effect identity and retry mode; caller-supplied forged keys are rejected. Regression coverage added for forged keys (`d0a77f41f119fe52c19ec49b5c2c7d539cdcc03f`, `52f4bb35ce591543144b4e39089578d031d18aad`).
