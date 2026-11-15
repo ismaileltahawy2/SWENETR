@@ -12,7 +12,7 @@ import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-c
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 import { claimMissionChildExecutionLease, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
-import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation, inspectMissionChildEffectRecovery } from "../src/lib/ai/mission-child-effect-journal";
+import { createMissionChildEffectContract, hashMissionChildEffectPayload, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation, inspectMissionChildEffectRecovery } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -1279,6 +1279,8 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       .toMatchObject({ found: false, state: "invalid_input" });
     expect(db.query("SELECT effect_name,idempotency_key FROM ai_mission_child_effect_intents WHERE effect_id=?").get("effect-intent-01"))
       .toEqual({ effect_name: "publish-order", idempotency_key: contract.idempotencyKey });
+    expect(db.query("SELECT payload_sha256 FROM ai_mission_child_effect_intents WHERE effect_id=?").get("effect-intent-01"))
+      .toEqual({ payload_sha256: await hashMissionChildEffectPayload({ orderId: "order-1" }) });
     const mismatchedReplay = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-intent-02", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
