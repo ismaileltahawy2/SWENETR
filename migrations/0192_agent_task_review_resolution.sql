@@ -46,3 +46,22 @@ BEFORE DELETE ON agent_task_review_resolutions
 BEGIN
   SELECT RAISE(ABORT,'human review resolutions are retained as execution evidence');
 END;
+
+CREATE TRIGGER trg_agent_task_review_resolution_status_guard
+BEFORE UPDATE OF status ON agent_tasks
+WHEN OLD.status='needs_human_review'
+  AND NEW.status IN ('failed','cancelled')
+  AND NOT EXISTS (
+    SELECT 1 FROM agent_task_review_resolutions review
+    WHERE review.task_id=NEW.task_id AND review.resolution=NEW.status
+  )
+BEGIN
+  SELECT RAISE(ABORT,'quarantined task requires an immutable matching human review resolution');
+END;
+
+CREATE TRIGGER trg_agent_task_review_resume_disabled
+BEFORE UPDATE OF status ON agent_tasks
+WHEN OLD.status='needs_human_review' AND NEW.status='dispatched'
+BEGIN
+  SELECT RAISE(ABORT,'task resumption requires a separate approved re-dispatch workflow');
+END;
