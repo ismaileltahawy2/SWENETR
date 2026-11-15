@@ -927,6 +927,50 @@ VALUES
   }
   console.log("[http-rpc-security] real Worker RPC verified unauthenticated AI history denial, authenticated task-history projection, supplier-role isolation, customer-timeline role isolation, admin-only approval queue/recording, and zero AI ledger writes on rejected requests.");
 
+  const readOnlyCommerceStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE id='rpc-order-own')||'|'||(SELECT stock FROM products WHERE id='rpc-product-own')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-own') AS state;"]);
+  const ownedMerchantRead = await postServerFunction(readAiCommerceResourceId, {
+    capabilityId: "orders.merchant.timeline.read-own",
+    requestId: "30000000-0000-4000-8000-000000000004",
+    orderId: "rpc-order-own",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (ownedMerchantRead.response.status >= 500 ||
+      !ownedMerchantRead.body.includes("merchant_order_timeline")) {
+    throw new Error("Owner-scoped AI merchant timeline read did not complete over Worker RPC: HTTP " +
+      ownedMerchantRead.response.status + " " + ownedMerchantRead.body.slice(0, 1000));
+  }
+  const createdAiTaskId = ownedMerchantRead.body.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
+  if (!createdAiTaskId) {
+    throw new Error("Successful AI timeline read did not return a task ID in the Worker RPC response: " +
+      ownedMerchantRead.body.slice(0, 1000));
+  }
+  const ownerAiHistoryAfterRead = await getServerFunction(listMyAiTaskRunsId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  const otherMerchantAiHistory = await getServerFunction(listMyAiTaskRunsId, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+  });
+  if (!ownerAiHistoryAfterRead.body.includes(createdAiTaskId) ||
+      otherMerchantAiHistory.body.includes(createdAiTaskId)) {
+    throw new Error("AI task history did not isolate a populated task to its owning principal: task=" +
+      createdAiTaskId + " owner=" + ownerAiHistoryAfterRead.body.slice(0, 900) +
+      " other=" + otherMerchantAiHistory.body.slice(0, 900));
+  }
+  const completedAiLedgerCounts = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
+  if (!completedAiLedgerCounts.includes("1|4|1|0|0|0|0")) {
+    throw new Error("Read-only AI task did not produce exactly one task, four immutable lifecycle events and one result: " +
+      completedAiLedgerCounts);
+  }
+  const readOnlyCommerceStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE id='rpc-order-own')||'|'||(SELECT stock FROM products WHERE id='rpc-product-own')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-own') AS state;"]);
+  if (!readOnlyCommerceStateAfter.includes("1|5|0") ||
+      !readOnlyCommerceStateBefore.includes("1|5|0") ||
+      readOnlyCommerceStateAfter !== readOnlyCommerceStateBefore) {
+    throw new Error("AI read-only timeline adapter altered order, stock or commission state: before=" +
+      readOnlyCommerceStateBefore + " after=" + readOnlyCommerceStateAfter);
+  }
+  console.log("[http-rpc-security] populated AI task history is visible only to its owning merchant; successful timeline read persisted one read task/result and four lifecycle events without commerce writes.");
+
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
