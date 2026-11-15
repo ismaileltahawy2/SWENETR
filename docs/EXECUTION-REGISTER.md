@@ -932,3 +932,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Consolidated the central orchestrator, customer/merchant/supplier/product/inventory/order/referral/finance/legal/compliance/assurance/owner specialist families, shared task contract, mission lifecycle, authority boundaries, cross-agent consistency, recovery and release gates.
 - Explicitly separated source-supported foundations from target-only mission scheduling, specialist runtime, independent assurance and command dispatch. The command registry remains empty and the existing notification-read candidate remains unapproved/unimplemented.
 - Documentation-only. No runtime, schema, migration, capability, financial policy, ledger, payout, production binding, deployment or publication changed. No new test claim is made.
+
+
+## Bounded agent delegation contract — 2026-11-15
+
+- Added `src/lib/ai/agent-delegation-contract.ts` and `tests/ai-agent-delegation-contract.test.ts`.
+- Added a pure contract validator binding a child task to its persisted-parent candidate and delegation envelope: parent/child linkage, server-derived agent principal identity, tenant equality, delegation expiry, parent/child lifetime ordering, strict resource and capability subsets, exact resource type+ID pairing, and non-increasing read/prepare/execute mode.
+- Added tests for valid subset delegation, resource and capability escalation, forged delegator/delegate identity, cross-tenant scope, parent mismatch, expired delegation, child expiry overflow, delegation expiry overflow, duplicate scope entries, resource-type substitution, mode escalation and future child creation.
+- This is contract validation only. It does not authenticate an agent, persist or check revocation state, create child tasks, schedule work, or dispatch commands. Callers must still load immutable parent/delegation evidence from trusted storage and enforce revocation atomically at the authoritative boundary.
+- Exact-head CI pending; no production capability, command registry, schema/migration, financial policy, ledger, deployment or publication changed.
