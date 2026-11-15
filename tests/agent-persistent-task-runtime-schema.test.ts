@@ -13,6 +13,7 @@ import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
 import { readAuthorizedAgentEffect } from "../src/lib/agents/read-authorized-agent-effect.server";
+import { beginAgentEffectExecution } from "../src/lib/agents/begin-agent-effect-execution.server";
 import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
@@ -78,6 +79,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0197_agent_approval_evidence_immutable.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0198_tenant_scoped_human_reviewer_authority.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0199_agent_reviewer_inbox_notifications.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0200_agent_effect_execution_attempts.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -926,6 +928,47 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=NULL WHERE notification_id='review-notification:exact'").run()).toThrow();
     expect(()=>db.query("UPDATE agent_review_notifications SET user_id='owner:test' WHERE notification_id='review-notification:exact'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_review_notifications WHERE notification_id='review-notification:exact'").run()).toThrow();
+    db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+      SELECT 'approval:human:execution','agent','workload:test','reviewer:test','human',NULL,
+       effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(now,effectExpiry,"approval:human:execution:idem",secondPending.effectId);
+    const workloadPrincipal = {authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const wrongExecutionToken = await beginAgentEffectExecution(makeD1Adapter(db),workloadPrincipal,{
+      effectId:secondPending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:"not-the-lease-token",idempotencyKey:"effect:execution:start:idem",
+    });
+    expect(wrongExecutionToken.status).toBe("not_authorized");
+    const execution = await beginAgentEffectExecution(makeD1Adapter(db),workloadPrincipal,{
+      effectId:secondPending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"effect:execution:start:idem",
+    });
+    expect(execution.status).toBe("started");
+    if(execution.status!=="started") return;
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(secondPending.effectId))
+      .toEqual({status:"executing"});
+    expect(db.query("SELECT status,effect_id,workload_id,lease_generation FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId))
+      .toEqual({status:"started",effect_id:secondPending.effectId,workload_id:"workload:test",lease_generation:claimed.leaseGeneration});
+    const executionReplay = await beginAgentEffectExecution(makeD1Adapter(db),workloadPrincipal,{
+      effectId:secondPending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"effect:execution:start:idem",
+    });
+    expect(executionReplay).toEqual({status:"already_started",attemptId:execution.attemptId,effectId:secondPending.effectId});
+    const wrongExecutionReplay = await beginAgentEffectExecution(makeD1Adapter(db),workloadPrincipal,{
+      effectId:secondPending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:"wrong-token",idempotencyKey:"effect:execution:start:idem",
+    });
+    expect(wrongExecutionReplay.status).toBe("not_authorized");
+    const duplicateExecutionKey = await beginAgentEffectExecution(makeD1Adapter(db),workloadPrincipal,{
+      effectId:secondPending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"effect:execution:other-key",
+    });
+    expect(duplicateExecutionKey.status).toBe("conflict");
+    expect(()=>db.query("UPDATE agent_effect_execution_attempts SET workload_id='workload:other' WHERE attempt_id=?").run(execution.attemptId)).toThrow();
+    expect(()=>db.query("DELETE FROM agent_effect_execution_attempts WHERE attempt_id=?").run(execution.attemptId)).toThrow();
     const badApprovalSql=`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
