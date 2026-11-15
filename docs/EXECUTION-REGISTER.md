@@ -889,3 +889,11 @@ Pass 26 verification status: CircleCI `ci/circleci: verify` succeeded on exact S
 - Added SQL-trigger test rejecting approval evidence with a digest different from its immutable action manifest; task state and approval/consumption ledgers remain unchanged.
 - Added append-only test proving persisted approval evidence cannot be updated or deleted.
 - Local database boundary only; no authenticated identity-provider integration or domain-command execution is enabled. Exact-head CI pending.
+
+
+## AI approval evidence integrity — Pass 27 (2026-11-15)
+
+- Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`.
+- Added SQL-trigger test rejecting approval evidence with a digest different from its immutable action manifest; task state and approval/consumption ledgers remain unchanged.
+- Added append-only test proving persisted approval evidence cannot be updated or deleted.
+- Local database boundary only; no authenticated identity-provider integration or domain-command execution is enabled. Exact-head CI pending.
