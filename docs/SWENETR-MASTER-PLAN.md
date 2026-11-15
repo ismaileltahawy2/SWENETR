@@ -1408,3 +1408,6 @@ The agent runtime now includes a server-only approved-effect read gate. It is le
 
 
 The human approval center now has a durable in-app reviewer inbox. Notifications are bound to a reviewer grant and exact effect, contain metadata only, and cannot be reclassified or deleted. Effect creation notifies already-authorized reviewers; grant issuance backfills matching pending items. Reviewers acknowledge an item and open its proposal through the separately authorized integrity-checked read path. CircleCI passed on `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`. External notification delivery and production migration are not enabled.
+
+
+The agent effect lifecycle now includes a one-shot execution-attempt ledger and conservative abandoned-attempt recovery. An approved effect can be atomically claimed once under its exact workload and lease token. If the lease or authority is later invalidated before the outcome is known, the system records `outcome_unknown` and does not retry automatically. CircleCI passed on `e788a09337d0ac8006b35fa48d8ef70ee608e43b`. External adapters and readback-based reconciliation remain future work and are not enabled.
