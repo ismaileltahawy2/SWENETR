@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft, getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
+import { changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft, getAgentControlPlaneOverview, revokeAgentCapabilityGrant } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
 
@@ -92,6 +92,23 @@ function AgentControlPlanePage() {
       setActionMessage("تعذر إنشاء مسودة القدرة. تحقق من عدم تكرار المفتاح وإصدار السياسة.");
     } finally {
       setCreating(false);
+    }
+  }
+
+
+  async function revokeGrant(grantId: string) {
+    setBusyId(grantId);
+    setActionMessage(null);
+    try {
+      const result = await revokeAgentCapabilityGrant({
+        data: { grantId, idempotencyKey: crypto.randomUUID() },
+      });
+      await refreshOverview();
+      setActionMessage(result.changed ? "تم إلغاء التفويض وتسجيل الحدث." : "التفويض غير نشط بالفعل.");
+    } catch {
+      setActionMessage("تعذر إلغاء التفويض. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusyId(null);
     }
   }
 
