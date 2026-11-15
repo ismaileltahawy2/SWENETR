@@ -841,3 +841,6 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Added Worker/RPC tests proving non-admin denial and configured-admin access to the AI task index and pending-approval queue.
 - Production identity/configuration and runtime authorization were not changed. Successful approval creation/consumption, audit detail transport and execution dispatch remain untested/unapproved.
 - Exact-head CI pending.
+
+
+Pass 24 follow-through: the Worker harness now also sends a valid approval-shaped request as the configured local AI admin against a nonexistent task and requires the handler to reach `task_not_found` (rather than `not_authorized`). This verifies the configured-admin authorization gate without writing approval evidence or enabling execution.
