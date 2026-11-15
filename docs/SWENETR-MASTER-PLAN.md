@@ -1561,3 +1561,6 @@ Added `docs/SWENETR-AI-RESULT-EVENT-AUDIT-RPC-ISOLATION-PASS25-20261115.md`. The
 
 
 Pass 25 follow-through: the local Worker harness now also submits an approval request for the populated read-mode task as the configured AI admin. The handler must reject it with `approval_scope_mismatch`, and the seven AI control-plane table counts must remain at one read task, four events, one result and zero approval/consumption/manifest/plan rows. This proves the admin approval endpoint cannot promote a read-only task into execution.
+
+
+Pass 25 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`, including Worker build, generated transport verification and the local HTTP/RPC harness for result/event/audit readback and read-task approval denial. Subsequent commits require fresh exact-head CI.
