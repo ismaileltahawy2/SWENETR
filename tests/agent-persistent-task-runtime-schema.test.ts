@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { claimAgentTask } from "../src/lib/agents/claim-agent-task.server";
 import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
+import { failAgentTask } from "../src/lib/agents/fail-agent-task.server";
 import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
 
 const identityMigration = readFileSync(
@@ -110,6 +111,34 @@ describe("persistent agent task runtime migration 0186", () => {
     }, () => false);
     expect(result.status).toBe("rejected");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "claimed" });
+  });
+
+
+  test("requires trusted effect-reconciliation verification before terminal failure", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:failure','task:test','workload:test','grant:test','decision:test',1,?,4102444800,'dispatch:failure:idem')").run(now);
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run("dispatch:failure",now);
+    const claimed = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", dispatchId: "dispatch:failure", workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:failure:idem", leaseDurationSeconds: 60,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const input = {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:failure",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, failureCode: "read_failed",
+      reconciliationEvidenceId: "reconciliation:task:test",
+      reconciliationEvidenceSha256: "a".repeat(64), idempotencyKey: "failure:task:test:idem",
+    };
+    const rejected = await failAgentTask(makeD1Adapter(db), input, async () => false);
+    expect(rejected.status).toBe("rejected");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "claimed" });
+    const failed = await failAgentTask(makeD1Adapter(db), input, async evidence =>
+      evidence.evidenceId === "reconciliation:task:test" && evidence.evidenceSha256 === "a".repeat(64));
+    expect(failed.status).toBe("failed");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "failed" });
+    expect(db.query("SELECT terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toEqual({ terminal_reason: "task_failed_reconciled" });
   });
 
   test("recovers an expired running lease to human review without retry", async () => {
