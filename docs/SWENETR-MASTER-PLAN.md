@@ -1375,3 +1375,10 @@ Quarantined tasks now have an immutable human-review resolution record. The serv
 Prepared effect intents remain non-executable. The database currently rejects prepared → authorized and any direct execution transition because the approval/authorization service and adapter commit flow are not yet implemented. This prevents an incomplete approval path from becoming an execution bypass.
 
 CircleCI passed on exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`. Approval APIs, controlled resume, effect authorization/execution, postcondition readback, unknown-outcome reconciliation, authenticated Worker routes and live D1 remain open.
+
+
+### Evidence-gated human-review resolution
+
+Quarantined tasks can now be terminally resolved as failed or cancelled only after a verified human reviewer is authorized for the tenant/requester and a trusted reconciliation verifier confirms the evidence. Migration 0192 records the resolution immutably. A database trigger requires that record before the task can leave `needs_human_review`, rejects active/unreleased leases, and blocks direct resume to dispatched.
+
+CircleCI passed for exact code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`. A human-review UI/API and fresh-authorized resume workflow are still outstanding.
