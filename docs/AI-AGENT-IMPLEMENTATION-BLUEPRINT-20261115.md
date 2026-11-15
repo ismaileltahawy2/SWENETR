@@ -284,3 +284,10 @@ Still outstanding: approval creation/resolution routes, authorized effect transi
 Added a tenant-scoped mission progress read model that authorizes either the original requester or a server-authorized tenant reader. It exposes operational status/counts and task keys, not mission/task input or result content. The aggregate escalates a mission when a prerequisite fails and leaves dependent tasks blocked.
 
 Added recovery for an issued dispatch that expires before claim. It atomically closes the task and dispatch as expired and records evidence; it never retries or re-dispatches automatically. CircleCI passed on exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`.
+
+
+## Human-review resolution boundary — 2026-11-15
+
+Migration 0192 records immutable human resolutions for tasks in `needs_human_review`. A server-only resolver requires a verified reviewer, tenant/requester authorization and trusted reconciliation evidence before failure/cancellation. The database rejects resolutions while a lease remains unreleased and prevents status changes without a matching immutable review record. Human-review resume is disabled until fresh authorization and dispatch can be performed.
+
+Prepared effect intents are deliberately non-executable: the current database state machine blocks prepared → authorized and direct execution transitions until a separate approval/authorization service and adapter commit path are implemented. CircleCI passed for code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`.
