@@ -425,6 +425,26 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ resolution: "failed", reviewer_user_id: "user:owner" });
     const replay = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
     expect(replay.status).toBe("already_resolved");
+    expect(() => db.query("UPDATE agent_task_review_resolutions SET reason_code='rewritten' WHERE task_id='task:test'").run()).toThrow();
+
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:cancel','mission:test','cancel-task','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:cancel:idem',150,150)").run("b".repeat(64));
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:cancel','task:cancel','workload:test','grant:test','decision:test',1,?,?, 'dispatch:cancel:idem')").run(now,now+120);
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:cancel','task:cancel','dispatch:cancel','workload:test',1,?,?,?,?)").run("c".repeat(64),now,now,now+120);
+    db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:cancel'").run();
+    db.query("UPDATE agent_tasks SET status='needs_human_review',current_dispatch_id='dispatch:cancel',current_lease_id='lease:cancel',updated_at_epoch_seconds=? WHERE task_id='task:cancel'").run(now);
+    const cancelInput = {
+      taskId:"task:cancel",resolution:"cancelled" as const,reasonCode:"owner_cancelled",
+      reconciliationEvidenceId:"evidence:cancel:1",reconciliationEvidenceSha256:"d".repeat(64),
+      idempotencyKey:"review:task:cancel:idem",
+    };
+    const activeLease = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,cancelInput,async()=>true);
+    expect(activeLease.status).toBe("rejected");
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='reviewed' WHERE lease_id='lease:cancel'").run(now);
+    const cancelled = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,cancelInput,async evidence =>
+      evidence.resolution === "cancelled" && evidence.taskId === "task:cancel");
+    expect(cancelled.status).toBe("resolved");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:cancel'").get()).toEqual({ status: "cancelled" });
   });
 
   test("reads mission progress only for the requester or an authorized tenant reader", async () => {
