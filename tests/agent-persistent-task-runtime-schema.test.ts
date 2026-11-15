@@ -148,6 +148,20 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toEqual({ terminal_reason: "task_failed_reconciled" });
   });
 
+
+  test("expires a claimed lease only when execution has not started", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:claimed-expiry','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:claimed-expiry:idem')").run();
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:claimed-expired','task:test','dispatch:claimed-expiry','workload:test',1,?,100,100,101)").run("e".repeat(64));
+    db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:claimed-expiry'").run();
+    db.query("UPDATE agent_tasks SET status='claimed',current_dispatch_id='dispatch:claimed-expiry',current_lease_id='lease:claimed-expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const result = await recoverExpiredAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: "lease:claimed-expired", idempotencyKey: "recovery:claimed:idem",
+    });
+    expect(result.status).toBe("expired");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "expired" });
+  });
+
   test("recovers an expired running lease to human review without retry", async () => {
     const now = Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:recovery','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:recovery:idem')").run();
