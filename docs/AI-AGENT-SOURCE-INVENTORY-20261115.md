@@ -5,7 +5,7 @@
 
 ## Executive finding
 
-The inspected working branch does **not currently provide repository evidence of a SWENETR-owned AI-agent orchestration runtime**. The branch contains AI-related instructions for vendored Higgsfield SDK packages, but those instructions govern how code consumes the SDKs; they are not SWENETR business-agent definitions, mission orchestration, authority policy, or runtime execution.
+The initial read-only inventory captured a pre-runtime baseline: at that inspection point, the branch did not yet contain a SWENETR-owned AI-agent orchestration runtime. Subsequent implementation commits on the same working branch have since added the registry, capability authorization, mission/task runtime, approval controls and tenant-scoped human review described in the implementation blueprint. The original inventory findings below remain historical evidence about the initial baseline, not the current branch state.
 
 This is a source-readiness blocker for implementing the proposed unified SWENETR agent platform in-place. Do not confuse the platform architecture document with an implemented runtime.
 
@@ -89,3 +89,16 @@ A separate read-only tree comparison was performed to avoid assuming the default
 The default branch also contains explicit revert commits for changes that were not intended to remain there. This confirms that `main` must not be treated as interchangeable with the active working branch. Continue source inspection and development on `fix/commission-reserve-terminal-states`; do not cherry-pick, mirror, merge or reset between branches without an explicit owner decision and a deliberate divergence review.
 
 This comparison does not change the earlier finding: the working branch has substantial SWENETR commerce code but no evidenced SWENETR-owned AI-agent runtime in its inspected source/migration/test trees.
+
+
+## Post-audit implementation delta — 2026-11-15
+
+The initial inventory above is a dated baseline and has been superseded by committed implementation work on `fix/commission-reserve-terminal-states`. The current branch now contains:
+
+- Agent identity, capability, workload, grant, policy-decision and audit schema/services (migrations 0185 onward).
+- Persistent missions, task DAGs, dispatches, leases, result vault, scheduler, progress/result readers, review terminal resolution and effect-intent gateway (migrations 0186–0194 and server modules under `src/lib/agents/`).
+- Owner approval decisions and revocation, immutable approval evidence, tenant-scoped human reviewer grants, human approval decisions, reviewer-grant revocation, and per-effect invalidation events (migrations 0195–0198).
+- Server functions in `src/lib/api/agent-control-plane.functions.ts` for owner grant management, owner/human approval decisions, tenant-scoped approval queue metadata and integrity-checked proposal detail.
+- SQLite regression coverage in `tests/agent-persistent-task-runtime-schema.test.ts`.
+
+CircleCI passed for exact code-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and exact API queue/detail commit `5ba494af9576944dabc7dfe1900a030773155b58`. This is repository/CI evidence only: local Bun and live D1 behavior remain unverified. Migrations 0185–0198 have not been applied to production; no reviewer grants were issued in production; no queue/Worker trigger, browser approval UI, external adapter execution, postcondition verification, or outcome-unknown reconciliation is enabled. Existing commerce APIs and ledgers remain separate and are not directly callable by the agent runtime.
