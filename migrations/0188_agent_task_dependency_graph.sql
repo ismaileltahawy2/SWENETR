@@ -29,6 +29,19 @@ WHEN NOT EXISTS (
     AND task.mission_id=NEW.mission_id
     AND prerequisite.mission_id=NEW.mission_id
 )
+OR EXISTS (
+  WITH RECURSIVE reachable(task_id) AS (
+    SELECT depends_on_task_id
+    FROM agent_task_dependencies
+    WHERE task_id=NEW.depends_on_task_id AND mission_id=NEW.mission_id
+    UNION
+    SELECT edge.depends_on_task_id
+    FROM agent_task_dependencies edge
+    JOIN reachable prior ON edge.task_id=prior.task_id
+    WHERE edge.mission_id=NEW.mission_id
+  )
+  SELECT 1 FROM reachable WHERE task_id=NEW.task_id
+)
 BEGIN
   SELECT RAISE(ABORT,'task dependencies must connect distinct tasks in the same mission');
 END;
