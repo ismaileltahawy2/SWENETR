@@ -1,0 +1,152 @@
+# SWENETR — Effect Adapter and Outcome Reconciliation Contract
+**Date:** 2026-11-15  
+**Status:** Architecture contract draft; not an enabled execution path  
+**Scope:** Agent effect adapters, idempotent external invocation, independent postcondition verification, and ambiguous-outcome reconciliation.
+
+## 1. Purpose and safety boundary
+
+The execution-attempt ledger and lease-fenced start transition establish that one attempt has been claimed. They do not prove that an external operation occurred. This contract defines the boundary that must exist before any adapter can be connected.
+
+The current system remains fail-closed:
+- No adapter is registered as executable by default.
+- No network, payment, commerce, email, browser, or third-party side effect is invoked by this contract.
+- An execution attempt is never repeated merely because a response was lost, a worker restarted, or a lease expired.
+- `outcome_unknown` is a quarantine state, not a retryable failure.
+- A database status change alone is not proof of an external outcome.
+
+## 2. Adapter identity and immutable binding
+
+Every adapter implementation must be registered by an immutable tuple:
+- `adapter_id` and `adapter_version`;
+- capability ID and exact operation;
+- accepted input schema ID/version;
+- accepted result schema ID/version;
+- effect class and approval class;
+- declared idempotency semantics;
+- declared lookup/readback capability;
+- bounded timeout and maximum response size;
+- code/build digest and activation status.
+
+An effect intent must bind to the exact adapter tuple before approval. Adapter selection must not be inferred from an untrusted payload field or changed after approval. A version change creates a new adapter identity/version and requires a newly prepared effect and any required approval.
+
+## 3. Invocation contract
+
+The adapter boundary accepts only a server-created execution context containing:
+- the immutable effect ID and descriptor digest;
+- the unique attempt ID;
+- the workload identity and current lease ID/generation;
+- the approved adapter ID/version;
+- the external idempotency key derived from the attempt ID (not from caller-controlled arbitrary text);
+- the validated, schema-versioned payload.
+
+Before invocation, the gateway must revalidate the live lease, workload, agent, grant, capability, policy decision, approval and revocation state. It must verify the effect and payload digests again. The adapter must not receive database credentials, raw D1 bindings, approval-management credentials, or general-purpose secrets.
+
+The adapter API must be narrow and operation-specific. No generic URL fetch, arbitrary SQL, shell, filesystem, browser automation, or unrestricted tool dispatch is permitted through this interface.
+
+## 4. External idempotency
+
+For operations whose provider supports idempotency, the gateway sends a stable key derived from the immutable attempt ID. The key must remain identical across transport retries performed inside the same adapter invocation. A new attempt ID is never created for the same effect.
+
+Provider idempotency retention must be documented and must cover the maximum reconciliation window. If the provider's idempotency guarantee is weaker than the platform's required safety window, the adapter is not eligible for automatic invocation.
+
+For providers without reliable idempotency, the adapter must implement a provider-side unique reference or an authoritative preflight/readback protocol that prevents duplicate effects. If neither exists, the operation is not executable.
+
+A timeout, connection reset, malformed response, worker termination, or uncertain provider response is classified as `outcome_unknown`. It must not trigger a second invocation.
+
+## 5. Result envelope
+
+An adapter may return only a bounded, schema-validated envelope:
+- attempt ID and effect descriptor digest;
+- adapter ID/version and provider name;
+- provider operation/reference ID, if available;
+- provider response classification;
+- provider timestamp and response digest;
+- a non-sensitive diagnostic code.
+
+Raw credentials, payment details, personal data not required for reconciliation, and unbounded provider response bodies must not be persisted in the audit ledger.
+
+The adapter's response is evidence supplied by the same execution path; it is not independent proof that the intended business postcondition holds.
+
+## 6. Independent postcondition verification
+
+A separate verifier, not the invoking adapter, must query an authoritative source of truth and evaluate a deterministic postcondition tied to the exact effect descriptor. Examples include:
+- exact order/payment/transfer reference and amount/currency;
+- exact inventory reservation or release record;
+- exact merchant/order state transition;
+- exact external object identifier and expected immutable attributes.
+
+The verifier must return one of:
+- `confirmed_applied`: authoritative evidence proves the complete intended postcondition;
+- `confirmed_not_applied`: authoritative evidence proves the operation did not occur and cannot still complete later;
+- `inconclusive`: evidence is missing, stale, conflicting, or insufficient.
+
+Only `confirmed_applied` may advance the attempt/effect to `committed`. `confirmed_not_applied` does not authorize an automatic second attempt; it creates a separately reviewed recovery decision. `inconclusive` remains quarantined as `outcome_unknown`.
+
+Verifier identity, source, query scope, observation time, evidence digest, and verifier version must be persisted. A verifier must not trust only the adapter's success flag or response body.
+
+## 7. Atomic commit boundary
+
+The commit service must re-check, in one atomic database boundary:
+1. exact attempt/effect/payload digests and unique attempt binding;
+2. current allowed terminal transition;
+3. verifier result = `confirmed_applied`;
+4. verifier evidence is bound to the same attempt and effect;
+5. external reference is non-empty and unique within the provider/operation scope;
+6. no prior commit or conflicting terminal evidence exists.
+
+The same transaction writes the immutable verification evidence, transitions the attempt and effect to `committed`, and appends an audit event. Any partial failure leaves the effect uncommitted and requires readback; it must never cause a second external invocation.
+
+## 8. Outcome-unknown reconciliation
+
+A reconciliation worker may perform read-only provider queries only. It must:
+- authenticate through a dedicated server-owned recovery identity;
+- use an allowlisted verifier for the exact adapter/version;
+- query by the immutable provider idempotency key/reference and exact effect attributes;
+- reject mismatched amount, currency, tenant, resource, operation, or descriptor digest;
+- persist every observation as append-only evidence;
+- never call the mutating adapter method.
+
+If evidence proves application, the commit service may be invoked. If evidence proves non-application, the effect remains held pending an explicit authorized recovery decision. If evidence is inconclusive, it stays quarantined and may be rechecked under a bounded schedule. Rechecks are read-only and do not count as a new execution attempt.
+
+## 9. Approval and human intervention
+
+Approval authorizes only the exact immutable effect descriptor, adapter version, resource, operation, policy version, and bounded time window. Any change to those fields invalidates the approval.
+
+A reviewer cannot approve their own requested effect. Revocation before invocation blocks execution. Revocation after invocation cannot erase the external side effect; it triggers quarantine and read-only reconciliation.
+
+No owner or reviewer UI may label an effect "completed" based solely on adapter response. It must display the independent verifier state and evidence reference.
+
+## 10. Required test matrix before adapter activation
+
+- Duplicate requests with same and different idempotency keys.
+- Concurrent invocation attempts for one effect.
+- Lease expiry/revocation immediately before invocation.
+- Worker crash before request, during request, after provider commit, and before local response persistence.
+- Provider timeout with later authoritative readback.
+- Provider idempotency-key retention expiry.
+- Provider duplicate/conflicting references.
+- Adapter response success while postcondition is absent.
+- Adapter response failure while postcondition is present.
+- Stale, cross-tenant, wrong-currency, wrong-amount and wrong-resource readback.
+- Verifier outage, malformed evidence, replayed evidence and verifier version change.
+- Atomic commit race and duplicate commit.
+- Approval revocation and reviewer-grant revocation at each boundary.
+- Migration compatibility on an isolated populated D1 database.
+- Worker/D1 integration and authenticated route tests.
+
+Each test must assert that no ambiguous outcome can cause a second mutating invocation and that only independently verified postconditions can reach `committed`.
+
+## 11. Activation gate
+
+An adapter remains disabled until all of the following are reviewed and evidenced:
+- immutable adapter registry and code digest;
+- secure secret resolution and least-privilege credentials;
+- authenticated invocation and recovery routes;
+- provider idempotency guarantee or equivalent duplicate prevention;
+- independent readback verifier;
+- atomic evidence-backed commit service;
+- complete failure/concurrency test matrix;
+- isolated D1 migration and Worker integration verification;
+- explicit owner approval for the exact adapter and operation.
+
+This document defines a future contract. It does not activate an adapter, authorize a transaction, or approve production deployment.
