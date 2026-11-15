@@ -5535,3 +5535,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`.
 - CI: https://app.circleci.com/workflow/6eb59b28-c151-4bab-b513-b1d3a90acc44/job/4d9e3f04-36d4-49c5-853d-e59ca0c116fa
 - [ ] Authenticated Worker route wiring, human approval resolution, mission cancellation/aggregation persistence, retry/re-dispatch policy, queue/worker runtime and live D1/concurrency verification remain outstanding. These services are not exposed to browser routes.
+
+
+### Prepared effect-intent boundary — 2026-11-15
+
+- [x] Added migration `0191_agent_effect_intent_gateway.sql`: immutable effect intents bind to a running task, persisted execution-start timestamp, current lease/dispatch/workload, exact grant, capability and allow decision. Payloads are canonical JSON and capped at 64 KiB; effect lifetime cannot exceed task/dispatch/lease/workload/grant/policy expiry.
+- [x] Database guards retain immutable payload and authority facts, enforce approval-class state constraints, validate approved effect hash/policy/authority and reject invalid status transitions. Effect rows cannot be deleted.
+- [x] Added `prepare-agent-effect.server.ts`: verifies lease token/generation and live authority, creates a deterministic effect hash, enforces idempotency, stores the intent and appends an audit event atomically.
+- [x] No adapter execution, external request, commerce write, payout, wallet movement or ledger mutation is implemented by this layer.
+- [x] CircleCI passed for exact code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`.
+- CI: https://app.circleci.com/workflow/3aabc77f-0b82-4a8f-91b1-786a7d0deccd/job/523b646a-4112-4e0c-834e-fc0646a773cc
+- [ ] Human approval creation/resolution API, authorized effect transition, adapter execution, postcondition readback, ambiguous-outcome reconciliation, authenticated Worker routes and live D1 verification remain outstanding.
