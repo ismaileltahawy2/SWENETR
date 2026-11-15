@@ -5557,3 +5557,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`.
 - CI: https://app.circleci.com/workflow/8809d117-52f4-4aa5-a802-47660491e2b3/job/bdf16234-5cd4-42da-b8a3-9d6caafa3404
 - [ ] Mission cancellation, human-review resolution, controlled retry/revision, result-read authorization, approval APIs, effect adapter execution and live D1/concurrency verification remain outstanding.
+
+
+### Human-review terminal resolution and effect authorization hold — 2026-11-15
+
+- [x] Added migration `0192_agent_task_review_resolution.sql`: immutable human review resolution evidence is bound to a quarantined task, mission, reviewer, resolution and reconciliation evidence digest. Database guards reject resolution while any lease remains unreleased and require the review record before task failure/cancellation.
+- [x] Added `resolve-agent-task-review.server.ts`: only verified reviewers can resolve tasks within their tenant; requester ownership or explicit tenant-review authority is required. A trusted reconciliation verifier must return true before failed/cancelled terminal transitions.
+- [x] Human-review resume is explicitly blocked until a fresh dispatch-authorization workflow exists; no blind retry or redispatch.
+- [x] Effect intents remain in `prepared`; the database currently rejects transitions to `authorized` or `executing` because approval/authorization service and adapter commit flow are not yet implemented. Effect preparation is not execution.
+- [x] CircleCI passed for exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`.
+- CI: https://app.circleci.com/workflow/c42a3791-ef3e-4e0f-bb4e-5d24a1ed76cb/job/e40d8014-41b1-4e80-920c-28b2ad44996a
+- [ ] Human approval creation/resolution, task resume with fresh grant/policy/dispatch, effect authorization, adapter execution, postcondition readback, outcome-unknown reconciliation, Worker routes and live D1 verification remain outstanding.
