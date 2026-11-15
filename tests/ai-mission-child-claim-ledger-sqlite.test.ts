@@ -12,6 +12,7 @@ import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-c
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 import { claimMissionChildExecutionLease, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
+import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -85,6 +86,7 @@ async function setup() {
     "0217_ai_mission_child_dispatch_receipts.sql",
     "0218_ai_mission_child_execution_leases.sql",
     "0219_ai_mission_child_execution_phase.sql",
+    "0220_ai_mission_child_effect_journal.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1210,4 +1212,90 @@ test("expired reservation is distinguishable from an expired running execution",
         .toEqual({ execution_phase: mode === "reserved" ? "expired_before_start" : "outcome_unknown", status: "expired" });
     } finally { db.close(); }
   }
+});
+
+test("external effect intent is persisted before outcome and receipt is immutable", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
+      },
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    const lease = await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "effect-execution-01", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "effect-worker",
+      leaseToken: "effect-execution-token-0001",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:05:00.000Z",
+    });
+    expect(lease).toMatchObject({ accepted: true });
+    const started = await startMissionChildExecution(asD1(db), {
+      executionId: "effect-execution-01", workerId: "effect-worker",
+      leaseToken: "effect-execution-token-0001",
+      startedAt: "2026-11-15T07:00:47.000Z",
+    });
+    expect(started).toMatchObject({ accepted: true, phase: "running" });
+    const contract = createMissionChildEffectContract({
+      taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "publish-order",
+    }, "provider_keyed");
+    if (!contract) throw new Error("effect contract expected");
+    const intent = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-intent-01", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "create-order",
+      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(intent).toMatchObject({ accepted: true, executable: false });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_outcomes").get())
+      .toEqual({ count: 0 });
+    const outcome = await recordMissionChildEffectOutcome(asD1(db), {
+      outcomeId: "effect-outcome-01", effectId: "effect-intent-01",
+      outcome: "succeeded", providerReceiptId: "provider-order-778",
+      evidenceSha256: "b".repeat(64), observedAt: "2026-11-15T07:00:50.000Z",
+    });
+    expect(outcome).toMatchObject({ accepted: true, executable: false, outcome: "succeeded" });
+    const replay = await recordMissionChildEffectOutcome(asD1(db), {
+      outcomeId: "effect-outcome-02", effectId: "effect-intent-01",
+      outcome: "succeeded", providerReceiptId: "provider-order-778",
+      evidenceSha256: "b".repeat(64), observedAt: "2026-11-15T07:00:51.000Z",
+    });
+    expect(replay).toMatchObject({ accepted: false });
+    expect(() => db.query("UPDATE ai_mission_child_effect_intents SET operation=? WHERE effect_id=?").run("change", "effect-intent-01")).toThrow();
+    expect(() => db.query("DELETE FROM ai_mission_child_effect_outcomes WHERE effect_id=?").run("effect-intent-01")).toThrow();
+  } finally { db.close(); }
+});
+
+test("external effect intent is rejected unless its execution is running", async () => {
+  const db = await setup();
+  try {
+    const contract = createMissionChildEffectContract({
+      taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "publish-order",
+    }, "manual_no_retry");
+    if (!contract) throw new Error("effect contract expected");
+    const result = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-invalid-01", executionId: "missing-execution",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "create-order",
+      payloadSha256: "c".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(result).toMatchObject({ accepted: false, executable: false });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_intents").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
 });
