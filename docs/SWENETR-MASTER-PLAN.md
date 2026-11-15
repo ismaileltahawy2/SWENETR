@@ -1595,3 +1595,10 @@ Added `docs/SWENETR-AI-APPROVAL-RPC-IDENTITY-INPUT-HARDENING-PASS28-20261115.md`
 ### AI approval expired-session denial — Pass 29 (2026-11-15)
 
 Added `docs/SWENETR-AI-APPROVAL-EXPIRED-SESSION-DENIAL-PASS29-20261115.md`. The local Worker/RPC harness now submits an approval request using an expired session belonging to the configured AI administrator and requires `not_authorized`. This complements Pass 28's rejection of caller-supplied approver/requester identity and approval timestamp fields. The result verifies expiry enforcement for this endpoint in the disposable test environment; it does not enable a successful approval record or business command execution. Exact-head CI pending.
+
+
+## Integrated Multi-Agent Operating Architecture — 2026-11-15
+
+The consolidated target topology and implementation contract are recorded in [SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md). It defines one central orchestrator coordinating role-scoped specialist agents across customer commerce, merchant operations, supplier coordination, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance and owner executive functions. It also fixes the shared task envelope, mission lifecycle, domain-owned write boundaries, cross-agent dependency/recovery rules and evidence-based release gates.
+
+This is a target architecture, not a claim that all specialist agents or a mission scheduler are implemented. Current read/prepare foundations remain separate from executable business commands. The command registry remains empty; no general-purpose dispatcher, AI SQL access, payout, reserve release, financial settlement, owner-policy mutation, public publication or production deployment is authorized by this plan. Implementation must proceed through the ordered gates in the blueprint, with each state-changing capability delivered as a complete domain-owned vertical slice.
