@@ -9,6 +9,7 @@ import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server"
 import { failAgentTask } from "../src/lib/agents/fail-agent-task.server";
 import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
 import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
+import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -63,6 +64,9 @@ function makeD1Adapter(database: Database): D1Database {
       bind(...nextValues: unknown[]) { return statement(sql, nextValues); },
       async first<T>() {
         return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
+      },
+      async all<T>() {
+        return { success: true, results: database.query(sql).all(...(values as never[])) as T[] };
       },
       run() {
         const result = database.query(sql).run(...(values as never[]));
@@ -279,6 +283,72 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+
+
+  test("persists an authenticated mission draft, task schemas and dependency DAG idempotently", async () => {
+    const now = Math.floor(Date.now()/1000);
+    const requester = {
+      authenticated: true as const,
+      principalType: "user" as const,
+      principalId: "user:owner",
+      tenantId: "tenant:test",
+    };
+    const proposal = {
+      missionType: "catalog-audit",
+      tenantId: "tenant:untrusted",
+      requesterPrincipalType: "system" as const,
+      requesterPrincipalId: "system:forged",
+      inputSchemaVersion: "v1",
+      input: { scope: "merchant-record" },
+      policyVersion: "policy-v1",
+      deadlineEpochSeconds: now + 3600,
+      tasks: [
+        {
+          taskKey: "read-first", assignedAgentId: "agent:test", requiredCapabilityId: "cap:test",
+          tenantId: "tenant:test", resourceType: "record", resourceId: "record:1", operation: "read",
+          policyVersion: "policy-v1", inputSchemaVersion: "v1", input: { page: 1 },
+          outputSchemaVersion: "v1", dependsOn: [], notBeforeEpochSeconds: 150,
+          deadlineEpochSeconds: now + 3000, maxAttempts: 1,
+        },
+        {
+          taskKey: "read-second", assignedAgentId: "agent:test", requiredCapabilityId: "cap:test",
+          tenantId: "tenant:test", resourceType: "record", resourceId: "record:1", operation: "read",
+          policyVersion: "policy-v1", inputSchemaVersion: "v1", input: { page: 2 },
+          outputSchemaVersion: "v1", dependsOn: ["read-first"], notBeforeEpochSeconds: 150,
+          deadlineEpochSeconds: now + 3000, maxAttempts: 2,
+        },
+      ],
+    };
+    const schemas = {
+      validateInput: (version: string, value: unknown) => version === "v1" && typeof value === "object" && value !== null,
+      isOutputSchemaRegistered: (version: string) => version === "v1",
+    };
+    const result = await createAgentMissionDraft(makeD1Adapter(db), requester, {
+      missionId: "mission:created", idempotencyKey: "mission:create:idem", proposal,
+    }, schemas);
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(Object.keys(result.taskIds).sort()).toEqual(["read-first", "read-second"]);
+    expect(db.query("SELECT tenant_id,requester_principal_id,status FROM agent_missions WHERE mission_id='mission:created'").get())
+      .toEqual({ tenant_id: "tenant:test", requester_principal_id: "user:owner", status: "queued" });
+    expect(db.query("SELECT input_schema_version FROM agent_tasks WHERE mission_id='mission:created' ORDER BY task_key").all())
+      .toEqual([{ input_schema_version: "v1" }, { input_schema_version: "v1" }]);
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dependencies WHERE mission_id='mission:created'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id IN (SELECT task_id FROM agent_tasks WHERE mission_id='mission:created')").get())
+      .toEqual({ count: 2 });
+    const replay = await createAgentMissionDraft(makeD1Adapter(db), requester, {
+      missionId: "mission:created", idempotencyKey: "mission:create:idem", proposal,
+    }, schemas);
+    expect(replay.status).toBe("already_exists");
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_missions WHERE mission_id='mission:created'").get())
+      .toEqual({ count: 1 });
+    const altered = await createAgentMissionDraft(makeD1Adapter(db), requester, {
+      missionId: "mission:created", idempotencyKey: "mission:create:idem",
+      proposal: { ...proposal, input: { scope: "changed" } },
+    }, schemas);
+    expect(altered.status).toBe("conflict");
+  });
 
   test("persists immutable input schema versions on each task", () => {
     expect(db.query("SELECT input_schema_version FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ input_schema_version: "v1" });
