@@ -169,4 +169,43 @@ describe("AI agent delegation boundary", () => {
     }, "2026-11-15T09:02:00.000Z"))
       .toEqual({ accepted: false, reason: "resource_version_escalation" });
   });
+
+  test("rejects an expired parent even when the delegation itself has not expired", () => {
+    expect(validateAgentDelegation({ ...parent, expiresAt: "2026-11-15T09:01:00.000Z" }, delegation, child,
+      "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "delegation_expired" });
+  });
+
+  test("rejects an invalid current-time value closed by the expiry guard", () => {
+    expect(validateAgentDelegation(parent, delegation, child, "not-a-timestamp"))
+      .toEqual({ accepted: false, reason: "delegation_expired" });
+  });
+
+  test("rejects a delegated resource ID that is not present in the parent scope", () => {
+    expect(validateAgentDelegation(parent, {
+      ...delegation, resourceIds: ["order-1", "foreign-resource"],
+    }, child, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "resource_scope_escalation" });
+  });
+
+  test("rejects a delegated capability that is not present in the parent capability set", () => {
+    expect(validateAgentDelegation(parent, {
+      ...delegation, capabilityIds: ["orders.customer.read-own", "finance.money.move"],
+    }, child, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "capability_scope_escalation" });
+  });
+
+  test("rejects a child created before its parent task", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child, createdAt: "2026-11-15T08:59:00.000Z",
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "child_outside_parent_window" });
+  });
+
+  test("rejects duplicate delegated capability IDs", () => {
+    expect(validateAgentDelegation(parent, {
+      ...delegation, capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
+    }, child, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "invalid_delegation" });
+  });
 });
