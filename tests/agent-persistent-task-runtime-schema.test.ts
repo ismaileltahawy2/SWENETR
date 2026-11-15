@@ -15,6 +15,7 @@ import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.serve
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
+import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -279,6 +280,18 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 3 });
     expect(db.query("SELECT output_schema_version,result_sha256,result_json FROM agent_task_results WHERE task_id='task:test'").get()).toMatchObject({ output_schema_version: "v1", result_json: '{"read":true,"recordId":"record:1"}' });
     expect(() => db.query("UPDATE agent_task_results SET result_json='{}' WHERE task_id='task:test'").run()).toThrow();
+    const ownerRead = await readAgentTaskResult(makeD1Adapter(db),{
+      authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",canReadTaskResults:false,
+    },"task:test");
+    expect(ownerRead).toMatchObject({ status:"ok",result:{ recordId:"record:1",read:true },outputSchemaVersion:"v1" });
+    const unauthorizedRead = await readAgentTaskResult(makeD1Adapter(db),{
+      authenticated:true,principalType:"user",principalId:"user:other",tenantId:"tenant:test",canReadTaskResults:false,
+    },"task:test");
+    expect(unauthorizedRead.status).toBe("not_authorized");
+    const authorizedAuditorRead = await readAgentTaskResult(makeD1Adapter(db),{
+      authenticated:true,principalType:"user",principalId:"user:auditor",tenantId:"tenant:test",canReadTaskResults:true,
+    },"task:test");
+    expect(authorizedAuditorRead.status).toBe("ok");
   });
 
   test("rejects completion when the registered output schema validator rejects the result", async () => {
