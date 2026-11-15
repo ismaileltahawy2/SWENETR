@@ -250,3 +250,12 @@ SQLite-backed contract tests cover the above paths. CircleCI passed on code-and-
 ## Time-bound policy verification — 2026-11-15
 
 Task claim checks the task's `not_before`, the capability grant's `not_before`, and that the allow decision was already created. Heartbeat, success and reconciled failure recheck grant start and policy-decision creation timestamps as well as expiry and exact task scope. CircleCI passed for code commit `8c7f34aabed5d8484d948909318922c46527fbd9`; live D1 remains unverified.
+
+
+## Mission planning and execution boundary implementation — 2026-11-15
+
+The working branch now contains a side-effect-free mission-plan validator with deterministic canonical JSON and topological layers; an immutable explicit task dependency graph (migration 0188); and a pure mission progress aggregator. The dependency table separates execution dependencies from the existing `parent_task_id` provenance/lineage field.
+
+Migration 0189 persists a one-time execution-start timestamp and database triggers require a claimed-to-running transition to set it. `start-agent-task.server.ts` revalidates lease, workload, agent, exact capability grant and allow-decision scope before atomically recording execution start. Completion now rejects tasks that have not crossed this boundary.
+
+CircleCI passed for code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`. The current implementation is still a foundation, not a complete orchestrator: mission creation/persistence, dependency-aware dispatch scheduling, authenticated Worker endpoints, result retrieval authorization, effect gateway, and live D1/concurrency validation remain open.
