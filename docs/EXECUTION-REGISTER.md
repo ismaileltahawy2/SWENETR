@@ -5715,3 +5715,15 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 
 - [x] Reviewer notification creation timestamps cannot be future-dated; read acknowledgement is one-way, cannot predate creation or be future-dated. Regression tests cover both constraints.
 - [x] CircleCI passed for exact migration-and-test commit `23f8ab472380815199b9e010c6819a6e07e229e8`.
+
+
+### One-shot execution start and conservative recovery — 2026-11-15
+
+- [x] Migration 0200 adds a unique execution-attempt ledger: at most one attempt per effect, bound to workload, lease ID/generation, effect digest and payload digest.
+- [x] `beginAgentEffectExecution` performs a lease-token-fenced, atomic `authorized -> executing` transition and inserts the attempt and audit event in one D1 batch.
+- [x] Idempotent replay requires the same workload, lease, generation, idempotency key and matching lease-token hash. A different key cannot create a second attempt.
+- [x] `recoverAgentEffectExecutionAttempt` requires a verified recovery principal. Once the lease/authority is invalidated, it atomically marks both attempt and effect `outcome_unknown` with matching evidence digests.
+- [x] Recovery never retries and never claims external success/failure. A still-live attempt returns `not_expired`.
+- [x] Tests cover invalid token, successful start, replay, token-bound replay, duplicate key rejection, immutable attempt evidence, pre-expiry refusal and conservative recovery.
+- [x] CircleCI passed for exact implementation/test commit `e788a09337d0ac8006b35fa48d8ef70ee608e43b`.
+- [ ] No external adapter, readback/reconciliation provider, queue/Worker trigger or production D1 migration is connected. Recovery principal provisioning is not wired.
