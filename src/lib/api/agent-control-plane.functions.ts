@@ -1,0 +1,184 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { bindings } from "../bindings.server";
+
+const COOKIE = "swenetr_session";
+const uuid = () => crypto.randomUUID();
+
+function requireDatabase() {
+  const db = bindings().DB;
+  if (!db) throw new Error("Agent control plane database binding is unavailable.");
+  return db;
+}
+
+function sessionToken(): string | null {
+  const cookie = getRequestHeader("cookie") ?? "";
+  const part = cookie.split(";").map((value) => value.trim()).find((value) => value.startsWith(COOKIE + "="));
+  if (!part) return null;
+  try {
+    const token = decodeURIComponent(part.slice(COOKIE.length + 1));
+    return token.length > 0 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Owner identity is derived only from the authenticated server-side session and protected Worker binding. */
+async function requireConfiguredOwner() {
+  const ownerId = bindings().SWENETR_OWNER_USER_ID;
+  const token = sessionToken();
+  if (!ownerId || !token) throw new Error("Owner authentication is required.");
+  const row = await requireDatabase()
+    .prepare(
+      "SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>datetime('now') AND u.id=? LIMIT 1",
+    )
+    .bind(token, ownerId)
+    .first<{ id: string }>();
+  if (!row) throw new Error("Owner authentication is required.");
+  return row.id;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function auditStatement(
+  actorId: string,
+  eventType: string,
+  entityType: string,
+  entityId: string,
+  details: Record<string, string>,
+  idempotencyKey: string,
+) {
+  const detailsJson = JSON.stringify(details);
+  const payloadHash = await sha256Hex(detailsJson);
+  return requireDatabase()
+    .prepare(
+      "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'user',?,?,?,?,?,?,?,?)",
+    )
+    .bind(
+      uuid(),
+      actorId,
+      eventType,
+      entityType,
+      entityId,
+      detailsJson,
+      payloadHash,
+      idempotencyKey,
+      Math.floor(Date.now() / 1000),
+    );
+}
+
+const agentDraftInput = z.object({
+  agentKey: z.string().trim().min(3).max(80).regex(/^[a-z][a-z0-9._-]*$/),
+  displayName: z.string().trim().min(2).max(120),
+  domainKey: z.string().trim().min(2).max(80).regex(/^[a-z][a-z0-9._-]*$/),
+  purpose: z.string().trim().min(10).max(1000),
+  agentVersion: z.string().trim().min(1).max(40),
+  inputSchemaVersion: z.string().trim().min(1).max(40),
+  outputSchemaVersion: z.string().trim().min(1).max(40),
+  riskCeiling: z.number().int().min(0).max(5),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+const capabilityDraftInput = z.object({
+  capabilityKey: z.string().trim().min(3).max(120).regex(/^[a-z][a-z0-9._-]*$/),
+  resourceType: z.string().trim().min(1).max(80),
+  operation: z.string().trim().min(1).max(80),
+  dataClassification: z.enum(["public", "internal", "confidential", "restricted"]),
+  riskTier: z.number().int().min(0).max(5),
+  approvalClass: z.enum(["none", "human", "owner"]),
+  policyVersion: z.string().trim().min(1).max(80),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Read-only owner console summary. Never returns credential references or secret material. */
+export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
+  await requireConfiguredOwner();
+  const db = requireDatabase();
+  const [agents, capabilities, grants, decisions, approvals, audit] = await Promise.all([
+    db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all(),
+    db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all(),
+    db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all(),
+    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all(),
+    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all(),
+    db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all(),
+  ]);
+  return {
+    agents: agents.results ?? [],
+    capabilities: capabilities.results ?? [],
+    grantCounts: grants.results ?? [],
+    decisionCounts: decisions.results ?? [],
+    approvalCounts: approvals.results ?? [],
+    recentAudit: audit.results ?? [],
+  };
+});
+
+/** Create an inert draft agent definition. Drafts receive no workload identity or authority. */
+export const createAgentDraft = createServerFn({ method: "POST" })
+  .validator(agentDraftInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const agentId = "agent:" + uuid();
+    const statements = [
+      db.prepare(
+        "INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,lifecycle_state,input_schema_version,output_schema_version,risk_ceiling) VALUES (?,?,?,?,?,?,'draft',?,?,?)",
+      ).bind(
+        agentId,
+        data.agentKey,
+        data.displayName,
+        data.domainKey,
+        data.purpose,
+        data.agentVersion,
+        data.inputSchemaVersion,
+        data.outputSchemaVersion,
+        data.riskCeiling,
+      ),
+      await auditStatement(
+        actorId,
+        "agent.draft_created",
+        "agent",
+        agentId,
+        { agentKey: data.agentKey, agentVersion: data.agentVersion, lifecycleState: "draft" },
+        data.idempotencyKey,
+      ),
+    ];
+    await db.batch(statements);
+    return { ok: true as const, agentId, lifecycleState: "draft" as const };
+  });
+
+/** Create an inert draft capability definition. A draft cannot authorize any grant. */
+export const createCapabilityDraft = createServerFn({ method: "POST" })
+  .validator(capabilityDraftInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const capabilityId = "capability:" + uuid();
+    const statements = [
+      db.prepare(
+        "INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES (?,?,?,?,?,?,?,?,'draft')",
+      ).bind(
+        capabilityId,
+        data.capabilityKey,
+        data.resourceType,
+        data.operation,
+        data.dataClassification,
+        data.riskTier,
+        data.approvalClass,
+        data.policyVersion,
+      ),
+      await auditStatement(
+        actorId,
+        "agent.capability_draft_created",
+        "capability",
+        capabilityId,
+        { capabilityKey: data.capabilityKey, policyVersion: data.policyVersion, status: "draft" },
+        data.idempotencyKey,
+      ),
+    ];
+    await db.batch(statements);
+    return { ok: true as const, capabilityId, status: "draft" as const };
+  });
