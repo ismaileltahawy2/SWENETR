@@ -405,3 +405,26 @@ test("database enforces the five-minute lease ceiling for direct inserts", async
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+test("parallel workers cannot acquire the same child lease", async () => {
+  const db = await setup();
+  try {
+    const [left, right] = await Promise.all([
+      claimAiMissionChildExecution(asD1(db), claimInput({
+        workerId: "worker-left", leaseToken: "lease-token-parallel-01",
+      })),
+      claimAiMissionChildExecution(asD1(db), claimInput({
+        workerId: "worker-right", leaseToken: "lease-token-parallel-02",
+      })),
+    ]);
+    const successes = [left, right].filter((result) => result.ok);
+    const conflicts = [left, right].filter((result) =>
+      !result.ok && result.reason === "claim_conflict");
+    expect(successes).toHaveLength(1);
+    expect(conflicts).toHaveLength(1);
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
+      .toEqual({ count: 1 });
+  } finally { db.close(); }
+});
