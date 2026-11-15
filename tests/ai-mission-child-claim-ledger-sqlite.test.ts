@@ -226,3 +226,29 @@ test("claim rejects a child whose queued version changed after readiness was obs
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+test("claim rejects an expired child envelope even while its parent remains valid", async () => {
+  const db = await setup();
+  try {
+    const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+      now: "2026-11-15T07:09:01.000Z",
+      leaseExpiresAt: "2026-11-15T07:11:00.000Z",
+    }));
+    expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("claim rejects an expired root mission envelope", async () => {
+  const db = await setup();
+  try {
+    const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+      now: "2026-11-15T07:10:01.000Z",
+      leaseExpiresAt: "2026-11-15T07:12:00.000Z",
+    }));
+    expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
