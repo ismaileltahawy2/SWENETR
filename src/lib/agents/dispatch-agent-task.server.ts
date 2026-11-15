@@ -77,7 +77,7 @@ export async function dispatchAgentTask(
   }>();
   if (existingDispatch) {
     if (existingDispatch.task_id !== input.taskId || existingDispatch.workload_id !== principal.workloadId ||
-        existingDispatch.status !== "issued" || existingDispatch.expires_at_epoch_seconds <= Math.floor(Date.now()/1000)) {
+        existingDispatch.status === "expired" || existingDispatch.status === "revoked") {
       return { status: "conflict" };
     }
     return { status: "already_dispatched", dispatchId: existingDispatch.dispatch_id,
@@ -114,15 +114,21 @@ export async function dispatchAgentTask(
   ).bind(row.mission_id,row.task_id).first<{pending_count:number}>();
   if (!dependencies || dependencies.pending_count !== 0) return { status: "not_ready" };
 
-  const authorization = await authorizeAgentCapability(db,principal,{
-    tenantId:row.tenant_id,
-    capability:row.capability_key,
-    resourceType:row.resource_type,
-    resourceId:row.resource_id,
-    operation:row.operation,
-    policyVersion:row.policy_version,
-    idempotencyKey:input.idempotencyKey+":policy",
-  });
+  const policyIdempotencyKey = input.idempotencyKey+":policy:"+crypto.randomUUID();
+  let authorization;
+  try {
+    authorization = await authorizeAgentCapability(db,principal,{
+      tenantId:row.tenant_id,
+      capability:row.capability_key,
+      resourceType:row.resource_type,
+      resourceId:row.resource_id,
+      operation:row.operation,
+      policyVersion:row.policy_version,
+      idempotencyKey:policyIdempotencyKey,
+    });
+  } catch {
+    return { status: "conflict" };
+  }
   if (authorization.status === "needs_approval") return { status: "needs_approval" };
   if (authorization.status !== "allow" || !authorization.grantId) return { status: "denied" };
 
@@ -131,7 +137,7 @@ export async function dispatchAgentTask(
      FROM agent_policy_decisions WHERE idempotency_key=? AND workload_id=?
        AND tenant_id=? AND capability_id=? AND resource_type=? AND resource_id=?
        AND operation=? AND policy_version=? LIMIT 1`,
-  ).bind(input.idempotencyKey+":policy",principal.workloadId,row.tenant_id,row.capability_id,
+  ).bind(policyIdempotencyKey,principal.workloadId,row.tenant_id,row.capability_id,
     row.resource_type,row.resource_id,row.operation,row.policy_version).first<DispatchPolicyRow>();
   if (!policy || policy.decision !== "allow" || policy.grant_id !== authorization.grantId) {
     return { status: "denied" };
