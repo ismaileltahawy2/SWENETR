@@ -74,3 +74,18 @@ The principal commerce API is `src/lib/api/commerce.functions.ts` (4,514 lines i
 **Important implementation caution:** these exported functions are application server-function entrypoints, not a ready-made internal agent adapter API. Do not invoke them from an agent by fabricating client/session context or by passing caller-selected handlers. Before enabling agent execution, define a server-only internal service/command layer that reuses the existing validated domain logic and receives a server-derived principal/capability context. Keep user-initiated checkout and owner-reserved actions outside autonomous agent authority.
 
 The file's owner ledger reader checks `currentUser()` against `SWENETR_OWNER_USER_ID` through `canReadBudgetSurplus`; merchant operations check authenticated role and ownership. These are useful existing security patterns, not a substitute for a complete central agent capability registry.
+
+
+## Branch divergence check — working branch versus main
+
+A separate read-only tree comparison was performed to avoid assuming the default branch is the advanced implementation:
+
+| Tree | `main` | `fix/commission-reserve-terminal-states` | Interpretation |
+|---|---:|---:|---|
+| Root `src` entries | 194 | 274 | Working branch contains a larger source tree. |
+| `migrations` entries | 4 (0001–0004) | 172 (through 0184) | Working branch contains the advanced commerce schema history; main is substantially behind. |
+| `tests` entries | 6 | 132 | Working branch contains substantially more regression coverage. |
+
+The default branch also contains explicit revert commits for changes that were not intended to remain there. This confirms that `main` must not be treated as interchangeable with the active working branch. Continue source inspection and development on `fix/commission-reserve-terminal-states`; do not cherry-pick, mirror, merge or reset between branches without an explicit owner decision and a deliberate divergence review.
+
+This comparison does not change the earlier finding: the working branch has substantial SWENETR commerce code but no evidenced SWENETR-owned AI-agent runtime in its inspected source/migration/test trees.
