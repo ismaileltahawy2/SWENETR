@@ -1366,3 +1366,12 @@ CircleCI passed on exact code-and-test commit `8fc030c9b9939d616d5ad57e241f30621
 A server-only mission progress reader now enforces tenant scope and either requester ownership or an explicit server-derived tenant-read permission. It returns task keys and aggregate counts/status only, not inputs, outputs or result payloads. Failed/denied/expired prerequisites now escalate blocked descendants to human review rather than leaving the mission apparently ready.
 
 An expired unclaimed dispatch is now closed as expired with immutable evidence and no automatic retry. CircleCI passed for exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`. Mission cancellation, human-review resolution, controlled retry/revision, result-read authorization, approval routes, effect execution and live D1 remain open.
+
+
+### Human-review resolution and effect execution hold
+
+Quarantined tasks now have an immutable human-review resolution record. The server-only resolver requires tenant/requester authorization and a trusted reconciliation verifier; the database requires no unreleased lease and a matching review record before transitioning to failed or cancelled. Resuming a quarantined task is explicitly blocked until a fresh capability/grant/policy/dispatch flow exists.
+
+Prepared effect intents remain non-executable. The database currently rejects prepared → authorized and any direct execution transition because the approval/authorization service and adapter commit flow are not yet implemented. This prevents an incomplete approval path from becoming an execution bypass.
+
+CircleCI passed on exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`. Approval APIs, controlled resume, effect authorization/execution, postcondition readback, unknown-outcome reconciliation, authenticated Worker routes and live D1 remain open.
