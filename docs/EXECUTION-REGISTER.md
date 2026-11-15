@@ -5593,7 +5593,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 ### One-shot lease claim contract clarification — 2026-11-15
 
-- [x] Removed the unused `idempotencyKey` from `ClaimAgentTaskInput`; it was validated but never persisted or used to replay a claim.
-- [x] Documented the actual security contract: raw lease tokens are never persisted, therefore a lost claim response cannot be replayed. An ambiguous claim is handled by lease expiry/recovery, not by issuing a second token.
-- [ ] Add targeted claim-runtime regression tests and verify expiry recovery for a claim whose response was lost. No CI result is claimed for this docs/code-only checkpoint yet.
+- [x] Kept `idempotencyKey` as the immutable claim-event correlation key; it is not a bearer-token replay mechanism.
+- [x] Clarified the one-shot claim contract: raw lease tokens are never persisted, so a lost claim response cannot be replayed. An ambiguous claim is handled by lease expiry/recovery, not by issuing a second token.
+- [x] Added a runtime regression assertion that a repeated claim cannot mint a second lease or claim event and that only the token SHA-256 digest is stored.
+- [ ] Verify the exact commit through CI and add a dedicated lost-response/expiry-recovery scenario. No CI result is claimed yet.
 - [ ] Keep claim primitive unexposed until a trusted authenticated workload route and explicit ambiguous-response UX/operations policy exist.
