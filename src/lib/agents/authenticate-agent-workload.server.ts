@@ -140,16 +140,23 @@ export async function verifyAgentWorkloadBearerCredential(
     workload.credential_version !== claims.credential_version ||
     workload.not_before_epoch_seconds > now ||
     workload.expires_at_epoch_seconds <= now ||
+    claims.iat < workload.not_before_epoch_seconds ||
     claims.nbf < workload.not_before_epoch_seconds ||
+    claims.nbf > claims.exp ||
     claims.exp > workload.expires_at_epoch_seconds
   ) return null;
 
   // Resolve only the secret reference read from the trusted registry row.
-  const secretBytes = await secrets.resolve({
-    workloadId: workload.workload_id,
-    credentialReference: workload.credential_reference,
-    credentialVersion: workload.credential_version,
-  });
+  let secretBytes: Uint8Array | null;
+  try {
+    secretBytes = await secrets.resolve({
+      workloadId: workload.workload_id,
+      credentialReference: workload.credential_reference,
+      credentialVersion: workload.credential_version,
+    });
+  } catch {
+    return null;
+  }
   if (!(secretBytes instanceof Uint8Array) || secretBytes.byteLength < 32) return null;
 
   try {
