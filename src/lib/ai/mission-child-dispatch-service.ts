@@ -79,7 +79,7 @@ export async function authorizeAndCommitMissionChildDispatch(
   if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
     return { accepted: false, executable: false, stage: "authorization", reason: "invalid_input" };
   }
-  const value = safe as Omit<typeof input, "handlers">;
+  const value = safe as typeof input;
   const authorization = await authorizeClaimedMissionChildForDispatch(db, {
     taskId: value.taskId,
     parentTaskId: value.parentTaskId,
