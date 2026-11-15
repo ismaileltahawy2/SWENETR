@@ -185,7 +185,8 @@ export async function startMissionChildExecution(
 
 /**
  * Records a terminal result or an explicit recovery classification.
- * completed/failed are allowed only from running before lease expiry.
+ * completed/failed are allowed only from running before lease expiry and only
+ * after every prepared external effect has a terminal receipt or reconciliation.
  * Expiry before start is safe to classify separately; expiry after start is
  * outcome_unknown because an external side effect may already have occurred.
  */
