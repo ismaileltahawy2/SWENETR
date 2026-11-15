@@ -5579,3 +5579,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed on exact code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`.
 - CI: https://app.circleci.com/workflow/1f38a85c-43e9-43bf-8338-56c8b66b4368/job/47045204-42bd-4fe2-87e3-4fb1ff41ee0a
 - [ ] Owner/human review UI/API, controlled resume, live D1 and concurrency verification remain outstanding.
+
+
+### Mission scheduler and protected result retrieval — 2026-11-15
+
+- [x] Added `dispatch-ready-mission-tasks.server.ts`: bounded scheduler selects only dependency-ready queued tasks, resolves a trusted workload for the assigned agent and dispatches through the exact capability authorization service. It does not retry terminal tasks or execute work.
+- [x] Added `read-agent-task-result.server.ts`: returns immutable result payload only to the original mission requester or a separately server-authorized task-result reader in the same tenant; verifies SHA-256 before returning.
+- [x] Mission progress reader remains metadata-only; task result access uses a distinct stronger permission.
+- [x] CircleCI passed for exact code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`.
+- CI: https://app.circleci.com/workflow/09dbb0c5-d04c-4274-82c7-17a27c09cce9/job/2e96155e-010b-4c0b-a637-f0a4374c0940
+- [ ] Worker/queue trigger integration, credential-resolver production wiring, approval routes, effect authorization/execution, postcondition verification, and live D1/concurrency testing remain outstanding.
