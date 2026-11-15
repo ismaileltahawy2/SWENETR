@@ -5352,3 +5352,15 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Exact-head CircleCI is pending; local Bun/Wrangler tests were not run. Do not mark the migration tested until CircleCI completes successfully.
 - [ ] No production D1 apply is authorized. Runtime APIs, workload credential verification, configured-owner verification, transactional audit writes, and mission/task/dispatch/lease/effect persistence remain unimplemented.
 - **Boundary:** migration exists on the isolated GitHub working branch only. No Trade/Network production database, secrets, deployment or public release changed.
+
+
+### AI Agent P0 — owner-gated registry API and console (2026-11-15)
+
+- [x] Added `src/lib/api/agent-control-plane.functions.ts`: live-session + protected `SWENETR_OWNER_USER_ID` owner guard, sanitized read-only overview, and owner-only creation of inert agent/capability drafts.
+- [x] Draft definition and append-only audit event are written in one D1 batch; caller cannot submit owner identity or boolean authority claims.
+- [x] Added `src/routes/agents.tsx` and owner-center link; overview omits credential references and secret material.
+- [x] Added `tests/agent-control-plane-api-contract.test.ts` to assert the server trust boundary and atomic draft/audit pattern.
+- [x] Schema-only checkpoint `b7539abfe90d11bac9b3f6eb45dd6e78a358fdf2` passed CircleCI `ci/circleci: verify`.
+- [ ] API/UI commits are newer than that passing checkpoint; exact-head CI is pending. Do not claim this slice tested until the current head passes.
+- [ ] Activation, workload credential verification/issuance, capability grant/revocation APIs, policy evaluation, approval workflow and mission/dispatch runtime remain unimplemented.
+- **Boundary:** no production D1 migration, secrets, financial permissions, external effects, deployment or public release.
