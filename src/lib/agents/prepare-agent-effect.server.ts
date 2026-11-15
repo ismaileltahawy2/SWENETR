@@ -21,7 +21,7 @@ export interface PrepareAgentEffectInput {
 }
 
 export type PrepareAgentEffectResult =
-  | { readonly status: "prepared" | "already_exists"; readonly effectId: string; readonly effectSha256: string; readonly approvalRequired: boolean }
+  | { readonly status: "prepared" | "approval_pending" | "already_exists"; readonly effectId: string; readonly effectSha256: string; readonly approvalRequired: boolean }
   | { readonly status: "rejected" | "invalid_request" | "conflict" };
 
 interface EffectAuthorityRow {
