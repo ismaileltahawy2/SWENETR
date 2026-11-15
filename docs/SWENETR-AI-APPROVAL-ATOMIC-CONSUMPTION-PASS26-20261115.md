@@ -27,3 +27,8 @@ Assertions:
 ## Verification
 
 Exact-head CI is required before this test is marked verified.
+
+
+## Verification result
+
+CircleCI `ci/circleci: verify` passed on exact commit `76d8b753592231f21245b845c3b401890494fb21`. The repository verification pipeline completed successfully with the new SQLite atomic-consumption and replay test included. This confirms the test suite and configured CI checks on that exact commit; it does not enable domain-command execution or validate an external identity provider.
