@@ -182,3 +182,95 @@ export const createCapabilityDraft = createServerFn({ method: "POST" })
     await db.batch(statements);
     return { ok: true as const, capabilityId, status: "draft" as const };
   });
+
+const agentLifecycleInput = z.object({
+  agentId: z.string().trim().min(8).max(100),
+  lifecycleState: z.enum(["active", "suspended", "retired"]),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+const capabilityLifecycleInput = z.object({
+  capabilityId: z.string().trim().min(8).max(100),
+  status: z.enum(["active", "deprecated"]),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+async function conditionalAuditStatement(
+  actorId: string,
+  eventType: string,
+  entityType: string,
+  entityId: string,
+  details: Record<string, string>,
+  idempotencyKey: string,
+) {
+  const detailsJson = JSON.stringify(details);
+  const payloadHash = await sha256Hex(detailsJson);
+  return requireDatabase()
+    .prepare(
+      "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) SELECT ?,'user',?,?,?,?,?,?,?,? WHERE changes()=1",
+    )
+    .bind(
+      uuid(),
+      actorId,
+      eventType,
+      entityType,
+      entityId,
+      detailsJson,
+      payloadHash,
+      idempotencyKey,
+      Math.floor(Date.now() / 1000),
+    );
+}
+
+/** Activate, suspend or retire an agent definition through guarded lifecycle transitions. */
+export const changeAgentLifecycle = createServerFn({ method: "POST" })
+  .validator(agentLifecycleInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const update = db.prepare(
+      "UPDATE agent_registry SET lifecycle_state=?,activated_at=CASE WHEN ?='active' THEN COALESCE(activated_at,datetime('now')) ELSE activated_at END,retired_at=CASE WHEN ?='retired' THEN datetime('now') ELSE NULL END,updated_at=datetime('now') WHERE agent_id=? AND lifecycle_state<>? AND ((?='active' AND lifecycle_state IN ('draft','suspended')) OR (?='suspended' AND lifecycle_state='active') OR (?='retired' AND lifecycle_state IN ('draft','active','suspended')))",
+    ).bind(
+      data.lifecycleState,
+      data.lifecycleState,
+      data.lifecycleState,
+      data.agentId,
+      data.lifecycleState,
+      data.lifecycleState,
+      data.lifecycleState,
+      data.lifecycleState,
+    );
+    const audit = await conditionalAuditStatement(
+      actorId,
+      "agent.lifecycle_changed",
+      "agent",
+      data.agentId,
+      { lifecycleState: data.lifecycleState },
+      data.idempotencyKey,
+    );
+    const results = await db.batch([update, audit]);
+    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    return { ok: true as const, changed, lifecycleState: data.lifecycleState };
+  });
+
+/** Activate or deprecate a versioned capability; deprecation revokes its grants in SQL triggers. */
+export const changeCapabilityStatus = createServerFn({ method: "POST" })
+  .validator(capabilityLifecycleInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const update = db.prepare(
+      "UPDATE agent_capability_definitions SET status=?,updated_at=datetime('now') WHERE capability_id=? AND ((?='active' AND status='draft') OR (?='deprecated' AND status IN ('draft','active')))",
+    ).bind(data.status, data.capabilityId, data.status, data.status);
+    const audit = await conditionalAuditStatement(
+      actorId,
+      "agent.capability_status_changed",
+      "capability",
+      data.capabilityId,
+      { status: data.status },
+      data.idempotencyKey,
+    );
+    const results = await db.batch([update, audit]);
+    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    return { ok: true as const, changed, status: data.status };
+  });
