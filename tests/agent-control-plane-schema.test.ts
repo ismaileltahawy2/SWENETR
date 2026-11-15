@@ -107,6 +107,9 @@ describe("agent control-plane identity and policy migration", () => {
       ).run(),
     ).toThrow();
     expect(() =>
+      insertGrant({ grantId: "grant:duplicate-scope", workloadId: "workload:catalog" }),
+    ).toThrow();
+    expect(() =>
       insertGrant({
         grantId: "grant:outside-identity-window",
         workloadId: "workload:catalog",
