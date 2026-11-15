@@ -534,3 +534,11 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added a SQLite regression that persists a queued child, cancels the parent using a versioned transition, and verifies the persisted readiness planner rejects the child instead of returning it as ready.
 - Exact source/test commits: `bc10a24bcdeb0635f3f5f5431823b31da7516516` and `ae0e97f4c31c1176f98e919912bf75785f8d825e`. CI must be checked on the final documentation commit; local Bun execution is not claimed.
 - This is a fail-closed readiness correction only. It does not invoke handlers or activate child execution.
+
+
+### Durable child execution claim boundary (2026-11-15)
+- Added a durable exclusive lease per mission child, bound atomically to its immutable parent link, tenant/principal, child task version, and parent mission version/state.
+- Active leases cannot be stolen or replayed; expired leases can be reclaimed with a monotonically increasing attempt number recorded in an append-only event ledger. Lease lifetime is capped at five minutes.
+- Added SQLite tests for concurrent-claim exclusion, expiry/reclaim history, stale parent version, parent cancellation, and lease bounds.
+- This is the next coordination primitive, not an execution activation: tasks remain queued and handlers remain unreachable. A future dispatcher must re-load the complete audit snapshot and re-check parent/child versions, authorization, handler registration, and lease ownership immediately before any state transition or invocation.
+- Exact implementation commits: migration `3e234938eab6161d592becaea66b774f9d503760`, claim ledger `a683640d25b2fd1cf520d5d466942b873e0bc150`, SQLite tests `43535bd603fce8c624f86eb00c0046affb2ebd23`. Documentation update and CI verification are pending.
