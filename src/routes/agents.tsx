@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
+import { changeAgentLifecycle, changeCapabilityStatus, getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
 
@@ -10,6 +10,8 @@ function AgentControlPlanePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +30,43 @@ function AgentControlPlanePage() {
     };
   }, []);
 
+  async function refreshOverview() {
+    const result = await getAgentControlPlaneOverview();
+    setOverview(result);
+  }
+
+  async function updateAgent(agentId: string, lifecycleState: "active" | "suspended" | "retired") {
+    setBusyId(agentId);
+    setActionMessage(null);
+    try {
+      const result = await changeAgentLifecycle({
+        data: { agentId, lifecycleState, idempotencyKey: crypto.randomUUID() },
+      });
+      await refreshOverview();
+      setActionMessage(result.changed ? "تم تسجيل تغيير حالة الوكيل وتدقيقه." : "لم يحدث تغيير؛ راجع حالة الوكيل الحالية.");
+    } catch {
+      setActionMessage("تعذر تغيير حالة الوكيل. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function updateCapability(capabilityId: string, status: "active" | "deprecated") {
+    setBusyId(capabilityId);
+    setActionMessage(null);
+    try {
+      const result = await changeCapabilityStatus({
+        data: { capabilityId, status, idempotencyKey: crypto.randomUUID() },
+      });
+      await refreshOverview();
+      setActionMessage(result.changed ? "تم تسجيل تغيير حالة القدرة وتدقيقه." : "لم يحدث تغيير؛ راجع حالة القدرة الحالية.");
+    } catch {
+      setActionMessage("تعذر تغيير حالة القدرة. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <main className="sw-page sw-dashboard-page" dir="rtl">
       <header className="sw-nav">
@@ -45,6 +84,8 @@ function AgentControlPlanePage() {
         {error && <p role="alert">{error}</p>}
       </section>
 
+      {actionMessage && <section className="sw-dashboard-state" role="status"><p>{actionMessage}</p></section>}
+
       {overview && (
         <>
           <section className="sw-dashboard-state">
@@ -54,7 +95,7 @@ function AgentControlPlanePage() {
             ) : (
               <div className="sw-table-wrap">
                 <table className="sw-data-table">
-                  <thead><tr><th>المعرف</th><th>الوكيل</th><th>النطاق</th><th>الإصدار</th><th>الحالة</th><th>حد المخاطر</th></tr></thead>
+                  <thead><tr><th>المعرف</th><th>الوكيل</th><th>النطاق</th><th>الإصدار</th><th>الحالة</th><th>حد المخاطر</th><th>الإجراء</th></tr></thead>
                   <tbody>
                     {overview.agents.map((agent) => (
                       <tr key={String(agent.agent_id)}>
@@ -64,6 +105,11 @@ function AgentControlPlanePage() {
                         <td>{String(agent.agent_version)}</td>
                         <td>{String(agent.lifecycle_state)}</td>
                         <td>{String(agent.risk_ceiling)}</td>
+                        <td>
+                          {agent.lifecycle_state === "draft" && <button type="button" disabled={busyId === String(agent.agent_id)} onClick={() => void updateAgent(String(agent.agent_id), "active")}>تفعيل</button>}
+                          {agent.lifecycle_state === "active" && <><button type="button" disabled={busyId === String(agent.agent_id)} onClick={() => void updateAgent(String(agent.agent_id), "suspended")}>تعليق</button> <button type="button" disabled={busyId === String(agent.agent_id)} onClick={() => void updateAgent(String(agent.agent_id), "retired")}>إيقاف نهائي</button></>}
+                          {agent.lifecycle_state === "suspended" && <><button type="button" disabled={busyId === String(agent.agent_id)} onClick={() => void updateAgent(String(agent.agent_id), "active")}>إعادة تفعيل</button> <button type="button" disabled={busyId === String(agent.agent_id)} onClick={() => void updateAgent(String(agent.agent_id), "retired")}>إيقاف نهائي</button></>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -79,7 +125,7 @@ function AgentControlPlanePage() {
             ) : (
               <div className="sw-table-wrap">
                 <table className="sw-data-table">
-                  <thead><tr><th>القدرة</th><th>المورد / العملية</th><th>التصنيف</th><th>المخاطر</th><th>الموافقة</th><th>الإصدار</th><th>الحالة</th></tr></thead>
+                  <thead><tr><th>القدرة</th><th>المورد / العملية</th><th>التصنيف</th><th>المخاطر</th><th>الموافقة</th><th>الإصدار</th><th>الحالة</th><th>الإجراء</th></tr></thead>
                   <tbody>
                     {overview.capabilities.map((capability) => (
                       <tr key={String(capability.capability_id)}>
@@ -90,6 +136,10 @@ function AgentControlPlanePage() {
                         <td>{String(capability.approval_class)}</td>
                         <td>{String(capability.policy_version)}</td>
                         <td>{String(capability.status)}</td>
+                        <td>
+                          {capability.status === "draft" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "active")}>تفعيل</button>}
+                          {capability.status !== "deprecated" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "deprecated")}>إيقاف القدرة</button>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
