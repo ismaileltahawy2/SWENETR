@@ -172,6 +172,24 @@ test("mission child claim is exclusive while its durable lease is active", async
         deferred: [{ taskId: childId, reason: "active_claim" }],
       },
     });
+    const afterExpiry = await planPersistedMissionChildDispatchReadiness(asD1(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-15T07:02:00.000Z",
+      authorizationByTaskId: {
+        [childId]: {
+          authenticated: true, actorId: principalId, role: "customer",
+          tenantId, now: "2026-11-15T07:02:00.000Z", resourceOwners: {},
+        },
+      },
+      handlers: {},
+    });
+    expect(afterExpiry).toMatchObject({
+      accepted: true, executable: false,
+      readiness: {
+        ready: [],
+        deferred: [{ taskId: childId, reason: "handler_unavailable" }],
+      },
+    });
   } finally { db.close(); }
 });
 
