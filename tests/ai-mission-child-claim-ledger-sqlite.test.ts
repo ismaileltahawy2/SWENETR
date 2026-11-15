@@ -12,7 +12,7 @@ import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-c
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 import { claimMissionChildExecutionLease, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
-import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation } from "../src/lib/ai/mission-child-effect-journal";
+import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation, inspectMissionChildEffectRecovery } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -1271,6 +1271,12 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(intent).toMatchObject({ accepted: true, executable: false });
+    expect(await inspectMissionChildEffectRecovery(asD1(db), "effect-intent-01"))
+      .toMatchObject({ found: true, executable: false, state: "prepared_unresolved" });
+    expect(await inspectMissionChildEffectRecovery(asD1(db), "missing-effect"))
+      .toMatchObject({ found: false, state: "not_found" });
+    expect(await inspectMissionChildEffectRecovery(asD1(db), ""))
+      .toMatchObject({ found: false, state: "invalid_input" });
     expect(db.query("SELECT effect_name,idempotency_key FROM ai_mission_child_effect_intents WHERE effect_id=?").get("effect-intent-01"))
       .toEqual({ effect_name: "publish-order", idempotency_key: contract.idempotencyKey });
     const mismatchedReplay = await prepareMissionChildEffect(asD1(db), {
@@ -1380,6 +1386,8 @@ test("unknown external effect is reconciled with new immutable evidence, never r
       evidenceSha256: "f".repeat(64), observedAt: "2026-11-15T07:00:55.000Z",
     });
     expect(unknown).toMatchObject({ accepted: true, outcome: "outcome_unknown" });
+    expect(await inspectMissionChildEffectRecovery(asD1(db), "effect-unknown-01"))
+      .toMatchObject({ found: true, state: "outcome_unknown", outcomeId: "effect-unknown-outcome" });
     const reconciled = await recordMissionChildEffectReconciliation(asD1(db), {
       reconciliationId: "effect-reconcile-01", effectId: "effect-unknown-01",
       resolvedOutcome: "succeeded", providerReceiptId: "payment-charge-9001",
@@ -1391,6 +1399,11 @@ test("unknown external effect is reconciled with new immutable evidence, never r
       .toEqual({ outcome: "outcome_unknown" });
     expect(db.query("SELECT resolved_outcome,provider_receipt_id FROM ai_mission_child_effect_reconciliations WHERE effect_id=?").get("effect-unknown-01"))
       .toEqual({ resolved_outcome: "succeeded", provider_receipt_id: "payment-charge-9001" });
+    expect(await inspectMissionChildEffectRecovery(asD1(db), "effect-unknown-01"))
+      .toMatchObject({
+        found: true, executable: false, state: "reconciled",
+        resolvedOutcome: "succeeded", reconciliationId: "effect-reconcile-01",
+      });
     const replay = await recordMissionChildEffectReconciliation(asD1(db), {
       reconciliationId: "effect-reconcile-02", effectId: "effect-unknown-01",
       resolvedOutcome: "failed", providerReceiptId: "payment-charge-9001",
