@@ -25,3 +25,8 @@ The test identity is local-only and reuses the disposable owner-policy fixture a
 ## Verification
 
 The updated transport and Worker/RPC checks require exact-head CircleCI success before being marked verified.
+
+
+## Inventory drift guard
+
+Added `tests/ai-server-function-transport-inventory.test.ts`. The test derives AI-named server-function exports from the composition root and requires every one to appear in the generated transport verifier's target list. It currently expects nine AI server-function exports, so a future endpoint addition forces an explicit transport-contract review.
