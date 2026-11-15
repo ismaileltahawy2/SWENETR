@@ -278,6 +278,7 @@ function DashboardPage() {
         <nav>
           <a href="/">الرئيسية</a>
           <a href="/dashboard">لوحة التحكم</a>
+          <a href="/agent-approvals">مركز مراجعة الوكلاء</a>
         </nav>
         <button className="sw-nav-cta" onClick={() => void logout()}>
           تسجيل الخروج ↗
