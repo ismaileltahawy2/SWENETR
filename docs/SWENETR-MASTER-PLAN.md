@@ -1634,3 +1634,18 @@ The new specialist families are target design contracts, not claims of implement
 ### Mission planner and orchestration runtime specification — 2026-11-15
 
 The technical design for deterministic mission planning, DAG validation, bounded scheduling, durable task dispatch, recovery, result synthesis, threat controls and implementation tests is recorded in [SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md](./SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md). It complements the [multi-agent architecture blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md) and [specialist contract catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md). The scheduler is a target design; current implementation must be mapped to existing task/plan/result ledgers before any new persistence or runtime is added.
+
+
+## Agent orchestration implementation status — 2026-11-15
+
+The agent operating architecture and specialist acceptance contracts are defined by:
+- [Multi-Agent Operating Architecture and Execution Blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md)
+- [Agent Contracts, Coordination and Acceptance Catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md)
+- [Mission Planner and Orchestration Runtime Specification](./SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md)
+- [Agent Delegation, Mission DAG and Orchestration Supplement](./SWENETR-AGENT-DELEGATION-MISSION-DAG-AND-ORCHESTRATION-SPEC-20261115.md)
+
+Implementation evidence now includes the pure parent/child delegation validator, stricter unique-capability and timestamp validation, and deterministic execution-plan readiness derivation. The readiness helper only consumes a plan previously accepted by the execution-plan validator and explicit predecessor outcomes; it does not authenticate or dispatch. Required dependents are blocked by failure, timeout, cancellation, stale or policy-skipped outcomes. Approval evidence alone never authorizes a domain command.
+
+The next critical gap is persistence: current task rows contain parentTaskId only in immutable envelope JSON, with no relational parent foreign key; no delegation grant/revocation evidence table was found in the inspected migration set. Before a scheduler is integrated, D3 must implement and test tenant-safe parent-child linkage and atomic grant/child persistence, or an equivalent dedicated delegation relation. Reuse existing task/plan/result/approval ledgers where sufficient; do not create duplicate scheduler or task ledgers.
+
+**Verification:** exact PR HEAD `39003fb2bf37d7e2873ceb2efea4197d4c3ad911` passed CircleCI `ci/circleci: verify`. This is repository CI evidence only, not production D1, live scheduler, agent dispatch, or command execution evidence.
