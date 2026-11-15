@@ -33,6 +33,8 @@ interface ExistingAttemptRow {
   idempotency_key: string;
   status: string;
   lease_token_sha256: string;
+  agent_id: string;
+  current_effect_sha256: string;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -63,15 +65,19 @@ export async function beginAgentEffectExecution(
   const prior = await db.prepare(
     `SELECT attempt.attempt_id,attempt.effect_id,attempt.workload_id,attempt.lease_id,
         attempt.lease_generation,attempt.effect_sha256,attempt.idempotency_key,attempt.status,
-        lease.lease_token_sha256
+        lease.lease_token_sha256,workload.agent_id,effect.effect_sha256 AS current_effect_sha256
      FROM agent_effect_execution_attempts attempt
      JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
+     JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
+     JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
      WHERE attempt.effect_id=? OR attempt.idempotency_key=? LIMIT 1`,
   ).bind(input.effectId,input.idempotencyKey).first<ExistingAttemptRow>();
 
   if (prior) {
     if (prior.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
     if (prior.effect_id !== input.effectId ||
+        prior.current_effect_sha256 !== prior.effect_sha256 ||
+        prior.agent_id !== principal.agentId ||
         prior.workload_id !== principal.workloadId ||
         prior.lease_id !== input.leaseId ||
         prior.lease_generation !== input.leaseGeneration ||
@@ -154,12 +160,15 @@ export async function beginAgentEffectExecution(
     const raced = await db.prepare(
       `SELECT attempt.attempt_id,attempt.effect_id,attempt.workload_id,attempt.lease_id,
           attempt.lease_generation,attempt.effect_sha256,attempt.idempotency_key,attempt.status,
-          lease.lease_token_sha256
+          lease.lease_token_sha256,workload.agent_id,effect.effect_sha256 AS current_effect_sha256
        FROM agent_effect_execution_attempts attempt
        JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
+       JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
+       JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
        WHERE attempt.effect_id=? OR attempt.idempotency_key=? LIMIT 1`,
     ).bind(input.effectId,input.idempotencyKey).first<ExistingAttemptRow>();
     if (raced && raced.lease_token_sha256===tokenHash &&
+        raced.current_effect_sha256===raced.effect_sha256 && raced.agent_id===principal.agentId &&
         raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
         raced.lease_id===input.leaseId && raced.lease_generation===input.leaseGeneration &&
         raced.idempotency_key===input.idempotencyKey) {
