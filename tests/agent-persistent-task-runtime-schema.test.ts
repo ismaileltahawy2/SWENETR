@@ -923,6 +923,8 @@ describe("persistent agent task runtime migration 0186", () => {
         'reviewer_removed','reviewer-revoke:test:idem',?)`).run(now+1);
     expect(db.query("SELECT status FROM agent_reviewer_grants WHERE grant_id='reviewer-grant:exact'").get())
       .toEqual({status:"revoked"});
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({status:"rejected"});
     expect(()=>db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
     expect(()=>db.query("UPDATE agent_reviewer_grants SET resource_id='record:changed' WHERE grant_id='reviewer-grant:wrong'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_reviewer_grant_events WHERE event_id='reviewer-revoke:test'").run()).toThrow();
