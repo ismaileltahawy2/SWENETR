@@ -38,6 +38,46 @@ describe("read-only mission child recovery assessment", () => {
     });
   });
 
+  test("an active durable lease suppresses stale and deadline recovery proposals", () => {
+    const result = assessMissionChildRecovery({
+      parentTaskId, now, staleAfterMs: 1_000,
+      children: [
+        child("leased-expired", "task-leased-expired", "queued", {
+          updatedAt: "2026-11-14T10:00:00.000Z",
+          expiresAt: "2026-11-14T11:00:00.000Z",
+          leaseExpiresAt: "2026-11-14T12:01:00.000Z",
+        }),
+        child("leased-stale", "task-leased-stale", "policy_checked", {
+          updatedAt: "2026-11-14T10:00:00.000Z",
+          leaseExpiresAt: "2026-11-14T12:01:00.000Z",
+        }),
+      ],
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false, timeoutCandidates: [],
+      staleRequiresReconciliation: [], healthy: [],
+      leased: [
+        { taskId: "task-leased-expired", leaseExpiresAt: "2026-11-14T12:01:00.000Z" },
+        { taskId: "task-leased-stale", leaseExpiresAt: "2026-11-14T12:01:00.000Z" },
+      ],
+    });
+  });
+
+  test("expired leases no longer suppress deadline timeout proposals", () => {
+    const result = assessMissionChildRecovery({
+      parentTaskId, now, staleAfterMs: 1_000,
+      children: [child("expired-lease", "task-expired-lease", "queued", {
+        expiresAt: "2026-11-14T11:00:00.000Z",
+        leaseExpiresAt: "2026-11-14T11:59:00.000Z",
+      })],
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false,
+      timeoutCandidates: [{ taskId: "task-expired-lease", to: "timed_out" }],
+      leased: [],
+    });
+  });
+
   test("routes expired executing work to explicit in-flight resolution, never timeout", () => {
     const result = assessMissionChildRecovery({
       parentTaskId, now, staleAfterMs: 10_000,
