@@ -1528,3 +1528,8 @@ Added `scripts/verify-ai-client-server-boundary.mjs`, `bun run check:ai-client-s
 ### AI server-function transport registration coverage — Pass 21 (2026-11-14)
 
 Expanded `scripts/verify-server-function-transport.mjs` from six commerce/account functions to include eight AI endpoints: read adapter, supplier preparation, approval, task history, task events, result readback, pending approval queue and task audit. CircleCI now runs the generated server/client function-ID correspondence check after the normal production build, then the AI server-only bundle marker check. These are build artifact registration/isolation checks, not actual HTTP/RPC session or authorization parity tests. Exact-head CI pending. No runtime or policy changes.
+
+
+### AI Worker HTTP/RPC role-boundary tests — Pass 23 (2026-11-15)
+
+Added `docs/SWENETR-AI-WORKER-RPC-ROLE-BOUNDARY-PASS23-20261115.md` and extended the disposable local Worker HTTP/RPC harness with AI role-boundary negative-path tests. The tests cover unauthenticated history access, authenticated task history, supplier-only preparation, customer-only timeline role checks, and admin-only approval queue/recording. Seven AI ledger table counts are compared before and after to ensure denied/prepare-only requests do not write. This is a test-only change; cross-tenant populated-record isolation and successful privileged lifecycle coverage remain open until separately tested. Exact-head CI pending.
