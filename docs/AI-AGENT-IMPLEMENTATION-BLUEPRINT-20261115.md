@@ -312,3 +312,10 @@ CircleCI passed for code-and-test commit `abd733da159d86f948998f6199e69c3edff101
 ## Claim response ambiguity and token delivery — 2026-11-15
 
 The claim primitive is intentionally one-shot because the raw lease token is returned once and only its SHA-256 digest is persisted. `idempotencyKey` remains the immutable claim-event correlation key; it does not implement bearer-token replay. A regression assertion verifies that a repeated claim cannot mint another lease/event and that only the token digest is stored. If a worker loses the successful claim response, it cannot recover the raw token; lease expiry and the existing recovery path determine the safe terminal/review state. A SQLite runtime scenario now simulates a lost claim response, advances time beyond lease expiry, verifies recovery to `expired` before execution, confirms lease release and rejects a repeated claim. The test is authored but has not yet been locally executed; CI verification remains pending before any Worker route is exposed.
+
+
+## Human-review replay authorization hardening — 2026-11-15
+
+The review resolver now loads the target task and enforces the reviewer's current tenant/requester authorization before checking the idempotency record. This prevents a matching replay key from disclosing a prior review result outside the caller's currently authorized scope.
+
+**Status:** Code change committed as `a0e9917a7936fb6c5bc7fb6474a78f86a567ead6`. Regression tests for cross-tenant replay and revoked/absent review permission are still required. CircleCI status observed for this exact commit: **pending**. This is coded, not yet tested or accepted.
