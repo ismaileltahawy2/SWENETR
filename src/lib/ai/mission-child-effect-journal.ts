@@ -123,7 +123,7 @@ export async function prepareMissionChildEffect(
   } catch {
     try {
       const existing = await db.prepare(
-        `SELECT effect_id,task_id,agent_id,attempt,effect_name,payload_sha256
+        `SELECT effect_id,task_id,agent_id,attempt,effect_name,idempotency_mode,target,operation,payload_sha256
          FROM ai_mission_child_effect_intents WHERE idempotency_key=?`,
       ).bind(v.contract.idempotencyKey).first<{
         effect_id: string;
@@ -131,6 +131,9 @@ export async function prepareMissionChildEffect(
         agent_id: string;
         attempt: number;
         effect_name: string;
+        idempotency_mode: "provider_keyed" | "transactional" | "manual_no_retry";
+        target: string;
+        operation: string;
         payload_sha256: string;
       }>();
       if (!existing) {
@@ -139,7 +142,10 @@ export async function prepareMissionChildEffect(
       const sameIdentity = existing.task_id === v.taskId &&
         existing.agent_id === v.agentId &&
         existing.attempt === v.attempt &&
-        existing.effect_name === v.contract.effectName;
+        existing.effect_name === v.contract.effectName &&
+        existing.idempotency_mode === v.contract.retryMode &&
+        existing.target === v.target &&
+        existing.operation === v.operation;
       if (!sameIdentity || existing.payload_sha256 !== v.payloadSha256) {
         return { accepted: false, executable: false, reason: "idempotency_payload_mismatch" };
       }
