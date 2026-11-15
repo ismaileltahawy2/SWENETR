@@ -211,3 +211,8 @@ The verifier and isolated SQLite tests are present, but the secret resolver is n
 ### Credential verifier CI checkpoint — 2026-11-15
 
 The verifier, its isolated SQLite tests, and documentation are committed. CircleCI `ci/circleci: verify` reported **failure** for commit `f78512b9f83046fcd190c20a251a904a64cfe471` ([workflow/job](https://app.circleci.com/workflow/210d5086-1279-4819-ad8d-60aa3b3ee3a9/job/a1163696-d20f-401c-bfca-4bbda964f2df)). The available GitHub status endpoint exposes only the failed state and job URL; CircleCI's detailed job output requires an authenticated session and was not accessible in this run. No failure cause is inferred. No local Bun installation is available in the current execution environment, so no substitute local test claim is made. This checkpoint remains **BLOCKED / NOT TESTED** until the failure log is inspected and the exact-head pipeline passes.
+
+
+### Follow-up exact-head CI result — 2026-11-15
+
+A subsequent full CircleCI `ci/circleci: verify` run passed for exact branch head `2009eb3afb53f9353440f1b8a5406d6829f0b9ba` ([workflow/job](https://app.circleci.com/workflow/3c1bd364-2fe6-4460-83b5-abb74ca01fcd/job/5787c854-d2d8-42de-82c0-ffcd192f428f)). This head includes the workload verifier and its tests. An earlier run on code commit `f78512b9f83046fcd190c20a251a904a64cfe471` reported failure; its detailed log was inaccessible, and the later successful full run does not identify the earlier transient cause. The exact-head configured CI gate is now **PASS**. Local Bun execution and live Worker/D1/secret-binding verification remain unperformed.
