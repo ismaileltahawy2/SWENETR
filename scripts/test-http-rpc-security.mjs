@@ -909,6 +909,14 @@ VALUES
     throw new Error("Non-admin merchant was not denied the AI human-approval queue: HTTP " +
       nonAdminApprovalQueue.response.status + " " + nonAdminApprovalQueue.body.slice(0, 800));
   }
+  const financialOwnerIsNotAiAdmin = await getServerFunction(listPendingAiTaskApprovalsId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+  });
+  if (financialOwnerIsNotAiAdmin.response.status >= 500 ||
+      !financialOwnerIsNotAiAdmin.body.includes("not_authorized")) {
+    throw new Error("Financial owner identity was implicitly granted AI admin authority: HTTP " +
+      financialOwnerIsNotAiAdmin.response.status + " " + financialOwnerIsNotAiAdmin.body.slice(0, 800));
+  }
 
   const nonAdminRecentAiTasks = await getServerFunction(listRecentAiTaskId, {
     cookie: "swenetr_session=rpc-session-merchant-a",
@@ -1018,6 +1026,13 @@ VALUES
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
     throw new Error("Non-owner was not denied private Budget Surplus/owner-policy audit read: " + nonOwnerLedgerRead.body.slice(0, 900));
+  }
+  const aiAdminCannotReadOwnerLedger = await getServerFunction(ownerLedgerId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+  });
+  if (aiAdminCannotReadOwnerLedger.response.status >= 500 || aiAdminCannotReadOwnerLedger.okValue?.s !== 3) {
+    throw new Error("AI admin identity crossed the separate owner financial-ledger boundary: " +
+      aiAdminCannotReadOwnerLedger.body.slice(0, 900));
   }
   const unauthenticatedLedgerRead = await getServerFunction(ownerLedgerId);
   if (unauthenticatedLedgerRead.response.status >= 500 || unauthenticatedLedgerRead.okValue?.s !== 3) {
