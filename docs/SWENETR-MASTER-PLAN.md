@@ -1283,3 +1283,12 @@ Added server-only authorization service that revalidates the workload/agent/capa
 ### Agent authorization and task lifecycle hardening (2026-11-15)
 
 Active capability grants are now unique per exact workload/tenant/capability/resource/operation/policy scope. The server-only authorizer rejects unknown/inactive workloads, derives time itself, performs exact grant checks, and writes decision/audit evidence atomically. Task state transitions now support explicit policy denial and a constrained human-review resolution path; review cannot resume execution without revalidation or terminate until effects are reconciled. Exact-head CI pending.
+
+
+### Workload credential and capability-grant lifecycle (2026-11-15)
+
+Added server-only credential verification, provisioning/rotation and revocation primitives, plus owner-gated exact-scope capability-grant issuance/revocation and sanitized grant visibility. Credentials remain short-lived, workload-bound and secret-store injected; no production secret-store adapter or secure one-time delivery is configured. Capability grants are constrained by active workload/agent/capability state, exact resource/operation/policy scope, risk ceiling, expiry and parent-grant narrowing. No production credentials or grants were issued.
+
+### Persistent task runtime — architecture gate (2026-11-15)
+
+Defined the persistence and transaction contract for missions, immutable task scope, append-only revisions/events, workload-bound dispatches, generation-fenced leases, payload-bound idempotency and unknown-outcome reconciliation in `docs/AI-AGENT-P0-PERSISTENT-TASK-RUNTIME-20261115.md`. The next implementation slice is migration 0186 plus isolated SQLite schema/concurrency tests. Until that work and security review are complete, there is no queue, persistent dispatch runtime, live worker or Effect Gateway. Financial and external effects remain disabled.
