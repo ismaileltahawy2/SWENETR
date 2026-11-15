@@ -25,6 +25,7 @@ const recovery = {
   accepted: true as const, executable: false as const, parentTaskId,
   timeoutCandidates: [], staleRequiresReconciliation: [],
   requiresInFlightResolution: [], terminal: ["task-a", "task-b"],
+  leased: [],
   terminalSteps: [
     { stepId: "a", taskId: "task-a", state: "succeeded" as const },
     { stepId: "b", taskId: "task-b", state: "succeeded" as const },
@@ -65,6 +66,7 @@ describe("mission parent reconciliation readiness gate", () => {
       { ...recovery, terminal: ["task-b"], staleRequiresReconciliation: ["task-a"] },
       { ...recovery, terminal: ["task-b"], requiresInFlightResolution: ["task-a"] },
       { ...recovery, terminal: ["task-b"], healthy: ["task-a"] },
+      { ...recovery, terminal: ["task-b"], leased: [{ taskId: "task-a", leaseExpiresAt: "2026-11-14T12:01:00.000Z" }] },
     ]) {
       expect(planMissionParentReconciliation({
         parentTask, parentState: "executing", expectedVersion: 7,
