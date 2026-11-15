@@ -18,13 +18,13 @@ function makeD1Adapter(database: Database): D1Database {
         return statement(sql, nextValues);
       },
       async first<T>() {
-        return (database.query(sql).get(...values) as T | null) ?? null;
+        return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
       },
       async all<T>() {
-        return { success: true, results: database.query(sql).all(...values) as T[] };
+        return { success: true, results: database.query(sql).all(...(values as never[])) as T[] };
       },
       run() {
-        const result = database.query(sql).run(...values);
+        const result = database.query(sql).run(...(values as never[]));
         return { success: true, meta: { changes: result.changes } };
       },
     };
