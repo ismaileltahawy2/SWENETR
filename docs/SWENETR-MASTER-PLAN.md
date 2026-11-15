@@ -1268,3 +1268,8 @@ Added additive migration `0185_agent_control_plane_identity_and_policy.sql` on t
 ### Owner-gated agent registry surface (2026-11-15)
 
 Added owner-authenticated server functions for sanitized registry overview and inert draft agent/capability registration. Owner identity is derived from a live session and the protected owner binding; draft rows and audit evidence share one D1 batch. Added a read-only owner console route. Exact-head CI for these API/UI commits is pending. No production migration or deployment. Workload credentials, activation, grants, approvals, policy-decision runtime and mission execution remain future implementation stages.
+
+
+### Agent registry lifecycle controls (2026-11-15)
+
+Owner console now supports inert agent/capability draft creation and guarded lifecycle changes (activate/suspend/retire agents; activate/deprecate capability versions). SQL lifecycle triggers revoke dependent grants, including suspended workload identities when an agent is retired. Each lifecycle change is audited in the same D1 batch. Exact-head CI remains pending. Workload authentication, scoped grant issuance, policy-decision service and approvals are not yet implemented.
