@@ -114,3 +114,6 @@ Reviewer inbox delivery is implemented through `migrations/0199_agent_reviewer_i
 
 
 Migration 0199 additionally bounds notification creation and read timestamps at the database layer; read acknowledgement cannot be reset, backdated before creation, or future-dated. The exact migration/test commit `23f8ab472380815199b9e010c6819a6e07e229e8` passed CircleCI.
+
+
+The effect execution boundary now includes `migrations/0200_agent_effect_execution_attempts.sql`, `src/lib/agents/begin-agent-effect-execution.server.ts`, and `src/lib/agents/recover-agent-effect-execution.server.ts`. The begin service atomically records a single lease-token-fenced attempt and moves the effect to `executing`; the recovery service only marks invalidated attempts `outcome_unknown`, with immutable evidence and no automatic retry. Regression tests passed CircleCI on `e788a09337d0ac8006b35fa48d8ef70ee608e43b`. Neither service is connected to an external adapter or Worker/queue trigger; the recovery authority has no production provisioning path.
