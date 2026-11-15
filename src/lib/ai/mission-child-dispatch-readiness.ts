@@ -28,7 +28,7 @@ export type MissionChildDispatchReadiness =
         stepId: string;
         taskId: string;
         state: AiTaskState;
-        reason: "not_queued" | "dependency_or_concurrency" | "handler_unavailable";
+        reason: "not_queued" | "dependency_or_concurrency" | "handler_unavailable" | "active_claim";
       }>;
     }
   | {
@@ -59,6 +59,7 @@ type ChildInput = {
   version: number;
   task: AiTaskEnvelope;
   authorizationContext: AiTaskAuthorizationContext;
+  leaseExpiresAt?: string | null;
 };
 
 /**
@@ -264,6 +265,7 @@ export function planReadyMissionChildDispatches(input: {
       version: child.version as number,
       task: contract.task,
       authorizationContext: child.authorizationContext as AiTaskAuthorizationContext,
+      ...(typeof child.leaseExpiresAt === "string" ? { leaseExpiresAt: child.leaseExpiresAt } : {}),
     });
   }
 
@@ -286,6 +288,13 @@ export function planReadyMissionChildDispatches(input: {
   const deferred: Extract<MissionChildDispatchReadiness, { accepted: true }>["deferred"] = [];
 
   for (const child of children) {
+    if (child.leaseExpiresAt && Date.parse(child.leaseExpiresAt) > Date.parse(request.now)) {
+      deferred.push({
+        stepId: child.stepId, taskId: child.taskId, state: child.state,
+        reason: "active_claim",
+      });
+      continue;
+    }
     if (child.state !== "queued") {
       deferred.push({
         stepId: child.stepId, taskId: child.taskId, state: child.state,
