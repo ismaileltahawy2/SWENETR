@@ -238,3 +238,10 @@ The owner-only control-plane overview now returns bounded workload identity meta
 ### Owner capability grant lifecycle (2026-11-15)
 
 Added owner-authenticated server functions to issue and revoke capability grants. Issuance binds an exact workload, capability, tenant, resource type/ID, operation, policy version, and validity interval; the migration's database triggers remain the authoritative guard for active identity/capability, agent risk ceiling, grant lifetime containment, duplicate active exact scope, and parent-grant non-escalation. Revocation changes only the grant status and timestamp and appends an audit event in the same D1 batch. The owner console now displays bounded grant scope metadata and offers revocation of active grants. No grant is created automatically and no task/financial/external effect is dispatched by these functions. Exact-head CI remains pending.
+
+
+## Runtime verification checkpoint — 2026-11-15
+
+The persistent task runtime now has source primitives for claim, heartbeat, validated completion, reconciled failure and expired-lease recovery. Validated outputs are isolated in migration 0187's immutable result vault; task event details contain hashes and metadata rather than raw output. Recovery does not automatically retry an expired running task.
+
+SQLite-backed contract tests cover the above paths. CircleCI passed on code-and-test commit `33a3579cd7981b9aa53b2b3fa5c17faf64ff4d30`. This does not establish live Cloudflare D1 behavior. Authenticated Worker endpoints, mission/task orchestration, authorized result retrieval, D1 integration/concurrency testing and production secret-store wiring remain not implemented or unverified.
