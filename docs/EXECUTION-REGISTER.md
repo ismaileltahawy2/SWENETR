@@ -5695,3 +5695,15 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 - [x] Regression tests cover valid read, wrong lease token, wrong workload and read denial after reviewer-grant revocation.
 - [x] CircleCI passed for exact service-and-test commit `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`.
 - [ ] No authenticated Worker route, queue consumer or external adapter is connected. This is a read gate only; it does not start execution or perform external effects.
+
+
+### Durable human-review inbox — 2026-11-15
+
+- [x] Migration 0199 adds `agent_review_notifications`, bound to the exact effect, reviewer user and reviewer grant. Notification payloads contain metadata only; proposal content remains behind the lease-fenced detail/read services.
+- [x] Human approval preparation inserts notifications for all matching active reviewer grants in the same D1 batch as the effect and audit event.
+- [x] Issuing a reviewer grant also inserts notifications for already-pending effects within that exact scope.
+- [x] Added reviewer inbox read and one-way acknowledgement APIs; notification identity is immutable, read acknowledgement is one-way, and records cannot be deleted.
+- [x] Updated `/agent-approvals` to display unread review notifications and open the corresponding proposal.
+- [x] Regression coverage verifies automatic notification creation, wrong-scope rejection, read acknowledgement and immutable notification identity.
+- [x] CircleCI passed for exact migration/API/UI/test commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`.
+- [ ] Email/push delivery, background delivery retries, production D1 migration and live D1 verification remain outstanding. The inbox is in-app only.
