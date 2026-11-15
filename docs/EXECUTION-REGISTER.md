@@ -5321,3 +5321,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added `docs/AI-AGENT-P0-MISSION-LIFECYCLE-20261115.md` documenting the implementation and its non-persistent boundary.
 - [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
 - **Boundary:** pure transition validation only; no persistent mission/task records, worker dispatch, queue, D1 migration, external effect, commerce/financial mutation, deployment, or public release.
+
+
+### AI Agent P0 — payload-bound approval evidence (2026-11-15)
+
+- [x] Added `src/lib/agents/approval-evidence.ts` to validate immutable approval evidence against the exact effect hash and policy version.
+- [x] Enforced distinct requester/approver, human-user approver, sufficient approval class (`human < owner`), decision, validity window and revocation checks.
+- [x] Added `tests/agent-approval-evidence.test.ts` for positive and negative approval paths.
+- [x] Added `docs/AI-AGENT-P0-APPROVAL-EVIDENCE-20261115.md` documenting the trusted-record boundary.
+- [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
+- **Boundary:** evidence validation only; approver authentication, owner identity verification, approval persistence, effect execution, D1 migration, commerce/financial mutation, deployment and public release remain outside this slice.
