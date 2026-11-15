@@ -223,3 +223,8 @@ A subsequent full CircleCI `ci/circleci: verify` run passed for exact branch hea
 Added `src/lib/agents/provision-agent-workload-credential.server.ts` and isolated coverage in `tests/agent-workload-credential-provisioning.test.ts`. The primitive creates a random 256-bit per-workload secret, issues a short-lived HS256 token (30–300 seconds), writes the secret through an injected server-side secret-store contract, and inserts the immutable workload identity plus audit event in one D1 batch. Failed D1 batches trigger secret cleanup; failed cleanup raises a quarantine warning. Rotation allocates a new workload identity and credential version rather than mutating old identity facts. Details: `docs/AI-AGENT-CREDENTIAL-PROVISIONING-20261115.md`.
 
 This is **CODED / CI NOT YET VERIFIED**. It is not connected to an owner endpoint, production secret store, one-time secure delivery channel, or live Worker. No workload can be provisioned operationally until those bindings and controls exist. The prior verifier CI pass at `2009eb3` predates this provisioning addition and does not cover it.
+
+
+### Credential revocation primitive (2026-11-15)
+
+Added `src/lib/agents/revoke-agent-workload-credential.server.ts`: active/suspended identity revocation and audit are committed together in D1, followed by deletion of the per-workload secret through an injected server-side store. Repeated revocation is idempotent; secret-deletion failure is surfaced for quarantine while the D1 revocation remains effective. Tests cover the lifecycle. Owner endpoint/UI, configured secret-store implementation, and exact-head CI remain open.
