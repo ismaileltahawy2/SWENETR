@@ -173,7 +173,7 @@ export async function createAgentMissionDraft(
         resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,
         status,attempt_number,max_attempts,not_before_epoch_seconds,deadline_epoch_seconds,
         current_dispatch_id,current_lease_id,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds,input_schema_version)
-       VALUES (?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,'queued',0,?,?,?,?,NULL,NULL,?,?,?,?)`,
+       VALUES (?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,'queued',0,?,?,?,NULL,NULL,?,?,?,?)`,
     ).bind(taskId,input.missionId,task.taskKey,task.assignedAgentId,task.requiredCapabilityId,requester.tenantId,
       task.resourceType,task.resourceId,task.operation,task.policyVersion,taskInputJson,taskInputSha256,
       task.outputSchemaVersion,task.maxAttempts,task.notBeforeEpochSeconds,task.deadlineEpochSeconds ?? null,
