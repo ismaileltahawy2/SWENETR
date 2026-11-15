@@ -9,6 +9,7 @@ import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
 import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-child-final-authorization";
+import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -79,6 +80,7 @@ async function setup() {
     "0214_ai_mission_child_claim_insert_guard.sql",
     "0215_ai_mission_child_claim_lease_bound.sql",
     "0216_ai_mission_child_claim_dispatch_binding.sql",
+    "0217_ai_mission_child_dispatch_receipts.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -941,5 +943,78 @@ test("final authorization rejects accessor-backed handler registrations before s
       accepted: false, executable: false, reason: "handler_unavailable",
     });
     expect(getterCalled).toBe(false);
+  } finally { db.close(); }
+});
+
+
+test("authorized child dispatch commits state, immutable receipt and event atomically", async () => {
+  const db = await setup();
+  try {
+    const claim = await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(claim).toMatchObject({ ok: true, attempt: 1, taskVersion: 0 });
+    const transitioned = await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    expect(transitioned).toMatchObject({ accepted: true, taskVersion: 1 });
+    const committed = await commitAuthorizedMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, attempt: 1,
+      agentId: "catalog-guide",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+    });
+    expect(committed).toMatchObject({
+      accepted: true, executable: false, state: "dispatched",
+      taskVersion: 2, parentVersion: 1, agentId: "catalog-guide",
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "dispatched", version: 2 });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_dispatches WHERE task_id=?").get(childId))
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT from_state,to_state,reason_code FROM ai_task_state_events WHERE task_id=? AND version=2").get(childId))
+      .toEqual({
+        from_state: "policy_checked", to_state: "dispatched",
+        reason_code: "final_authorization_dispatched",
+      });
+    const replay = await commitAuthorizedMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, attempt: 1,
+      agentId: "catalog-guide",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:46.000Z",
+    });
+    expect(replay).toMatchObject({ accepted: false, executable: false });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_dispatches WHERE task_id=?").get(childId))
+      .toEqual({ count: 1 });
+  } finally { db.close(); }
+});
+
+test("dispatch receipt cannot be updated or deleted", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    await commitAuthorizedMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, attempt: 1,
+      agentId: "catalog-guide",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+    });
+    expect(() => db.query("UPDATE ai_mission_child_dispatches SET agent_id='other' WHERE task_id=?").run(childId))
+      .toThrow();
+    expect(() => db.query("DELETE FROM ai_mission_child_dispatches WHERE task_id=?").run(childId))
+      .toThrow();
   } finally { db.close(); }
 });
