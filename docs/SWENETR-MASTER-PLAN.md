@@ -1553,3 +1553,8 @@ Pass 24 authority-separation follow-through: the disposable Worker tests now pro
 
 
 Pass 24 transport inventory drift guard: added `tests/ai-server-function-transport-inventory.test.ts`, which derives all AI-named `createServerFn` exports from the composition root and requires each to be present in the generated transport verifier. It currently guards nine AI endpoints and will fail when an added AI endpoint is omitted from the transport target list.
+
+
+### AI result, event and audit RPC isolation — Pass 25 (2026-11-15)
+
+Added `docs/SWENETR-AI-RESULT-EVENT-AUDIT-RPC-ISOLATION-PASS25-20261115.md`. The local Worker HTTP/RPC harness now sends data-bearing GET requests for task state events, stored results and full task audit. It verifies owner-only event/result readback, `task_not_found` for a second merchant, denial of full audit to merchants and the financial owner, and successful audit readback for the distinct local AI admin. This remains read-only authorization coverage; approval consumption and executable dispatch remain disabled and unproven. Exact-head CI pending.
