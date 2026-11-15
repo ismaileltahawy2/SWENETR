@@ -5230,3 +5230,16 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Required existing reversals/duplicate cases to fail closed into audit/reconciliation; no second reversal.
 - [ ] Implement beneficiary request and owner-only approval/execution endpoints only after the return-ledger migration and authenticated Worker/D1 tests are ready.
 - **Boundary:** audit and design only; no claim/reversal/return ledger or financial state changed.
+
+
+## 2026-11-15 — Unified AI Agent Platform architecture baseline
+
+- [x] Added `docs/AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md` as an additive architecture specification for the shared agent platform.
+- [x] Unified the target contracts for principal identity, capability policy, mission/task orchestration, agent registry, dispatch, execution leases, effect intents, result verification, memory provenance and audit.
+- [x] Defined the common specialist-agent contract and SWENETR domain-agent families without creating separate permission/orchestration systems.
+- [x] Recorded mission/task/effect state machines, risk tiers, approval boundaries, idempotency/recovery and architecture-impact propagation.
+- [x] Preserved finance/commerce isolation: 2.5% gross-sale commission and 50/20/20/10 allocation remain authoritative domain rules; agents do not write ledgers, reserves, wallets, payouts or settlement by discretion.
+- [x] Captured concrete repository evidence from migration 0225 and commit f0584ed61528e5e01cfbd81deee8105fde1258f5: effect-intent preparation must follow the persisted execution-start boundary under a live lease and matching parent/task/dispatch constraints.
+- [ ] A0 evidence baseline remains open: inventory every AI migration, server entrypoint, state transition, permission boundary, effect adapter, test and exact-head CI result.
+- [ ] A1–A9 implementation phases remain ordered future work; this documentation does not claim runtime implementation, test execution or production readiness.
+- **Boundary:** documentation only on `fix/commission-reserve-terminal-states`. No runtime code, migration, database, financial ledger, payout, deployment or public release changed.
