@@ -1577,3 +1577,8 @@ Pass 26 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `
 ### AI approval evidence integrity — Pass 27 (2026-11-15)
 
 Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests now prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
+
+
+### AI approval evidence integrity — Pass 27 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
