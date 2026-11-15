@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { agentDelegationEnvelopeSchema, aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
@@ -48,7 +49,7 @@ export function validateAgentDelegation(
   const delegation = delegationResult.data;
   const child: AiTaskEnvelope = childResult.data;
 
-  if (!Number.isFinite(Date.parse(nowInput))) {
+  if (!z.string().datetime({ offset: true }).safeParse(nowInput).success) {
     return { accepted: false, reason: "delegation_expired" };
   }
   if (delegation.parentTaskId !== parent.taskId || child.parentTaskId !== parent.taskId) {
