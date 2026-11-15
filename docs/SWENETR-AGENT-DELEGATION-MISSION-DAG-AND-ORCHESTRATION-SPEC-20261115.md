@@ -229,3 +229,10 @@ Inspection of migrations/0186_ai_task_state_ledger.sql and migrations/0192_ai_ta
 **Design consequence:** do not treat the JSON parentTaskId as a database-enforced parent-child relationship. Before scheduler integration, D3 must decide whether to add a nullable relational parent_task_id with a self-reference and tenant-consistency trigger, or use a dedicated immutable parent-child/delegation relation. A grant record must bind parent and child IDs and be committed atomically with child creation. Revocation/expiry evidence must be independently persisted and checked at the authoritative write boundary. The existing pure validator cannot provide those persistence guarantees.
 
 The readiness helper remains a pure projection over explicit predecessor outcomes. It does not prove those outcomes were persisted or authenticated; the future scheduler must load outcomes from the authoritative ledger and only then call the helper.
+
+
+## D2 contract hardening addendum — 2026-11-15
+
+The shared task-envelope schema now rejects duplicate capability IDs, in addition to its existing duplicate-resource and tenant-consistency checks. The pure delegation validator now requires its supplied current-time value to be an offset-aware ISO timestamp rather than accepting implementation-dependent Date.parse strings. Regression cases cover duplicate parent/child capability declarations and ambiguous local/natural-language time strings.
+
+These are contract-validation improvements only. They do not add authenticated delegation issuance, persisted grants, revocation checks, child-task creation or scheduler integration.
