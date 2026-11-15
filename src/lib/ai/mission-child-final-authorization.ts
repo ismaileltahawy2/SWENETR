@@ -53,8 +53,9 @@ export type MissionChildFinalAuthorizationResult =
  * Final, fail-closed authorization preflight for a claimed policy_checked child.
  * Reloads the authoritative task envelope, revalidates the live claim, performs
  * capability/identity/resource-owner authorization and deterministic agent
- * routing, checks the supplied handler map (not yet a server-owned trusted registry), then rechecks the
- * claim after those checks. It never invokes the handler or mutates task state.
+ * routing, resolves the agent against the deployment-owned trusted handler
+ * registry, then rechecks the claim after those checks. The compatibility
+ * handlers field is ignored. It never invokes the handler or mutates task state.
  */
 export async function authorizeClaimedMissionChildForDispatch(
   db: Database,
