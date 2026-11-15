@@ -93,6 +93,7 @@ async function setup() {
     "0223_ai_mission_child_execution_effect_settlement_guard.sql",
     "0224_ai_mission_child_execution_claim_deadline.sql",
     "0225_ai_mission_child_effect_start_timestamp_guard.sql",
+    "0226_ai_mission_child_execution_settlement_start_time.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1174,6 +1175,20 @@ test("execution lease settles once and rejects completion after expiry", async (
       startedAt: "2026-11-15T07:00:50.000Z",
     });
     expect(started).toMatchObject({ accepted: true, executable: false, phase: "running" });
+    const premature = await settleMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-0003", workerId: "worker-executor",
+      leaseToken: "execution-lease-token-0003",
+      finishedAt: "2026-11-15T07:00:49.000Z",
+      status: "completed", outcomeCode: "handler_completed",
+    });
+    expect(premature).toEqual({
+      accepted: false, executable: false, reason: "lease_not_owned",
+    });
+    expect(() => db.query(`UPDATE ai_mission_child_execution_leases
+      SET status='completed',execution_phase='completed',finished_at=?,outcome_code=?
+      WHERE execution_id=?`).run(
+      "2026-11-15T07:00:49.000Z", "handler_completed", "execution-0003",
+    )).toThrow();
     expect(db.query("SELECT execution_started_at FROM ai_mission_child_execution_leases WHERE execution_id=?")
       .get("execution-0003")).toEqual({ execution_started_at: "2026-11-15T07:00:50.000Z" });
     const settled = await settleMissionChildExecutionLease(asD1(db), {
