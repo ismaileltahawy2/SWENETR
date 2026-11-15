@@ -1,0 +1,180 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { D1Database } from "@cloudflare/workers-types";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { verifyAgentWorkloadBearerCredential } from "../src/lib/agents/authenticate-agent-workload.server";
+import {
+  provisionAgentWorkloadCredential,
+  type AgentWorkloadSecretStore,
+} from "../src/lib/agents/provision-agent-workload-credential.server";
+
+let sqlite: Database;
+const migration = readFileSync(
+  join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
+  "utf8",
+);
+
+function makeD1Adapter(database: Database): D1Database {
+  const prepare = (sql: string) => {
+    let values: unknown[] = [];
+    const statement = {
+      bind(...next: unknown[]) { values = next; return statement; },
+      async first<T>() {
+        return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
+      },
+      async run() {
+        const result = database.query(sql).run(...(values as never[]));
+        return { success: true, meta: { changes: result.changes } };
+      },
+    };
+    return statement;
+  };
+  return {
+    prepare,
+    async batch(statements: Array<ReturnType<typeof prepare>>) {
+      database.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec("COMMIT");
+        return results;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } as unknown as D1Database;
+}
+
+const secrets = new Map<string, Uint8Array>();
+const store: AgentWorkloadSecretStore = {
+  async put({ reference, secret }) { secrets.set(reference, secret.slice()); },
+  async delete({ reference }) { secrets.delete(reference); },
+};
+
+function seedAgent() {
+  sqlite.query(
+    "INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:provision-test','provision-test','Provision Test Agent','security','Test credential provisioning','1.0.0','v1','v1',1)",
+  ).run();
+  sqlite.query(
+    "UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:provision-test'",
+  ).run();
+}
+
+beforeEach(() => {
+  sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
+  sqlite.exec(migration);
+  sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
+  seedAgent();
+  secrets.clear();
+});
+
+afterEach(() => sqlite.close());
+
+describe("owner-mediated workload credential provisioning primitive", () => {
+  test("stores a unique per-workload secret and returns a verifiable short-lived token once", async () => {
+    const result = await provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        agentId: "agent:provision-test",
+        issuer: "swenetr-agent-issuer",
+        audience: "swenetr-agent-runtime",
+        actorUserId: "owner:test",
+        idempotencyKey: "provision-test-idempotency-0001",
+        nowEpochSeconds: 1_800_000_000,
+      },
+    );
+    expect(result.credentialVersion).toBe(1);
+    expect(secrets.has(result.credentialReference)).toBe(true);
+    expect(secrets.get(result.credentialReference)?.byteLength).toBe(32);
+    const principal = await verifyAgentWorkloadBearerCredential(
+      makeD1Adapter(sqlite),
+      "Bearer " + result.bearerToken,
+      { async resolve({ credentialReference }) { return secrets.get(credentialReference) ?? null; } },
+      "swenetr-agent-issuer",
+      "swenetr-agent-runtime",
+    );
+    expect(principal).toEqual({
+      workloadId: result.workloadId,
+      agentId: "agent:provision-test",
+      authenticated: true,
+    });
+    const audit = sqlite.query(
+      "SELECT event_type,details_json FROM agent_audit_events WHERE entity_id=?",
+    ).get(result.workloadId) as { event_type: string; details_json: string };
+    expect(audit.event_type).toBe("agent.workload_credential_provisioned");
+    expect(audit.details_json).not.toContain(result.bearerToken);
+  });
+
+  test("uses a new immutable workload identity and increments the credential version", async () => {
+    const input = {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      nowEpochSeconds: 1_800_000_000,
+    };
+    const first = await provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store,
+      { ...input, idempotencyKey: "provision-test-idempotency-0002" },
+    );
+    const second = await provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store,
+      { ...input, idempotencyKey: "provision-test-idempotency-0003" },
+    );
+    expect(second.credentialVersion).toBe(first.credentialVersion + 1);
+    expect(second.workloadId).not.toBe(first.workloadId);
+    expect(second.credentialReference).not.toBe(first.credentialReference);
+    expect(secrets.has(first.credentialReference)).toBe(true);
+    expect(secrets.has(second.credentialReference)).toBe(true);
+  });
+
+  test("does not provision for an inactive or unknown agent", async () => {
+    await expect(provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        agentId: "agent:missing",
+        issuer: "swenetr-agent-issuer",
+        audience: "swenetr-agent-runtime",
+        actorUserId: "owner:test",
+        idempotencyKey: "provision-test-idempotency-0004",
+      },
+    )).rejects.toThrow("active registered agent");
+    expect(secrets.size).toBe(0);
+  });
+
+  test("deletes the newly provisioned secret when the atomic D1 batch fails", async () => {
+    const input = {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      nowEpochSeconds: 1_800_000_000,
+    };
+    await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
+      ...input, idempotencyKey: "provision-test-idempotency-0005",
+    });
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
+      ...input, idempotencyKey: "provision-test-idempotency-0005",
+    })).rejects.toThrow();
+    expect(secrets.size).toBe(1);
+    const count = sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_workload_identities",
+    ).get() as { count: number };
+    expect(count.count).toBe(1);
+  });
+
+  test("rejects credential lifetimes outside the short-lived policy", async () => {
+    await expect(provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        agentId: "agent:provision-test",
+        issuer: "swenetr-agent-issuer",
+        audience: "swenetr-agent-runtime",
+        actorUserId: "owner:test",
+        idempotencyKey: "provision-test-idempotency-0006",
+        lifetimeSeconds: 301,
+      },
+    )).rejects.toThrow("between 30 and 300 seconds");
+    expect(secrets.size).toBe(0);
+  });
+});
