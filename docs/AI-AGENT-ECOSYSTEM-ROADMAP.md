@@ -693,8 +693,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Verification for this exact increment is pending CI; no local test run is claimed.
 
 
-### Handler-registry trust boundary correction (2026-11-15)
-- The current final-authorization API still receives a handler map from its caller. It snapshots own data properties to prevent accessor execution and mutation races, but this does **not** make the map server-owned or establish trusted invocation authority.
-- The trusted handler registry is therefore still an open security gate, not a completed control. No handler invocation may be enabled on the basis of the current map.
-- Required next implementation: remove caller-supplied handler maps from public orchestration inputs; resolve handlers only through a module/server-owned immutable registry with an explicit version and deployment-controlled registrations. Default registry must remain empty/fail-closed until reviewed handlers and authorization bindings are implemented.
-- The legacy `dispatchAgentTask` path also accepts caller-supplied handlers and remains a separate bypass surface until it is refactored to the same registry and durable execution boundary or disabled.
+### Durable handler authorization hardening (2026-11-15)
+- Added a deployment-owned, module-private trusted handler registry with no request-facing registration or mutation API. It remains intentionally empty; final authorization fails closed with `handler_unavailable` until a reviewed deployment binding is introduced.
+- Removed caller-supplied handler maps from `authorizeClaimedMissionChildForDispatch` and `authorizeAndCommitMissionChildDispatch`. Unknown `handlers` fields are rejected, and the durable dispatch service cannot commit a receipt while the trusted registry has no matching handler.
+- Updated SQLite integration coverage to assert fail-closed authorization and to exercise lower-level dispatch-receipt/lease/effect-ledger invariants independently of handler authorization. No handler is invoked by those ledger tests.
+- The active commerce-read path still uses `dispatchAgentTask` as a separate transitional server-side path. Current inspected call sites construct their handler maps inside server code from server-owned adapter factories; that path is not yet linked to the durable dispatch/lease/effect ledgers and must not authorize future side-effecting agents.
+- Exact branch head `0da692185b2173bbf8d46766595be40381ac417e`: CircleCI `ci/circleci: verify` passed. No local Bun test run is claimed. PR #75 remains Draft/open/unmerged; no deployment or handler activation occurred.
