@@ -85,7 +85,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** no implicit role elevation; approval payload tampering rejected; expired approval rejected; approver authority checked at use time; self-approval rejected; revoked grant blocks execution; policy version drift triggers re-evaluation; R5 remains blocked without designated human authority.
 
-**Status:** Specification defined. Existing owner/merchant checks are useful domain guards but do not constitute a central agent permission engine.
+**Status:** Partially implemented at the pure-evidence layer: `src/lib/agents/approval-evidence.ts` validates a trusted approval record against exact effect hash, policy version, approver separation/type/authority, decision, expiry and revocation. The persisted approval workflow, approver authentication, configured-owner verification, signed payload binding, decision audit and execution-time reauthorization remain NOT implemented. Existing owner/merchant checks remain separate domain guards.
 
 ## 5. Shared Memory & Knowledge
 
