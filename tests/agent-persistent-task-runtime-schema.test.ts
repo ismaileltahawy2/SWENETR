@@ -11,6 +11,7 @@ import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent
 import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.server";
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
+import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -36,6 +37,10 @@ const taskInputSchemaMigration = readFileSync(
   join(import.meta.dir, "../migrations/0190_agent_task_input_schema_version.sql"),
   "utf8",
 );
+const effectIntentMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0191_agent_effect_intent_gateway.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -48,6 +53,7 @@ beforeEach(() => {
   db.exec(dependencyMigration);
   db.exec(executionStartMigration);
   db.exec(taskInputSchemaMigration);
+  db.exec(effectIntentMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -104,6 +110,51 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:other',1,?)").run(now)).toThrow();
   });
 
+
+
+  test("prepares an immutable effect intent only behind a live running lease", async () => {
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId: "task:test", idempotencyKey: "dispatch:effect:idem", dispatchLifetimeSeconds: 120,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if (dispatch.status !== "dispatched") return;
+    const claimed = await claimAgentTask(makeD1Adapter(db),{
+      taskId: "task:test", dispatchId: dispatch.dispatchId, workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:effect:idem", leaseDurationSeconds: 120,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db),{
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: dispatch.dispatchId,
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:effect:idem",
+    });
+    expect(started.status).toBe("started");
+    const expiresAt = Math.floor(Date.now()/1000)+60;
+    const input = {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: dispatch.dispatchId,
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, effectType: "record.annotation.prepare",
+      payload: { annotation: "reviewed", metadata: { source: "agent" } },
+      expiresAtEpochSeconds: expiresAt, idempotencyKey: "effect:prepare:idem",
+    };
+    const wrongLease = await prepareAgentEffect(makeD1Adapter(db),{ ...input, leaseToken: "wrong-token" });
+    expect(wrongLease.status).toBe("rejected");
+    const prepared = await prepareAgentEffect(makeD1Adapter(db),input);
+    expect(prepared.status).toBe("prepared");
+    if (prepared.status !== "prepared") return;
+    expect(db.query("SELECT status,approval_class,payload_json FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toMatchObject({ status: "prepared", approval_class: "none", payload_json: '{"annotation":"reviewed","metadata":{"source":"agent"}}' });
+    expect(() => db.query("UPDATE agent_effect_intents SET payload_json='{}' WHERE effect_id=?").run(prepared.effectId)).toThrow();
+    const replay = await prepareAgentEffect(makeD1Adapter(db),input);
+    expect(replay.status).toBe("already_exists");
+    const altered = await prepareAgentEffect(makeD1Adapter(db),{
+      ...input, payload: { annotation: "changed" },
+    });
+    expect(altered.status).toBe("conflict");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId)).toEqual({ status: "prepared" });
+  });
 
   test("dispatches only dependency-ready tasks after exact capability authorization", async () => {
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:dependent','mission:test','dependent','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:dependent:idem',150,150)").run("e".repeat(64));
