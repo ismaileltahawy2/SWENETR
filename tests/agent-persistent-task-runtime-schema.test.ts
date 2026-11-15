@@ -41,6 +41,10 @@ const effectIntentMigration = readFileSync(
   join(import.meta.dir, "../migrations/0191_agent_effect_intent_gateway.sql"),
   "utf8",
 );
+const effectIntentMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0191_agent_effect_intent_gateway.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -53,6 +57,7 @@ beforeEach(() => {
   db.exec(dependencyMigration);
   db.exec(executionStartMigration);
   db.exec(taskInputSchemaMigration);
+  db.exec(effectIntentMigration);
   db.exec(effectIntentMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
