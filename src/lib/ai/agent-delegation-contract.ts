@@ -15,7 +15,9 @@ export type AgentDelegationDecision =
       | "delegation_outlives_parent"
       | "child_outlives_delegation"
       | "resource_scope_escalation"
-      | "capability_scope_escalation" };
+      | "capability_scope_escalation"
+      | "child_mode_escalation"
+      | "child_outside_parent_window" };
 
 function unique(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
@@ -68,14 +70,24 @@ export function validateAgentDelegation(
   if (Date.parse(child.expiresAt) > Date.parse(delegation.expiresAt)) {
     return { accepted: false, reason: "child_outlives_delegation" };
   }
+  if (Date.parse(child.createdAt) < Date.parse(parent.createdAt)
+    || Date.parse(child.createdAt) > Date.parse(nowInput)) {
+    return { accepted: false, reason: "child_outside_parent_window" };
+  }
+  const modeRank = { read: 0, prepare: 1, execute: 2 } as const;
+  if (modeRank[child.mode] > modeRank[parent.mode]) {
+    return { accepted: false, reason: "child_mode_escalation" };
+  }
 
   if (!unique(delegation.resourceIds) || !unique(delegation.capabilityIds)) {
     return { accepted: false, reason: "invalid_delegation" };
   }
-  const parentResources = new Set(parent.resourceScope.map((resource) => resource.id));
+  const parentResources = new Set(parent.resourceScope.map((resource) => JSON.stringify([resource.type, resource.id])));
+  const parentResourceIds = new Set(parent.resourceScope.map((resource) => resource.id));
   const delegatedResources = new Set(delegation.resourceIds);
-  if (delegation.resourceIds.some((resourceId) => !parentResources.has(resourceId))
-    || child.resourceScope.some((resource) => !delegatedResources.has(resource.id))) {
+  if (delegation.resourceIds.some((resourceId) => !parentResourceIds.has(resourceId))
+    || child.resourceScope.some((resource) => !delegatedResources.has(resource.id)
+      || !parentResources.has(JSON.stringify([resource.type, resource.id])))) {
     return { accepted: false, reason: "resource_scope_escalation" };
   }
 
