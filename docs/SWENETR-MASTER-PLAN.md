@@ -183,6 +183,15 @@ These are planned modules, not live functions in the first release.
 - Use a unique identity system, not a generic template look. The current release uses a hand-authored SVG mark and CSS art because paid generation was unavailable.
 - The public site should remain a standalone SWENETR brand; the current provider subdomain is temporary. A custom domain is a later step after cost and DNS access are confirmed.
 
+
+
+Additional 2026-11-15 architecture assets (internal concept register; not claims of granted rights):
+- Governed Multi-Agent Operating Architecture: central orchestrator coordinating role-scoped commerce and business specialists under bounded task contracts.
+- Specialist Agent Contract and Acceptance Catalogue: standardized agent inputs/outputs, dependencies, forbidden actions, provenance and evidence gates.
+- Mission Dependency and Recovery Model: task DAG validation, partial completion, outcome-unknown handling, idempotent recovery and independent readback.
+- Independent Assurance Agent Boundary: separate read-only identity and append-only findings, independent of the ledgers under review.
+
+These are documented design assets whose source and status history should be retained. Their inclusion does not establish novelty, patentability, trademark rights or legal ownership against third parties; qualified IP counsel must assess protection and registrability.
 ## 9. IP registry and provenance
 
 Register as SWENETR project concepts/designs (not claims of granted patents):
@@ -1613,3 +1622,10 @@ Delegation contract verification update (2026-11-15): CircleCI `ci/circleci: ver
 
 
 Expanded delegation verification (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `8fed9dad8c5b4952e91c1abc3289f061c6dd3e64`. The 14-case suite covers identity, tenant, parent linkage, policy/correlation, expiry, operation mode, capability/resource subset, resource type, ambiguous resource identifiers and expected-version binding. Persisted revocation enforcement, authenticated agent runtime, scheduling and business dispatch remain separate unimplemented gates.
+
+
+### Multi-agent implementation specification — 2026-11-15
+
+The [Multi-Agent Operating Architecture and Execution Blueprint](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md) defines system topology and release sequence. The companion [Agent Contracts, Coordination and Acceptance Catalogue](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md) defines specialist-level contracts, allowed/forbidden operations, dependencies, result states, data-classification rules and test evidence. Together they cover customer, merchant, supplier, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, assurance, owner executive, marketing/growth and technical/administrative responsibilities.
+
+The new specialist families are target design contracts, not claims of implemented agents. Delivery must follow the ordered work packages and evidence gates; the command registry remains empty until a domain-owned command is separately approved and implemented.
