@@ -28,3 +28,8 @@ The returned bearer token is a one-time output. Callers must deliver it through 
 - No production D1 migration, deployment, or live workload authentication is performed.
 
 Therefore this is a coded provisioning primitive, not an operational credential-management feature. The next integration must provide a platform secret store with least-privilege put/get/delete access, bind it server-side only, authenticate the owner from the existing session boundary, deliver the token once, and record issuance/revocation without exposing secret material.
+
+
+## Revocation implementation update
+
+Added `src/lib/agents/revoke-agent-workload-credential.server.ts`. It transitions an active or suspended workload identity to revoked, records an append-only audit event in the same D1 batch, then deletes its per-workload secret through an injected secret-store revoker. Repeated revocation is idempotently reported as already inactive. If secret deletion fails after D1 revocation, the function reports that the reference must be quarantined; the D1 revocation remains effective and the verifier rejects the identity before resolving a secret. Isolated tests cover successful revocation, secret deletion, post-revocation token rejection and repeat revocation. This remains a server-only primitive; no owner API/UI or production secret adapter is wired.
