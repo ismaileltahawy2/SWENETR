@@ -265,3 +265,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added pure recovery/gate regressions and an SQLite integration test that acquires a durable lease, loads the persisted recovery snapshot, and verifies the still-queued child is classified as leased rather than stale or timed out.
 - This remains read-only coordination and assessment. It does not transition a child, renew/release a lease, invoke a handler, or enable side effects.
 - Implementation commits: `72c340b7946c73db8e8a32332f6704d6f8b45fad`, `8be187527c7f88be9abd5362b7e1e490cd83bcd8`, `4d090a88e637e8ee1bea7e9cbe055332be1d68ee`. Regression commits: `cc117772914be255adf6f23c4681c82ac6c09c7a`, `095f6b37dd0021918a580762acb906b985b8908c`, `53224a83180370b8e727d625a55664d6c7a0f17c`.
+
+### Read-only claim ownership preflight (2026-11-15)
+- Added `inspectAiMissionChildExecutionClaim` to verify the exact worker/token pair against the current durable claim, immutable parent-child link, tenant/principal, queued child state/version, policy-checked parent state/version, both task envelope deadlines, and lease expiry.
+- A mismatch or expired lease fails closed. The positive result is explicitly `executable: false`; it is not an authorization decision and cannot invoke a handler.
+- Added SQLite regressions for correct ownership, wrong worker, lease expiry, and parent cancellation/version change.
+- Implementation: `2bb752e66ba5ea55bb78f577c1a28da36b1b3df9`; tests: `f6a9fc4e7b4478e626b9c3c62c725a29e8de7515`. CI verification is pending for the current branch head.
