@@ -27,6 +27,9 @@ export interface TaskTransitionEvidence {
   readonly approvalValid?: boolean;
   readonly capabilityRevalidated?: boolean;
   readonly dispatchId?: string;
+  readonly claimDispatchId?: string;
+  readonly dispatchExpiresAtEpochSeconds?: number;
+  readonly dispatchExpired?: boolean;
   readonly dispatchCreated?: boolean;
   readonly expectedWorkloadId?: string;
   readonly workerWorkloadId?: string;
@@ -162,6 +165,8 @@ export function evaluateTaskTransition(
 
   if (to === "claimed" && from === "dispatched") {
     if (!nonEmpty(evidence.dispatchId) ||
+        !nonEmpty(evidence.claimDispatchId) ||
+        evidence.claimDispatchId !== evidence.dispatchId ||
         !nonEmpty(evidence.expectedWorkloadId) ||
         !nonEmpty(evidence.workerWorkloadId) ||
         evidence.workerWorkloadId !== evidence.expectedWorkloadId) {
@@ -206,7 +211,19 @@ export function evaluateTaskTransition(
     return result(from, to, "transition_allowed");
   }
 
-  if (to === "expired" && (from === "dispatched" || from === "claimed")) {
+  if (to === "expired" && from === "dispatched") {
+    if (evidence.dispatchExpired !== true) return result(from, to, "lease_not_expired");
+    if (
+      !validEpoch(evidence.nowEpochSeconds) ||
+      !validEpoch(evidence.dispatchExpiresAtEpochSeconds) ||
+      evidence.nowEpochSeconds < evidence.dispatchExpiresAtEpochSeconds
+    ) {
+      return result(from, to, "lease_invalid");
+    }
+    return result(from, to, "transition_allowed");
+  }
+
+  if (to === "expired" && from === "claimed") {
     if (evidence.leaseExpired !== true) return result(from, to, "lease_not_expired");
     if (
       !validEpoch(evidence.nowEpochSeconds) ||
