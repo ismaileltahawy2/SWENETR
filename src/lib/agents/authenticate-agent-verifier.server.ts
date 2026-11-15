@@ -23,6 +23,7 @@ export interface VerifiedAgentVerifier {
   readonly verifierId: string;
   readonly verifierVersion: string;
   readonly sourceSystem: string;
+  readonly implementationSha256: string;
   readonly verifierGrantId: string;
   readonly attemptId: string;
   readonly effectId: string;
@@ -315,6 +316,7 @@ export async function verifyAgentVerifierBearerCredential(
     verifierId: row.verifier_id,
     verifierVersion: row.verifier_version,
     sourceSystem: row.source_system,
+    implementationSha256: row.implementation_sha256,
     verifierGrantId: row.grant_id,
     attemptId: row.attempt_id,
     effectId: row.effect_id,
