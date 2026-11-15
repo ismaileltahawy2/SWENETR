@@ -42,6 +42,15 @@ CREATE INDEX idx_agent_verifier_grants_scope
 ALTER TABLE agent_effect_verification_evidence
   ADD COLUMN verifier_grant_id TEXT REFERENCES agent_verifier_capability_grants(verifier_grant_id);
 
+CREATE TRIGGER trg_agent_verifier_insert_guard
+BEFORE INSERT ON agent_verifier_registry
+WHEN NEW.status<>'draft'
+  OR NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.updated_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+BEGIN
+  SELECT RAISE(ABORT,'new verifier versions must start as draft and cannot be future-dated');
+END;
+
 -- Verifier implementation identity is immutable; lifecycle can only be narrowed or suspended.
 CREATE TRIGGER trg_agent_verifier_identity_immutable
 BEFORE UPDATE ON agent_verifier_registry
@@ -128,6 +137,7 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
     FROM agent_effect_execution_attempts attempt
     JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
     JOIN agent_tasks task ON task.task_id=effect.task_id
+    JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
     JOIN agent_verifier_registry verifier
       ON verifier.verifier_id=NEW.verifier_id
       AND verifier.verifier_version=NEW.verifier_version
@@ -157,7 +167,7 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
       AND grant_record.not_before_epoch_seconds<=NEW.observed_at_epoch_seconds
       AND grant_record.expires_at_epoch_seconds>=NEW.created_at_epoch_seconds
       AND NEW.verifier_id<>attempt.workload_id
-      AND NEW.verifier_id<>attempt.effect_id
+      AND NEW.verifier_id<>workload.agent_id
   )
 BEGIN
   SELECT RAISE(ABORT,'verification evidence requires an active independent verifier with exact live scope');
