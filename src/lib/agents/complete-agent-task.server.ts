@@ -1,0 +1,179 @@
+/**
+ * Server-only task completion persistence.
+ *
+ * The caller must provide the server-side schema validator for the task's
+ * registered output contract. This module persists a validated result only;
+ * it does not execute effects or infer that an external outcome is safe.
+ */
+import type { D1Database } from "@cloudflare/workers-types";
+
+export interface CompleteAgentTaskInput {
+  readonly taskId: string;
+  readonly leaseId: string;
+  readonly dispatchId: string;
+  readonly workloadId: string;
+  readonly agentId: string;
+  readonly leaseGeneration: number;
+  readonly leaseToken: string;
+  readonly outputSchemaVersion: string;
+  readonly result: unknown;
+  readonly idempotencyKey: string;
+}
+
+export type CompleteAgentTaskResult =
+  | { readonly status: "succeeded"; readonly resultSha256: string }
+  | { readonly status: "rejected" | "invalid_request" };
+
+interface CompletionRow {
+  readonly lease_token_sha256: string;
+  readonly released_at_epoch_seconds: number | null;
+  readonly expires_at_epoch_seconds: number;
+  readonly task_status: string;
+  readonly current_lease_id: string | null;
+  readonly output_schema_version: string;
+  readonly task_deadline_epoch_seconds: number | null;
+  readonly dispatch_status: string;
+  readonly dispatch_expires_at: number;
+  readonly workload_status: string;
+  readonly workload_expires_at: number;
+  readonly agent_status: string;
+  readonly grant_id: string;
+  readonly grant_status: string;
+  readonly grant_expires_at: number;
+  readonly capability_status: string;
+  readonly policy_decision: string;
+  readonly policy_expires_at: number | null;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
+}
+
+function canonicalJson(value: unknown): string | null {
+  try {
+    const serialized = JSON.stringify(value);
+    if (typeof serialized !== "string") return null;
+    const parsed: unknown = JSON.parse(serialized);
+    if (parsed === null || typeof parsed !== "object") return null;
+    return serialized;
+  } catch {
+    return null;
+  }
+}
+
+export async function completeAgentTask(
+  db: D1Database,
+  input: CompleteAgentTaskInput,
+  validateOutput: (schemaVersion: string, value: unknown) => boolean,
+): Promise<CompleteAgentTaskResult> {
+  if (
+    !input ||
+    ![input.taskId,input.leaseId,input.dispatchId,input.workloadId,input.agentId,input.leaseToken,input.outputSchemaVersion,input.idempotencyKey]
+      .every(value => typeof value === "string" && value.trim().length > 0) ||
+    !Number.isSafeInteger(input.leaseGeneration) || input.leaseGeneration < 1 ||
+    typeof validateOutput !== "function"
+  ) return { status: "invalid_request" };
+
+  const resultJson = canonicalJson(input.result);
+  if (!resultJson || !validateOutput(input.outputSchemaVersion,input.result)) {
+    return { status: "rejected" };
+  }
+  const resultSha256 = await sha256Hex(resultJson);
+  const tokenHash = await sha256Hex(input.leaseToken);
+  const now = Math.floor(Date.now()/1000);
+
+  const row = await db.prepare(
+    `SELECT l.lease_token_sha256,l.released_at_epoch_seconds,l.expires_at_epoch_seconds,
+      t.status AS task_status,t.current_lease_id,t.output_schema_version,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,
+      d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires_at,
+      w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires_at,
+      a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
+      c.status AS capability_status,p.decision AS policy_decision,p.expires_at_epoch_seconds AS policy_expires_at
+     FROM agent_task_leases l
+     JOIN agent_tasks t ON t.task_id=l.task_id
+     JOIN agent_task_dispatches d ON d.dispatch_id=l.dispatch_id
+     JOIN agent_workload_identities w ON w.workload_id=l.workload_id
+     JOIN agent_registry a ON a.agent_id=w.agent_id
+     JOIN agent_capability_grants g ON g.grant_id=d.grant_id AND g.workload_id=w.workload_id
+     JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+     JOIN agent_policy_decisions p ON p.decision_id=d.policy_decision_id AND p.grant_id=g.grant_id
+     WHERE l.lease_id=? AND l.task_id=? AND l.dispatch_id=? AND l.workload_id=?
+       AND w.agent_id=? AND l.lease_generation=? LIMIT 1`,
+  ).bind(input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.agentId,input.leaseGeneration)
+    .first<CompletionRow>();
+
+  if (!row ||
+    row.lease_token_sha256 !== tokenHash ||
+    row.released_at_epoch_seconds !== null ||
+    row.expires_at_epoch_seconds <= now ||
+    row.current_lease_id !== input.leaseId ||
+    !["claimed","running"].includes(row.task_status) ||
+    row.output_schema_version !== input.outputSchemaVersion ||
+    row.dispatch_status !== "claimed" ||
+    row.workload_status !== "active" ||
+    row.agent_status !== "active" ||
+    row.grant_status !== "active" ||
+    row.capability_status !== "active" ||
+    row.policy_decision !== "allow" ||
+    row.dispatch_expires_at <= now ||
+    row.workload_expires_at <= now ||
+    row.grant_expires_at <= now ||
+    (row.policy_expires_at !== null && row.policy_expires_at <= now) ||
+    (row.task_deadline_epoch_seconds !== null && row.task_deadline_epoch_seconds <= now)
+  ) return { status: "rejected" };
+
+  const eventId = crypto.randomUUID();
+  const leaseEvidence = JSON.stringify({
+    leaseId: input.leaseId,
+    dispatchId: input.dispatchId,
+    workloadId: input.workloadId,
+    leaseGeneration: input.leaseGeneration,
+    resultSha256,
+    outputSchemaVersion: input.outputSchemaVersion,
+  });
+  const evidenceSha256 = await sha256Hex(leaseEvidence);
+  const details = JSON.stringify({
+    result: JSON.parse(resultJson),
+    resultSha256,
+    outputSchemaVersion: input.outputSchemaVersion,
+    leaseId: input.leaseId,
+    leaseGeneration: input.leaseGeneration,
+  });
+
+  const batch = await db.batch([
+    db.prepare(
+      `UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=?
+       WHERE task_id=? AND status IN ('claimed','running') AND current_lease_id=?
+         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND task_id=?
+           AND dispatch_id=? AND workload_id=? AND lease_generation=? AND lease_token_sha256=?
+           AND released_at_epoch_seconds IS NULL AND expires_at_epoch_seconds>?)
+         AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND status='claimed' AND expires_at_epoch_seconds>?)
+         AND EXISTS (SELECT 1 FROM agent_workload_identities WHERE workload_id=? AND status='active' AND expires_at_epoch_seconds>?)
+         AND EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')
+         AND EXISTS (SELECT 1 FROM agent_capability_grants WHERE grant_id=? AND status='active' AND expires_at_epoch_seconds>?)
+         AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')`,
+    ).bind(now,input.taskId,input.leaseId,input.leaseId,input.taskId,input.dispatchId,input.workloadId,
+      input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,now,input.agentId,row.grant_id,now,row.grant_id),
+    db.prepare(
+      `UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='task_succeeded'
+       WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
+         AND lease_token_sha256=? AND released_at_epoch_seconds IS NULL AND expires_at_epoch_seconds>?
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='succeeded')`,
+    ).bind(now,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,now,input.taskId,input.leaseId),
+    db.prepare(
+      `INSERT INTO agent_task_events
+       (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+       SELECT ?,?,'running','succeeded','validated_result_persisted','agent',?,?,?,?,?
+       WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='succeeded' AND current_lease_id=?)
+         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?)`,
+    ).bind(eventId,input.taskId,input.workloadId,evidenceSha256,details,input.idempotencyKey,now,
+      input.taskId,input.leaseId,input.leaseId,now),
+  ]);
+
+  if (batch.some(result => result.success !== true) ||
+      batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
+    return { status: "rejected" };
+  }
+  return { status: "succeeded", resultSha256 };
+}
