@@ -5281,3 +5281,10 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Recorded that exported application server functions are not automatically safe internal agent APIs; a server-only command/service layer must reuse domain logic and accept server-derived principal/capability context.
 - [ ] Design and test the internal command boundary after authoritative source/configuration reconciliation; do not permit agent checkout or owner-reserved financial/policy actions autonomously.
 - **Boundary:** read-only code inspection and documentation only; no runtime code or financial state changed.
+
+
+### Branch divergence verified — preserve working-branch isolation
+
+- [x] Compared recursive trees: `main` has 4 migration files and 6 test files; `fix/commission-reserve-terminal-states` has 172 migration files and 132 test files.
+- [x] Recorded that the working branch is the advanced implementation branch for current inspection and that the histories must not be mirrored/merged/reset without explicit owner approval and divergence review.
+- **Boundary:** read-only tree comparison and documentation only.
