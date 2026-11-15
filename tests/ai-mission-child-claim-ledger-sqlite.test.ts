@@ -579,3 +579,49 @@ test("database insert guard rejects a lease extending beyond an envelope deadlin
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+test("claim inspection revalidates child and parent envelope identity and read mode", async () => {
+  const cases = [
+    { taskId: childId, path: "$.taskId", value: "44444444-4444-4444-8444-444444444444" },
+    { taskId: childId, path: "$.mode", value: "write" },
+    { taskId: parentId, path: "$.mode", value: "write" },
+  ];
+  for (const item of cases) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,?,?) WHERE task_id=?")
+        .run(item.path, item.value, item.taskId);
+      const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: "2026-11-15T07:00:01.000Z",
+      });
+      expect(inspected).toEqual({
+        accepted: false, executable: false, reason: "claim_not_owned",
+      });
+    } finally { db.close(); }
+  }
+});
+
+test("claim inspection rejects a lease that no longer fits within either task deadline", async () => {
+  for (const target of ["child", "parent"] as const) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      const taskId = target === "child" ? childId : parentId;
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.expiresAt',?) WHERE task_id=?")
+        .run("2026-11-15T07:00:30.000Z", taskId);
+      const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: "2026-11-15T07:00:01.000Z",
+      });
+      expect(inspected).toEqual({
+        accepted: false, executable: false, reason: "claim_not_owned",
+      });
+    } finally { db.close(); }
+  }
+});
