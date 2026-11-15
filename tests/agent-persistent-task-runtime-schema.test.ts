@@ -81,6 +81,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0198_tenant_scoped_human_reviewer_authority.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0199_agent_reviewer_inbox_notifications.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0200_agent_effect_execution_attempts.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0201_agent_effect_verification_evidence.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -994,6 +995,43 @@ describe("persistent agent task runtime migration 0186", () => {
     },{
       attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
     })).toEqual({status:"not_authorized"});
+    const externalReference="provider-ref:verified";
+    const verifiedOutcomeHash="e".repeat(64);
+    expect(()=>db.query(`UPDATE agent_effect_execution_attempts
+      SET status='committed',finished_at_epoch_seconds=?,committed_external_reference=?,outcome_sha256=?
+      WHERE attempt_id=?`).run(Math.floor(Date.now()/1000),externalReference,verifiedOutcomeHash,execution.attemptId)).toThrow();
+    expect(()=>db.query(`UPDATE agent_effect_intents
+      SET status='committed',committed_external_reference=?,outcome_sha256=?
+      WHERE effect_id=?`).run(externalReference,verifiedOutcomeHash,secondPending.effectId)).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
+       created_at_epoch_seconds,idempotency_key)
+      SELECT 'verification:wrong','${execution.attemptId}',effect_id,effect_sha256,payload_sha256,
+       'confirmed_applied','verifier:test','v1','provider','${externalReference}',?,? ,?,'verification:wrong:idem'
+      FROM agent_effect_intents WHERE effect_id=?`).run(Math.floor(Date.now()/1000),"f".repeat(64),
+        Math.floor(Date.now()/1000),secondPending.effectId)).toThrow();
+    const verifiedAt=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
+       created_at_epoch_seconds,idempotency_key)
+      SELECT 'verification:valid',?,effect_id,effect_sha256,payload_sha256,
+       'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:valid:idem'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId);
+    db.query(`UPDATE agent_effect_execution_attempts
+      SET status='committed',finished_at_epoch_seconds=?,committed_external_reference=?,outcome_sha256=?
+      WHERE attempt_id=?`).run(verifiedAt,externalReference,verifiedOutcomeHash,execution.attemptId);
+    db.query(`UPDATE agent_effect_intents
+      SET status='committed',committed_external_reference=?,outcome_sha256=?
+      WHERE effect_id=?`).run(externalReference,verifiedOutcomeHash,secondPending.effectId);
+    expect(db.query("SELECT status FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId))
+      .toEqual({status:"committed"});
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(secondPending.effectId))
+      .toEqual({status:"committed"});
+    expect(()=>db.query("UPDATE agent_effect_verification_evidence SET verifier_id='forged' WHERE verification_id='verification:valid'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_effect_verification_evidence WHERE verification_id='verification:valid'").run()).toThrow();
     const badApprovalSql=`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
