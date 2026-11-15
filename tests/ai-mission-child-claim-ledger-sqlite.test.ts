@@ -1314,6 +1314,14 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       evidenceSha256: "b".repeat(64), observedAt: "2026-11-15T07:00:50.000Z",
     });
     expect(outcome).toMatchObject({ accepted: true, executable: false, outcome: "succeeded" });
+    expect(() => db.query(`INSERT INTO ai_mission_child_effect_reconciliations
+      (reconciliation_id,effect_id,resolved_outcome,provider_receipt_id,evidence_sha256,reconciled_at,reconciler_id)
+      VALUES (?,?,?,?,?,?,?)`).run(
+        "invalid-reconciliation", "effect-intent-01", "succeeded", "provider-order-778",
+        "3".repeat(64), "2026-11-15T07:00:52.000Z", "auditor",
+      )).toThrow();
+    expect(() => db.query("UPDATE ai_mission_child_effect_outcomes SET outcome='failed' WHERE effect_id=?").run("effect-intent-01"))
+      .toThrow();
     const replay = await recordMissionChildEffectOutcome(asD1(db), {
       outcomeId: "effect-outcome-02", effectId: "effect-intent-01",
       outcome: "succeeded", providerReceiptId: "provider-order-778",
