@@ -579,3 +579,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Strengthened database-level initial-claim and reclaim triggers to verify both child and root envelope identity, tenant/principal scope, and non-future task-row timestamps. These invariants now apply even to callers bypassing the TypeScript claim helper.
 - Added SQLite regression coverage for direct claim insertion against future-dated child and parent rows.
 - Changes: recovery fixture `c0de4e7d74af5b44608ffa5e689ad6b201f01700`; reclaim guard `7c2979112057290c41bf7dc9e76b3bd437b6d3d8`; insert guard `7938a70e9d288653c6827ca13e5d82c1bbe4262e`; regression `70de68fa7e30bd59531b940f671b62dd42123254`.
+
+- Read-only claim inspection now independently rejects future-dated child or parent ledger rows, matching the acquisition boundary. SQLite coverage checks each side after a claim has been acquired. Implementation `26c507090ee71339ba5b74154f497313758254dd`; regression `afc7b91c5427e6fd14988c354fce12eb5be85417`.
