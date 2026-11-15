@@ -246,6 +246,7 @@ export async function inspectAiMissionChildExecutionClaim(
         AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
         AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
         AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
+        AND julianday(child.updated_at)<=julianday(?)
         AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(?)
        JOIN ai_task_runs parent
          ON parent.task_id=claim.parent_task_id
@@ -259,6 +260,7 @@ export async function inspectAiMissionChildExecutionClaim(
         AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
         AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
         AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
+        AND julianday(parent.updated_at)<=julianday(?)
         AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
        WHERE claim.task_id=? AND claim.parent_task_id=?
          AND claim.tenant_id=? AND claim.principal_id=?
@@ -267,7 +269,7 @@ export async function inspectAiMissionChildExecutionClaim(
          AND julianday(claim.lease_expires_at)>julianday(?)
        LIMIT 1`,
     ).bind(
-      value.now, value.now, value.taskId, value.parentTaskId,
+      value.now, value.now, value.now, value.now, value.taskId, value.parentTaskId,
       value.tenantId, value.principalId, value.workerId, value.leaseToken,
       value.expectedTaskVersion, value.expectedParentVersion, value.now,
     ).first<{
