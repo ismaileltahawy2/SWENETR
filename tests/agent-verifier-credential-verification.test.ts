@@ -349,7 +349,32 @@ describe("independent verifier bearer authentication", () => {
       "swenetr-verifier-issuer","swenetr-effect-verification",
     );
     expect(result.status).toBe("recorded");
-    expect(lookupCount).toBe(1);
+    const replay=await recordAgentEffectVerificationEvidence(
+      makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
+      {async resolve(){return issuedSecret;}},
+      {
+        sourceSystem:"provider-x",implementationSha256:"c".repeat(64),
+        async readOnlyLookup() {
+          lookupCount++;
+          return {
+            observedAtEpochSeconds:timestamp,
+            providerReference:"provider-record-123",
+            observation:{status:"settled",reference:"provider-record-123"},
+          };
+        },
+        evaluatePostcondition() {
+          return {
+            verdict:"confirmed_applied" as const,
+            externalReference:"provider-record-123",
+            canonicalOutcome:{status:"settled",amountMinor:500},
+          };
+        },
+      },
+      "swenetr-verifier-issuer","swenetr-effect-verification",
+    );
+    expect(replay.status).toBe("recorded");
+    expect(replay.status==="recorded" && result.status==="recorded" && replay.verificationId).toBe(result.verificationId);
+    expect(lookupCount).toBe(2);
     expect(sqlite.query(
       "SELECT verdict,external_reference,verifier_grant_id FROM agent_effect_verification_evidence",
     ).get()).toEqual({
