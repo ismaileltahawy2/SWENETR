@@ -130,11 +130,7 @@ describe("AI agent orchestrator and first runtime", () => {
       handlers,
     });
     expect(invoked).toBe(false);
-    expect(result).toEqual({
-      status: "failed",
-      agentId: "catalog-guide",
-      reason: "handler_unavailable",
-    });
+    expect(result).toEqual({ status: "rejected", reason: "invalid_task" });
   });
 
   test("does not invoke accessor-backed handler registry entries", async () => {
@@ -152,11 +148,7 @@ describe("AI agent orchestrator and first runtime", () => {
       handlers,
     });
     expect(getterCalls).toBe(0);
-    expect(result).toEqual({
-      status: "failed",
-      agentId: "catalog-guide",
-      reason: "handler_unavailable",
-    });
+    expect(result).toEqual({ status: "rejected", reason: "invalid_task" });
   });
 
   test("passes a deeply frozen task scope to the registered agent handler", async () => {
