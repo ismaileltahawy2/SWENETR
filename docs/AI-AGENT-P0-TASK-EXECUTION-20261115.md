@@ -25,3 +25,8 @@ Added `tests/agent-task-execution-state-machine.test.ts` for the positive and ne
 This module does not create dispatch records, acquire/renew leases, run heartbeats, start workers, execute tools, persist state, or resolve external effects. Those operations require an atomic server-side runtime and a D1/Worker concurrency test. In particular, a lost acknowledgement or unknown external outcome must be reconciled from authoritative state; this pure guard does not make retries safe.
 
 No queue, new binding, migration, production database write, commerce/financial action, deployment or public release was added.
+
+
+## Task transition correction (2026-11-15)
+
+The task state machine now allows an explicit policy deny to reach the terminal `denied` state. Tasks placed in `needs_human_review` are no longer stranded: a reviewed task may be re-dispatched only after an explicit resolution, renewed policy allow/approval, capability revalidation and a new dispatch identity; it may fail or cancel only after effect reconciliation. See `src/lib/agents/task-execution-state-machine.ts` and `tests/agent-task-execution-state-machine.test.ts`.
