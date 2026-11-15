@@ -37,7 +37,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** unknown/disabled agent denied; expired/revoked identity denied; forged agent ID ignored; cross-tenant resource denied; capability escalation rejected; child scope widening rejected; stale policy version re-evaluated; secret values absent from logs and repository.
 
-**Status:** Specification defined. Implementation blocked pending authoritative source and schema/binding reconciliation.
+**Status:** Partially implemented at the pure-policy layer: `src/lib/agents/capability-policy.ts` provides exact-scope grant evaluation and non-escalating delegation checks, with `tests/agent-capability-policy.test.ts`. The persisted identity/capability registry, workload authentication, grant storage/revocation and audited policy-change workflow are NOT implemented. Exact-head CI status is tracked separately; no production or platform identity is established by this helper.
 
 ## 2. Unified Mission Orchestrator
 
@@ -53,7 +53,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** cyclic graph rejected; dependency order preserved; parent cancellation blocks children; partial result remains partial; plan mutation invalidates prior authorization; retries do not duplicate effects; budget/deadline exhaustion stops dispatch.
 
-**Status:** Specification defined. Implementation blocked pending source readiness.
+**Status:** Partially implemented at the pure state-contract layer: `src/lib/agents/mission-state-machine.ts` and `tests/agent-mission-state-machine.test.ts` enforce transition evidence and terminal aggregation. Persistent mission planning, dependency graph, orchestration, authorization persistence, budgets/deadlines and cancellation propagation remain NOT implemented.
 
 ## 3. Task Dispatch & Execution Runtime
 
