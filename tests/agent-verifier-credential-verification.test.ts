@@ -199,6 +199,19 @@ describe("independent verifier bearer authentication", () => {
     expect(resolved).toBe(false);
   });
 
+  test("rejects a verifier sharing the executor independence domain", async () => {
+    sqlite.query("UPDATE agent_registry SET domain_key=? WHERE agent_id='agent:executor'")
+      .run("provider-x-independent-domain");
+    let resolved = false;
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken(),
+      { async resolve() { resolved = true; return secret; } },
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal).toBeNull();
+    expect(resolved).toBe(false);
+  });
+
   test("fails closed when the secret store is unavailable", async () => {
     const principal = await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + await makeToken(),
