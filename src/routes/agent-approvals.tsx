@@ -1,0 +1,192 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import {
+  decideHumanAgentEffectApproval,
+  listHumanAgentApprovalQueue,
+  readHumanAgentApprovalDetail,
+} from "@/lib/api/agent-control-plane.functions";
+
+export const Route = createFileRoute("/agent-approvals")({
+  component: HumanAgentApprovalsPage,
+});
+
+type QueueResult = Awaited<ReturnType<typeof listHumanAgentApprovalQueue>>;
+type QueueItem = QueueResult["items"][number];
+type DetailResult = Awaited<ReturnType<typeof readHumanAgentApprovalDetail>>;
+
+function formatTime(epochSeconds: number) {
+  return new Intl.DateTimeFormat("ar-EG", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(epochSeconds * 1000));
+}
+
+function HumanAgentApprovalsPage() {
+  const [items, setItems] = useState<QueueItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<DetailResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function refreshQueue() {
+    const result = await listHumanAgentApprovalQueue();
+    setItems(result.items);
+    if (selectedId && !result.items.some((item) => item.effect_id === selectedId)) {
+      setSelectedId(null);
+      setDetail(null);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    void listHumanAgentApprovalQueue()
+      .then((result) => {
+        if (active) setItems(result.items);
+      })
+      .catch(() => {
+        if (active) setError("تعذر تحميل قائمة المراجعة. تحقق من تسجيل الدخول ومنح المراجعة.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function openDetail(effectId: string) {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    setSelectedId(effectId);
+    setDetail(null);
+    try {
+      const result = await readHumanAgentApprovalDetail({ data: { effectId } });
+      if (result.status !== "available") {
+        setError(result.status === "integrity_error"
+          ? "فشل التحقق من سلامة بيانات التأثير؛ تم حجب المحتوى."
+          : "لم تعد هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
+        return;
+      }
+      setDetail(result);
+    } catch {
+      setError("تعذر قراءة تفاصيل التأثير ضمن صلاحياتك الحالية.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decide(decision: "approved" | "rejected") {
+    if (!selectedId || !detail || busy) return;
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await decideHumanAgentEffectApproval({
+        data: {
+          effectId: selectedId,
+          decision,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      if (result.status === "approved" || result.status === "rejected" ||
+          result.status === "already_decided") {
+        setMessage(decision === "approved"
+          ? "تم تسجيل الموافقة. لم يبدأ أي تنفيذ خارجي."
+          : "تم تسجيل الرفض. لن يُسمح ببدء هذا التأثير.");
+        setSelectedId(null);
+        setDetail(null);
+        await refreshQueue();
+      } else {
+        setError("لم تُقبل المراجعة؛ قد تكون الصلاحية أو المهلة أو حالة المهمة قد تغيرت.");
+        await refreshQueue();
+      }
+    } catch {
+      setError("تعذر تسجيل القرار. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="sw-page sw-dashboard-page" dir="rtl">
+      <header className="sw-nav">
+        <a className="sw-brand" href="/">
+          <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
+        </a>
+        <a className="sw-nav-cta" href="/dashboard">لوحة الحساب ↗</a>
+      </header>
+
+      <section className="sw-dashboard-state">
+        <p className="sw-overline">TENANT-SCOPED HUMAN REVIEW</p>
+        <h1>مراجعة <em>مقترحات الوكلاء</em></h1>
+        <p>تعرض هذه الصفحة التأثيرات المعلقة الواقعة داخل نطاق التفويض الممنوح لحسابك فقط.</p>
+        <p><strong>الموافقة لا تنفذ الإجراء الخارجي.</strong> إنها تسجل قرار المراجعة فقط؛ التنفيذ الخارجي ما زال معطلاً.</p>
+        <button type="button" disabled={busy} onClick={() => {
+          setLoading(true);
+          setError(null);
+          void refreshQueue().catch(() => setError("تعذر تحديث قائمة المراجعة."))
+            .finally(() => setLoading(false));
+        }}>تحديث القائمة</button>
+        {loading && <p role="status">جارٍ تحميل الطلبات...</p>}
+        {error && <p role="alert">{error}</p>}
+        {message && <p role="status">{message}</p>}
+      </section>
+
+      <section className="sw-dashboard-state">
+        <h2>طلبات المراجعة المتاحة ({items.length})</h2>
+        {items.length === 0 && !loading ? (
+          <p>لا توجد طلبات معلقة ضمن نطاق صلاحياتك حالياً.</p>
+        ) : (
+          <div className="sw-table-wrap">
+            <table className="sw-data-table">
+              <thead>
+                <tr><th>نوع التأثير</th><th>المستأجر</th><th>المورد</th><th>العملية</th><th>انتهاء الصلاحية</th><th>التفاصيل</th></tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.effect_id}>
+                    <td>{item.effect_type}</td>
+                    <td>{item.tenant_id}</td>
+                    <td>{item.resource_type} / {item.resource_id}</td>
+                    <td>{item.operation}</td>
+                    <td>{formatTime(item.expires_at_epoch_seconds)}</td>
+                    <td>
+                      <button type="button" disabled={busy} onClick={() => void openDetail(item.effect_id)}>
+                        {selectedId === item.effect_id ? "محدد" : "مراجعة"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {detail?.status === "available" && (
+        <section className="sw-dashboard-state">
+          <h2>تفاصيل التأثير</h2>
+          <dl className="sw-owner-module-grid">
+            <div className="sw-owner-module"><dt>معرف التأثير</dt><dd>{detail.effect.effectId}</dd></div>
+            <div className="sw-owner-module"><dt>نوع التأثير</dt><dd>{detail.effect.effectType}</dd></div>
+            <div className="sw-owner-module"><dt>المورد</dt><dd>{detail.effect.resourceType} / {detail.effect.resourceId}</dd></div>
+            <div className="sw-owner-module"><dt>العملية</dt><dd>{detail.effect.operation}</dd></div>
+            <div className="sw-owner-module"><dt>إصدار السياسة</dt><dd>{detail.effect.policyVersion}</dd></div>
+            <div className="sw-owner-module"><dt>ينتهي في</dt><dd>{formatTime(detail.effect.expiresAtEpochSeconds)}</dd></div>
+          </dl>
+          <h3>محتوى المقترح</h3>
+          <pre>{JSON.stringify(detail.effect.payload, null, 2)}</pre>
+          <p>بصمة التأثير: <code>{detail.effect.effectSha256}</code></p>
+          <p>بصمة المحتوى: <code>{detail.effect.payloadSha256}</code></p>
+          <div className="sw-owner-module-grid">
+            <button type="button" disabled={busy} onClick={() => void decide("approved")}>اعتماد المقترح</button>
+            <button type="button" disabled={busy} onClick={() => void decide("rejected")}>رفض المقترح</button>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
