@@ -105,6 +105,7 @@ function seed() {
     );
     CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT);
     CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT);
+    CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT);
     INSERT INTO agent_verifier_registry VALUES (
       'verifier:provider-readback','1.0.0','provider-x','provider-x-independent-domain',
       '${"c".repeat(64)}','active','authoritative_read_only'
@@ -124,6 +125,7 @@ function seed() {
     );
     INSERT INTO agent_tasks VALUES ('task:one','tenant:one');
     INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor');
+    INSERT INTO agent_registry VALUES ('agent:executor','commerce-execution');
   `);
   sqlite.exec(migration);
   sqlite.query(`
