@@ -92,6 +92,7 @@ async function setup() {
     "0222_ai_mission_child_execution_start_binding.sql",
     "0223_ai_mission_child_execution_effect_settlement_guard.sql",
     "0224_ai_mission_child_execution_claim_deadline.sql",
+    "0225_ai_mission_child_effect_start_timestamp_guard.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1575,5 +1576,57 @@ test("execution settlement waits for every prepared effect receipt and unknown-o
     expect(settled).toMatchObject({
       accepted: true, status: "completed", phase: "completed",
     });
+  } finally { db.close(); }
+});
+
+
+test("effect intent cannot be timestamped before the persisted execution start", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await commitTestDispatch(db);
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-effect-start-time", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "worker-executor",
+      leaseToken: "execution-effect-start-time-token",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
+    });
+    await startMissionChildExecution(asD1(db), {
+      executionId: "execution-effect-start-time", workerId: "worker-executor",
+      leaseToken: "execution-effect-start-time-token",
+      startedAt: "2026-11-15T07:00:47.000Z",
+    });
+    const contract = createMissionChildEffectContract({
+      taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "publish-order",
+    }, "manual_no_retry");
+    if (!contract) throw new Error("effect contract expected");
+    const beforeStart = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-before-start", executionId: "execution-effect-start-time",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "publish",
+      payload: { orderId: "order-before-start" },
+      preparedAt: "2026-11-15T07:00:46.500Z",
+    });
+    expect(beforeStart).toMatchObject({
+      accepted: false, executable: false, reason: "persistence_failed",
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_intents")
+      .get()).toEqual({ count: 0 });
+    const afterStart = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-after-start", executionId: "execution-effect-start-time",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "publish",
+      payload: { orderId: "order-after-start" },
+      preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(afterStart).toMatchObject({ accepted: true, executable: false });
   } finally { db.close(); }
 });
