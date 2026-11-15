@@ -1210,7 +1210,7 @@ test("expired reservation is distinguishable from an expired running execution",
       taskId: childId, workerId: "effect-worker",
       leaseToken: "effect-execution-token-0001",
       startedAt: "2026-11-15T07:00:46.000Z",
-      leaseExpiresAt: "2026-11-15T07:05:00.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
     });
     expect(lease).toMatchObject({ accepted: true });
     const started = await startMissionChildExecution(asD1(db), {
@@ -1354,7 +1354,7 @@ test("unknown external effect is reconciled with new immutable evidence, never r
       taskId: childId, workerId: "effect-worker",
       leaseToken: "effect-reconcile-token-0001",
       startedAt: "2026-11-15T07:00:46.000Z",
-      leaseExpiresAt: "2026-11-15T07:05:00.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
     });
     await startMissionChildExecution(asD1(db), {
       executionId: "effect-reconcile-execution", workerId: "effect-worker",
