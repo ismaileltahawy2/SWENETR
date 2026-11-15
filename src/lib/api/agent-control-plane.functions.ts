@@ -598,9 +598,9 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
 
 const humanReviewerGrantInput = z.object({
   reviewerUserId: z.string().trim().min(1).max(160),
-  tenantId: z.string().trim().min(1).max(160),
+  tenantId: z.string().trim().min(1).max(160).refine(value => value !== "*"),
   capabilityId: z.string().trim().min(1).max(160),
-  resourceId: z.string().trim().min(1).max(240),
+  resourceId: z.string().trim().min(1).max(240).refine(value => value !== "*"),
   notBeforeEpochSeconds: z.number().int().positive(),
   expiresAtEpochSeconds: z.number().int().positive(),
   idempotencyKey: z.string().trim().min(12).max(160),
@@ -613,7 +613,8 @@ export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
     const actorId = await requireConfiguredOwner();
     const db = requireDatabase();
     const now = Math.floor(Date.now()/1000);
-    if (data.notBeforeEpochSeconds < now || data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds) {
+    if (data.notBeforeEpochSeconds < now || data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds ||
+        data.expiresAtEpochSeconds > now + 90 * 24 * 60 * 60) {
       return { status: "invalid_scope" as const };
     }
     const prior = await db.prepare(
