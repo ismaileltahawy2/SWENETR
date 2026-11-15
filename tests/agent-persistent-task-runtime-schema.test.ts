@@ -13,6 +13,7 @@ import { createAgentMissionDraft } from "../src/lib/agents/create-agent-mission.
 import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server";
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
+import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -392,6 +393,26 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
+
+
+  test("reads mission progress only for the requester or an authorized tenant reader", async () => {
+    const owner = {
+      authenticated: true as const, principalType: "user" as const,
+      principalId: "user:owner", tenantId: "tenant:test", canReadTenantMissions: false,
+    };
+    const result = await readAgentMissionProgress(makeD1Adapter(db),owner,"mission:test");
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.progress).toMatchObject({ status: "ready", totalTasks: 1, eligibleTaskKeys: ["read-one"] });
+    const otherUser = await readAgentMissionProgress(makeD1Adapter(db),{
+      ...owner, principalId: "user:other",
+    },"mission:test");
+    expect(otherUser.status).toBe("not_authorized");
+    const tenantReader = await readAgentMissionProgress(makeD1Adapter(db),{
+      ...owner, principalId: "user:auditor", canReadTenantMissions: true,
+    },"mission:test");
+    expect(tenantReader.status).toBe("ok");
+  });
 
   test("persists an authenticated mission draft, task schemas and dependency DAG idempotently", async () => {
     const now = Math.floor(Date.now()/1000);
