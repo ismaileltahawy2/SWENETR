@@ -1,7 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { AiTaskAuthorizationContext } from "./task-authorization";
 import type { SwenetrRole } from "./capability-registry";
-import type { AgentHandler } from "./agent-orchestrator";
 import { authorizeClaimedMissionChildForDispatch } from "./mission-child-final-authorization";
 import { commitAuthorizedMissionChildDispatch } from "./mission-child-dispatch-ledger";
 import { snapshotPlainData } from "./plain-data-snapshot";
@@ -50,8 +49,6 @@ export async function authorizeAndCommitMissionChildDispatch(
     authorizationCheckedAt: string;
     dispatchedAt: string;
     authorization: AiTaskAuthorizationContext;
-    /** Transitional caller-supplied map; not trusted registry authority. */
-    handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<MissionChildDispatchServiceResult> {
   if (!input || typeof input !== "object" || Array.isArray(input) ||
@@ -62,7 +59,7 @@ export async function authorizeAndCommitMissionChildDispatch(
   const allowed = new Set([
     "taskId","parentTaskId","tenantId","principalId","workerId","leaseToken",
     "expectedTaskVersion","expectedParentVersion","role","authorizationCheckedAt",
-    "dispatchedAt","authorization","handlers",
+    "dispatchedAt","authorization",
   ]);
   if (Reflect.ownKeys(input).some((key) =>
     typeof key !== "string" || !allowed.has(key) || !("value" in (descriptors[key] ?? {}))
@@ -79,9 +76,7 @@ export async function authorizeAndCommitMissionChildDispatch(
     authorizationCheckedAt: read("authorizationCheckedAt"),
     dispatchedAt: read("dispatchedAt"), authorization: read("authorization"),
   });
-  const handlers = read("handlers");
-  if (!safe || typeof safe !== "object" || Array.isArray(safe) ||
-      !handlers || typeof handlers !== "object" || Array.isArray(handlers)) {
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
     return { accepted: false, executable: false, stage: "authorization", reason: "invalid_input" };
   }
   const value = safe as Omit<typeof input, "handlers">;
@@ -97,7 +92,6 @@ export async function authorizeAndCommitMissionChildDispatch(
     role: value.role,
     now: value.authorizationCheckedAt,
     authorization: value.authorization,
-    handlers: handlers as Readonly<Record<string, AgentHandler | undefined>>,
   });
   if (!authorization.accepted) {
     return {
