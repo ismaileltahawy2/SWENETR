@@ -607,6 +607,49 @@ test("composes the verified persisted snapshot with server authorization and han
   }
 });
 
+
+test("persisted dispatch readiness uses the authorization snapshot captured before asynchronous ledger reads", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const context = {
+      authenticated: true, actorId: principalId, role: "customer" as const,
+      tenantId, now, resourceOwners: {},
+    };
+    const pending = planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer", now,
+      authorizationByTaskId: { [childId]: context },
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    // The caller mutates its original object after dispatch planning has
+    // synchronously snapshotted it but before the asynchronous DB read resolves.
+    context.actorId = "attacker";
+    context.role = "merchant";
+    const result = await pending;
+    expect(result).toMatchObject({
+      accepted: true,
+      executable: false,
+      readiness: {
+        accepted: true,
+        executable: false,
+        ready: [{ stepId: "catalog", taskId: childId, expectedVersion: 0 }],
+      },
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "queued", version: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("persisted dispatch readiness fails closed when per-child authorization context is missing", async () => {
   const db = createDb();
   try {
