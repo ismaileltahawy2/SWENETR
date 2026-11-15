@@ -265,6 +265,21 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(claimed.status).toBe("claimed");
     if (claimed.status !== "claimed") return;
+
+    // The key deduplicates the immutable claim event, but cannot replay the
+    // raw bearer token. A second claim attempt must not mint another lease.
+    const replayedClaim = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", dispatchId: "dispatch:runtime", workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:runtime:idem", leaseDurationSeconds: 60,
+    });
+    expect(replayedClaim.status).toBe("not_authorized");
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_leases WHERE task_id='task:test'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test' AND reason_code='workload_claimed'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT lease_token_sha256 FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId))
+      .toEqual({ lease_token_sha256: await crypto.subtle.digest("SHA-256", new TextEncoder().encode(claimed.leaseToken)).then(d => Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("")) });
+
     const badStart = await startAgentTask(makeD1Adapter(db), {
       taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:runtime",
       workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
