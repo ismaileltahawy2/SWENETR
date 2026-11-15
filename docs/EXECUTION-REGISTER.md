@@ -5791,3 +5791,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added SQLite coverage for credential rotation/version sequencing and a provisioned token successfully authenticating against the exact attempt and grant.
 - [ ] CircleCI for implementation/test commit `8fb28a0c62f1578478031252cf1b452159957742` is pending; the combined verifier credential work is not yet marked CI-passing.
 - [ ] No production secret-store binding exists in the current Trade app bindings. No owner-facing provisioning API, credential revocation API, provider readback adapter, postcondition evaluator, or evidence writer is connected. No production credential or migration has been applied.
+
+- [x] Added `revokeAgentVerifierCredential`: audited, immutable credential revocation in D1 precedes secret deletion; if deletion is unconfirmed the credential remains unusable and the secret reference must be quarantined.
+- [x] Provisioning and authentication now bind a live `started` attempt to the exact current lease generation, active workload/agent, running task and unexpired unreleased lease. `outcome_unknown` remains eligible for read-only reconciliation after executor lease expiry.
+- [x] CircleCI passed for the verifier credential provisioning and lease-fencing implementation commit `75e779bc3dcefc475d826b04d06bd09920bbd8e6` (workflow: https://app.circleci.com/workflow/4e40d4ca-ee24-497e-8990-9ef7e0f4b082/job/e6f803a5-7159-487d-b00a-9c68b0dc96e9). The later combined test-fixture commits remain pending at the time of this entry.
