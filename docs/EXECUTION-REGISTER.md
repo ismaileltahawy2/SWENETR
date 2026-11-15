@@ -863,3 +863,6 @@ Pass 24 transport inventory drift guard: added `tests/ai-server-function-transpo
 - Verified full task audit is denied to a merchant and the separate financial-owner identity, while the dedicated test AI admin can read the audit.
 - No runtime, production configuration, financial policy, schema, migration or execution permission changed.
 - Exact-head CI pending; approval consumption and execution dispatch remain outside this pass.
+
+
+Pass 25 read-to-execute boundary: added a Worker/RPC test in which the configured AI admin attempts to approve the populated read-mode task. The request must fail with `approval_scope_mismatch`; post-request D1 counts must remain `1|4|1|0|0|0|0`. No approval, consumption, action manifest or execution plan is created.
