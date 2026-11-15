@@ -5607,3 +5607,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Add a regression test proving a matching idempotency key cannot replay across tenant scope or after reviewer authorization is absent.
 - [ ] Re-run the complete test suite and verify the exact commit's CI result. The first observed CircleCI status for commit `a0e9917a7936fb6c5bc7fb6474a78f86a567ead6` was **pending**; no test pass is claimed.
 - [ ] Keep human-review resume, effect authorization/execution and Worker exposure disabled until their separate authorization, dispatch and reconciliation gates are implemented and tested.
+
+
+## Human-review replay regression coverage — 2026-11-15
+
+- [x] Added a regression test in `tests/agent-persistent-task-runtime-schema.test.ts` proving an existing idempotency key cannot disclose a review result to a caller from another tenant.
+- [x] Added a same-tenant/different-requester denial case when tenant-wide review permission is absent.
+- [x] Added an authorized replay case proving the evidence verifier is not re-run after a matching authorized resolution.
+- [ ] Await the exact test commit's CircleCI result before marking this coverage tested. Commit: `4418bea2e066e6683bf3c4a8e266d236f93eafae`; observed status: **pending**.
+- [ ] Do not enable review resume, effect authorization/execution, or worker dispatch as part of this regression change.
