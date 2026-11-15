@@ -855,6 +855,76 @@ VALUES
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
 
+  // AI endpoints must preserve the human/session/role boundary over the real
+  // Worker RPC transport. These negative-path requests must not create any AI
+  // task, state-event, result, approval, manifest or execution-plan records.
+  const readAiCommerceResourceId = findRpcId("readAiCommerceResource");
+  const prepareAiSupplierWorkspaceId = findRpcId("prepareAiSupplierWorkspace");
+  const approveAiTaskId = findRpcId("approveAiTask");
+  const listMyAiTaskRunsId = findRpcId("listMyAiTaskRuns");
+  const listPendingAiTaskApprovalsId = findRpcId("listPendingAiTaskApprovals");
+  const aiLedgerCountSql = "SELECT (SELECT COUNT(*) FROM ai_task_runs)||'|'||(SELECT COUNT(*) FROM ai_task_state_events)||'|'||(SELECT COUNT(*) FROM ai_task_results)||'|'||(SELECT COUNT(*) FROM ai_human_approval_records)||'|'||(SELECT COUNT(*) FROM ai_human_approval_consumptions)||'|'||(SELECT COUNT(*) FROM ai_action_manifests)||'|'||(SELECT COUNT(*) FROM ai_task_execution_plans) AS state;";
+  const aiLedgerCountsBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
+
+  const unauthenticatedAiHistory = await getServerFunction(listMyAiTaskRunsId);
+  if (unauthenticatedAiHistory.response.status >= 500 || !unauthenticatedAiHistory.body.includes("unauthenticated")) {
+    throw new Error("Unauthenticated AI task-history RPC did not fail closed: HTTP " + unauthenticatedAiHistory.response.status + " " + unauthenticatedAiHistory.body.slice(0, 800));
+  }
+  const merchantAiHistory = await getServerFunction(listMyAiTaskRunsId, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantAiHistory.response.status >= 500 || !merchantAiHistory.body.includes('"tasks"')) {
+    throw new Error("Authenticated human task-history RPC did not return its scoped task projection: HTTP " + merchantAiHistory.response.status + " " + merchantAiHistory.body.slice(0, 800));
+  }
+
+  const merchantCannotPrepareSupplierWorkspace = await postServerFunction(prepareAiSupplierWorkspaceId, {
+    capabilityId: "supplier.workspace.prepare",
+    requestId: "30000000-0000-4000-8000-000000000001",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantCannotPrepareSupplierWorkspace.response.status >= 500 ||
+      !merchantCannotPrepareSupplierWorkspace.body.includes("supplier_identity_required")) {
+    throw new Error("Non-supplier role crossed the supplier AI preparation boundary: HTTP " +
+      merchantCannotPrepareSupplierWorkspace.response.status + " " + merchantCannotPrepareSupplierWorkspace.body.slice(0, 800));
+  }
+
+  const merchantCannotReadCustomerTimeline = await postServerFunction(readAiCommerceResourceId, {
+    capabilityId: "orders.customer.timeline.read-own",
+    requestId: "30000000-0000-4000-8000-000000000002",
+    orderId: "rpc-order-own",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantCannotReadCustomerTimeline.response.status >= 500 ||
+      !merchantCannotReadCustomerTimeline.body.includes("resource_scope_mismatch")) {
+    throw new Error("Merchant role crossed the customer-only AI timeline capability boundary: HTTP " +
+      merchantCannotReadCustomerTimeline.response.status + " " + merchantCannotReadCustomerTimeline.body.slice(0, 800));
+  }
+
+  const nonAdminApprovalQueue = await getServerFunction(listPendingAiTaskApprovalsId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (nonAdminApprovalQueue.response.status >= 500 ||
+      !nonAdminApprovalQueue.body.includes("not_authorized")) {
+    throw new Error("Non-admin merchant was not denied the AI human-approval queue: HTTP " +
+      nonAdminApprovalQueue.response.status + " " + nonAdminApprovalQueue.body.slice(0, 800));
+  }
+
+  const nonAdminApprovalAttempt = await postServerFunction(approveAiTaskId, {
+    taskId: "30000000-0000-4000-8000-000000000003",
+    approvalId: "rpc-ai-approval-forbidden",
+    resourceType: "order",
+    resourceId: "rpc-order-own",
+    policyVersion: "rpc-test-policy-v1",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (nonAdminApprovalAttempt.response.status >= 500 ||
+      !nonAdminApprovalAttempt.body.includes("not_authorized")) {
+    throw new Error("Non-admin merchant was not denied AI approval recording: HTTP " +
+      nonAdminApprovalAttempt.response.status + " " + nonAdminApprovalAttempt.body.slice(0, 800));
+  }
+
+  const aiLedgerCountsAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
+  if (aiLedgerCountsAfter !== aiLedgerCountsBefore) {
+    throw new Error("Rejected/prepare-only AI RPC requests changed AI ledger counts: before=" +
+      aiLedgerCountsBefore + " after=" + aiLedgerCountsAfter);
+  }
+  console.log("[http-rpc-security] real Worker RPC verified unauthenticated AI history denial, authenticated task-history projection, supplier-role isolation, customer-timeline role isolation, admin-only approval queue/recording, and zero AI ledger writes on rejected requests.");
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
