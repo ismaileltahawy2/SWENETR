@@ -72,6 +72,7 @@ async function setup() {
     "0209_ai_mission_child_links.sql",
     "0210_ai_mission_dependency_persistence_guard.sql",
     "0211_ai_mission_child_execution_claims.sql",
+    "0212_ai_mission_child_claim_guards.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -303,5 +304,21 @@ test("claim inspection fails closed after the parent version or state changes", 
       now: "2026-11-15T07:00:02.000Z",
     });
     expect(inspected).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
+  } finally { db.close(); }
+});
+
+test("database guards reject early claim replacement and claim deletion", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(() => db.query(`UPDATE ai_mission_child_claims
+      SET attempt=attempt+1,claimed_at=?,lease_expires_at=?
+      WHERE task_id=?`).run(
+      "2026-11-15T07:01:00.000Z", "2026-11-15T07:03:00.000Z", childId,
+    )).toThrow();
+    expect(() => db.query("DELETE FROM ai_mission_child_claims WHERE task_id=?").run(childId))
+      .toThrow();
+    expect(db.query("SELECT attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
+      .toEqual({ attempt: 1 });
   } finally { db.close(); }
 });
