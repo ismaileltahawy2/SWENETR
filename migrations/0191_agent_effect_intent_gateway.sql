@@ -67,9 +67,11 @@ WHEN NOT EXISTS (
     AND d.workload_id=NEW.workload_id
     AND d.grant_id=NEW.grant_id
     AND d.policy_decision_id=NEW.policy_decision_id
+    AND d.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
     AND l.dispatch_id=NEW.dispatch_id
     AND l.workload_id=NEW.workload_id
     AND l.released_at_epoch_seconds IS NULL
+    AND l.expires_at_epoch_seconds>=NEW.expires_at_epoch_seconds
     AND l.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
     AND w.agent_id=t.assigned_agent_id
     AND w.status='active'
