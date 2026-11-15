@@ -77,6 +77,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0196_agent_approval_revocation_boundary.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0197_agent_approval_evidence_immutable.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0198_tenant_scoped_human_reviewer_authority.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0199_agent_reviewer_inbox_notifications.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -899,6 +900,20 @@ describe("persistent agent task runtime migration 0186", () => {
       VALUES ('reviewer-grant:exact','reviewer:test','tenant:test','cap:human','record','record:1',
        'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:exact:idem')`)
       .run(now-1,now+300,now-1);
+    expect(()=>db.query(`INSERT INTO agent_review_notifications
+      (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
+      VALUES ('review-notification:wrong','reviewer:test',?,'reviewer-grant:wrong',
+       'approval_requested','Review','Wrong resource',?)`).run(pending.effectId,now)).toThrow();
+    db.query(`INSERT INTO agent_review_notifications
+      (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
+      VALUES ('review-notification:exact','reviewer:test',?,'reviewer-grant:exact',
+       'approval_requested','Review','Exact scoped request',?)`).run(pending.effectId,now);
+    expect(db.query("SELECT user_id,effect_id,read_at_epoch_seconds FROM agent_review_notifications WHERE notification_id='review-notification:exact'").get())
+      .toEqual({user_id:"reviewer:test",effect_id:pending.effectId,read_at_epoch_seconds:null});
+    db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=? WHERE notification_id='review-notification:exact'").run(now+1);
+    expect(()=>db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=NULL WHERE notification_id='review-notification:exact'").run()).toThrow();
+    expect(()=>db.query("UPDATE agent_review_notifications SET user_id='owner:test' WHERE notification_id='review-notification:exact'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_review_notifications WHERE notification_id='review-notification:exact'").run()).toThrow();
     const badApprovalSql=`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
