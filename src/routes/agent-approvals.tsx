@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import {
   decideHumanAgentEffectApproval,
   listHumanAgentApprovalQueue,
+  listMyAgentReviewNotifications,
+  markMyAgentReviewNotificationRead,
   readHumanAgentApprovalDetail,
 } from "@/lib/api/agent-control-plane.functions";
 
@@ -13,6 +15,8 @@ export const Route = createFileRoute("/agent-approvals")({
 type QueueResult = Awaited<ReturnType<typeof listHumanAgentApprovalQueue>>;
 type QueueItem = QueueResult["items"][number];
 type DetailResult = Awaited<ReturnType<typeof readHumanAgentApprovalDetail>>;
+type InboxResult = Awaited<ReturnType<typeof listMyAgentReviewNotifications>>;
+type InboxItem = InboxResult["notifications"][number];
 
 function formatTime(epochSeconds: number) {
   return new Intl.DateTimeFormat("ar-EG", {
@@ -23,6 +27,7 @@ function formatTime(epochSeconds: number) {
 
 function HumanAgentApprovalsPage() {
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [notifications, setNotifications] = useState<InboxItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,19 +36,39 @@ function HumanAgentApprovalsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   async function refreshQueue() {
-    const result = await listHumanAgentApprovalQueue();
+    const [result, inbox] = await Promise.all([
+      listHumanAgentApprovalQueue(),
+      listMyAgentReviewNotifications(),
+    ]);
     setItems(result.items);
+    setNotifications(inbox.notifications);
     if (selectedId && !result.items.some((item) => item.effect_id === selectedId)) {
       setSelectedId(null);
       setDetail(null);
     }
   }
 
+  async function acknowledgeNotification(notificationId: string) {
+    const result = await markMyAgentReviewNotificationRead({
+      data: { notificationId },
+    });
+    if (result.status === "read" || result.status === "already_read") {
+      setNotifications((current) => current.map((item) =>
+        item.notification_id === notificationId
+          ? { ...item, read_at_epoch_seconds: item.read_at_epoch_seconds ?? Math.floor(Date.now() / 1000) }
+          : item
+      ));
+    }
+  }
+
   useEffect(() => {
     let active = true;
-    void listHumanAgentApprovalQueue()
-      .then((result) => {
-        if (active) setItems(result.items);
+    void Promise.all([listHumanAgentApprovalQueue(), listMyAgentReviewNotifications()])
+      .then(([result, inbox]) => {
+        if (active) {
+          setItems(result.items);
+          setNotifications(inbox.notifications);
+        }
       })
       .catch(() => {
         if (active) setError("تعذر تحميل قائمة المراجعة. تحقق من تسجيل الدخول ومنح المراجعة.");
@@ -133,6 +158,37 @@ function HumanAgentApprovalsPage() {
         {loading && <p role="status">جارٍ تحميل الطلبات...</p>}
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
+      </section>
+
+      <section className="sw-dashboard-state">
+        <h2>صندوق وارد المراجعة ({notifications.filter((item) => item.read_at_epoch_seconds === null).length} غير مقروء)</h2>
+        {notifications.length === 0 ? (
+          <p>لا توجد إشعارات مراجعة نشطة ضمن تفويضاتك الحالية.</p>
+        ) : (
+          <div className="sw-table-wrap">
+            <table className="sw-data-table">
+              <thead><tr><th>الإشعار</th><th>المستأجر</th><th>المورد</th><th>تاريخ الوصول</th><th>الحالة</th><th>فتح</th></tr></thead>
+              <tbody>
+                {notifications.map((notification) => (
+                  <tr key={notification.notification_id}>
+                    <td><strong>{notification.title}</strong><p>{notification.message}</p></td>
+                    <td>{notification.tenant_id}</td>
+                    <td>{notification.resource_type} / {notification.resource_id}</td>
+                    <td>{formatTime(notification.created_at_epoch_seconds)}</td>
+                    <td>{notification.read_at_epoch_seconds === null ? "جديد" : "مقروء"}</td>
+                    <td>
+                      <button type="button" disabled={busy} onClick={() => {
+                        void acknowledgeNotification(notification.notification_id)
+                          .then(() => openDetail(notification.effect_id))
+                          .catch(() => setError("تعذر تحديث الإشعار أو فتح المقترح."));
+                      }}>فتح المقترح</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="sw-dashboard-state">
