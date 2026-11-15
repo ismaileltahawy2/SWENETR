@@ -337,6 +337,45 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(authorizedAuditorRead.status).toBe("ok");
   });
 
+  test("recovers a claimed task when the one-time claim response is lost", async () => {
+    const realNow = Date.now;
+    const initialNow = Math.floor(realNow()/1000);
+    const principal = { authenticated:true as const, workloadId:"workload:test", agentId:"agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:lost-claim:idem",dispatchLifetimeSeconds:120,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed = await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:lost-response:idem",leaseDurationSeconds:15,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+
+    // Simulate the worker losing the one-time response. The token is deliberately
+    // not reused; advance the clock beyond the persisted lease expiry instead.
+    Date.now = () => (claimed.expiresAtEpochSeconds + 1) * 1000;
+    try {
+      const recovered = await recoverExpiredAgentTask(makeD1Adapter(db),{
+        taskId:"task:test",leaseId:claimed.leaseId,idempotencyKey:"recover:lost-claim:idem",
+      });
+      expect(recovered.status).toBe("expired");
+      expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+        .toEqual({status:"expired"});
+      expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId))
+        .toMatchObject({terminal_reason:"lease_expired_before_execution"});
+      const replay = await claimAgentTask(makeD1Adapter(db),{
+        taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+        agentId:"agent:test",idempotencyKey:"claim:lost-response:idem",leaseDurationSeconds:15,
+      });
+      expect(replay.status).toBe("not_authorized");
+    } finally {
+      Date.now = realNow;
+    }
+    expect(initialNow).toBeLessThanOrEqual(claimed.expiresAtEpochSeconds);
+  });
+
   test("rejects completion when the registered output schema validator rejects the result", async () => {
     const now = Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:reject','task:test','workload:test','grant:test','decision:test',1,?,4102444800,'dispatch:reject:idem')").run(now);
