@@ -776,6 +776,7 @@ async function executeAiCommerceResourceRead(
       return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData, answer };
     };
 
+    const readHandlers = createServerCommerceReadHandlers(db);
     try {
     switch (capabilityId) {
       case "catalog.public.read": {
@@ -785,7 +786,7 @@ async function executeAiCommerceResourceRead(
         const dispatched = await dispatchAgentTask({
           task: data,
           authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -798,7 +799,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -811,7 +812,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -824,7 +825,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -837,7 +838,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -850,7 +851,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -863,7 +864,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -876,7 +877,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: createServerCommerceReadHandlers(db),
+          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
