@@ -218,9 +218,31 @@ export async function prepareAgentEffect(
       ).bind(crypto.randomUUID(),input.workloadId,
         status === "approval_pending" ? "agent.effect_approval_requested" : "agent.effect_intent_prepared",
         effectId,auditDetails,auditHash,input.idempotencyKey+":audit",now,effectId),
+      db.prepare(
+        `INSERT OR IGNORE INTO agent_review_notifications
+         (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
+         SELECT lower(hex(randomblob(16))),reviewer.reviewer_user_id,e.effect_id,reviewer.grant_id,
+           'approval_requested','مقترح وكيل يحتاج مراجعتك',
+           'يوجد مقترح ضمن نطاق التفويض الممنوح لك. افتح مركز المراجعة لفحصه.',?
+         FROM agent_effect_intents e
+         JOIN agent_tasks t ON t.task_id=e.task_id
+         JOIN agent_missions m ON m.mission_id=t.mission_id
+         JOIN agent_reviewer_grants reviewer
+           ON reviewer.tenant_id=t.tenant_id
+          AND reviewer.capability_id=t.required_capability_id
+          AND reviewer.resource_type=e.resource_type
+          AND reviewer.resource_id=e.resource_id
+          AND reviewer.operation=e.operation
+          AND reviewer.policy_version=e.policy_version
+          AND reviewer.status='active'
+          AND reviewer.not_before_epoch_seconds<=?
+          AND reviewer.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
+         WHERE e.effect_id=? AND e.status='approval_pending' AND e.approval_class='human'
+           AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=reviewer.reviewer_user_id)`,
+      ).bind(now,now,effectId),
     ]);
     if (batch.some(result => result.success !== true) ||
-        batch.some(result => (result.meta?.changes ?? 0) !== 1)) return { status: "rejected" };
+        !batch[0]?.meta?.changes || !batch[1]?.meta?.changes) return { status: "rejected" };
   } catch {
     return { status: "conflict" };
   }
