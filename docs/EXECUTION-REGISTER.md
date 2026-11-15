@@ -5384,3 +5384,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added SQLite-backed service tests for exact allow, missing grant, owner approval required, suspended identity and unknown workload behavior.
 - [ ] Exact-head CI pending; no local Bun/Wrangler run. No workload token verifier exists yet; callers must not expose this service directly or construct the verified principal from client input.
 - [ ] Approval verification, workload credential verification, grant issuance/revocation APIs and dispatch/effect runtime remain open.
+
+
+### AI Agent P0 — authorization and task-state guard hardening (2026-11-15)
+
+- [x] Added a unique partial index preventing duplicate active grants for the same workload/tenant/capability/resource/operation/policy scope.
+- [x] Hardened the server-only capability authorizer: server-derived time, inactive/unknown workload denial, exact grant lookup, approval-required routing, atomic policy-decision/audit persistence.
+- [x] Expanded isolated SQLite runtime tests for valid allow, missing grant, approval requirement, suspended workload and unknown workload.
+- [x] Corrected task-state gaps: explicit policy denial can reach terminal `denied`; human-review tasks can only resume after explicit review resolution and full revalidation, or fail/cancel after effects are reconciled.
+- [x] Added regression tests for denial and human-review resolution.
+- [ ] Exact-head CircleCI pending; no local Bun/Wrangler run. Workload credential verification and real Worker execution remain unimplemented.
