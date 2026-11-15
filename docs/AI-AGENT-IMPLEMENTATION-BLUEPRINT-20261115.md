@@ -199,3 +199,10 @@ A server-only authorization service now performs exact D1 grant lookup, workload
 ### Authorization and task state-machine hardening (2026-11-15)
 
 The registry enforces one active grant per exact scope. The server-only authorizer rechecks identity and capability lifecycle, risk ceiling, and grant scope; derives time server-side; and atomically stores decision/audit evidence. Task guards now permit explicit policy-denied terminal outcomes and require a human-review resolution record before resumption, re-dispatch authorization and capability revalidation; failure/cancellation from review require effect reconciliation. Workload token verification and queue/lease execution runtime remain NOT implemented.
+
+
+### Workload credential verification status (2026-11-15)
+
+A server-only verifier now checks short-lived per-workload HS256 bearer credentials against an exact issuer/audience, workload and agent identity, credential version, token time bounds and the current D1 workload lifecycle. Secret material is resolved only through an injected resolver using the credential reference from the trusted registry row; no shared/global key, issuance endpoint, or browser identity input is used. Maximum token lifetime is five minutes. Rotation is defined as a new immutable workload identity/version and secret reference, followed by exact grant provisioning and revocation of the old identity.
+
+The verifier and isolated SQLite tests are present, but the secret resolver is not yet connected to a configured platform secret binding, the owner/credential provisioning path is not implemented, and the verifier is not wired to a live Worker route. Do not claim live workload authentication. Exact-head CI is required before the new tests are marked passing. See `docs/AI-AGENT-WORKLOAD-CREDENTIAL-SECURITY-20261115.md`.
