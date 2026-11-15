@@ -103,4 +103,62 @@ describe("AI agent delegation boundary", () => {
       ...delegation, resourceIds: ["order-1", "order-1"],
     }, child, "2026-11-15T09:02:00.000Z")).toEqual({ accepted: false, reason: "invalid_delegation" });
   });
+
+  test("rejects a resource type substitution even when the resource ID matches", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      resourceScope: [{ type: "merchant_inventory", id: "order-1", tenantId: "tenant-1" }],
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "resource_scope_escalation" });
+  });
+
+  test("rejects ambiguous parent resource IDs across different resource types", () => {
+    const ambiguousParent = {
+      ...parent,
+      resourceScope: [
+        ...parent.resourceScope,
+        { type: "merchant_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v1" },
+      ],
+    };
+    expect(validateAgentDelegation(ambiguousParent, delegation, child,
+      "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "resource_scope_escalation" });
+  });
+
+  test("rejects a child task that increases execution mode", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      mode: "execute",
+      approvalRef: "approval-child",
+      idempotencyKey: "child-idempotency-001",
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "child_mode_escalation" });
+  });
+
+  test("rejects a child task with a future creation timestamp", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      createdAt: "2026-11-15T09:03:00.000Z",
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "child_outside_parent_window" });
+  });
+
+  test("rejects a child task with a different policy version or correlation ID", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child, policyVersion: "policy-v2",
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "policy_or_correlation_mismatch" });
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child, correlationId: "55555555-5555-4555-8555-555555555555",
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "policy_or_correlation_mismatch" });
+  });
+
+  test("rejects a child resource with a different expected version", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v99" }],
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "resource_version_escalation" });
+  });
 });
