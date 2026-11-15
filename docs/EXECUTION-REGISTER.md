@@ -844,3 +844,6 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 
 
 Pass 24 follow-through: the Worker harness now also sends a valid approval-shaped request as the configured local AI admin against a nonexistent task and requires the handler to reach `task_not_found` (rather than `not_authorized`). This verifies the configured-admin authorization gate without writing approval evidence or enabling execution.
+
+
+Pass 24 identity-separation refinement: the disposable Worker fixture now seeds a dedicated `rpc-admin-ai` user/session and binds `SWENETR_ADMIN_USER_ID` to it, distinct from `SWENETR_OWNER_USER_ID=rpc-owner-policy`. Admin-only AI reads/approval-gate checks therefore no longer rely on the same fixture identity as owner financial-policy operations. This is test-only configuration.
