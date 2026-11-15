@@ -90,6 +90,35 @@ describe("AI agent orchestrator and first runtime", () => {
     });
   });
 
+  test("rejects top-level dispatcher accessors without evaluating them", async () => {
+    let getterCalls = 0;
+    const input = Object.defineProperty({
+      task: makeTask(),
+      authorization: auth,
+    }, "handlers", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return { "catalog-guide": async () => validResult(makeTask()) };
+      },
+    });
+    const result = await dispatchAgentTask(input as never);
+    expect(getterCalls).toBe(0);
+    expect(result).toEqual({ status: "rejected", reason: "invalid_task" });
+  });
+
+  test("rejects unknown dispatcher input keys before invoking a handler", async () => {
+    let invoked = false;
+    const result = await dispatchAgentTask({
+      task: makeTask(),
+      authorization: auth,
+      handlers: { "catalog-guide": async () => { invoked = true; return validResult(makeTask()); } },
+      injectedContext: "must-not-be-accepted",
+    } as never);
+    expect(invoked).toBe(false);
+    expect(result).toEqual({ status: "rejected", reason: "invalid_task" });
+  });
+
   test("does not dispatch an inherited handler that is absent from the server registry", async () => {
     let invoked = false;
     const handlers = Object.create({
