@@ -39,8 +39,10 @@ interface FailureRow {
   readonly grant_id: string;
   readonly grant_status: string;
   readonly grant_expires_at: number;
+  readonly grant_not_before: number;
   readonly capability_status: string;
   readonly policy_decision: string;
+  readonly policy_created_at: number;
   readonly policy_expires_at: number | null;
   readonly task_deadline_epoch_seconds: number | null;
 }
