@@ -1329,3 +1329,6 @@ SQLite-backed tests now exercise claim-to-completion, rejected output, trusted r
 
 
 CircleCI verification passed for task-runtime code-and-test commit `33a3579cd7981b9aa53b2b3fa5c17faf64ff4d30`, including the SQLite-backed claim/completion, result-vault, heartbeat, failure-verification and lease-recovery contracts. This verifies the repository CI test suite at that exact commit only; live D1 and production behavior remain unverified.
+
+
+A further time-bound authorization guard now checks task start time, grant start time and policy-decision creation time at claim; heartbeat and terminal transitions also recheck grant start and policy creation timestamps. CircleCI passed for code commit `8c7f34aabed5d8484d948909318922c46527fbd9`. This is repository CI evidence only; live D1 verification remains outstanding.
