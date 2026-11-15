@@ -20,7 +20,7 @@ describe("agent control-plane API boundary", () => {
   });
 
   test("writes draft definitions and audit evidence in one D1 batch", () => {
-    expect(api).toContain("lifecycle_state) VALUES (?,?,?,?,?,?,'draft'");
+    expect(api).toContain("VALUES (?,?,?,?,?,?,'draft',?,?,?)");
     expect(api).toContain("status) VALUES (?,?,?,?,?,?,?,?,'draft')");
     expect(api.match(/await db\.batch\(statements\)/g)).toHaveLength(2);
     expect(api).toContain("agent.draft_created");
