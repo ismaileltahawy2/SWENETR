@@ -1292,3 +1292,8 @@ Added server-only credential verification, provisioning/rotation and revocation 
 ### Persistent task runtime — architecture gate (2026-11-15)
 
 Defined the persistence and transaction contract for missions, immutable task scope, append-only revisions/events, workload-bound dispatches, generation-fenced leases, payload-bound idempotency and unknown-outcome reconciliation in `docs/AI-AGENT-P0-PERSISTENT-TASK-RUNTIME-20261115.md`. The next implementation slice is migration 0186 plus isolated SQLite schema/concurrency tests. Until that work and security review are complete, there is no queue, persistent dispatch runtime, live worker or Effect Gateway. Financial and external effects remain disabled.
+
+
+### Persistent agent task runtime — schema implementation slice (2026-11-15)
+
+Added source migration `0186_persistent_agent_task_runtime.sql` and isolated SQLite schema tests. The schema records immutable mission/task intent, append-only plan revisions and task events, dispatch-to-workload/grant/decision binding, and lease generations with token-hash-only storage. This is not yet a runtime: atomic claim/heartbeat/completion services, concurrency acceptance and independent security review remain open. Migration 0186 has not been applied to Trade or Network production.
