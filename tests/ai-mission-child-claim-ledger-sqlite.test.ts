@@ -6,6 +6,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
 import { claimAiMissionChildExecution } from "../src/lib/ai/mission-child-claim-ledger";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -137,6 +138,17 @@ test("mission child claim is exclusive while its durable lease is active", async
       .toEqual({ count: 1 });
     expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
       .toEqual({ state: "queued", version: 0 });
+    const recovery = await loadMissionRecoverySnapshot(asD1(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-15T07:00:30.000Z", staleAfterMs: 0,
+    });
+    expect(recovery).toMatchObject({
+      ok: true, executable: false,
+      recovery: {
+        timeoutCandidates: [], staleRequiresReconciliation: [],
+        leased: [{ taskId: childId, leaseExpiresAt: "2026-11-15T07:02:00.000Z" }],
+      },
+    });
   } finally { db.close(); }
 });
 
