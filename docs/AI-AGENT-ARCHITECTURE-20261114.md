@@ -374,3 +374,12 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Regression coverage verifies successful inspection and rejection of a mismatched worker identity.
 - Remaining boundary: handler registration must be bound to a server-owned registry and a separate authorized invocation gate before any execution can be enabled. The legacy `dispatchAgentTask` handler path is not yet governed by this durable ledger; no claim of end-to-end durable enforcement is made.
 - CircleCI verification for this increment is pending on the exact branch head; no local test run is claimed.
+
+
+### Integrated durable execution preparation (2026-11-15)
+- Added `prepareMissionChildExecution` as the service-level coordinator between durable dispatch and execution reservation.
+- The service snapshots caller input, reserves the unique execution lease, then invokes the read-only readiness join to revalidate the dispatch receipt, child/parent task state, tenant/principal, claim attempt, worker/token ownership, and live lease boundaries.
+- Successful output is explicitly `executable: false`, `state: reserved`, and `nextGate: trusted_handler_binding`. The service does not start execution, select/invoke a handler, or perform an external effect.
+- Added an integration regression that drives claim → policy_checked → authorized durable dispatch → execution preparation and verifies the persisted lease remains in `reserved`.
+- The legacy `dispatchAgentTask` direct handler path remains separate and is not yet governed by this durable service. Server-owned handler binding and a single authorized invocation boundary remain prerequisites before execution can be enabled.
+- Verification for this exact increment is pending CI; no local test run is claimed.
