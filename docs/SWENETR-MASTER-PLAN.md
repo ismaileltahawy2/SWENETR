@@ -1572,3 +1572,8 @@ Added `docs/SWENETR-AI-APPROVAL-ATOMIC-CONSUMPTION-PASS26-20261115.md` and a loc
 
 
 Pass 26 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `76d8b753592231f21245b845c3b401890494fb21`. The new local SQLite test confirms one-time approval consumption, atomic task transition and lifecycle event creation, with replay rejected as a no-op. This does not validate external human identity authentication or enable a business dispatcher.
+
+
+### AI approval evidence integrity — Pass 27 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests now prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
