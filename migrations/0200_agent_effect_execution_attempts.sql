@@ -110,6 +110,8 @@ WHEN NEW.attempt_id IS NOT OLD.attempt_id
   OR NEW.payload_sha256 IS NOT OLD.payload_sha256
   OR NEW.idempotency_key IS NOT OLD.idempotency_key
   OR NEW.started_at_epoch_seconds IS NOT OLD.started_at_epoch_seconds
+  OR (NEW.finished_at_epoch_seconds IS NOT NULL
+    AND NEW.finished_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER))
   OR NOT (
     (OLD.status='started' AND NEW.status='outcome_unknown'
       AND NEW.finished_at_epoch_seconds IS NOT NULL
