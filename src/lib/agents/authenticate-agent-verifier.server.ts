@@ -68,6 +68,7 @@ interface VerifierCredentialRow {
   agent_status: string;
   lease_id: string;
   lease_generation: number;
+  actual_lease_generation: number;
   lease_expires_at: number;
   lease_released_at: number | null;
   task_status: string;
@@ -207,7 +208,8 @@ export async function verifyAgentVerifierBearerCredential(
           attempt.status AS attempt_status,effect.status AS effect_status,
           attempt.workload_id,workload.agent_id,executing_agent.domain_key AS agent_domain,
           workload.status AS workload_status,executing_agent.lifecycle_state AS agent_status,
-          attempt.lease_id,attempt.lease_generation,lease.expires_at_epoch_seconds AS lease_expires_at,
+          attempt.lease_id,attempt.lease_generation,lease.lease_generation AS actual_lease_generation,
+          lease.expires_at_epoch_seconds AS lease_expires_at,
           lease.released_at_epoch_seconds AS lease_released_at,task.status AS task_status,
           task.current_lease_id AS task_current_lease_id,task.tenant_id AS task_tenant_id,
           effect.resource_type AS actual_resource_type,effect.resource_id AS actual_resource_id,
@@ -275,7 +277,7 @@ export async function verifyAgentVerifierBearerCredential(
       row.workload_status !== "active" || row.agent_status !== "active" ||
       row.task_status !== "running" || row.task_current_lease_id !== row.lease_id ||
       row.lease_released_at !== null || row.lease_expires_at <= now ||
-      row.lease_generation < 1
+      row.lease_generation !== row.actual_lease_generation
     )) ||
     row.verifier_id === row.workload_id ||
     row.verifier_id === row.agent_id ||
