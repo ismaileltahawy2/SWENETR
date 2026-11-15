@@ -64,7 +64,7 @@ export async function recoverExpiredAgentDispatch(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,
         evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
-       SELECT ?,?,'dispatched','expired','dispatch_expired_before_claim','system','dispatch-recovery',?,?,?,?,?
+       SELECT ?,?,'dispatched','expired','dispatch_expired_before_claim','system','dispatch-recovery',?,?,?,?
        WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='expired')
          AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND status='expired')
          AND changes()=1`,
