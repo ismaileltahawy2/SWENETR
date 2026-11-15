@@ -542,3 +542,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added SQLite tests for concurrent-claim exclusion, expiry/reclaim history, stale parent version, parent cancellation, and lease bounds.
 - This is the next coordination primitive, not an execution activation: tasks remain queued and handlers remain unreachable. A future dispatcher must re-load the complete audit snapshot and re-check parent/child versions, authorization, handler registration, and lease ownership immediately before any state transition or invocation.
 - Exact implementation commits: migration `3e234938eab6161d592becaea66b774f9d503760`, claim ledger `a683640d25b2fd1cf520d5d466942b873e0bc150`, SQLite tests `43535bd603fce8c624f86eb00c0046affb2ebd23`. Documentation update and CI verification are pending.
+
+- Follow-up regression hardening also proves same-token replay cannot duplicate a claim attempt and a child whose state/version changed after readiness cannot acquire the stale lease. Exact test update: `64e1868a4d517e8432010c84098693376b1b5bca`.
