@@ -1004,3 +1004,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - CircleCI combined status: ci/circleci: verify = success. Job: https://app.circleci.com/workflow/3e544342-8a09-47db-a63f-a03f35ee6137/job/db5a4fa9-5324-4d46-ab31-f361a9584936.
 - This exact-head CI success includes the delegation regression test additions committed before this HEAD. It verifies the configured CI workflow, not production D1, external identity, persisted delegation revocation, scheduler dispatch or business command execution.
 - Pull request #76 remains open and mergeable; no merge or deployment was performed.
+
+
+## D1 — deterministic mission dependency readiness (2026-11-15)
+
+- Added `deriveAiExecutionPlanReadiness` in `src/lib/ai/execution-plan-contract.ts`.
+- The pure helper validates the declarative graph and explicit outcome map, rejects duplicate/unknown dependencies and unknown outcome references, and deterministically partitions pending steps into ready, waiting and blocked.
+- Failure, timeout, cancellation or stale predecessor outcomes block dependent descendants; successful result, warning, recorded approval evidence and explicit policy skip satisfy a dependency. Approval evidence does not authorize execution.
+- Added regression coverage in `tests/ai-execution-plan.test.ts` for dependency progression, blocked propagation, independent branches, warning/approval evidence, malformed outcomes, duplicate edges and cycles.
+- No scheduler, task claim, child-task persistence, delegation revocation ledger, agent invocation or command dispatch was added. Plans remain non-dispatchable.
+- CI was pending on commit `0dc4566791f4d3c06b5890f7751f44e2990b0e51`; documentation updates followed, so verify the latest PR HEAD before claiming test success.
