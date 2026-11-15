@@ -510,6 +510,8 @@ test("claim acquisition rejects child and parent envelope identity or mode drift
     { taskId: childId, path: "$.taskId", value: "44444444-4444-4444-8444-444444444444" },
     { taskId: childId, path: "$.mode", value: "write" },
     { taskId: parentId, path: "$.taskId", value: "55555555-5555-4555-8555-555555555555" },
+    { taskId: childId, path: "$.principal.kind", value: "agent" },
+    { taskId: parentId, path: "$.principal.kind", value: "agent" },
     { taskId: parentId, path: "$.mode", value: "write" },
   ];
   for (const item of cases) {
@@ -585,6 +587,8 @@ test("claim inspection revalidates child and parent envelope identity and read m
     { taskId: childId, path: "$.taskId", value: "44444444-4444-4444-8444-444444444444" },
     { taskId: childId, path: "$.mode", value: "write" },
     { taskId: parentId, path: "$.mode", value: "write" },
+    { taskId: childId, path: "$.principal.kind", value: "agent" },
+    { taskId: parentId, path: "$.principal.kind", value: "agent" },
   ];
   for (const item of cases) {
     const db = await setup();
