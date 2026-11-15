@@ -1550,3 +1550,6 @@ Pass 24 identity-separation refinement: the local Worker test now uses a dedicat
 
 
 Pass 24 authority-separation follow-through: the disposable Worker tests now prove both directions of non-inheritance: the financial owner cannot access AI admin queues, and the AI admin cannot access the owner-only Budget Surplus ledger. The test identities are distinct; production authorization bindings are unchanged.
+
+
+Pass 24 transport inventory drift guard: added `tests/ai-server-function-transport-inventory.test.ts`, which derives all AI-named `createServerFn` exports from the composition root and requires each to be present in the generated transport verifier. It currently guards nine AI endpoints and will fail when an added AI endpoint is omitted from the transport target list.
