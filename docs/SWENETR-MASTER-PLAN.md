@@ -1582,3 +1582,6 @@ Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQ
 ### AI approval evidence integrity — Pass 27 (2026-11-15)
 
 Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQLite tests prove that approval evidence cannot bind to a digest different from the immutable action manifest, and that persisted approval evidence cannot be edited or deleted. These tests isolate database constraints; authenticated human-session integration and domain-command approval remain unverified/closed. Exact-head CI pending.
+
+
+Pass 27 verification: CircleCI `ci/circleci: verify` succeeded on exact test commit `fcbe7b53150d2f8e43cd3c40e9cf2eff2d4d4dcc`. Approval-to-manifest digest binding and append-only approval evidence tests passed in the configured CI pipeline. Human identity-provider integration and business command dispatch remain outside the verified scope.
