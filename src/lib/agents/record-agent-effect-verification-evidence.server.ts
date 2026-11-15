@@ -185,7 +185,8 @@ export async function recordAgentEffectVerificationEvidence(
     !isBoundedJson(evaluated.canonicalOutcome) ||
     (evaluated.verdict==="confirmed_applied" &&
       (!evaluated.externalReference || !evaluated.externalReference.trim() ||
-       evaluated.externalReference.length>512)) ||
+       evaluated.externalReference.length>512 ||
+       evaluated.externalReference!==observation.providerReference)) ||
     (evaluated.verdict!=="confirmed_applied" && evaluated.externalReference!==null)
   ) return {status:"invalid_observation"};
 
