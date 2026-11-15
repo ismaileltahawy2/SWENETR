@@ -1585,3 +1585,8 @@ Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`. Local SQ
 
 
 Pass 27 verification: CircleCI `ci/circleci: verify` succeeded on exact test commit `fcbe7b53150d2f8e43cd3c40e9cf2eff2d4d4dcc`. Approval-to-manifest digest binding and append-only approval evidence tests passed in the configured CI pipeline. Human identity-provider integration and business command dispatch remain outside the verified scope.
+
+
+### AI approval RPC identity input hardening — Pass 28 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-RPC-IDENTITY-INPUT-HARDENING-PASS28-20261115.md`. The approval endpoint now rejects unknown request fields, including caller-supplied approver/requester identity and approval timestamps. The disposable local Worker/RPC harness attempts those forged fields under the configured AI-admin session and requires a validation error. Server-side actor derivation and the approval recorder's authenticated-ID equality check remain the trust boundary. A positive approval record is still not reachable because no executable domain command is registered; no business dispatch or production authority change is enabled. Exact-head CI pending.
