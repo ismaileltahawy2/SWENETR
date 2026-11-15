@@ -136,6 +136,13 @@ describe("persistent agent task runtime migration 0186", () => {
       leaseToken: "incorrect-token", idempotencyKey: "start:runtime:bad-token",
     });
     expect(badStart.status).toBe("rejected");
+    const prematureCompletion = await completeAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:runtime",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, outputSchemaVersion: "v1", result: { recordId: "record:1" },
+      idempotencyKey: "complete:runtime:before-start",
+    }, () => true);
+    expect(prematureCompletion.status).toBe("rejected");
     const started = await startAgentTask(makeD1Adapter(db), {
       taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:runtime",
       workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
