@@ -5646,3 +5646,8 @@ The owner decision endpoint now checks an existing idempotency record before req
 ## Owner approval revocation boundary — 2026-11-15
 
 Migration 0196 adds a fail-closed revocation boundary: only an owner-approved effect still in `authorized` can be revoked. The immutable revocation event atomically transitions the effect to `rejected`; effects already in `executing` cannot be represented as safely revoked. Added an owner-session endpoint with idempotent replay and an audit event, plus SQLite coverage for revocation and duplicate-revocation rejection. No adapter execution is enabled.
+
+
+## Immutable approval evidence — 2026-11-15
+
+Migration 0197 makes approval decision rows and revocation events append-only at the database boundary. Updates and deletes are rejected, preserving the original approver, authority evidence, decision, expiry, revocation actor, and reason. SQLite regression coverage verifies both record and event immutability. CircleCI status for this migration-and-test commit will be recorded separately.
