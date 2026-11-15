@@ -604,3 +604,11 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Subsequent caller mutation or replacement of the original handler map cannot change which server-owned function was validated for the deterministic agent route. Accessor-backed registrations and symbol keys fail closed without invoking getters.
 - Added SQLite regressions for registry replacement during the authorization read and accessor rejection. The gate remains read-only and returns `executable: false`; no handler is invoked.
 - Implementation commit `518bf7cb0727f1f7ec7fd865e27e60f2be4d1bf2`; regression commit `3996e1692ec98d1ee79ca568ecab3f597b8fdb21`. CI verification is pending for the resulting branch head; local Bun execution is not claimed.
+
+
+### Atomic durable mission-child dispatch receipt (2026-11-15)
+- Added migration `0217_ai_mission_child_dispatch_receipts.sql` with a unique receipt per child task, immutable audit retention, and a database insert guard binding the receipt to the exact live worker lease, claim attempt, task/parent versions, tenant/principal, read-only task envelope, and both deadlines.
+- Added `commitAuthorizedMissionChildDispatch`: one database batch CAS-transitions the child from `policy_checked` to `dispatched`, inserts the immutable receipt with the deterministic agent ID and authorization/dispatched timestamps, and appends the matching state event. Any failed statement rolls back the batch; the unique task receipt and state/version CAS prevent replay.
+- The operation is deliberately non-executable (`executable: false`). It records the authorized dispatch decision only; it does not invoke a handler, create external work, or permit side effects.
+- Added SQLite regressions for successful atomic commit, duplicate/replay rejection, exactly-one receipt/event, and receipt update/delete rejection. Migration `0217`, implementation commit `b4e59670e4b18bc65edc189fbbe133aaf2a334dd`, regression commit `f1e175658e80582e347ce9603451fc4ceb15a89c`.
+- CI verification is pending for the resulting branch head; local Bun execution is not claimed.
