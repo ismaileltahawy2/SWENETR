@@ -50,6 +50,7 @@ export async function authorizeAndCommitMissionChildDispatch(
     authorizationCheckedAt: string;
     dispatchedAt: string;
     authorization: AiTaskAuthorizationContext;
+    /** Transitional caller-supplied map; not trusted registry authority. */
     handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<MissionChildDispatchServiceResult> {
