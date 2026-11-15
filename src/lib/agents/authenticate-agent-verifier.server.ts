@@ -64,6 +64,14 @@ interface VerifierCredentialRow {
   workload_id: string;
   agent_id: string;
   agent_domain: string;
+  workload_status: string;
+  agent_status: string;
+  lease_id: string;
+  lease_generation: number;
+  lease_expires_at: number;
+  lease_released_at: number | null;
+  task_status: string;
+  task_current_lease_id: string | null;
   task_tenant_id: string;
   actual_resource_type: string;
   actual_resource_id: string;
@@ -198,7 +206,10 @@ export async function verifyAgentVerifierBearerCredential(
           attempt.attempt_id,effect.effect_id,attempt.effect_sha256,attempt.payload_sha256,
           attempt.status AS attempt_status,effect.status AS effect_status,
           attempt.workload_id,workload.agent_id,executing_agent.domain_key AS agent_domain,
-          task.tenant_id AS task_tenant_id,
+          workload.status AS workload_status,executing_agent.lifecycle_state AS agent_status,
+          attempt.lease_id,attempt.lease_generation,lease.expires_at_epoch_seconds AS lease_expires_at,
+          lease.released_at_epoch_seconds AS lease_released_at,task.status AS task_status,
+          task.current_lease_id AS task_current_lease_id,task.tenant_id AS task_tenant_id,
           effect.resource_type AS actual_resource_type,effect.resource_id AS actual_resource_id,
           effect.operation AS actual_operation,effect.effect_type AS actual_effect_type
        FROM agent_verifier_registry verifier
@@ -214,6 +225,7 @@ export async function verifyAgentVerifierBearerCredential(
        JOIN agent_tasks task ON task.task_id=effect.task_id
        JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
        JOIN agent_registry executing_agent ON executing_agent.agent_id=workload.agent_id
+       JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
        WHERE verifier.verifier_id=? AND verifier.verifier_version=?
          AND credential.credential_version=? AND grant_record.verifier_grant_id=?
          AND attempt.effect_id=? AND effect.effect_id=?
@@ -259,6 +271,12 @@ export async function verifyAgentVerifierBearerCredential(
     row.resource_id !== row.actual_resource_id ||
     row.operation !== row.actual_operation ||
     row.effect_type !== row.actual_effect_type ||
+    (row.attempt_status === "started" && (
+      row.workload_status !== "active" || row.agent_status !== "active" ||
+      row.task_status !== "running" || row.task_current_lease_id !== row.lease_id ||
+      row.lease_released_at !== null || row.lease_expires_at <= now ||
+      row.lease_generation < 1
+    )) ||
     row.verifier_id === row.workload_id ||
     row.verifier_id === row.agent_id ||
     row.independence_domain === row.agent_domain
