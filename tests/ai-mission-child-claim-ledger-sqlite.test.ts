@@ -1273,6 +1273,24 @@ test("external effect intent is persisted before outcome and receipt is immutabl
     expect(intent).toMatchObject({ accepted: true, executable: false });
     expect(db.query("SELECT effect_name,idempotency_key FROM ai_mission_child_effect_intents WHERE effect_id=?").get("effect-intent-01"))
       .toEqual({ effect_name: "publish-order", idempotency_key: contract.idempotencyKey });
+    const mismatchedReplay = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-intent-02", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "create-order",
+      payloadSha256: "9".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+    });
+    expect(mismatchedReplay).toMatchObject({
+      accepted: false, executable: false, reason: "idempotency_payload_mismatch",
+    });
+    const samePayloadReplay = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-intent-03", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "create-order",
+      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+    });
+    expect(samePayloadReplay).toMatchObject({
+      accepted: false, executable: false, reason: "effect_already_prepared",
+    });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_outcomes").get())
       .toEqual({ count: 0 });
     const outcome = await recordMissionChildEffectOutcome(asD1(db), {
