@@ -58,6 +58,8 @@ export function planMissionParentReconciliation(input: {
       candidate.recovery.requiresInFlightResolution.some((id) => typeof id !== "string") ||
       candidate.recovery.terminal.some((id) => typeof id !== "string") ||
       candidate.recovery.healthy.some((id) => typeof id !== "string") ||
+      !Array.isArray(candidate.recovery.leased) ||
+      candidate.recovery.leased.some((item) => !item || typeof item.taskId !== "string" || typeof item.leaseExpiresAt !== "string") ||
       candidate.recovery.terminalSteps.some((child) =>
         !child || typeof child.stepId !== "string" || typeof child.taskId !== "string" ||
         !(["succeeded", "rejected", "failed", "timed_out", "cancelled"] as readonly string[]).includes(child.state))) {
@@ -158,6 +160,7 @@ export function planMissionParentReconciliation(input: {
     ...candidate.recovery.staleRequiresReconciliation,
     ...candidate.recovery.requiresInFlightResolution,
     ...candidate.recovery.healthy,
+    ...candidate.recovery.leased.map((item) => item.taskId),
   ];
   if (unresolvedTaskIds.length > 0 ||
       candidate.recovery.terminal.length !== stepIds.length || !terminalMappingMatches) {
