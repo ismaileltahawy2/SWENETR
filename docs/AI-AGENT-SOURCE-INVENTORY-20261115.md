@@ -108,3 +108,6 @@ The current branch also contains two generated file routes: `src/routes/agent-ap
 
 
 A further server-only module, `src/lib/agents/read-authorized-agent-effect.server.ts`, now exposes an approved proposal to its exact verified workload only when the current lease ID, generation and token hash match. It rechecks live task/lease/dispatch/workload/agent/grant/capability/policy/approval state and the active reviewer grant for human approvals. Payload and effect descriptor hashes are verified before returning data. Regression tests and CircleCI passed for `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`. No Worker/queue route or external adapter is connected.
+
+
+Reviewer inbox delivery is implemented through `migrations/0199_agent_reviewer_inbox_notifications.sql`, the `agent_review_notifications` table, scoped insert/update/delete triggers, inbox list/read APIs in `src/lib/api/agent-control-plane.functions.ts`, and the inbox UI in `src/routes/agent-approvals.tsx`. Human approval preparation and reviewer-grant issuance both create scoped notifications. Migration/API/UI/test commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15` passed CircleCI. No email, push or background delivery worker is connected.
