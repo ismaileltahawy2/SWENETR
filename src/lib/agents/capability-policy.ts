@@ -57,6 +57,7 @@ export interface CapabilityDecision {
     | "grant_not_yet_valid"
     | "grant_expired"
     | "grant_revoked"
+    | "grant_missing"
     | "approval_required"
     | "grant_allowed";
   readonly grantId: string | null;
