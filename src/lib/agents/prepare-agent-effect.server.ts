@@ -127,7 +127,7 @@ export async function prepareAgentEffect(
       row.workload_expires_at < input.expiresAtEpochSeconds ||
       row.agent_status !== "active" || row.grant_status !== "active" ||
       row.grant_not_before > now || row.grant_expires_at < input.expiresAtEpochSeconds ||
-      row.capability_status !== "active" || row.approval_class !== "none" || row.policy_decision !== "allow" ||
+      row.capability_status !== "active" || row.policy_decision !== "allow" ||
       row.policy_created_at > now ||
       (row.policy_expires_at !== null && row.policy_expires_at < input.expiresAtEpochSeconds)) {
     return { status: "rejected" };
@@ -156,7 +156,7 @@ export async function prepareAgentEffect(
   }
 
   const effectId = crypto.randomUUID();
-  const status = "prepared";
+  const status = row.approval_class === "none" ? "prepared" : "approval_pending";
   try {
     const insertEffect = db.prepare(
       `INSERT INTO agent_effect_intents
@@ -213,15 +213,16 @@ export async function prepareAgentEffect(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,'agent',?,'agent.effect_intent_prepared','agent_effect_intent',?,?,?,?,?
+         SELECT ?,'agent',?,?,'agent_effect_intent',?,?,?,?,?
          WHERE EXISTS (SELECT 1 FROM agent_effect_intents WHERE effect_id=?) AND changes()=1`,
-      ).bind(crypto.randomUUID(),input.workloadId,effectId,auditDetails,auditHash,
-        input.idempotencyKey+":audit",now,effectId),
+      ).bind(crypto.randomUUID(),input.workloadId,
+        status === "approval_pending" ? "agent.effect_approval_requested" : "agent.effect_intent_prepared",
+        effectId,auditDetails,auditHash,input.idempotencyKey+":audit",now,effectId),
     ]);
     if (batch.some(result => result.success !== true) ||
         batch.some(result => (result.meta?.changes ?? 0) !== 1)) return { status: "rejected" };
   } catch {
     return { status: "conflict" };
   }
-  return { status: "prepared", effectId, effectSha256, approvalRequired: row.approval_class !== "none" };
+  return { status, effectId, effectSha256, approvalRequired: row.approval_class !== "none" };
 }
