@@ -1278,3 +1278,8 @@ Owner console now supports inert agent/capability draft creation and guarded lif
 ### Agent capability authorization runtime (2026-11-15)
 
 Added server-only authorization service that revalidates the workload/agent/capability state and exact scoped grant on each request, enforces risk ceiling and approval class, derives current time server-side, and persists the policy decision plus audit evidence atomically. SQLite-backed tests cover allow/deny/approval/suspension and unknown identity cases. The service requires a verified principal supplied by trusted server middleware; workload credential verification is not yet implemented, so it is not exposed as a browser-callable API.
+
+
+### Agent authorization and task lifecycle hardening (2026-11-15)
+
+Active capability grants are now unique per exact workload/tenant/capability/resource/operation/policy scope. The server-only authorizer rejects unknown/inactive workloads, derives time itself, performs exact grant checks, and writes decision/audit evidence atomically. Task state transitions now support explicit policy denial and a constrained human-review resolution path; review cannot resume execution without revalidation or terminate until effects are reconciled. Exact-head CI pending.
