@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
-import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim, transitionClaimedMissionChildToPolicyChecked } from "../src/lib/ai/mission-child-claim-ledger";
+import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim, transitionClaimedMissionChildToPolicyChecked, inspectClaimedMissionChildForDispatch } from "../src/lib/ai/mission-child-claim-ledger";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
@@ -739,4 +739,68 @@ test("database rejects claim-version advancement unless it exactly follows the c
     expect(db.query("SELECT task_version,attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
       .toEqual({ task_version: 0, attempt: 1 });
   } finally { db.close(); }
+});
+
+test("post-transition claim inspection validates the new child version and audit event", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    const advanced = await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    expect(advanced).toMatchObject({ accepted: true, taskVersion: 1 });
+    const inspected = await inspectClaimedMissionChildForDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:45.000Z",
+    });
+    expect(inspected).toMatchObject({
+      accepted: true, executable: false, taskId: childId, parentTaskId: parentId,
+      attempt: 1, taskVersion: 1, parentVersion: 1, state: "policy_checked",
+    });
+    const wrongVersion = await inspectClaimedMissionChildForDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:45.000Z",
+    });
+    expect(wrongVersion).toEqual({
+      accepted: false, executable: false, reason: "claim_not_owned",
+    });
+  } finally { db.close(); }
+});
+
+test("post-transition dispatch inspection rejects a cancelled parent and expired lease", async () => {
+  for (const mode of ["cancelled_parent", "expired_lease"] as const) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: "2026-11-15T07:00:30.000Z",
+      });
+      if (mode === "cancelled_parent") {
+        await transitionAiTaskRun(asD1(db), {
+          taskId: parentId, from: "policy_checked", to: "cancelled",
+          expectedVersion: 1, actor: { kind: "human", id: principalId },
+          reasonCode: "owner_cancelled", now: "2026-11-15T07:00:40.000Z",
+        });
+      }
+      const inspected = await inspectClaimedMissionChildForDispatch(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 1, expectedParentVersion: 1,
+        now: mode === "expired_lease" ? "2026-11-15T07:02:00.000Z" : "2026-11-15T07:00:45.000Z",
+      });
+      expect(inspected).toEqual({
+        accepted: false, executable: false, reason: "claim_not_owned",
+      });
+    } finally { db.close(); }
+  }
 });
