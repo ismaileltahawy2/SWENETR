@@ -184,3 +184,8 @@ Until that source is reconciled, the safe deliverable is this complete implement
 ### Registry API implementation status update (2026-11-15)
 
 The initial owner-gated API slice is now present: session-derived owner verification against `SWENETR_OWNER_USER_ID`, sanitized overview, atomic draft-agent/capability creation plus audit events, and a read-only owner console route. This does not activate agents or issue credentials/grants. Credential verification, authority lifecycle, policy evaluation, approval workflow, mission/task persistence and execution runtime remain open. Exact-head CI for this slice is pending.
+
+
+### Owner registry control surface update (2026-11-15)
+
+The owner UI now creates inert draft agent/capability definitions and exposes guarded lifecycle actions. The server derives owner identity from the session and protected owner binding; lifecycle changes and their append-only audit event are batched together. Suspension/retirement/deprecation cascades revoke dependent grants. Runtime workload authentication, credential issuance, capability grant APIs, policy decision evaluation and approval verification remain NOT implemented. Latest UI/API exact-head CI must be verified separately.
