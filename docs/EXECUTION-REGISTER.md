@@ -900,3 +900,13 @@ Pass 26 verification status: CircleCI `ci/circleci: verify` succeeded on exact S
 
 
 Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact test SHA `fcbe7b53150d2f8e43cd3c40e9cf2eff2d4d4dcc`. The tests confirm rejection of manifest-digest mismatch and immutability of persisted approval evidence. This exact-head result does not validate an external human identity provider or enable a business dispatcher.
+
+
+## AI approval RPC identity input hardening — Pass 28 (2026-11-15)
+
+- Added `docs/SWENETR-AI-APPROVAL-RPC-IDENTITY-INPUT-HARDENING-PASS28-20261115.md`.
+- Made the `approveAiTask` request validator strict so caller-supplied approver/requester identity or approval timestamp fields are rejected, not silently stripped.
+- Added a real local Worker/RPC test using the configured AI-admin session to submit forged `approverId`, `requesterId` and `approvedAt`; it requires a client-side validation rejection naming the forged approver field.
+- The authenticated actor continues to be derived from `currentUser()` on the first-primary session, and the immutable approval recorder independently compares the evidence approver with that authenticated ID.
+- Positive approval recording remains blocked by the absence of a registered executable domain command. This pass does not establish external identity-provider integration or enable business execution.
+- No production roles/bindings, financial rules, schema/migrations, ledgers, deployment or publication changed. Exact-head CI pending.
