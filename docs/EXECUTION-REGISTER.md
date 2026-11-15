@@ -5641,3 +5641,8 @@ Added a server-session owner-only approval decision endpoint for `owner`-class e
 ### Owner approval replay and live lease revalidation — 2026-11-15
 
 The owner decision endpoint now checks an existing idempotency record before requiring the effect to remain pending/live, so a legitimate replay returns the prior decision rather than a false rejection after the successful transition. New decisions additionally require the task's current lease to equal the effect's bound lease and enforce the task deadline against the effect expiry. Identity still comes from the configured-owner session; human-class approvals remain unavailable.
+
+
+## Owner approval revocation boundary — 2026-11-15
+
+Migration 0196 adds a fail-closed revocation boundary: only an owner-approved effect still in `authorized` can be revoked. The immutable revocation event atomically transitions the effect to `rejected`; effects already in `executing` cannot be represented as safely revoked. Added an owner-session endpoint with idempotent replay and an audit event, plus SQLite coverage for revocation and duplicate-revocation rejection. No adapter execution is enabled.
