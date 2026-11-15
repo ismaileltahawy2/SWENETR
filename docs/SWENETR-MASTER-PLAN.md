@@ -1316,3 +1316,6 @@ These modules remain unverified against live D1. No production schema changes or
 The task runtime now includes server-only primitives for validated success, reconciled failure and expired-lease recovery. Recovery distinguishes a lease that expired before execution (`expired`) from one that expired after execution began (`needs_human_review`). It deliberately does not retry or redispatch uncertain work. Policy decision expiry and task deadlines are rechecked during lease heartbeat and terminal transitions.
 
 These are implementation artifacts, not yet operationally enabled. Bun, D1 integration and concurrency verification, authenticated route integration, and a trusted effects-reconciliation evidence producer are still required. Production remains untouched.
+
+
+The latest hardening pass aligns claim, heartbeat, completion and reconciled failure with the exact task authority scope (assigned agent, capability, tenant, resource, operation and policy version). Lease expiry is bounded by the persisted policy decision expiry. Terminal failure requires effect reconciliation in both the transition contract and persistence primitive. Automated execution remains disabled pending exact-head CI, runtime/concurrency tests and authenticated orchestration integration.
