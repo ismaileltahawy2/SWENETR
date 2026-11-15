@@ -16,6 +16,7 @@ import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-a
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
+import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -171,6 +172,33 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId)).toEqual({ status: "prepared" });
+  });
+
+
+  test("mission scheduler dispatches only ready DAG nodes through verified workloads", async () => {
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:dependent-scheduler','mission:test','dependent-scheduler','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:dependent-scheduler:idem',150,150)").run("f".repeat(64));
+    db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:dependent-scheduler','task:test',0,200)").run();
+    const scheduler = {
+      authenticated:true as const,tenantId:"tenant:test",canScheduleTenantMissions:true,
+    };
+    const resolve = async (agentId:string) => agentId === "agent:test"
+      ? { authenticated:true as const,workloadId:"workload:test",agentId }
+      : null;
+    const result = await dispatchReadyMissionTasks(makeD1Adapter(db),scheduler,{
+      missionId:"mission:test",maxDispatches:5,dispatchLifetimeSeconds:60,
+    },resolve);
+    expect(result.status).toBe("scheduled");
+    if(result.status!=="scheduled") return;
+    expect(result.summary.eligibleTaskKeys).toEqual(["read-one"]);
+    expect(result.summary.dispatched).toHaveLength(1);
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:dependent-scheduler'").get())
+      .toEqual({status:"queued"});
+    const replay = await dispatchReadyMissionTasks(makeD1Adapter(db),scheduler,{
+      missionId:"mission:test",maxDispatches:5,dispatchLifetimeSeconds:60,
+    },resolve);
+    expect(replay.status).toBe("scheduled");
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:test'").get())
+      .toEqual({count:1});
   });
 
   test("dispatches only dependency-ready tasks after exact capability authorization", async () => {
