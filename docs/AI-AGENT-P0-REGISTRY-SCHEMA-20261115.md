@@ -48,3 +48,8 @@ Added `src/lib/api/agent-control-plane.functions.ts` with a session-authenticate
 ## Lifecycle controls and owner forms (2026-11-15)
 
 The owner-only console now creates inert agent and capability drafts, activates/suspends/retires agent definitions, and activates/deprecates capability versions. Every lifecycle update is paired with append-only audit evidence in the same D1 batch and is conditional on a real one-row state transition. SQL revocation cascades disable dependent grants; retirement also revokes previously suspended workload identities. The UI does not issue credentials, grants or financial effects. Exact-head CI for this newest slice is pending.
+
+
+## Capability authorization service (2026-11-15)
+
+Added `src/lib/agents/authorize-capability.server.ts`. It revalidates workload identity, agent lifecycle, capability status, risk ceiling and exact tenant/resource/operation/policy grant; derives current time on the server; and atomically persists policy decision plus audit evidence. It returns `needs_approval` when required but does not itself approve or execute effects. Tests in `tests/agent-capability-authorization-runtime.test.ts` cover exact grant allow, missing grant, owner approval routing, suspended workload and unknown workload. **Security boundary:** the function accepts a `VerifiedAgentWorkload` contract from trusted server middleware. Workload credential verification has not been implemented; do not call it from browser code or derive that principal from client input. Exact-head CI pending.
