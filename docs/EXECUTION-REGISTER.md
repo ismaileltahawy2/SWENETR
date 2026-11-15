@@ -5755,3 +5755,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Verifier authentication, secret-backed credential resolution, authoritative provider readback, canonical postcondition evaluation and a server-only evidence writer are not implemented. The registry is schema-level only; no verifier is provisioned, no provider is queried, and no production D1 migration is applied.
 - [x] Follow-up hardening: new verifier versions must begin in `draft`; direct active insertion is rejected. Evidence also rejects a verifier ID matching either the executing workload or its registered agent.
 - [x] CircleCI `ci/circleci: verify` passed for follow-up draft-lifecycle regression commit `fae79b1dc6d44a5831dd51e1238ea5539f714be5` (workflow: https://app.circleci.com/workflow/6e8228e9-e2f3-4194-8944-76b7b2539a7f/job/7a0f6a23-89eb-4a72-ac8c-b976c04fe367). No production migration or verifier provisioning has occurred.
+
+
+
+### Verifier credential binding and server-side authentication — 2026-11-15
+
+- [x] Migration 0203 adds immutable, versioned verifier credential bindings with issuer/audience, secret reference, credential version, bounded validity and suspend/revoke lifecycle. Secret bytes are never stored in D1.
+- [x] Added `verifyAgentVerifierBearerCredential`: validates a short-lived HS256 bearer credential through an injected secret resolver and revalidates the active verifier/version, credential, exact tenant/resource/operation/effect grant, attempt/effect IDs and both immutable digests.
+- [x] The authenticated principal is bound to one exact execution attempt and cannot be derived from request-body identity fields. The verifier is rejected if it matches the execution workload or registered agent.
+- [x] Added isolated SQLite authentication tests for exact-scope success, altered signature, substituted digest, revoked grant and unavailable secret store; added migration 0203 to the persistent runtime schema migration sequence.
+- [ ] CircleCI is pending for the exact implementation/test commit `631e686a7cb071ed443debf06a206afe6586c452`; do not mark this work CI-passing until the status is rechecked.
+- [ ] Credential issuance/provisioning, owner-authorized activation and grant APIs, production secret-store integration, provider-specific read-only query, canonical postcondition evaluator and authenticated evidence writer remain unimplemented. No production verifier is provisioned, no provider is queried, no external effect is enabled and no production D1 migration is applied.
