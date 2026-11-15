@@ -14,6 +14,7 @@ import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server"
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
 import { readAuthorizedAgentEffect } from "../src/lib/agents/read-authorized-agent-effect.server";
 import { beginAgentEffectExecution } from "../src/lib/agents/begin-agent-effect-execution.server";
+import { recoverAgentEffectExecutionAttempt } from "../src/lib/agents/recover-agent-effect-execution.server";
 import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
@@ -969,6 +970,30 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(duplicateExecutionKey.status).toBe("conflict");
     expect(()=>db.query("UPDATE agent_effect_execution_attempts SET workload_id='workload:other' WHERE attempt_id=?").run(execution.attemptId)).toThrow();
     expect(()=>db.query("DELETE FROM agent_effect_execution_attempts WHERE attempt_id=?").run(execution.attemptId)).toThrow();
+    const recoveryAuthority = {authenticated:true as const,identity:"scheduler:test"};
+    const beforeExpiry = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),recoveryAuthority,{
+      attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
+    });
+    expect(beforeExpiry.status).toBe("not_expired");
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='worker_lost' WHERE lease_id=?")
+      .run(Math.floor(Date.now()/1000),claimed.leaseId);
+    const recovered = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),recoveryAuthority,{
+      attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
+    });
+    expect(recovered).toEqual({status:"reconciled_unknown",attemptId:execution.attemptId,effectId:secondPending.effectId});
+    expect(db.query("SELECT status,outcome_sha256 FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId))
+      .toMatchObject({status:"outcome_unknown"});
+    expect(db.query("SELECT status,outcome_sha256 FROM agent_effect_intents WHERE effect_id=?").get(secondPending.effectId))
+      .toMatchObject({status:"outcome_unknown"});
+    const recoveryReplay = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),recoveryAuthority,{
+      attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
+    });
+    expect(recoveryReplay).toEqual({status:"already_reconciled",attemptId:execution.attemptId,effectId:secondPending.effectId});
+    expect(await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),{
+      authenticated:true as const,identity:""
+    },{
+      attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
+    })).toEqual({status:"not_authorized"});
     const badApprovalSql=`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
        authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
