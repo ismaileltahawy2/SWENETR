@@ -117,3 +117,6 @@ Migration 0199 additionally bounds notification creation and read timestamps at 
 
 
 The effect execution boundary now includes `migrations/0200_agent_effect_execution_attempts.sql`, `src/lib/agents/begin-agent-effect-execution.server.ts`, and `src/lib/agents/recover-agent-effect-execution.server.ts`. The begin service atomically records a single lease-token-fenced attempt and moves the effect to `executing`; the recovery service only marks invalidated attempts `outcome_unknown`, with immutable evidence and no automatic retry. Regression tests passed CircleCI on `e788a09337d0ac8006b35fa48d8ef70ee608e43b`. Neither service is connected to an external adapter or Worker/queue trigger; the recovery authority has no production provisioning path.
+
+
+The execution-start replay path now checks the authenticated workload's agent identity, exact lease token hash and current effect digest before returning an existing attempt. The recovery service rechecks all live validity windows and statuses, including dispatch, workload, grant, capability, policy and reviewer authority. Both follow-up commits passed CircleCI: `e96086611f542a85b4ba3b8c93a554cdb17af0a4`, `6e57466e526597bb5747b1da42f1d2564333f5c8`.
