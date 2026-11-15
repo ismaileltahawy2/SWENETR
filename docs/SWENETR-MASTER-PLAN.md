@@ -1382,3 +1382,12 @@ CircleCI passed on exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8
 Quarantined tasks can now be terminally resolved as failed or cancelled only after a verified human reviewer is authorized for the tenant/requester and a trusted reconciliation verifier confirms the evidence. Migration 0192 records the resolution immutably. A database trigger requires that record before the task can leave `needs_human_review`, rejects active/unreleased leases, and blocks direct resume to dispatched.
 
 CircleCI passed for exact code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`. A human-review UI/API and fresh-authorized resume workflow are still outstanding.
+
+
+### Mission scheduler and protected result retrieval
+
+A bounded mission scheduler now selects only queued tasks whose dependencies have succeeded and whose time windows are open. It resolves a trusted workload for the assigned agent and delegates each dispatch to the exact capability authorization service. It does not execute tasks, retry terminal tasks or bypass approval requirements.
+
+A separate result-read service now exposes immutable task output only to the original mission requester or a server-authorized task-result reader within the same tenant. It verifies the stored SHA-256 before returning payload data. Mission progress access remains metadata-only and does not imply result-read permission.
+
+CircleCI passed on exact code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`. Queue/Worker integration, production credential resolver, approvals, effect execution, postcondition verification and live D1/concurrency checks remain open.
