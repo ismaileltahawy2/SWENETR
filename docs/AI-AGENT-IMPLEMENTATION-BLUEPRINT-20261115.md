@@ -1,0 +1,181 @@
+# SWENETR AI Agent Platform — Implementation Blueprint (1–8)
+**Date:** 2026-11-15  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Status:** Detailed implementation contract; runtime implementation is blocked by source-provenance/source-migration readiness. This document does not claim any of the eight components is implemented.
+
+## Purpose and completion semantics
+
+This blueprint turns the eight requested platform components into one implementable system. It is subordinate to `AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md` and preserves existing SWENETR commerce, identity, commission, referral, TAHAWY and ledger rules.
+
+A component is not complete merely because its schema, UI, prompt, document or stub exists. Completion requires: source-integrated implementation on the authoritative application revision; server-side authorization; migration compatibility; deterministic state transitions; automated positive and negative tests; concurrency/replay/revocation tests where applicable; exact-head CI success; and evidence that reserved financial/public-release boundaries remain closed.
+
+## Shared implementation rules
+
+1. One control plane and one canonical identity/policy model. Specialist agents are bounded workers, not independent authorities.
+2. All caller identity and capabilities are derived from authenticated server context. Never accept agent ID, owner ID, role, tenant, approval state or capability claims as trusted client input.
+3. Agent adapters call server-only domain commands. They must not fabricate TanStack sessions, call browser-facing server functions as an impersonation shortcut, issue raw SQL, or copy commerce SQL.
+4. No agent can autonomously place customer orders, commit supplier purchases, publish public content, alter commission policy, post ledger entries, release reserves, pay rewards, move currency, issue/convert TAHAWY or change legal status.
+5. Financial calculations and attribution remain deterministic commerce-domain policy. The agent layer may read approved projections, explain results and prepare exception cases.
+6. Every state-changing external effect is prepared as an inert intent, then re-authorized immediately before execution. Unknown outcomes require authoritative readback, never blind replay.
+7. Agent output is untrusted until schema-validated and independently verified according to risk.
+8. Every material event is attributable, correlated, append-only and retained under an explicit data policy.
+9. Use the existing database and platform binding strategy only after the authoritative application source and actual deployment bindings are reconciled. Do not assume a Durable Object, queue, KV namespace or separate D1 exists.
+10. No deploy, public release, secret change, production migration or financial action is authorized by this blueprint.
+
+## 1. Agent Identity & Capability Registry
+
+**Purpose:** Establish authenticated workload identities for agents and a central, versioned capability catalogue.
+
+**Required records/contracts:**
+- Agent definition: stable agent ID, name, domain, owner team/system, version, lifecycle state, purpose, input/output schema versions, risk ceiling, allowed tool adapters, health state and effective dates.
+- Workload identity: non-human principal ID, credential/key reference (never the secret), issuer, audience, rotation version, expiry and revocation state.
+- Capability definition: stable capability ID, resource type, operation, data classification, risk tier, allowed constraints, approval class and policy version.
+- Delegation grant: delegator principal, delegate agent, parent task/mission, capability subset, resource scope, not-before/expiry and revocation reason.
+- Registry audit event: actor, change, before/after version references, reason and timestamp.
+
+**Enforcement:** An agent identity is not a user account. Registry records cannot grant owner status. Capability resolution is server-side, deny-by-default, resource-scoped, tenant-scoped, time-bounded and policy-versioned. Child tasks may only receive a subset of parent capabilities. Revocation must invalidate pending dispatches, leases and unexecuted effects.
+
+**Acceptance tests:** unknown/disabled agent denied; expired/revoked identity denied; forged agent ID ignored; cross-tenant resource denied; capability escalation rejected; child scope widening rejected; stale policy version re-evaluated; secret values absent from logs and repository.
+
+**Status:** Specification defined. Implementation blocked pending authoritative source and schema/binding reconciliation.
+
+## 2. Unified Mission Orchestrator
+
+**Purpose:** Convert an authorized objective into a bounded mission and dependency graph, coordinate specialists, and report partial or terminal outcomes.
+
+**Mission contract:** mission ID, tenant, initiating principal, objective, constraints, success criteria, risk tier, policy version, deadline, budget/cost ceiling, plan version, parent reference, status and terminal summary.
+
+**Planner contract:** typed task nodes, dependency edges, input/output schema, designated agent/service, required capabilities, expected evidence, retry policy, timeout and prohibited outcomes. The planner may recommend alternatives but cannot remove constraints, increase authority or self-approve.
+
+**Lifecycle:** draft → planned → authorized → running → succeeded / partially_succeeded / failed / cancelled / needs_human_review. A mission becomes authorized only after policy evaluation and any required human approval. Child completion is aggregated without hiding failed, denied, abstained or unresolved tasks.
+
+**Controls:** bounded fan-out/depth; cycle rejection; deterministic plan versioning; deadline propagation; cancellation propagation; budget accounting; duplicate mission idempotency; no hidden recursive delegation; explicit human clarification when required inputs are missing.
+
+**Acceptance tests:** cyclic graph rejected; dependency order preserved; parent cancellation blocks children; partial result remains partial; plan mutation invalidates prior authorization; retries do not duplicate effects; budget/deadline exhaustion stops dispatch.
+
+**Status:** Specification defined. Implementation blocked pending source readiness.
+
+## 3. Task Dispatch & Execution Runtime
+
+**Purpose:** Reliably claim, execute, heartbeat, retry and close tasks without duplicate workers or stale execution.
+
+**Task contract:** task/mission/parent IDs, immutable input hash and schema version, assigned agent, capability references, resource scope, policy version, attempt limit, deadline, idempotency key and status.
+
+**Dispatch contract:** dispatch ID, task version, target workload identity, queue/claim state, attempt number, created/claimed timestamps and rejection reason.
+
+**Execution lease:** execution ID, worker identity, lease token reference, lease expiry, heartbeat, start boundary, runtime version and terminal timestamp. Lease acquisition/renewal/release must use atomic compare-and-set or a database uniqueness/transaction strategy proven on the actual platform.
+
+**Lifecycle:** queued → policy_checked → dispatched → claimed → running → succeeded / failed / denied / expired / cancelled / abstained / needs_human_review. Each retry creates a new attempt while retaining prior attempt evidence. Expired or superseded workers cannot prepare effects.
+
+**Acceptance tests:** two workers race to claim; only one wins; stale lease renewal rejected; worker crashes after start; heartbeat expires; retry retains history; cancellation races with claim; delayed worker cannot commit; duplicate delivery is idempotent; lost acknowledgement enters readback/reconciliation.
+
+**Status:** Specification defined. No queue, worker, lease store or orchestration runtime is evidenced in the inspected branch; implementation blocked pending platform/source confirmation.
+
+## 4. Permission & Approval Engine
+
+**Purpose:** Centrally evaluate capabilities, risk and human approvals before every protected action.
+
+**Decision input:** authenticated principal, agent, tenant, capability, resource, operation, data classification, mission/task/parent scope, policy version, risk tier, context evidence and requested expiry.
+
+**Decision output:** allow/deny/needs_approval, reason code, constraints, policy version, decision ID and expiry. A denial is auditable. Missing or contradictory facts fail closed.
+
+**Approval record:** exact effect/payload hash, requester, approver identity and authority source, approval scope, decision, rationale, policy version, timestamp and expiry. Approval is bound to one immutable action; edits to payload, target, scope or policy invalidate it. The requester/agent cannot approve its own request.
+
+**Risk mapping:** R0 public read; R1 scoped private read; R2 reversible preparation; R3 bounded reversible write; R4 material/external commitment; R5 owner-reserved/high-impact. The maximum aggregate impact applies. Payouts, wallet/currency movement, commission policy, legal activation, production/public release and irreversible deletion remain reserved.
+
+**Acceptance tests:** no implicit role elevation; approval payload tampering rejected; expired approval rejected; approver authority checked at use time; self-approval rejected; revoked grant blocks execution; policy version drift triggers re-evaluation; R5 remains blocked without designated human authority.
+
+**Status:** Specification defined. Existing owner/merchant checks are useful domain guards but do not constitute a central agent permission engine.
+
+## 5. Shared Memory & Knowledge
+
+**Purpose:** Give agents reusable context without converting unverified model output into authoritative project or policy facts.
+
+**Separate stores/collections:**
+- Working context: task-scoped, short-lived inputs and outputs.
+- Operational memory: reusable approved facts with source, scope, confidence, owner, effective date, expiry and retention.
+- Policy memory: immutable/versioned owner-approved decisions, supersession links and provenance.
+- Evidence index: source URI/reference, content hash, retrieval time, author/provider, verification method and access classification.
+
+**Promotion workflow:** proposed → source_checked → sensitivity_checked → conflict_checked → approved / rejected → expired / superseded. Agents can propose, never self-promote policy memory. Conflicting facts remain visible as conflicts; do not overwrite or silently merge. User data minimization, tenant isolation, retention and deletion obligations apply.
+
+**Acceptance tests:** unsupported model assertion cannot be promoted; source hash mismatch detected; conflicting approved policies flagged; tenant leakage denied; expired facts excluded; deletion/retention policy enforced; memory retrieval cites provenance; secret/credential content rejected.
+
+**Status:** Specification defined. No dedicated governed SWENETR agent memory subsystem is evidenced in the inspected branch.
+
+## 6. Independent Audit Agent
+
+**Purpose:** Independently verify mission plans, permissions, execution evidence and domain outcomes without controlling the facts it audits.
+
+**Separation:** Auditor receives read-only evidence and independent identity/capabilities. It must not edit source records, approve its own findings, or share the same unreviewed decision path as the executing agent. High-risk checks may require deterministic validators or a second human/control path rather than another model alone.
+
+**Audit record:** subject mission/task/effect, scope, evidence references/hashes, checks performed, findings/severity, reproducibility data, auditor identity/version, conflicts of interest and disposition. Findings are append-only; corrections use linked resolution records.
+
+**Checks:** capability/scope, policy version, approval binding, idempotency, effect outcome, postcondition, financial conservation evidence, privacy/data access, source provenance, test/CI evidence and boundary violations. The auditor may raise a hold/review case; it cannot release funds or rewrite ledger facts.
+
+**Acceptance tests:** auditor cannot write audited domain tables; missing evidence yields inconclusive/hold; altered evidence hash detected; auditor identity distinct from executor for mandatory independent review; false success claim caught; findings cannot be deleted; audit re-run preserves prior result.
+
+**Status:** Specification defined. No independent SWENETR audit runtime is evidenced in the inspected branch.
+
+## 7. Domain Agent Integration
+
+**Purpose:** Connect specialist agents through shared contracts while retaining existing domain ownership and deterministic business logic.
+
+**Initial onboarding order:**
+1. Read-only Knowledge/Research and Reliability/Security evidence agents.
+2. Architecture/Product impact analyst.
+3. Customer/Merchant Support preparation agent.
+4. Commerce discovery and route recommendation agent (read-only/preparation only).
+5. Merchant operations assistant (scoped, reversible actions only after approval gates).
+6. Supplier/procurement preparation agent.
+7. Finance reconciliation and referral/Association audit agents (read-only projections only).
+8. Legal/compliance research agent (research and review preparation only).
+
+**Adapter contract:** typed input/output schema, authenticated principal, declared capabilities, resource scope, data classification, timeout, idempotency semantics, rate/cost ceiling, error taxonomy, audit correlation and postcondition. Domain commands remain server-only and reuse current validators and domain services.
+
+**Commerce boundaries:** preserve merchant/customer/owner guards; order placement remains user initiated; commission, referral, Association, TAHAWY, reserves, Budget Surplus and payouts remain authoritative domain/database processes. Agents cannot reproduce or override calculation formulas. Horizontal stockout eligibility and route limits remain domain-enforced.
+
+**Acceptance tests:** cross-merchant access denied; customer PII minimized; agent cannot place order; owner-only action denied to agents; domain validation reused; no duplicated SQL; FX remains presentation-only; commission conservation unchanged; every adapter call correlated to task and audit event.
+
+**Status:** Specification defined. Current commerce server functions are not a safe internal agent API by themselves. Internal service extraction must wait for authoritative source integration.
+
+## 8. Executive Control Center
+
+**Purpose:** Provide the owner/operator a truthful operational view and explicit control over missions, approvals, autonomy and emergency stop.
+
+**Views:** mission queue and outcomes; task dependency/status; agent registry and health; pending approvals; denied/expired/unknown effects; audit findings; cost/token/tool usage; policy versions; source/CI evidence; unresolved blockers.
+
+**Controls:** approve/reject exact effect; revoke agent/grant; pause/resume dispatch; cancel mission; set bounded autonomy/cost ceilings; open evidence and audit trail; emergency stop. The stop control blocks new dispatches and all uncommitted effects; already committed external actions are reported and handled by domain-specific compensation, not fictional rollback.
+
+**Security:** owner/operator identity verified server-side; sensitive views least-privilege; every control action requires CSRF/origin/session protections appropriate to the framework and append-only audit. UI state is a projection, never the authority source. No secret material or unnecessary customer PII in dashboards.
+
+**Acceptance tests:** non-owner cannot access reserved controls; emergency stop blocks queued and prepared-but-uncommitted effects; committed effects remain visible; approval action binds exact payload; stale dashboard cannot authorize; audit log records every control; cost ceiling halts dispatch; accessible mobile/desktop and Arabic/English states.
+
+**Status:** Specification defined. UI implementation is blocked until the authoritative application source and runtime APIs are available.
+
+## Cross-component dependency order
+
+Identity/capability registry (1) → permission/approval engine (4) → mission orchestrator (2) → dispatch/runtime (3) → evidence/memory (5) → independent audit (6) → domain adapters (7) → executive control center (8). In practice, shared contracts and test harnesses are developed together, but no component may bypass an earlier security dependency.
+
+## Repository readiness gate — evidence and blocker
+
+The inspected branch's root README explicitly states that the full application source migration from the current Higgsfield project is incomplete and that the repository is not deployable until source, configuration and platform bindings are migrated and tested. The README does not identify the authoritative source repository/ref, migration commit, or source-to-target mapping. The current branch has meaningful SWENETR commerce code, but no dedicated agent runtime, agent migrations or agent-runtime tests were found in the inspected trees. The package manifest uses TanStack Start/React/Bun and Cloudflare Workers/D1 tooling; the Wrangler configuration contains placeholder resource identifiers and describes deployment-time binding injection. No queue, KV namespace or Durable Object should be assumed.
+
+**Single required owner input to unblock code integration:** provide or authorize access to the authoritative Higgsfield/application source export or repository and its exact revision, including the source-to-GitHub migration status. If the source is already in another accessible repository, its exact owner/repository/ref is sufficient. Do not send secrets, customer exports or production database contents.
+
+Until that source is reconciled, the safe deliverable is this complete implementation contract and a source-readiness decision—not a second runtime built against a possibly temporary scaffold.
+
+## Current completion matrix
+
+| Component | Specification | Runtime code | Tests on exact implementation | CI on exact implementation |
+|---|---|---|---|---|
+| 1 Identity & capability registry | Defined | Blocked | Not run | Not applicable |
+| 2 Unified mission orchestrator | Defined | Blocked | Not run | Not applicable |
+| 3 Dispatch & execution runtime | Defined | Blocked | Not run | Not applicable |
+| 4 Permission & approval engine | Defined | Blocked | Not run | Not applicable |
+| 5 Shared memory & knowledge | Defined | Blocked | Not run | Not applicable |
+| 6 Independent audit agent | Defined | Blocked | Not run | Not applicable |
+| 7 Domain agent integration | Defined | Blocked | Not run | Not applicable |
+| 8 Executive control center | Defined | Blocked | Not run | Not applicable |
+
+**Conclusion:** items 1–8 have a detailed, cross-linked implementation contract. They are not fully implemented or production-ready. Code-level completion is blocked by the missing authoritative application source/revision and platform-binding reconciliation.
