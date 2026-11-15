@@ -1261,14 +1261,14 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       taskId: childId, agentId: "catalog-guide", attempt: 1,
       contract: { ...contract, idempotencyKey: "attacker-chosen-key" },
       target: "orders-provider", operation: "create-order",
-      payloadSha256: "d".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+      payload: { orderId: "order-1" }, preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(forged).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
     const intent = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-intent-01", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
       target: "orders-provider", operation: "create-order",
-      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+      payload: { orderId: "order-1" }, preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(intent).toMatchObject({ accepted: true, executable: false });
     expect(await inspectMissionChildEffectRecovery(asD1(db), "effect-intent-01"))
@@ -1283,7 +1283,7 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       effectId: "effect-intent-02", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
       target: "orders-provider", operation: "create-order",
-      payloadSha256: "9".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+      payload: { orderId: "order-2" }, preparedAt: "2026-11-15T07:00:49.000Z",
     });
     expect(mismatchedReplay).toMatchObject({
       accepted: false, executable: false, reason: "idempotency_payload_mismatch",
@@ -1292,7 +1292,7 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       effectId: "effect-intent-04", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
       target: "orders-provider", operation: "cancel-order",
-      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+      payload: { orderId: "order-1" }, preparedAt: "2026-11-15T07:00:49.000Z",
     });
     expect(changedOperationReplay).toMatchObject({
       accepted: false, executable: false, reason: "idempotency_payload_mismatch",
@@ -1301,7 +1301,7 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       effectId: "effect-intent-03", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
       target: "orders-provider", operation: "create-order",
-      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+      payload: { orderId: "order-1" }, preparedAt: "2026-11-15T07:00:49.000Z",
     });
     expect(samePayloadReplay).toMatchObject({
       accepted: false, executable: false, reason: "effect_already_prepared",
@@ -1344,7 +1344,7 @@ test("external effect intent is rejected unless its execution is running", async
       effectId: "effect-invalid-01", executionId: "missing-execution",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
       target: "orders-provider", operation: "create-order",
-      payloadSha256: "c".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+      payload: { orderId: "order-invalid" }, preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(result).toMatchObject({ accepted: false, executable: false });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_intents").get())
@@ -1393,7 +1393,7 @@ test("unknown external effect is reconciled with new immutable evidence, never r
     const intent = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-unknown-01", executionId: "effect-reconcile-execution",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
-      target: "payment-provider", operation: "charge", payloadSha256: "e".repeat(64),
+      target: "payment-provider", operation: "charge", payload: { paymentId: "payment-1", amount: 120, currency: "EGP" },
       preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(intent).toMatchObject({ accepted: true });
