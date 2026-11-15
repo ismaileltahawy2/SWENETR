@@ -545,6 +545,42 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:cancel'").get()).toEqual({ status: "cancelled" });
   });
 
+  test("serializes concurrent human-review resolutions without leaking a database exception", async () => {
+    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
+    db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
+    const reviewer = {
+      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
+      canReviewTenantTasks: false,
+    };
+    const base = {
+      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
+      reconciliationEvidenceId: "evidence:concurrent:1",
+      reconciliationEvidenceSha256: "e".repeat(64),
+    };
+    let verifierCalls = 0;
+    let release!: () => void;
+    const bothVerifiersReady = new Promise<void>(resolve => { release = resolve; });
+    const verify = async () => {
+      verifierCalls += 1;
+      if (verifierCalls === 2) release();
+      await bothVerifiersReady;
+      return true;
+    };
+    const results = await Promise.all([
+      resolveAgentTaskReview(makeD1Adapter(db), reviewer, {
+        ...base, idempotencyKey: "review:concurrent:first",
+      }, verify),
+      resolveAgentTaskReview(makeD1Adapter(db), reviewer, {
+        ...base, idempotencyKey: "review:concurrent:second",
+      }, verify),
+    ]);
+    expect(results.map(result => result.status).sort()).toEqual(["conflict", "resolved"]);
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({ status: "failed" });
+  });
+
   test("does not disclose an idempotent human-review replay outside current tenant or requester scope", async () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
     db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
