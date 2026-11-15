@@ -99,6 +99,12 @@ export async function commitAuthorizedMissionChildDispatch(
               AND parent.principal_id=claim.principal_id
               AND parent.mode='read' AND parent.state='policy_checked'
               AND parent.version=claim.parent_version
+              AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+              AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+              AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
+              AND json_extract(parent.envelope_json,'$.principal.kind')='human'
+              AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
+              AND json_extract(parent.envelope_json,'$.mode')='read'
               AND julianday(parent.updated_at)<=julianday(?)
               AND julianday(?)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
              WHERE claim.task_id=ai_task_runs.task_id
@@ -111,8 +117,9 @@ export async function commitAuthorizedMissionChildDispatch(
            )`,
       ).bind(
         nextVersion,value.dispatchedAt,value.taskId,value.tenantId,value.principalId,
-        value.expectedTaskVersion,value.dispatchedAt,value.dispatchedAt,
-        value.expectedTaskVersion,value.dispatchedAt,value.dispatchedAt,value.dispatchedAt,
+        value.expectedTaskVersion,value.dispatchedAt,value.parentTaskId,value.tenantId,
+        value.principalId,value.dispatchedAt,value.expectedTaskVersion,value.dispatchedAt,
+        value.dispatchedAt,value.dispatchedAt,value.dispatchedAt,
         value.parentTaskId,value.tenantId,value.principalId,value.workerId,value.leaseToken,
         value.attempt,value.expectedTaskVersion,value.expectedParentVersion,value.dispatchedAt,
       ),
