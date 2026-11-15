@@ -5400,3 +5400,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - CircleCI `ci/circleci: verify` passed for exact branch head `08b5d6410f3ad9530cef56840caff520e73745dc` ([workflow/job](https://app.circleci.com/workflow/890a4379-0971-441b-9ef1-3c67aa1315f6/job/0fee160b-82a5-45dc-a389-54a6e43588b9)). This includes the agent schema, API contract, SQLite-backed authorization tests, owner UI, and task-state regression tests present at that commit.
 - This pass verifies the configured CI pipeline only. It does not mean the migration was applied to production, workload tokens are verifiable, a worker/queue runtime exists, or any external/financial effect is enabled.
+
+
+## Agent workload credential provisioning checkpoint — 2026-11-15
+
+- [x] Added server-only provisioning primitive `src/lib/agents/provision-agent-workload-credential.server.ts`: per-workload 256-bit secret, short-lived HS256 bearer token, immutable workload identity/version, secret-store adapter contract, atomic D1 identity/audit batch, and cleanup attempt if persistence fails.
+- [x] Added isolated tests for successful issue-and-verify, new-identity version rotation, inactive-agent rejection, D1 batch failure cleanup, and lifetime bounds.
+- [x] Documented scope and operational blockers in `docs/AI-AGENT-CREDENTIAL-PROVISIONING-20261115.md`.
+- [ ] Exact-head CircleCI for these new files not yet confirmed. Previous pass at `2009eb3` predates provisioning and does not cover it.
+- [ ] Production secret-store adapter, owner-authenticated endpoint, one-time secure delivery, explicit workload revocation/rotation UI, and live Worker/D1 verification remain open. No deployment or production DB changes.
