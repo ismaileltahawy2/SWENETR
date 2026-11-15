@@ -1032,6 +1032,15 @@ describe("persistent agent task runtime migration 0186", () => {
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
        created_at_epoch_seconds,idempotency_key,verifier_grant_id)
+      SELECT 'verification:wrong-payload',?,effect_id,effect_sha256,printf('%064d',0),
+       'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:wrong-payload:idem',
+       'verifier-grant:exact'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId)).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
+       created_at_epoch_seconds,idempotency_key,verifier_grant_id)
       SELECT 'verification:wrong-scope',?,effect_id,effect_sha256,payload_sha256,
        'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:wrong-scope:idem',
        'verifier-grant:wrong'
