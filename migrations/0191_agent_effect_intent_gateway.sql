@@ -54,8 +54,8 @@ WHEN NOT EXISTS (
   JOIN agent_policy_decisions p ON p.decision_id=NEW.policy_decision_id
   WHERE t.task_id=NEW.task_id
     AND NEW.approval_id IS NULL
-    AND ((NEW.approval_class='none' AND NEW.status='prepared')
-      OR (NEW.approval_class IN ('human','owner') AND NEW.status='approval_pending'))
+    AND NEW.approval_class='none'
+    AND NEW.status='prepared'
     AND d.task_id=t.task_id
     AND t.status='running'
     AND t.execution_started_at_epoch_seconds IS NOT NULL
