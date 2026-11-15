@@ -158,7 +158,7 @@ export async function prepareAgentEffect(
   const effectId = crypto.randomUUID();
   const status = row.approval_class === "none" ? "prepared" : "approval_pending";
   try {
-    const result = await db.prepare(
+    const insertEffect = db.prepare(
       `INSERT INTO agent_effect_intents
        (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,effect_type,
         resource_type,resource_id,operation,policy_version,approval_class,status,payload_json,
@@ -201,8 +201,25 @@ export async function prepareAgentEffect(
       input.leaseId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,input.expiresAtEpochSeconds,
       input.expiresAtEpochSeconds,input.agentId,now,input.expiresAtEpochSeconds,row.grant_id,input.workloadId,
       now,input.expiresAtEpochSeconds,row.approval_class,row.policy_decision_id,
-      now,input.expiresAtEpochSeconds,input.expiresAtEpochSeconds).run();
-    if (result.success !== true || (result.meta?.changes ?? 0) !== 1) return { status: "rejected" };
+      now,input.expiresAtEpochSeconds,input.expiresAtEpochSeconds);
+    const auditDetails = JSON.stringify({
+      effectId, taskId: input.taskId, effectSha256, payloadSha256,
+      approvalClass: row.approval_class, status,
+    });
+    const auditHash = await sha256Hex(auditDetails);
+    const batch = await db.batch([
+      insertEffect,
+      db.prepare(
+        `INSERT INTO agent_audit_events
+         (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+          details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+         SELECT ?,'agent',?,'agent.effect_intent_prepared','agent_effect_intent',?,?,?,?,?
+         WHERE EXISTS (SELECT 1 FROM agent_effect_intents WHERE effect_id=?) AND changes()=1`,
+      ).bind(crypto.randomUUID(),input.workloadId,effectId,auditDetails,auditHash,
+        input.idempotencyKey+":audit",now,effectId),
+    ]);
+    if (batch.some(result => result.success !== true) ||
+        batch.some(result => (result.meta?.changes ?? 0) !== 1)) return { status: "rejected" };
   } catch {
     return { status: "conflict" };
   }
