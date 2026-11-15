@@ -5341,3 +5341,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added `tests/agent-task-execution-state-machine.test.ts` and `docs/AI-AGENT-P0-TASK-EXECUTION-20261115.md`.
 - [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
 - **Boundary:** pure transition validation only. No queue, worker, lease acquisition/heartbeat, persistence, external effect, D1 migration, commerce/financial mutation, deployment or public release.
+
+
+### AI Agent P0 — persistent identity/capability/approval schema (2026-11-15)
+
+- [x] Added additive migration `0185_agent_control_plane_identity_and_policy.sql` with agent registry, workload identities, versioned capability definitions, scoped grants, policy decisions, approval records/events and append-only audit events.
+- [x] Added database guards for active-agent workload issuance, exact grant/capability matching, risk ceilings, parent-scope/time narrowing, immutable grant facts, grant-descendant revocation, and authority revocation when workloads/agents/capabilities are suspended or deprecated.
+- [x] Added `tests/agent-control-plane-schema.test.ts` using synthetic SQLite data and extended the local-only D1 harness to assert the new tables and key triggers.
+- [x] Added `docs/AI-AGENT-P0-REGISTRY-SCHEMA-20261115.md` with trust boundaries and implementation gaps.
+- [ ] Exact-head CircleCI is pending; local Bun/Wrangler tests were not run. Do not mark the migration tested until CircleCI completes successfully.
+- [ ] No production D1 apply is authorized. Runtime APIs, workload credential verification, configured-owner verification, transactional audit writes, and mission/task/dispatch/lease/effect persistence remain unimplemented.
+- **Boundary:** migration exists on the isolated GitHub working branch only. No Trade/Network production database, secrets, deployment or public release changed.
