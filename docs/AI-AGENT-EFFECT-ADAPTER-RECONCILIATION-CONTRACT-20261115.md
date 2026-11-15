@@ -150,3 +150,13 @@ An adapter remains disabled until all of the following are reviewed and evidence
 - explicit owner approval for the exact adapter and operation.
 
 This document defines a future contract. It does not activate an adapter, authorize a transaction, or approve production deployment.
+
+## 12. Current implementation review findings (2026-11-15)
+
+The existing one-shot execution start and conservative recovery services are scaffolding only. Source review identified these integration blockers:
+- The recovery principal currently has a structural `authenticated: true` flag and identity string, but no production server-owned credential resolver or route is wired. A caller must not manufacture this object from request data. Do not expose the recovery service until its caller derives the principal from a verified service identity.
+- Recovery currently transitions to `outcome_unknown`; it does not perform provider readback or independently verify an outcome.
+- The attempt schema permits a `committed` terminal state, but there is no evidence-backed verifier/commit service yet. No code may write that state until the atomic verification boundary in this contract exists.
+- The current recovery test uses a test-created principal and SQLite adapter. It does not establish production identity authentication, Cloudflare D1 semantics, or Worker scheduling.
+
+These are explicit blockers, not completed capabilities.
