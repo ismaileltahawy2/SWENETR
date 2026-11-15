@@ -12,7 +12,7 @@ import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-c
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 import { claimMissionChildExecutionLease, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
-import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome } from "../src/lib/ai/mission-child-effect-journal";
+import { createMissionChildEffectContract, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -87,6 +87,7 @@ async function setup() {
     "0218_ai_mission_child_execution_leases.sql",
     "0219_ai_mission_child_execution_phase.sql",
     "0220_ai_mission_child_effect_journal.sql",
+    "0221_ai_mission_child_effect_reconciliation.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1307,5 +1308,78 @@ test("external effect intent is rejected unless its execution is running", async
     expect(result).toMatchObject({ accepted: false, executable: false });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_effect_intents").get())
       .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("unknown external effect is reconciled with new immutable evidence, never replayed", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
+      },
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "effect-reconcile-execution", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "effect-worker",
+      leaseToken: "effect-reconcile-token-0001",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:05:00.000Z",
+    });
+    await startMissionChildExecution(asD1(db), {
+      executionId: "effect-reconcile-execution", workerId: "effect-worker",
+      leaseToken: "effect-reconcile-token-0001", startedAt: "2026-11-15T07:00:47.000Z",
+    });
+    const contract = createMissionChildEffectContract({
+      taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "charge-payment",
+    }, "provider_keyed");
+    if (!contract) throw new Error("effect contract expected");
+    const intent = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-unknown-01", executionId: "effect-reconcile-execution",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "payment-provider", operation: "charge", payloadSha256: "e".repeat(64),
+      preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(intent).toMatchObject({ accepted: true });
+    const unknown = await recordMissionChildEffectOutcome(asD1(db), {
+      outcomeId: "effect-unknown-outcome", effectId: "effect-unknown-01",
+      outcome: "outcome_unknown", providerReceiptId: null,
+      evidenceSha256: "f".repeat(64), observedAt: "2026-11-15T07:00:55.000Z",
+    });
+    expect(unknown).toMatchObject({ accepted: true, outcome: "outcome_unknown" });
+    const reconciled = await recordMissionChildEffectReconciliation(asD1(db), {
+      reconciliationId: "effect-reconcile-01", effectId: "effect-unknown-01",
+      resolvedOutcome: "succeeded", providerReceiptId: "payment-charge-9001",
+      evidenceSha256: "1".repeat(64), reconciledAt: "2026-11-15T07:01:10.000Z",
+      reconcilerId: "finance-reconciliation-agent",
+    });
+    expect(reconciled).toMatchObject({ accepted: true, executable: false, resolvedOutcome: "succeeded" });
+    expect(db.query("SELECT outcome FROM ai_mission_child_effect_outcomes WHERE effect_id=?").get("effect-unknown-01"))
+      .toEqual({ outcome: "outcome_unknown" });
+    expect(db.query("SELECT resolved_outcome,provider_receipt_id FROM ai_mission_child_effect_reconciliations WHERE effect_id=?").get("effect-unknown-01"))
+      .toEqual({ resolved_outcome: "succeeded", provider_receipt_id: "payment-charge-9001" });
+    const replay = await recordMissionChildEffectReconciliation(asD1(db), {
+      reconciliationId: "effect-reconcile-02", effectId: "effect-unknown-01",
+      resolvedOutcome: "failed", providerReceiptId: "payment-charge-9001",
+      evidenceSha256: "2".repeat(64), reconciledAt: "2026-11-15T07:01:11.000Z",
+      reconcilerId: "finance-reconciliation-agent",
+    });
+    expect(replay).toMatchObject({ accepted: false });
+    expect(() => db.query("DELETE FROM ai_mission_child_effect_reconciliations WHERE effect_id=?").run("effect-unknown-01")).toThrow();
   } finally { db.close(); }
 });
