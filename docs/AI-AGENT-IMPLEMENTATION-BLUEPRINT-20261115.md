@@ -216,3 +216,10 @@ The verifier, its isolated SQLite tests, and documentation are committed. Circle
 ### Follow-up exact-head CI result — 2026-11-15
 
 A subsequent full CircleCI `ci/circleci: verify` run passed for exact branch head `2009eb3afb53f9353440f1b8a5406d6829f0b9ba` ([workflow/job](https://app.circleci.com/workflow/3c1bd364-2fe6-4460-83b5-abb74ca01fcd/job/5787c854-d2d8-42de-82c0-ffcd192f428f)). This head includes the workload verifier and its tests. An earlier run on code commit `f78512b9f83046fcd190c20a251a904a64cfe471` reported failure; its detailed log was inaccessible, and the later successful full run does not identify the earlier transient cause. The exact-head configured CI gate is now **PASS**. Local Bun execution and live Worker/D1/secret-binding verification remain unperformed.
+
+
+### Credential provisioning primitive (2026-11-15)
+
+Added `src/lib/agents/provision-agent-workload-credential.server.ts` and isolated coverage in `tests/agent-workload-credential-provisioning.test.ts`. The primitive creates a random 256-bit per-workload secret, issues a short-lived HS256 token (30–300 seconds), writes the secret through an injected server-side secret-store contract, and inserts the immutable workload identity plus audit event in one D1 batch. Failed D1 batches trigger secret cleanup; failed cleanup raises a quarantine warning. Rotation allocates a new workload identity and credential version rather than mutating old identity facts. Details: `docs/AI-AGENT-CREDENTIAL-PROVISIONING-20261115.md`.
+
+This is **CODED / CI NOT YET VERIFIED**. It is not connected to an owner endpoint, production secret store, one-time secure delivery channel, or live Worker. No workload can be provisioned operationally until those bindings and controls exist. The prior verifier CI pass at `2009eb3` predates this provisioning addition and does not cover it.
