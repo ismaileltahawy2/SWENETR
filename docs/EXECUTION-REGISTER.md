@@ -996,3 +996,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Source validator inspected: src/lib/ai/agent-delegation-contract.ts. It is a pure contract validator only; it does not authenticate the agent, persist grant/revocation evidence, create child tasks or dispatch work.
 - Exact-head CI for test commit a95fb441caa658ed1462813d6e01bcb47f16c2ef was pending at the time of lookup. A subsequent documentation addendum commit changed the branch head; verify CI on the latest PR head before claiming the new tests passed.
 - No production command, capability grant, financial behavior, migration or deployment changed.
+
+
+## Delegation contract regression CI result — 2026-11-15
+
+- Exact latest PR HEAD checked: ba7d739464d5dfe6dde2c7774739133387304826.
+- CircleCI combined status: ci/circleci: verify = success. Job: https://app.circleci.com/workflow/3e544342-8a09-47db-a63f-a03f35ee6137/job/db5a4fa9-5324-4d46-ab31-f361a9584936.
+- This exact-head CI success includes the delegation regression test additions committed before this HEAD. It verifies the configured CI workflow, not production D1, external identity, persisted delegation revocation, scheduler dispatch or business command execution.
+- Pull request #76 remains open and mergeable; no merge or deployment was performed.
