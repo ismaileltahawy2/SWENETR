@@ -263,7 +263,7 @@ export async function recordMissionChildEffectReconciliation(
 
 
 export type MissionChildEffectRecoverySnapshot =
-  | { found: false; executable: false; state: "not_found" }
+  | { found: false; executable: false; state: "not_found" | "invalid_input" | "unavailable" }
   | {
       found: true;
       executable: false;
@@ -283,7 +283,7 @@ export async function inspectMissionChildEffectRecovery(
   effectId: string,
 ): Promise<MissionChildEffectRecoverySnapshot> {
   if (typeof effectId !== "string" || !effectId.trim() || effectId.length > 200) {
-    return { found: false, executable: false, state: "not_found" };
+    return { found: false, executable: false, state: "invalid_input" };
   }
   try {
     const row = await db.prepare(
@@ -323,6 +323,6 @@ export async function inspectMissionChildEffectRecovery(
       reconciliationId: row.reconciliation_id,
     };
   } catch {
-    return { found: false, executable: false, state: "not_found" };
+    return { found: false, executable: false, state: "unavailable" };
   }
 }
