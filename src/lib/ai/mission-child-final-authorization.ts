@@ -54,8 +54,8 @@ export type MissionChildFinalAuthorizationResult =
  * Reloads the authoritative task envelope, revalidates the live claim, performs
  * capability/identity/resource-owner authorization and deterministic agent
  * routing, resolves the agent against the deployment-owned trusted handler
- * registry, then rechecks the claim after those checks. The compatibility
- * handlers field is ignored. It never invokes the handler or mutates task state.
+ * registry, then rechecks the claim after those checks. It never invokes the
+ * handler or mutates task state.
  */
 export async function authorizeClaimedMissionChildForDispatch(
   db: Database,
