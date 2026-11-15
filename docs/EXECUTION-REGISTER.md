@@ -881,3 +881,11 @@ Pass 25 verification status: `ci/circleci: verify` succeeded on exact SHA `c10db
 
 
 Pass 26 verification status: CircleCI `ci/circleci: verify` succeeded on exact SHA `76d8b753592231f21245b845c3b401890494fb21`. Atomic approval consumption, state advancement, human-attributed event append and replay no-op are verified by the added SQLite test on that commit. Authenticated identity-provider integration and business command dispatch remain unverified/disabled.
+
+
+## AI approval evidence integrity — Pass 27 (2026-11-15)
+
+- Added `docs/SWENETR-AI-APPROVAL-EVIDENCE-INTEGRITY-PASS27-20261115.md`.
+- Added SQL-trigger test rejecting approval evidence with a digest different from its immutable action manifest; task state and approval/consumption ledgers remain unchanged.
+- Added append-only test proving persisted approval evidence cannot be updated or deleted.
+- Local database boundary only; no authenticated identity-provider integration or domain-command execution is enabled. Exact-head CI pending.
