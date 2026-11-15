@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
-import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim } from "../src/lib/ai/mission-child-claim-ledger";
+import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim, transitionClaimedMissionChildToPolicyChecked } from "../src/lib/ai/mission-child-claim-ledger";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
@@ -77,6 +77,7 @@ async function setup() {
     "0213_ai_mission_child_claim_event_guard.sql",
     "0214_ai_mission_child_claim_insert_guard.sql",
     "0215_ai_mission_child_claim_lease_bound.sql",
+    "0216_ai_mission_child_claim_dispatch_binding.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -666,4 +667,76 @@ test("database reclaim trigger rejects a changed principal kind in either envelo
         .toEqual({ attempt: 1 });
     } finally { db.close(); }
   }
+});
+
+test("claimed child advances to policy_checked with its claim version and audit event atomically", async () => {
+  const db = await setup();
+  try {
+    const claimed = await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(claimed).toMatchObject({ ok: true, executable: false, taskVersion: 0, parentVersion: 1 });
+    const advanced = await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    expect(advanced).toMatchObject({
+      accepted: true, executable: false, taskId: childId, parentTaskId: parentId,
+      workerId: "worker-alpha", attempt: 1, taskVersion: 1,
+      parentVersion: 1, state: "policy_checked",
+      leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+    });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "policy_checked", version: 1 });
+    expect(db.query("SELECT task_version,parent_version,attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
+      .toEqual({ task_version: 1, parent_version: 1, attempt: 1 });
+    expect(db.query("SELECT from_state,to_state,version,actor_kind,actor_id,reason_code FROM ai_task_state_events WHERE task_id=? ORDER BY version")
+      .all(childId)).toEqual([
+        { from_state: null, to_state: "queued", version: 0, actor_kind: "human", actor_id: principalId, reason_code: "task_created" },
+        { from_state: "queued", to_state: "policy_checked", version: 1, actor_kind: "system", actor_id: "mission-child-dispatch-gate", reason_code: "claimed_child_policy_checked" },
+      ]);
+  } finally { db.close(); }
+});
+
+test("claim-bound child transition fails closed for wrong owner, expired lease, or stale parent", async () => {
+  for (const mode of ["wrong_owner", "expired_lease", "stale_parent"] as const) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      if (mode === "stale_parent") {
+        await transitionAiTaskRun(asD1(db), {
+          taskId: parentId, from: "policy_checked", to: "cancelled",
+          expectedVersion: 1, actor: { kind: "human", id: principalId },
+          reasonCode: "owner_cancelled", now: "2026-11-15T07:00:10.000Z",
+        });
+      }
+      const advanced = await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: mode === "wrong_owner" ? "worker-beta" : "worker-alpha",
+        leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: mode === "expired_lease" ? "2026-11-15T07:02:00.000Z" : "2026-11-15T07:00:30.000Z",
+      });
+      expect(advanced).toEqual({
+        accepted: false, executable: false, reason: "claim_not_owned",
+      });
+      expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+        .toEqual({ state: "queued", version: 0 });
+      expect(db.query("SELECT task_version,attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
+        .toEqual({ task_version: 0, attempt: 1 });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=? AND version=1").get(childId))
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  }
+});
+
+test("database rejects claim-version advancement unless it exactly follows the child state transition", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(() => db.query("UPDATE ai_mission_child_claims SET task_version=task_version+1 WHERE task_id=?")
+      .run(childId)).toThrow();
+    expect(db.query("SELECT task_version,attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
+      .toEqual({ task_version: 0, attempt: 1 });
+  } finally { db.close(); }
 });
