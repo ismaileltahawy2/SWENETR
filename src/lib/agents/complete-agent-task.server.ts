@@ -134,7 +134,6 @@ export async function completeAgentTask(
   });
   const evidenceSha256 = await sha256Hex(leaseEvidence);
   const details = JSON.stringify({
-    result: JSON.parse(resultJson),
     resultSha256,
     outputSchemaVersion: input.outputSchemaVersion,
     leaseId: input.leaseId,
@@ -166,11 +165,20 @@ export async function completeAgentTask(
     ).bind(now,input.taskId,input.leaseId,input.leaseId,input.taskId,input.dispatchId,input.workloadId,
       input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,input.agentId,now,input.taskId,row.grant_id,input.workloadId,now,input.agentId,row.grant_id,input.dispatchId,input.workloadId,now,input.taskId,now),
     db.prepare(
+      `INSERT INTO agent_task_results
+       (task_id,output_schema_version,result_json,result_sha256,created_by_workload_id,created_at_epoch_seconds,idempotency_key)
+       SELECT ?,?,?,?,?,?,?
+       WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='succeeded' AND output_schema_version=?)
+         AND changes()=1`,
+    ).bind(input.taskId,input.outputSchemaVersion,resultJson,resultSha256,input.workloadId,now,
+      input.idempotencyKey+":result",input.taskId,input.outputSchemaVersion),
+    db.prepare(
       `UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='task_succeeded'
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
          AND lease_token_sha256=? AND released_at_epoch_seconds IS NULL AND expires_at_epoch_seconds>?
-         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='succeeded') AND changes()=1`,
-    ).bind(now,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,now,input.taskId,input.leaseId),
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='succeeded')
+         AND EXISTS (SELECT 1 FROM agent_task_results WHERE task_id=?) AND changes()=1`,
+    ).bind(now,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,now,input.taskId,input.leaseId,input.taskId),
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
