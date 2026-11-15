@@ -5252,3 +5252,15 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Corrected the architecture document so historical/reverted code is not presented as current implementation evidence.
 - [ ] A0 remains open: establish the working-branch AI source inventory from actual branch files, including migration history, server entrypoints, task transitions, policy enforcement, effect adapters and tests.
 - **Boundary:** read-only repository inspection plus documentation correction only. No runtime code, migration, database, financial state, deployment or public release changed.
+
+
+## 2026-11-15 — A0 working-branch AI runtime inventory
+
+- [x] Inspected the recursive working-branch source tree (274 entries), migrations tree (172 entries), tests tree (132 entries), and vendored package AI guide directories.
+- [x] Confirmed root README explicitly reports incomplete application source migration and a blocked/not-deployable repository status.
+- [x] Confirmed root AGENTS.md scopes inherited Higgsfield scroll-scrub template instructions as non-authoritative for SWENETR product/architecture requirements.
+- [x] Confirmed `packages/fnf/ai/AGENTS.md`, `packages/fnf-react/ai/AGENTS.md`, and `packages/quanta/ai/AGENTS.md` are SDK-consumption guides, not SWENETR business-agent runtime code.
+- [x] Recorded that no SWENETR agent/mission/task/dispatch/lease/effect-intent migration or matching runtime test filenames were found in the inspected branch trees.
+- [x] Created `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md` with evidence, interpretation, limits and ordered next actions.
+- [ ] A0.1–A0.4 remain open: identify authoritative SWENETR source, reconcile source/configuration/platform bindings, inventory actual runtime after migration, and establish exact-head acceptance baseline.
+- **Boundary:** read-only source inventory and documentation only. No runtime code, migration, database, financial state, deployment or public release changed.
