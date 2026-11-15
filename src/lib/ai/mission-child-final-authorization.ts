@@ -72,11 +72,37 @@ export async function authorizeClaimedMissionChildForDispatch(
     handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<MissionChildFinalAuthorizationResult> {
-  const safe = snapshotPlainData(input);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(input);
+  const allowedKeys = new Set([
+    "taskId","parentTaskId","tenantId","principalId","workerId","leaseToken",
+    "expectedTaskVersion","expectedParentVersion","role","now","authorization","handlers",
+  ]);
+  if (Reflect.ownKeys(input).some((key) =>
+    typeof key !== "string" || !allowedKeys.has(key) ||
+    !("value" in (descriptors[key] ?? {}))
+  ) || (Object.getPrototypeOf(input) !== Object.prototype &&
+        Object.getPrototypeOf(input) !== null)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const read = (key: string) => descriptors[key]?.value;
+  const safe = snapshotPlainData({
+    taskId: read("taskId"), parentTaskId: read("parentTaskId"),
+    tenantId: read("tenantId"), principalId: read("principalId"),
+    workerId: read("workerId"), leaseToken: read("leaseToken"),
+    expectedTaskVersion: read("expectedTaskVersion"),
+    expectedParentVersion: read("expectedParentVersion"),
+    role: read("role"), now: read("now"), authorization: read("authorization"),
+  });
   if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
     return { accepted: false, executable: false, reason: "invalid_input" };
   }
-  const value = safe as typeof input;
+  const value = {
+    ...(safe as object),
+    handlers: read("handlers"),
+  } as typeof input;
   const nonblank = (item: unknown, max: number) =>
     typeof item === "string" && item.trim().length > 0 && item.length <= max;
   if (!nonblank(value.taskId,128) || !nonblank(value.parentTaskId,128) ||
