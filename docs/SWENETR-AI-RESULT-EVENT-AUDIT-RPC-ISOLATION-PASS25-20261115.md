@@ -22,7 +22,7 @@ The tests reuse the successfully created merchant-owned read task from the exist
 
 ## Transport contract
 
-The Worker test helper now supports a serialized `data` query parameter for GET server functions. Existing GET calls without data remain unchanged. The three functions are already present in the generated transport-ID target inventory.
+The Worker test helper now supports a serialized `payload` query parameter for GET server functions. Existing GET calls without data remain unchanged. The three functions are already present in the generated transport-ID target inventory.
 
 ## Safety and limits
 
