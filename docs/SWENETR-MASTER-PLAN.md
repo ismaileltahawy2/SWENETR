@@ -1547,3 +1547,6 @@ Pass 24 follow-through: the configured local AI admin also passes the approval a
 
 
 Pass 24 identity-separation refinement: the local Worker test now uses a dedicated `rpc-admin-ai` identity for `SWENETR_ADMIN_USER_ID`, distinct from `rpc-owner-policy` under `SWENETR_OWNER_USER_ID`. This preserves the owner/admin separation in the test fixture without changing production configuration.
+
+
+Pass 24 authority-separation follow-through: the disposable Worker tests now prove both directions of non-inheritance: the financial owner cannot access AI admin queues, and the AI admin cannot access the owner-only Budget Surplus ledger. The test identities are distinct; production authorization bindings are unchanged.
