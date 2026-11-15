@@ -1411,3 +1411,6 @@ The human approval center now has a durable in-app reviewer inbox. Notifications
 
 
 The agent effect lifecycle now includes a one-shot execution-attempt ledger and conservative abandoned-attempt recovery. An approved effect can be atomically claimed once under its exact workload and lease token. If the lease or authority is later invalidated before the outcome is known, the system records `outcome_unknown` and does not retry automatically. CircleCI passed on `e788a09337d0ac8006b35fa48d8ef70ee608e43b`. External adapters and readback-based reconciliation remain future work and are not enabled.
+
+
+The one-shot execution and conservative recovery services received additional authority-boundary hardening. Replays are bound to the registered agent and current effect digest; recovery considers every relevant lease, dispatch, workload, grant, capability, policy, approval and reviewer validity boundary. Both commits passed CircleCI. No adapter invocation is enabled.
