@@ -19,6 +19,10 @@ WHEN NEW.attempt != OLD.attempt + 1
      AND child.mode='read'
      AND child.state='queued'
      AND child.version=NEW.task_version
+     AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
+     AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
+     AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
+     AND julianday(child.updated_at)<=julianday(NEW.claimed_at)
      AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(NEW.claimed_at)
     JOIN ai_task_runs parent
       ON parent.task_id=link.parent_task_id
@@ -28,6 +32,11 @@ WHEN NEW.attempt != OLD.attempt + 1
      AND parent.mode='read'
      AND parent.state='policy_checked'
      AND parent.version=NEW.parent_version
+     AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+     AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+     AND json_extract(parent.envelope_json,'$.tenantId')=link.tenant_id
+     AND json_extract(parent.envelope_json,'$.principal.id')=link.principal_id
+     AND julianday(parent.updated_at)<=julianday(NEW.claimed_at)
      AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(NEW.claimed_at)
     WHERE link.child_task_id=NEW.task_id
       AND link.parent_task_id=NEW.parent_task_id
