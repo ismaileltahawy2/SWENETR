@@ -112,7 +112,7 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
-  const query = data === undefined ? "" : "?data=" + encodeURIComponent(JSON.stringify(await toJSONAsync({ data })));
+  const query = data === undefined ? "" : "?payload=" + encodeURIComponent(JSON.stringify(await toJSONAsync({ data })));
   const response = await fetch(baseUrl + "/_serverFn/" + id + query, { method: "GET", headers });
   const body = await response.text();
   let wire;
