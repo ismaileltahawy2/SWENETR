@@ -1,0 +1,167 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import { snapshotPlainData } from "./plain-data-snapshot";
+import { isValidAiTaskTimestamp } from "./task-timestamp";
+
+type Database = Pick<D1Database, "prepare">;
+
+export type MissionChildEffectIdentity = {
+  taskId: string;
+  agentId: string;
+  attempt: number;
+  effectName: string;
+};
+
+export type MissionChildEffectContract = {
+  readonly idempotencyKey: string;
+  readonly taskId: string;
+  readonly agentId: string;
+  readonly attempt: number;
+  readonly effectName: string;
+  readonly retryMode: "provider_keyed" | "transactional" | "manual_no_retry";
+};
+
+/** Stable key for the same logical effect across process restarts. */
+export function createMissionChildEffectContract(
+  input: MissionChildEffectIdentity,
+  retryMode: MissionChildEffectContract["retryMode"],
+): MissionChildEffectContract | null {
+  if (!input || typeof input !== "object" ||
+      typeof input.taskId !== "string" || !input.taskId.trim() || input.taskId.length > 128 ||
+      typeof input.agentId !== "string" || !input.agentId.trim() || input.agentId.length > 128 ||
+      typeof input.effectName !== "string" || !input.effectName.trim() || input.effectName.length > 128 ||
+      !Number.isSafeInteger(input.attempt) || input.attempt < 1 ||
+      !["provider_keyed","transactional","manual_no_retry"].includes(retryMode)) {
+    return null;
+  }
+  const idempotencyKey = [
+    "swenetr-effect-v1",
+    encodeURIComponent(input.taskId),
+    encodeURIComponent(input.agentId),
+    String(input.attempt),
+    encodeURIComponent(input.effectName),
+  ].join(":");
+  return Object.freeze({
+    idempotencyKey,
+    taskId: input.taskId,
+    agentId: input.agentId,
+    attempt: input.attempt,
+    effectName: input.effectName,
+    retryMode,
+  });
+}
+
+export type MissionChildEffectIntentResult =
+  | { accepted: true; executable: false; effectId: string; idempotencyKey: string }
+  | { accepted: false; executable: false; reason: "invalid_input" | "execution_not_running" | "effect_already_prepared" | "persistence_failed" };
+
+/**
+ * Persist the exact effect identity and payload digest before contacting an
+ * external system. The payload itself is intentionally not stored here.
+ */
+export async function prepareMissionChildEffect(
+  db: Database,
+  input: {
+    effectId: string;
+    executionId: string;
+    taskId: string;
+    agentId: string;
+    attempt: number;
+    contract: MissionChildEffectContract;
+    target: string;
+    operation: string;
+    payloadSha256: string;
+    preparedAt: string;
+  },
+): Promise<MissionChildEffectIntentResult> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const v = safe as typeof input;
+  const textOk = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (!textOk(v.effectId,200) || !textOk(v.executionId,200) ||
+      !textOk(v.taskId,128) || !textOk(v.agentId,128) ||
+      !Number.isSafeInteger(v.attempt) || v.attempt < 1 ||
+      !textOk(v.target,200) || !textOk(v.operation,128) ||
+      !/^[a-f0-9]{64}$/.test(v.payloadSha256) ||
+      !isValidAiTaskTimestamp(v.preparedAt) ||
+      !v.contract || v.contract.taskId !== v.taskId ||
+      v.contract.agentId !== v.agentId || v.contract.attempt !== v.attempt ||
+      !textOk(v.contract.idempotencyKey,512)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  try {
+    const result = await db.prepare(
+      `INSERT INTO ai_mission_child_effect_intents
+        (effect_id,execution_id,task_id,agent_id,attempt,idempotency_key,
+         idempotency_mode,target,operation,payload_sha256,prepared_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    ).bind(
+      v.effectId,v.executionId,v.taskId,v.agentId,v.attempt,
+      v.contract.idempotencyKey,v.contract.retryMode,v.target,v.operation,
+      v.payloadSha256,v.preparedAt,
+    ).run();
+    if (result.meta.changes !== 1) {
+      return { accepted: false, executable: false, reason: "persistence_failed" };
+    }
+    return {
+      accepted: true, executable: false,
+      effectId: v.effectId, idempotencyKey: v.contract.idempotencyKey,
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "effect_already_prepared" };
+  }
+}
+
+export type MissionChildEffectOutcomeResult =
+  | { accepted: true; executable: false; effectId: string; outcome: "succeeded" | "failed" | "outcome_unknown" }
+  | { accepted: false; executable: false; reason: "invalid_input" | "intent_unavailable" | "outcome_already_recorded" | "persistence_failed" };
+
+/** Append one immutable provider outcome. Unknown is terminal absent reconciliation evidence. */
+export async function recordMissionChildEffectOutcome(
+  db: Database,
+  input: {
+    outcomeId: string;
+    effectId: string;
+    outcome: "succeeded" | "failed" | "outcome_unknown";
+    providerReceiptId: string | null;
+    evidenceSha256: string;
+    observedAt: string;
+  },
+): Promise<MissionChildEffectOutcomeResult> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const v = safe as typeof input;
+  const textOk = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (!textOk(v.outcomeId,200) || !textOk(v.effectId,200) ||
+      !["succeeded","failed","outcome_unknown"].includes(v.outcome) ||
+      (v.providerReceiptId !== null && !textOk(v.providerReceiptId,256)) ||
+      !/^[a-f0-9]{64}$/.test(v.evidenceSha256) ||
+      !isValidAiTaskTimestamp(v.observedAt) ||
+      (v.outcome !== "outcome_unknown" && !v.providerReceiptId)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  try {
+    const result = await db.prepare(
+      `INSERT INTO ai_mission_child_effect_outcomes
+        (outcome_id,effect_id,outcome,provider_receipt_id,evidence_sha256,observed_at)
+       VALUES (?,?,?,?,?,?)`,
+    ).bind(
+      v.outcomeId,v.effectId,v.outcome,v.providerReceiptId,
+      v.evidenceSha256,v.observedAt,
+    ).run();
+    if (result.meta.changes !== 1) {
+      return { accepted: false, executable: false, reason: "intent_unavailable" };
+    }
+    return {
+      accepted: true, executable: false,
+      effectId: v.effectId, outcome: v.outcome,
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "outcome_already_recorded" };
+  }
+}
