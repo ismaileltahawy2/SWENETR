@@ -869,3 +869,12 @@ Pass 25 read-to-execute boundary: added a Worker/RPC test in which the configure
 
 
 Pass 25 verification status: `ci/circleci: verify` succeeded on exact SHA `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`. The GET payload transport, owner-scoped event/result readback, admin-only audit, and read-task approval-promotion denial are verified on that commit. This status does not transfer to later commits without a new exact-head result.
+
+
+## AI approval atomic consumption — Pass 26 (2026-11-15)
+
+- Added `docs/SWENETR-AI-APPROVAL-ATOMIC-CONSUMPTION-PASS26-20261115.md`.
+- Added a SQLite lifecycle test: first matching consumption inserts one row, advances the task from awaiting approval to executing once, and appends one human-attributed event.
+- Replay with the same approval key changes zero rows and leaves task version, event count and consumption count unchanged.
+- Approval evidence is seeded directly to isolate the SQL contract; authenticated human-session approval recording remains fail-closed while no domain command is registered.
+- No business action dispatcher, production setting, D1 binding, migration, financial rule or deployment changed. Exact-head CI pending.
