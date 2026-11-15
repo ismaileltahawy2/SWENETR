@@ -16,6 +16,7 @@ export interface FailAgentTaskInput {
   readonly leaseGeneration: number;
   readonly leaseToken: string;
   readonly failureCode: string;
+  readonly reconciliationEvidenceId: string;
   readonly reconciliationEvidenceSha256: string;
   readonly idempotencyKey: string;
 }
@@ -51,17 +52,42 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
 }
 
+export interface ReconciliationEvidenceVerificationInput {
+  readonly taskId: string;
+  readonly dispatchId: string;
+  readonly workloadId: string;
+  readonly agentId: string;
+  readonly evidenceId: string;
+  readonly evidenceSha256: string;
+}
+
+export type ReconciliationEvidenceVerifier = (
+  evidence: ReconciliationEvidenceVerificationInput,
+) => Promise<boolean>;
+
 export async function failAgentTask(
   db: D1Database,
   input: FailAgentTaskInput,
+  verifyReconciliationEvidence: ReconciliationEvidenceVerifier,
 ): Promise<FailAgentTaskResult> {
   if (!input ||
     ![input.taskId,input.leaseId,input.dispatchId,input.workloadId,input.agentId,input.leaseToken,
-      input.failureCode,input.idempotencyKey].every(v => typeof v === "string" && v.trim().length > 0) ||
+      input.failureCode,input.reconciliationEvidenceId,input.idempotencyKey].every(v => typeof v === "string" && v.trim().length > 0) ||
     input.failureCode.length > 100 ||
     !Number.isSafeInteger(input.leaseGeneration) || input.leaseGeneration < 1 ||
-    !isSha256(input.reconciliationEvidenceSha256)
+    !isSha256(input.reconciliationEvidenceSha256) ||
+    typeof verifyReconciliationEvidence !== "function"
   ) return { status: "invalid_request" };
+
+  const evidenceVerified = await verifyReconciliationEvidence({
+    taskId: input.taskId,
+    dispatchId: input.dispatchId,
+    workloadId: input.workloadId,
+    agentId: input.agentId,
+    evidenceId: input.reconciliationEvidenceId,
+    evidenceSha256: input.reconciliationEvidenceSha256,
+  }).catch(() => false);
+  if (!evidenceVerified) return { status: "rejected" };
 
   const now = Math.floor(Date.now()/1000);
   const tokenHash = await sha256Hex(input.leaseToken);
@@ -98,6 +124,7 @@ export async function failAgentTask(
   const eventId = crypto.randomUUID();
   const details = JSON.stringify({
     failureCode: input.failureCode,
+    reconciliationEvidenceId: input.reconciliationEvidenceId,
     reconciliationEvidenceSha256: input.reconciliationEvidenceSha256,
     leaseId: input.leaseId,
     dispatchId: input.dispatchId,
