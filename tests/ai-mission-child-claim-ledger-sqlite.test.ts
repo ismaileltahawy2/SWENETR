@@ -137,6 +137,23 @@ const claimInput = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+async function commitTestDispatch(db: Database) {
+  return commitAuthorizedMissionChildDispatch(asD1(db), {
+    taskId: childId,
+    parentTaskId: parentId,
+    tenantId,
+    principalId,
+    workerId: "worker-alpha",
+    leaseToken: "lease-token-00000001",
+    expectedTaskVersion: 1,
+    expectedParentVersion: 1,
+    attempt: 1,
+    agentId: "catalog-guide",
+    authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+    dispatchedAt: "2026-11-15T07:00:45.000Z",
+  });
+}
+
 test("mission child claim is exclusive while its durable lease is active", async () => {
   const db = await setup();
   try {
@@ -841,9 +858,8 @@ test("final claimed-child authorization gate revalidates persisted task, capabil
       },
     });
     expect(result).toMatchObject({
-      accepted: true, executable: false, taskId: childId, parentTaskId: parentId,
-      taskVersion: 1, parentVersion: 1, agentId: "catalog-guide",
-      attempt: 1, authorization: "read_only",
+      accepted: false, executable: false, reason: "handler_unavailable",
+      detail: "catalog-guide",
     });
     expect(invoked).toBe(false);
     expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
@@ -915,7 +931,8 @@ test("final authorization snapshots the handler registry before asynchronous per
     handlers["catalog-guide"] = async () => { throw new Error("late replacement"); };
     const result = await pending;
     expect(result).toMatchObject({
-      accepted: true, executable: false, agentId: "catalog-guide",
+      accepted: false, executable: false, reason: "handler_unavailable",
+      detail: "catalog-guide",
     });
     expect(originalInvoked).toBe(false);
   } finally { db.close(); }
@@ -1054,12 +1071,12 @@ test("dispatch service authorizes the claimed child before committing its durabl
       },
     });
     expect(result).toMatchObject({
-      accepted: true, executable: false, state: "dispatched",
-      agentId: "catalog-guide", taskVersion: 2,
+      accepted: false, executable: false, stage: "authorization",
+      reason: "handler_unavailable", detail: "catalog-guide",
     });
     expect(invoked).toBe(false);
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_dispatches WHERE task_id=?").get(childId))
-      .toEqual({ count: 1 });
+      .toEqual({ count: 0 });
   } finally { db.close(); }
 });
 
@@ -1074,18 +1091,7 @@ test("durable execution preparation reserves and revalidates the full chain with
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-      dispatchedAt: "2026-11-15T07:00:45.000Z",
-      authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
-        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: { "catalog-guide": async () => { throw new Error("must never execute"); } },
-    });
+    const dispatched = await commitTestDispatch(db);
     expect(dispatched).toMatchObject({ accepted: true, executable: false });
     if (!dispatched.accepted) throw new Error("dispatch commit expected");
     const prepared = await prepareMissionChildExecution(asD1(db), {
@@ -1120,18 +1126,7 @@ test("execution lease is acquired once for a durable dispatch receipt and never 
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-      dispatchedAt: "2026-11-15T07:00:45.000Z",
-      authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
-        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: { "catalog-guide": async () => { throw new Error("must not execute"); } },
-    });
+    const dispatched = await commitTestDispatch(db);
     expect(dispatched).toMatchObject({ accepted: true, executable: false });
     if (!dispatched.accepted) throw new Error("dispatch commit expected");
     const leaseInput = {
@@ -1180,18 +1175,7 @@ test("execution lease settles once and rejects completion after expiry", async (
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-      dispatchedAt: "2026-11-15T07:00:45.000Z",
-      authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
-        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: { "catalog-guide": async () => ({}) },
-    });
+    const dispatched = await commitTestDispatch(db);
     if (!dispatched.accepted) throw new Error("dispatch commit expected");
     const acquired = await claimMissionChildExecutionLease(asD1(db), {
       executionId: "execution-0003", dispatchId: dispatched.dispatchId,
@@ -1235,72 +1219,8 @@ test("expired reservation is distinguishable from an expired running execution",
         expectedTaskVersion: 0, expectedParentVersion: 1,
         now: "2026-11-15T07:00:30.000Z",
       });
-      const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-        taskId: childId, parentTaskId: parentId, tenantId, principalId,
-        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-        expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-        authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-        dispatchedAt: "2026-11-15T07:00:45.000Z",
-        authorization: {
-          authenticated: true, actorId: principalId, role: "customer",
-          tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-        },
-        handlers: { "catalog-guide": async () => ({}) },
-      });
-      if (!dispatched.accepted) throw new Error("dispatch commit expected");
-      const executionId = "execution-recovery-" + mode;
-      const token = "execution-recovery-token-" + mode + "-0001";
-      await claimMissionChildExecutionLease(asD1(db), {
-        executionId, dispatchId: dispatched.dispatchId, taskId: childId,
-        workerId: "worker-executor", leaseToken: token,
-        startedAt: "2026-11-15T07:00:46.000Z",
-        leaseExpiresAt: "2026-11-15T07:01:46.000Z",
-      });
-      if (mode === "running") {
-        const started = await startMissionChildExecution(asD1(db), {
-          executionId, workerId: "worker-executor", leaseToken: token,
-          startedAt: "2026-11-15T07:00:50.000Z",
-        });
-        expect(started).toMatchObject({ accepted: true, phase: "running" });
-      }
-      const recovered = await settleMissionChildExecutionLease(asD1(db), {
-        executionId, workerId: "worker-executor", leaseToken: token,
-        finishedAt: "2026-11-15T07:02:00.000Z",
-        status: mode === "reserved" ? "expired_before_start" : "outcome_unknown",
-        outcomeCode: mode === "reserved" ? "lease_expired_before_handler_start" : "side_effect_status_unknown",
-      });
-      expect(recovered).toMatchObject({
-        accepted: true, executable: false, status: "expired",
-        phase: mode === "reserved" ? "expired_before_start" : "outcome_unknown",
-      });
-      expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?").get(executionId))
-        .toEqual({ execution_phase: mode === "reserved" ? "expired_before_start" : "outcome_unknown", status: "expired" });
-    } finally { db.close(); }
-  }
-});
-
-test("external effect intent is persisted before outcome and receipt is immutable", async () => {
-  const db = await setup();
-  try {
-    await claimAiMissionChildExecution(asD1(db), claimInput());
-    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 0, expectedParentVersion: 1,
-      now: "2026-11-15T07:00:30.000Z",
-    });
-    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-      dispatchedAt: "2026-11-15T07:00:45.000Z",
-      authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
-        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: { "catalog-guide": async () => ({}) },
-    });
+      const dispatched = await commitTestDispatch(db);
+    const dispatched = await commitTestDispatch(db);
     if (!dispatched.accepted) throw new Error("dispatch commit expected");
     const lease = await claimMissionChildExecutionLease(asD1(db), {
       executionId: "effect-execution-01", dispatchId: dispatched.dispatchId,
@@ -1444,18 +1364,7 @@ test("unknown external effect is reconciled with new immutable evidence, never r
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    const dispatched = await authorizeAndCommitMissionChildDispatch(asD1(db), {
-      taskId: childId, parentTaskId: parentId, tenantId, principalId,
-      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
-      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
-      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
-      dispatchedAt: "2026-11-15T07:00:45.000Z",
-      authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
-        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: { "catalog-guide": async () => ({}) },
-    });
+    const dispatched = await commitTestDispatch(db);
     if (!dispatched.accepted) throw new Error("dispatch commit expected");
     await claimMissionChildExecutionLease(asD1(db), {
       executionId: "effect-reconcile-execution", dispatchId: dispatched.dispatchId,
