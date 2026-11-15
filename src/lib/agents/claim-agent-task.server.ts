@@ -97,6 +97,7 @@ export async function claimAgentTask(
     row.dispatch_expires_at,
     row.grant_expires_at,
     row.workload_expires_at,
+    row.decision_expires_at ?? Number.MAX_SAFE_INTEGER,
     row.task_deadline_epoch_seconds ?? Number.MAX_SAFE_INTEGER,
   );
   if (expiresAt <= now) return { status: "not_authorized" };
