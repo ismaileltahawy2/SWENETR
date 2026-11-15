@@ -853,3 +853,13 @@ Pass 24 authority-separation follow-through: the local Worker harness now verifi
 
 
 Pass 24 transport inventory drift guard: added `tests/ai-server-function-transport-inventory.test.ts` to compare AI-named server-function exports in `commerce.functions.ts` against the generated transport verifier target list. The current expected inventory is nine; future AI endpoint additions require explicit transport coverage updates.
+
+
+## AI result, event and audit RPC isolation — Pass 25 (2026-11-15)
+
+- Added `docs/SWENETR-AI-RESULT-EVENT-AUDIT-RPC-ISOLATION-PASS25-20261115.md`.
+- Extended the local Worker test GET helper to send serialized data for data-bearing GET server functions.
+- Verified populated event history and stored result are returned only to the task-owning merchant; a second merchant receives no events and `task_not_found` for the result.
+- Verified full task audit is denied to a merchant and the separate financial-owner identity, while the dedicated test AI admin can read the audit.
+- No runtime, production configuration, financial policy, schema, migration or execution permission changed.
+- Exact-head CI pending; approval consumption and execution dispatch remain outside this pass.
