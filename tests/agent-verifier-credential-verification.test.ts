@@ -120,7 +120,8 @@ function seed() {
     );
     CREATE TABLE agent_effect_execution_attempts (
       attempt_id TEXT PRIMARY KEY, effect_id TEXT, effect_sha256 TEXT,
-      payload_sha256 TEXT, status TEXT, workload_id TEXT, lease_id TEXT, lease_generation INTEGER
+      payload_sha256 TEXT, status TEXT, workload_id TEXT, lease_id TEXT, lease_generation INTEGER,
+      started_at_epoch_seconds INTEGER
     );
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, task_id TEXT, resource_type TEXT,
@@ -157,7 +158,7 @@ function seed() {
     );
     INSERT INTO agent_effect_execution_attempts VALUES (
       'attempt:exact','effect:exact','${effectDigest}','${payloadDigest}',
-      'started','workload:executor'
+      'started','workload:executor','lease:exact',1,${timestamp - 10}
     );
     INSERT INTO agent_effect_intents VALUES (
       'effect:exact','task:one','payment','payment:123','read_status',
