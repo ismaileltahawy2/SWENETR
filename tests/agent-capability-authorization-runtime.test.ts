@@ -1,9 +1,15 @@
 import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { authorizeAgentCapability } from "../src/lib/agents/authorize-capability.server";
 
 let sqlite: Database;
+const migration = readFileSync(
+  join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
+  "utf8",
+);
 
 function makeD1Adapter(database: Database): D1Database {
   function statement(sql: string, values: unknown[] = []) {
@@ -74,22 +80,10 @@ const principal = {
 beforeEach(() => {
   sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
-  sqlite.exec(
-    awaitlessMigration(),
-  );
+  sqlite.exec(migration);
 });
 
 afterEach(() => sqlite.close());
-
-function awaitlessMigration(): string {
-  return migrationText;
-}
-
-const migrationText = requireMigration();
-
-function requireMigration(): string {
-  return readFileSyncMigration;
-}
 
 describe("server-side agent capability authorization", () => {
   test("allows only an active exact grant and persists decision plus audit atomically", async () => {
