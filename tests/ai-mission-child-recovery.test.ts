@@ -147,3 +147,12 @@ test("rejects accessor-backed recovery snapshots without invoking getters", () =
   })).toMatchObject({ accepted: false, executable: false });
   expect(calls).toBe(0);
 });
+
+test("rejects an active lease attached to a child outside the queued state", () => {
+  expect(assessMissionChildRecovery({
+    parentTaskId, now, staleAfterMs: 1_000,
+    children: [child("invalid-lease", "task-invalid-lease", "policy_checked", {
+      leaseExpiresAt: "2026-11-14T12:01:00.000Z",
+    })],
+  })).toMatchObject({ accepted: false, executable: false, reason: "invalid_child" });
+});
