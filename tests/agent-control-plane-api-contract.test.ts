@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
+
+const api = readFileSync(
+  join(import.meta.dir, "../src/lib/api/agent-control-plane.functions.ts"),
+  "utf8",
+);
+const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
+
+describe("agent control-plane API boundary", () => {
+  test("derives owner authority from a live server-side session and protected owner binding", () => {
+    expect(api).toContain("SWENETR_OWNER_USER_ID");
+    expect(api).toContain("getRequestHeader(\"cookie\")");
+    expect(api).toContain("sessions s JOIN users u");
+    expect(api).toContain("s.expires_at>datetime('now')");
+    expect(api).toContain("u.id=?");
+    expect(api).not.toContain("ownerUserId: z.string()");
+    expect(api).not.toContain("isOwner: z.boolean()");
+  });
+
+  test("writes draft definitions and audit evidence in one D1 batch", () => {
+    expect(api).toContain("lifecycle_state) VALUES (?,?,?,?,?,?,'draft'");
+    expect(api).toContain("status) VALUES (?,?,?,?,?,?,?,?,'draft')");
+    expect(api.match(/await db\.batch\(statements\)/g)).toHaveLength(2);
+    expect(api).toContain("agent.draft_created");
+    expect(api).toContain("agent.capability_draft_created");
+    expect(api).toContain("INSERT INTO agent_audit_events");
+  });
+
+  test("keeps credentials out of the owner overview and UI", () => {
+    expect(api).toContain("Never returns credential references or secret material");
+    expect(api).not.toContain("credential_reference");
+    expect(api).not.toContain("bearer_token");
+    expect(api).not.toContain("private_key");
+    expect(page).toContain("getAgentControlPlaneOverview");
+    expect(page).not.toContain("credential_reference");
+    expect(page).not.toContain("bearer_token");
+  });
+});
