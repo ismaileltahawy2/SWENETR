@@ -17,7 +17,9 @@ export type AgentDelegationDecision =
       | "resource_scope_escalation"
       | "capability_scope_escalation"
       | "child_mode_escalation"
-      | "child_outside_parent_window" };
+      | "child_outside_parent_window"
+      | "policy_or_correlation_mismatch"
+      | "resource_version_escalation" };
 
 function unique(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
@@ -54,6 +56,9 @@ export function validateAgentDelegation(
   if (delegation.tenantId !== parent.tenantId || child.tenantId !== parent.tenantId) {
     return { accepted: false, reason: "tenant_scope_mismatch" };
   }
+  if (child.policyVersion !== parent.policyVersion || child.correlationId !== parent.correlationId) {
+    return { accepted: false, reason: "policy_or_correlation_mismatch" };
+  }
   if (parent.principal.kind !== "agent" || parent.principal.id !== delegation.delegatedByAgentId) {
     return { accepted: false, reason: "delegator_identity_mismatch" };
   }
@@ -89,10 +94,17 @@ export function validateAgentDelegation(
     resourceIdCounts.set(resource.id, (resourceIdCounts.get(resource.id) ?? 0) + 1);
   }
   const delegatedResources = new Set(delegation.resourceIds);
+  const parentResourceByKey = new Map(parent.resourceScope.map((resource) => [
+    JSON.stringify([resource.type, resource.id]), resource,
+  ]));
   if (delegation.resourceIds.some((resourceId) => !parentResourceIds.has(resourceId)
       || resourceIdCounts.get(resourceId) !== 1)
-    || child.resourceScope.some((resource) => !delegatedResources.has(resource.id)
-      || !parentResources.has(JSON.stringify([resource.type, resource.id])))) {
+    || child.resourceScope.some((resource) => {
+      const key = JSON.stringify([resource.type, resource.id]);
+      const parentResource = parentResourceByKey.get(key);
+      return !delegatedResources.has(resource.id) || !parentResources.has(key)
+        || (resource.expectedVersion ?? null) !== (parentResource?.expectedVersion ?? null);
+    })) {
     return { accepted: false, reason: "resource_scope_escalation" };
   }
 
