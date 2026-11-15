@@ -10,6 +10,10 @@ const migration = readFileSync(
   join(import.meta.dir, "../migrations/0203_agent_verifier_credentials.sql"),
   "utf8",
 );
+const rotationMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0205_agent_verifier_credential_rotation.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -128,6 +132,7 @@ function seed() {
     INSERT INTO agent_registry VALUES ('agent:executor','commerce-execution');
   `);
   sqlite.exec(migration);
+  sqlite.exec(rotationMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
@@ -210,6 +215,35 @@ describe("independent verifier bearer authentication", () => {
     );
     expect(principal).toBeNull();
     expect(resolved).toBe(false);
+  });
+
+  test("supports monotonic credential rotation for the same verifier implementation", () => {
+    const timestamp = now();
+    sqlite.query(`
+      INSERT INTO agent_verifier_credentials
+      (verifier_id,verifier_version,credential_version,issuer,audience,credential_reference,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key)
+      VALUES (?,?,2,?,?,?,'active',?,?,?,'owner:test','verifier-credential-rotate-0002')
+    `).run(
+      "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
+      "swenetr-effect-verification","secret-ref:verifier:v2",
+      timestamp - 1,timestamp + 600,timestamp,
+    );
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE verifier_id=? AND verifier_version=?",
+    ).get("verifier:provider-readback","1.0.0")).toEqual({count:2});
+    expect(() => sqlite.query(`
+      INSERT INTO agent_verifier_credentials
+      (verifier_id,verifier_version,credential_version,issuer,audience,credential_reference,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
+       issued_by_user_id,idempotency_key)
+      VALUES (?,?,4,?,?,?,'active',?,?,?,'owner:test','verifier-credential-rotate-0004')
+    `).run(
+      "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
+      "swenetr-effect-verification","secret-ref:verifier:v4",
+      timestamp - 1,timestamp + 600,timestamp,
+    )).toThrow();
   });
 
   test("fails closed when the secret store is unavailable", async () => {
