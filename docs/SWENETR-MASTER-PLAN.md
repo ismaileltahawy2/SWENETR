@@ -1402,3 +1402,6 @@ Human approval implementation now includes a metadata-only tenant-scoped queue a
 
 
 The review interface is now present at `/agent-approvals`, with scoped queue, proposal detail, approve and reject actions. The owner control-plane page now issues, lists and revokes reviewer grants. The UI labels approval as a recorded decision only and does not imply that external execution has begun. CircleCI passed for both route/UI commits. Reviewer notifications, role-aware inbox navigation, controlled task resume, and live D1/production rollout remain open.
+
+
+The agent runtime now includes a server-only approved-effect read gate. It is lease-fenced and checks the live approval, policy, grant and reviewer authority before exposing the payload. Integrity hashes are rechecked on every read. This is not an execution adapter: no external action occurs, and Worker/queue wiring remains outstanding. CircleCI passed on the exact service/test commit.
