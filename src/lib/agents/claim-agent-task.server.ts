@@ -118,8 +118,22 @@ export async function claimAgentTask(
       `UPDATE agent_tasks SET status='claimed',attempt_number=attempt_number+1,current_lease_id=?,updated_at_epoch_seconds=?
        WHERE task_id=? AND status='dispatched' AND current_dispatch_id=? AND attempt_number<max_attempts
        AND NOT EXISTS (SELECT 1 FROM agent_task_leases l WHERE l.task_id=agent_tasks.task_id
-         AND l.released_at_epoch_seconds IS NULL AND l.expires_at_epoch_seconds>?)`,
-    ).bind(leaseId,now,input.taskId,input.dispatchId,now),
+         AND l.released_at_epoch_seconds IS NULL AND l.expires_at_epoch_seconds>?)
+       AND EXISTS (SELECT 1 FROM agent_task_dispatches d WHERE d.dispatch_id=? AND d.task_id=agent_tasks.task_id
+         AND d.workload_id=? AND d.status='issued' AND d.expires_at_epoch_seconds>?)
+       AND EXISTS (SELECT 1 FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id
+         WHERE w.workload_id=? AND w.agent_id=? AND w.status='active'
+         AND w.not_before_epoch_seconds<=? AND w.expires_at_epoch_seconds>?
+         AND a.lifecycle_state='active')
+       AND EXISTS (SELECT 1 FROM agent_capability_grants g JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+         WHERE g.grant_id=(SELECT grant_id FROM agent_task_dispatches WHERE dispatch_id=?)
+         AND g.workload_id=? AND g.status='active' AND g.expires_at_epoch_seconds>?
+         AND c.status='active')
+       AND EXISTS (SELECT 1 FROM agent_policy_decisions p
+         WHERE p.decision_id=(SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?)
+         AND p.decision='allow' AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))`,
+    ).bind(leaseId,now,input.taskId,input.dispatchId,now,input.dispatchId,input.workloadId,now,
+      input.workloadId,input.agentId,now,now,input.dispatchId,input.workloadId,now,input.dispatchId,now),
     db.prepare(
       `INSERT INTO agent_task_leases
        (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
