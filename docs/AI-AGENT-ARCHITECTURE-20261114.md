@@ -422,3 +422,12 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added focused tests for the exact specialist set, runtime immutability, and request-scoped handler instances.
 - This is a transitional read-path composition improvement, not the deployment-owned durable mission-child registry. It does not add dispatch receipts, execution leases, effect-journal linkage, retries, or side effects. The durable trusted registry remains empty and final authorization remains fail-closed.
 - CI is the required verification source; no local Bun execution or production database acceptance is claimed.
+
+
+### Server-only commerce read dispatch wrapper (2026-11-15)
+
+- Added `dispatchServerCommerceRead` as the only entry point used by the authenticated commerce server function for the four transitional read specialists.
+- The wrapper accepts a server-bound database handle, task, authorization snapshot, and optional abort signal; it does not accept a handler map. It constructs the frozen specialist map internally and delegates to the existing fail-closed read dispatcher.
+- Replaced direct generic dispatcher calls in the commerce API with this wrapper. The request boundary therefore no longer passes handler authority at each capability call site.
+- Added tests proving injected handler maps are ignored and authorization failures occur before database access.
+- This remains a transitional read-only path, not durable mission-child execution. The wrapper must not be reused for side-effecting agents; the deployment-owned durable registry remains empty and the durable execution path remains non-executable.
