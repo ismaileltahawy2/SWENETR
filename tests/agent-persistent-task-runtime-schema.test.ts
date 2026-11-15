@@ -906,6 +906,28 @@ describe("persistent agent task runtime migration 0186", () => {
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:wrong'
       FROM agent_effect_intents WHERE effect_id=?`;
     expect(()=>db.query(badApprovalSql).run(now,effectExpiry,"approval:human:bad:idem",pending.effectId)).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+      SELECT 'approval:human:wrong-reviewer','agent','workload:test','owner:test','human',NULL,
+       effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(now,effectExpiry,"approval:human:wrong-reviewer:idem",pending.effectId)).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:wildcard','reviewer:test','*','cap:human','record','record:1',
+       'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:wildcard:idem')`)
+      .run(now,now+300,now)).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:overlong','reviewer:test','tenant:test','cap:human','record','record:1',
+       'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:overlong:idem')`)
+      .run(now,now+90*24*60*60+1,now)).toThrow();
     const approvalId="approval:human:good";
     db.query(`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
