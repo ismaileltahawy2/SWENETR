@@ -1060,3 +1060,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - This prevents the readiness projection from treating an impossible child-before-parent completion history as valid, including transitive dependency bypass.
 - Added tests for a child outcome without its predecessor and a multi-level history where a failed root is followed by apparently successful descendants.
 - The helper remains a pure projection; authoritative outcome provenance and quarantine/reconciliation are scheduler responsibilities.
+
+
+## D1/D2 readiness and delegation hardening — final exact-head evidence (2026-11-15)
+
+- Exact verified PR HEAD: `0c0235eb7ac4dda14af1a40af6cf3e20b5d170b1`.
+- CircleCI `ci/circleci: verify`: success. Workflow: https://app.circleci.com/workflow/02a60789-df09-44bb-b6cf-753b00933444.
+- Readiness derivation now blocks policy-skipped prerequisites, propagates terminal failures, and rejects completed child outcomes when a required predecessor is absent or non-successful.
+- Task envelopes reject duplicate capability IDs; delegation current-time validation requires offset-aware ISO timestamps.
+- Existing parent-child persistence gap remains open: task parent identity is only in immutable JSON envelope in the inspected migration; relational parent linkage and persisted grant/revocation evidence remain D3 work.
+- CI success applies to this exact HEAD and configured repository workflow; it does not prove production D1, scheduler runtime, specialist dispatch, or domain command execution.
