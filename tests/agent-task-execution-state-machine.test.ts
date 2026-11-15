@@ -140,6 +140,14 @@ describe("agent task dispatch and execution state machine", () => {
       evaluateTaskTransition("running", "failed", {
         leaseValid: true,
         failureRecorded: true,
+        effectsReconciled: false,
+      }).reason,
+    ).toBe("effects_not_reconciled");
+    expect(
+      evaluateTaskTransition("running", "failed", {
+        leaseValid: true,
+        failureRecorded: true,
+        effectsReconciled: true,
       }).allowed,
     ).toBe(true);
     expect(
