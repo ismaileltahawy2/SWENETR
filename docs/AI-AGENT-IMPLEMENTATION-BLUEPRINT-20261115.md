@@ -361,3 +361,6 @@ An owner may revoke an approved effect only before it enters `executing`. Migrat
 ### Immutable approval evidence
 
 Migration 0197 makes both approval decisions and revocation events append-only. Neither row type can be updated or deleted; corrections must be represented by permitted new events rather than rewriting prior evidence.
+
+
+Verification note: CircleCI `ci/circleci: verify` passed for the exact migration-and-test commit `3e19ef59738060c8ce0b03d3f8b24b8c9c014529`. Local Bun execution and live D1 behavior remain unverified.
