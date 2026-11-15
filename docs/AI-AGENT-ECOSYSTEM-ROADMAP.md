@@ -713,3 +713,10 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The authenticated commerce endpoint now composes one frozen, request-scoped handler map from its server-bound D1 handle and reuses it for the selected read capability.
 - Added focused composition tests. This removes repeated inline handler-map construction without claiming the transitional dispatcher is now governed by durable mission execution.
 - Remaining gate: connect any future executable handler only through deployment-controlled trusted bindings and the durable dispatch/lease/effect ledger. The trusted registry remains empty; no side-effecting handler is enabled.
+
+
+### Server-only commerce read dispatch — 2026-11-15
+
+- The commerce API now calls a dedicated server-side wrapper that constructs the four frozen read-only adapters internally; call sites no longer pass a handler map.
+- Added regression coverage for caller-injected handler data and authorization denial before database access.
+- This hardens the server composition boundary only. Durable mission-child dispatch/lease/effect integration and security-reviewed deployment bindings remain outstanding; no executable or side-effecting agent is enabled.
