@@ -383,3 +383,8 @@ The reviewer queue is metadata-only and is filtered by the authenticated reviewe
 ### Human approval UI
 
 `/agent-approvals` renders the current user's exact-scope review queue, integrity-checked proposal detail, and approve/reject controls. The UI explicitly distinguishes approval from execution. The owner control-plane page includes reviewer-grant issuance, inventory and revocation. Route generation and CircleCI passed for reviewer page commit `6292881c673d9a754292824357fe05e94b0ee25e` and owner UI commit `06721d95cc8a88f54d1c5f246294e03809029ecb`. Notifications and direct role-aware navigation are still open; no adapter or production execution is enabled.
+
+
+### Approved effect read boundary
+
+The server-only `readAuthorizedAgentEffect` service allows a verified workload to read the approved proposal only while holding the exact live lease ID, generation and token. It revalidates all authority snapshots, approval and reviewer-grant status, then verifies the payload and descriptor hashes. Tests cover successful access, wrong token, wrong workload and revocation. CircleCI passed on `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`. The service is not wired to a Worker route or adapter and performs no external effect.
