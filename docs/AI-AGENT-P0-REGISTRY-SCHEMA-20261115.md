@@ -3,7 +3,7 @@
 **Date:** 2026-11-15  
 **Branch:** `fix/commission-reserve-terminal-states`  
 **Migration:** `0185_agent_control_plane_identity_and_policy.sql`  
-**Status:** Additive schema and local-test coverage added; exact-head CI pending. Not applied to any production database.
+**Status:** Additive schema, isolated migration tests, owner-gated draft registry APIs and a read-only owner console view added. CircleCI passed for the schema-only checkpoint `b7539ab`; the later API/UI commits require their own exact-head CI result. Not applied to any production database.
 
 ## Schema added
 
@@ -32,9 +32,14 @@ The migration creates eight D1 tables:
 
 - Added `tests/agent-control-plane-schema.test.ts` to exercise the migration in an isolated in-memory SQLite database with a synthetic users table.
 - Extended `scripts/test-d1-local.sh` to assert all eight tables and key enforcement triggers in the local-only D1 migration harness.
-- CircleCI exact-head status must be checked after the final commit. Local Bun/Wrangler commands were not run in this workflow.
+- CircleCI `ci/circleci: verify` passed on exact schema-only checkpoint `b7539abfe90d11bac9b3f6eb45dd6e78a358fdf2`. API/UI changes were added afterward and remain pending exact-head verification. Local Bun/Wrangler commands were not run in this workflow.
 - No production D1 migration, export, restore, data write, secret, access configuration, deployment or public release occurred.
 
 ## Not yet implemented
 
-The schema is not a working registry API. Server-side services still need to authenticate workload credentials, derive principals, validate configured-owner authority, persist policy decisions and audit events transactionally, manage grant revocation, and expose no client-controlled authority fields. Mission/task persistence, dispatch records, execution leases and effect intents remain separate future phases.
+The owner-only API now derives owner identity from the live session plus protected `SWENETR_OWNER_USER_ID`; it can create inert draft agent/capability definitions and read a sanitized overview. Draft creation and append-only audit evidence are written in one D1 batch. The owner console has a read-only registry view. Activation, workload credential verification, workload issuance, capability grants/revocation, policy evaluation/decision persistence, approval creation/verification and runtime orchestration remain unimplemented. Mission/task persistence, dispatch records, execution leases and effect intents remain separate future phases.
+
+
+## Owner-gated registry API slice (2026-11-15)
+
+Added `src/lib/api/agent-control-plane.functions.ts` with a session-authenticated owner guard, protected owner-ID binding, sanitized overview, and two inert draft-creation operations. Each draft and its audit event are committed in the same D1 batch. Added `src/routes/agents.tsx` and linked it from the owner center. The view intentionally omits credential references and secret material. API/UI exact-head CI remains pending; no local command was run and no production DB or deployment was changed.
