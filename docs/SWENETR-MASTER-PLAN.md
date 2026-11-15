@@ -1536,3 +1536,8 @@ Added `docs/SWENETR-AI-WORKER-RPC-ROLE-BOUNDARY-PASS23-20261115.md` and extended
 
 
 Pass 23 follow-through: the Worker/RPC harness now also creates one valid merchant-owned read task, confirms the task is visible only in the owning merchant's task-history response, and verifies order count, stock and commission-allocation state are unchanged by the read adapter. The expected local AI ledger result is one task, four state events and one result, with no approval/consumption/manifest/plan rows. Result/event endpoint cross-tenant isolation remains open.
+
+
+### AI admin transport and role gates — Pass 24 (2026-11-15)
+
+Added `docs/SWENETR-AI-ADMIN-TRANSPORT-AND-ROLE-GATES-PASS24-20261115.md`. The source inventory showed the admin-wide `listRecentAiTasks` export was missing from the generated transport-ID contract. Added it as the ninth AI function, configured an isolated test-only `SWENETR_ADMIN_USER_ID` binding, and added real Worker RPC tests for non-admin denial plus configured-admin access to the task index and pending-approval queue. No production identity/configuration or authorization behavior changed. Exact-head CI pending.
