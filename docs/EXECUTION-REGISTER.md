@@ -5676,3 +5676,11 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 - [x] Migration 0198 writes immutable `agent_effect_events` when grant revocation invalidates approved-but-not-started effects, then moves those effects to `rejected`. The execution-start guard independently requires a live reviewer grant.
 - [x] CircleCI passed for exact code-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and exact API queue/detail commit `5ba494af9576944dabc7dfe1900a030773155b58`.
 - [ ] Browser approval UI, route/navigation wiring, production D1 migration, live concurrency checks, and adapter execution remain unimplemented.
+
+
+### Human approval user interfaces — 2026-11-15
+
+- [x] Added `src/routes/agent-approvals.tsx`: reviewer-only queue/detail/approve/reject interface. The page explicitly states that a decision does not execute an external action.
+- [x] Added owner reviewer-grant administration to `src/routes/agents.tsx`: issue exact-scope grants, inspect the latest 100 grants, and revoke active grants with an immutable reason event.
+- [x] TanStack route generation and CircleCI passed for exact reviewer page commit `6292881c673d9a754292824357fe05e94b0ee25e` and exact owner grant UI commit `06721d95cc8a88f54d1c5f246294e03809029ecb`.
+- [ ] Reviewer notifications, direct inbox navigation for non-owner account roles, controlled task resume, adapter execution, production D1 migration and live D1 verification remain outstanding.
