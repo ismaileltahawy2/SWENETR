@@ -24,6 +24,7 @@ interface ClaimRow {
   mission_id: string;
   current_dispatch_id: string | null;
   task_deadline_epoch_seconds: number | null;
+  task_not_before_epoch_seconds: number;
   task_status: string;
   dispatch_status: string;
   dispatch_workload_id: string;
@@ -35,9 +36,11 @@ interface ClaimRow {
   agent_status: string;
   grant_status: string;
   grant_expires_at: number;
+  grant_not_before: number;
   capability_status: string;
   decision: string;
   decision_expires_at: number | null;
+  decision_created_at: number;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -60,11 +63,11 @@ export async function claimAgentTask(
 
   const now = Math.floor(Date.now() / 1000);
   const row = await db.prepare(
-    `SELECT t.task_id,t.mission_id,t.current_dispatch_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,t.status AS task_status,
+    `SELECT t.task_id,t.mission_id,t.current_dispatch_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,t.not_before_epoch_seconds AS task_not_before_epoch_seconds,t.status AS task_status,
       d.status AS dispatch_status,d.workload_id AS dispatch_workload_id,d.expires_at_epoch_seconds AS dispatch_expires_at,
       w.agent_id,w.status AS workload_status,w.not_before_epoch_seconds AS workload_not_before,w.expires_at_epoch_seconds AS workload_expires_at,
-      a.lifecycle_state AS agent_status,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
-      c.status AS capability_status,pd.decision,pd.expires_at_epoch_seconds AS decision_expires_at
+      a.lifecycle_state AS agent_status,g.status AS grant_status,g.not_before_epoch_seconds AS grant_not_before,g.expires_at_epoch_seconds AS grant_expires_at,
+      c.status AS capability_status,pd.decision,pd.created_at_epoch_seconds AS decision_created_at,pd.expires_at_epoch_seconds AS decision_expires_at
      FROM agent_tasks t
      JOIN agent_task_dispatches d ON d.dispatch_id=?
      JOIN agent_workload_identities w ON w.workload_id=d.workload_id
@@ -87,6 +90,7 @@ export async function claimAgentTask(
     row.grant_status === "active" &&
     row.decision === "allow" &&
     row.workload_not_before <= now && now < row.workload_expires_at &&
+    row.task_not_before_epoch_seconds <= now && row.grant_not_before <= now && row.decision_created_at <= now &&
     now < row.dispatch_expires_at && now < row.grant_expires_at &&
     (row.decision_expires_at === null || now < row.decision_expires_at) &&
     (row.task_deadline_epoch_seconds === null || now < row.task_deadline_epoch_seconds);
@@ -118,7 +122,7 @@ export async function claimAgentTask(
     db.prepare(
       `UPDATE agent_tasks SET status='claimed',attempt_number=attempt_number+1,current_lease_id=?,updated_at_epoch_seconds=?
        WHERE task_id=? AND status='dispatched' AND current_dispatch_id=? AND attempt_number<max_attempts
-       AND NOT EXISTS (SELECT 1 FROM agent_task_leases l WHERE l.task_id=agent_tasks.task_id
+         AND not_before_epoch_seconds<=? AND NOT EXISTS (SELECT 1 FROM agent_task_leases l WHERE l.task_id=agent_tasks.task_id
          AND l.released_at_epoch_seconds IS NULL AND l.expires_at_epoch_seconds>?)
        AND EXISTS (SELECT 1 FROM agent_task_dispatches d WHERE d.dispatch_id=? AND d.task_id=agent_tasks.task_id
          AND d.workload_id=? AND d.status='issued' AND d.expires_at_epoch_seconds>?)
@@ -129,7 +133,7 @@ export async function claimAgentTask(
        AND EXISTS (SELECT 1 FROM agent_capability_grants g JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
          JOIN agent_tasks t ON t.task_id=agent_tasks.task_id
          WHERE g.grant_id=(SELECT grant_id FROM agent_task_dispatches WHERE dispatch_id=?)
-         AND g.workload_id=? AND g.status='active' AND g.expires_at_epoch_seconds>?
+         AND g.workload_id=? AND g.status='active' AND g.not_before_epoch_seconds<=? AND g.expires_at_epoch_seconds>?
          AND c.status='active' AND t.assigned_agent_id=? AND g.capability_id=t.required_capability_id
          AND g.tenant_id=t.tenant_id AND g.resource_type=t.resource_type AND g.resource_id=t.resource_id
          AND g.operation=t.operation AND g.policy_version=t.policy_version)
@@ -138,10 +142,10 @@ export async function claimAgentTask(
          WHERE p.decision_id=(SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?)
          AND p.decision='allow' AND p.workload_id=? AND p.tenant_id=t.tenant_id
          AND p.capability_id=t.required_capability_id AND p.resource_type=t.resource_type
-         AND p.resource_id=t.resource_id AND p.operation=t.operation AND p.policy_version=t.policy_version
+         AND p.resource_id=t.resource_id AND p.operation=t.operation AND p.policy_version=t.policy_version AND p.created_at_epoch_seconds<=?
          AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))`,
-    ).bind(leaseId,now,input.taskId,input.dispatchId,now,input.dispatchId,input.workloadId,now,
-      input.workloadId,input.agentId,now,now,input.dispatchId,input.workloadId,now,input.agentId,input.dispatchId,input.workloadId,now),
+    ).bind(leaseId,now,input.taskId,input.dispatchId,now,now,input.dispatchId,input.workloadId,now,
+      input.workloadId,input.agentId,now,now,input.dispatchId,input.workloadId,now,now,input.agentId,input.dispatchId,input.workloadId,now,now),
     db.prepare(
       `INSERT INTO agent_task_leases
        (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
