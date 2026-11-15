@@ -998,3 +998,24 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
       },
     };
   });
+
+
+/** Owner-only metadata listing for explicit reviewer-grant administration. */
+export const listAgentHumanReviewerGrants=createServerFn({method:"GET"})
+  .handler(async ()=>{
+    await requireConfiguredOwner();
+    const db=requireDatabase();
+    const result=await db.prepare(
+      `SELECT grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,
+        operation,policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
+        issued_by_user_id,created_at_epoch_seconds,revoked_at_epoch_seconds
+       FROM agent_reviewer_grants
+       ORDER BY created_at_epoch_seconds DESC LIMIT 100`,
+    ).all<{
+      grant_id:string;reviewer_user_id:string;tenant_id:string;capability_id:string;
+      resource_type:string;resource_id:string;operation:string;policy_version:string;
+      status:string;not_before_epoch_seconds:number;expires_at_epoch_seconds:number;
+      issued_by_user_id:string;created_at_epoch_seconds:number;revoked_at_epoch_seconds:number|null;
+    }>();
+    return {grants:result.results??[]};
+  });
