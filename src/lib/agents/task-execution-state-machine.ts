@@ -249,6 +249,7 @@ export function evaluateTaskTransition(
   if (to === "failed" && from === "running") {
     if (evidence.leaseValid !== true) return result(from, to, "lease_invalid");
     if (evidence.failureRecorded !== true) return result(from, to, "failure_not_recorded");
+    if (evidence.effectsReconciled !== true) return result(from, to, "effects_not_reconciled");
     return result(from, to, "transition_allowed");
   }
 
