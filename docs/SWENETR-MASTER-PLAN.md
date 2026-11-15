@@ -1564,3 +1564,8 @@ Pass 25 follow-through: the local Worker harness now also submits an approval re
 
 
 Pass 25 verification: CircleCI `ci/circleci: verify` succeeded on exact commit `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`, including Worker build, generated transport verification and the local HTTP/RPC harness for result/event/audit readback and read-task approval denial. Subsequent commits require fresh exact-head CI.
+
+
+### AI approval one-time consumption — Pass 26 (2026-11-15)
+
+Added `docs/SWENETR-AI-APPROVAL-ATOMIC-CONSUMPTION-PASS26-20261115.md` and a local SQLite test proving that one matching persisted approval consumption atomically advances its waiting execute task and appends one human-attributed lifecycle event; replay is a no-op and cannot advance the task twice. The test seeds approval evidence directly to isolate the DB boundary, so it does not prove the authenticated session-to-approval recording path. The application command registry remains empty and no business command dispatch is enabled. Exact-head CI pending.
