@@ -527,3 +527,10 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added an adversarial SQLite regression that starts readiness planning, mutates the caller's original authorization context while the ledger read is pending, and verifies the accepted readiness proposal remains bound to the original actor snapshot. The child remains queued at version zero and no handler is invoked.
 - Exact branch head `f1ee3ad4ab639e0f43b0ca913d36a4bc933f4a7d`: CircleCI `ci/circleci: verify` passed. Local Bun execution is not claimed.
 - Dispatch remains proposal-only and non-executable. This closes a snapshot-isolation defect; it does not activate child execution, delegation, retries, or production side effects.
+
+### Parent cancellation closes child dispatch readiness (2026-11-15)
+- Found a lifecycle gap in persisted mission dispatch readiness: it verified child audit chains and authorization snapshots but did not gate readiness on the current root mission state. A root mission cancelled after child persistence could therefore still yield a proposal marking queued children ready.
+- The persisted readiness boundary now accepts dispatch readiness only while the root mission remains `policy_checked`, the state required when mission children are linked. Cancelled, terminal, or otherwise advanced parent states fail closed with `parent_not_dispatchable`.
+- Added a SQLite regression that persists a queued child, cancels the parent using a versioned transition, and verifies the persisted readiness planner rejects the child instead of returning it as ready.
+- Exact source/test commits: `bc10a24bcdeb0635f3f5f5431823b31da7516516` and `ae0e97f4c31c1176f98e919912bf75785f8d825e`. CI must be checked on the final documentation commit; local Bun execution is not claimed.
+- This is a fail-closed readiness correction only. It does not invoke handlers or activate child execution.
