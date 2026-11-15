@@ -1229,3 +1229,10 @@ The working-branch inventory is recorded in `docs/AI-AGENT-SOURCE-INVENTORY-2026
 
 
 **Branch divergence guard — 2026-11-15:** recursive tree comparison shows `main` has 4 migration files and 6 test files, while `fix/commission-reserve-terminal-states` has 172 migrations and 132 test files. The working branch is the advanced implementation branch for current inspection. Do not mirror, cherry-pick, merge, or reset between these divergent histories without an explicit owner decision and full reconciliation. See `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`.
+
+
+## AI-agent platform components 1–8 blueprint — 2026-11-15
+
+Added `docs/AI-AGENT-IMPLEMENTATION-BLUEPRINT-20261115.md` on `fix/commission-reserve-terminal-states` (commit `97277b393672b87bc4bd4408a832507e24ba1478`). It defines implementable contracts and acceptance gates for: (1) Agent Identity & Capability Registry, (2) Unified Mission Orchestrator, (3) Task Dispatch & Execution Runtime, (4) Permission & Approval Engine, (5) Shared Memory & Knowledge, (6) Independent Audit Agent, (7) Domain Agent Integration, and (8) Executive Control Center.
+
+**Status distinction:** all eight specifications are defined; none is represented as runtime-implemented, tested, or production-ready by this document. Code integration is blocked because root `README.md` says the full application source migration from the current Higgsfield project is incomplete and does not identify the authoritative source repository/ref or migration mapping. Existing commerce code must be preserved and integrated through server-only domain commands; no parallel orchestrator, new agent migration, deployment, or financial action is authorized before source/configuration/platform-binding reconciliation.
