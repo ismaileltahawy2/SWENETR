@@ -9,7 +9,7 @@ The route inventory includes `listRecentAiTasks`, the admin-wide AI task index, 
 ## Changes
 
 - Added `listRecentAiTasks` to the generated server-function transport-ID contract.
-- Added a test-only `SWENETR_ADMIN_USER_ID=rpc-owner-policy` binding to `wrangler.http-rpc-test.jsonc`. This does not change production configuration.
+- Added a test-only `SWENETR_ADMIN_USER_ID=rpc-admin-ai` binding to `wrangler.http-rpc-test.jsonc`, backed by a distinct seeded admin fixture and session. The owner-policy fixture remains a separate identity. This does not change production configuration.
 - Extended the Worker HTTP/RPC harness to verify:
   - non-admin merchant is denied the admin-wide task index;
   - configured admin can read the admin-wide task index;
