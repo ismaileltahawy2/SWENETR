@@ -5503,3 +5503,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - Verified test scope includes claim → validated completion, result-vault immutability, validator rejection, lease heartbeat token/generation fencing, trusted reconciliation-verifier gating, pre-start expiry and running-outcome quarantine.
 - CI evidence: https://app.circleci.com/workflow/e4cc4078-7c6a-4d47-a381-6dbf2a07dbdd/job/27423fdf-7d42-421b-96c1-0b6903046f31
 - This is CI evidence for that exact code commit; later documentation-only commits are not represented by this status. It is not live D1 or production verification.
+
+
+### Time-bound authorization hardening — 2026-11-15
+
+- [x] Claim now enforces task `not_before`, grant `not_before`, and policy decision creation time in both preflight and conditional SQL.
+- [x] Heartbeat, completion and reconciled failure enforce grant `not_before` and reject policy decisions created in the future, in addition to expiry and exact authority scope.
+- [x] CircleCI passed on code commit `8c7f34aabed5d8484d948909318922c46527fbd9`; this exact commit includes the time-window guards and the SQLite-backed runtime test suite.
+- CI: https://app.circleci.com/workflow/18a187a3-106a-4452-9fe3-a62a84e8a0d2/job/63d8a755-527b-4126-af49-4538e1d148d6
+- [ ] Authenticated routes, mission orchestration, authorized result retrieval, concurrency stress and live D1 verification remain outstanding.
