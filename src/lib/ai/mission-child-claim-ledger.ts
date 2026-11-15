@@ -103,10 +103,12 @@ export async function claimAiMissionChildExecution(
            AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
            AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
            AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
+           AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(?)
            AND parent.mode='read'
            AND parent.state='policy_checked'
            AND parent.version=?
            AND julianday(parent.updated_at)<=julianday(?)
+           AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
          ON CONFLICT(task_id) DO UPDATE SET
            worker_id=excluded.worker_id,
            lease_token=excluded.lease_token,
@@ -121,7 +123,7 @@ export async function claimAiMissionChildExecution(
         value.expectedParentVersion, value.now, value.leaseExpiresAt,
         value.parentTaskId, value.tenantId, value.principalId,
         value.taskId, value.tenantId, value.principalId,
-        value.expectedTaskVersion, value.expectedParentVersion, value.now,
+        value.expectedTaskVersion, value.now, value.expectedParentVersion, value.now, value.now,
       ),
       db.prepare(
         `INSERT INTO ai_mission_child_claim_events
