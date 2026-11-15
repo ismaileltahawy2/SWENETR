@@ -399,3 +399,10 @@ The merchant workspace and customer account now expose a direct navigation link 
 
 
 Notification persistence now rejects future creation timestamps and constrains the one-way read acknowledgement to the interval from notification creation through current server time. CircleCI passed for exact migration/test commit `23f8ab472380815199b9e010c6819a6e07e229e8`.
+
+
+### Execution-attempt boundary and recovery
+
+Migration 0200 adds one immutable execution-attempt identity per effect. `beginAgentEffectExecution` revalidates the approved effect through the lease-fenced read service, then atomically changes `authorized` to `executing`, inserts the unique attempt and writes an audit event. Replays require the same workload/lease/generation/idempotency key and lease-token hash; no second attempt is created.
+
+`recoverAgentEffectExecutionAttempt` is a server-only recovery primitive requiring a verified recovery principal. It refuses recovery while the lease and authority remain live. After lease/authority invalidation it atomically records matching outcome digests on the attempt and effect as `outcome_unknown`. It never retries or infers whether the external action occurred. CircleCI passed on exact implementation/test commit `e788a09337d0ac8006b35fa48d8ef70ee608e43b`. Adapter execution, independent external readback, scheduler identity provisioning and Worker/queue wiring remain disabled.
