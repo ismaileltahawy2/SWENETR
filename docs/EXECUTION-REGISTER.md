@@ -5650,4 +5650,4 @@ Migration 0196 adds a fail-closed revocation boundary: only an owner-approved ef
 
 ## Immutable approval evidence — 2026-11-15
 
-Migration 0197 makes approval decision rows and revocation events append-only at the database boundary. Updates and deletes are rejected, preserving the original approver, authority evidence, decision, expiry, revocation actor, and reason. SQLite regression coverage verifies both record and event immutability. CircleCI status for this migration-and-test commit will be recorded separately.
+Migration 0197 makes approval decision rows and revocation events append-only at the database boundary. Updates and deletes are rejected, preserving the original approver, authority evidence, decision, expiry, revocation actor, and reason. SQLite regression coverage verifies both record and event immutability. CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `3e19ef59738060c8ce0b03d3f8b24b8c9c014529`. Local Bun execution and live D1 behavior remain unverified.
