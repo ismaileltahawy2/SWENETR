@@ -1544,3 +1544,6 @@ Added `docs/SWENETR-AI-ADMIN-TRANSPORT-AND-ROLE-GATES-PASS24-20261115.md`. The s
 
 
 Pass 24 follow-through: the configured local AI admin also passes the approval authorization gate and reaches the missing-task lookup in a negative fixture; no approval record is written. This confirms the test-only admin binding is exercised without authorizing an actual approval or dispatch.
+
+
+Pass 24 identity-separation refinement: the local Worker test now uses a dedicated `rpc-admin-ai` identity for `SWENETR_ADMIN_USER_ID`, distinct from `rpc-owner-policy` under `SWENETR_OWNER_USER_ID`. This preserves the owner/admin separation in the test fixture without changing production configuration.
