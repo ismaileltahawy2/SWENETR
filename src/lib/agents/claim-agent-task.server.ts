@@ -124,10 +124,10 @@ export async function claimAgentTask(
       `INSERT INTO agent_task_leases
        (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
        SELECT ?,?,?,?,COALESCE(MAX(lease_generation),0)+1,?,?,?,?
-       FROM agent_task_leases WHERE ?=1
+       FROM agent_task_leases WHERE task_id=? AND ?=1
          AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status='claimed')`,
     ).bind(leaseId,input.taskId,input.dispatchId,input.workloadId,tokenHash,now,now,expiresAt,
-      1,input.taskId,leaseId),
+      input.taskId,1,input.taskId,leaseId),
     db.prepare(
       `UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id=? AND task_id=? AND workload_id=? AND status='issued' AND expires_at_epoch_seconds>?
        AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND task_id=?)`,
@@ -146,11 +146,15 @@ export async function claimAgentTask(
   }
   const changes = batch.map((result) => result.meta?.changes ?? 0);
   if (changes.some((count) => count !== 1)) return { status: "conflict" };
+  const persistedLease = await db.prepare(
+    "SELECT lease_generation FROM agent_task_leases WHERE lease_id=? AND task_id=? AND workload_id=?",
+  ).bind(leaseId,input.taskId,input.workloadId).first<{lease_generation:number}>();
+  if (!persistedLease) return { status: "conflict" };
   return {
     status: "claimed",
     leaseId,
     leaseToken,
-    leaseGeneration: 1, // The persisted row is authoritative; follow-up reads supply the actual generation.
+    leaseGeneration: persistedLease.lease_generation,
     expiresAtEpochSeconds: expiresAt,
   };
 }
