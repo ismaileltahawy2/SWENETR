@@ -5568,3 +5568,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`.
 - CI: https://app.circleci.com/workflow/c42a3791-ef3e-4e0f-bb4e-5d24a1ed76cb/job/e40d8014-41b1-4e80-920c-28b2ad44996a
 - [ ] Human approval creation/resolution, task resume with fresh grant/policy/dispatch, effect authorization, adapter execution, postcondition readback, outcome-unknown reconciliation, Worker routes and live D1 verification remain outstanding.
+
+
+### Evidence-gated human-review resolution — 2026-11-15
+
+- [x] Added migration `0192_agent_task_review_resolution.sql` and `resolve-agent-task-review.server.ts`.
+- [x] Review resolution requires a verified reviewer within the task tenant, requester ownership or explicit tenant-review authority, a trusted reconciliation-evidence verifier, and no unreleased lease.
+- [x] Immutable review evidence must exist before a quarantined task can become failed/cancelled. Direct status changes are rejected by a database trigger.
+- [x] Resume from `needs_human_review` to `dispatched` is blocked until a separate fresh-authorization/re-dispatch workflow is implemented.
+- [x] CircleCI passed on exact code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`.
+- CI: https://app.circleci.com/workflow/1f38a85c-43e9-43bf-8338-56c8b66b4368/job/47045204-42bd-4fe2-87e3-4fb1ff41ee0a
+- [ ] Owner/human review UI/API, controlled resume, live D1 and concurrency verification remain outstanding.
