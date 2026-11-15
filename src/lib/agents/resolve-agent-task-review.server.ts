@@ -73,15 +73,17 @@ export async function resolveAgentTaskReview(
   }
 
   const existing = await db.prepare(
-    `SELECT review_id,task_id,resolution,reviewer_user_id,reconciliation_evidence_sha256
+    `SELECT review_id,task_id,resolution,reviewer_user_id,reconciliation_evidence_id,reconciliation_evidence_sha256,reason_code
      FROM agent_task_review_resolutions WHERE idempotency_key=? LIMIT 1`,
   ).bind(input.idempotencyKey).first<{
-    review_id:string; task_id:string; resolution:string; reviewer_user_id:string; reconciliation_evidence_sha256:string;
+    review_id:string; task_id:string; resolution:string; reviewer_user_id:string; reconciliation_evidence_id:string; reconciliation_evidence_sha256:string; reason_code:string;
   }>();
   if (existing) {
     if (existing.task_id !== input.taskId || existing.resolution !== input.resolution ||
         existing.reviewer_user_id !== reviewer.userId ||
-        existing.reconciliation_evidence_sha256 !== input.reconciliationEvidenceSha256) {
+        existing.reconciliation_evidence_id !== input.reconciliationEvidenceId ||
+        existing.reconciliation_evidence_sha256 !== input.reconciliationEvidenceSha256 ||
+        existing.reason_code !== input.reasonCode) {
       return { status: "conflict" };
     }
     return { status: "already_resolved", reviewId: existing.review_id,
