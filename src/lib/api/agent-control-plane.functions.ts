@@ -98,11 +98,12 @@ const capabilityDraftInput = z.object({
 export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
   await requireConfiguredOwner();
   const db = requireDatabase();
-  const [agents, capabilities, workloads, grants, decisions, approvals, audit] = await Promise.all([
+  const [agents, capabilities, workloads, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
     db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all(),
     db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all(),
     db.prepare("SELECT w.workload_id,w.agent_id,a.agent_key,a.display_name,w.credential_version,w.status,w.not_before_epoch_seconds,w.expires_at_epoch_seconds,w.revoked_at_epoch_seconds,w.created_at FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id ORDER BY w.created_at DESC LIMIT 100").all(),
     db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all(),
+    db.prepare("SELECT g.grant_id,g.workload_id,a.agent_key,c.capability_key,g.tenant_id,g.resource_type,g.resource_id,g.operation,g.policy_version,g.not_before_epoch_seconds,g.expires_at_epoch_seconds,g.status,g.revoked_at_epoch_seconds FROM agent_capability_grants g JOIN agent_workload_identities w ON w.workload_id=g.workload_id JOIN agent_registry a ON a.agent_id=w.agent_id JOIN agent_capability_definitions c ON c.capability_id=g.capability_id ORDER BY g.created_at DESC LIMIT 100").all(),
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all(),
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all(),
     db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all(),
@@ -112,6 +113,7 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
     capabilities: capabilities.results ?? [],
     workloads: workloads.results ?? [],
     grantCounts: grants.results ?? [],
+    recentGrants: recentGrants.results ?? [],
     decisionCounts: decisions.results ?? [],
     approvalCounts: approvals.results ?? [],
     recentAudit: audit.results ?? [],
