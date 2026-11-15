@@ -10,6 +10,7 @@ import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snap
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
 import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-child-final-authorization";
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
+import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -1016,5 +1017,41 @@ test("dispatch receipt cannot be updated or deleted", async () => {
       .toThrow();
     expect(() => db.query("DELETE FROM ai_mission_child_dispatches WHERE task_id=?").run(childId))
       .toThrow();
+  } finally { db.close(); }
+});
+
+
+test("dispatch service authorizes the claimed child before committing its durable receipt", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    let invoked = false;
+    const result = await authorizeAndCommitMissionChildDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1, role: "customer",
+      authorizationCheckedAt: "2026-11-15T07:00:40.000Z",
+      dispatchedAt: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
+      },
+      handlers: {
+        "catalog-guide": async () => { invoked = true; return {}; },
+      },
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false, state: "dispatched",
+      agentId: "catalog-guide", taskVersion: 2,
+    });
+    expect(invoked).toBe(false);
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_dispatches WHERE task_id=?").get(childId))
+      .toEqual({ count: 1 });
   } finally { db.close(); }
 });
