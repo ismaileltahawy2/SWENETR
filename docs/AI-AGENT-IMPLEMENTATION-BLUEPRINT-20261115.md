@@ -259,3 +259,12 @@ The working branch now contains a side-effect-free mission-plan validator with d
 Migration 0189 persists a one-time execution-start timestamp and database triggers require a claimed-to-running transition to set it. `start-agent-task.server.ts` revalidates lease, workload, agent, exact capability grant and allow-decision scope before atomically recording execution start. Completion now rejects tasks that have not crossed this boundary.
 
 CircleCI passed for code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`. The current implementation is still a foundation, not a complete orchestrator: mission creation/persistence, dependency-aware dispatch scheduling, authenticated Worker endpoints, result retrieval authorization, effect gateway, and live D1/concurrency validation remain open.
+
+
+## Mission creation and dispatch foundation — 2026-11-15
+
+Added a server-only mission draft persistence service. It validates the canonical mission plan and each input/output schema, checks that assigned agents and capabilities are active and version-compatible, persists immutable task scope and multi-edge dependency records, and emits initial task evidence. Requester identity is supplied by trusted server context rather than accepted from the plan payload.
+
+Added a dependency-aware dispatch service. It requires an authenticated workload matching the task's assigned agent, succeeded prerequisites, live task/mission/workload windows and an exact allow decision. It persists policy_checked → dispatched with a bounded dispatch lease and exact grant/policy binding. Approval-required or denied decisions do not dispatch.
+
+Migration 0190 adds immutable per-task input schema versioning. CircleCI passed for code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`. No authenticated Worker route exposes these functions yet; live D1 and concurrency tests remain outstanding.
