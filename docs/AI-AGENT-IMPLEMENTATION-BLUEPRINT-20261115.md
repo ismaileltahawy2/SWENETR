@@ -228,3 +228,8 @@ This is **CODED / CI NOT YET VERIFIED**. It is not connected to an owner endpoin
 ### Credential revocation primitive (2026-11-15)
 
 Added `src/lib/agents/revoke-agent-workload-credential.server.ts`: active/suspended identity revocation and audit are committed together in D1, followed by deletion of the per-workload secret through an injected server-side store. Repeated revocation is idempotent; secret-deletion failure is surfaced for quarantine while the D1 revocation remains effective. Tests cover the lifecycle. Owner endpoint/UI, configured secret-store implementation, and exact-head CI remain open.
+
+
+### Owner workload identity visibility (2026-11-15)
+
+The owner-only control-plane overview now returns bounded workload identity metadata (workload ID, agent label, credential version, lifecycle status, validity timestamps and revocation timestamp) and the `/agents` console renders it. Secret references, token values and key material are explicitly excluded. Contract tests assert this metadata boundary. This is read-only visibility; it does not issue or revoke credentials through the UI.
