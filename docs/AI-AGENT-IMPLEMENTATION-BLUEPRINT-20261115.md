@@ -348,3 +348,6 @@ The effect-intent preparation boundary now supports policy-declared `human` and 
 ### Owner approval decision and atomic effect transition — 2026-11-15
 
 The first approval-decision slice is intentionally limited to `owner`-class approvals. A configured-owner server session is the sole identity source. The decision service revalidates the pending effect's live task, lease, dispatch, workload, agent, grant, capability and policy state; rejects self-approval where the mission requester is the same owner; records immutable approval evidence; and writes an audit event. Migration 0195 enforces current authority at the database boundary, one decision per effect digest, and an atomic post-insert transition: approved `approval_pending → authorized`, rejected `approval_pending → rejected`. Human-class approvals remain blocked until a tenant-scoped reviewer authority is implemented. This does not enable adapter execution, postcondition checks, or task resume.
+
+
+The owner decision endpoint's idempotent replay is resolved before pending-state checks, preserving deterministic retries after the first decision has transitioned the effect. New decisions also revalidate that the task's current lease is the exact lease bound to the effect and that the task deadline covers the effect expiry.
