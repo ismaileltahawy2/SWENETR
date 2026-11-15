@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft, getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -36,9 +36,10 @@ function AgentControlPlanePage() {
     setOverview(result);
   }
 
-  async function createAgent(event: React.FormEvent<HTMLFormElement>) {
+  async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setCreating(true);
     setActionMessage(null);
     try {
@@ -55,7 +56,7 @@ function AgentControlPlanePage() {
           idempotencyKey: crypto.randomUUID(),
         },
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await refreshOverview();
       setActionMessage("تم إنشاء تعريف الوكيل كمسودة غير مفعّلة: " + result.agentId);
     } catch {
@@ -65,9 +66,10 @@ function AgentControlPlanePage() {
     }
   }
 
-  async function createCapability(event: React.FormEvent<HTMLFormElement>) {
+  async function createCapability(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setCreating(true);
     setActionMessage(null);
     try {
@@ -83,7 +85,7 @@ function AgentControlPlanePage() {
           idempotencyKey: crypto.randomUUID(),
         },
       });
-      event.currentTarget.reset();
+      formElement.reset();
       await refreshOverview();
       setActionMessage("تم إنشاء تعريف القدرة كمسودة غير مفعّلة: " + result.capabilityId);
     } catch {
