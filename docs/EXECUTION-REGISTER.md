@@ -5440,3 +5440,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Bun test execution and exact-head CircleCI are pending; no pass is claimed.
 - [ ] Transactional claim/heartbeat/complete repository functions and concurrent race tests remain unimplemented.
 - **Boundary:** migration exists in source only; it has not been applied to either production database. No queue, worker, dispatch endpoint or external effect is active.
+
+
+### Persistent task schema and lease-fencing primitive — 2026-11-15
+
+- [x] Migration 0186 adds mission/task intent, append-only revisions/events, exact dispatch references and lease history with unique per-task generations and SHA-256 token-hash storage.
+- [x] Added `src/lib/agents/lease-fencing.ts` to reject mismatched lease/dispatch/workload identity, stale generations, token-hash mismatch, released/expired leases and deadline overruns.
+- [x] Added isolated schema and pure-validator regression test files.
+- [ ] Bun execution and exact-head CI remain pending; no test pass is asserted.
+- [ ] Atomic D1 claim/heartbeat/completion repository, transaction-race tests and runtime integration remain open.
+- **Boundary:** source-only additive migration; not applied to Trade or Network. No worker, queue, public endpoint or external effect.
