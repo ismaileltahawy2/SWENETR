@@ -39,6 +39,20 @@ async function requireConfiguredOwner() {
   return row.id;
 }
 
+/** Any authenticated user may act only where an explicit tenant reviewer grant permits it. */
+async function requireAuthenticatedAgentReviewer() {
+  const token = sessionToken();
+  if (!token) throw new Error("Authenticated reviewer session is required.");
+  const row = await requireDatabase()
+    .prepare(
+      "SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>datetime('now') LIMIT 1",
+    )
+    .bind(token)
+    .first<{ id: string }>();
+  if (!row) throw new Error("Authenticated reviewer session is required.");
+  return row.id;
+}
+
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -398,8 +412,8 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     const now = Math.floor(Date.now() / 1000);
     const effect = await db.prepare(
       `SELECT e.effect_id,e.effect_sha256,e.policy_version,e.approval_class,e.status,
-        e.workload_id,e.expires_at_epoch_seconds,
-        t.tenant_id,t.status AS task_status,t.current_lease_id,
+        e.workload_id,e.lease_id AS effect_lease_id,e.expires_at_epoch_seconds,
+        t.tenant_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
         l.released_at_epoch_seconds AS lease_released,l.expires_at_epoch_seconds AS lease_expires,
         d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
         w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
@@ -580,3 +594,247 @@ export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
       ? { status: "revoked" as const }
       : { status: "conflict" as const };
   });
+
+const humanReviewerGrantInput = z.object({
+  reviewerUserId: z.string().trim().min(1).max(160),
+  tenantId: z.string().trim().min(1).max(160),
+  capabilityId: z.string().trim().min(1).max(160),
+  resourceId: z.string().trim().min(1).max(240),
+  notBeforeEpochSeconds: z.number().int().positive(),
+  expiresAtEpochSeconds: z.number().int().positive(),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Owner issues a single-resource, single-capability reviewer grant. */
+export const grantAgentHumanReviewer = createServerFn({ method: "POST" })
+  .validator(humanReviewerGrantInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const now = Math.floor(Date.now()/1000);
+    if (data.notBeforeEpochSeconds < now || data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds) {
+      return { status: "invalid_scope" as const };
+    }
+    const prior = await db.prepare(
+      "SELECT grant_id,reviewer_user_id,tenant_id,capability_id,resource_id,not_before_epoch_seconds,expires_at_epoch_seconds FROM agent_reviewer_grants WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      grant_id:string;reviewer_user_id:string;tenant_id:string;capability_id:string;resource_id:string;
+      not_before_epoch_seconds:number;expires_at_epoch_seconds:number;
+    }>();
+    if (prior) {
+      if (prior.reviewer_user_id!==data.reviewerUserId || prior.tenant_id!==data.tenantId ||
+          prior.capability_id!==data.capabilityId || prior.resource_id!==data.resourceId ||
+          prior.not_before_epoch_seconds!==data.notBeforeEpochSeconds ||
+          prior.expires_at_epoch_seconds!==data.expiresAtEpochSeconds) {
+        return { status: "conflict" as const };
+      }
+      return { status: "already_created" as const, grantId: prior.grant_id };
+    }
+    const capability = await db.prepare(
+      "SELECT resource_type,operation,policy_version FROM agent_capability_definitions WHERE capability_id=? AND status='active' AND approval_class='human' LIMIT 1",
+    ).bind(data.capabilityId).first<{resource_type:string;operation:string;policy_version:string}>();
+    const reviewer = await db.prepare("SELECT id FROM users WHERE id=? LIMIT 1")
+      .bind(data.reviewerUserId).first<{id:string}>();
+    if (!capability || !reviewer) return { status: "invalid_scope" as const };
+    const grantId=uuid();
+    const details=JSON.stringify({
+      grantId,reviewerUserId:data.reviewerUserId,tenantId:data.tenantId,
+      capabilityId:data.capabilityId,resourceType:capability.resource_type,
+      resourceId:data.resourceId,operation:capability.operation,
+      policyVersion:capability.policy_version,notBeforeEpochSeconds:data.notBeforeEpochSeconds,
+      expiresAtEpochSeconds:data.expiresAtEpochSeconds,
+    });
+    const payloadHash=await sha256Hex(details);
+    try {
+      const results=await db.batch([
+        db.prepare(
+          `INSERT INTO agent_reviewer_grants
+           (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,
+            operation,policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
+            issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+           VALUES (?,?,?,?,?,?,?,?,'active',?,?,?,?,?)`,
+        ).bind(grantId,data.reviewerUserId,data.tenantId,data.capabilityId,
+          capability.resource_type,data.resourceId,capability.operation,capability.policy_version,
+          data.notBeforeEpochSeconds,data.expiresAtEpochSeconds,actorId,now,data.idempotencyKey),
+        db.prepare(
+          `INSERT INTO agent_audit_events
+           (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+            details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,'user',?,'agent.reviewer_grant_issued','agent_reviewer_grant',?,?,?,?,?)`,
+        ).bind(uuid(),actorId,grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+      ]);
+      if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
+        return {status:"conflict" as const};
+    } catch { return {status:"conflict" as const}; }
+    return {status:"created" as const,grantId};
+  });
+
+const revokeHumanReviewerGrantInput = z.object({
+  grantId:z.string().trim().min(8).max(160),
+  reasonCode:z.string().trim().min(2).max(100).regex(/^[a-z][a-z0-9_:-]*$/),
+  idempotencyKey:z.string().trim().min(12).max(160),
+});
+
+/** Owner revokes a reviewer grant through an immutable revocation event. */
+export const revokeAgentHumanReviewerGrant = createServerFn({method:"POST"})
+  .validator(revokeHumanReviewerGrantInput)
+  .handler(async ({data})=>{
+    const actorId=await requireConfiguredOwner();
+    const db=requireDatabase();
+    const now=Math.floor(Date.now()/1000);
+    const prior=await db.prepare(
+      "SELECT grant_id,actor_user_id,reason_code FROM agent_reviewer_grant_events WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{grant_id:string;actor_user_id:string;reason_code:string}>();
+    if(prior){
+      if(prior.grant_id!==data.grantId || prior.actor_user_id!==actorId || prior.reason_code!==data.reasonCode)
+        return {status:"conflict" as const};
+      return {status:"already_revoked" as const};
+    }
+    const grant=await db.prepare("SELECT grant_id,status FROM agent_reviewer_grants WHERE grant_id=? LIMIT 1")
+      .bind(data.grantId).first<{grant_id:string;status:string}>();
+    if(!grant || grant.status!=="active") return {status:"rejected" as const};
+    const details=JSON.stringify({grantId:data.grantId,reasonCode:data.reasonCode});
+    const payloadHash=await sha256Hex(details);
+    try{
+      const results=await db.batch([
+        db.prepare(
+          `INSERT INTO agent_reviewer_grant_events
+           (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,?,'revoked',?,?,?,?)`,
+        ).bind(uuid(),data.grantId,actorId,data.reasonCode,data.idempotencyKey,now),
+        db.prepare(
+          `INSERT INTO agent_audit_events
+           (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+            details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,'user',?,'agent.reviewer_grant_revoked','agent_reviewer_grant',?,?,?,?,?)`,
+        ).bind(uuid(),actorId,data.grantId,details,payloadHash,data.idempotencyKey+":audit",now),
+      ]);
+      if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
+        return {status:"conflict" as const};
+    }catch{return {status:"conflict" as const};}
+    const after=await db.prepare("SELECT status FROM agent_reviewer_grants WHERE grant_id=?")
+      .bind(data.grantId).first<{status:string}>();
+    return after?.status==="revoked" ? {status:"revoked" as const} : {status:"conflict" as const};
+  });
+
+const humanEffectApprovalInput = z.object({
+  effectId:z.string().trim().min(8).max(100),
+  decision:z.enum(["approved","rejected"]),
+  idempotencyKey:z.string().trim().min(12).max(160),
+});
+
+/** Tenant reviewer decision; authority is derived from the user's live session and exact grant. */
+export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
+  .validator(humanEffectApprovalInput)
+  .handler(async ({data})=>{
+    const actorId=await requireAuthenticatedAgentReviewer();
+    const db=requireDatabase();
+    const now=Math.floor(Date.now()/1000);
+    const effect=await db.prepare(
+      `SELECT e.effect_id,e.effect_sha256,e.policy_version,e.approval_class,e.status,
+        e.workload_id,e.lease_id AS effect_lease_id,e.expires_at_epoch_seconds,
+        t.tenant_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
+        l.released_at_epoch_seconds AS lease_released,l.expires_at_epoch_seconds AS lease_expires,
+        d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
+        w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
+        a.lifecycle_state AS agent_status,g.status AS workload_grant_status,
+        g.expires_at_epoch_seconds AS workload_grant_expires,c.status AS capability_status,
+        c.approval_class AS capability_approval_class,
+        p.decision AS policy_decision,p.expires_at_epoch_seconds AS policy_expires,
+        m.requester_principal_type,m.requester_principal_id
+       FROM agent_effect_intents e
+       JOIN agent_tasks t ON t.task_id=e.task_id
+       JOIN agent_missions m ON m.mission_id=t.mission_id
+       JOIN agent_task_leases l ON l.lease_id=e.lease_id
+       JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
+       JOIN agent_workload_identities w ON w.workload_id=e.workload_id
+       JOIN agent_registry a ON a.agent_id=w.agent_id
+       JOIN agent_capability_grants g ON g.grant_id=e.grant_id
+       JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+       JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
+       WHERE e.effect_id=? LIMIT 1`,
+    ).bind(data.effectId).first<{
+      effect_id:string;effect_sha256:string;policy_version:string;approval_class:string;status:string;
+      workload_id:string;effect_lease_id:string;expires_at_epoch_seconds:number;
+      tenant_id:string;task_status:string;current_lease_id:string|null;deadline_epoch_seconds:number|null;
+      lease_released:number|null;lease_expires:number;dispatch_status:string;dispatch_expires:number;
+      workload_status:string;workload_expires:number;agent_status:string;workload_grant_status:string;
+      workload_grant_expires:number;capability_status:string;capability_approval_class:string;
+      policy_decision:string;policy_expires:number|null;requester_principal_type:string;requester_principal_id:string;
+    }>();
+    if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human")
+      return {status:"rejected" as const};
+    const prior=await db.prepare(
+      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id,reviewer_grant_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;
+      approver_user_id:string;reviewer_grant_id:string|null;
+    }>();
+    if(prior){
+      if(prior.effect_sha256!==effect.effect_sha256 || prior.policy_version!==effect.policy_version ||
+        prior.decision!==data.decision || prior.approver_user_id!==actorId || !prior.reviewer_grant_id)
+        return {status:"conflict" as const};
+      return {status:"already_decided" as const,approvalId:prior.approval_id,decision:prior.decision};
+    }
+    if(effect.status!=="approval_pending" || effect.expires_at_epoch_seconds<=now ||
+      effect.task_status!=="running" || effect.current_lease_id!==effect.effect_lease_id ||
+      effect.lease_released!==null || effect.lease_expires<effect.expires_at_epoch_seconds ||
+      (effect.deadline_epoch_seconds!==null && effect.deadline_epoch_seconds<effect.expires_at_epoch_seconds) ||
+      effect.dispatch_status!=="claimed" || effect.dispatch_expires<effect.expires_at_epoch_seconds ||
+      effect.workload_status!=="active" || effect.workload_expires<effect.expires_at_epoch_seconds ||
+      effect.agent_status!=="active" || effect.workload_grant_status!=="active" ||
+      effect.workload_grant_expires<effect.expires_at_epoch_seconds ||
+      effect.capability_status!=="active" || effect.policy_decision!=="allow" ||
+      (effect.policy_expires!==null && effect.policy_expires<effect.expires_at_epoch_seconds) ||
+      (effect.requester_principal_type==="user" && effect.requester_principal_id===actorId))
+      return {status:"rejected" as const};
+    const reviewerGrant=await db.prepare(
+      `SELECT grant_id FROM agent_reviewer_grants
+       WHERE reviewer_user_id=? AND tenant_id=? AND capability_id=? AND resource_type=?
+         AND resource_id=? AND operation=? AND policy_version=? AND status='active'
+         AND not_before_epoch_seconds<=? AND expires_at_epoch_seconds>=?
+       ORDER BY expires_at_epoch_seconds DESC LIMIT 1`,
+    ).bind(actorId,effect.tenant_id,
+      (await db.prepare("SELECT required_capability_id FROM agent_tasks WHERE task_id=?")
+        .bind(data.effectId).first<{required_capability_id:string}>())?.required_capability_id ?? "",
+      "","", "", "", now,effect.expires_at_epoch_seconds)
+      .first<{grant_id:string}>();
+    if(!reviewerGrant) return {status:"rejected" as const};
+    const approvalId=uuid();
+    const details=JSON.stringify({
+      authority:"tenant_scoped_reviewer_grant",actorId,reviewerGrantId:reviewerGrant.grant_id,
+      effectId:effect.effect_id,effectSha256:effect.effect_sha256,policyVersion:effect.policy_version,
+      decision:data.decision,approvalId,createdAt:now,
+    });
+    const payloadHash=await sha256Hex(details);
+    try{
+      const results=await db.batch([
+        db.prepare(
+          `INSERT INTO agent_approval_records
+           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+            authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+            created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+           VALUES (?,'agent',?,?,'human',NULL,?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.workload_id,actorId,effect.effect_sha256,effect.policy_version,
+          data.decision,now,effect.expires_at_epoch_seconds,data.idempotencyKey,reviewerGrant.grant_id),
+        db.prepare(
+          `INSERT INTO agent_audit_events
+           (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+            details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,'user',?,?,?,?,?,?,?,?)`,
+        ).bind(uuid(),actorId,"agent.effect_human_approval_"+data.decision,"agent_effect_intent",
+          effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
+      ]);
+      if(results.some(result=>result.success!==true) || results.some(result=>(result.meta?.changes??0)!==1))
+        return {status:"conflict" as const};
+    }catch{return {status:"conflict" as const};}
+    const finalEffect=await db.prepare(
+      "SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=? LIMIT 1",
+    ).bind(effect.effect_id).first<{status:string;approval_id:string|null}>();
+    const expected=data.decision==="approved"?"authorized":"rejected";
+    if(!finalEffect || finalEffect.status!==expected ||
+      (data.decision==="approved" && finalEffect.approval_id!==approvalId))
+      return {status:"conflict" as const};
+    return {status:data.decision,approvalId};
+  });
+
