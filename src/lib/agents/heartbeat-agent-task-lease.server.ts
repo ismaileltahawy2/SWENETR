@@ -33,6 +33,7 @@ interface LeaseRow {
   workload_status: string;
   workload_expires_at: number;
   agent_status: string;
+  grant_id: string;
   grant_status: string;
   grant_expires_at: number;
   capability_status: string;
@@ -62,7 +63,7 @@ export async function heartbeatAgentTaskLease(
       t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,
       d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires_at,
       w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires_at,
-      a.lifecycle_state AS agent_status,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
+      a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
       c.status AS capability_status
      FROM agent_task_leases l
      JOIN agent_tasks t ON t.task_id=l.task_id
@@ -121,10 +122,11 @@ export async function heartbeatAgentTaskLease(
          AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND status='claimed' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_workload_identities WHERE workload_id=? AND status='active' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')
-         AND EXISTS (SELECT 1 FROM agent_capability_grants WHERE grant_id=? AND status='active' AND expires_at_epoch_seconds>?)`,
+         AND EXISTS (SELECT 1 FROM agent_capability_grants WHERE grant_id=? AND status='active' AND expires_at_epoch_seconds>?)
+         AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')`,
     ).bind(now,expiresAt,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,
       tokenHash,now,now,input.taskId,input.leaseId,input.dispatchId,now,input.workloadId,now,
-      input.agentId,"",now),
+      input.agentId,row.grant_id,now,row.grant_id),
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
