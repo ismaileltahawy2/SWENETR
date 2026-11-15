@@ -220,7 +220,12 @@ export function isCapabilityGrantSubset(
   if (child.notBeforeEpochSeconds < parent.notBeforeEpochSeconds) return false;
   if (child.expiresAtEpochSeconds > parent.expiresAtEpochSeconds) return false;
   if (child.expiresAtEpochSeconds <= child.notBeforeEpochSeconds) return false;
-  if (child.approvalClass === "none" && parent.approvalClass !== "none") {
+  const approvalRank: Record<ApprovalClass, number> = {
+    none: 0,
+    human: 1,
+    owner: 2,
+  };
+  if (approvalRank[child.approvalClass] < approvalRank[parent.approvalClass]) {
     return false;
   }
   return true;
