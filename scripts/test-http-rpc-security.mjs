@@ -863,6 +863,7 @@ VALUES
   const approveAiTaskId = findRpcId("approveAiTask");
   const listMyAiTaskRunsId = findRpcId("listMyAiTaskRuns");
   const listPendingAiTaskApprovalsId = findRpcId("listPendingAiTaskApprovals");
+  const listRecentAiTasksId = findRpcId("listRecentAiTasks");
   const aiLedgerCountSql = "SELECT (SELECT COUNT(*) FROM ai_task_runs)||'|'||(SELECT COUNT(*) FROM ai_task_state_events)||'|'||(SELECT COUNT(*) FROM ai_task_results)||'|'||(SELECT COUNT(*) FROM ai_human_approval_records)||'|'||(SELECT COUNT(*) FROM ai_human_approval_consumptions)||'|'||(SELECT COUNT(*) FROM ai_action_manifests)||'|'||(SELECT COUNT(*) FROM ai_task_execution_plans) AS state;";
   const aiLedgerCountsBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
 
@@ -903,6 +904,31 @@ VALUES
       !nonAdminApprovalQueue.body.includes("not_authorized")) {
     throw new Error("Non-admin merchant was not denied the AI human-approval queue: HTTP " +
       nonAdminApprovalQueue.response.status + " " + nonAdminApprovalQueue.body.slice(0, 800));
+  }
+
+  const nonAdminRecentAiTasks = await getServerFunction(listRecentAiTaskId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (nonAdminRecentAiTasks.response.status >= 500 ||
+      !nonAdminRecentAiTasks.body.includes("not_authorized")) {
+    throw new Error("Non-admin merchant was not denied the cross-tenant AI task index: HTTP " +
+      nonAdminRecentAiTasks.response.status + " " + nonAdminRecentAiTasks.body.slice(0, 800));
+  }
+  const configuredAdminRecentAiTasks = await getServerFunction(listRecentAiTasksId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+  });
+  if (configuredAdminRecentAiTasks.response.status >= 500 ||
+      !configuredAdminRecentAiTasks.body.includes("tasks")) {
+    throw new Error("Configured AI admin could not read the task index: HTTP " +
+      configuredAdminRecentAiTasks.response.status + " " + configuredAdminRecentAiTasks.body.slice(0, 800));
+  }
+  const configuredAdminApprovalQueue = await getServerFunction(listPendingAiTaskApprovalsId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+  });
+  if (configuredAdminApprovalQueue.response.status >= 500 ||
+      configuredAdminApprovalQueue.body.includes("not_authorized")) {
+    throw new Error("Configured AI admin could not read the pending approval queue: HTTP " +
+      configuredAdminApprovalQueue.response.status + " " + configuredAdminApprovalQueue.body.slice(0, 800));
   }
 
   const nonAdminApprovalAttempt = await postServerFunction(approveAiTaskId, {
