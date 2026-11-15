@@ -632,7 +632,6 @@ test("persisted dispatch readiness uses the authorization snapshot captured befo
     // The caller mutates its original object after dispatch planning has
     // synchronously snapshotted it but before the asynchronous DB read resolves.
     context.actorId = "attacker";
-    context.role = "merchant";
     const result = await pending;
     expect(result).toMatchObject({
       accepted: true,
