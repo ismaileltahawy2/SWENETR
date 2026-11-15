@@ -138,7 +138,7 @@ export async function completeAgentTask(
     row.released_at_epoch_seconds !== null ||
     row.expires_at_epoch_seconds <= now ||
     row.current_lease_id !== input.leaseId ||
-    !["claimed","running"].includes(row.task_status) ||
+    row.task_status !== "running" ||
     row.output_schema_version !== input.outputSchemaVersion ||
     row.dispatch_status !== "claimed" ||
     row.workload_status !== "active" ||
@@ -173,7 +173,7 @@ export async function completeAgentTask(
   const batch = await db.batch([
     db.prepare(
       `UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=?
-       WHERE task_id=? AND status IN ('claimed','running') AND current_lease_id=?
+       WHERE task_id=? AND status='running' AND current_lease_id=?
          AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND task_id=?
            AND dispatch_id=? AND workload_id=? AND lease_generation=? AND lease_token_sha256=?
            AND released_at_epoch_seconds IS NULL AND expires_at_epoch_seconds>?)
@@ -191,7 +191,7 @@ export async function completeAgentTask(
              AND p.workload_id=? AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
              AND p.resource_type=t.resource_type AND p.resource_id=t.resource_id AND p.operation=t.operation
              AND p.policy_version=t.policy_version AND p.created_at_epoch_seconds<=? AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))
-         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND execution_started_at_epoch_seconds IS NOT NULL AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
     ).bind(now,input.taskId,input.leaseId,input.leaseId,input.taskId,input.dispatchId,input.workloadId,
       input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,input.agentId,now,input.taskId,row.grant_id,input.workloadId,now,now,input.agentId,row.grant_id,input.dispatchId,input.workloadId,now,now,input.taskId,now),
     db.prepare(
