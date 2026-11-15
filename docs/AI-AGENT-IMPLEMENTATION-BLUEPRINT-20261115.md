@@ -364,3 +364,12 @@ Migration 0197 makes both approval decisions and revocation events append-only. 
 
 
 Verification note: CircleCI `ci/circleci: verify` passed for the exact migration-and-test commit `3e19ef59738060c8ce0b03d3f8b24b8c9c014529`. Local Bun execution and live D1 behavior remain unverified.
+
+
+### Tenant-scoped human approval
+
+Migration 0198 introduces `agent_reviewer_grants` and append-only revocation events. A grant is exact-scope: reviewer user, tenant, capability, resource type and ID, operation, policy version, and validity window. The configured owner issues/revokes grants; an authenticated user can decide only when their session matches a live grant for the exact effect. The approval row stores the grant ID, and the database rechecks all scope joins before accepting the decision.
+
+A grant revocation invalidates approved-but-not-started effects by moving them to `rejected`; a second execution-start guard checks grant liveness immediately before the effect enters `executing`. The global commerce role enum is not expanded: reviewer authority is a separate tenant-scoped grant. No human approval route authorizes a different resource or tenant. Adapter execution, outcome reconciliation, and task resume remain separate unimplemented gates.
+
+Verification: CircleCI passed for code-and-test commit `9ccb0e1d66acb734cc378b881fbc7ad4ccdf6371`; the follow-up grant-revocation invalidation commit `12c04677ccf0f9acbfaf476e57775157ee872e79` was pending at documentation time. Local Bun and live D1 remain unverified.
