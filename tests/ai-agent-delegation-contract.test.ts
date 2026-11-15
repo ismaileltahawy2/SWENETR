@@ -54,6 +54,14 @@ describe("AI agent delegation boundary", () => {
       .toMatchObject({ accepted: true, childTaskId: child.taskId, delegateAgentId: "order-specialist" });
   });
 
+  test("rejects a child task that reuses its parent task identity", () => {
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      taskId: parent.taskId,
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "child_task_identity_reuse" });
+  });
+
   test("rejects a child that requests a resource outside the delegation", () => {
     expect(validateAgentDelegation(parent, delegation, {
       ...child,
