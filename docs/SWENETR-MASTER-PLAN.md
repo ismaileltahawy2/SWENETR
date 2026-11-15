@@ -1226,3 +1226,6 @@ The working-branch inventory is recorded in `docs/AI-AGENT-SOURCE-INVENTORY-2026
 
 
 **Agent-to-commerce integration gate:** before any agent can execute a commerce operation, create a server-only internal command/service layer that reuses the current `commerce.functions.ts` validation and domain rules with server-derived principal/capability context. Exported application server functions are not automatically safe internal agent APIs. No autonomous checkout or owner-only financial/policy mutation is authorized.
+
+
+**Branch divergence guard — 2026-11-15:** recursive tree comparison shows `main` has 4 migration files and 6 test files, while `fix/commission-reserve-terminal-states` has 172 migrations and 132 test files. The working branch is the advanced implementation branch for current inspection. Do not mirror, cherry-pick, merge, or reset between these divergent histories without an explicit owner decision and full reconciliation. See `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`.
