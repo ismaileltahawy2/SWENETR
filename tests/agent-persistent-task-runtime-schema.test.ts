@@ -18,6 +18,7 @@ import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-p
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
+import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -71,6 +72,7 @@ beforeEach(() => {
   db.exec(taskReviewMigration);
   db.exec(approvalBindingMigration);
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0194_agent_effect_approval_pending_insert.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0195_agent_approval_decision_transition.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -129,8 +131,8 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
-  test("routes capability-declared human approval effects to approval_pending without authorizing execution", async () => {
-    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval','test.approval','record','read','internal',1,'human','policy-v1','active')").run();
+  test("routes owner approval effects to pending and records a single atomic owner decision", async () => {
+    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval','test.approval','record','read','internal',1,'owner','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:approval','workload:test','cap:approval','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:approval:idem')").run();
     db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval','agent','agent:test','workload:test','grant:approval','tenant:test','cap:approval','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:approval:idem')").run("f".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:approval','mission:test','approval-task','agent:test','cap:approval','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:approval:idem',150,150)").run("1".repeat(64));
@@ -162,12 +164,32 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(pending.status).toBe("approval_pending");
     if (pending.status !== "approval_pending") return;
     expect(db.query("SELECT status,approval_class,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
-      .toEqual({ status: "approval_pending", approval_class: "human", approval_id: null });
+      .toEqual({ status: "approval_pending", approval_class: "owner", approval_id: null });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect_approval_requested'").get())
       .toEqual({ count: 1 });
     expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(pending.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
+    db.query("INSERT INTO users (id) VALUES ('owner:test')").run();
+    const now = Math.floor(Date.now()/1000);
+    const approvalId = "approval:db-test";
+    const evidence = "a".repeat(64);
+    db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      SELECT ?,'agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+        'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
+      .run(approvalId,evidence,now,now+30,"approval:db-test:idem",pending.effectId);
+    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({ status: "authorized", approval_id: approvalId });
+    expect(() => db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      SELECT 'approval:duplicate','agent','workload:test','owner:test','owner',?,effect_sha256,policy_version,
+        'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
+      .run(evidence,now,now+30,"approval:duplicate:idem",pending.effectId)).toThrow();
   });
 
   test("prepares an immutable effect intent only behind a live running lease", async () => {
