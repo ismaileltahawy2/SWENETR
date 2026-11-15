@@ -32,6 +32,7 @@ interface ExistingAttemptRow {
   effect_sha256: string;
   idempotency_key: string;
   status: string;
+  lease_token_sha256: string;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -58,14 +59,18 @@ export async function beginAgentEffectExecution(
     return { status: "not_authorized" };
   }
 
+  const tokenHash = await sha256Hex(input.leaseToken);
   const prior = await db.prepare(
-    `SELECT attempt_id,effect_id,workload_id,lease_id,lease_generation,
-        effect_sha256,idempotency_key,status
-     FROM agent_effect_execution_attempts
-     WHERE effect_id=? OR idempotency_key=? LIMIT 1`,
+    `SELECT attempt.attempt_id,attempt.effect_id,attempt.workload_id,attempt.lease_id,
+        attempt.lease_generation,attempt.effect_sha256,attempt.idempotency_key,attempt.status,
+        lease.lease_token_sha256
+     FROM agent_effect_execution_attempts attempt
+     JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
+     WHERE attempt.effect_id=? OR attempt.idempotency_key=? LIMIT 1`,
   ).bind(input.effectId,input.idempotencyKey).first<ExistingAttemptRow>();
 
   if (prior) {
+    if (prior.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
     if (prior.effect_id !== input.effectId ||
         prior.workload_id !== principal.workloadId ||
         prior.lease_id !== input.leaseId ||
@@ -88,7 +93,6 @@ export async function beginAgentEffectExecution(
   if (readable.status !== "ok") return readable.status;
 
   const now = Math.floor(Date.now()/1000);
-  const tokenHash = await sha256Hex(input.leaseToken);
   const attemptId = crypto.randomUUID();
   const details = JSON.stringify({
     event:"agent.effect.execution_started",
@@ -148,12 +152,15 @@ export async function beginAgentEffectExecution(
     }
   } catch {
     const raced = await db.prepare(
-      `SELECT attempt_id,effect_id,workload_id,lease_id,lease_generation,
-          effect_sha256,idempotency_key,status
-       FROM agent_effect_execution_attempts
-       WHERE effect_id=? OR idempotency_key=? LIMIT 1`,
+      `SELECT attempt.attempt_id,attempt.effect_id,attempt.workload_id,attempt.lease_id,
+          attempt.lease_generation,attempt.effect_sha256,attempt.idempotency_key,attempt.status,
+          lease.lease_token_sha256
+       FROM agent_effect_execution_attempts attempt
+       JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
+       WHERE attempt.effect_id=? OR attempt.idempotency_key=? LIMIT 1`,
     ).bind(input.effectId,input.idempotencyKey).first<ExistingAttemptRow>();
-    if (raced && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
+    if (raced && raced.lease_token_sha256===tokenHash &&
+        raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
         raced.lease_id===input.leaseId && raced.lease_generation===input.leaseGeneration &&
         raced.idempotency_key===input.idempotencyKey) {
       return {status:"already_started",attemptId:raced.attempt_id,effectId:raced.effect_id};
