@@ -34,3 +34,8 @@ The Worker test helper now supports a serialized `payload` query parameter for G
 ## Verification
 
 The exact-head CircleCI result is required before these Worker/RPC assertions are marked verified.
+
+
+## Verification result
+
+CircleCI `ci/circleci: verify` passed on exact commit `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`. The Worker build, generated transport verification and local HTTP/RPC security harness completed successfully with the GET `payload` query contract. This is verified for that exact commit only; any later commit requires its own CI result.
