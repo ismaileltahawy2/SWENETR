@@ -215,6 +215,57 @@ describe("agent task dispatch and execution state machine", () => {
     ).toBe(true);
   });
 
+
+  test("records explicit policy denials as terminal denied tasks", () => {
+    expect(
+      evaluateTaskTransition("queued", "denied", { policyDecision: "allow" }).reason,
+    ).toBe("policy_not_denied");
+    expect(
+      evaluateTaskTransition("queued", "denied", { policyDecision: "deny" }).allowed,
+    ).toBe(true);
+    expect(
+      evaluateTaskTransition("policy_checked", "denied", { policyDecision: "deny" }).allowed,
+    ).toBe(true);
+  });
+
+  test("requires explicit human resolution before a reviewed task can resume or terminate", () => {
+    expect(
+      evaluateTaskTransition("needs_human_review", "dispatched", {
+        humanReviewResolved: false,
+        ...validDispatch,
+        policyDecision: "allow",
+      }).reason,
+    ).toBe("human_review_not_resolved");
+    expect(
+      evaluateTaskTransition("needs_human_review", "dispatched", {
+        humanReviewResolved: true,
+        ...validDispatch,
+        policyDecision: "allow",
+      }).allowed,
+    ).toBe(true);
+    expect(
+      evaluateTaskTransition("needs_human_review", "failed", {
+        humanReviewResolved: true,
+        failureRecorded: true,
+        effectsReconciled: false,
+      }).reason,
+    ).toBe("effects_not_reconciled");
+    expect(
+      evaluateTaskTransition("needs_human_review", "failed", {
+        humanReviewResolved: true,
+        failureRecorded: true,
+        effectsReconciled: true,
+      }).allowed,
+    ).toBe(true);
+    expect(
+      evaluateTaskTransition("needs_human_review", "cancelled", {
+        humanReviewResolved: true,
+        cancellationRequested: true,
+        effectsReconciled: true,
+      }).allowed,
+    ).toBe(true);
+  });
+
   test("rejects rewrites of terminal task outcomes", () => {
     expect(
       evaluateTaskTransition("succeeded", "running", {}),
