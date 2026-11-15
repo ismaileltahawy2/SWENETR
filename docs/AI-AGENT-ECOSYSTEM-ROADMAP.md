@@ -618,3 +618,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Added `authorizeAndCommitMissionChildDispatch` as the server orchestration boundary. It snapshots caller-owned identity/authorization inputs, runs the final read-only authorization gate, and only then attempts the fresh database CAS/receipt commit. A SQLite integration regression verifies the handler is not invoked. Service implementation `7cf568b08eceefea2a1c4e2389db9916b24afe95`, integration test `20e89e3986be9a9ead2fce463cf563ff14626053`.
 
 - Dispatch persistence now repeats child/root envelope identity checks at the database CAS and immutable-receipt trigger boundaries, rather than relying solely on the preceding authorization read. Commits: migration `212d2f148d4699281b648371486d433d5f66bb5b`, CAS implementation `321741768e1bb99376722eebeee3ce2f786f7143`.
+
+### Single-consumer execution lease boundary (2026-11-15)
+- Added migration `0218_ai_mission_child_execution_leases.sql` and `claimMissionChildExecutionLease` / `settleMissionChildExecutionLease`.
+- A durable dispatch receipt can acquire only one execution lease (`UNIQUE` dispatch/task); the lease is bound to the dispatch receipt, child state/version, parent authorization state, worker, and deadline. The terminal transition is one-way and timestamp-checked in both application SQL and SQLite triggers; lease records cannot be deleted.
+- Expired/failed leases are terminal in this phase. No automatic retry or handler invocation is permitted; retry policy must be separately authorized and idempotency-safe.
+- Added SQLite coverage for unique acquisition, no handler invocation, one-time settlement, and replay rejection. Implementation `3eba9087074390010701743932c92fee30f41e77`, tests `38cf4a67798f8688e39f56872aeed04a5e3598e7`, trigger hardening `ecf52fc32e142de7e4f3949f8ce87c50a95cc535`.
