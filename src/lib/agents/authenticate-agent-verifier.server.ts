@@ -177,9 +177,7 @@ export async function verifyAgentVerifierBearerCredential(
     claims.exp <= now ||
     claims.exp <= claims.iat ||
     claims.exp - claims.iat > MAX_TOKEN_LIFETIME_SECONDS ||
-    claims.nbf > claims.exp ||
-    claims.nbf < row.credential_not_before ||
-    claims.nbf < row.grant_not_before
+    claims.nbf > claims.exp
   ) return null;
 
   let row: VerifierCredentialRow | null;
@@ -249,6 +247,8 @@ export async function verifyAgentVerifierBearerCredential(
     claims.exp > row.grant_expires_at ||
     claims.iat < row.credential_not_before ||
     claims.iat < row.grant_not_before ||
+    claims.nbf < row.credential_not_before ||
+    claims.nbf < row.grant_not_before ||
     row.grant_id !== claims.grant_id ||
     row.attempt_id !== claims.attempt_id ||
     row.effect_id !== claims.effect_id ||
