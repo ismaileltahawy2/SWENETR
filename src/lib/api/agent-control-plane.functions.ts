@@ -98,9 +98,10 @@ const capabilityDraftInput = z.object({
 export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
   await requireConfiguredOwner();
   const db = requireDatabase();
-  const [agents, capabilities, grants, decisions, approvals, audit] = await Promise.all([
+  const [agents, capabilities, workloads, grants, decisions, approvals, audit] = await Promise.all([
     db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all(),
     db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all(),
+    db.prepare("SELECT w.workload_id,w.agent_id,a.agent_key,a.display_name,w.credential_version,w.status,w.not_before_epoch_seconds,w.expires_at_epoch_seconds,w.revoked_at_epoch_seconds,w.created_at FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id ORDER BY w.created_at DESC LIMIT 100").all(),
     db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all(),
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all(),
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all(),
@@ -109,6 +110,7 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
   return {
     agents: agents.results ?? [],
     capabilities: capabilities.results ?? [],
+    workloads: workloads.results ?? [],
     grantCounts: grants.results ?? [],
     decisionCounts: decisions.results ?? [],
     approvalCounts: approvals.results ?? [],
