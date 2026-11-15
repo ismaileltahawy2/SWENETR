@@ -319,3 +319,10 @@ The claim primitive is intentionally one-shot because the raw lease token is ret
 The review resolver now loads the target task and enforces the reviewer's current tenant/requester authorization before checking the idempotency record. This prevents a matching replay key from disclosing a prior review result outside the caller's currently authorized scope.
 
 **Status:** Code change committed as `a0e9917a7936fb6c5bc7fb6474a78f86a567ead6`. Regression tests for cross-tenant replay and revoked/absent review permission are still required. CircleCI status observed for this exact commit: **pending**. This is coded, not yet tested or accepted.
+
+
+## Human-review replay regression coverage — 2026-11-15
+
+The persistent task runtime test suite now includes regression cases for cross-tenant replay denial, same-tenant non-requester denial without tenant-wide review authority, and authorized idempotent replay without repeating reconciliation evidence verification.
+
+**Verification status:** Test code committed as `4418bea2e066e6683bf3c4a8e266d236f93eafae`. CircleCI `ci/circleci: verify` was **pending** when checked. These cases are authored but not yet reported passing.
