@@ -5272,3 +5272,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Identified TanStack Start/Bun/Cloudflare Worker toolchain, D1 opt-in manifest, placeholder-only local Wrangler config and server binding helper.
 - [x] Clarified that the missing component is the dedicated SWENETR agent-orchestration runtime, not the existing commerce domain. Agent integration must reuse server-owned commerce functions and domain logic.
 - **Boundary:** source inspection and documentation only; no runtime behavior or financial state changed.
+
+
+### A0 integration-boundary finding — server-only command layer required
+
+- [x] Inspected `src/lib/api/commerce.functions.ts` and mapped public-read, account/session, merchant, customer/order, owner-financial, TAHAWY and horizontal-stockout function families in the source inventory.
+- [x] Confirmed existing session-derived identity, merchant role/ownership checks and configured owner identity guard are present in the reviewed paths.
+- [x] Recorded that exported application server functions are not automatically safe internal agent APIs; a server-only command/service layer must reuse domain logic and accept server-derived principal/capability context.
+- [ ] Design and test the internal command boundary after authoritative source/configuration reconciliation; do not permit agent checkout or owner-reserved financial/policy actions autonomously.
+- **Boundary:** read-only code inspection and documentation only; no runtime code or financial state changed.
