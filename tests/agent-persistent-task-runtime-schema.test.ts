@@ -921,7 +921,8 @@ describe("persistent agent task runtime migration 0186", () => {
        'approval_requested','Review','Exact scoped request',?)`).run(pending.effectId,now);
     expect(db.query("SELECT user_id,effect_id,read_at_epoch_seconds FROM agent_review_notifications WHERE notification_id='review-notification:exact'").get())
       .toEqual({user_id:"reviewer:test",effect_id:pending.effectId,read_at_epoch_seconds:null});
-    db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=? WHERE notification_id='review-notification:exact'").run(now+1);
+    db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=? WHERE notification_id='review-notification:exact'").run(now);
+    expect(()=>db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=? WHERE notification_id='review-notification:exact'").run(now+60)).toThrow();
     expect(()=>db.query("UPDATE agent_review_notifications SET read_at_epoch_seconds=NULL WHERE notification_id='review-notification:exact'").run()).toThrow();
     expect(()=>db.query("UPDATE agent_review_notifications SET user_id='owner:test' WHERE notification_id='review-notification:exact'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_review_notifications WHERE notification_id='review-notification:exact'").run()).toThrow();
