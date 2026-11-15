@@ -11,10 +11,11 @@ The route inventory includes `listRecentAiTasks`, the admin-wide AI task index, 
 - Added `listRecentAiTasks` to the generated server-function transport-ID contract.
 - Added a test-only `SWENETR_ADMIN_USER_ID=rpc-admin-ai` binding to `wrangler.http-rpc-test.jsonc`, backed by a distinct seeded admin fixture and session. The owner-policy fixture remains a separate identity. This does not change production configuration.
 - Extended the Worker HTTP/RPC harness to verify:
-  - non-admin merchant is denied the admin-wide task index;
+  - non-admin merchant and financial owner are both denied the AI admin queue and admin-wide task index;
   - configured admin can read the admin-wide task index;
   - configured admin can read the pending-approval queue;
-  - configured admin passes the approval authorization gate and reaches the missing-task lookup, without creating approval evidence.
+  - configured admin passes the approval authorization gate and reaches the missing-task lookup, without creating approval evidence;
+  - the AI admin identity is denied access to the owner-only Budget Surplus ledger, proving that AI administration does not inherit financial-owner authority.
 - Retained the non-admin approval-queue and approval-recording denial checks.
 
 ## Safety and limits
