@@ -264,6 +264,8 @@ BEGIN
   SELECT RAISE(ABORT,'approval requires a live exact owner or tenant reviewer authority');
 END;
 
+DROP TRIGGER trg_agent_approval_decision_transitions_effect;
+
 CREATE TRIGGER trg_agent_approval_owner_decision_transitions_effect
 AFTER INSERT ON agent_approval_records
 WHEN NEW.authority_class='owner'
@@ -290,4 +292,33 @@ BEGIN
     AND approval_class='human'
     AND status='approval_pending'
     AND approval_id IS NULL;
+END;
+
+
+-- A reviewer grant revoked after approval must not authorize a later effect start.
+CREATE TRIGGER trg_agent_human_effect_requires_live_reviewer_grant
+BEFORE UPDATE OF status ON agent_effect_intents
+WHEN NEW.status='executing'
+  AND NEW.approval_class='human'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM agent_approval_records approval
+    JOIN agent_reviewer_grants reviewer
+      ON reviewer.grant_id=approval.reviewer_grant_id
+    WHERE approval.approval_id=NEW.approval_id
+      AND approval.authority_class='human'
+      AND approval.decision='approved'
+      AND approval.effect_sha256=NEW.effect_sha256
+      AND approval.policy_version=NEW.policy_version
+      AND approval.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+      AND reviewer.status='active'
+      AND reviewer.expires_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+      AND NOT EXISTS (
+        SELECT 1 FROM agent_approval_events revoked
+        WHERE revoked.approval_id=approval.approval_id
+          AND revoked.event_type='revoked'
+      )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'human approval requires a live reviewer grant at execution start');
 END;
