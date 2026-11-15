@@ -104,6 +104,7 @@ export async function claimAiMissionChildExecution(
            AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
            AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
            AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(?)
+           AND julianday(child.updated_at)<=julianday(?)
            AND parent.mode='read'
            AND parent.state='policy_checked'
            AND parent.version=?
@@ -123,7 +124,8 @@ export async function claimAiMissionChildExecution(
         value.expectedParentVersion, value.now, value.leaseExpiresAt,
         value.parentTaskId, value.tenantId, value.principalId,
         value.taskId, value.tenantId, value.principalId,
-        value.expectedTaskVersion, value.now, value.expectedParentVersion, value.now, value.now,
+        value.expectedTaskVersion, value.now, value.now,
+        value.expectedParentVersion, value.now, value.now,
       ),
       db.prepare(
         `INSERT INTO ai_mission_child_claim_events
