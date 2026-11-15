@@ -1405,3 +1405,6 @@ The review interface is now present at `/agent-approvals`, with scoped queue, pr
 
 
 The agent runtime now includes a server-only approved-effect read gate. It is lease-fenced and checks the live approval, policy, grant and reviewer authority before exposing the payload. Integrity hashes are rechecked on every read. This is not an execution adapter: no external action occurs, and Worker/queue wiring remains outstanding. CircleCI passed on the exact service/test commit.
+
+
+The human approval center now has a durable in-app reviewer inbox. Notifications are bound to a reviewer grant and exact effect, contain metadata only, and cannot be reclassified or deleted. Effect creation notifies already-authorized reviewers; grant issuance backfills matching pending items. Reviewers acknowledge an item and open its proposal through the separately authorized integrity-checked read path. CircleCI passed on `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`. External notification delivery and production migration are not enabled.
