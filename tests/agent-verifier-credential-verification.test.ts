@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authenticate-agent-verifier.server";
+import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
 
 let sqlite: Database;
 const migration = readFileSync(
@@ -28,8 +29,25 @@ function makeD1Adapter(database: Database): D1Database {
         async first<T>() {
           return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
         },
+        async run() {
+          const result = database.query(sql).run(...(values as never[]));
+          return { meta: { changes: result.changes } };
+        },
       };
       return query;
+    },
+    ,
+    async batch(statements: Array<{ run(): Promise<{ meta: { changes: number } }> }>) {
+      database.exec("BEGIN");
+      try {
+        const results=[];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec("COMMIT");
+        return results;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     },
   } as unknown as D1Database;
 }
@@ -105,11 +123,17 @@ function seed() {
     );
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, task_id TEXT, resource_type TEXT,
-      resource_id TEXT, operation TEXT, effect_type TEXT, status TEXT
+      resource_id TEXT, operation TEXT, effect_type TEXT, status TEXT,
+      effect_sha256 TEXT, payload_sha256 TEXT
     );
     CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT);
     CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT);
     CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT);
+    CREATE TABLE agent_audit_events (
+      event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
+      event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
+      payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+    );
     INSERT INTO agent_verifier_registry VALUES (
       'verifier:provider-readback','1.0.0','provider-x','provider-x-independent-domain',
       '${"c".repeat(64)}','active','authoritative_read_only'
@@ -125,7 +149,7 @@ function seed() {
     );
     INSERT INTO agent_effect_intents VALUES (
       'effect:exact','task:one','payment','payment:123','read_status',
-      'payment.capture','executing'
+      'payment.capture','executing','${effectDigest}','${payloadDigest}'
     );
     INSERT INTO agent_tasks VALUES ('task:one','tenant:one');
     INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor');
@@ -215,6 +239,53 @@ describe("independent verifier bearer authentication", () => {
     );
     expect(principal).toBeNull();
     expect(resolved).toBe(false);
+  });
+
+  test("provisions a short-lived credential only for the exact live attempt and grant", async () => {
+    const timestamp = now();
+    let storedReference = "";
+    let storedSecret: Uint8Array | null = null;
+    let deleted = false;
+    const secretStore = {
+      async put(input: {reference:string;secret:Uint8Array}) {
+        storedReference=input.reference;
+        storedSecret=input.secret;
+      },
+      async delete(input: {reference:string}) {
+        if(input.reference===storedReference) deleted=true;
+      },
+    };
+    const issued = await provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite),secretStore,{
+        verifierId:"verifier:provider-readback",
+        verifierVersion:"1.0.0",
+        verifierGrantId:"verifier-grant:exact",
+        attemptId:"attempt:exact",
+        effectId:"effect:exact",
+        issuer:"swenetr-verifier-issuer",
+        audience:"swenetr-effect-verification",
+        actorUserId:"owner:test",
+        idempotencyKey:"verifier-credential-provision-0002",
+        nowEpochSeconds:timestamp,
+      },
+    );
+    expect(issued.credentialVersion).toBe(2);
+    expect(issued.attemptId).toBe("attempt:exact");
+    expect(issued.effectId).toBe("effect:exact");
+    expect(storedReference).toBe(issued.credentialReference);
+    expect(storedSecret?.byteLength).toBe(32);
+    expect(deleted).toBe(false);
+
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
+      {async resolve(input) {
+        expect(input.credentialReference).toBe(storedReference);
+        return storedSecret;
+      }},
+      "swenetr-verifier-issuer","swenetr-effect-verification",
+    );
+    expect(principal?.verifierId).toBe("verifier:provider-readback");
+    expect(principal?.attemptId).toBe("attempt:exact");
   });
 
   test("supports monotonic credential rotation for the same verifier implementation", () => {
