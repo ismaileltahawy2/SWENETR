@@ -129,6 +129,7 @@ export async function validateAiExecutionPlan(
     if (!capability.resourceTypes.includes(step.resourceType)) {
       return { accepted: false, reason: "resource_out_of_scope" };
     }
+    if (new Set(step.dependsOn).size !== step.dependsOn.length) return { accepted: false, reason: "invalid_plan" };
     if (step.dependsOn.some((dependency) => !steps.has(dependency) || dependency === step.stepId)) {
       return { accepted: false, reason: "dependency_missing" };
     }
@@ -250,20 +251,37 @@ export function deriveAiExecutionPlanReadiness(
   const blocked = new Set<AiExecutionStepOutcome>([
     "failed", "timed_out", "cancelled", "stale",
   ]);
+  const readiness = new Map<string, "ready" | "waiting" | "blocked">();
+  const classify = (stepId: string): "ready" | "waiting" | "blocked" => {
+    const cached = readiness.get(stepId);
+    if (cached) return cached;
+    const step = steps.get(stepId)!;
+    const dependencies = step.dependsOn.map((dependency) => {
+      const outcome = outcomes[dependency];
+      if (outcome !== undefined) {
+        return successful.has(outcome) ? "satisfied" as const
+          : blocked.has(outcome) ? "blocked" as const : "waiting" as const;
+      }
+      return classify(dependency);
+    });
+    const result = dependencies.some((state) => state === "blocked")
+      ? "blocked"
+      : dependencies.every((state) => state === "satisfied")
+        ? "ready"
+        : "waiting";
+    readiness.set(stepId, result);
+    return result;
+  };
+
   const readyStepIds: string[] = [];
   const waitingStepIds: string[] = [];
   const blockedStepIds: string[] = [];
-
   for (const step of plan.steps) {
-    if (outcomes[step.stepId]) continue;
-    const dependencyOutcomes = step.dependsOn.map((dependency) => outcomes[dependency]);
-    if (dependencyOutcomes.some((outcome) => outcome !== undefined && blocked.has(outcome))) {
-      blockedStepIds.push(step.stepId);
-    } else if (dependencyOutcomes.every((outcome) => outcome !== undefined && successful.has(outcome))) {
-      readyStepIds.push(step.stepId);
-    } else {
-      waitingStepIds.push(step.stepId);
-    }
+    if (outcomes[step.stepId] !== undefined) continue;
+    const state = classify(step.stepId);
+    if (state === "ready") readyStepIds.push(step.stepId);
+    else if (state === "blocked") blockedStepIds.push(step.stepId);
+    else waitingStepIds.push(step.stepId);
   }
 
   return { accepted: true, readyStepIds, waitingStepIds, blockedStepIds };
