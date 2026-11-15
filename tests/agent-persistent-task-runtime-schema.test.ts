@@ -83,6 +83,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0200_agent_effect_execution_attempts.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0201_agent_effect_verification_evidence.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0202_agent_trusted_verifier_registry.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0203_agent_verifier_credentials.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
