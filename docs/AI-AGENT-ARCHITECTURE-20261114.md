@@ -390,3 +390,9 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The trusted handler registry is therefore still an open security gate, not a completed control. No handler invocation may be enabled on the basis of the current map.
 - Required next implementation: remove caller-supplied handler maps from public orchestration inputs; resolve handlers only through a module/server-owned immutable registry with an explicit version and deployment-controlled registrations. Default registry must remain empty/fail-closed until reviewed handlers and authorization bindings are implemented.
 - The legacy `dispatchAgentTask` path also accepts caller-supplied handlers and remains a separate bypass surface until it is refactored to the same registry and durable execution boundary or disabled.
+
+
+### Legacy dispatcher trust-boundary correction (2026-11-15)
+- Corrected the dispatcher contract comment: `dispatchAgentTask` accepts a caller-supplied handler map, so its handlers are not server-registered or trusted merely because the task passed routing and authorization.
+- This legacy path remains outside the durable mission-child dispatch/lease/effect ledgers. It must not be treated as a production-authorized invocation path until it is disabled or refactored to resolve handlers through a server-owned, deployment-controlled registry and the same durable authorization boundary.
+- No handler was enabled, no runtime behavior was changed in this documentation/comment-only correction, and no external side effect was introduced. Existing dispatcher tests do not establish server ownership of the handler map.
