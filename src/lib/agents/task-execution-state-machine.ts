@@ -119,13 +119,11 @@ function result(
 }
 
 function policyAllows(evidence: TaskTransitionEvidence): TaskTransitionReason | null {
-  if (evidence.policyDecision === "deny" || evidence.policyDecision == null) {
-    return "policy_denied";
+  if (evidence.policyDecision === "allow") return null;
+  if (evidence.policyDecision === "needs_approval") {
+    return evidence.approvalValid === true ? null : "approval_missing";
   }
-  if (evidence.policyDecision === "needs_approval" && evidence.approvalValid !== true) {
-    return "approval_missing";
-  }
-  return null;
+  return "policy_denied";
 }
 
 /** Validate one task state transition using explicit server-derived evidence. */
