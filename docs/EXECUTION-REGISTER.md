@@ -5512,3 +5512,15 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed on code commit `8c7f34aabed5d8484d948909318922c46527fbd9`; this exact commit includes the time-window guards and the SQLite-backed runtime test suite.
 - CI: https://app.circleci.com/workflow/18a187a3-106a-4452-9fe3-a62a84e8a0d2/job/63d8a755-527b-4126-af49-4538e1d148d6
 - [ ] Authenticated routes, mission orchestration, authorized result retrieval, concurrency stress and live D1 verification remain outstanding.
+ 
+
+### Mission DAG, progress aggregation and execution-start boundary — 2026-11-15
+
+- [x] Added `validate-mission-plan.ts`: deterministic canonical plan validation, tenant/policy snapshot consistency, bounded inputs/retries, deadline checks, duplicate/unknown/self dependency rejection and cycle detection; returns deterministic topological execution layers.
+- [x] Added migration `0188_agent_task_dependency_graph.sql`: explicit multi-edge task dependencies; `parent_task_id` remains lineage, not a substitute for a DAG edge. Database trigger rejects cross-mission, self and cyclic edges; dependency evidence is immutable.
+- [x] Added `derive-mission-progress.ts`: pure read-model aggregation for mission status, partial completion, blocked/eligible/dispatchable task keys and status counts.
+- [x] Added migration `0189_agent_task_execution_start_boundary.sql` and `start-agent-task.server.ts`: a task must persist the one-time claimed-to-running transition before completion; database triggers prevent entering running without the timestamp and prevent clearing/replacing it.
+- [x] Completion now accepts only a running task with a persisted execution-start timestamp. Rejected output leaves the task running for a controlled next decision; it is not marked successful.
+- [x] CircleCI passed for exact code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`.
+- CI: https://app.circleci.com/workflow/46b5f673-14f7-4986-b7f5-65a0f5aabdc5/job/e005096c-4904-4dd0-a89a-66da4891bf1f
+- [ ] Mission/task persistence orchestration, authenticated Worker routes, result-read authorization, dispatch scheduler and live D1/concurrency verification remain outstanding. No production migration was applied.
