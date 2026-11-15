@@ -179,3 +179,8 @@ Until that source is reconciled, the safe deliverable is this complete implement
 | 8 Executive control center | Defined | Blocked | Not run | Not applicable |
 
 **Conclusion:** items 1–8 have a detailed, cross-linked implementation contract. They are not fully implemented or production-ready. Code-level completion is blocked by the missing authoritative application source/revision and platform-binding reconciliation.
+
+
+### Registry API implementation status update (2026-11-15)
+
+The initial owner-gated API slice is now present: session-derived owner verification against `SWENETR_OWNER_USER_ID`, sanitized overview, atomic draft-agent/capability creation plus audit events, and a read-only owner console route. This does not activate agents or issue credentials/grants. Credential verification, authority lifecycle, policy evaluation, approval workflow, mission/task persistence and execution runtime remain open. Exact-head CI for this slice is pending.
