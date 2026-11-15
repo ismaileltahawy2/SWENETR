@@ -24,6 +24,7 @@ const basePlan = (): MissionPlanProposal => ({
       resourceId: "merchant:1",
       operation: "summarize",
       policyVersion: "policy-v1",
+      inputSchemaVersion: "input-v1",
       input: { mode: "summary" },
       outputSchemaVersion: "summary-v1",
       dependsOn: ["scan"],
