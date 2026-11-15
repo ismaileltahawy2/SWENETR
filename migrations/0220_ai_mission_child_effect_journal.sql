@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS ai_mission_child_effect_intents (
   idempotency_mode TEXT NOT NULL CHECK (idempotency_mode IN ('provider_keyed','transactional','manual_no_retry')),
   target TEXT NOT NULL CHECK (length(trim(target)) BETWEEN 1 AND 200),
   operation TEXT NOT NULL CHECK (length(trim(operation)) BETWEEN 1 AND 128),
+  effect_name TEXT NOT NULL CHECK (length(trim(effect_name)) BETWEEN 1 AND 128),
   payload_sha256 TEXT NOT NULL CHECK (length(payload_sha256)=64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'),
   prepared_at TEXT NOT NULL
 );
