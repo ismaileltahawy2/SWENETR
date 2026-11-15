@@ -3,6 +3,7 @@ import { createSessionBoundAiTask } from "../src/lib/ai/server-task-factory";
 import { resourceOwnerLookupKey } from "../src/lib/ai/task-authorization";
 import { planAgentDispatch, dispatchAgentTask } from "../src/lib/ai/agent-orchestrator";
 import { listRegisteredAgents } from "../src/lib/ai/agent-registry";
+import { listTrustedAgentHandlerIds, resolveTrustedAgentHandler } from "../src/lib/ai/trusted-agent-handler-registry";
 
 const now = new Date().toISOString();
 const makeTask = () => createSessionBoundAiTask({
@@ -49,6 +50,12 @@ describe("AI agent orchestrator and first runtime", () => {
       expect(Object.isFrozen(agent.capabilityIds)).toBe(true);
       expect(Object.isFrozen(agent.allowedRoles)).toBe(true);
     }
+  });
+
+  test("durable handler registry is deployment-owned and closed by default", () => {
+    expect(listTrustedAgentHandlerIds()).toEqual([]);
+    expect(resolveTrustedAgentHandler("catalog-guide")).toBeUndefined();
+    expect(resolveTrustedAgentHandler("attacker-injected-agent")).toBeUndefined();
   });
 
   test("routes a public catalog read to the single registered catalog guide", () => {
