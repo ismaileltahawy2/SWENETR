@@ -413,7 +413,8 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     const effect = await db.prepare(
       `SELECT e.effect_id,e.effect_sha256,e.policy_version,e.approval_class,e.status,
         e.workload_id,e.lease_id AS effect_lease_id,e.expires_at_epoch_seconds,
-        t.tenant_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
+        e.resource_type,e.resource_id,e.operation,
+        t.tenant_id,t.required_capability_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
         l.released_at_epoch_seconds AS lease_released,l.expires_at_epoch_seconds AS lease_expires,
         d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
         w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
@@ -756,7 +757,8 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     ).bind(data.effectId).first<{
       effect_id:string;effect_sha256:string;policy_version:string;approval_class:string;status:string;
       workload_id:string;effect_lease_id:string;expires_at_epoch_seconds:number;
-      tenant_id:string;task_status:string;current_lease_id:string|null;deadline_epoch_seconds:number|null;
+      resource_type:string;resource_id:string;operation:string;
+      tenant_id:string;required_capability_id:string;task_status:string;current_lease_id:string|null;deadline_epoch_seconds:number|null;
       lease_released:number|null;lease_expires:number;dispatch_status:string;dispatch_expires:number;
       workload_status:string;workload_expires:number;agent_status:string;workload_grant_status:string;
       workload_grant_expires:number;capability_status:string;capability_approval_class:string;
@@ -794,10 +796,8 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
          AND resource_id=? AND operation=? AND policy_version=? AND status='active'
          AND not_before_epoch_seconds<=? AND expires_at_epoch_seconds>=?
        ORDER BY expires_at_epoch_seconds DESC LIMIT 1`,
-    ).bind(actorId,effect.tenant_id,
-      (await db.prepare("SELECT required_capability_id FROM agent_tasks WHERE task_id=?")
-        .bind(data.effectId).first<{required_capability_id:string}>())?.required_capability_id ?? "",
-      "","", "", "", now,effect.expires_at_epoch_seconds)
+    ).bind(actorId,effect.tenant_id,effect.required_capability_id,effect.resource_type,
+      effect.resource_id,effect.operation,effect.policy_version,now,effect.expires_at_epoch_seconds)
       .first<{grant_id:string}>();
     if(!reviewerGrant) return {status:"rejected" as const};
     const approvalId=uuid();
