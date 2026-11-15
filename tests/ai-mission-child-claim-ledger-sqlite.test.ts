@@ -8,6 +8,7 @@ import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim, tran
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
+import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-child-final-authorization";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -800,6 +801,75 @@ test("post-transition dispatch inspection rejects a cancelled parent and expired
       });
       expect(inspected).toEqual({
         accepted: false, executable: false, reason: "claim_not_owned",
+      });
+    } finally { db.close(); }
+  }
+});
+
+test("final claimed-child authorization gate revalidates persisted task, capability, handler and lease without executing", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    let invoked = false;
+    const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 1, expectedParentVersion: 1,
+      role: "customer", now: "2026-11-15T07:00:45.000Z",
+      authorization: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
+      },
+      handlers: {
+        "catalog-guide": async () => { invoked = true; return {}; },
+      },
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false, taskId: childId, parentTaskId: parentId,
+      taskVersion: 1, parentVersion: 1, agentId: "catalog-guide",
+      attempt: 1, authorization: "read_only",
+    });
+    expect(invoked).toBe(false);
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "policy_checked", version: 1 });
+  } finally { db.close(); }
+});
+
+test("final claimed-child authorization gate rejects identity drift and absent handlers", async () => {
+  for (const mode of ["identity_drift", "missing_handler"] as const) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: "2026-11-15T07:00:30.000Z",
+      });
+      const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 1, expectedParentVersion: 1,
+        role: "customer", now: "2026-11-15T07:00:45.000Z",
+        authorization: {
+          authenticated: true,
+          actorId: mode === "identity_drift" ? "different-user" : principalId,
+          role: "customer", tenantId, now: "2026-11-15T07:00:45.000Z",
+          resourceOwners: {},
+        },
+        handlers: mode === "missing_handler" ? {} : {
+          "catalog-guide": async () => ({}),
+        },
+      });
+      expect(result).toMatchObject({
+        accepted: false, executable: false,
+        reason: mode === "identity_drift" ? "authorization_context_invalid" : "handler_unavailable",
       });
     } finally { db.close(); }
   }
