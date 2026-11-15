@@ -268,3 +268,12 @@ Added a server-only mission draft persistence service. It validates the canonica
 Added a dependency-aware dispatch service. It requires an authenticated workload matching the task's assigned agent, succeeded prerequisites, live task/mission/workload windows and an exact allow decision. It persists policy_checked → dispatched with a bounded dispatch lease and exact grant/policy binding. Approval-required or denied decisions do not dispatch.
 
 Migration 0190 adds immutable per-task input schema versioning. CircleCI passed for code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`. No authenticated Worker route exposes these functions yet; live D1 and concurrency tests remain outstanding.
+
+
+## Prepared effect intent implementation — 2026-11-15
+
+Migration 0191 adds an immutable effect-intent ledger. Each intent is bound to a running task, persisted execution-start timestamp, current lease/dispatch/workload, exact capability grant and allow decision. Payload JSON is canonical and bounded; expiry cannot exceed the authority window. Database guards enforce approval-class and approval-record binding, immutable intent facts and valid status transitions.
+
+The server-only preparation primitive validates the lease token/generation and current authority, creates an effect digest, handles idempotent replay and atomically records the intent with audit evidence. It does not execute any adapter or external effect. CircleCI passed for code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`.
+
+Still outstanding: approval creation/resolution routes, authorized effect transition, effect execution adapters, postcondition verification/readback, ambiguous-outcome reconciliation, authenticated Worker routes and live D1/concurrency verification.
