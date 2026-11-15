@@ -448,3 +448,10 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added migration `0223_ai_mission_child_execution_effect_settlement_guard.sql` to enforce the same invariant inside SQLite, preventing direct SQL from bypassing the service check.
 - Added SQLite regression coverage for unresolved intents, unknown outcomes, direct-SQL settlement attempts, and successful settlement after independent reconciliation.
 - This is a bookkeeping/recovery gate only. It does not execute or retry external effects, and reconciliation authorization remains a separately required security boundary.
+
+
+### Claim-bounded execution reservations (2026-11-15)
+
+- Execution lease acquisition now joins the exact dispatch-bound claim attempt and requires the claim to be live at reservation time.
+- The requested execution lease expiry must not exceed the matching claim expiry. This prevents a reservation from being created that can only fail later at readiness/start and strand the one-time dispatch.
+- Added migration `0224_ai_mission_child_execution_claim_deadline.sql` as a database-level insert guard, plus SQLite regression coverage for rejection without creating a lease row.
