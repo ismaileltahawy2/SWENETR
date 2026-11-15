@@ -37,6 +37,8 @@ interface LeaseRow {
   grant_status: string;
   grant_expires_at: number;
   capability_status: string;
+  policy_decision: string;
+  policy_expires_at: number | null;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -64,7 +66,7 @@ export async function heartbeatAgentTaskLease(
       d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires_at,
       w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires_at,
       a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
-      c.status AS capability_status
+      c.status AS capability_status,p.decision AS policy_decision,p.expires_at_epoch_seconds AS policy_expires_at
      FROM agent_task_leases l
      JOIN agent_tasks t ON t.task_id=l.task_id
      JOIN agent_task_dispatches d ON d.dispatch_id=l.dispatch_id
@@ -72,6 +74,7 @@ export async function heartbeatAgentTaskLease(
      JOIN agent_registry a ON a.agent_id=w.agent_id
      JOIN agent_capability_grants g ON g.grant_id=d.grant_id
      JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+     JOIN agent_policy_decisions p ON p.decision_id=d.policy_decision_id AND p.grant_id=g.grant_id
      WHERE l.lease_id=? AND l.task_id=? AND l.dispatch_id=? AND l.workload_id=?
        AND w.agent_id=? AND l.lease_generation=? LIMIT 1`,
   ).bind(input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.agentId,input.leaseGeneration).first<LeaseRow>();
@@ -87,6 +90,8 @@ export async function heartbeatAgentTaskLease(
     row.agent_status !== "active" ||
     row.grant_status !== "active" ||
     row.capability_status !== "active" ||
+    row.policy_decision !== "allow" ||
+    (row.policy_expires_at !== null && row.policy_expires_at <= now) ||
     row.dispatch_expires_at <= now ||
     row.workload_expires_at <= now ||
     row.grant_expires_at <= now
@@ -118,15 +123,18 @@ export async function heartbeatAgentTaskLease(
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
          AND lease_token_sha256=? AND released_at_epoch_seconds IS NULL
          AND expires_at_epoch_seconds>? AND heartbeat_at_epoch_seconds<=?
-         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status IN ('claimed','running')) AND changes()=1
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status IN ('claimed','running'))
          AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND status='claimed' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_workload_identities WHERE workload_id=? AND status='active' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')
          AND EXISTS (SELECT 1 FROM agent_capability_grants WHERE grant_id=? AND status='active' AND expires_at_epoch_seconds>?)
-         AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')`,
+         AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')
+         AND EXISTS (SELECT 1 FROM agent_policy_decisions WHERE decision_id=(SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?)
+           AND decision='allow' AND (expires_at_epoch_seconds IS NULL OR expires_at_epoch_seconds>?))
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
     ).bind(now,expiresAt,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,
       tokenHash,now,now,input.taskId,input.leaseId,input.dispatchId,now,input.workloadId,now,
-      input.agentId,row.grant_id,now,row.grant_id),
+      input.agentId,row.grant_id,now,row.grant_id,input.dispatchId,now,input.taskId,now),
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
