@@ -85,12 +85,18 @@ export function deriveMissionProgress(
   }
 
   const totalTasks = tasks.length;
-  const completedTasks = terminal.size === 0 ? 0 : tasks.filter(task => terminal.has(task.status)).length;
+  const completedTasks = tasks.filter(task => terminal.has(task.status)).length;
   const successfulTasks = counts.succeeded;
   const failedTasks = counts.failed + counts.denied + counts.expired;
+  const blockedByTerminalDependency = tasks.some(task =>
+    !terminal.has(task.status) && task.dependsOn.some(key => {
+      const dependencyStatus = byKey.get(key)!.status;
+      return terminal.has(dependencyStatus) && dependencyStatus !== "succeeded";
+    }),
+  );
   let status: MissionAggregateStatus;
   if (totalTasks === 0) status = "planning";
-  else if (counts.needs_human_review > 0) status = "needs_human_review";
+  else if (counts.needs_human_review > 0 || blockedByTerminalDependency) status = "needs_human_review";
   else if (tasks.some(task => active.has(task.status))) status = "running";
   else if (completedTasks < totalTasks) status = "ready";
   else if (successfulTasks === totalTasks) status = "succeeded";
