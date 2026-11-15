@@ -167,8 +167,9 @@ describe("persistent agent task runtime migration 0186", () => {
     const releasedAt = Math.floor(Date.now()/1000);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='test_release' WHERE lease_id=?")
       .run(releasedAt,claimed.leaseId);
-    db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId);
+    expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(prepared.effectId)).toThrow();
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId)).toEqual({ status: "prepared" });
   });
 
   test("dispatches only dependency-ready tasks after exact capability authorization", async () => {
