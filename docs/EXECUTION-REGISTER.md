@@ -5431,3 +5431,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Migration 0186, repository implementation and SQLite-backed concurrency tests are not yet implemented.
 - [ ] Exact-head CircleCI for the task evidence type correction and this documentation commit is pending.
 - **Boundary:** architecture specification only; no D1 migration application, queue, worker dispatch, external effect, production database, deployment or public release.
+
+
+### Persistent agent task runtime schema — first implementation slice (2026-11-15)
+
+- [x] Added additive migration `0186_persistent_agent_task_runtime.sql` for missions, append-only plan revisions, immutable task authority scope, dispatch attempts, generation-fenced lease history and append-only task events.
+- [x] Added isolated SQLite schema tests covering migration creation, immutable mission/task inputs, append-only revisions/events, exact dispatch foreign-key binding, unique lease generations and lease-token hash immutability.
+- [ ] Bun test execution and exact-head CircleCI are pending; no pass is claimed.
+- [ ] Transactional claim/heartbeat/complete repository functions and concurrent race tests remain unimplemented.
+- **Boundary:** migration exists in source only; it has not been applied to either production database. No queue, worker, dispatch endpoint or external effect is active.
