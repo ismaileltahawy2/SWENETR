@@ -833,7 +833,7 @@ test("post-transition dispatch inspection rejects a cancelled parent and expired
   }
 });
 
-test("final claimed-child authorization gate revalidates persisted task, capability, handler and lease without executing", async () => {
+test("final claimed-child authorization fails closed when no deployment handler is bound", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -843,7 +843,6 @@ test("final claimed-child authorization gate revalidates persisted task, capabil
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    let invoked = false;
     const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
       taskId: childId, parentTaskId: parentId, tenantId, principalId,
       workerId: "worker-alpha", leaseToken: "lease-token-00000001",
@@ -853,21 +852,17 @@ test("final claimed-child authorization gate revalidates persisted task, capabil
         authenticated: true, actorId: principalId, role: "customer",
         tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
       },
-      handlers: {
-        "catalog-guide": async () => { invoked = true; return {}; },
-      },
     });
     expect(result).toMatchObject({
       accepted: false, executable: false, reason: "handler_unavailable",
       detail: "catalog-guide",
     });
-    expect(invoked).toBe(false);
     expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
       .toEqual({ state: "policy_checked", version: 1 });
   } finally { db.close(); }
 });
 
-test("final claimed-child authorization gate rejects identity drift and absent handlers", async () => {
+test("final claimed-child authorization rejects identity drift and an empty trusted registry", async () => {
   for (const mode of ["identity_drift", "missing_handler"] as const) {
     const db = await setup();
     try {
@@ -889,9 +884,6 @@ test("final claimed-child authorization gate rejects identity drift and absent h
           role: "customer", tenantId, now: "2026-11-15T07:00:45.000Z",
           resourceOwners: {},
         },
-        handlers: mode === "missing_handler" ? {} : {
-          "catalog-guide": async () => ({}),
-        },
       });
       expect(result).toMatchObject({
         accepted: false, executable: false,
@@ -902,7 +894,7 @@ test("final claimed-child authorization gate rejects identity drift and absent h
 });
 
 
-test("final authorization ignores caller handler replacement and remains fail-closed", async () => {
+test("final authorization rejects the removed caller handler field", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -912,12 +904,7 @@ test("final authorization ignores caller handler replacement and remains fail-cl
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    let originalInvoked = false;
-    const originalHandler = async () => { originalInvoked = true; return {}; };
-    const handlers: Record<string, (() => Promise<unknown>) | undefined> = {
-      "catalog-guide": originalHandler,
-    };
-    const pending = authorizeClaimedMissionChildForDispatch(asD1(db), {
+    const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
       taskId: childId, parentTaskId: parentId, tenantId, principalId,
       workerId: "worker-alpha", leaseToken: "lease-token-00000001",
       expectedTaskVersion: 1, expectedParentVersion: 1,
@@ -926,19 +913,15 @@ test("final authorization ignores caller handler replacement and remains fail-cl
         authenticated: true, actorId: principalId, role: "customer",
         tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
       },
-      handlers,
+      handlers: { "catalog-guide": async () => ({}) },
     });
-    handlers["catalog-guide"] = async () => { throw new Error("late replacement"); };
-    const result = await pending;
-    expect(result).toMatchObject({
-      accepted: false, executable: false, reason: "handler_unavailable",
-      detail: "catalog-guide",
-    });
-    expect(originalInvoked).toBe(false);
+    expect(result).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
+    expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
+      .toEqual({ state: "policy_checked", version: 1 });
   } finally { db.close(); }
 });
 
-test("final authorization never evaluates caller handler accessors", async () => {
+test("final authorization rejects a caller handler accessor without evaluating it", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -965,7 +948,7 @@ test("final authorization never evaluates caller handler accessors", async () =>
       handlers,
     });
     expect(result).toMatchObject({
-      accepted: false, executable: false, reason: "handler_unavailable",
+      accepted: false, executable: false, reason: "invalid_input",
     });
     expect(getterCalled).toBe(false);
   } finally { db.close(); }
@@ -1055,7 +1038,6 @@ test("dispatch service authorizes the claimed child before committing its durabl
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    let invoked = false;
     const result = await authorizeAndCommitMissionChildDispatch(asD1(db), {
       taskId: childId, parentTaskId: parentId, tenantId, principalId,
       workerId: "worker-alpha", leaseToken: "lease-token-00000001",
@@ -1065,9 +1047,6 @@ test("dispatch service authorizes the claimed child before committing its durabl
       authorization: {
         authenticated: true, actorId: principalId, role: "customer",
         tenantId, now: "2026-11-15T07:00:40.000Z", resourceOwners: {},
-      },
-      handlers: {
-        "catalog-guide": async () => { invoked = true; return {}; },
       },
     });
     expect(result).toMatchObject({
