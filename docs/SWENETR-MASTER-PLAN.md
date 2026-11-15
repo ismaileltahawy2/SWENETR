@@ -1332,3 +1332,12 @@ CircleCI verification passed for task-runtime code-and-test commit `33a3579cd798
 
 
 A further time-bound authorization guard now checks task start time, grant start time and policy-decision creation time at claim; heartbeat and terminal transitions also recheck grant start and policy creation timestamps. CircleCI passed for code commit `8c7f34aabed5d8484d948909318922c46527fbd9`. This is repository CI evidence only; live D1 verification remains outstanding.
+ 
+
+### Mission DAG and persisted execution-start gate — 2026-11-15
+
+The mission planner now validates untrusted plans before persistence: stable canonical serialization, bounded task/input counts, tenant and policy-version consistency, bounded retries/deadlines, and deterministic topological layers. Multi-edge dependencies have their own immutable table (migration 0188), distinct from parent-task lineage; database triggers reject cross-mission, self and cyclic edges.
+
+A pure mission progress read model derives status, partial completion, blocked tasks, eligible queued tasks and policy-checked dispatchable tasks. Migration 0189 adds a one-time execution-start timestamp, enforced by database triggers. The server-only start service atomically transitions claimed → running and records evidence; task completion now requires that persisted boundary.
+
+CircleCI passed on exact code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`. This is repository CI evidence only. Mission persistence/orchestration, authenticated routes, authorized result reads, dispatch scheduling and live D1 remain outstanding; no production database was changed.
