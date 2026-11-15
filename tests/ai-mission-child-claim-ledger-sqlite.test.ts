@@ -1400,3 +1400,80 @@ test("unknown external effect is reconciled with new immutable evidence, never r
     expect(() => db.query("DELETE FROM ai_mission_child_effect_reconciliations WHERE effect_id=?").run("effect-unknown-01")).toThrow();
   } finally { db.close(); }
 });
+
+
+test("execution start revalidates parent authorization atomically and remains reserved after cancellation", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await commitTestDispatch(db);
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    const lease = await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-parent-cancelled", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "worker-executor",
+      leaseToken: "execution-parent-cancelled-token",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:01:46.000Z",
+    });
+    expect(lease).toMatchObject({ accepted: true });
+    const cancelled = await transitionAiTaskRun(asD1(db), {
+      taskId: parentId, from: "policy_checked", to: "cancelled",
+      expectedVersion: 1, actor: { kind: "human", id: principalId },
+      reasonCode: "owner_cancelled", now: "2026-11-15T07:00:49.000Z",
+    });
+    expect(cancelled).toMatchObject({ ok: true, state: "cancelled" });
+    const started = await startMissionChildExecution(asD1(db), {
+      executionId: "execution-parent-cancelled", workerId: "worker-executor",
+      leaseToken: "execution-parent-cancelled-token",
+      startedAt: "2026-11-15T07:00:50.000Z",
+    });
+    expect(started).toEqual({
+      accepted: false, executable: false, reason: "lease_not_owned",
+    });
+    expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?")
+      .get("execution-parent-cancelled")).toEqual({
+      execution_phase: "reserved", status: "claimed",
+    });
+  } finally { db.close(); }
+});
+
+test("execution start rejects an expired parent-child claim even while the execution lease remains live", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    await transitionClaimedMissionChildToPolicyChecked(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    const dispatched = await commitTestDispatch(db);
+    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+    const lease = await claimMissionChildExecutionLease(asD1(db), {
+      executionId: "execution-expired-claim", dispatchId: dispatched.dispatchId,
+      taskId: childId, workerId: "worker-executor",
+      leaseToken: "execution-expired-claim-token",
+      startedAt: "2026-11-15T07:00:46.000Z",
+      leaseExpiresAt: "2026-11-15T07:03:00.000Z",
+    });
+    expect(lease).toMatchObject({ accepted: true });
+    const started = await startMissionChildExecution(asD1(db), {
+      executionId: "execution-expired-claim", workerId: "worker-executor",
+      leaseToken: "execution-expired-claim-token",
+      startedAt: "2026-11-15T07:02:01.000Z",
+    });
+    expect(started).toEqual({
+      accepted: false, executable: false, reason: "lease_not_owned",
+    });
+    expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?")
+      .get("execution-expired-claim")).toEqual({
+      execution_phase: "reserved", status: "claimed",
+    });
+  } finally { db.close(); }
+});
