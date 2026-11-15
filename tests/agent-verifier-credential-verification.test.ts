@@ -20,7 +20,7 @@ const rotationMigration = readFileSync(
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
-const payloadDigest = "b".repeat(64);
+const payloadDigest = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
 
 function makeD1Adapter(database: Database): D1Database {
   return {
@@ -126,7 +126,7 @@ function seed() {
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, task_id TEXT, resource_type TEXT,
       resource_id TEXT, operation TEXT, effect_type TEXT, status TEXT,
-      effect_sha256 TEXT, payload_sha256 TEXT
+      effect_sha256 TEXT, payload_sha256 TEXT, payload_json TEXT
     );
     CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT, status TEXT, current_lease_id TEXT);
     CREATE TABLE agent_task_leases (
@@ -162,7 +162,7 @@ function seed() {
     );
     INSERT INTO agent_effect_intents VALUES (
       'effect:exact','task:one','payment','payment:123','read_status',
-      'payment.capture','executing','${effectDigest}','${payloadDigest}'
+      'payment.capture','executing','${effectDigest}','${payloadDigest}','{}'
     );
     INSERT INTO agent_tasks VALUES ('task:one','tenant:one','running','lease:exact');
     INSERT INTO agent_task_leases VALUES ('lease:exact',1,${timestamp + 600},NULL);
