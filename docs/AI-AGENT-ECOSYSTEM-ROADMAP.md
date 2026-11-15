@@ -612,3 +612,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The operation is deliberately non-executable (`executable: false`). It records the authorized dispatch decision only; it does not invoke a handler, create external work, or permit side effects.
 - Added SQLite regressions for successful atomic commit, duplicate/replay rejection, exactly-one receipt/event, and receipt update/delete rejection. Migration `0217`, implementation commit `b4e59670e4b18bc65edc189fbbe133aaf2a334dd`, regression commit `f1e175658e80582e347ce9603451fc4ceb15a89c`.
 - CI verification is pending for the resulting branch head; local Bun execution is not claimed.
+
+- Follow-up database hardening binds the receipt's `dispatched_at` exactly to the child row's committed `updated_at`, preventing a receipt timestamp from drifting from the atomic lifecycle transition. Migration guard commit `a45c05276271edabda88a295b6d52bc1f70f1698`.
