@@ -475,4 +475,44 @@ describe("mission child dispatch readiness", () => {
     });
   });
 
+
+  test("rejects dispatch readiness after the root mission deadline", () => {
+    const now = "2026-11-14T10:11:00.000Z";
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [],
+      handlers: {},
+      role: "customer",
+      now,
+    });
+    expect(result).toEqual({
+      accepted: false, executable: false, reason: "parent_expired",
+    });
+  });
+
+  test("defers an expired queued child to recovery instead of presenting it as ready", () => {
+    const now = "2026-11-14T10:09:30.000Z";
+    const result = planReadyMissionChildDispatches({
+      parentTask,
+      plan: plan as never,
+      children: [{
+        stepId: "catalog",
+        taskId: childTask.taskId,
+        parentTaskId: parentTask.taskId,
+        state: "queued",
+        version: 0,
+        task: childTask,
+        authorizationContext: { ...authorizationContext, now },
+      }],
+      handlers: { "catalog-guide": async () => ({}) },
+      role: "customer",
+      now,
+    });
+    expect(result).toMatchObject({
+      accepted: true, executable: false, ready: [],
+      deferred: [{ taskId: childTask.taskId, reason: "expired" }],
+    });
+  });
+
 });
