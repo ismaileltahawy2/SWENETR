@@ -526,3 +526,20 @@ test("claim acquisition rejects child and parent envelope identity or mode drift
     } finally { db.close(); }
   }
 });
+
+test("database insert trigger rejects claims when an immutable envelope identity is corrupted", async () => {
+  const db = await setup();
+  try {
+    db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.taskId',?) WHERE task_id=?")
+      .run("44444444-4444-4444-8444-444444444444", childId);
+    expect(() => db.query(`INSERT INTO ai_mission_child_claims
+      (task_id,parent_task_id,tenant_id,principal_id,worker_id,lease_token,
+       task_version,parent_version,attempt,claimed_at,lease_expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+      childId, parentId, tenantId, principalId, "worker-forged",
+      "forged-lease-token-000001", 0, 1, 1, now, "2026-11-15T07:02:00.000Z",
+    )).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
