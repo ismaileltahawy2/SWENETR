@@ -980,3 +980,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Specified mission/task envelopes, deterministic dependency DAG validation, bounded fan-out/depth/concurrency, durable scheduling invariants, result synthesis, failure taxonomy, retry/recovery behavior, storage reuse constraints, threat model and implementation/test sequence.
 - The specification explicitly keeps orchestration separate from domain command execution and prohibits automatic retries for ambiguous side-effect outcomes.
 - Design-only. No scheduler, queue, runtime code, migration, command dispatcher or new authority was implemented. No tests were run for this documentation-only addition.
+
+
+## Agent delegation task-identity collision guard — 2026-11-15
+
+- Hardened `src/lib/ai/agent-delegation-contract.ts` to reject a delegated child envelope whose taskId reuses the immutable parent taskId. This prevents parent/child identity aliasing in correlation, persistence and task-state evidence.
+- Added a focused regression test in `tests/ai-agent-delegation-contract.test.ts` asserting the new fail-closed reason `child_task_identity_reuse`.
+- Source and test files were fetched back from the target branch to confirm the guard and regression assertion are present. The test has not been executed in this environment; exact-head CI is the verification gate.
+- This is a pure contract-validation guard. It does not dispatch work, grant capabilities, mutate commerce data or enable the empty command registry.
