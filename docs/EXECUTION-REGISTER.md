@@ -5711,3 +5711,7 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 
 - [x] Added direct navigation to `/agent-approvals` from the merchant workspace and customer account, so authorized reviewers can reach the inbox without manually entering the route.
 - [x] CircleCI passed for the navigation commit `d1ffdf611098c365ebcc41b0b3febb6193b7b9ff`.
+
+
+- [x] Reviewer notification creation timestamps cannot be future-dated; read acknowledgement is one-way, cannot predate creation or be future-dated. Regression tests cover both constraints.
+- [x] CircleCI passed for exact migration-and-test commit `23f8ab472380815199b9e010c6819a6e07e229e8`.
