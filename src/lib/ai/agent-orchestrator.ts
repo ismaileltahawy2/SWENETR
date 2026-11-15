@@ -2,6 +2,7 @@ import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 import { authorizeAiTask, type AiTaskAuthorizationContext } from "./task-authorization";
 import { findAgentsForCapability, type AgentDefinition } from "./agent-registry";
 import { validateAiTaskResult, type AiTaskResult } from "./task-result-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export type AgentDispatchPlan =
   | { accepted: true; agent: AgentDefinition; task: AiTaskEnvelope }
@@ -107,7 +108,20 @@ export async function dispatchAgentTask(input: {
     return { status: "rejected", reason: "invalid_task" };
   }
   const taskInput = inputDescriptors.task?.value;
-  const authorization = inputDescriptors.authorization?.value as AiTaskAuthorizationContext;
+  const authorizationSnapshot = snapshotPlainData(inputDescriptors.authorization?.value);
+  if (!authorizationSnapshot || typeof authorizationSnapshot !== "object" || Array.isArray(authorizationSnapshot)) {
+    return { status: "rejected", reason: "invalid_task" };
+  }
+  const authorization = authorizationSnapshot as AiTaskAuthorizationContext;
+  if (authorization.authenticated !== true ||
+      typeof authorization.actorId !== "string" || authorization.actorId.length === 0 ||
+      typeof authorization.tenantId !== "string" || authorization.tenantId.length === 0 ||
+      typeof authorization.now !== "string" || authorization.now.length === 0 ||
+      !["customer", "merchant", "supplier"].includes(authorization.role) ||
+      !authorization.resourceOwners || typeof authorization.resourceOwners !== "object" ||
+      Array.isArray(authorization.resourceOwners)) {
+    return { status: "rejected", reason: "invalid_task" };
+  }
   const handlers = inputDescriptors.handlers?.value as Readonly<Record<string, AgentHandler | undefined>>;
   const signal = inputDescriptors.signal?.value as AbortSignal | undefined;
   if (!handlers || typeof handlers !== "object" || Array.isArray(handlers) ||
@@ -160,7 +174,7 @@ export async function dispatchAgentTask(input: {
     };
     signal?.addEventListener("abort", onCallerAbort, { once: true });
     // Close the race between the initial aborted check and listener registration.
-    if (input.signal?.aborted) onCallerAbort();
+    if (signal?.aborted) onCallerAbort();
   });
 
   try {
