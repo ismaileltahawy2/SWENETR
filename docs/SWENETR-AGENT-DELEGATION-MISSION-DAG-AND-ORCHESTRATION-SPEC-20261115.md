@@ -236,3 +236,6 @@ The readiness helper remains a pure projection over explicit predecessor outcome
 The shared task-envelope schema now rejects duplicate capability IDs, in addition to its existing duplicate-resource and tenant-consistency checks. The pure delegation validator now requires its supplied current-time value to be an offset-aware ISO timestamp rather than accepting implementation-dependent Date.parse strings. Regression cases cover duplicate parent/child capability declarations and ambiguous local/natural-language time strings.
 
 These are contract-validation improvements only. They do not add authenticated delegation issuance, persisted grants, revocation checks, child-task creation or scheduler integration.
+
+
+**Persisted-outcome consistency:** readiness derivation rejects a task outcome if any declared predecessor is absent or is not a successful dependency outcome. This catches impossible histories such as a child result recorded before its prerequisite, including transitive cases. A scheduler must not silently accept or repair such histories; it must quarantine the mission, preserve evidence and require reconciliation.
