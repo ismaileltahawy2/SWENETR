@@ -116,7 +116,7 @@ export async function failAgentTask(
            WHERE w.workload_id=? AND w.agent_id=? AND w.status='active' AND w.expires_at_epoch_seconds>? AND a.lifecycle_state='active')
          AND EXISTS (SELECT 1 FROM agent_capability_grants g JOIN agent_tasks t ON t.task_id=?
            WHERE g.grant_id=? AND g.workload_id=? AND g.status='active' AND g.expires_at_epoch_seconds>?
-             AND g.capability_id=t.required_capability_id AND g.tenant_id=t.tenant_id
+             AND t.assigned_agent_id=? AND g.capability_id=t.required_capability_id AND g.tenant_id=t.tenant_id
              AND g.resource_type=t.resource_type AND g.resource_id=t.resource_id
              AND g.operation=t.operation AND g.policy_version=t.policy_version)
          AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')
@@ -125,7 +125,7 @@ export async function failAgentTask(
          AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
     ).bind(now,input.taskId,input.leaseId,input.leaseId,input.taskId,input.dispatchId,input.workloadId,
       input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,input.agentId,now,
-      input.taskId,row.grant_id,input.workloadId,now,row.grant_id,input.dispatchId,now,input.taskId,now),
+      input.taskId,row.grant_id,input.agentId,input.workloadId,now,row.grant_id,input.dispatchId,now,input.taskId,now),
     db.prepare(
       `UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='task_failed_reconciled'
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
@@ -138,7 +138,7 @@ export async function failAgentTask(
        SELECT ?,?,?,'failed','failure_effects_reconciled','agent',?,?,?,?,?
        WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='failed' AND current_lease_id=?)
          AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?) AND changes()=1`,
-    ).bind(eventId,input.taskId,row.task_status,input.workloadId,evidenceSha256,details,input.idempotencyKey,now,
+    ).bind(eventId,input.taskId,row.task_status,input.agentId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
   ]);
   if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
