@@ -277,3 +277,10 @@ Migration 0191 adds an immutable effect-intent ledger. Each intent is bound to a
 The server-only preparation primitive validates the lease token/generation and current authority, creates an effect digest, handles idempotent replay and atomically records the intent with audit evidence. It does not execute any adapter or external effect. CircleCI passed for code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`.
 
 Still outstanding: approval creation/resolution routes, authorized effect transition, effect execution adapters, postcondition verification/readback, ambiguous-outcome reconciliation, authenticated Worker routes and live D1/concurrency verification.
+
+
+## Mission visibility and dispatch recovery
+
+Added a tenant-scoped mission progress read model that authorizes either the original requester or a server-authorized tenant reader. It exposes operational status/counts and task keys, not mission/task input or result content. The aggregate escalates a mission when a prerequisite fails and leaves dependent tasks blocked.
+
+Added recovery for an issued dispatch that expires before claim. It atomically closes the task and dispatch as expired and records evidence; it never retries or re-dispatches automatically. CircleCI passed on exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`.
