@@ -1309,3 +1309,10 @@ The P0 runtime now has source-level primitives for task claim, lease heartbeat a
 - Remaining before operational use: authenticated route integration, validator registry integration, failure/abstention/expiry recovery, result retrieval, concurrency and D1 integration tests, production secret-store adapter, queue/worker orchestration and explicit deployment approval.
 
 These modules remain unverified against live D1. No production schema changes or external effects have been executed.
+
+
+### Failure handling and expired-lease recovery — 2026-11-15
+
+The task runtime now includes server-only primitives for validated success, reconciled failure and expired-lease recovery. Recovery distinguishes a lease that expired before execution (`expired`) from one that expired after execution began (`needs_human_review`). It deliberately does not retry or redispatch uncertain work. Policy decision expiry and task deadlines are rechecked during lease heartbeat and terminal transitions.
+
+These are implementation artifacts, not yet operationally enabled. Bun, D1 integration and concurrency verification, authenticated route integration, and a trusted effects-reconciliation evidence producer are still required. Production remains untouched.
