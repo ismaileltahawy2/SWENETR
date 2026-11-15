@@ -73,7 +73,6 @@ export async function recoverAgentEffectExecutionAttempt(
   db: D1Database,
   principal: VerifiedAgentRecoveryPrincipal,
   input: RecoverAgentEffectExecutionInput,
-  clock: () => number = () => Math.floor(Date.now()/1000),
 ): Promise<RecoverAgentEffectExecutionResult> {
   if (!principal || principal.authenticated !== true ||
       typeof principal.identity !== "string" || !principal.identity.trim()) {
@@ -135,7 +134,7 @@ export async function recoverAgentEffectExecutionAttempt(
   }
   if (row.attempt_status!=="started" || row.effect_status!=="executing") return {status:"conflict"};
 
-  const now=clock();
+  const now=Math.floor(Date.now()/1000);
   const invalidated = row.lease_released_at!==null ||
     row.lease_expires_at<=now || row.effect_expires_at<=now ||
     row.task_status!=="running" || row.current_lease_id!==row.lease_id ||
