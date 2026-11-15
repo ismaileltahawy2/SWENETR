@@ -5,7 +5,7 @@ DROP TRIGGER IF EXISTS trg_ai_mission_child_claim_reclaim_guard;
 CREATE TRIGGER trg_ai_mission_child_claim_reclaim_guard
 BEFORE UPDATE ON ai_mission_child_claims
 WHEN NOT (
-  (
+  COALESCE((
     NEW.attempt=OLD.attempt
     AND NEW.worker_id=OLD.worker_id
     AND NEW.lease_token=OLD.lease_token
@@ -58,9 +58,9 @@ WHEN NOT (
         AND link.principal_id=NEW.principal_id
         AND julianday(NEW.lease_expires_at)>julianday(child.updated_at)
     )
-  )
+  ),0)
   OR
-  (
+  COALESCE((
     NEW.attempt=OLD.attempt+1
     AND NEW.task_version=OLD.task_version
     AND NEW.parent_version=OLD.parent_version
@@ -112,7 +112,7 @@ WHEN NOT (
         AND link.tenant_id=NEW.tenant_id
         AND link.principal_id=NEW.principal_id
     )
-  )
+  ),0)
 )
 BEGIN
   SELECT RAISE(ABORT, 'Mission child claim update violates dispatch-binding or reclaim invariants');
