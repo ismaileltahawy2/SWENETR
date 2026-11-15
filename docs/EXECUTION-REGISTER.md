@@ -5364,3 +5364,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] API/UI commits are newer than that passing checkpoint; exact-head CI is pending. Do not claim this slice tested until the current head passes.
 - [ ] Activation, workload credential verification/issuance, capability grant/revocation APIs, policy evaluation, approval workflow and mission/dispatch runtime remain unimplemented.
 - **Boundary:** no production D1 migration, secrets, financial permissions, external effects, deployment or public release.
+
+
+### AI Agent P0 — registry lifecycle controls and owner forms (2026-11-15)
+
+- [x] Added owner-only activation/suspension/retirement of agent definitions and activation/deprecation of capability versions.
+- [x] Lifecycle updates use guarded SQL transitions and an audit insert conditioned on the preceding update changing exactly one row, within one D1 batch.
+- [x] Agent suspension/retirement and capability deprecation revoke dependent grants; retirement now also revokes identities that were already suspended.
+- [x] Expanded schema regression tests for retirement and capability deprecation; expanded API contract tests and owner UI forms/actions for inert draft creation and lifecycle controls.
+- [ ] Exact-head CircleCI pending; no local Bun/Wrangler run. No production migration/deploy.
+- [ ] Workload credential verification/issuance, scoped grant issuance/revocation APIs, policy evaluation persistence and approval workflow remain open.
