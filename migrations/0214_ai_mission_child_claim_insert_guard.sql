@@ -20,6 +20,7 @@ WHEN NEW.attempt != 1
      AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
      AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
      AND julianday(json_extract(child.envelope_json,'$.expiresAt'))>julianday(NEW.claimed_at)
+     AND julianday(NEW.lease_expires_at)<=julianday(json_extract(child.envelope_json,'$.expiresAt'))
     JOIN ai_task_runs parent
       ON parent.task_id=link.parent_task_id
      AND parent.tenant_id=link.tenant_id
@@ -35,6 +36,7 @@ WHEN NEW.attempt != 1
      AND json_extract(parent.envelope_json,'$.principal.id')=link.principal_id
      AND julianday(parent.updated_at)<=julianday(NEW.claimed_at)
      AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(NEW.claimed_at)
+     AND julianday(NEW.lease_expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
     WHERE link.child_task_id=NEW.task_id
       AND link.parent_task_id=NEW.parent_task_id
       AND link.tenant_id=NEW.tenant_id
