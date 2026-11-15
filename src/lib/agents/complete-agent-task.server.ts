@@ -158,10 +158,13 @@ export async function completeAgentTask(
              AND g.operation=t.operation AND g.policy_version=t.policy_version)
          AND EXISTS (SELECT 1 FROM agent_capability_definitions WHERE capability_id=(SELECT capability_id FROM agent_capability_grants WHERE grant_id=?) AND status='active')
          AND EXISTS (SELECT 1 FROM agent_policy_decisions p JOIN agent_task_dispatches d ON d.policy_decision_id=p.decision_id
-           WHERE d.dispatch_id=? AND p.decision='allow' AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))
+           JOIN agent_tasks t ON t.task_id=d.task_id WHERE d.dispatch_id=? AND p.decision='allow'
+             AND p.workload_id=? AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
+             AND p.resource_type=t.resource_type AND p.resource_id=t.resource_id AND p.operation=t.operation
+             AND p.policy_version=t.policy_version AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))
          AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
     ).bind(now,input.taskId,input.leaseId,input.leaseId,input.taskId,input.dispatchId,input.workloadId,
-      input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,input.agentId,now,input.taskId,row.grant_id,input.agentId,input.workloadId,now,row.grant_id,input.dispatchId,now,input.taskId,now),
+      input.leaseGeneration,tokenHash,now,input.dispatchId,now,input.workloadId,input.agentId,now,input.taskId,row.grant_id,input.workloadId,now,input.agentId,row.grant_id,input.dispatchId,input.workloadId,now,input.taskId,now),
     db.prepare(
       `UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='task_succeeded'
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
