@@ -164,10 +164,10 @@ export async function completeAgentTask(
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
-       SELECT ?,?,'running','succeeded','validated_result_persisted','agent',?,?,?,?,?
+       SELECT ?,?,?, 'succeeded','validated_result_persisted','agent',?,?,?,?,?
        WHERE EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND status='succeeded' AND current_lease_id=?)
          AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND released_at_epoch_seconds=?)`,
-    ).bind(eventId,input.taskId,input.workloadId,evidenceSha256,details,input.idempotencyKey,now,
+    ).bind(eventId,input.taskId,row.task_status,input.workloadId,evidenceSha256,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now),
   ]);
 
