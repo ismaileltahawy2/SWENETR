@@ -120,3 +120,6 @@ The effect execution boundary now includes `migrations/0200_agent_effect_executi
 
 
 The execution-start replay path now checks the authenticated workload's agent identity, exact lease token hash and current effect digest before returning an existing attempt. The recovery service rechecks all live validity windows and statuses, including dispatch, workload, grant, capability, policy and reviewer authority. Both follow-up commits passed CircleCI: `e96086611f542a85b4ba3b8c93a554cdb17af0a4`, `6e57466e526597bb5747b1da42f1d2564333f5c8`.
+
+
+The recovery service no longer accepts a caller-supplied clock; all expiry checks and terminal evidence timestamps use server time. Commit `5499bd9d821740e18391054bcd154d64855c9eb2` passed CircleCI.
