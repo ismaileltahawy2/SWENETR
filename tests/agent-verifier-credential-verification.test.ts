@@ -131,8 +131,8 @@ function seed() {
       lease_id TEXT PRIMARY KEY, lease_generation INTEGER, expires_at_epoch_seconds INTEGER,
       released_at_epoch_seconds INTEGER
     );
-    CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT);
-    CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT);
+    CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT, status TEXT);
+    CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT, lifecycle_state TEXT);
     CREATE TABLE agent_audit_events (
       event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
       event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
@@ -157,8 +157,8 @@ function seed() {
     );
     INSERT INTO agent_tasks VALUES ('task:one','tenant:one','running','lease:exact');
     INSERT INTO agent_task_leases VALUES ('lease:exact',1,${timestamp + 600},NULL);
-    INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor');
-    INSERT INTO agent_registry VALUES ('agent:executor','commerce-execution');
+    INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor','active');
+    INSERT INTO agent_registry VALUES ('agent:executor','commerce-execution','active');
   `);
   sqlite.exec(migration);
   sqlite.exec(rotationMigration);
