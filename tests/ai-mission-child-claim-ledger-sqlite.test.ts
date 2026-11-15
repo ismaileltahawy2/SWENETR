@@ -428,3 +428,23 @@ test("parallel workers cannot acquire the same child lease", async () => {
       .toEqual({ count: 1 });
   } finally { db.close(); }
 });
+
+test("claim inspection rejects a child whose state version advanced after acquisition", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    const transitioned = await transitionAiTaskRun(asD1(db), {
+      taskId: childId, from: "queued", to: "policy_checked",
+      expectedVersion: 0, actor: { kind: "system", id: "policy" },
+      reasonCode: "child_policy_checked", now: "2026-11-15T07:00:01.000Z",
+    });
+    expect(transitioned).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+    const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:02.000Z",
+    });
+    expect(inspected).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
+  } finally { db.close(); }
+});
