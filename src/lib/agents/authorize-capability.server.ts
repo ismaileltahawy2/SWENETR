@@ -21,7 +21,6 @@ export interface AgentCapabilityAuthorizationRequest {
   readonly resourceId: string;
   readonly operation: string;
   readonly policyVersion: string;
-  readonly nowEpochSeconds: number;
   readonly idempotencyKey: string;
 }
 
@@ -103,12 +102,12 @@ export async function authorizeAgentCapability(
     principal.workloadId.trim().length === 0 ||
     typeof principal.agentId !== "string" ||
     principal.agentId.trim().length === 0 ||
-    !Number.isSafeInteger(request.nowEpochSeconds) ||
-    request.nowEpochSeconds < 0 ||
-    !request.idempotencyKey.trim()
+    !request ||
+    ![request.tenantId, request.capability, request.resourceType, request.resourceId, request.operation, request.policyVersion, request.idempotencyKey].every((value) => typeof value === "string" && value.trim().length > 0)
   ) {
     return denied("grant_missing");
   }
+  const nowEpochSeconds = Math.floor(Date.now() / 1000);
 
   const [workload, capability] = await Promise.all([
     db.prepare(
@@ -139,17 +138,44 @@ export async function authorizeAgentCapability(
       details,
       payloadHash,
       request.idempotencyKey + ":audit",
-      request.nowEpochSeconds,
+      nowEpochSeconds,
     ).run();
     return denied("capability_not_registered");
+  }
+
+  if (!workload) {
+    const details = JSON.stringify({
+      workloadId: principal.workloadId,
+      agentId: principal.agentId,
+      capabilityId: capability.capability_id,
+      outcome: "principal_inactive",
+    });
+    const payloadHash = await sha256Hex(details);
+    await db.prepare(
+      "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES (?,'agent',?,'agent.policy_denied','capability',?,?,?, ?,?)",
+    ).bind(
+      uuid(),
+      principal.workloadId,
+      capability.capability_id,
+      details,
+      payloadHash,
+      request.idempotencyKey + ":audit",
+      nowEpochSeconds,
+    ).run();
+    return {
+      status: "deny",
+      reason: "principal_inactive",
+      grantId: null,
+      approvalClass: null,
+    };
   }
 
   const workloadActive =
     workload !== null &&
     workload.workload_status === "active" &&
     workload.agent_status === "active" &&
-    workload.workload_not_before <= request.nowEpochSeconds &&
-    request.nowEpochSeconds < workload.workload_expires_at;
+    workload.workload_not_before <= nowEpochSeconds &&
+    nowEpochSeconds < workload.workload_expires_at;
 
   let result: AgentAuthorizationResult;
   let grant: GrantRow | null = null;
@@ -201,7 +227,7 @@ export async function authorizeAgentCapability(
           notBeforeEpochSeconds: grant.not_before_epoch_seconds,
           expiresAtEpochSeconds: grant.expires_at_epoch_seconds,
           revokedAtEpochSeconds: grant.status === "revoked"
-            ? grant.revoked_at_epoch_seconds ?? request.nowEpochSeconds
+            ? grant.revoked_at_epoch_seconds ?? nowEpochSeconds
             : null,
           approvalClass: capability.approval_class,
         },
@@ -251,7 +277,7 @@ export async function authorizeAgentCapability(
       result.status,
       result.reason,
       requestHash,
-      request.nowEpochSeconds,
+      nowEpochSeconds,
       grant?.expires_at_epoch_seconds ?? null,
       request.idempotencyKey,
     ),
@@ -264,7 +290,7 @@ export async function authorizeAgentCapability(
       detailsJson,
       payloadHash,
       auditIdempotencyKey,
-      request.nowEpochSeconds,
+      nowEpochSeconds,
     ),
   ]);
 
