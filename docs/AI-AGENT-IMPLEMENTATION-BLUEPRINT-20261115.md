@@ -393,3 +393,6 @@ The server-only `readAuthorizedAgentEffect` service allows a verified workload t
 ### Reviewer inbox notifications
 
 Migration 0199 adds a durable, append-only reviewer inbox linked to the exact effect and reviewer grant. Notification rows contain no proposal payload. The effect preparation path notifies all matching active reviewers in the same D1 batch; issuing a grant backfills notifications for matching pending effects. The approval center now displays unread items and opens the separate integrity-checked detail endpoint. Read acknowledgement is one-way and recipient-scoped. CircleCI passed for exact commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`. This is in-app delivery only; email/push, background retry and production D1 migration remain outstanding.
+
+
+The merchant workspace and customer account now expose a direct navigation link to the agent review center. Access remains server-authorized by the authenticated session and exact active reviewer grant; the visible link itself conveys no authority. CircleCI passed for `d1ffdf611098c365ebcc41b0b3febb6193b7b9ff`.
