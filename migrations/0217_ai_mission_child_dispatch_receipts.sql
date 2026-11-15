@@ -46,6 +46,7 @@ WHEN NOT EXISTS (
     AND child.mode='read'
     AND child.state='dispatched'
     AND child.version=NEW.task_version
+    AND child.updated_at=NEW.dispatched_at
     AND julianday(claim.lease_expires_at)>julianday(NEW.dispatched_at)
     AND julianday(NEW.authorization_checked_at)<=julianday(NEW.dispatched_at)
     AND julianday(NEW.dispatched_at)<=julianday(json_extract(child.envelope_json,'$.expiresAt'))
