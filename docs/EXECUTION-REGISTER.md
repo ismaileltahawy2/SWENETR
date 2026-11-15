@@ -5735,3 +5735,12 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 
 
 - [x] Recovery uses the server clock internally; callers cannot supply or override the timestamp used to determine expiry or write outcome evidence. CircleCI passed for `5499bd9d821740e18391054bcd154d64855c9eb2`.
+
+### Independent effect-verification evidence gate — 2026-11-15
+
+- [x] Added migration 0201 with append-only `agent_effect_verification_evidence`, binding each verification record to one exact attempt/effect and the immutable effect/payload digests.
+- [x] Added database triggers that reject mismatched or future-dated evidence, prohibit evidence updates/deletes, and block both attempt and effect transitions to `committed` unless the same exact evidence says `confirmed_applied` and binds the committed external reference and outcome digest.
+- [x] Extended the persistent runtime schema test to load migration 0201, reject direct commit without evidence, reject evidence with a mismatched payload digest, allow the evidence-backed attempt/effect commit sequence, and reject evidence mutation/deletion.
+- [ ] Tests and CircleCI for this migration/test change have not yet been run or confirmed. No production migration has been applied. No verifier service, provider readback, authenticated recovery route, adapter invocation, or production execution is enabled.
+
+The evidence table is a database guardrail, not proof that a verifier is trustworthy. A future server-only verification service must authenticate the verifier, independently read the authoritative provider state, compute the evidence digest, and insert the row only after validating the complete postcondition. Until that service exists, no production code should write `confirmed_applied` evidence or transition effects to `committed`.
