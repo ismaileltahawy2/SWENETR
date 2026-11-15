@@ -944,6 +944,19 @@ VALUES
     throw new Error("Non-admin merchant was not denied AI approval recording: HTTP " +
       nonAdminApprovalAttempt.response.status + " " + nonAdminApprovalAttempt.body.slice(0, 800));
   }
+  const configuredAdminMissingTaskApproval = await postServerFunction(approveAiTaskId, {
+    taskId: "30000000-0000-4000-8000-000000000005",
+    approvalId: "rpc-ai-approval-missing-task",
+    resourceType: "order",
+    resourceId: "rpc-order-own",
+    policyVersion: "rpc-test-policy-v1",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (configuredAdminMissingTaskApproval.response.status >= 500 ||
+      !configuredAdminMissingTaskApproval.body.includes("task_not_found")) {
+    throw new Error("Configured AI admin did not pass authorization to the missing-task lookup boundary: HTTP " +
+      configuredAdminMissingTaskApproval.response.status + " " + configuredAdminMissingTaskApproval.body.slice(0, 800));
+  }
 
   const aiLedgerCountsAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
   if (!aiLedgerCountsBefore.includes("0|0|0|0|0|0|0") ||
