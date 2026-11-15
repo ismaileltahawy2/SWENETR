@@ -5374,3 +5374,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Expanded schema regression tests for retirement and capability deprecation; expanded API contract tests and owner UI forms/actions for inert draft creation and lifecycle controls.
 - [ ] Exact-head CircleCI pending; no local Bun/Wrangler run. No production migration/deploy.
 - [ ] Workload credential verification/issuance, scoped grant issuance/revocation APIs, policy evaluation persistence and approval workflow remain open.
+
+
+### AI Agent P0 — persistent capability authorization service (2026-11-15)
+
+- [x] Added server-only `authorizeAgentCapability` which accepts a verified workload principal from trusted middleware, rechecks current workload/agent/capability state and risk ceiling, and matches one exact tenant/resource/operation/policy grant.
+- [x] Derives authorization time on the server; no browser-supplied identity or time is trusted by this service.
+- [x] Persists allow/deny/needs-approval policy decisions and matching append-only audit evidence in one D1 batch. Unknown workload/capability cases are audited without inserting invalid foreign keys.
+- [x] Added SQLite-backed service tests for exact allow, missing grant, owner approval required, suspended identity and unknown workload behavior.
+- [ ] Exact-head CI pending; no local Bun/Wrangler run. No workload token verifier exists yet; callers must not expose this service directly or construct the verified principal from client input.
+- [ ] Approval verification, workload credential verification, grant issuance/revocation APIs and dispatch/effect runtime remain open.
