@@ -8,6 +8,7 @@ import { heartbeatAgentTaskLease } from "../src/lib/agents/heartbeat-agent-task-
 import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
 import { failAgentTask } from "../src/lib/agents/fail-agent-task.server";
 import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
+import { startAgentTask } from "../src/lib/agents/start-agent-task.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -25,6 +26,10 @@ const dependencyMigration = readFileSync(
   join(import.meta.dir, "../migrations/0188_agent_task_dependency_graph.sql"),
   "utf8",
 );
+const executionStartMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0189_agent_task_execution_start_boundary.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -35,6 +40,7 @@ beforeEach(() => {
   db.exec(runtimeMigration);
   db.exec(resultVaultMigration);
   db.exec(dependencyMigration);
+  db.exec(executionStartMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -124,6 +130,12 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(claimed.status).toBe("claimed");
     if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:runtime",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:runtime:idem",
+    });
+    expect(started.status).toBe("started");
     const completed = await completeAgentTask(makeD1Adapter(db), {
       taskId: "task:test",
       leaseId: claimed.leaseId,
@@ -154,6 +166,12 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(claimed.status).toBe("claimed");
     if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:reject",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:reject:idem",
+    });
+    expect(started.status).toBe("started");
     const result = await completeAgentTask(makeD1Adapter(db), {
       taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:reject",
       workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
@@ -175,6 +193,12 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(claimed.status).toBe("claimed");
     if (claimed.status !== "claimed") return;
+    const started = await startAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:failure",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:failure:idem",
+    });
+    expect(started.status).toBe("started");
     const input = {
       taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:failure",
       workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
@@ -209,9 +233,11 @@ describe("persistent agent task runtime migration 0186", () => {
   test("recovers an expired running lease to human review without retry", async () => {
     const now = Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:recovery','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:recovery:idem')").run();
-    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:expired','task:test','dispatch:recovery','workload:test',1,?,100,100,101)").run("f".repeat(64));
+    const startedAt = now - 100;
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:expired','task:test','dispatch:recovery','workload:test',1,?,?,?)").run("f".repeat(64),startedAt,startedAt,now-1);
     db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:recovery'").run();
-    db.query("UPDATE agent_tasks SET status='running',current_dispatch_id='dispatch:recovery',current_lease_id='lease:expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query("UPDATE agent_tasks SET status='claimed',current_dispatch_id='dispatch:recovery',current_lease_id='lease:expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(startedAt);
+    db.query("UPDATE agent_tasks SET status='running',execution_started_at_epoch_seconds=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run(startedAt,startedAt);
     const result = await recoverExpiredAgentTask(makeD1Adapter(db), {
       taskId: "task:test", leaseId: "lease:expired", idempotencyKey: "recovery:expired:idem",
     });
