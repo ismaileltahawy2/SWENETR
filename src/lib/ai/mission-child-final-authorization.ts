@@ -134,8 +134,9 @@ export async function authorizeClaimedMissionChildForDispatch(
        Object.getPrototypeOf(handlers) !== null)) {
     return { accepted: false, executable: false, reason: "handler_unavailable" };
   }
-  // Snapshot the complete server-owned registry before the first await.
-  // A caller must not be able to replace/remove a handler while DB reads are pending.
+  // Snapshot the supplied handler map before the first await to prevent mutation races.
+  // IMPORTANT: this map is still supplied by the caller; it is not yet a trusted
+  // server-owned registry and must not be treated as production invocation authority.
   const handlerSnapshot: Record<string, AgentHandler | undefined> = Object.create(null);
   for (const key of Reflect.ownKeys(handlers)) {
     if (typeof key !== "string") {
