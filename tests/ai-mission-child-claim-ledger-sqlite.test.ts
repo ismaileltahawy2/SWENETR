@@ -74,6 +74,7 @@ async function setup() {
     "0211_ai_mission_child_execution_claims.sql",
     "0212_ai_mission_child_claim_guards.sql",
     "0213_ai_mission_child_claim_event_guard.sql",
+    "0214_ai_mission_child_claim_insert_guard.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -333,6 +334,21 @@ test("database guard rejects claim audit events without a matching current claim
       "forged-claim-event", childId, 1, "claimed", "worker-forged", 0, 1, now,
     )).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("database guard rejects an initial claim without a live linked queued child", async () => {
+  const db = await setup();
+  try {
+    expect(() => db.query(`INSERT INTO ai_mission_child_claims
+      (task_id,parent_task_id,tenant_id,principal_id,worker_id,lease_token,
+       task_version,parent_version,attempt,claimed_at,lease_expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+      childId, parentId, tenantId, principalId, "worker-forged",
+      "forged-lease-token-000001", 9, 9, 1, now, "2026-11-15T07:02:00.000Z",
+    )).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
