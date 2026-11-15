@@ -462,3 +462,10 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Replaced the effect-intent insert guard in migration `0225_ai_mission_child_effect_start_timestamp_guard.sql`.
 - Every prepared effect must now be timestamped at or after the immutable `execution_started_at` boundary, while the execution lease and task deadlines remain valid.
 - Added SQLite regression coverage proving a pre-start intent is rejected and a post-start intent is accepted.
+
+
+### Settlement timestamp consistency (2026-11-15)
+
+- Completed/failed/outcome-unknown settlement now requires a persisted execution start timestamp and a finish time not earlier than that start.
+- Reserved-to-expired-before-start settlement is explicitly required to retain a null execution start timestamp.
+- Added migration `0226_ai_mission_child_execution_settlement_start_time.sql` as a database trigger and SQLite regression coverage for service and direct-SQL attempts to settle before actual start.
