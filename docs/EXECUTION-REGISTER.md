@@ -866,3 +866,6 @@ Pass 24 transport inventory drift guard: added `tests/ai-server-function-transpo
 
 
 Pass 25 read-to-execute boundary: added a Worker/RPC test in which the configured AI admin attempts to approve the populated read-mode task. The request must fail with `approval_scope_mismatch`; post-request D1 counts must remain `1|4|1|0|0|0|0`. No approval, consumption, action manifest or execution plan is created.
+
+
+Pass 25 verification status: `ci/circleci: verify` succeeded on exact SHA `c10dbacb79b896ea567c54d4b3e0bedb9e03294a`. The GET payload transport, owner-scoped event/result readback, admin-only audit, and read-task approval-promotion denial are verified on that commit. This status does not transfer to later commits without a new exact-head result.
