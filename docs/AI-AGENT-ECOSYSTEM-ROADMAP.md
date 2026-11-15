@@ -645,3 +645,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Persistence-boundary hardening recomputes the effect idempotency key from the supplied task/agent/attempt/effect identity and retry mode; caller-supplied forged keys are rejected. Regression coverage added for forged keys (`d0a77f41f119fe52c19ec49b5c2c7d539cdcc03f`, `52f4bb35ce591543144b4e39089578d031d18aad`).
 
 - Effect intent schema also persists the canonical `effect_name` alongside target, operation, payload digest, and idempotency key so the external-effect identity can be audited without retaining raw payload data (`cb4454bb484ca4dcda925ee72d9b13a392b6ed12`, `dfd0e812e9e5e4d390b8a48511ff7602b1fea766`, `2827f842524f65937c7e5fe2aabfb020bf1c5e59`).
+
+- The effect-intent SQL guard revalidates the parent task's tenant, principal, read mode, policy-checked state/version, and expiry at preparation time, in addition to the child and execution lease (`a97589820356469e962eaab83aa8ff4b7b8cfcbe`).
