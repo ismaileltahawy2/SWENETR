@@ -278,3 +278,5 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added SQLite regressions for early replacement and deletion rejection. Migration: `374f3e0efd50ccd40cf0a7eead6d1eafcc554c30`; tests: `3f2fe886349b26cd8de6117720d90598e1f10d3f`. CI is pending for the current head.
 
 - Added a database trigger requiring every claim-attempt event to match the current claim's task, attempt, worker, task/parent versions, timestamp, and claimed/reclaimed classification. Directly forged or stale events are rejected. Migration `1332bbd71493e86987125697435da27d0f97a1de`; regression `de483afc515c2c4c44e2d3944e18369106c91a27`.
+
+- Initial claim insertion is now database-guarded as well: a row must match an existing immutable child link, live queued child and policy-checked parent, exact versions and tenant/principal, envelope deadlines, and a first-attempt sequence. Direct unbound claim inserts are rejected. Migration `af3e811a60b1f7506334f8af25f75c62cec8e2ed`; regression `61e55d467634b821f72075fde6a91852cc37184b`.
