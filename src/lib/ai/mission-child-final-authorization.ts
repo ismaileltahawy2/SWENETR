@@ -5,6 +5,7 @@ import { aiTaskEnvelopeSchema } from "./task-contract";
 import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import { inspectClaimedMissionChildForDispatch } from "./mission-child-claim-ledger";
+import { resolveTrustedAgentHandler } from "./trusted-agent-handler-registry";
 
 type Database = Pick<D1Database, "prepare">;
 
@@ -197,9 +198,10 @@ export async function authorizeClaimedMissionChildForDispatch(
         detail: dispatch.reason,
       };
     }
-    const handlerDescriptor = Object.getOwnPropertyDescriptor(handlerSnapshot, dispatch.agent.id);
-    if (!handlerDescriptor || !("value" in handlerDescriptor) ||
-        typeof handlerDescriptor.value !== "function") {
+    // Durable execution resolves code only from the deployment-owned registry.
+    // The compatibility input.handlers map is intentionally never consulted.
+    const trustedHandler = resolveTrustedAgentHandler(dispatch.agent.id);
+    if (typeof trustedHandler !== "function") {
       return {
         accepted: false, executable: false, reason: "handler_unavailable",
         detail: dispatch.agent.id,
