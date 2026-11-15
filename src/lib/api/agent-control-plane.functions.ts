@@ -312,6 +312,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
     const now = Math.floor(Date.now() / 1000);
     if (
       data.notBeforeEpochSeconds < now - 30 ||
+      data.expiresAtEpochSeconds <= now ||
       data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds
     ) throw new Error("Invalid capability grant validity interval.");
 
