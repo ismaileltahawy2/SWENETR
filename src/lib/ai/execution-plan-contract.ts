@@ -247,10 +247,9 @@ export function deriveAiExecutionPlanReadiness(
     "succeeded_with_valid_result",
     "succeeded_with_warning",
     "human_approval_recorded",
-    "explicitly_skipped_by_policy",
   ]);
   const blocked = new Set<AiExecutionStepOutcome>([
-    "failed", "timed_out", "cancelled", "stale",
+    "explicitly_skipped_by_policy", "failed", "timed_out", "cancelled", "stale",
   ]);
   const readiness = new Map<string, "ready" | "waiting" | "blocked">();
   const classify = (stepId: string): "ready" | "waiting" | "blocked" => {
