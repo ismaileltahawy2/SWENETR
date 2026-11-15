@@ -105,3 +105,6 @@ CircleCI passed for exact code-and-test commit `74a8729464c6534aea89e176e4c3c796
 
 
 The current branch also contains two generated file routes: `src/routes/agent-approvals.tsx` for tenant-scoped human review and reviewer decisions, and the updated `src/routes/agents.tsx` owner control plane for reviewer grant issuance, inventory and revocation. TanStack route generation and CircleCI passed on exact route/UI commits `6292881c673d9a754292824357fe05e94b0ee25e` and `06721d95cc8a88f54d1c5f246294e03809029ecb`. These are committed source/UI artifacts, not evidence of production deployment or live D1 migration.
+
+
+A further server-only module, `src/lib/agents/read-authorized-agent-effect.server.ts`, now exposes an approved proposal to its exact verified workload only when the current lease ID, generation and token hash match. It rechecks live task/lease/dispatch/workload/agent/grant/capability/policy/approval state and the active reviewer grant for human approvals. Payload and effect descriptor hashes are verified before returning data. Regression tests and CircleCI passed for `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`. No Worker/queue route or external adapter is connected.
