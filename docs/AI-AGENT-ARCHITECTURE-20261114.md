@@ -257,3 +257,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Claims are coordination metadata only. The task remains `queued`, no handler is called, and no dispatch, retry, approval, financial action, or production side effect is enabled.
 - Added SQLite regression coverage for exclusive claims, expiry/reclaim, parent-version/cancellation rejection, and lease-duration bounds.
 - Verification is pending for the exact commit containing this increment. Local Bun execution is not claimed.
+
+### Recovery and reconciliation respect durable child leases (2026-11-15)
+- The persisted recovery snapshot now loads claim rows only for the authenticated parent mission and recognizes a lease only when tenant, principal, parent version, and child version all match the verified audit snapshot.
+- Recovery assessment now separates actively leased children from healthy/stale/expired children. An unexpired matching lease suppresses stale and deadline-timeout proposals; once the lease expires, normal recovery assessment resumes.
+- Parent reconciliation treats active leases as unresolved work and cannot propose a terminal parent transition while any child lease remains active.
+- Added pure recovery/gate regressions and an SQLite integration test that acquires a durable lease, loads the persisted recovery snapshot, and verifies the still-queued child is classified as leased rather than stale or timed out.
+- This remains read-only coordination and assessment. It does not transition a child, renew/release a lease, invoke a handler, or enable side effects.
+- Implementation commits: `72c340b7946c73db8e8a32332f6704d6f8b45fad`, `8be187527c7f88be9abd5362b7e1e490cd83bcd8`, `4d090a88e637e8ee1bea7e9cbe055332be1d68ee`. Regression commits: `cc117772914be255adf6f23c4681c82ac6c09c7a`, `095f6b37dd0021918a580762acb906b985b8908c`, `53224a83180370b8e727d625a55664d6c7a0f17c`.
