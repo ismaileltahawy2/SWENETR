@@ -142,6 +142,12 @@ describe("persistent agent task runtime migration 0186", () => {
       leaseToken: claimed.leaseToken, idempotencyKey: "start:runtime:idem",
     });
     expect(started.status).toBe("started");
+    const duplicateStart = await startAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:runtime",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, idempotencyKey: "start:runtime:duplicate",
+    });
+    expect(duplicateStart.status).toBe("rejected");
     const completed = await completeAgentTask(makeD1Adapter(db), {
       taskId: "task:test",
       leaseId: claimed.leaseId,
@@ -258,6 +264,16 @@ describe("persistent agent task runtime migration 0186", () => {
     for (const name of ["agent_missions","agent_mission_revisions","agent_tasks","agent_task_dispatches","agent_task_leases","agent_task_events"]) {
       expect(names).toContain(name);
     }
+  });
+
+
+  test("database requires a one-time persisted execution-start timestamp", () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_tasks SET status='claimed',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    expect(() => db.query("UPDATE agent_tasks SET status='running',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1)).toThrow();
+    db.query("UPDATE agent_tasks SET status='running',execution_started_at_epoch_seconds=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1,now+1);
+    expect(db.query("SELECT execution_started_at_epoch_seconds FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ execution_started_at_epoch_seconds: now+1 });
+    expect(() => db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=NULL WHERE task_id='task:test'").run()).toThrow();
   });
 
   test("keeps mission intent and task authority scope immutable", () => {
