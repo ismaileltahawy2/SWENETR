@@ -51,6 +51,7 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function canonicalJson(value: unknown): string | null {
+  const INVALID = Symbol("invalid-json-value");
   const seen = new Set<object>();
   const normalize = (item: unknown): unknown | typeof INVALID => {
     if (item === null || typeof item === "string" || typeof item === "boolean") return item;
@@ -76,7 +77,6 @@ function canonicalJson(value: unknown): string | null {
       seen.delete(item);
     }
   };
-  const INVALID = Symbol("invalid-json-value");
   const normalized = normalize(value);
   if (normalized === INVALID) return null;
   try {
