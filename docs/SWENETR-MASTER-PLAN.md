@@ -1399,3 +1399,6 @@ Human approval is now designed as a separate tenant-scoped reviewer grant, not a
 
 
 Human approval implementation now includes a metadata-only tenant-scoped queue and a detail endpoint that verifies both the payload SHA-256 and full effect descriptor digest before exposing the proposal. Reviewer-grant revocation records immutable per-effect invalidation evidence and rejects approved-but-not-started effects. No public route or browser review UI has been wired yet.
+
+
+The review interface is now present at `/agent-approvals`, with scoped queue, proposal detail, approve and reject actions. The owner control-plane page now issues, lists and revokes reviewer grants. The UI labels approval as a recorded decision only and does not imply that external execution has begun. CircleCI passed for both route/UI commits. Reviewer notifications, role-aware inbox navigation, controlled task resume, and live D1/production rollout remain open.
