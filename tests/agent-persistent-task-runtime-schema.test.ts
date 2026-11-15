@@ -900,6 +900,17 @@ describe("persistent agent task runtime migration 0186", () => {
       VALUES ('reviewer-grant:exact','reviewer:test','tenant:test','cap:human','record','record:1',
        'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:exact:idem')`)
       .run(now-1,now+300,now-1);
+    const secondPending=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:human",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"notification created from reviewer grant"},
+      expiresAtEpochSeconds:effectExpiry,idempotencyKey:"effect:human:notification:idem",
+    });
+    expect(secondPending.status).toBe("approval_pending");
+    if(secondPending.status!=="approval_pending") return;
+    expect(db.query("SELECT user_id,reviewer_grant_id,kind FROM agent_review_notifications WHERE effect_id=?").get(secondPending.effectId))
+      .toEqual({user_id:"reviewer:test",reviewer_grant_id:"reviewer-grant:exact",kind:"approval_requested"});
     expect(()=>db.query(`INSERT INTO agent_review_notifications
       (notification_id,user_id,effect_id,reviewer_grant_id,kind,title,message,created_at_epoch_seconds)
       VALUES ('review-notification:wrong','reviewer:test',?,'reviewer-grant:wrong',
