@@ -3,6 +3,9 @@
  *
  * A successful D1 batch conditionally changes the task, inserts one lease and
  * appends its event. It never executes the task or performs external effects.
+ * Claim delivery is deliberately one-shot: raw lease tokens are never persisted,
+ * so a lost response cannot be replayed by idempotency key. Expiry recovery, not
+ * a second claim attempt, handles an ambiguous claim response.
  */
 import type { D1Database } from "@cloudflare/workers-types";
 
@@ -11,7 +14,6 @@ export interface ClaimAgentTaskInput {
   readonly dispatchId: string;
   readonly workloadId: string;
   readonly agentId: string;
-  readonly idempotencyKey: string;
   readonly leaseDurationSeconds: number;
 }
 
@@ -54,7 +56,7 @@ export async function claimAgentTask(
 ): Promise<ClaimAgentTaskResult> {
   if (
     !input ||
-    ![input.taskId,input.dispatchId,input.workloadId,input.agentId,input.idempotencyKey]
+    ![input.taskId,input.dispatchId,input.workloadId,input.agentId]
       .every((value) => typeof value === "string" && value.trim().length > 0) ||
     !Number.isSafeInteger(input.leaseDurationSeconds) ||
     input.leaseDurationSeconds < 15 ||
