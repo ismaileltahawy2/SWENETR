@@ -127,9 +127,9 @@ export async function dispatchReadyMissionTasks(
   const results = await Promise.all(selected.map(async taskKey => {
     const task = byKey.get(taskKey)!;
     let workload: VerifiedAgentWorkload | null = null;
-    try { workload = await resolveWorkload(task.assignedAgentId); }
+    try { workload = await resolveWorkload(task.assigned_agent_id); }
     catch { workload = null; }
-    if (!workload || workload.agentId !== task.assignedAgentId) {
+    if (!workload || workload.agentId !== task.assigned_agent_id) {
       return { taskKey,status:"unavailable" as const };
     }
     const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.task_id)+":v1";
