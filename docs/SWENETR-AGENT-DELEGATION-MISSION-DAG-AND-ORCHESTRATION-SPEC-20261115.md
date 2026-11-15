@@ -65,7 +65,7 @@ Each dependency edge names a predecessor and successor step and a required prede
 - succeeded_with_valid_result;
 - succeeded_with_warning;
 - human_approval_recorded (evidence only, not command execution);
-- explicitly_skipped_by_policy.
+- explicitly_skipped_by_policy is a terminal non-success outcome and blocks required dependents unless a future, separately validated edge contract explicitly marks that dependency optional.
 
 Failed, timed-out, cancelled, stale or missing results block dependent steps. No implicit "continue on error" behavior is permitted. Any future optional dependency must be explicitly typed and policy-validated.
 
@@ -213,7 +213,7 @@ This changes the delivery status: the pure delegation-contract portion of D2 has
 
 ## D1 implementation addendum — deterministic dependency readiness (2026-11-15)
 
-A pure readiness derivation helper has been added to src/lib/ai/execution-plan-contract.ts as deriveAiExecutionPlanReadiness. It accepts a declarative plan and an explicit map of persisted predecessor outcomes, validates the plan shape and dependency graph, rejects unknown outcome keys/values and duplicate dependency edges, and deterministically partitions pending steps into ready, waiting and blocked sets. A failed, timed-out, cancelled or stale predecessor blocks all dependent descendants; successful result, warning, recorded human-approval evidence and explicitly policy-skipped outcomes satisfy a dependency. Approval evidence remains evidence only and does not authorize command execution.
+A pure readiness derivation helper has been added to src/lib/ai/execution-plan-contract.ts as deriveAiExecutionPlanReadiness. It accepts a declarative plan and an explicit map of persisted predecessor outcomes, validates the plan shape and dependency graph, rejects unknown outcome keys/values and duplicate dependency edges, and deterministically partitions pending steps into ready, waiting and blocked sets. A failed, timed-out, cancelled, stale or policy-skipped predecessor blocks all dependent descendants in the current schema. Successful result, warning and recorded human-approval evidence satisfy dependency readiness. Approval evidence is only a workflow prerequisite signal; it does not authorize command execution. Optional dependency semantics require a future explicit edge schema and must not be inferred from a skipped outcome.
 
 The helper does not persist a mission, claim a task, invoke an agent, perform I/O or dispatch a command. Existing execution-plan validation remains the authority check and accepted plans remain dispatchable=false. Tests were added for root readiness, downstream waiting, success progression, warning/approval outcomes, blocked-descendant propagation, independent branches, invalid outcome maps, duplicate edges and cycles. Exact-head CI is required before treating these tests as passing.
 
