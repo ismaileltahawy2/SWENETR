@@ -82,7 +82,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
         audience: "swenetr-agent-runtime",
         actorUserId: "owner:test",
         idempotencyKey: "provision-test-idempotency-0001",
-        nowEpochSeconds: 1_800_000_000,
+        nowEpochSeconds: Math.floor(Date.now() / 1000),
       },
     );
     expect(result.credentialVersion).toBe(1);
@@ -113,7 +113,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       issuer: "swenetr-agent-issuer",
       audience: "swenetr-agent-runtime",
       actorUserId: "owner:test",
-      nowEpochSeconds: 1_800_000_000,
+      nowEpochSeconds: Math.floor(Date.now() / 1000),
     };
     const first = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store,
@@ -149,7 +149,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       issuer: "swenetr-agent-issuer",
       audience: "swenetr-agent-runtime",
       actorUserId: "owner:test",
-      nowEpochSeconds: 1_800_000_000,
+      nowEpochSeconds: Math.floor(Date.now() / 1000),
     };
     await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
       ...input, idempotencyKey: "provision-test-idempotency-0005",
