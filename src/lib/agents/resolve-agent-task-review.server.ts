@@ -72,6 +72,24 @@ export async function resolveAgentTaskReview(
     return { status: "invalid_request" };
   }
 
+  // Resolve the task and current tenant authorization before idempotent replay.
+  // A matching key must never disclose a prior review outside the reviewer's
+  // currently authorized tenant/requester scope.
+  const task = await db.prepare(
+    `SELECT t.mission_id,m.tenant_id,m.requester_principal_type,m.requester_principal_id,
+      t.status AS task_status,
+      EXISTS (SELECT 1 FROM agent_task_leases l
+        WHERE l.task_id=t.task_id AND l.released_at_epoch_seconds IS NULL) AS has_active_lease
+     FROM agent_tasks t JOIN agent_missions m ON m.mission_id=t.mission_id
+     WHERE t.task_id=? LIMIT 1`,
+  ).bind(input.taskId).first<ReviewTaskRow>();
+  if (!task) return { status: "rejected" };
+  if (task.tenant_id !== reviewer.tenantId ||
+      (reviewer.canReviewTenantTasks !== true &&
+       (task.requester_principal_type !== "user" || task.requester_principal_id !== reviewer.userId))) {
+    return { status: "not_authorized" };
+  }
+
   const existing = await db.prepare(
     `SELECT review_id,task_id,resolution,reviewer_user_id,reconciliation_evidence_id,reconciliation_evidence_sha256,reason_code
      FROM agent_task_review_resolutions WHERE idempotency_key=? LIMIT 1`,
@@ -88,21 +106,6 @@ export async function resolveAgentTaskReview(
     }
     return { status: "already_resolved", reviewId: existing.review_id,
       resolution: existing.resolution as "failed"|"cancelled" };
-  }
-
-  const task = await db.prepare(
-    `SELECT t.mission_id,m.tenant_id,m.requester_principal_type,m.requester_principal_id,
-      t.status AS task_status,
-      EXISTS (SELECT 1 FROM agent_task_leases l
-        WHERE l.task_id=t.task_id AND l.released_at_epoch_seconds IS NULL) AS has_active_lease
-     FROM agent_tasks t JOIN agent_missions m ON m.mission_id=t.mission_id
-     WHERE t.task_id=? LIMIT 1`,
-  ).bind(input.taskId).first<ReviewTaskRow>();
-  if (!task) return { status: "rejected" };
-  if (task.tenant_id !== reviewer.tenantId ||
-      (reviewer.canReviewTenantTasks !== true &&
-       (task.requester_principal_type !== "user" || task.requester_principal_id !== reviewer.userId))) {
-    return { status: "not_authorized" };
   }
   if (task.task_status !== "needs_human_review" || task.has_active_lease !== 0) {
     return { status: "rejected" };
