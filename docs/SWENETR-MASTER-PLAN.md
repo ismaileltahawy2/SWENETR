@@ -1253,3 +1253,8 @@ Added `src/lib/agents/mission-state-machine.ts` and focused regression coverage.
 ### Approval evidence guard — payload-bound human authorization (2026-11-15)
 
 Added `src/lib/agents/approval-evidence.ts` and `tests/agent-approval-evidence.test.ts`. The pure validator binds an approval to the exact effect hash and policy version, rejects self-approval and non-human approvers, enforces authority-class strength, and rejects expired/revoked/rejected evidence. The approval record and owner authority must still be established by a trusted server-side registry; no approval is created or any effect executed by this helper. Exact-head CI is pending. See `docs/AI-AGENT-P0-APPROVAL-EVIDENCE-20261115.md`.
+
+
+### Task dispatch and lease transition guard (2026-11-15)
+
+Added `src/lib/agents/task-execution-state-machine.ts` and regression tests for policy gating, capability revalidation, workload identity-bound claim, lease validity, persisted execution-start, result validation, expiry, cancellation and human-review routing. Unknown outcomes from running work are routed to review rather than blind replay. This is not yet a persistent dispatch/lease runtime; no queue, Worker, heartbeat, D1 migration or external effect is implemented. Exact-head CI is pending. See `docs/AI-AGENT-P0-TASK-EXECUTION-20261115.md`.
