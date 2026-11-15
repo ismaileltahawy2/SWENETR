@@ -52,8 +52,8 @@ import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
-import { dispatchAgentTask, type AgentDispatchResult } from "../ai/agent-orchestrator";
-import { createServerCommerceReadHandlers } from "../ai/server-commerce-read-handlers";
+import { dispatchServerCommerceRead } from "../ai/server-commerce-read-dispatch";
+import type { AgentDispatchResult } from "../ai/agent-orchestrator";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -776,17 +776,16 @@ async function executeAiCommerceResourceRead(
       return { ok: true as const, taskId: data.taskId, resource: resourceName, data: resultData, answer };
     };
 
-    const readHandlers = createServerCommerceReadHandlers(db);
     try {
     switch (capabilityId) {
       case "catalog.public.read": {
         if (resource.type !== "public_catalog_product") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data,
           authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -797,9 +796,9 @@ async function executeAiCommerceResourceRead(
         if (resource.type !== "public_platform_stats") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -810,9 +809,9 @@ async function executeAiCommerceResourceRead(
         if (resource.type !== "public_merchant_summary") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -823,9 +822,9 @@ async function executeAiCommerceResourceRead(
         if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -836,9 +835,9 @@ async function executeAiCommerceResourceRead(
         if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -849,9 +848,9 @@ async function executeAiCommerceResourceRead(
         if (actor.role !== "customer" || resource.type !== "customer_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -862,9 +861,9 @@ async function executeAiCommerceResourceRead(
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -875,9 +874,9 @@ async function executeAiCommerceResourceRead(
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
-        const dispatched = await dispatchAgentTask({
+        const dispatched = await dispatchServerCommerceRead({
+          db,
           task: data, authorization: authorizationContext,
-          handlers: readHandlers,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
