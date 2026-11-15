@@ -831,3 +831,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Verified one task, four lifecycle events and one result, with no approval/consumption/manifest/plan records.
 - Verified order count, stock and commission allocation state are unchanged by the read adapter.
 - This closes one populated task-history tenant-isolation case only; result/event endpoint isolation and privileged approval lifecycle remain open pending exact-head CI.
+
+
+## AI admin transport and role gates — Pass 24 (2026-11-15)
+
+- Added `docs/SWENETR-AI-ADMIN-TRANSPORT-AND-ROLE-GATES-PASS24-20261115.md`.
+- Added the admin-wide `listRecentAiTasks` function to the generated server/client transport-ID check; this closes the ninth AI server export omission found during route-to-handler reconciliation.
+- Added a test-only `SWENETR_ADMIN_USER_ID` binding to the disposable local Worker test config.
+- Added Worker/RPC tests proving non-admin denial and configured-admin access to the AI task index and pending-approval queue.
+- Production identity/configuration and runtime authorization were not changed. Successful approval creation/consumption, audit detail transport and execution dispatch remain untested/unapproved.
+- Exact-head CI pending.
