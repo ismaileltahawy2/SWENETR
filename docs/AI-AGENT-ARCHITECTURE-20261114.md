@@ -440,3 +440,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added migration `0222_ai_mission_child_execution_start_binding.sql` with a database-level guard, so direct SQL cannot bypass the same authorization chain. The actual `execution_started_at` timestamp is persisted once and made immutable.
 - Added SQLite regression coverage for parent cancellation, claim expiry while the execution lease is still live, direct-SQL bypass attempts, and persisted start timestamps.
 - The transition still returns `executable: false`; this authorizes only the durable state transition, not handler resolution or invocation. No trusted handler is enabled and no external effect can be performed through this work.
+
+
+### Effect-aware execution settlement (2026-11-15)
+
+- Normal `completed` or `failed` settlement now checks that every immutable effect intent has an outcome receipt, and every `outcome_unknown` receipt has later reconciliation evidence.
+- Added migration `0223_ai_mission_child_execution_effect_settlement_guard.sql` to enforce the same invariant inside SQLite, preventing direct SQL from bypassing the service check.
+- Added SQLite regression coverage for unresolved intents, unknown outcomes, direct-SQL settlement attempts, and successful settlement after independent reconciliation.
+- This is a bookkeeping/recovery gate only. It does not execute or retry external effects, and reconciliation authorization remains a separately required security boundary.
