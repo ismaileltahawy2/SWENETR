@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { changeAgentLifecycle, changeCapabilityStatus, getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
+import { changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft, getAgentControlPlaneOverview } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
 
@@ -12,6 +12,7 @@ function AgentControlPlanePage() {
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -33,6 +34,63 @@ function AgentControlPlanePage() {
   async function refreshOverview() {
     const result = await getAgentControlPlaneOverview();
     setOverview(result);
+  }
+
+  async function createAgent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setCreating(true);
+    setActionMessage(null);
+    try {
+      const result = await createAgentDraft({
+        data: {
+          agentKey: String(form.get("agentKey") ?? ""),
+          displayName: String(form.get("displayName") ?? ""),
+          domainKey: String(form.get("domainKey") ?? ""),
+          purpose: String(form.get("purpose") ?? ""),
+          agentVersion: String(form.get("agentVersion") ?? "1.0.0"),
+          inputSchemaVersion: String(form.get("inputSchemaVersion") ?? "v1"),
+          outputSchemaVersion: String(form.get("outputSchemaVersion") ?? "v1"),
+          riskCeiling: Number(form.get("riskCeiling") ?? 0),
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      event.currentTarget.reset();
+      await refreshOverview();
+      setActionMessage("تم إنشاء تعريف الوكيل كمسودة غير مفعّلة: " + result.agentId);
+    } catch {
+      setActionMessage("تعذر إنشاء مسودة الوكيل. تحقق من عدم تكرار المفتاح والإصدار.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function createCapability(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setCreating(true);
+    setActionMessage(null);
+    try {
+      const result = await createCapabilityDraft({
+        data: {
+          capabilityKey: String(form.get("capabilityKey") ?? ""),
+          resourceType: String(form.get("resourceType") ?? ""),
+          operation: String(form.get("operation") ?? ""),
+          dataClassification: String(form.get("dataClassification") ?? "internal") as "public" | "internal" | "confidential" | "restricted",
+          riskTier: Number(form.get("riskTier") ?? 0),
+          approvalClass: String(form.get("approvalClass") ?? "owner") as "none" | "human" | "owner",
+          policyVersion: String(form.get("policyVersion") ?? "policy-v1"),
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      event.currentTarget.reset();
+      await refreshOverview();
+      setActionMessage("تم إنشاء تعريف القدرة كمسودة غير مفعّلة: " + result.capabilityId);
+    } catch {
+      setActionMessage("تعذر إنشاء مسودة القدرة. تحقق من عدم تكرار المفتاح وإصدار السياسة.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function updateAgent(agentId: string, lifecycleState: "active" | "suspended" | "retired") {
@@ -88,6 +146,35 @@ function AgentControlPlanePage() {
 
       {overview && (
         <>
+          <section className="sw-dashboard-state">
+            <h2>تسجيل وكيل جديد — مسودة فقط</h2>
+            <form className="sw-form" onSubmit={createAgent}>
+              <label>مفتاح الوكيل<input name="agentKey" required minLength={3} maxLength={80} pattern="[a-z][a-z0-9._-]*" placeholder="catalog.researcher" /></label>
+              <label>الاسم الظاهر<input name="displayName" required minLength={2} maxLength={120} /></label>
+              <label>النطاق<input name="domainKey" required minLength={2} maxLength={80} pattern="[a-z][a-z0-9._-]*" placeholder="catalog" /></label>
+              <label>الغرض<input name="purpose" required minLength={10} maxLength={1000} /></label>
+              <label>الإصدار<input name="agentVersion" defaultValue="1.0.0" required /></label>
+              <label>إصدار مخطط الإدخال<input name="inputSchemaVersion" defaultValue="v1" required /></label>
+              <label>إصدار مخطط الإخراج<input name="outputSchemaVersion" defaultValue="v1" required /></label>
+              <label>حد المخاطر (0–5)<input name="riskCeiling" type="number" min="0" max="5" defaultValue="0" required /></label>
+              <button className="sw-button sw-button-gold" type="submit" disabled={creating}>إنشاء مسودة وكيل</button>
+            </form>
+          </section>
+
+          <section className="sw-dashboard-state">
+            <h2>تسجيل قدرة جديدة — مسودة فقط</h2>
+            <form className="sw-form" onSubmit={createCapability}>
+              <label>مفتاح القدرة<input name="capabilityKey" required minLength={3} maxLength={120} pattern="[a-z][a-z0-9._-]*" placeholder="catalog.product.read" /></label>
+              <label>نوع المورد<input name="resourceType" required maxLength={80} placeholder="product" /></label>
+              <label>العملية<input name="operation" required maxLength={80} placeholder="read" /></label>
+              <label>تصنيف البيانات<select name="dataClassification" defaultValue="internal"><option value="public">عام</option><option value="internal">داخلي</option><option value="confidential">سري</option><option value="restricted">مقيّد</option></select></label>
+              <label>درجة المخاطر<input name="riskTier" type="number" min="0" max="5" defaultValue="0" required /></label>
+              <label>الموافقة المطلوبة<select name="approvalClass" defaultValue="owner"><option value="none">لا شيء</option><option value="human">موافقة بشرية</option><option value="owner">موافقة المالك</option></select></label>
+              <label>إصدار السياسة<input name="policyVersion" defaultValue="policy-v1" required maxLength={80} /></label>
+              <button className="sw-button sw-button-gold" type="submit" disabled={creating}>إنشاء مسودة قدرة</button>
+            </form>
+          </section>
+
           <section className="sw-dashboard-state">
             <h2>تعريفات الوكلاء</h2>
             {overview.agents.length === 0 ? (
