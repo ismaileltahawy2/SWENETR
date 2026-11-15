@@ -1359,3 +1359,10 @@ A new immutable effect-intent ledger stores bounded canonical payloads, their ha
 The server-only preparation service rechecks the live lease token and generation, exact task scope and policy, enforces idempotency, and atomically writes the intent plus audit evidence. This is preparation only: no adapter is executed and no commerce, financial or external effect is performed.
 
 CircleCI passed on exact code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`. Approval resolution, authorized transition, adapter execution, postcondition readback, unknown-outcome reconciliation, Worker routes and live D1 remain open.
+
+
+### Mission read model and expiry recovery
+
+A server-only mission progress reader now enforces tenant scope and either requester ownership or an explicit server-derived tenant-read permission. It returns task keys and aggregate counts/status only, not inputs, outputs or result payloads. Failed/denied/expired prerequisites now escalate blocked descendants to human review rather than leaving the mission apparently ready.
+
+An expired unclaimed dispatch is now closed as expired with immutable evidence and no automatic retry. CircleCI passed for exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`. Mission cancellation, human-review resolution, controlled retry/revision, result-read authorization, approval routes, effect execution and live D1 remain open.
