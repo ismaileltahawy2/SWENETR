@@ -420,22 +420,13 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
        WHERE e.effect_id=? LIMIT 1`,
     ).bind(data.effectId).first<{
       effect_id:string;effect_sha256:string;policy_version:string;approval_class:string;status:string;
-      workload_id:string;expires_at_epoch_seconds:number;tenant_id:string;task_status:string;current_lease_id:string|null;
+      workload_id:string;effect_lease_id:string;expires_at_epoch_seconds:number;tenant_id:string;task_status:string;current_lease_id:string|null;deadline_epoch_seconds:number|null;
       lease_released:number|null;lease_expires:number;dispatch_status:string;dispatch_expires:number;
       workload_status:string;workload_expires:number;agent_status:string;grant_status:string;grant_expires:number;
       capability_status:string;policy_decision:string;policy_expires:number|null;
       requester_principal_type:string;requester_principal_id:string;
     }>();
-    if (!effect || effect.approval_class !== "owner" || effect.status !== "approval_pending" ||
-        effect.expires_at_epoch_seconds <= now || effect.task_status !== "running" ||
-        effect.current_lease_id === null || effect.lease_released !== null ||
-        effect.lease_expires <= now || effect.dispatch_status !== "claimed" ||
-        effect.dispatch_expires <= now || effect.workload_status !== "active" ||
-        effect.workload_expires <= now || effect.agent_status !== "active" ||
-        effect.grant_status !== "active" || effect.grant_expires <= now ||
-        effect.capability_status !== "active" || effect.policy_decision !== "allow" ||
-        (effect.policy_expires !== null && effect.policy_expires <= now) ||
-        (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
+    if (!effect || effect.approval_class !== "owner") {
       return { status: "rejected" as const };
     }
     const prior = await db.prepare(
@@ -449,6 +440,19 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
         return { status: "conflict" as const };
       }
       return { status: "already_decided" as const, approvalId: prior.approval_id, decision: prior.decision };
+    }
+    if (effect.status !== "approval_pending" || effect.expires_at_epoch_seconds <= now ||
+        effect.task_status !== "running" || effect.current_lease_id !== effect.effect_lease_id ||
+        effect.lease_released !== null || effect.lease_expires <= now ||
+        (effect.deadline_epoch_seconds !== null && effect.deadline_epoch_seconds < effect.expires_at_epoch_seconds) ||
+        effect.dispatch_status !== "claimed" || effect.dispatch_expires <= now ||
+        effect.workload_status !== "active" || effect.workload_expires <= now ||
+        effect.agent_status !== "active" || effect.grant_status !== "active" ||
+        effect.grant_expires <= now || effect.capability_status !== "active" ||
+        effect.policy_decision !== "allow" ||
+        (effect.policy_expires !== null && effect.policy_expires <= now) ||
+        (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
+      return { status: "rejected" as const };
     }
     const approvalId = uuid();
     const expiresAt = effect.expires_at_epoch_seconds;
