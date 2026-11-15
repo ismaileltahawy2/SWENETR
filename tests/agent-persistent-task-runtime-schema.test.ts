@@ -16,6 +16,10 @@ const runtimeMigration = readFileSync(
   join(import.meta.dir, "../migrations/0186_persistent_agent_task_runtime.sql"),
   "utf8",
 );
+const resultVaultMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0187_agent_task_result_vault.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -24,6 +28,7 @@ beforeEach(() => {
   db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
   db.exec(identityMigration);
   db.exec(runtimeMigration);
+  db.exec(resultVaultMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -91,6 +96,8 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "succeeded" });
     expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toMatchObject({ terminal_reason: "task_succeeded" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 2 });
+    expect(db.query("SELECT output_schema_version,result_sha256 FROM agent_task_results WHERE task_id='task:test'").get()).toMatchObject({ output_schema_version: "v1" });
+    expect(() => db.query("UPDATE agent_task_results SET result_json='{}' WHERE task_id='task:test'").run()).toThrow();
   });
 
   test("rejects completion when the registered output schema validator rejects the result", async () => {
