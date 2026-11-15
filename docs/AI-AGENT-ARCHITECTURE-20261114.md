@@ -325,3 +325,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Migration `ff00c6d8c831097f440e5ed5b205c110ccd2d5a4`; implementation `b6f48c560126b693691754fc43878a2fcd49eee0`; tests `7b730c082f14a46656c234604380f834173b5240`.
 
 - Added `createMissionChildIdempotencyContract`, producing a deterministic key from `(taskId, agentId, attempt)` and explicitly forbidding retry unless the handler has a verified idempotency guarantee or transactional effect receipt. This is a contract artifact only; it does not make the existing handler dispatcher durable or executable. Implementation `ab7e2dac31fa0473c873da652f1a8e4b766fee2a`; tests `52054c2e49b73113dd3388ebe34127b6b373e8a0`.
+
+### Durable external effect journal (2026-11-15)
+- Added migration `0220_ai_mission_child_effect_journal.sql` with immutable effect intents and one immutable outcome receipt per effect. An intent is accepted only for the exact dispatched agent/attempt while its execution lease is in `running` and still live.
+- Intent records retain target, operation, stable idempotency key, retry mode, and SHA-256 payload digest; the raw payload is not stored in this ledger. Outcome receipts retain provider receipt reference (when available), evidence digest, observation time, and `succeeded` / `failed` / `outcome_unknown` classification.
+- `createMissionChildEffectContract`, `prepareMissionChildEffect`, and `recordMissionChildEffectOutcome` provide deterministic identity and persistence boundaries. Duplicate intents/outcomes are rejected; records cannot be updated or deleted.
+- A prepared intent without a receipt is unresolved, not permission to resend. `outcome_unknown` is not automatically retried. Provider-keyed retry is only a declared contract mode; no provider invocation or retry worker is enabled by this change.
+- SQLite integration tests cover intent binding to a running lease, receipt persistence, duplicate rejection, immutable records, and rejection without a running execution. Additional tests cover deterministic effect keys.
+- Migration `b7a789c7ba4f552da6b0a040c4787b7d011cd914`; service `08b5310fef248040026b87fc2403e5362c5ca8a2`; integration tests `9dcf9ab8b6b397a70c5043fa4862bccd5576b91`; key tests `eb1acd2408cb5990f8bdb6d0e693c0dac93c9983`.
