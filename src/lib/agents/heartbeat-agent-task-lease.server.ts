@@ -93,6 +93,7 @@ export async function heartbeatAgentTaskLease(
     row.grant_status !== "active" ||
     row.capability_status !== "active" ||
     row.policy_decision !== "allow" ||
+    row.grant_not_before > now || row.policy_created_at > now ||
     (row.policy_expires_at !== null && row.policy_expires_at <= now) ||
     row.dispatch_expires_at <= now ||
     row.workload_expires_at <= now ||
