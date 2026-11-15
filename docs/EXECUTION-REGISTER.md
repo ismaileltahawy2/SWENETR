@@ -5626,3 +5626,8 @@ The terminal review resolver now handles a concurrent resolution race at the ato
 ## Approval record binding guard — 2026-11-15
 
 Migration 0193 adds a fail-closed database trigger: an approval record cannot be inserted unless it matches an existing `approval_pending` effect intent by effect digest, policy version, approval class, agent workload requester, and bounded expiry. The current effect-intent insertion path deliberately creates only `approval_class='none'` / `prepared` intents, so approval records remain unavailable until a dedicated pending-intent creation path is implemented. This closes orphan approval-record creation without enabling approvals or external effects. A SQLite regression test rejects an unbound approval record. CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `f701d24492aa91c8f3db4af5d8a0a3003381e80c`. The later documentation-only commits have no reported CI status.
+
+
+## Capability-declared approval pending intent — 2026-11-15
+
+Migration 0194 replaces only the effect-intent INSERT guard's approval-class/status clause. It preserves the full 0191 live task, lease, dispatch, workload, agent, grant, capability and allow-policy binding checks, while permitting `human/owner` capabilities to create `approval_pending` intents. `prepareAgentEffect` now selects `prepared` only for `none`, otherwise `approval_pending`, and emits a distinct approval-request audit event. It does not create an approval record, authorize, execute, or resume anything. A SQLite integration regression covers the human path and asserts direct authorization/execution transitions remain blocked. Exact CI verification pending.
