@@ -393,7 +393,7 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 
 
 ### Legacy dispatcher trust-boundary correction (2026-11-15)
-- Corrected the dispatcher contract comment: `dispatchAgentTask` accepts a caller-supplied handler map, so its handlers are not server-registered or trusted merely because the task passed routing and authorization.
+- Corrected the dispatcher contract comment: `dispatchAgentTask` accepts a handler map as a function argument, so that API itself does not establish server-owned trusted-registry authority. The currently inspected commerce call sites construct those maps inside server code from server-owned adapter factories; this limits client injection but does not connect the legacy path to the durable execution ledger.
 - This legacy path remains outside the durable mission-child dispatch/lease/effect ledgers. It must not be treated as a production-authorized invocation path until it is disabled or refactored to resolve handlers through a server-owned, deployment-controlled registry and the same durable authorization boundary.
 - No handler was enabled, no runtime behavior was changed in this documentation/comment-only correction, and no external side effect was introduced. Existing dispatcher tests do not establish server ownership of the handler map.
 
