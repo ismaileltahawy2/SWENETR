@@ -41,3 +41,17 @@ This is a source-readiness blocker for implementing the proposed unified SWENETR
 **A0.4 — Acceptance baseline:** establish reproducible local tests and exact-commit CI for the migrated source before adding new agent runtime code.
 
 **Status:** A0 source-readiness audit completed for the inspected branch tree; authoritative application source migration and runtime inventory remain blocked/incomplete. No runtime code, migration, database, financial state, deployment, or public release was changed.
+
+
+## Additional source/configuration inspection
+
+The inventory also inspected the root application manifest, package scripts, route entrypoints and server binding helpers:
+
+- Root `package.json` identifies a TanStack Start / React / TypeScript application with Bun scripts, a Cloudflare Vite/Workers toolchain, D1 local test scripts, server transport checks, and Worker RPC security tests.
+- `app.manifest.json` opts into D1 (`db: true`); it does not declare R2, KV or a Durable Object.
+- `wrangler.jsonc` explicitly describes itself as build/dev configuration with placeholder app identity and placeholder resource IDs; deploy CI is expected to generate authoritative configuration from trusted platform metadata. It states that secrets are not stored in the file.
+- `src/lib/api/commerce.functions.ts` is the current commerce server-function module. The root source tree contains a substantial `src/lib/commerce/` domain layer for orders, stockout routing, commissions, referrals, FX display and TAHAWY. This is existing commerce-domain code and must be preserved/reused; the finding is specifically that no SWENETR agent-orchestration runtime was found in the inspected source tree.
+- `src/routes/index.tsx` consumes commerce server functions for product listing, public metrics, merchant listing and stockout route options. `src/routes/app.tsx` explicitly redirects the generic template `/app` route to `/dashboard` and comments that it is not the SWENETR commerce OS.
+- `src/lib/bindings.server.ts` exposes optional Worker bindings and named SWENETR owner/admin/V3 flags; these are configuration contracts, not proof of a central agent capability registry or agent workload identity.
+
+**Refined interpretation:** this is not an empty repository. It contains meaningful SWENETR commerce-domain code and D1-oriented tests/migrations, while the full source migration remains explicitly incomplete and the dedicated SWENETR agent runtime is not evidenced in the inspected branch. Agent implementation must be integrated with the existing commerce server-function/domain boundaries, not replace them or create duplicate business logic.
