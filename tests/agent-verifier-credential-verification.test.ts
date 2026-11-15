@@ -119,14 +119,18 @@ function seed() {
     );
     CREATE TABLE agent_effect_execution_attempts (
       attempt_id TEXT PRIMARY KEY, effect_id TEXT, effect_sha256 TEXT,
-      payload_sha256 TEXT, status TEXT, workload_id TEXT
+      payload_sha256 TEXT, status TEXT, workload_id TEXT, lease_id TEXT, lease_generation INTEGER
     );
     CREATE TABLE agent_effect_intents (
       effect_id TEXT PRIMARY KEY, task_id TEXT, resource_type TEXT,
       resource_id TEXT, operation TEXT, effect_type TEXT, status TEXT,
       effect_sha256 TEXT, payload_sha256 TEXT
     );
-    CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT);
+    CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT, status TEXT, current_lease_id TEXT);
+    CREATE TABLE agent_task_leases (
+      lease_id TEXT PRIMARY KEY, lease_generation INTEGER, expires_at_epoch_seconds INTEGER,
+      released_at_epoch_seconds INTEGER
+    );
     CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT);
     CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT);
     CREATE TABLE agent_audit_events (
@@ -151,7 +155,8 @@ function seed() {
       'effect:exact','task:one','payment','payment:123','read_status',
       'payment.capture','executing','${effectDigest}','${payloadDigest}'
     );
-    INSERT INTO agent_tasks VALUES ('task:one','tenant:one');
+    INSERT INTO agent_tasks VALUES ('task:one','tenant:one','running','lease:exact');
+    INSERT INTO agent_task_leases VALUES ('lease:exact',1,${timestamp + 600},NULL);
     INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor');
     INSERT INTO agent_registry VALUES ('agent:executor','commerce-execution');
   `);
