@@ -419,3 +419,43 @@ BEGIN
       SELECT workload_id FROM agent_workload_identities WHERE agent_id=NEW.agent_id
     );
 END;
+
+CREATE TRIGGER trg_agent_workload_status_revokes_grants
+AFTER UPDATE OF status ON agent_workload_identities
+WHEN NEW.status IN ('suspended','revoked')
+BEGIN
+  UPDATE agent_capability_grants
+  SET status='revoked',
+      revoked_at_epoch_seconds=CAST(strftime('%s','now') AS INTEGER)
+  WHERE workload_id=NEW.workload_id AND status='active';
+END;
+
+CREATE TRIGGER trg_agent_capability_deprecation_revokes_grants
+AFTER UPDATE OF status ON agent_capability_definitions
+WHEN NEW.status='deprecated'
+BEGIN
+  UPDATE agent_capability_grants
+  SET status='revoked',
+      revoked_at_epoch_seconds=CAST(strftime('%s','now') AS INTEGER)
+  WHERE capability_id=NEW.capability_id AND status='active';
+END;
+
+CREATE TRIGGER trg_agent_capability_grant_revoke_descendants
+AFTER UPDATE OF status ON agent_capability_grants
+WHEN OLD.status='active' AND NEW.status='revoked'
+BEGIN
+  WITH RECURSIVE descendants(grant_id) AS (
+    SELECT grant_id
+    FROM agent_capability_grants
+    WHERE parent_grant_id=NEW.grant_id AND status='active'
+    UNION ALL
+    SELECT child.grant_id
+    FROM agent_capability_grants child
+    JOIN descendants parent ON child.parent_grant_id=parent.grant_id
+    WHERE child.status='active'
+  )
+  UPDATE agent_capability_grants
+  SET status='revoked',
+      revoked_at_epoch_seconds=CAST(strftime('%s','now') AS INTEGER)
+  WHERE grant_id IN (SELECT grant_id FROM descendants);
+END;
