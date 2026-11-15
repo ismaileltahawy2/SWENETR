@@ -398,3 +398,24 @@ BEFORE DELETE ON agent_capability_definitions
 BEGIN
   SELECT RAISE(ABORT,'capability definitions are retained as policy evidence');
 END;
+
+CREATE TRIGGER trg_agent_registry_suspend_revokes_authority
+AFTER UPDATE OF lifecycle_state ON agent_registry
+WHEN NEW.lifecycle_state IN ('suspended','retired')
+BEGIN
+  UPDATE agent_workload_identities
+  SET status=CASE WHEN NEW.lifecycle_state='retired' THEN 'revoked' ELSE 'suspended' END,
+      revoked_at_epoch_seconds=CASE
+        WHEN NEW.lifecycle_state='retired' THEN CAST(strftime('%s','now') AS INTEGER)
+        ELSE NULL
+      END
+  WHERE agent_id=NEW.agent_id AND status='active';
+
+  UPDATE agent_capability_grants
+  SET status='revoked',
+      revoked_at_epoch_seconds=CAST(strftime('%s','now') AS INTEGER)
+  WHERE status='active'
+    AND workload_id IN (
+      SELECT workload_id FROM agent_workload_identities WHERE agent_id=NEW.agent_id
+    );
+END;
