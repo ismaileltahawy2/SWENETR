@@ -734,3 +734,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Completed/failed execution states are now blocked while any prepared effect lacks an outcome receipt or any unknown effect lacks independent reconciliation evidence.
 - Migration 0223 adds the database-level guard; SQLite regression coverage includes direct-SQL bypass attempts.
 - External effect execution/retry remains disabled. Reconciler authorization still needs its own privileged identity boundary before any production use.
+
+
+### Claim-bounded execution reservations — 2026-11-15
+
+- Execution reservations are now bounded by the exact dispatch claim's expiry in both the service query and SQLite insert guard (migration 0224).
+- Failed reservations return before inserting a lease, avoiding stranded single-use dispatches.
