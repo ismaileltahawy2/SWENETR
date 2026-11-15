@@ -118,7 +118,7 @@ export async function heartbeatAgentTaskLease(
        WHERE lease_id=? AND task_id=? AND dispatch_id=? AND workload_id=? AND lease_generation=?
          AND lease_token_sha256=? AND released_at_epoch_seconds IS NULL
          AND expires_at_epoch_seconds>? AND heartbeat_at_epoch_seconds<=?
-         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status IN ('claimed','running'))
+         AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status IN ('claimed','running')) AND changes()=1
          AND EXISTS (SELECT 1 FROM agent_task_dispatches WHERE dispatch_id=? AND status='claimed' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_workload_identities WHERE workload_id=? AND status='active' AND expires_at_epoch_seconds>?)
          AND EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')
@@ -132,7 +132,7 @@ export async function heartbeatAgentTaskLease(
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
        SELECT ?,? ,status,status,'lease_heartbeat','agent',?,?,?, ?,?
        FROM agent_tasks WHERE task_id=? AND current_lease_id=? AND status IN ('claimed','running')
-         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND heartbeat_at_epoch_seconds=? AND expires_at_epoch_seconds=?)`,
+         AND EXISTS (SELECT 1 FROM agent_task_leases WHERE lease_id=? AND heartbeat_at_epoch_seconds=? AND expires_at_epoch_seconds=?) AND changes()=1`,
     ).bind(eventId,input.taskId,input.workloadId,detailsHash,details,input.idempotencyKey,now,
       input.taskId,input.leaseId,input.leaseId,now,expiresAt),
   ]);
