@@ -338,3 +338,8 @@ The terminal review resolver contains the atomic persistence race: simultaneous 
 ### Approval record orphan-prevention boundary — 2026-11-15
 
 Approval records are now database-bound to a pre-existing pending effect intent. The guard checks exact effect digest, policy version, approval class, agent workload requester identity, and expiry containment. Since the current intent creator only supports `none/prepared`, this intentionally fails closed and does not activate the human/owner approval path. A future approval workflow must first implement a separate, fully revalidated `approval_pending` intent creator; it must not relax the existing live-lease, grant, dispatch, and policy checks. No approval route or effect executor is enabled by this migration. CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `f701d24492aa91c8f3db4af5d8a0a3003381e80c`; this confirms the repository's configured CI gate, not live Cloudflare D1 behavior.
+
+
+### Capability-declared approval pending intent creation — 2026-11-15
+
+The effect-intent preparation boundary now supports policy-declared `human` and `owner` approval classes by creating an immutable `approval_pending` intent, while preserving the full live running lease, dispatch, workload, grant, capability and allow-decision checks. `none` remains `prepared`. The service emits a distinct approval-request audit event. This does not create approval records or enable approval decisions, authorization, adapter execution, or task resume. Direct transitions from pending to authorized/executing remain blocked by the existing database update guard. Migration 0194 changes only the insert trigger's approval-class/status clause; all other predicates are copied unchanged from 0191.
