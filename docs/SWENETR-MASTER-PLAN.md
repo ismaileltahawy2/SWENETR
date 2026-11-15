@@ -1610,3 +1610,6 @@ Added a pure validator in `src/lib/ai/agent-delegation-contract.ts` with adversa
 
 
 Delegation contract verification update (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `f8cf1cf1d1ac01daaaa6b235de4a7fbfa9a6bac3`. The eight-case suite verifies the pure delegation contract boundaries. Persisted revocation enforcement, authenticated agent runtime, task scheduling and business dispatch remain unimplemented/unverified.
+
+
+Expanded delegation verification (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `8fed9dad8c5b4952e91c1abc3289f061c6dd3e64`. The 14-case suite covers identity, tenant, parent linkage, policy/correlation, expiry, operation mode, capability/resource subset, resource type, ambiguous resource identifiers and expected-version binding. Persisted revocation enforcement, authenticated agent runtime, scheduling and business dispatch remain separate unimplemented gates.
