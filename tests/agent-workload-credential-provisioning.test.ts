@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentWorkloadBearerCredential } from "../src/lib/agents/authenticate-agent-workload.server";
+import { revokeAgentWorkloadCredential } from "../src/lib/agents/revoke-agent-workload-credential.server";
 import {
   provisionAgentWorkloadCredential,
   type AgentWorkloadSecretStore,
@@ -176,5 +177,50 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       },
     )).rejects.toThrow("between 30 and 300 seconds");
     expect(secrets.size).toBe(0);
+  });
+});
+
+
+describe("workload credential revocation", () => {
+  test("revokes the identity, deletes its secret, and remains idempotent", async () => {
+    const issued = await provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        agentId: "agent:provision-test",
+        issuer: "swenetr-agent-issuer",
+        audience: "swenetr-agent-runtime",
+        actorUserId: "owner:test",
+        idempotencyKey: "revoke-provision-test-0001",
+      },
+    );
+    expect(secrets.has(issued.credentialReference)).toBe(true);
+    const revoked = await revokeAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        workloadId: issued.workloadId,
+        actorUserId: "owner:test",
+        reasonCode: "credential_rotated",
+        idempotencyKey: "revoke-workload-test-0001",
+      },
+    );
+    expect(revoked.status).toBe("revoked");
+    expect(secrets.has(issued.credentialReference)).toBe(false);
+    const principal = await verifyAgentWorkloadBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + issued.bearerToken,
+      { async resolve({ credentialReference }) { return secrets.get(credentialReference) ?? null; } },
+      "swenetr-agent-issuer", "swenetr-agent-runtime",
+    );
+    expect(principal).toBeNull();
+    const repeated = await revokeAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        workloadId: issued.workloadId,
+        actorUserId: "owner:test",
+        reasonCode: "credential_rotated",
+        idempotencyKey: "revoke-workload-test-0002",
+      },
+    );
+    expect(repeated.status).toBe("already_inactive");
+    const audit = sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type='agent.workload_credential_revoked'",
+    ).get(issued.workloadId) as { count: number };
+    expect(audit.count).toBe(1);
   });
 });
