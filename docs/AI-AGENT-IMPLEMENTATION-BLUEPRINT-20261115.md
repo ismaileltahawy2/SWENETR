@@ -326,3 +326,10 @@ The review resolver now loads the target task and enforces the reviewer's curren
 The persistent task runtime test suite now includes regression cases for cross-tenant replay denial, same-tenant non-requester denial without tenant-wide review authority, and authorized idempotent replay without repeating reconciliation evidence verification.
 
 **Verification status:** Test code committed as `4418bea2e066e6683bf3c4a8e266d236f93eafae`. CircleCI `ci/circleci: verify` was **pending** when checked. These cases are authored but not yet reported passing.
+
+
+### Concurrent human-review resolution — 2026-11-15
+
+The terminal review resolver contains the atomic persistence race: simultaneous authorized resolutions that pass the initial read/evidence checks cannot create multiple review records because the task and idempotency keys are unique. A losing transaction is returned as a typed `conflict`; the database batch remains atomic and the winning immutable review record is authoritative. A two-caller regression test has been added to the persistent task runtime suite.
+
+**Verification:** source and test are committed on the working branch at `5398b6b78abf31a27b09389bda3f517616ac1d0b`. Exact-head CircleCI status was **pending** at the last check. The concurrency test is not yet marked passing. No production D1 migration or live Worker operation was performed.
