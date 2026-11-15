@@ -198,3 +198,8 @@ A phase is complete only when applicable evidence exists: ordered migrations tes
 ## Working-branch source-readiness result — 2026-11-15
 
 See `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`. The inspected branch's root source, migration and test trees do not expose a SWENETR-owned AI-agent runtime. Vendored FNF/FNF-React/Quanta AI guides are SDK-consumption instructions, not SWENETR business-agent implementations. The root README explicitly says application source migration is incomplete. Therefore A0 source provenance/migration and platform-binding reconciliation must precede runtime implementation; no parallel orchestrator should be added to the current scaffold.
+
+
+## Existing commerce command integration constraint — 2026-11-15
+
+The source inventory maps the current `src/lib/api/commerce.functions.ts` server-function families and their observed user/merchant/owner boundaries. These are application entrypoints, not automatically safe internal agent APIs. Before agent execution, extract or define a server-only internal command/service layer that reuses existing validation and domain logic and accepts server-derived principal/capability context. Never fabricate a browser session, inject caller-selected handlers, or duplicate order/commission/referral/TAHAWY SQL in an agent adapter. Customer checkout and owner-reserved financial/policy actions remain outside autonomous agent authority.
