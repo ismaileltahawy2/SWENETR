@@ -5780,3 +5780,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Final combined verifier regression checkpoint: CircleCI `ci/circleci: verify` passed for exact migration/runtime-test commit `8bbb38b82a4c219b83e01dc950e0710ed0a840f6` (workflow: https://app.circleci.com/workflow/f5827b03-bcd3-409d-b462-b85b17f7eeee/job/c8095c6a-12f1-4902-9d03-3e49575fedf0). Migration 0203 and 0204 are covered in the persistent schema test sequence. This is CI evidence for the repository's configured checks only; local Bun execution, populated production D1 compatibility and production migration remain unverified.
+
+
+
+### Verifier credential rotation and scoped issuance — 2026-11-15
+
+- [x] Migration 0205 permits multiple immutable credential versions per verifier implementation; versions are sequential, each reference is unique, and lifecycle changes are suspend/revoke only. Existing 0203 credentials are preserved as migrated version 1.
+- [x] Added `provisionAgentVerifierCredential`: validates exact active verifier/grant/attempt/effect/tenant/resource scope, rejects shared executor trust domains, generates a 32-byte secret and 180-second-or-shorter bearer token, persists only the secret reference, and appends an audit event.
+- [x] Secret storage is injected through a narrow server-only interface. Persistence failure triggers best-effort secret cleanup; unconfirmed cleanup requires quarantining the reference.
+- [x] Added SQLite coverage for credential rotation/version sequencing and a provisioned token successfully authenticating against the exact attempt and grant.
+- [ ] CircleCI for implementation/test commit `8fb28a0c62f1578478031252cf1b452159957742` is pending; the combined verifier credential work is not yet marked CI-passing.
+- [ ] No production secret-store binding exists in the current Trade app bindings. No owner-facing provisioning API, credential revocation API, provider readback adapter, postcondition evaluator, or evidence writer is connected. No production credential or migration has been applied.
