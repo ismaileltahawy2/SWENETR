@@ -45,7 +45,20 @@ export async function revokeAgentVerifierCredential(
      WHERE verifier_id=? AND verifier_version=? AND credential_version=?`,
   ).bind(input.verifierId,input.verifierVersion,input.credentialVersion)
     .first<{credential_reference:string;status:string}>();
-  if(!row||row.status==="revoked") {
+  if(!row) {
+    return {
+      status:"already_inactive",
+      verifierId:input.verifierId,
+      verifierVersion:input.verifierVersion,
+      credentialVersion:input.credentialVersion,
+    };
+  }
+  if(row.status==="revoked") {
+    try {
+      await secretStore.delete({reference:row.credential_reference});
+    } catch {
+      throw new Error("Verifier credential is already revoked, but secret deletion is still unconfirmed; quarantine the secret reference.");
+    }
     return {
       status:"already_inactive",
       verifierId:input.verifierId,
