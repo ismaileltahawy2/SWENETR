@@ -448,3 +448,18 @@ test("claim inspection rejects a child whose state version advanced after acquis
     expect(inspected).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
   } finally { db.close(); }
 });
+
+test("claim rejects a child row whose last update is later than the claim clock", async () => {
+  const db = await setup();
+  try {
+    db.query("UPDATE ai_task_runs SET updated_at=? WHERE task_id=?")
+      .run("2026-11-15T07:00:02.000Z", childId);
+    const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+      now: "2026-11-15T07:00:01.000Z",
+      leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+    }));
+    expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
