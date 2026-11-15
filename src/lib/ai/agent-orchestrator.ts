@@ -92,11 +92,43 @@ export async function dispatchAgentTask(input: {
   handlers: Readonly<Record<string, AgentHandler | undefined>>;
   signal?: AbortSignal;
 }): Promise<AgentDispatchResult> {
-  const plan = planAgentDispatch(input.task, input.authorization);
+  // Transitional internal server API: reject exotic objects, unknown keys and
+  // accessors before reading caller-controlled properties.
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      (Object.getPrototypeOf(input) !== Object.prototype && Object.getPrototypeOf(input) !== null)) {
+    return { status: "rejected", reason: "invalid_task" };
+  }
+  const inputDescriptors = Object.getOwnPropertyDescriptors(input);
+  const allowedInputKeys = new Set(["task", "authorization", "handlers", "signal"]);
+  if (Reflect.ownKeys(input).some((key) =>
+    typeof key !== "string" || !allowedInputKeys.has(key) ||
+    !("value" in (inputDescriptors[key] ?? {}))
+  )) {
+    return { status: "rejected", reason: "invalid_task" };
+  }
+  const taskInput = inputDescriptors.task?.value;
+  const authorization = inputDescriptors.authorization?.value as AiTaskAuthorizationContext;
+  const handlers = inputDescriptors.handlers?.value as Readonly<Record<string, AgentHandler | undefined>>;
+  const signal = inputDescriptors.signal?.value as AbortSignal | undefined;
+  if (!handlers || typeof handlers !== "object" || Array.isArray(handlers) ||
+      (Object.getPrototypeOf(handlers) !== Object.prototype && Object.getPrototypeOf(handlers) !== null) ||
+      Reflect.ownKeys(handlers).some((key) => {
+        const descriptor = Object.getOwnPropertyDescriptor(handlers, key);
+        return typeof key !== "string" || !descriptor || !("value" in descriptor) ||
+          (descriptor.value !== undefined && typeof descriptor.value !== "function");
+      }) ||
+      (signal !== undefined && (
+        !signal || typeof signal !== "object" || typeof signal.aborted !== "boolean" ||
+        typeof signal.addEventListener !== "function" ||
+        typeof signal.removeEventListener !== "function"
+      ))) {
+    return { status: "rejected", reason: "invalid_task" };
+  }
+  const plan = planAgentDispatch(taskInput, authorization);
   if (!plan.accepted) {
     return { status: "rejected", reason: plan.reason };
   }
-  const handlerDescriptor = Object.getOwnPropertyDescriptor(input.handlers, plan.agent.id);
+  const handlerDescriptor = Object.getOwnPropertyDescriptor(handlers, plan.agent.id);
   // Only own data properties are valid registrations; never execute registry getters.
   const handler = handlerDescriptor && "value" in handlerDescriptor
     ? handlerDescriptor.value
@@ -110,7 +142,7 @@ export async function dispatchAgentTask(input: {
   if (!Number.isFinite(deadline) || remainingMs <= 0) {
     return { status: "timed_out", agentId: plan.agent.id, reason: "deadline_exceeded" };
   }
-  if (input.signal?.aborted) {
+  if (signal?.aborted) {
     return { status: "timed_out", agentId: plan.agent.id, reason: "cancelled" };
   }
 
@@ -123,10 +155,10 @@ export async function dispatchAgentTask(input: {
       resolve("deadline_exceeded");
     }, remainingMs);
     onCallerAbort = () => {
-      controller.abort(input.signal?.reason);
+      controller.abort(signal?.reason);
       resolve("cancelled");
     };
-    input.signal?.addEventListener("abort", onCallerAbort, { once: true });
+    signal?.addEventListener("abort", onCallerAbort, { once: true });
     // Close the race between the initial aborted check and listener registration.
     if (input.signal?.aborted) onCallerAbort();
   });
@@ -149,6 +181,6 @@ export async function dispatchAgentTask(input: {
     return { status: "failed", agentId: plan.agent.id, reason: "handler_failed" };
   } finally {
     if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
-    if (onCallerAbort) input.signal?.removeEventListener("abort", onCallerAbort);
+    if (onCallerAbort) signal?.removeEventListener("abort", onCallerAbort);
   }
 }
