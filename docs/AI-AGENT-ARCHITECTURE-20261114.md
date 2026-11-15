@@ -455,3 +455,10 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Execution lease acquisition now joins the exact dispatch-bound claim attempt and requires the claim to be live at reservation time.
 - The requested execution lease expiry must not exceed the matching claim expiry. This prevents a reservation from being created that can only fail later at readiness/start and strand the one-time dispatch.
 - Added migration `0224_ai_mission_child_execution_claim_deadline.sql` as a database-level insert guard, plus SQLite regression coverage for rejection without creating a lease row.
+
+
+### Effect-intent start-time binding (2026-11-15)
+
+- Replaced the effect-intent insert guard in migration `0225_ai_mission_child_effect_start_timestamp_guard.sql`.
+- Every prepared effect must now be timestamped at or after the immutable `execution_started_at` boundary, while the execution lease and task deadlines remain valid.
+- Added SQLite regression coverage proving a pre-start intent is rejected and a post-start intent is accepted.
