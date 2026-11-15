@@ -67,12 +67,23 @@ export async function claimMissionChildExecutionLease(
     const result = await db.prepare(
       `INSERT INTO ai_mission_child_execution_leases
         (execution_id,dispatch_id,task_id,worker_id,lease_token,lease_expires_at,started_at,status)
-       SELECT ?,dispatch_id,task_id,?,?,?,?,'claimed'
-       FROM ai_mission_child_dispatches
-       WHERE dispatch_id=? AND task_id=?`,
+       SELECT ?,dispatch.dispatch_id,dispatch.task_id,?,?,?,?,'claimed'
+       FROM ai_mission_child_dispatches dispatch
+       JOIN ai_mission_child_claims claim
+         ON claim.task_id=dispatch.task_id
+        AND claim.parent_task_id=dispatch.parent_task_id
+        AND claim.tenant_id=dispatch.tenant_id
+        AND claim.principal_id=dispatch.principal_id
+        AND claim.worker_id=dispatch.worker_id
+        AND claim.attempt=dispatch.claim_attempt
+        AND claim.task_version=dispatch.task_version-1
+        AND claim.parent_version=dispatch.parent_version
+       WHERE dispatch.dispatch_id=? AND dispatch.task_id=?
+         AND julianday(claim.lease_expires_at)>julianday(?)
+         AND julianday(?)<=julianday(claim.lease_expires_at)`,
     ).bind(
       v.executionId,v.workerId,v.leaseToken,v.leaseExpiresAt,v.startedAt,
-      v.dispatchId,v.taskId,
+      v.dispatchId,v.taskId,v.startedAt,v.leaseExpiresAt,
     ).run();
     if (result.meta.changes !== 1) {
       return { accepted: false, executable: false, reason: "dispatch_unavailable" };
