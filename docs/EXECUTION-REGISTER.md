@@ -850,3 +850,6 @@ Pass 24 identity-separation refinement: the disposable Worker fixture now seeds 
 
 
 Pass 24 authority-separation follow-through: the local Worker harness now verifies that the financial owner is denied AI admin queue access, and the separate AI admin identity is denied the owner-only Budget Surplus ledger. This explicitly tests non-inheritance in both directions between `SWENETR_ADMIN_USER_ID` and `SWENETR_OWNER_USER_ID`.
+
+
+Pass 24 transport inventory drift guard: added `tests/ai-server-function-transport-inventory.test.ts` to compare AI-named server-function exports in `commerce.functions.ts` against the generated transport verifier target list. The current expected inventory is nine; future AI endpoint additions require explicit transport coverage updates.
