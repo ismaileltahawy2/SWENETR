@@ -5413,3 +5413,10 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - [x] Added audited server-only credential revocation: D1 status transition and append-only audit are atomic; the per-workload secret is deleted through the injected secret-store contract after the revocation commit. Repeat revocation is idempotent, and secret deletion failure is explicitly surfaced for quarantine. Tests cover post-revocation rejection and secret removal.
 - [ ] Exact-head CircleCI for the provisioning and revocation additions is pending; prior green CI predates these files. No production adapter or owner-facing route is configured.
+
+
+### Task execution evidence contract correction — 2026-11-15
+
+- [x] Declared `humanReviewResolved` in `TaskTransitionEvidence`, matching the existing fail-closed transition guard and regression tests.
+- [ ] Exact-head CI for this correction is pending; prior green checkpoint does not cover this commit.
+- **Boundary:** type-contract correction only; no runtime dispatch, queue, lease persistence, external effect, production migration, deployment or public release.
