@@ -902,7 +902,7 @@ test("final claimed-child authorization gate rejects identity drift and absent h
 });
 
 
-test("final authorization snapshots the handler registry before asynchronous persistence reads", async () => {
+test("final authorization ignores caller handler replacement and remains fail-closed", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -938,7 +938,7 @@ test("final authorization snapshots the handler registry before asynchronous per
   } finally { db.close(); }
 });
 
-test("final authorization rejects accessor-backed handler registrations before storage access", async () => {
+test("final authorization never evaluates caller handler accessors", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
