@@ -194,3 +194,8 @@ The owner UI now creates inert draft agent/capability definitions and exposes gu
 ### Capability authorization runtime status (2026-11-15)
 
 A server-only authorization service now performs exact D1 grant lookup, workload/agent lifecycle revalidation, risk-ceiling enforcement, approval-class routing and atomic decision/audit persistence. Tests use an isolated SQLite adapter. It deliberately accepts only a `VerifiedAgentWorkload` contract; credential verification/token issuance and trusted middleware are NOT implemented, and this service must not be exposed to browser callers until that boundary exists.
+
+
+### Authorization and task state-machine hardening (2026-11-15)
+
+The registry enforces one active grant per exact scope. The server-only authorizer rechecks identity and capability lifecycle, risk ceiling, and grant scope; derives time server-side; and atomically stores decision/audit evidence. Task guards now permit explicit policy-denied terminal outcomes and require a human-review resolution record before resumption, re-dispatch authorization and capability revalidation; failure/cancellation from review require effect reconciliation. Workload token verification and queue/lease execution runtime remain NOT implemented.
