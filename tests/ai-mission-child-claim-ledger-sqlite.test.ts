@@ -629,3 +629,22 @@ test("claim inspection rejects a lease that no longer fits within either task de
     } finally { db.close(); }
   }
 });
+
+test("database insert trigger rejects non-human principal kinds in either task envelope", async () => {
+  for (const taskId of [childId, parentId]) {
+    const db = await setup();
+    try {
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.principal.kind',?) WHERE task_id=?")
+        .run("agent", taskId);
+      expect(() => db.query(`INSERT INTO ai_mission_child_claims
+        (task_id,parent_task_id,tenant_id,principal_id,worker_id,lease_token,
+         task_version,parent_version,attempt,claimed_at,lease_expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+        childId, parentId, tenantId, principalId, "worker-forged",
+        "forged-lease-token-000001", 0, 1, 1, now, "2026-11-15T07:02:00.000Z",
+      )).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  }
+});
