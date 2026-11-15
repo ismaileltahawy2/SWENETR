@@ -73,6 +73,7 @@ async function setup() {
     "0210_ai_mission_dependency_persistence_guard.sql",
     "0211_ai_mission_child_execution_claims.sql",
     "0212_ai_mission_child_claim_guards.sql",
+    "0213_ai_mission_child_claim_event_guard.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -320,5 +321,18 @@ test("database guards reject early claim replacement and claim deletion", async 
       .toThrow();
     expect(db.query("SELECT attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
       .toEqual({ attempt: 1 });
+  } finally { db.close(); }
+});
+
+test("database guard rejects claim audit events without a matching current claim", async () => {
+  const db = await setup();
+  try {
+    expect(() => db.query(`INSERT INTO ai_mission_child_claim_events
+      (id,task_id,attempt,event_type,worker_id,task_version,parent_version,occurred_at)
+      VALUES (?,?,?,?,?,?,?,?)`).run(
+      "forged-claim-event", childId, 1, "claimed", "worker-forged", 0, 1, now,
+    )).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
+      .toEqual({ count: 0 });
   } finally { db.close(); }
 });
