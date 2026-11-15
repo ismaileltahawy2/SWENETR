@@ -123,6 +123,7 @@ test("mission child claim is exclusive while its durable lease is active", async
   const db = await setup();
   try {
     const first = await claimAiMissionChildExecution(asD1(db), claimInput());
+    const replay = await claimAiMissionChildExecution(asD1(db), claimInput());
     const second = await claimAiMissionChildExecution(asD1(db), claimInput({
       workerId: "worker-beta", leaseToken: "lease-token-00000002",
     }));
@@ -130,6 +131,7 @@ test("mission child claim is exclusive while its durable lease is active", async
       ok: true, executable: false, attempt: 1, reclaimed: false,
       taskVersion: 0, parentVersion: 1,
     });
+    expect(replay).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
     expect(second).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
       .toEqual({ count: 1 });
@@ -189,6 +191,26 @@ test("claim enforces bounded positive lease duration before touching storage", a
     }));
     expect(result).toEqual({ ok: false, executable: false, reason: "invalid_input" });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("claim rejects a child whose queued version changed after readiness was observed", async () => {
+  const db = await setup();
+  try {
+    const transitioned = await transitionAiTaskRun(asD1(db), {
+      taskId: childId, from: "queued", to: "policy_checked",
+      expectedVersion: 0, actor: { kind: "system", id: "policy" },
+      reasonCode: "child_policy_checked", now: "2026-11-15T07:00:01.000Z",
+    });
+    expect(transitioned).toMatchObject({ ok: true, state: "policy_checked", version: 1 });
+    const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+      expectedTaskVersion: 1,
+      now: "2026-11-15T07:00:02.000Z",
+      leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+    }));
+    expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claim_events").get())
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
