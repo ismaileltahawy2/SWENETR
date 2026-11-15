@@ -647,3 +647,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Effect intent schema also persists the canonical `effect_name` alongside target, operation, payload digest, and idempotency key so the external-effect identity can be audited without retaining raw payload data (`cb4454bb484ca4dcda925ee72d9b13a392b6ed12`, `dfd0e812e9e5e4d390b8a48511ff7602b1fea766`, `2827f842524f65937c7e5fe2aabfb020bf1c5e59`).
 
 - The effect-intent SQL guard revalidates the parent task's tenant, principal, read mode, policy-checked state/version, and expiry at preparation time, in addition to the child and execution lease (`a97589820356469e962eaab83aa8ff4b7b8cfcbe`).
+
+### Evidence-backed effect reconciliation (2026-11-15)
+- Added migration `0221_ai_mission_child_effect_reconciliation.sql` and `recordMissionChildEffectReconciliation`.
+- The original `outcome_unknown` receipt remains immutable. A later reconciliation is a separate append-only record containing resolved outcome, provider receipt reference, evidence digest, reconciliation timestamp, and reconciler identity. Only one reconciliation is accepted per effect, and it must follow an existing unknown outcome.
+- Reconciliation records an evidence-based finding only; it does not invoke or replay the external operation. Tests verify that the original unknown receipt remains unchanged and duplicate reconciliation is rejected.
+- Migration `fe53db92bcdbd60e8350e474ceb3d605e91c5f65`; service `9406af327d74d45c581f8820b67dd923cd29b22f`; SQLite integration tests `648cdec989e665404e2113b9f23e5bb6ee6832a9`.
