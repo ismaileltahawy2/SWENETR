@@ -50,6 +50,10 @@ const taskReviewMigration = readFileSync(
   join(import.meta.dir, "../migrations/0192_agent_task_review_resolution.sql"),
   "utf8",
 );
+const approvalBindingMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0193_agent_approval_requires_pending_effect.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -64,6 +68,7 @@ beforeEach(() => {
   db.exec(taskInputSchemaMigration);
   db.exec(effectIntentMigration);
   db.exec(taskReviewMigration);
+  db.exec(approvalBindingMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -492,6 +497,21 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
+
+  test("rejects approval records that are not bound to a matching pending effect intent", () => {
+    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
+    const now = Math.floor(Date.now()/1000);
+    expect(() => db.query(
+      `INSERT INTO agent_approval_records
+       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+        authority_class,effect_sha256,policy_version,decision,created_at_epoch_seconds,
+        expires_at_epoch_seconds,idempotency_key)
+       VALUES ('approval:orphan','agent','workload:test','user:owner','human',?,'policy-v1',
+        'approved',?,?, 'approval:orphan:idem')`,
+    ).run("a".repeat(64),now,now+60)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_approval_records").get())
+      .toEqual({ count: 0 });
+  });
 
   test("resolves quarantined tasks only with verified human reconciliation evidence", async () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
