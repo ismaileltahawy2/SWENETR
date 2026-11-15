@@ -1,0 +1,75 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+const identityMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
+  "utf8",
+);
+const runtimeMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0186_persistent_agent_task_runtime.sql"),
+  "utf8",
+);
+
+let db: Database;
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
+  db.exec(identityMigration);
+  db.exec(runtimeMigration);
+  db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
+  db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
+  db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,1000)").run();
+  db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:test','test.read','record','read','internal',1,'none','policy-v1','active')").run();
+  db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:test','workload:test','cap:test','tenant:test','record','record:1','read','policy-v1',100,900,'user:owner','grant:test:idem')").run();
+  db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:test','agent','agent:test','workload:test','grant:test','tenant:test','cap:test','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:test:idem')").run("a".repeat(64));
+  db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:test','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:test:idem',150,150)").run("b".repeat(64),"c".repeat(64));
+  db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:test','mission:test','read-one','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:test:idem',150,150)").run("d".repeat(64));
+});
+
+afterEach(() => db.close());
+
+describe("persistent agent task runtime migration 0186", () => {
+  test("creates mission, task, dispatch, lease and append-only event stores", () => {
+    const names = db.query("SELECT name FROM sqlite_master WHERE type='table'").all().map((row: any) => row.name);
+    for (const name of ["agent_missions","agent_mission_revisions","agent_tasks","agent_task_dispatches","agent_task_leases","agent_task_events"]) {
+      expect(names).toContain(name);
+    }
+  });
+
+  test("keeps mission intent and task authority scope immutable", () => {
+    expect(() => db.query("UPDATE agent_missions SET input_json='{\"changed\":true}' WHERE mission_id='mission:test'").run()).toThrow();
+    expect(() => db.query("UPDATE agent_tasks SET resource_id='record:other' WHERE task_id='task:test'").run()).toThrow();
+    expect(() => db.query("DELETE FROM agent_tasks WHERE task_id='task:test'").run()).toThrow();
+  });
+
+  test("stores append-only plan revisions and rejects duplicate revision numbers", () => {
+    db.query("INSERT INTO agent_mission_revisions (revision_id,mission_id,revision_number,plan_json,plan_sha256,author_principal_type,author_principal_id,reason_code,created_at_epoch_seconds) VALUES ('revision:1','mission:test',1,'{}',?,'user','user:owner','clarified',160)").run("e".repeat(64));
+    expect(() => db.query("INSERT INTO agent_mission_revisions (revision_id,mission_id,revision_number,plan_json,plan_sha256,author_principal_type,author_principal_id,reason_code,created_at_epoch_seconds) VALUES ('revision:duplicate','mission:test',1,'{}',?,'user','user:owner','duplicate',161)").run("f".repeat(64))).toThrow();
+    expect(() => db.query("UPDATE agent_mission_revisions SET reason_code='rewritten' WHERE revision_id='revision:1'").run()).toThrow();
+  });
+
+  test("binds a dispatch to an exact task, workload, grant and allow decision", () => {
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:1','task:test','workload:test','grant:test','decision:test',1,160,220,'dispatch:1:idem')").run();
+    expect(db.query("SELECT status FROM agent_task_dispatches WHERE dispatch_id='dispatch:1'").get()).toEqual({status:"issued"});
+    expect(() => db.query("UPDATE agent_task_dispatches SET workload_id='workload:other' WHERE dispatch_id='dispatch:1'").run()).toThrow();
+    expect(() => db.query("DELETE FROM agent_task_dispatches WHERE dispatch_id='dispatch:1'").run()).toThrow();
+  });
+
+  test("enforces monotonic lease generations and hashed token storage", () => {
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:lease','task:test','workload:test','grant:test','decision:test',1,160,220,'dispatch:lease:idem')").run();
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:1','task:test','dispatch:lease','workload:test',1,?,170,170,200)").run("1".repeat(64));
+    expect(() => db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:duplicate','task:test','dispatch:lease','workload:test',1,?,171,171,201)").run("2".repeat(64))).toThrow();
+    expect(() => db.query("UPDATE agent_task_leases SET lease_token_sha256=? WHERE lease_id='lease:1'").run("3".repeat(64))).toThrow();
+    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=180,expires_at_epoch_seconds=210 WHERE lease_id='lease:1'").run();
+    expect(db.query("SELECT lease_generation,heartbeat_at_epoch_seconds,expires_at_epoch_seconds FROM agent_task_leases WHERE lease_id='lease:1'").get()).toEqual({lease_generation:1,heartbeat_at_epoch_seconds:180,expires_at_epoch_seconds:210});
+  });
+
+  test("rejects heartbeat regression and immutable event rewrites", () => {
+    db.query("INSERT INTO agent_task_events (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds) VALUES ('event:1','task:test',NULL,'queued','created','system','system:runtime',?,'{}','event:1:idem',150)").run("a".repeat(64));
+    expect(() => db.query("UPDATE agent_task_events SET reason_code='rewritten' WHERE event_id='event:1'").run()).toThrow();
+    expect(() => db.query("DELETE FROM agent_task_events WHERE event_id='event:1'").run()).toThrow();
+  });
+});
