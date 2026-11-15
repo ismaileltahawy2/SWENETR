@@ -5409,3 +5409,7 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Documented scope and operational blockers in `docs/AI-AGENT-CREDENTIAL-PROVISIONING-20261115.md`.
 - [ ] Exact-head CircleCI for these new files not yet confirmed. Previous pass at `2009eb3` predates provisioning and does not cover it.
 - [ ] Production secret-store adapter, owner-authenticated endpoint, one-time secure delivery, explicit workload revocation/rotation UI, and live Worker/D1 verification remain open. No deployment or production DB changes.
+
+
+- [x] Added audited server-only credential revocation: D1 status transition and append-only audit are atomic; the per-workload secret is deleted through the injected secret-store contract after the revocation commit. Repeat revocation is idempotent, and secret deletion failure is explicitly surfaced for quarantine. Tests cover post-revocation rejection and secret removal.
+- [ ] Exact-head CircleCI for the provisioning and revocation additions is pending; prior green CI predates these files. No production adapter or owner-facing route is configured.
