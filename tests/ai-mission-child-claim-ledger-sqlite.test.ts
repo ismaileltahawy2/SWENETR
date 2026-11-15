@@ -504,3 +504,25 @@ test("claim inspection rejects future-dated parent or child task rows", async ()
     } finally { db.close(); }
   }
 });
+
+test("claim acquisition rejects child and parent envelope identity or mode drift", async () => {
+  const cases = [
+    { taskId: childId, path: "$.taskId", value: "44444444-4444-4444-8444-444444444444" },
+    { taskId: childId, path: "$.mode", value: "write" },
+    { taskId: parentId, path: "$.taskId", value: "55555555-5555-4555-8555-555555555555" },
+    { taskId: parentId, path: "$.mode", value: "write" },
+  ];
+  for (const item of cases) {
+    const db = await setup();
+    try {
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,?,?) WHERE task_id=?")
+        .run(item.path, item.value, item.taskId);
+      const rejected = await claimAiMissionChildExecution(asD1(db), claimInput());
+      expect(rejected).toEqual({
+        ok: false, executable: false, reason: "claim_conflict",
+      });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  }
+});
