@@ -216,3 +216,16 @@ This changes the delivery status: the pure delegation-contract portion of D2 has
 A pure readiness derivation helper has been added to src/lib/ai/execution-plan-contract.ts as deriveAiExecutionPlanReadiness. It accepts a declarative plan and an explicit map of persisted predecessor outcomes, validates the plan shape and dependency graph, rejects unknown outcome keys/values and duplicate dependency edges, and deterministically partitions pending steps into ready, waiting and blocked sets. A failed, timed-out, cancelled or stale predecessor blocks all dependent descendants; successful result, warning, recorded human-approval evidence and explicitly policy-skipped outcomes satisfy a dependency. Approval evidence remains evidence only and does not authorize command execution.
 
 The helper does not persist a mission, claim a task, invoke an agent, perform I/O or dispatch a command. Existing execution-plan validation remains the authority check and accepted plans remain dispatchable=false. Tests were added for root readiness, downstream waiting, success progression, warning/approval outcomes, blocked-descendant propagation, independent branches, invalid outcome maps, duplicate edges and cycles. Exact-head CI is required before treating these tests as passing.
+
+
+## D0 schema audit findings — 2026-11-15
+
+Inspection of migrations/0186_ai_task_state_ledger.sql and migrations/0192_ai_task_execution_plan_ledger.sql confirms:
+- `ai_task_runs` stores the full immutable envelope JSON and indexed tenant/state fields, but does not have a relational `parent_task_id` column or a database foreign key for parent-child task linkage. ParentTaskId currently exists inside the validated JSON envelope only.
+- `ai_task_state_events` references the task run and is append-only, but does not record delegation grant/revocation lifecycle.
+- `ai_task_execution_plans` stores one immutable plan per task, and its database guards independently enforce task/tenant/policy binding, read/prepare-only operations, capability/resource mapping and dependency references/cycle checks.
+- No delegation-grant or revocation evidence table was present in the inspected migrations. This statement is limited to the inspected migration set; it is not a claim that every repository path was exhaustively enumerated.
+
+**Design consequence:** do not treat the JSON parentTaskId as a database-enforced parent-child relationship. Before scheduler integration, D3 must decide whether to add a nullable relational parent_task_id with a self-reference and tenant-consistency trigger, or use a dedicated immutable parent-child/delegation relation. A grant record must bind parent and child IDs and be committed atomically with child creation. Revocation/expiry evidence must be independently persisted and checked at the authoritative write boundary. The existing pure validator cannot provide those persistence guarantees.
+
+The readiness helper remains a pure projection over explicit predecessor outcomes. It does not prove those outcomes were persisted or authenticated; the future scheduler must load outcomes from the authoritative ledger and only then call the helper.
