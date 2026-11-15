@@ -39,6 +39,12 @@ WHEN NOT EXISTS (
    AND parent.mode='read'
    AND parent.state='policy_checked'
    AND parent.version=claim.parent_version
+   AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+   AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+   AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
+   AND json_extract(parent.envelope_json,'$.principal.kind')='human'
+   AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
+   AND json_extract(parent.envelope_json,'$.mode')='read'
   WHERE child.task_id=NEW.task_id
     AND child.tenant_id=NEW.tenant_id
     AND child.principal_kind='human'
@@ -46,6 +52,12 @@ WHEN NOT EXISTS (
     AND child.mode='read'
     AND child.state='dispatched'
     AND child.version=NEW.task_version
+    AND json_extract(child.envelope_json,'$.taskId')=child.task_id
+    AND json_extract(child.envelope_json,'$.parentTaskId')=NEW.parent_task_id
+    AND json_extract(child.envelope_json,'$.tenantId')=NEW.tenant_id
+    AND json_extract(child.envelope_json,'$.principal.kind')='human'
+    AND json_extract(child.envelope_json,'$.principal.id')=NEW.principal_id
+    AND json_extract(child.envelope_json,'$.mode')='read'
     AND child.updated_at=NEW.dispatched_at
     AND julianday(claim.lease_expires_at)>julianday(NEW.dispatched_at)
     AND julianday(NEW.authorization_checked_at)<=julianday(NEW.dispatched_at)
