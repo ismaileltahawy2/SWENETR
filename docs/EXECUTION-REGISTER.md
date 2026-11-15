@@ -5596,5 +5596,6 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Kept `idempotencyKey` as the immutable claim-event correlation key; it is not a bearer-token replay mechanism.
 - [x] Clarified the one-shot claim contract: raw lease tokens are never persisted, so a lost claim response cannot be replayed. An ambiguous claim is handled by lease expiry/recovery, not by issuing a second token.
 - [x] Added a runtime regression assertion that a repeated claim cannot mint a second lease or claim event and that only the token SHA-256 digest is stored.
-- [ ] Verify the exact commit through CI and add a dedicated lost-response/expiry-recovery scenario. No CI result is claimed yet.
+- [x] Added a SQLite runtime scenario simulating a lost claim response: the lease expires, recovery marks the not-yet-running task `expired`, releases the lease, and a repeated claim is rejected.
+- [ ] Verify the exact commit through CI. The scenario is authored but not yet locally executed; no CI result is claimed yet.
 - [ ] Keep claim primitive unexposed until a trusted authenticated workload route and explicit ambiguous-response UX/operations policy exist.
