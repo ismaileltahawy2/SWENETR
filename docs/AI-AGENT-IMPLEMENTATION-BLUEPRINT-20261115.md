@@ -245,3 +245,8 @@ Added owner-authenticated server functions to issue and revoke capability grants
 The persistent task runtime now has source primitives for claim, heartbeat, validated completion, reconciled failure and expired-lease recovery. Validated outputs are isolated in migration 0187's immutable result vault; task event details contain hashes and metadata rather than raw output. Recovery does not automatically retry an expired running task.
 
 SQLite-backed contract tests cover the above paths. CircleCI passed on code-and-test commit `33a3579cd7981b9aa53b2b3fa5c17faf64ff4d30`. This does not establish live Cloudflare D1 behavior. Authenticated Worker endpoints, mission/task orchestration, authorized result retrieval, D1 integration/concurrency testing and production secret-store wiring remain not implemented or unverified.
+
+
+## Time-bound policy verification — 2026-11-15
+
+Task claim checks the task's `not_before`, the capability grant's `not_before`, and that the allow decision was already created. Heartbeat, success and reconciled failure recheck grant start and policy-decision creation timestamps as well as expiry and exact task scope. CircleCI passed for code commit `8c7f34aabed5d8484d948909318922c46527fbd9`; live D1 remains unverified.
