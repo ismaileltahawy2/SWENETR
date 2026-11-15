@@ -356,3 +356,8 @@ The owner decision endpoint's idempotent replay is resolved before pending-state
 ### Owner approval revocation
 
 An owner may revoke an approved effect only before it enters `executing`. Migration 0196 requires the effect to remain `authorized`, binds the event to its exact owner approval and effect digest, and atomically transitions the effect to `rejected`. The server endpoint derives identity from the configured-owner session, records a reason and audit event, and supports idempotent replay. An in-flight effect is not described as revoked; any future adapter must perform its own live authorization check immediately before an external call.
+
+
+### Immutable approval evidence
+
+Migration 0197 makes both approval decisions and revocation events append-only. Neither row type can be updated or deleted; corrections must be represented by permitted new events rather than rewriting prior evidence.
