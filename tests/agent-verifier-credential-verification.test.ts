@@ -36,7 +36,6 @@ function makeD1Adapter(database: Database): D1Database {
       };
       return query;
     },
-    ,
     async batch(statements: Array<{ run(): Promise<{ meta: { changes: number } }> }>) {
       database.exec("BEGIN");
       try {
