@@ -544,3 +544,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Exact implementation commits: migration `3e234938eab6161d592becaea66b774f9d503760`, claim ledger `a683640d25b2fd1cf520d5d466942b873e0bc150`, SQLite tests `43535bd603fce8c624f86eb00c0046affb2ebd23`. Documentation update and CI verification are pending.
 
 - Follow-up regression hardening also proves same-token replay cannot duplicate a claim attempt and a child whose state/version changed after readiness cannot acquire the stale lease. Exact test update: `64e1868a4d517e8432010c84098693376b1b5bca`.
+
+### Claim-aware recovery and parent reconciliation (2026-11-15)
+- Recovery now correlates persisted child leases against the verified child version and exact parent version/scope. Only a matching, unexpired lease is considered active.
+- Active leases suppress stale/deadline recovery proposals; expired leases cease suppressing recovery. Parent reconciliation is blocked while any active lease exists.
+- Added pure and SQLite integration coverage proving a queued child with a live durable claim is not classified as stale or eligible for timeout, and that the gate treats it as unresolved.
+- The lease is not an execution permit. A future worker must atomically verify current lease ownership/token, versions, parent state, full audit chain, and authorization immediately before any dispatch or state transition. No handler execution, lease renewal/release, or production side effects are enabled.
