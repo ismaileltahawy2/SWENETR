@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authenticate-agent-verifier.server";
 import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
 import { revokeAgentVerifierCredential } from "../src/lib/agents/revoke-agent-verifier-credential.server";
+import { recordAgentEffectVerificationEvidence } from "../src/lib/agents/record-agent-effect-verification-evidence.server";
 
 let sqlite: Database;
 const migration = readFileSync(
@@ -133,6 +134,13 @@ function seed() {
     );
     CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT, status TEXT);
     CREATE TABLE agent_registry (agent_id TEXT PRIMARY KEY, domain_key TEXT, lifecycle_state TEXT);
+    CREATE TABLE agent_effect_verification_evidence (
+      verification_id TEXT PRIMARY KEY,attempt_id TEXT,effect_id TEXT,effect_sha256 TEXT,
+      payload_sha256 TEXT,verdict TEXT,verifier_id TEXT,verifier_version TEXT,
+      source_system TEXT,external_reference TEXT,observed_at_epoch_seconds INTEGER,
+      evidence_sha256 TEXT,created_at_epoch_seconds INTEGER,idempotency_key TEXT UNIQUE,
+      verifier_grant_id TEXT
+    );
     CREATE TABLE agent_audit_events (
       event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
       event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
@@ -291,6 +299,62 @@ describe("independent verifier bearer authentication", () => {
     );
     expect(principal?.verifierId).toBe("verifier:provider-readback");
     expect(principal?.attemptId).toBe("attempt:exact");
+  });
+
+  test("writes evidence only after authenticated read-only postcondition verification", async () => {
+    const timestamp=now();
+    let issuedSecret:Uint8Array|null=null;
+    const store={
+      async put(input:{reference:string;secret:Uint8Array}) { issuedSecret=input.secret; },
+      async delete() {},
+    };
+    const issued=await provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite),store,{
+        verifierId:"verifier:provider-readback",verifierVersion:"1.0.0",
+        verifierGrantId:"verifier-grant:exact",attemptId:"attempt:exact",
+        effectId:"effect:exact",issuer:"swenetr-verifier-issuer",
+        audience:"swenetr-effect-verification",actorUserId:"owner:test",
+        idempotencyKey:"verifier-credential-provision-0002",nowEpochSeconds:timestamp,
+      },
+    );
+    let lookupCount=0;
+    const result=await recordAgentEffectVerificationEvidence(
+      makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
+      {async resolve(){return issuedSecret;}},
+      {
+        sourceSystem:"provider-x",
+        implementationSha256:"c".repeat(64),
+        async readOnlyLookup(input) {
+          lookupCount++;
+          expect(input.attemptId).toBe("attempt:exact");
+          expect(input.effectId).toBe("effect:exact");
+          expect(input.externalIdempotencyKey).toBe("attempt:exact");
+          return {
+            observedAtEpochSeconds:timestamp,
+            providerReference:"provider-record-123",
+            observation:{status:"settled",reference:"provider-record-123"},
+          };
+        },
+        evaluatePostcondition({observation}) {
+          expect(observation).toEqual({status:"settled",reference:"provider-record-123"});
+          return {
+            verdict:"confirmed_applied" as const,
+            externalReference:"provider-record-123",
+            canonicalOutcome:{status:"settled",amountMinor:500},
+          };
+        },
+      },
+      "swenetr-verifier-issuer","swenetr-effect-verification",
+    );
+    expect(result.status).toBe("recorded");
+    expect(lookupCount).toBe(1);
+    expect(sqlite.query(
+      "SELECT verdict,external_reference,verifier_grant_id FROM agent_effect_verification_evidence",
+    ).get()).toEqual({
+      verdict:"confirmed_applied",
+      external_reference:"provider-record-123",
+      verifier_grant_id:"verifier-grant:exact",
+    });
   });
 
   test("revokes verifier authority before deleting its secret", async () => {
