@@ -1,0 +1,208 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { D1Database } from "@cloudflare/workers-types";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authenticate-agent-verifier.server";
+
+let sqlite: Database;
+const migration = readFileSync(
+  join(import.meta.dir, "../migrations/0203_agent_verifier_credentials.sql"),
+  "utf8",
+);
+const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
+const now = () => Math.floor(Date.now() / 1000);
+const effectDigest = "a".repeat(64);
+const payloadDigest = "b".repeat(64);
+
+function makeD1Adapter(database: Database): D1Database {
+  return {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      const query = {
+        bind(...nextValues: unknown[]) { values = nextValues; return query; },
+        async first<T>() {
+          return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
+        },
+      };
+      return query;
+    },
+  } as unknown as D1Database;
+}
+
+function base64url(value: Uint8Array | string): string {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  return Buffer.from(bytes).toString("base64url");
+}
+
+async function makeToken(overrides: Record<string, unknown> = {}) {
+  const issued = now();
+  const header = base64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const claims = base64url(JSON.stringify({
+    iss: "swenetr-verifier-issuer",
+    aud: "swenetr-effect-verification",
+    sub: "verifier:provider-readback",
+    verifier_version: "1.0.0",
+    credential_version: 1,
+    grant_id: "verifier-grant:exact",
+    attempt_id: "attempt:exact",
+    effect_id: "effect:exact",
+    effect_sha256: effectDigest,
+    payload_sha256: payloadDigest,
+    iat: issued,
+    nbf: issued - 1,
+    exp: issued + 90,
+    jti: "verifier-token-test-000001",
+    ...overrides,
+  }));
+  const input = header + "." + claims;
+  const key = await crypto.subtle.importKey(
+    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    "HMAC", key, new TextEncoder().encode(input),
+  ));
+  return input + "." + base64url(signature);
+}
+
+const resolver = {
+  async resolve(input: {
+    verifierId: string; verifierVersion: string;
+    credentialReference: string; credentialVersion: number;
+  }) {
+    expect(input).toEqual({
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      credentialReference: "secret-ref:verifier:v1",
+      credentialVersion: 1,
+    });
+    return secret;
+  },
+};
+
+function seed() {
+  const timestamp = now();
+  sqlite.exec(`
+    CREATE TABLE agent_verifier_registry (
+      verifier_id TEXT, verifier_version TEXT, source_system TEXT,
+      independence_domain TEXT, implementation_sha256 TEXT,
+      status TEXT, verification_mode TEXT,
+      PRIMARY KEY(verifier_id,verifier_version)
+    );
+    CREATE TABLE agent_verifier_capability_grants (
+      verifier_grant_id TEXT PRIMARY KEY, verifier_id TEXT, verifier_version TEXT,
+      source_system TEXT, tenant_id TEXT, resource_type TEXT, resource_id TEXT,
+      operation TEXT, effect_type TEXT, status TEXT,
+      not_before_epoch_seconds INTEGER, expires_at_epoch_seconds INTEGER
+    );
+    CREATE TABLE agent_effect_execution_attempts (
+      attempt_id TEXT PRIMARY KEY, effect_id TEXT, effect_sha256 TEXT,
+      payload_sha256 TEXT, status TEXT, workload_id TEXT
+    );
+    CREATE TABLE agent_effect_intents (
+      effect_id TEXT PRIMARY KEY, task_id TEXT, resource_type TEXT,
+      resource_id TEXT, operation TEXT, effect_type TEXT, status TEXT
+    );
+    CREATE TABLE agent_tasks (task_id TEXT PRIMARY KEY, tenant_id TEXT);
+    CREATE TABLE agent_workload_identities (workload_id TEXT PRIMARY KEY, agent_id TEXT);
+    INSERT INTO agent_verifier_registry VALUES (
+      'verifier:provider-readback','1.0.0','provider-x','provider-x-independent-domain',
+      '${"c".repeat(64)}','active','authoritative_read_only'
+    );
+    INSERT INTO agent_verifier_capability_grants VALUES (
+      'verifier-grant:exact','verifier:provider-readback','1.0.0','provider-x',
+      'tenant:one','payment','payment:123','read_status','payment.capture',
+      'active',${timestamp - 30},${timestamp + 600}
+    );
+    INSERT INTO agent_effect_execution_attempts VALUES (
+      'attempt:exact','effect:exact','${effectDigest}','${payloadDigest}',
+      'started','workload:executor'
+    );
+    INSERT INTO agent_effect_intents VALUES (
+      'effect:exact','task:one','payment','payment:123','read_status',
+      'payment.capture','executing'
+    );
+    INSERT INTO agent_tasks VALUES ('task:one','tenant:one');
+    INSERT INTO agent_workload_identities VALUES ('workload:executor','agent:executor');
+  `);
+  sqlite.exec(migration);
+  sqlite.query(`
+    INSERT INTO agent_verifier_credentials
+    (verifier_id,verifier_version,issuer,audience,credential_reference,
+     credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,
+     created_at_epoch_seconds)
+    VALUES (?,?,?,?,?,1,'active',?,?,?)
+  `).run(
+    "verifier:provider-readback","1.0.0","swenetr-verifier-issuer",
+    "swenetr-effect-verification","secret-ref:verifier:v1",
+    timestamp - 30,timestamp + 600,timestamp,
+  );
+}
+
+beforeEach(() => {
+  sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON;");
+  seed();
+});
+afterEach(() => sqlite.close());
+
+describe("independent verifier bearer authentication", () => {
+  test("authenticates only the exact verifier, grant, attempt and digests", async () => {
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken(), resolver,
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal).toEqual({
+      authenticated: true,
+      identity: "verifier:provider-readback@1.0.0",
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      sourceSystem: "provider-x",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      effectSha256: effectDigest,
+      payloadSha256: payloadDigest,
+      independenceDomain: "provider-x-independent-domain",
+    });
+  });
+
+  test("rejects a signature alteration and digest substitution", async () => {
+    const token = await makeToken();
+    const parts = token.split(".");
+    parts[2] = (parts[2][0] === "A" ? "B" : "A") + parts[2].slice(1);
+    const altered = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + parts.join("."), resolver,
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    const substituted = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken({ payload_sha256: "d".repeat(64) }),
+      resolver, "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(altered).toBeNull();
+    expect(substituted).toBeNull();
+  });
+
+  test("rejects revoked grants before resolving the secret", async () => {
+    sqlite.query(
+      "UPDATE agent_verifier_capability_grants SET status='revoked' WHERE verifier_grant_id=?",
+    ).run("verifier-grant:exact");
+    let resolved = false;
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken(),
+      { async resolve() { resolved = true; return secret; } },
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal).toBeNull();
+    expect(resolved).toBe(false);
+  });
+
+  test("fails closed when the secret store is unavailable", async () => {
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken(),
+      { async resolve() { throw new Error("secret store unavailable"); } },
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal).toBeNull();
+  });
+});
