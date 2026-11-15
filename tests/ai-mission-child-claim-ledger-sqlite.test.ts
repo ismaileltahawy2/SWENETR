@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledger";
-import { claimAiMissionChildExecution } from "../src/lib/ai/mission-child-claim-ledger";
+import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim } from "../src/lib/ai/mission-child-claim-ledger";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
 
@@ -250,5 +250,58 @@ test("claim rejects an expired root mission envelope", async () => {
     expect(rejected).toEqual({ ok: false, executable: false, reason: "claim_conflict" });
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
       .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
+test("claim inspection confirms exact worker ownership and current parent/child versions", async () => {
+  const db = await setup();
+  try {
+    const claimed = await claimAiMissionChildExecution(asD1(db), claimInput());
+    expect(claimed).toMatchObject({ ok: true, attempt: 1 });
+    const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    expect(inspected).toMatchObject({
+      accepted: true, executable: false, attempt: 1,
+      taskVersion: 0, parentVersion: 1,
+      leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+    });
+    const wrongOwner = await inspectAiMissionChildExecutionClaim(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-beta", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:30.000Z",
+    });
+    expect(wrongOwner).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
+    const expired = await inspectAiMissionChildExecutionClaim(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:02:00.000Z",
+    });
+    expect(expired).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
+  } finally { db.close(); }
+});
+
+test("claim inspection fails closed after the parent version or state changes", async () => {
+  const db = await setup();
+  try {
+    await claimAiMissionChildExecution(asD1(db), claimInput());
+    const cancelled = await transitionAiTaskRun(asD1(db), {
+      taskId: parentId, from: "policy_checked", to: "cancelled",
+      expectedVersion: 1, actor: { kind: "human", id: principalId },
+      reasonCode: "owner_cancelled", now: "2026-11-15T07:00:01.000Z",
+    });
+    expect(cancelled).toMatchObject({ ok: true, state: "cancelled", version: 2 });
+    const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+      taskId: childId, parentTaskId: parentId, tenantId, principalId,
+      workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+      expectedTaskVersion: 0, expectedParentVersion: 1,
+      now: "2026-11-15T07:00:02.000Z",
+    });
+    expect(inspected).toEqual({ accepted: false, executable: false, reason: "claim_not_owned" });
   } finally { db.close(); }
 });
