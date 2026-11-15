@@ -904,17 +904,18 @@ test("final authorization rejects the removed caller handler field", async () =>
       expectedTaskVersion: 0, expectedParentVersion: 1,
       now: "2026-11-15T07:00:30.000Z",
     });
-    const result = await authorizeClaimedMissionChildForDispatch(asD1(db), {
+    const callerInput = {
       taskId: childId, parentTaskId: parentId, tenantId, principalId,
       workerId: "worker-alpha", leaseToken: "lease-token-00000001",
       expectedTaskVersion: 1, expectedParentVersion: 1,
-      role: "customer", now: "2026-11-15T07:00:45.000Z",
+      role: "customer" as const, now: "2026-11-15T07:00:45.000Z",
       authorization: {
-        authenticated: true, actorId: principalId, role: "customer",
+        authenticated: true, actorId: principalId, role: "customer" as const,
         tenantId, now: "2026-11-15T07:00:45.000Z", resourceOwners: {},
       },
       handlers: { "catalog-guide": async () => ({}) },
-    });
+    };
+    const result = await authorizeClaimedMissionChildForDispatch(asD1(db), callerInput);
     expect(result).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
     expect(db.query("SELECT state,version FROM ai_task_runs WHERE task_id=?").get(childId))
       .toEqual({ state: "policy_checked", version: 1 });
