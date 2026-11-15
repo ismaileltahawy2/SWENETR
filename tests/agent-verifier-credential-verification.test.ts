@@ -388,10 +388,12 @@ describe("independent verifier bearer authentication", () => {
     const timestamp=now();
     let storedReference="";
     let secretDeleted=false;
+    let deleteFailures=1;
     const secretStore={
       async put(input:{reference:string;secret:Uint8Array}) { storedReference=input.reference; },
       async delete(input:{reference:string}) {
         expect(input.reference).toBe(storedReference);
+        if(deleteFailures>0) { deleteFailures--; throw new Error("temporary secret store outage"); }
         secretDeleted=true;
       },
     };
@@ -409,18 +411,25 @@ describe("independent verifier bearer authentication", () => {
         nowEpochSeconds:timestamp,
       },
     );
-    const revoked=await revokeAgentVerifierCredential(
-      makeD1Adapter(sqlite),secretStore,{
-        verifierId:issued.verifierId,
-        verifierVersion:issued.verifierVersion,
-        credentialVersion:issued.credentialVersion,
-        actorUserId:"owner:test",
-        reasonCode:"security_rotation",
-        idempotencyKey:"verifier-credential-revoke-0002",
-        nowEpochSeconds:timestamp+1,
-      },
+    const revokeInput={
+      verifierId:issued.verifierId,
+      verifierVersion:issued.verifierVersion,
+      credentialVersion:issued.credentialVersion,
+      actorUserId:"owner:test",
+      reasonCode:"security_rotation",
+      idempotencyKey:"verifier-credential-revoke-0002",
+      nowEpochSeconds:timestamp+1,
+    };
+    await expect(revokeAgentVerifierCredential(
+      makeD1Adapter(sqlite),secretStore,revokeInput,
+    )).rejects.toThrow("secret deletion is unconfirmed");
+    expect(sqlite.query(
+      "SELECT status FROM agent_verifier_credentials WHERE credential_version=?",
+    ).get(issued.credentialVersion)).toEqual({status:"revoked"});
+    const retry=await revokeAgentVerifierCredential(
+      makeD1Adapter(sqlite),secretStore,revokeInput,
     );
-    expect(revoked.status).toBe("revoked");
+    expect(retry.status).toBe("already_inactive");
     expect(secretDeleted).toBe(true);
     const principal=await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
