@@ -17,6 +17,7 @@ export interface MissionTaskProposal {
   readonly resourceId: string;
   readonly operation: string;
   readonly policyVersion: string;
+  readonly inputSchemaVersion: string;
   readonly input: unknown;
   readonly outputSchemaVersion: string;
   readonly dependsOn: readonly string[];
@@ -180,6 +181,7 @@ export function validateMissionPlan(
         !isIdentifier(rawTask.resourceId) ||
         !isIdentifier(rawTask.operation) ||
         !isIdentifier(rawTask.policyVersion) ||
+        !isIdentifier(rawTask.inputSchemaVersion) ||
         !isIdentifier(rawTask.outputSchemaVersion) ||
         !Array.isArray(rawTask.dependsOn) ||
         !rawTask.dependsOn.every(isIdentifier) ||
@@ -240,6 +242,7 @@ export function validateMissionPlan(
       resourceId: task.resourceId,
       operation: task.operation,
       policyVersion: task.policyVersion,
+      inputSchemaVersion: task.inputSchemaVersion,
       input: JSON.parse(canonicalMissionJson(task.input)!),
       outputSchemaVersion: task.outputSchemaVersion,
       dependsOn: [...task.dependsOn].sort(),
