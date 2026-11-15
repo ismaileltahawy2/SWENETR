@@ -16,12 +16,12 @@ export interface VerifiedMissionScheduler {
 }
 
 export interface MissionSchedulerTask {
-  readonly taskKey: string;
-  readonly taskId: string;
-  readonly assignedAgentId: string;
+  readonly task_id: string;
+  readonly task_key: string;
+  readonly assigned_agent_id: string;
   readonly status: MissionTaskStatus;
-  readonly notBeforeEpochSeconds: number;
-  readonly deadlineEpochSeconds: number | null;
+  readonly not_before_epoch_seconds: number;
+  readonly deadline_epoch_seconds: number | null;
 }
 
 export type WorkloadResolver = (
@@ -105,7 +105,8 @@ export async function dispatchReadyMissionTasks(
     notBeforeEpochSeconds:task.not_before_epoch_seconds,
     ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
   })),now);
-  if (["needs_human_review","failed","cancelled","abstained","succeeded","planning"].includes(progress.status)) {
+  if (["succeeded","failed","cancelled","abstained","needs_human_review"].includes(mission.status) ||
+      ["needs_human_review","failed","cancelled","abstained","succeeded","planning"].includes(progress.status)) {
     return { status: "blocked" };
   }
 
@@ -131,9 +132,9 @@ export async function dispatchReadyMissionTasks(
     if (!workload || workload.agentId !== task.assignedAgentId) {
       return { taskKey,status:"unavailable" as const };
     }
-    const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.taskId)+":v1";
+    const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.task_id)+":v1";
     const result: DispatchAgentTaskResult = await dispatchAgentTask(db,workload,{
-      taskId:task.taskId,idempotencyKey,dispatchLifetimeSeconds:input.dispatchLifetimeSeconds,
+      taskId:task.task_id,idempotencyKey,dispatchLifetimeSeconds:input.dispatchLifetimeSeconds,
     });
     switch(result.status) {
       case "dispatched": return { taskKey,status:"dispatched" as const,dispatchId:result.dispatchId };
