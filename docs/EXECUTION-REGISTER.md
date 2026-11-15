@@ -1052,3 +1052,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - A recorded human approval remains a workflow dependency signal only; it does not authorize a business command.
 - Added regression expectation that timeout, cancellation and policy skip all block dependent steps.
 - CI must be checked on the latest head after this correction; no scheduler, persistence migration, business command or deployment was enabled.
+
+
+## Readiness outcome-lineage guard — 2026-11-15
+
+- `deriveAiExecutionPlanReadiness` now rejects persisted outcome maps where a step has an outcome but one or more declared predecessors are missing or non-successful (`dependency_outcome_conflict`).
+- This prevents the readiness projection from treating an impossible child-before-parent completion history as valid, including transitive dependency bypass.
+- Added tests for a child outcome without its predecessor and a multi-level history where a failed root is followed by apparently successful descendants.
+- The helper remains a pure projection; authoritative outcome provenance and quarantine/reconciliation are scheduler responsibilities.
