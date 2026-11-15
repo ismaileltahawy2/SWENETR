@@ -150,5 +150,22 @@ describe("agent capability policy", () => {
       approvalClass: "none" as const,
     };
     expect(isCapabilityGrantSubset(child, ownerGrant)).toBe(false);
+
+    const humanChild = {
+      ...ownerGrant,
+      grantId: "grant:human-child",
+      principalId: "agent:human-child",
+      approvalClass: "human" as const,
+    };
+    expect(isCapabilityGrantSubset(humanChild, ownerGrant)).toBe(false);
+
+    const ownerChild = {
+      ...grant,
+      grantId: "grant:owner-child",
+      principalId: "agent:owner-child",
+      approvalClass: "owner" as const,
+    };
+    const humanParent = { ...grant, approvalClass: "human" as const };
+    expect(isCapabilityGrantSubset(ownerChild, humanParent)).toBe(true);
   });
 });
