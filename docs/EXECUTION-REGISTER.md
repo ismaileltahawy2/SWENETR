@@ -5524,3 +5524,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`.
 - CI: https://app.circleci.com/workflow/46b5f673-14f7-4986-b7f5-65a0f5aabdc5/job/e005096c-4904-4dd0-a89a-66da4891bf1f
 - [ ] Mission/task persistence orchestration, authenticated Worker routes, result-read authorization, dispatch scheduler and live D1/concurrency verification remain outstanding. No production migration was applied.
+
+
+### Mission persistence and dependency-aware dispatch — 2026-11-15
+
+- [x] Added migration `0190_agent_task_input_schema_version.sql`; each task has its own immutable input schema version.
+- [x] Added `create-agent-mission.server.ts`: server-only mission draft persistence from a verified requester context; canonical plan/input hashes; schema registry validation; agent/capability registry compatibility; task rows, dependency edges and initial task events committed together; exact idempotent replay returns existing IDs, altered replay conflicts.
+- [x] Added `dispatch-agent-task.server.ts`: only the assigned active workload can dispatch; all dependencies must be succeeded; task/mission/workload deadlines are checked; exact capability authorization is persisted before a bounded dispatch; policy approval requirements do not dispatch.
+- [x] Dispatch persistence records queued → policy_checked → dispatched and binds the dispatch to exact task, workload, grant, policy decision and sequence.
+- [x] CircleCI passed for exact code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`.
+- CI: https://app.circleci.com/workflow/6eb59b28-c151-4bab-b513-b1d3a90acc44/job/4d9e3f04-36d4-49c5-853d-e59ca0c116fa
+- [ ] Authenticated Worker route wiring, human approval resolution, mission cancellation/aggregation persistence, retry/re-dispatch policy, queue/worker runtime and live D1/concurrency verification remain outstanding. These services are not exposed to browser routes.
