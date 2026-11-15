@@ -5806,3 +5806,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added SQLite coverage for credential issuance followed by authenticated read-only observation, deterministic postcondition evaluation and exact grant-bound evidence insertion.
 - [ ] CircleCI for combined evidence-writer/test commit `e06de46dc5731c41e043cda974c7748a33093131` is pending.
 - [ ] No concrete provider adapter, provider secret, owner-facing provisioning route, scheduler, atomic commit service or production secret-store binding exists. No provider has been queried and no external effect has been enabled.
+
+- [x] Hardened evidence replay: the attempt-plus-canonical-evidence digest idempotency key returns the existing immutable evidence record on an exact replay.
+- [x] Hardened revocation recovery: if D1 revocation succeeds but secret-store deletion fails, a later call retries deletion for the already-revoked credential; D1 authority remains revoked during the outage.
+- [ ] CircleCI for the latest idempotency and cleanup-retry regression commit `098af0a1375372dfe068612856c836867c4cbe78` is pending.
