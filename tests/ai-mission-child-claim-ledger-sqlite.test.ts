@@ -11,7 +11,7 @@ import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/missio
 import { authorizeClaimedMissionChildForDispatch } from "../src/lib/ai/mission-child-final-authorization";
 import { commitAuthorizedMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-ledger";
 import { authorizeAndCommitMissionChildDispatch } from "../src/lib/ai/mission-child-dispatch-service";
-import { claimMissionChildExecutionLease, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
+import { claimMissionChildExecutionLease, inspectMissionChildExecutionReadiness, startMissionChildExecution, settleMissionChildExecutionLease } from "../src/lib/ai/mission-child-execution-ledger";
 import { createMissionChildEffectContract, hashMissionChildEffectPayload, prepareMissionChildEffect, recordMissionChildEffectOutcome, recordMissionChildEffectReconciliation, inspectMissionChildEffectRecovery } from "../src/lib/ai/mission-child-effect-journal";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
@@ -1096,6 +1096,23 @@ test("execution lease is acquired once for a durable dispatch receipt and never 
     };
     const acquired = await claimMissionChildExecutionLease(asD1(db), leaseInput);
     expect(acquired).toMatchObject({ accepted: true, executable: false, status: "claimed" });
+    const ready = await inspectMissionChildExecutionReadiness(asD1(db), {
+      executionId: "execution-0001", workerId: "worker-executor",
+      leaseToken: "execution-lease-token-0001",
+      inspectedAt: "2026-11-15T07:00:47.000Z",
+    });
+    expect(ready).toMatchObject({
+      accepted: true, executable: false, state: "reserved",
+      dispatchId: dispatched.dispatchId, taskId: childId,
+      parentTaskId: parentId, agentId: "catalog-guide", attempt: 1,
+      nextGate: "trusted_handler_binding",
+    });
+    const wrongOwner = await inspectMissionChildExecutionReadiness(asD1(db), {
+      executionId: "execution-0001", workerId: "worker-other",
+      leaseToken: "execution-lease-token-0001",
+      inspectedAt: "2026-11-15T07:00:47.000Z",
+    });
+    expect(wrongOwner).toMatchObject({ accepted: false, executable: false, reason: "execution_not_ready" });
     const duplicate = await claimMissionChildExecutionLease(asD1(db), {
       ...leaseInput, executionId: "execution-0002", workerId: "worker-other",
       leaseToken: "execution-lease-token-0002",
