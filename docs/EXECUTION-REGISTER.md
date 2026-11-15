@@ -964,3 +964,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - CircleCI `ci/circleci: verify`: success.
 - The 14-case suite now also covers parent policy-version and correlation-ID binding, child resource expected-version equality, exact resource type/ID scope, ambiguous parent resource IDs, and non-escalating operation mode.
 - This verifies the configured CI workflow on this exact commit. It still does not establish authenticated agent runtime, persisted delegation/revocation enforcement, task scheduling, business command dispatch or production execution.
+
+
+## Specialist agent contracts and acceptance catalogue — 2026-11-15
+
+- Added `docs/SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md`.
+- Defined bounded input/output contracts, allowed and forbidden operations, dependencies and acceptance evidence for customer commerce, merchant operations, supplier coordination, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance, owner executive, marketing/growth and administrative/technical agent families.
+- Added mission dependency examples, shared task/result state taxonomy, data-classification controls, adversarial acceptance checklist and eight ordered implementation work packages.
+- Specification-only. No specialist runtime, mission scheduler, command registration, source-code change, schema/migration, financial authority, ledger, deployment or publication is asserted or enabled. No tests were run for this documentation-only addition.
