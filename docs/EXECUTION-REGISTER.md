@@ -5707,3 +5707,7 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 - [x] Regression coverage verifies automatic notification creation, wrong-scope rejection, read acknowledgement and immutable notification identity.
 - [x] CircleCI passed for exact migration/API/UI/test commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`.
 - [ ] Email/push delivery, background delivery retries, production D1 migration and live D1 verification remain outstanding. The inbox is in-app only.
+
+
+- [x] Added direct navigation to `/agent-approvals` from the merchant workspace and customer account, so authorized reviewers can reach the inbox without manually entering the route.
+- [x] CircleCI passed for the navigation commit `d1ffdf611098c365ebcc41b0b3febb6193b7b9ff`.
