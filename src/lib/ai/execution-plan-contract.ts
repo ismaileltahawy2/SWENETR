@@ -180,7 +180,7 @@ export type AiExecutionStepOutcome =
 
 export type AiExecutionPlanReadiness =
   | { accepted: true; readyStepIds: string[]; waitingStepIds: string[]; blockedStepIds: string[] }
-  | { accepted: false; reason: "invalid_plan" | "dependency_missing" | "dependency_cycle" };
+  | { accepted: false; reason: "invalid_plan" | "dependency_missing" | "dependency_cycle" | "dependency_outcome_conflict" };
 
 /**
  * Derives deterministic readiness from a plan previously accepted by
@@ -251,6 +251,16 @@ export function deriveAiExecutionPlanReadiness(
   const blocked = new Set<AiExecutionStepOutcome>([
     "explicitly_skipped_by_policy", "failed", "timed_out", "cancelled", "stale",
   ]);
+  for (const step of plan.steps) {
+    if (outcomes[step.stepId] !== undefined
+      && step.dependsOn.some((dependency) => {
+        const outcome = outcomes[dependency];
+        return outcome === undefined || !successful.has(outcome);
+      })) {
+      return { accepted: false, reason: "dependency_outcome_conflict" };
+    }
+  }
+
   const readiness = new Map<string, "ready" | "waiting" | "blocked">();
   const classify = (stepId: string): "ready" | "waiting" | "blocked" => {
     const cached = readiness.get(stepId);
