@@ -21,6 +21,10 @@ const resultVaultMigration = readFileSync(
   join(import.meta.dir, "../migrations/0187_agent_task_result_vault.sql"),
   "utf8",
 );
+const dependencyMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0188_agent_task_dependency_graph.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -30,6 +34,7 @@ beforeEach(() => {
   db.exec(identityMigration);
   db.exec(runtimeMigration);
   db.exec(resultVaultMigration);
+  db.exec(dependencyMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -67,6 +72,20 @@ afterEach(() => db.close());
 
 describe("persistent agent task runtime migration 0186", () => {
 
+
+
+  test("persists immutable dependency edges and rejects cross-mission edges", () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:prerequisite','mission:test','prerequisite','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:prerequisite:idem',150,150)").run("e".repeat(64));
+    db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:prerequisite',0,?)").run(now);
+    expect(db.query("SELECT depends_on_task_id FROM agent_task_dependencies WHERE task_id='task:test'").get()).toEqual({ depends_on_task_id: "task:prerequisite" });
+    expect(() => db.query("UPDATE agent_task_dependencies SET dependency_order=1 WHERE task_id='task:test'").run()).toThrow();
+    expect(() => db.query("DELETE FROM agent_task_dependencies WHERE task_id='task:test'").run()).toThrow();
+    expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:test',1,?)").run(now)).toThrow();
+    db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:other','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:other:idem',150,150)").run("f".repeat(64),"1".repeat(64));
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:other','mission:other','other','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:other:idem',150,150)").run("2".repeat(64));
+    expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:other',1,?)").run(now)).toThrow();
+  });
 
   test("extends a lease only with the current token, generation and exact policy scope", async () => {
     const now = Math.floor(Date.now()/1000);
