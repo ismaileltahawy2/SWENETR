@@ -231,7 +231,15 @@ export async function authorizeAgentCapability(
             : null,
           approvalClass: capability.approval_class,
         },
-        request,
+        {
+          tenantId: request.tenantId,
+          capability: request.capability,
+          resourceType: request.resourceType,
+          resourceId: request.resourceId,
+          operation: request.operation,
+          policyVersion: request.policyVersion,
+          nowEpochSeconds,
+        },
       );
     }
   }
