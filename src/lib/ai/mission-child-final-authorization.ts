@@ -129,30 +129,8 @@ export async function authorizeClaimedMissionChildForDispatch(
     return { accepted: false, executable: false, reason: "authorization_context_invalid" };
   }
 
-  const handlers = value.handlers;
-  if (!handlers || typeof handlers !== "object" || Array.isArray(handlers) ||
-      (Object.getPrototypeOf(handlers) !== Object.prototype &&
-       Object.getPrototypeOf(handlers) !== null)) {
-    return { accepted: false, executable: false, reason: "handler_unavailable" };
-  }
-  // Snapshot the supplied handler map before the first await to prevent mutation races.
-  // IMPORTANT: this map is still supplied by the caller; it is not yet a trusted
-  // server-owned registry and must not be treated as production invocation authority.
-  const handlerSnapshot: Record<string, AgentHandler | undefined> = Object.create(null);
-  for (const key of Reflect.ownKeys(handlers)) {
-    if (typeof key !== "string") {
-      return { accepted: false, executable: false, reason: "handler_unavailable" };
-    }
-    const descriptor = Object.getOwnPropertyDescriptor(handlers, key);
-    if (!descriptor || !("value" in descriptor) ||
-        !(descriptor.value === undefined || typeof descriptor.value === "function")) {
-      return { accepted: false, executable: false, reason: "handler_unavailable" };
-    }
-    Object.defineProperty(handlerSnapshot, key, {
-      value: descriptor.value, enumerable: true, writable: false, configurable: false,
-    });
-  }
-  Object.freeze(handlerSnapshot);
+  // Compatibility field `handlers` is deliberately ignored. Durable execution
+  // accepts code only through the deployment-owned trusted registry.
 
   try {
     const row = await db.prepare(
