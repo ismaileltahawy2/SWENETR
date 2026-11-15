@@ -5534,7 +5534,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Dispatch persistence records queued → policy_checked → dispatched and binds the dispatch to exact task, workload, grant, policy decision and sequence.
 - [x] CircleCI passed for exact code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`.
 - CI: https://app.circleci.com/workflow/6eb59b28-c151-4bab-b513-b1d3a90acc44/job/4d9e3f04-36d4-49c5-853d-e59ca0c116fa
-- [ ] Authenticated Worker route wiring, human approval resolution, mission cancellation/aggregation persistence, retry/re-dispatch policy, queue/worker runtime and live D1/concurrency verification remain outstanding. These services are not exposed to browser routes.
+- [x] Owner and tenant-scoped human approval decision APIs, reviewer-grant issuance/revocation, approval queue metadata and integrity-checked proposal detail are implemented in server functions with exact-scope database guards.
+- [ ] Authenticated Worker/queue trigger wiring, mission cancellation/aggregation persistence, retry/re-dispatch policy, browser approval UI, and live D1/concurrency verification remain outstanding. These services have not been wired into a human-facing review screen.
 
 
 ### Prepared effect-intent boundary — 2026-11-15
@@ -5545,7 +5546,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] No adapter execution, external request, commerce write, payout, wallet movement or ledger mutation is implemented by this layer.
 - [x] CircleCI passed for exact code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`.
 - CI: https://app.circleci.com/workflow/3aabc77f-0b82-4a8f-91b1-786a7d0deccd/job/523b646a-4112-4e0c-834e-fc0646a773cc
-- [ ] Human approval creation/resolution API, authorized effect transition, adapter execution, postcondition readback, ambiguous-outcome reconciliation, authenticated Worker routes and live D1 verification remain outstanding.
+- [x] Approval creation/decision and the database transition to `authorized` or `rejected` are implemented for owner and exact-scope human reviewers.
+- [ ] Adapter execution, postcondition readback, ambiguous-outcome reconciliation, authenticated Worker/queue wiring and live D1 verification remain outstanding.
 
 
 ### Mission progress read model and dispatch expiry recovery — 2026-11-15
@@ -5556,7 +5558,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Corrected test harness to apply effect-intent migration exactly once.
 - [x] CircleCI passed for exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`.
 - CI: https://app.circleci.com/workflow/8809d117-52f4-4aa5-a802-47660491e2b3/job/bdf16234-5cd4-42da-b8a3-9d6caafa3404
-- [ ] Mission cancellation, human-review resolution, controlled retry/revision, result-read authorization, approval APIs, effect adapter execution and live D1/concurrency verification remain outstanding.
+- [x] Human-review terminal resolution, protected result-read authorization and approval APIs are implemented.
+- [ ] Mission cancellation, controlled retry/revision, effect adapter execution and live D1/concurrency verification remain outstanding.
 
 
 ### Human-review terminal resolution and effect authorization hold — 2026-11-15
@@ -5567,7 +5570,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Effect intents remain in `prepared`; the database currently rejects transitions to `authorized` or `executing` because approval/authorization service and adapter commit flow are not yet implemented. Effect preparation is not execution.
 - [x] CircleCI passed for exact code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`.
 - CI: https://app.circleci.com/workflow/c42a3791-ef3e-4e0f-bb4e-5d24a1ed76cb/job/e40d8014-41b1-4e80-920c-28b2ad44996a
-- [ ] Human approval creation/resolution, task resume with fresh grant/policy/dispatch, effect authorization, adapter execution, postcondition readback, outcome-unknown reconciliation, Worker routes and live D1 verification remain outstanding.
+- [x] Owner/human approval creation and decision plus effect authorization transition are implemented with immutable approval evidence.
+- [ ] Task resume with fresh grant/policy/dispatch, adapter execution, postcondition readback, outcome-unknown reconciliation, Worker/queue routes and live D1 verification remain outstanding.
 
 
 ### Evidence-gated human-review resolution — 2026-11-15
@@ -5578,7 +5582,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Resume from `needs_human_review` to `dispatched` is blocked until a separate fresh-authorization/re-dispatch workflow is implemented.
 - [x] CircleCI passed on exact code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`.
 - CI: https://app.circleci.com/workflow/1f38a85c-43e9-43bf-8338-56c8b66b4368/job/47045204-42bd-4fe2-87e3-4fb1ff41ee0a
-- [ ] Owner/human review UI/API, controlled resume, live D1 and concurrency verification remain outstanding.
+- [x] Owner/human review APIs and tenant-scoped approval queue/detail reads are implemented.
+- [ ] Human-facing review UI, controlled resume, live D1 and concurrency verification remain outstanding.
 
 
 ### Mission scheduler and protected result retrieval — 2026-11-15
@@ -5588,7 +5593,8 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Mission progress reader remains metadata-only; task result access uses a distinct stronger permission.
 - [x] CircleCI passed for exact code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`.
 - CI: https://app.circleci.com/workflow/09dbb0c5-d04c-4274-82c7-17a27c09cce9/job/2e96155e-010b-4c0b-a637-f0a4374c0940
-- [ ] Worker/queue trigger integration, credential-resolver production wiring, approval routes, effect authorization/execution, postcondition verification, and live D1/concurrency testing remain outstanding.
+- [x] Approval decision, reviewer grant management, scoped queue and integrity-checked detail APIs are implemented.
+- [ ] Worker/queue trigger integration, credential-resolver production wiring, browser approval UI, adapter execution, postcondition verification, and live D1/concurrency testing remain outstanding.
 
 
 ### One-shot lease claim contract clarification — 2026-11-15
@@ -5640,7 +5646,7 @@ Added a server-session owner-only approval decision endpoint for `owner`-class e
 
 ### Owner approval replay and live lease revalidation — 2026-11-15
 
-The owner decision endpoint now checks an existing idempotency record before requiring the effect to remain pending/live, so a legitimate replay returns the prior decision rather than a false rejection after the successful transition. New decisions additionally require the task's current lease to equal the effect's bound lease and enforce the task deadline against the effect expiry. Identity still comes from the configured-owner session; human-class approvals remain unavailable.
+The owner decision endpoint now checks an existing idempotency record before requiring the effect to remain pending/live, so a legitimate replay returns the prior decision rather than a false rejection after the successful transition. New decisions additionally require the task's current lease to equal the effect's bound lease and enforce the task deadline against the effect expiry. Identity still comes from the configured-owner session for owner decisions. Human decisions use a separate authenticated-user session plus an exact active tenant reviewer grant.
 
 
 ## Owner approval revocation boundary — 2026-11-15
@@ -5659,4 +5665,14 @@ Migration 0198 adds explicit reviewer grants rather than broadening the global a
 
 Human approval decisions derive the reviewer identity from the authenticated server session, require a matching live grant, reject self-approval, and persist the exact reviewer-grant ID with the immutable approval. Database guards independently verify the grant/effect/task/lease/dispatch/workload/capability/policy scope. Revoking a grant transitions its approved-but-not-started human effects to `rejected`; the execution-start guard also rechecks that the reviewer grant remains live. Human approval does not grant access outside the exact resource and policy scope.
 
-CircleCI `ci/circleci: verify` passed for exact code-and-test commit `9ccb0e1d66acb734cc378b881fbc7ad4ccdf6371`; follow-up revocation invalidation commit `12c04677ccf0f9acbfaf476e57775157ee872e79` was pending at documentation time. Local Bun and live D1 behavior remain unverified. No reviewer grants have been issued in production, no migrations have been applied to production, and no adapter execution has been enabled.
+CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and the subsequent API queue/detail commit `5ba494af9576944dabc7dfe1900a030773155b58`. Local Bun and live D1 behavior remain unverified. No reviewer grants have been issued in production, no migrations have been applied to production, and no adapter execution has been enabled.
+
+
+### Reviewer queue, proposal integrity and revocation evidence — 2026-11-15
+
+- [x] Added `listHumanAgentApprovalQueue`: returns only pending effect metadata within the current reviewer's exact tenant/resource/capability scope; excludes self-requested work and requires current task, lease, dispatch, workload, agent and policy validity.
+- [x] Added `readHumanAgentApprovalDetail`: returns the proposal payload only after the same scope checks, payload SHA-256 verification and recomputation of the full immutable effect descriptor digest.
+- [x] Reviewer grants reject wildcard tenant/resource scope and are bounded to a maximum 90-day lifetime at both API and database boundaries.
+- [x] Migration 0198 writes immutable `agent_effect_events` when grant revocation invalidates approved-but-not-started effects, then moves those effects to `rejected`. The execution-start guard independently requires a live reviewer grant.
+- [x] CircleCI passed for exact code-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and exact API queue/detail commit `5ba494af9576944dabc7dfe1900a030773155b58`.
+- [ ] Browser approval UI, route/navigation wiring, production D1 migration, live concurrency checks, and adapter execution remain unimplemented.
