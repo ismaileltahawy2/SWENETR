@@ -276,3 +276,5 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added migration `0212_ai_mission_child_claim_guards.sql`: the database rejects claim replacement before the prior lease expires, non-monotonic attempts, version drift, invalid lease windows, and reclaim attempts whose parent/child/link no longer match the required live states and deadlines.
 - Claim rows cannot be deleted; append-only attempt events remain immutable. The guard complements, rather than replaces, the conditional claim statement and preflight inspection.
 - Added SQLite regressions for early replacement and deletion rejection. Migration: `374f3e0efd50ccd40cf0a7eead6d1eafcc554c30`; tests: `3f2fe886349b26cd8de6117720d90598e1f10d3f`. CI is pending for the current head.
+
+- Added a database trigger requiring every claim-attempt event to match the current claim's task, attempt, worker, task/parent versions, timestamp, and claimed/reclaimed classification. Directly forged or stale events are rejected. Migration `1332bbd71493e86987125697435da27d0f97a1de`; regression `de483afc515c2c4c44e2d3944e18369106c91a27`.
