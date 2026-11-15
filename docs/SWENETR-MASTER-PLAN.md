@@ -1607,3 +1607,6 @@ This is a target architecture, not a claim that all specialist agents or a missi
 ### Bounded agent delegation contract — 2026-11-15
 
 Added a pure validator in `src/lib/ai/agent-delegation-contract.ts` with adversarial tests in `tests/ai-agent-delegation-contract.test.ts`. A child task must remain within the parent task's tenant, resource type/ID scope, capability set, lifetime and operation mode; delegation identities and parent linkage must match; and child expiry cannot exceed the delegation. This is a validation primitive, not an authenticated or persisted delegation runtime. Before scheduling can use it, the integration must load immutable parent/delegation records, verify revocation and expiry at the trusted server boundary, and persist child-task linkage atomically. Exact-head CI is pending.
+
+
+Delegation contract verification update (2026-11-15): CircleCI `ci/circleci: verify` succeeded on exact commit `f8cf1cf1d1ac01daaaa6b235de4a7fbfa9a6bac3`. The eight-case suite verifies the pure delegation contract boundaries. Persisted revocation enforcement, authenticated agent runtime, task scheduling and business dispatch remain unimplemented/unverified.
