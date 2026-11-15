@@ -53,10 +53,7 @@ import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { isReadCapabilityId, type ReadCapabilityId } from "../ai/capability-registry";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 import { dispatchAgentTask, type AgentDispatchResult } from "../ai/agent-orchestrator";
-import { createPublicCatalogGuideHandler } from "../ai/catalog-guide-agent";
-import { createMerchantOperationsHandler } from "../ai/merchant-operations-agent";
-import { createBuyerSupportHandler } from "../ai/buyer-support-agent";
-import { createPublicPlatformIntelligenceHandler } from "../ai/public-platform-intelligence-agent";
+import { createServerCommerceReadHandlers } from "../ai/server-commerce-read-handlers";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -788,7 +785,7 @@ async function executeAiCommerceResourceRead(
         const dispatched = await dispatchAgentTask({
           task: data,
           authorization: authorizationContext,
-          handlers: { "catalog-guide": createPublicCatalogGuideHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -801,7 +798,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -814,7 +811,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "platform-intelligence": createPublicPlatformIntelligenceHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -827,7 +824,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -840,7 +837,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "buyer-support": createBuyerSupportHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -853,7 +850,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "buyer-support": createBuyerSupportHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -866,7 +863,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
@@ -879,7 +876,7 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchAgentTask({
           task: data, authorization: authorizationContext,
-          handlers: { "merchant-operations": createMerchantOperationsHandler(db) },
+          handlers: createServerCommerceReadHandlers(db),
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
