@@ -43,3 +43,8 @@ The owner-only API now derives owner identity from the live session plus protect
 ## Owner-gated registry API slice (2026-11-15)
 
 Added `src/lib/api/agent-control-plane.functions.ts` with a session-authenticated owner guard, protected owner-ID binding, sanitized overview, and two inert draft-creation operations. Each draft and its audit event are committed in the same D1 batch. Added `src/routes/agents.tsx` and linked it from the owner center. The view intentionally omits credential references and secret material. API/UI exact-head CI remains pending; no local command was run and no production DB or deployment was changed.
+
+
+## Lifecycle controls and owner forms (2026-11-15)
+
+The owner-only console now creates inert agent and capability drafts, activates/suspends/retires agent definitions, and activates/deprecates capability versions. Every lifecycle update is paired with append-only audit evidence in the same D1 batch and is conditional on a real one-row state transition. SQL revocation cascades disable dependent grants; retirement also revokes previously suspended workload identities. The UI does not issue credentials, grants or financial effects. Exact-head CI for this newest slice is pending.
