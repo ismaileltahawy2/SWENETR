@@ -365,3 +365,12 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Verification for this increment is pending CI on the exact resulting branch head; no local Bun test run is claimed.
 
 - Reconciliation authorization remains an explicit server-boundary requirement: `reconcilerId` is audit metadata, not an authorization credential. Any future route invoking `recordMissionChildEffectReconciliation` must authenticate and authorize a privileged reconciler independently; no such route or production reconciliation permission is enabled by this ledger service.
+
+
+### Durable execution readiness bridge (2026-11-15)
+- Added `inspectMissionChildExecutionReadiness` as a read-only join across the durable execution lease, dispatch receipt, child task, parent task, and original claim attempt.
+- It verifies worker/token ownership, reserved phase, live execution and claim leases, task/parent tenant-principal bindings, task versions, read-only mode, and dispatch/expiry timestamps before reporting the reservation as ready for the next gate.
+- The result explicitly remains `executable: false` and names `trusted_handler_binding` as the next gate. It returns no handler reference, does not transition the lease to running, and cannot invoke agent code.
+- Regression coverage verifies successful inspection and rejection of a mismatched worker identity.
+- Remaining boundary: handler registration must be bound to a server-owned registry and a separate authorized invocation gate before any execution can be enabled. The legacy `dispatchAgentTask` handler path is not yet governed by this durable ledger; no claim of end-to-end durable enforcement is made.
+- CircleCI verification for this increment is pending on the exact branch head; no local test run is claimed.
