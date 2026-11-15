@@ -208,4 +208,24 @@ describe("AI agent delegation boundary", () => {
     }, child, "2026-11-15T09:02:00.000Z"))
       .toEqual({ accepted: false, reason: "invalid_delegation" });
   });
+
+  test("rejects duplicate capability declarations in parent and child task envelopes", () => {
+    expect(validateAgentDelegation({
+      ...parent,
+      capabilityIds: [...parent.capabilityIds, parent.capabilityIds[0]],
+    }, delegation, child, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "invalid_parent_task" });
+    expect(validateAgentDelegation(parent, delegation, {
+      ...child,
+      capabilityIds: [...child.capabilityIds, child.capabilityIds[0]],
+    }, "2026-11-15T09:02:00.000Z"))
+      .toEqual({ accepted: false, reason: "invalid_child_task" });
+  });
+
+  test("rejects non-ISO or timezone-ambiguous validation timestamps", () => {
+    expect(validateAgentDelegation(parent, delegation, child, "2026-11-15 09:02"))
+      .toEqual({ accepted: false, reason: "delegation_expired" });
+    expect(validateAgentDelegation(parent, delegation, child, "November 15, 2026"))
+      .toEqual({ accepted: false, reason: "delegation_expired" });
+  });
 });
