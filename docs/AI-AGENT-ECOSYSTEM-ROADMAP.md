@@ -616,3 +616,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Follow-up database hardening binds the receipt's `dispatched_at` exactly to the child row's committed `updated_at`, preventing a receipt timestamp from drifting from the atomic lifecycle transition. Migration guard commit `a45c05276271edabda88a295b6d52bc1f70f1698`.
 
 - Added `authorizeAndCommitMissionChildDispatch` as the server orchestration boundary. It snapshots caller-owned identity/authorization inputs, runs the final read-only authorization gate, and only then attempts the fresh database CAS/receipt commit. A SQLite integration regression verifies the handler is not invoked. Service implementation `7cf568b08eceefea2a1c4e2389db9916b24afe95`, integration test `20e89e3986be9a9ead2fce463cf563ff14626053`.
+
+- Dispatch persistence now repeats child/root envelope identity checks at the database CAS and immutable-receipt trigger boundaries, rather than relying solely on the preceding authorization read. Commits: migration `212d2f148d4699281b648371486d433d5f66bb5b`, CAS implementation `321741768e1bb99376722eebeee3ce2f786f7143`.
