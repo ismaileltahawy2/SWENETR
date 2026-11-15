@@ -431,3 +431,12 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Replaced direct generic dispatcher calls in the commerce API with this wrapper. The request boundary therefore no longer passes handler authority at each capability call site.
 - Added tests proving injected handler maps are ignored and authorization failures occur before database access.
 - This remains a transitional read-only path, not durable mission-child execution. The wrapper must not be reused for side-effecting agents; the deployment-owned durable registry remains empty and the durable execution path remains non-executable.
+
+
+### Atomic authorization revalidation at execution start (2026-11-15)
+
+- Hardened `startMissionChildExecution`: its compare-and-set now rechecks the immutable dispatch receipt, exact dispatched child state/version/envelope identity, policy-checked parent state/version/envelope identity, and the matching claim attempt/worker/tenant/principal binding.
+- The start transition also requires the original claim lease and both task deadlines to remain valid at the actual start instant. A previously reserved execution cannot start after parent cancellation, claim expiry, or identity/state drift.
+- Added migration `0222_ai_mission_child_execution_start_binding.sql` with a database-level guard, so direct SQL cannot bypass the same authorization chain. The actual `execution_started_at` timestamp is persisted once and made immutable.
+- Added SQLite regression coverage for parent cancellation, claim expiry while the execution lease is still live, direct-SQL bypass attempts, and persisted start timestamps.
+- The transition still returns `executable: false`; this authorizes only the durable state transition, not handler resolution or invocation. No trusted handler is enabled and no external effect can be performed through this work.
