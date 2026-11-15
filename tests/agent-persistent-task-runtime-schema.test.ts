@@ -1,7 +1,11 @@
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { claimAgentTask } from "../src/lib/agents/claim-agent-task.server";
+import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
+import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -21,17 +25,108 @@ beforeEach(() => {
   db.exec(runtimeMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
-  db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,1000)").run();
+  db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
   db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:test','test.read','record','read','internal',1,'none','policy-v1','active')").run();
-  db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:test','workload:test','cap:test','tenant:test','record','record:1','read','policy-v1',100,900,'user:owner','grant:test:idem')").run();
+  db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:test','workload:test','cap:test','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:test:idem')").run();
   db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:test','agent','agent:test','workload:test','grant:test','tenant:test','cap:test','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:test:idem')").run("a".repeat(64));
   db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:test','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:test:idem',150,150)").run("b".repeat(64),"c".repeat(64));
   db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:test','mission:test','read-one','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:test:idem',150,150)").run("d".repeat(64));
 });
 
+
+function makeD1Adapter(database: Database): D1Database {
+  function statement(sql: string, values: unknown[] = []) {
+    return {
+      bind(...nextValues: unknown[]) { return statement(sql, nextValues); },
+      async first<T>() {
+        return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
+      },
+      run() {
+        const result = database.query(sql).run(...(values as never[]));
+        return { success: true, meta: { changes: result.changes } };
+      },
+    };
+  }
+  return {
+    prepare(sql: string) { return statement(sql); },
+    async batch(statements: Array<{ run: () => { success: boolean; meta: { changes: number } } }>) {
+      const transaction = database.transaction(() => statements.map(item => item.run()));
+      return transaction();
+    },
+  } as unknown as D1Database;
+}
+
 afterEach(() => db.close());
 
 describe("persistent agent task runtime migration 0186", () => {
+
+  test("claims a dispatched task and atomically persists a validated completion", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:runtime','task:test','workload:test','grant:test','decision:test',1,?,4102444800,'dispatch:runtime:idem')").run(now);
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run("dispatch:runtime",now);
+    const claimed = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test",
+      dispatchId: "dispatch:runtime",
+      workloadId: "workload:test",
+      agentId: "agent:test",
+      idempotencyKey: "claim:runtime:idem",
+      leaseDurationSeconds: 60,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const completed = await completeAgentTask(makeD1Adapter(db), {
+      taskId: "task:test",
+      leaseId: claimed.leaseId,
+      dispatchId: "dispatch:runtime",
+      workloadId: "workload:test",
+      agentId: "agent:test",
+      leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken,
+      outputSchemaVersion: "v1",
+      result: { recordId: "record:1", read: true },
+      idempotencyKey: "complete:runtime:idem",
+    }, (version, value) => version === "v1" && typeof value === "object" && value !== null);
+    expect(completed.status).toBe("succeeded");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "succeeded" });
+    expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toMatchObject({ terminal_reason: "task_succeeded" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 2 });
+  });
+
+  test("rejects completion when the registered output schema validator rejects the result", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:reject','task:test','workload:test','grant:test','decision:test',1,?,4102444800,'dispatch:reject:idem')").run(now);
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run("dispatch:reject",now);
+    const claimed = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", dispatchId: "dispatch:reject", workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:reject:idem", leaseDurationSeconds: 60,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const result = await completeAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:reject",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, outputSchemaVersion: "v1", result: { invalid: true },
+      idempotencyKey: "complete:reject:idem",
+    }, () => false);
+    expect(result.status).toBe("rejected");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "claimed" });
+  });
+
+  test("recovers an expired running lease to human review without retry", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:recovery','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:recovery:idem')").run();
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:expired','task:test','dispatch:recovery','workload:test',1,?,100,100,101)").run("f".repeat(64));
+    db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:recovery'").run();
+    db.query("UPDATE agent_tasks SET status='running',current_dispatch_id='dispatch:recovery',current_lease_id='lease:expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const result = await recoverExpiredAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", leaseId: "lease:expired", idempotencyKey: "recovery:expired:idem",
+    });
+    expect(result.status).toBe("needs_human_review");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "needs_human_review" });
+    expect(db.query("SELECT terminal_reason FROM agent_task_leases WHERE lease_id='lease:expired'").get()).toEqual({ terminal_reason: "lease_expired_outcome_unknown" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:test'").get()).toEqual({ count: 1 });
+  });
+
   test("creates mission, task, dispatch, lease and append-only event stores", () => {
     const names = db.query("SELECT name FROM sqlite_master WHERE type='table'").all().map((row: any) => row.name);
     for (const name of ["agent_missions","agent_mission_revisions","agent_tasks","agent_task_dispatches","agent_task_leases","agent_task_events"]) {
