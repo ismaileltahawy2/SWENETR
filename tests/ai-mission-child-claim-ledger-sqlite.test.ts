@@ -543,3 +543,39 @@ test("database insert trigger rejects claims when an immutable envelope identity
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+test("claim lease cannot outlive either the child or root mission deadline", async () => {
+  for (const target of ["child", "parent"] as const) {
+    const db = await setup();
+    try {
+      const taskId = target === "child" ? childId : parentId;
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.expiresAt',?) WHERE task_id=?")
+        .run("2026-11-15T07:01:00.000Z", taskId);
+      const rejected = await claimAiMissionChildExecution(asD1(db), claimInput({
+        leaseExpiresAt: "2026-11-15T07:02:00.000Z",
+      }));
+      expect(rejected).toEqual({
+        ok: false, executable: false, reason: "claim_conflict",
+      });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  }
+});
+
+test("database insert guard rejects a lease extending beyond an envelope deadline", async () => {
+  const db = await setup();
+  try {
+    db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.expiresAt',?) WHERE task_id=?")
+      .run("2026-11-15T07:01:00.000Z", childId);
+    expect(() => db.query(`INSERT INTO ai_mission_child_claims
+      (task_id,parent_task_id,tenant_id,principal_id,worker_id,lease_token,
+       task_version,parent_version,attempt,claimed_at,lease_expires_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+      childId, parentId, tenantId, principalId, "worker-forged",
+      "forged-lease-token-000001", 0, 1, 1, now, "2026-11-15T07:02:00.000Z",
+    )).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_claims").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
