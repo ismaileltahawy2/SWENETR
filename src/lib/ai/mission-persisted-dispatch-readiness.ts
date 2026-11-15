@@ -156,10 +156,11 @@ export async function planPersistedMissionChildDispatchReadiness(
     };
   }
   const children = snapshot.children.map((child) => {
-    const descriptor = authorizationDescriptors[child.taskId];
-    const authorizationContext = descriptor && "value" in descriptor
-      ? descriptor.value as AiTaskAuthorizationContext
-      : undefined;
+    // Use the immutable server-side snapshot captured before the asynchronous
+    // ledger read. Never re-read the caller-owned authorization object here:
+    // it may have changed while the persisted snapshot was loading.
+    const authorizationContext = safeAuthorizationMap[child.taskId] as
+      AiTaskAuthorizationContext | undefined;
     return authorizationContext ? {
       stepId: child.stepId,
       taskId: child.taskId,
