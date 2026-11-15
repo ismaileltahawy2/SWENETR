@@ -19,7 +19,8 @@ CREATE INDEX idx_agent_review_notifications_inbox
 
 CREATE TRIGGER trg_agent_review_notification_insert_guard
 BEFORE INSERT ON agent_review_notifications
-WHEN NOT EXISTS (
+WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+  OR NOT EXISTS (
   SELECT 1
   FROM agent_effect_intents e
   JOIN agent_tasks t ON t.task_id=e.task_id
