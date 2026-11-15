@@ -5732,3 +5732,6 @@ CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `74a87
 - [x] Follow-up hardening: execution-attempt replay also verifies the workload's registered agent identity and the current effect digest, not only the workload ID and lease-token hash.
 - [x] Recovery revalidation now includes workload/grant validity windows, dispatch expiry, capability state, policy decision/expiry, reviewer grant validity window and revocation.
 - [x] CircleCI passed for the replay-binding commit `e96086611f542a85b4ba3b8c93a554cdb17af0a4` and full-authority recovery commit `6e57466e526597bb5747b1da42f1d2564333f5c8`.
+
+
+- [x] Recovery uses the server clock internally; callers cannot supply or override the timestamp used to determine expiry or write outcome evidence. CircleCI passed for `5499bd9d821740e18391054bcd154d64855c9eb2`.
