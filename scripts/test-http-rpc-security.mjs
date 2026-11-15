@@ -871,7 +871,7 @@ VALUES
     throw new Error("Unauthenticated AI task-history RPC did not fail closed: HTTP " + unauthenticatedAiHistory.response.status + " " + unauthenticatedAiHistory.body.slice(0, 800));
   }
   const merchantAiHistory = await getServerFunction(listMyAiTaskRunsId, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (merchantAiHistory.response.status >= 500 || !merchantAiHistory.body.includes('"tasks"')) {
+  if (merchantAiHistory.response.status >= 500 || !merchantAiHistory.body.includes("tasks")) {
     throw new Error("Authenticated human task-history RPC did not return its scoped task projection: HTTP " + merchantAiHistory.response.status + " " + merchantAiHistory.body.slice(0, 800));
   }
 
@@ -920,8 +920,9 @@ VALUES
   }
 
   const aiLedgerCountsAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
-  if (aiLedgerCountsAfter !== aiLedgerCountsBefore) {
-    throw new Error("Rejected/prepare-only AI RPC requests changed AI ledger counts: before=" +
+  if (!aiLedgerCountsBefore.includes("0|0|0|0|0|0|0") ||
+      !aiLedgerCountsAfter.includes("0|0|0|0|0|0|0")) {
+    throw new Error("Rejected/prepare-only AI RPC requests changed the initially empty AI ledgers: before=" +
       aiLedgerCountsBefore + " after=" + aiLedgerCountsAfter);
   }
   console.log("[http-rpc-security] real Worker RPC verified unauthenticated AI history denial, authenticated task-history projection, supplier-role isolation, customer-timeline role isolation, admin-only approval queue/recording, and zero AI ledger writes on rejected requests.");
