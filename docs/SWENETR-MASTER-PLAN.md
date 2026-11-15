@@ -1541,3 +1541,6 @@ Pass 23 follow-through: the Worker/RPC harness now also creates one valid mercha
 ### AI admin transport and role gates — Pass 24 (2026-11-15)
 
 Added `docs/SWENETR-AI-ADMIN-TRANSPORT-AND-ROLE-GATES-PASS24-20261115.md`. The source inventory showed the admin-wide `listRecentAiTasks` export was missing from the generated transport-ID contract. Added it as the ninth AI function, configured an isolated test-only `SWENETR_ADMIN_USER_ID` binding, and added real Worker RPC tests for non-admin denial plus configured-admin access to the task index and pending-approval queue. No production identity/configuration or authorization behavior changed. Exact-head CI pending.
+
+
+Pass 24 follow-through: the configured local AI admin also passes the approval authorization gate and reaches the missing-task lookup in a negative fixture; no approval record is written. This confirms the test-only admin binding is exercised without authorizing an actual approval or dispatch.
