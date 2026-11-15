@@ -13,7 +13,8 @@ The route inventory includes `listRecentAiTasks`, the admin-wide AI task index, 
 - Extended the Worker HTTP/RPC harness to verify:
   - non-admin merchant is denied the admin-wide task index;
   - configured admin can read the admin-wide task index;
-  - configured admin can read the pending-approval queue.
+  - configured admin can read the pending-approval queue;
+  - configured admin passes the approval authorization gate and reaches the missing-task lookup, without creating approval evidence.
 - Retained the non-admin approval-queue and approval-recording denial checks.
 
 ## Safety and limits
