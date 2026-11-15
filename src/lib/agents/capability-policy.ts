@@ -69,6 +69,9 @@ const isNonEmpty = (value: string): boolean =>
 const isFiniteEpoch = (value: number): boolean =>
   Number.isSafeInteger(value) && value >= 0;
 
+const isApprovalClass = (value: unknown): value is ApprovalClass =>
+  value === "none" || value === "human" || value === "owner";
+
 /**
  * Evaluate one exact, resource-scoped grant.
  *
@@ -94,6 +97,8 @@ export function evaluateCapabilityGrant(
   const principalFieldsValid =
     isNonEmpty(principal.principalId) &&
     isNonEmpty(principal.tenantId) &&
+    typeof principal.authenticated === "boolean" &&
+    typeof principal.active === "boolean" &&
     (principal.principalType === "agent" ||
       principal.principalType === "service" ||
       principal.principalType === "user");
@@ -108,11 +113,10 @@ export function evaluateCapabilityGrant(
     isNonEmpty(grant.policyVersion) &&
     isFiniteEpoch(grant.notBeforeEpochSeconds) &&
     isFiniteEpoch(grant.expiresAtEpochSeconds) &&
+    grant.expiresAtEpochSeconds > grant.notBeforeEpochSeconds &&
     (grant.revokedAtEpochSeconds === null ||
       isFiniteEpoch(grant.revokedAtEpochSeconds)) &&
-    (grant.approvalClass === "none" ||
-      grant.approvalClass === "human" ||
-      grant.approvalClass === "owner");
+    isApprovalClass(grant.approvalClass);
   const requestFieldsValid =
     isNonEmpty(request.tenantId) &&
     isNonEmpty(request.capability) &&
@@ -206,6 +210,10 @@ export function isCapabilityGrantSubset(
     !isFiniteEpoch(child.expiresAtEpochSeconds) ||
     !isFiniteEpoch(parent.notBeforeEpochSeconds) ||
     !isFiniteEpoch(parent.expiresAtEpochSeconds) ||
+    !isApprovalClass(child.approvalClass) ||
+    !isApprovalClass(parent.approvalClass) ||
+    child.expiresAtEpochSeconds <= child.notBeforeEpochSeconds ||
+    parent.expiresAtEpochSeconds <= parent.notBeforeEpochSeconds ||
     child.revokedAtEpochSeconds !== null ||
     parent.revokedAtEpochSeconds !== null
   ) {
