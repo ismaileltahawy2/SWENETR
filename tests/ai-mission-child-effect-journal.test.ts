@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMissionChildEffectContract } from "../src/lib/ai/mission-child-effect-journal";
+import { createMissionChildEffectContract, hashMissionChildEffectPayload } from "../src/lib/ai/mission-child-effect-journal";
 
 test("same logical external effect has a stable idempotency key", () => {
   const input = {
@@ -27,4 +27,25 @@ test("invalid effect identities fail closed", () => {
   expect(createMissionChildEffectContract({
     taskId: "task-1", agentId: "order-agent", attempt: 0, effectName: "create-order",
   }, "provider_keyed")).toBeNull();
+});
+
+
+test("effect payload digest is canonical across object key order", async () => {
+  const first = await hashMissionChildEffectPayload({
+    order: { amount: 120, currency: "EGP" },
+    merchantId: "merchant-1",
+  });
+  const reordered = await hashMissionChildEffectPayload({
+    merchantId: "merchant-1",
+    order: { currency: "EGP", amount: 120 },
+  });
+  expect(first).toMatch(/^[a-f0-9]{64}$/);
+  expect(reordered).toBe(first);
+});
+
+test("effect payload digest changes when the payload changes and rejects non-JSON data", async () => {
+  const first = await hashMissionChildEffectPayload({ amount: 120 });
+  const changed = await hashMissionChildEffectPayload({ amount: 121 });
+  expect(first).not.toBe(changed);
+  expect(await hashMissionChildEffectPayload({ amount: undefined })).toBeNull();
 });
