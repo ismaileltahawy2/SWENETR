@@ -96,7 +96,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "succeeded" });
     expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toMatchObject({ terminal_reason: "task_succeeded" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 2 });
-    expect(db.query("SELECT output_schema_version,result_sha256 FROM agent_task_results WHERE task_id='task:test'").get()).toMatchObject({ output_schema_version: "v1" });
+    expect(db.query("SELECT output_schema_version,result_sha256,result_json FROM agent_task_results WHERE task_id='task:test'").get()).toMatchObject({ output_schema_version: "v1", result_json: '{"read":true,"recordId":"record:1"}' });
     expect(() => db.query("UPDATE agent_task_results SET result_json='{}' WHERE task_id='task:test'").run()).toThrow();
   });
 
