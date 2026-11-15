@@ -5420,3 +5420,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Declared `humanReviewResolved` in `TaskTransitionEvidence`, matching the existing fail-closed transition guard and regression tests.
 - [ ] Exact-head CI for this correction is pending; prior green checkpoint does not cover this commit.
 - **Boundary:** type-contract correction only; no runtime dispatch, queue, lease persistence, external effect, production migration, deployment or public release.
+
+
+### Persistent task runtime architecture contract — 2026-11-15
+
+- [x] Specified immutable mission/task intent, append-only plan revisions and task events, dispatch-to-workload binding, lease-token hashing and generation fencing.
+- [x] Defined atomic claim, heartbeat, completion, expiry/recovery and payload-bound idempotency contracts.
+- [x] Explicitly blocked blind replay after unknown outcomes and excluded all financial/external effect adapters.
+- [x] Added `docs/AI-AGENT-P0-PERSISTENT-TASK-RUNTIME-20261115.md`.
+- [ ] Migration 0186, repository implementation and SQLite-backed concurrency tests are not yet implemented.
+- [ ] Exact-head CircleCI for the task evidence type correction and this documentation commit is pending.
+- **Boundary:** architecture specification only; no D1 migration application, queue, worker dispatch, external effect, production database, deployment or public release.
