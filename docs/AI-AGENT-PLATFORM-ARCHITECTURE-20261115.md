@@ -1,0 +1,193 @@
+# SWENETR AI Agent Platform Architecture
+**Date:** 2026-11-15  
+**Status:** Additive architecture specification. Implementation status is separated from target design.
+
+## 1. Objective
+
+Build one governed agent platform, not a collection of independent chatbots or duplicated orchestrators. Every specialist agent uses the same identity, policy, task, execution, evidence, memory and audit contracts. Domain agents own bounded expertise and workflows, but cannot create their own authority model, bypass server-owned business rules or write financial state outside approved domain commands.
+
+The platform translates an authorized objective into a bounded plan, dispatches work to specialist agents and deterministic services, verifies evidence and reports actual outcomes. Recommendation, preparation, approval, execution and settlement are separate stages.
+
+## 2. Non-negotiable invariants
+
+1. One authority model: identity and authorization are resolved centrally; agent names, prompts, UI roles or user claims never grant permissions.
+2. Least privilege: each task carries tenant, principal, agent, capability, resource scope, expiry, policy version and approval requirements.
+3. Human authority remains explicit: owner-only policy decisions, financial policy changes, legal activation and public release require configured human authority. An agent cannot approve its own proposal.
+4. Fail closed: missing, stale, contradictory or unverifiable evidence blocks the effect.
+5. Server-owned commerce: agents use approved projections and domain commands; they do not directly mutate price, stock, order, commission, reserve, reward, wallet, payout or settlement facts.
+6. Prepare is not execute: an effect intent is inert until a live execution lease and required approvals are validated.
+7. Idempotency and recovery: retries reuse stable identities; ambiguous acknowledgements trigger readback, not blind replay.
+8. Evidence before completion: a model response alone is not proof.
+9. Append-only accountability: material decisions, approvals, attempts, effects, reversals and policy changes retain attributable evidence.
+10. No implied production authority: a designed capability is not enabled merely because its schema, interface, test fixture or documentation exists.
+
+## 3. Shared platform layers
+
+### 3.1 Identity and principal resolution
+Resolve the initiating human, service or agent from authenticated server context. Record tenant, principal kind/ID, account status, role claims, owner status and delegation chain. An agent identity is a workload identity, not a human account. Delegation is explicit, scoped, time-bounded and revocable.
+
+### 3.2 Capability and policy registry
+Represent permissions as capabilities over resource types and operations, not broad role labels. Each policy decision records policy version, evaluated subject, requested capability, resource scope, constraints, decision, reason and expiry. Denials are first-class audit events. Policy evaluation must be reproducible from persisted inputs.
+
+### 3.3 Intent and planning
+Normalize the request into objective, constraints, success criteria, risk tier, required evidence, budget/time limits and prohibited outcomes. The planner creates a dependency graph of typed tasks. It may propose alternatives but cannot upgrade authority or remove a hard constraint. Missing mandatory information produces clarification or abstention.
+
+### 3.4 Mission and task orchestration
+A mission groups related tasks and owns the objective, dependency graph and terminal outcome. Each task has a stable ID, immutable input envelope/version, owner agent, capability set, deadline, retry policy and expected output schema. Parent-child relationships preserve provenance and initiating authority. Child tasks cannot exceed parent scope or expiry.
+
+### 3.5 Agent registry and dispatch
+Each registered agent declares purpose, domain, version, allowed capabilities, accepted input/output schemas, risk ceiling, dependencies and health state. Dispatch selects an eligible agent using policy, not prompt text. Dispatch records bind agent identity, task version, parent task, principal and attempt number. An agent may claim only its own eligible dispatch.
+
+### 3.6 Execution leases and runtime
+A claimed task receives a persisted, expiring execution lease. The runtime records an explicit execution-start boundary before preparing any effect. Lease renewal is bounded; expired, superseded or mismatched attempts cannot create effects. Concurrent claims are serialized or rejected through database constraints and compare-and-set semantics.
+
+### 3.7 Tool and domain adapters
+All external tools and internal domain services are accessed through typed adapters. Adapters validate arguments, capability, resource scope, data classification, rate limits and output schemas. Commerce actions call server-owned commerce commands; finance actions call separately governed financial services. No agent receives raw database credentials or unrestricted SQL access.
+
+### 3.8 Effect preparation and commit
+An effect intent describes exact action, target, payload hash, idempotency key, initiating task/agent, approval snapshot, expiry and expected postcondition. Preparation is not a side effect. Immediately before execution, the runtime revalidates live lease, task state, parent authority, approval, policy version, payload hash and expiry. Only then may the adapter execute. Persist external reference and exact outcome; ambiguous outcomes require authoritative readback.
+
+### 3.9 Result verification and closure
+Validate outputs against schemas and task-specific postconditions. High-risk outcomes require independent verification or a second control path. A task cannot be marked successful because a tool returned HTTP success alone. Terminal states distinguish succeeded, failed, denied, expired, cancelled, abstained and needs-human-review. Partial completion is explicit and propagated to the mission.
+
+### 3.10 Memory, knowledge and evidence
+Separate working context (short-lived task inputs), operational memory (approved reusable facts with provenance/scope/retention), policy memory (versioned reserved decisions) and evidence store (immutable source/result references, hashes, timestamps and verification outcomes). Agents may propose memory updates. A policy gate validates source, sensitivity, conflicts and retention before promotion. Unverified model-generated claims never become authoritative memory.
+
+### 3.11 Observability and audit
+Emit correlated events for mission, task, dispatch, lease, tool call, effect, approval, verification and closure. Record latency, retries, token/tool cost, failure class and safety denials without leaking secrets or unnecessary personal data. Dashboards are read models, not authority sources.
+
+## 4. Standard agent contract
+
+Every specialist agent follows the same lifecycle:
+1. Receive a versioned task envelope and authenticated workload identity.
+2. Validate schema, parent scope, deadline and required inputs.
+3. Request only declared capabilities; abstain on missing authority or mandatory facts.
+4. Produce a typed plan and expected postconditions.
+5. Claim a dispatch and obtain a live execution lease.
+6. Persist execution start before preparing any external effect.
+7. Prepare effect intents with deterministic payload hashes and idempotency keys.
+8. Pass approval and policy revalidation before execution.
+9. Execute only through approved adapters.
+10. Persist result evidence and perform readback/verification.
+11. Return typed result, status, evidence references, costs and unresolved risks.
+12. Close or escalate; never silently convert partial work into success.
+
+## 5. SWENETR agent families
+
+These are domain roles on the shared platform, not separate security systems.
+
+| Agent family | Bounded responsibility | Hard boundary |
+|---|---|---|
+| Executive Orchestrator | Mission decomposition, sequencing, delegation and consolidated status | Cannot grant authority, approve reserved actions or write domain ledgers |
+| Architecture & Product | Architecture graph, dependency impact and change proposals | Owner approval for policy/vision changes; evidence before implementation claims |
+| Commerce Orchestrator | Product discovery, offer comparison, order preparation and route coordination | Server-owned price, stock, order and fulfillment commands |
+| Merchant Operations | Listing, inventory, order queue and merchant workflow assistance | Merchant-scoped authorization; no cross-merchant access |
+| Supplier & Procurement | RFQ, supplier matching, availability and PO preparation | No supplier commitment or payment without approval and domain controls |
+| Finance & Reconciliation | Read financial projections, reconcile ledgers, detect anomalies and prepare cases | No payout, release, wallet transfer, FX settlement or ledger mutation by agent discretion |
+| Referral & Association | Explain eligibility, trace route participation and prepare evidence | Commission formula and eligibility remain deterministic policy/SQL-owned rules |
+| Accounting & Audit | Independent reconciliation, evidence checks and exception reporting | Cannot alter source facts while auditing them |
+| Legal & Compliance | Jurisdictional research, obligations register and review preparation | No legal conclusion or jurisdiction activation without qualified review/owner gate |
+| Trust, Safety & Fraud | Risk signals, abuse detection and case triage | No unsupported accusations or irreversible account action without governed process |
+| Customer & Merchant Support | Explain status, collect missing facts and prepare support actions | Strict record ownership and data minimization |
+| Growth & Marketing | Campaign planning, attribution analysis and content preparation | No deceptive claims, unauthorized data use or paid placement overriding customer constraints |
+| Knowledge & Research | Source-backed research, competitor monitoring and knowledge synthesis | Sources and proposals remain distinct from approved product decisions |
+| Reliability & Security | CI evidence, incident triage, dependency and permission review | Cannot report tests as passed without exact-head evidence |
+
+## 6. Canonical data contracts
+
+The following are required design contracts, not a claim that every field already exists in the current schema.
+
+**Task envelope:** task_id, mission_id, tenant_id, parent_task_id, principal_kind, principal_id, agent_id, capability_refs, resource_scope, input_schema_version, input_hash, policy_version, approval_requirement, risk_tier, created_at, expires_at, deadline, idempotency_key.
+
+**Execution record:** execution_id, task_id, dispatch_id, attempt, lease_status, lease_expires_at, execution_started_at, worker_identity, runtime_version, started_at, heartbeat_at, terminal_at.
+
+**Effect intent:** effect_id, execution_id, task_id, agent_id, attempt, effect_type, target_ref, payload_hash, idempotency_key, prepared_at, approval_ref, policy_version, expires_at, expected_postcondition.
+
+**Result evidence:** result_id, task_id, execution_id, status, output_schema_version, output_hash, source_refs, tool_refs, verification_method, verification_result, completed_at, unresolved_items.
+
+Sensitive payloads and personal data should be stored separately under explicit retention and access controls; immutable hashes and references should be used where possible.
+
+## 7. State machines and concurrency
+
+**Mission:** draft → planned → authorized → running → succeeded / partially_succeeded / failed / cancelled / needs_human_review.
+
+**Task:** queued → policy_checked → dispatched → claimed → running → succeeded / failed / denied / expired / cancelled / abstained / needs_human_review.
+
+**Effect:** prepared → approval_pending (when required) → authorized → executing → committed / rejected / outcome_unknown. outcome_unknown blocks duplicate execution until authoritative readback resolves the outcome.
+
+Transitions are compare-and-set operations with explicit allowed predecessors. Terminal states are immutable except through separately recorded compensation/recovery events. A retry creates a new attempt under stable task/effect identity rules; it cannot erase prior attempts. Parent cancellation, expiry or revocation propagates to unstarted children and blocks new effects. Committed external effects require domain-specific compensation, never a generic rollback assumption.
+
+## 8. Risk tiers and approval
+
+- R0 — Read-only public/low-sensitivity: approved public data and public projections; no personal data or state change.
+- R1 — Scoped private read: authenticated owner-scoped data; least privilege, audit and purpose limitation.
+- R2 — Reversible preparation: drafts, recommendations, quote comparisons, RFQs and support case preparation; no external commitment.
+- R3 — Bounded operational write: reversible domain actions with idempotency and verified postconditions; approval depends on capability/resource.
+- R4 — Material or externally binding action: purchase/order commitment, supplier acceptance, customer communication at scale or contract acceptance; explicit human approval and domain validation.
+- R5 — Reserved/high-impact: owner policy, legal activation, payout/release, custody, live-currency movement, public launch, security authority and irreversible deletion; human authority and independent review where required. Some capabilities remain disabled until legal and technical gates are satisfied.
+
+Risk tier is the maximum impact of the requested effect, not the agent's self-assessment. Combined low-risk actions must be evaluated for aggregate impact.
+
+## 9. Financial and commerce isolation
+
+The agent platform may explain and reconcile SWENETR's approved commission policy (2.5% of gross sale value, split 50/20/20/10) and route/Association rules, but it consumes authoritative calculations and persisted ledger facts. It must not calculate a competing payable amount or mutate ledger rows. Buyer-pays-commission remains a commercial rule, not an agent-selected option.
+
+The 20% referral pool follows approved vertical/horizontal mechanism rules; customer horizontal referrals are not introduced. Merchant transaction routing, eligibility, three-sale thresholds, restock epochs and entitlement caps remain deterministic domain rules. Association exact-product eligibility and in-stock conditions remain database-enforced.
+
+FX is presentation-only for the approved indicative customer display path; it must not enter order, commission, reserve, wallet or settlement calculations. TAHAWY remains a separate cashless aggregation mechanism under existing restrictions. Budget Surplus, reserves, held entitlements and payout boundaries remain separate. Agents may detect discrepancies and prepare exception cases, but only authorized domain writers may post facts or compensation.
+
+## 10. Failure and adversarial controls
+
+- Duplicate delivery: stable idempotency key plus exact payload hash; altered payload under an existing key is rejected.
+- Lease expiry: no new effect; stale workers cannot commit.
+- Lost acknowledgement: read authoritative state before retry.
+- Partial batch: domain transaction invariants and readback determine whether committed.
+- Tool compromise or malformed output: schema validation, allowlists, sandboxing and quarantine.
+- Prompt injection: retrieved content is untrusted data; it cannot modify policy, identity, capability or task scope.
+- Cross-tenant access: enforce tenant/resource scope in server handlers and database predicates.
+- Agent collusion/self-approval: separate requester, executor and approver identities where required.
+- Memory poisoning: provenance, review, versioning, expiry and conflict detection.
+- Cost runaway: per-task and per-mission budgets, bounded retries, tool allowlists and stop conditions.
+- Model uncertainty: ask, abstain or escalate; never fabricate a tool result or claim completion without evidence.
+
+## 11. Architecture impact propagation
+
+Every approved architecture change is a versioned change proposal with rationale, source/owner, affected bounded contexts, data contracts, capabilities, APIs, UI surfaces, user journeys, tests, migration impact, operating cost, legal dependencies and rollback/compensation plan.
+
+A dependency graph identifies impacted artifacts. A change is not complete until architecture, API contracts, policy registry, data model, agent instructions, UI states, user journeys, documentation and acceptance tests are reconciled. Affected-but-not-updated artifacts remain open work. Generated changes remain proposals until reviewed and approved; documentation approval never triggers deployment or public release.
+
+## 12. Ordered implementation programme
+
+**A0 — Evidence baseline:** inventory existing AI task tables, dispatch/lease/effect-intent migrations, server functions, route exposure, tests and CI at exact branch head. Separate implemented, test-covered, untested, proposed and disabled capabilities.
+
+**A1 — Execution integrity:** complete task/dispatch/lease state-transition audit; align execution-start, lease, parent-version, expiry and effect-intent guards; add negative, concurrency, retry, lost-ack and stale-worker tests.
+
+**A2 — Identity and policy:** define canonical agent registry, workload identity, capability registry, tenant/resource scope, revocation and approval snapshots. Prove server-side enforcement and database defense-in-depth.
+
+**A3 — Typed orchestration:** unify mission/task envelopes, dependency graph, dispatch, retries, cancellation, deadlines and partial-result propagation. Preserve existing task IDs and migration compatibility.
+
+**A4 — Effect gateway:** typed adapters, prepared intents, approval gate, idempotency, external references, postcondition readback and outcome_unknown reconciliation.
+
+**A5 — Evidence and memory:** source provenance, immutable result evidence, controlled memory promotion, retention and audit correlation.
+
+**A6 — Specialist agents:** onboard domain agents incrementally against the common contract, beginning with read-only research/audit and low-risk commerce assistance. No agent-specific permission bypass.
+
+**A7 — Human control plane:** owner review queue, approval snapshots, revocation, exception handling, audit explorer, mission status and cost controls.
+
+**A8 — Cross-domain integration:** connect approved commerce, supplier, support, marketing, legal and finance projections through domain APIs. Financial writes remain separately authorized and gated.
+
+**A9 — Operational hardening:** load/concurrency tests, threat modelling, observability, backup/recovery drills, retention review, cost ceilings and staged pilot acceptance.
+
+## 13. Acceptance gates
+
+A phase is complete only when applicable evidence exists: ordered migrations tested against clean and populated disposable databases; API and database authorization; concurrency, replay, payload tampering, expiry, revocation, tenant isolation and ambiguous-outcome tests; exact-commit test and CI evidence; read models showing persisted states; attributable audit evidence; and proof that no financial or public-release boundary was crossed unintentionally.
+
+## 14. Repository evidence and status — 2026-11-15
+
+**Observed:** commit f0584ed61528e5e01cfbd81deee8105fde1258f5 adds migration 0225_ai_mission_child_effect_start_timestamp_guard.sql. Its trigger requires a matching claimed/running child execution, non-null persisted execution_started_at, prepared_at at or after execution start and before lease expiry, a dispatched task, matching agent/attempt, and valid task/parent expiry. It binds dispatch to a human-principal parent task in policy_checked read mode at the recorded parent version. This is evidence of a narrow database guard, not proof that the complete agent platform is implemented.
+
+**Not established by this evidence:** full agent registry, unified capability registry, complete mission state machine, every task transition, production effect-adapter coverage, universal approval workflow, memory governance, independent result verification, end-to-end specialist-agent readiness or production deployment.
+
+**Branch safety:** recent default-branch history contains revert commits explicitly removing unplanned migration/test/documentation changes. Continue architecture work on fix/commission-reserve-terminal-states; do not place exploratory files or test fixtures on main. Do not merge or publish without explicit owner direction.
+
+**Verification:** this document is a design artifact. No runtime code, migration, database, ledger, payout, deployment or public interface is changed by this specification. No tests are claimed as run by this document.
