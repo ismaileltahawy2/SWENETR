@@ -51,11 +51,37 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function canonicalJson(value: unknown): string | null {
+  const seen = new Set<object>();
+  const normalize = (item: unknown): unknown | typeof INVALID => {
+    if (item === null || typeof item === "string" || typeof item === "boolean") return item;
+    if (typeof item === "number") return Number.isFinite(item) ? item : INVALID;
+    if (typeof item !== "object") return INVALID;
+    if (seen.has(item)) return INVALID;
+    seen.add(item);
+    try {
+      if (Array.isArray(item)) {
+        const values = item.map(normalize);
+        return values.some(value => value === INVALID) ? INVALID : values;
+      }
+      const prototype = Object.getPrototypeOf(item);
+      if (prototype !== Object.prototype && prototype !== null) return INVALID;
+      const output: Record<string, unknown> = {};
+      for (const key of Object.keys(item).sort()) {
+        const normalized = normalize((item as Record<string, unknown>)[key]);
+        if (normalized === INVALID) return INVALID;
+        output[key] = normalized;
+      }
+      return output;
+    } finally {
+      seen.delete(item);
+    }
+  };
+  const INVALID = Symbol("invalid-json-value");
+  const normalized = normalize(value);
+  if (normalized === INVALID) return null;
   try {
-    const serialized = JSON.stringify(value);
-    if (typeof serialized !== "string") return null;
-    const parsed: unknown = JSON.parse(serialized);
-    if (parsed === null || typeof parsed !== "object") return null;
+    const serialized = JSON.stringify(normalized);
+    if (typeof serialized !== "string" || new TextEncoder().encode(serialized).byteLength > 65536) return null;
     return serialized;
   } catch {
     return null;
@@ -76,9 +102,11 @@ export async function completeAgentTask(
   ) return { status: "invalid_request" };
 
   const resultJson = canonicalJson(input.result);
-  if (!resultJson || !validateOutput(input.outputSchemaVersion,input.result)) {
-    return { status: "rejected" };
-  }
+  if (!resultJson) return { status: "rejected" };
+  let outputValid = false;
+  try { outputValid = validateOutput(input.outputSchemaVersion,input.result) === true; }
+  catch { outputValid = false; }
+  if (!outputValid) return { status: "rejected" };
   const resultSha256 = await sha256Hex(resultJson);
   const tokenHash = await sha256Hex(input.leaseToken);
   const now = Math.floor(Date.now()/1000);
