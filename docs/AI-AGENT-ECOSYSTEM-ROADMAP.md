@@ -746,3 +746,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 
 - Migration 0225 binds each effect intent's prepared timestamp to the immutable execution start timestamp; pre-start effect intents are rejected.
 - Added SQLite regression coverage for pre-start rejection and post-start acceptance.
+
+
+### Settlement timestamp consistency — 2026-11-15
+
+- Migration 0226 and the settlement service now reject terminal timestamps earlier than the persisted execution start; expired-before-start remains a separate null-start path.
+- Added SQLite regression checks for both service and direct SQL.
