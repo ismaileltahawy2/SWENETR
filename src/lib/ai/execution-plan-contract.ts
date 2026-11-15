@@ -183,9 +183,10 @@ export type AiExecutionPlanReadiness =
   | { accepted: false; reason: "invalid_plan" | "dependency_missing" | "dependency_cycle" };
 
 /**
- * Derives deterministic readiness from a validated declarative plan and
- * persisted predecessor outcomes. This is a pure planning helper: it does
- * not claim, invoke, or dispatch a task.
+ * Derives deterministic readiness from a plan previously accepted by
+ * validateAiExecutionPlan and authoritative predecessor outcomes. This helper
+ * rechecks graph shape but does not re-authenticate task scope or recompute the
+ * plan digest. It is pure: it does not claim, invoke, or dispatch a task.
  */
 export function deriveAiExecutionPlanReadiness(
   planInput: unknown,
