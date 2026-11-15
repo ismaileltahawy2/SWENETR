@@ -44,7 +44,7 @@ describe("read-only mission child recovery assessment", () => {
       children: [
         child("leased-expired", "task-leased-expired", "queued", {
           updatedAt: "2026-11-14T10:00:00.000Z",
-          expiresAt: "2026-11-14T11:00:00.000Z",
+          expiresAt: "2026-11-14T12:30:00.000Z",
           leaseExpiresAt: "2026-11-14T12:01:00.000Z",
         }),
         child("leased-stale", "task-leased-stale", "queued", {
@@ -155,4 +155,16 @@ test("rejects an active lease attached to a child outside the queued state", () 
       leaseExpiresAt: "2026-11-14T12:01:00.000Z",
     })],
   })).toMatchObject({ accepted: false, executable: false, reason: "invalid_child" });
+});
+
+test("rejects a live claim whose lease extends beyond the child task deadline", () => {
+  expect(assessMissionChildRecovery({
+    parentTaskId, now, staleAfterMs: 1_000,
+    children: [child("overdue-lease", "task-overdue-lease", "queued", {
+      expiresAt: "2026-11-14T11:59:00.000Z",
+      leaseExpiresAt: "2026-11-14T12:01:00.000Z",
+    })],
+  })).toMatchObject({
+    accepted: false, executable: false, reason: "invalid_child",
+  });
 });
