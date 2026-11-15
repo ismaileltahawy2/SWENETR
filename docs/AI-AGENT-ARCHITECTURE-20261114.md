@@ -383,3 +383,10 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Added an integration regression that drives claim → policy_checked → authorized durable dispatch → execution preparation and verifies the persisted lease remains in `reserved`.
 - The legacy `dispatchAgentTask` direct handler path remains separate and is not yet governed by this durable service. Server-owned handler binding and a single authorized invocation boundary remain prerequisites before execution can be enabled.
 - Verification for this exact increment is pending CI; no local test run is claimed.
+
+
+### Handler-registry trust boundary correction (2026-11-15)
+- The current final-authorization API still receives a handler map from its caller. It snapshots own data properties to prevent accessor execution and mutation races, but this does **not** make the map server-owned or establish trusted invocation authority.
+- The trusted handler registry is therefore still an open security gate, not a completed control. No handler invocation may be enabled on the basis of the current map.
+- Required next implementation: remove caller-supplied handler maps from public orchestration inputs; resolve handlers only through a module/server-owned immutable registry with an explicit version and deployment-controlled registrations. Default registry must remain empty/fail-closed until reviewed handlers and authorization bindings are implemented.
+- The legacy `dispatchAgentTask` path also accepts caller-supplied handlers and remains a separate bypass surface until it is refactored to the same registry and durable execution boundary or disabled.
