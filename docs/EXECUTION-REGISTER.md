@@ -1033,3 +1033,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - This CI run includes the deterministic readiness helper and its tests for success progression, waiting descendants, failure propagation, independent branches, approval/warning outcomes, explicit policy skip, timeout, cancellation, stale outcomes, invalid outcome maps, duplicate dependency edges and cycles.
 - The result confirms the configured CI workflow for this exact commit only. It does not establish production D1 state, persisted delegation grants/revocation, an active scheduler, agent dispatch or business command execution.
 - PR #76 remains a review artifact; no merge, deployment or publication was performed.
+
+
+## D2 task/delegation contract hardening — 2026-11-15
+
+- `aiTaskEnvelopeSchema` now rejects duplicate capability IDs for both parent and child envelopes; resource uniqueness and tenant consistency remain enforced.
+- `validateAgentDelegation` now requires strict offset-aware ISO current-time input, closing permissive Date.parse acceptance of timezone-ambiguous/natural-language values.
+- Added regression tests for duplicate parent/child capability declarations and ambiguous current-time strings.
+- The readiness helper's precondition is now explicit: callers must supply a plan already accepted by `validateAiExecutionPlan`; readiness rechecks graph structure but does not authenticate task scope or recompute the digest.
+- Latest exact-head CI was pending at commit `56483c3795edefabe989c125c3c80e6e73e4698e`; documentation updates followed, so verify the latest PR HEAD before claiming the new tests passed.
+- No persistence, dispatch, business command, financial operation, migration or deployment added.
