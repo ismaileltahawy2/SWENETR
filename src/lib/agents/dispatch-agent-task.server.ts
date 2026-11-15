@@ -8,6 +8,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   authorizeAgentCapability,
+  type AgentAuthorizationResult,
   type VerifiedAgentWorkload,
 } from "./authorize-capability.server";
 
@@ -116,7 +117,7 @@ export async function dispatchAgentTask(
   if (!dependencies || dependencies.pending_count !== 0) return { status: "not_ready" };
 
   const policyIdempotencyKey = input.idempotencyKey+":policy:"+crypto.randomUUID();
-  let authorization;
+  let authorization: AgentAuthorizationResult;
   try {
     authorization = await authorizeAgentCapability(db,principal,{
       tenantId:row.tenant_id,
