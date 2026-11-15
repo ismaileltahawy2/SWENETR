@@ -152,12 +152,21 @@ function DeveloperBudgetSurplusPage() {
             <span>فتح الدفتر ←</span>
           </a>
           {ownerModules.map((module) => (
-            <article className="sw-owner-module" key={module.id}>
-              <span className="sw-overline">وحدة قابلة للتوسّع</span>
-              <h3>{module.title}</h3>
-              <p>{module.description}</p>
-              <small>{module.status}</small>
-            </article>
+            {module.id === "agents" ? (
+              <a className="sw-owner-module" href="/agents" key={module.id}>
+                <span className="sw-overline">متاحة جزئيًا</span>
+                <h3>{module.title}</h3>
+                <p>{module.description}</p>
+                <small>فتح سجل الوكلاء — صلاحية المالك مطلوبة على الخادم</small>
+              </a>
+            ) : (
+              <article className="sw-owner-module" key={module.id}>
+                <span className="sw-overline">وحدة قابلة للتوسّع</span>
+                <h3>{module.title}</h3>
+                <p>{module.description}</p>
+                <small>{module.status}</small>
+              </article>
+            )}
           ))}
         </div>
       </section>
