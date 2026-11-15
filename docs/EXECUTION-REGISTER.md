@@ -5459,3 +5459,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] These services are not wired to authenticated Worker routes or a queue. They have not yet been exercised against live D1 or a concurrency harness.
 - [ ] Exact-head CI passed for commit `43509c35e0aab6d1a84be93c56bb6b8c7727a349`; this confirms the repository pipeline for that exact head only, not runtime safety or production compatibility.
 - **Boundary:** no production migration, queue, external effect, financial operation or deployment.
+
+
+### Validated task completion — 2026-11-15
+
+- [x] Added `complete-agent-task.server.ts`: requires a server-supplied output-schema validator, hashes canonical JSON result data, rechecks lease token/generation and live dispatch/workload/agent/grant/capability/policy state, then persists task success, lease release and append-only event in one D1 batch.
+- [x] Hardened claim so the task's conditional claim update rechecks the dispatch, active workload/agent, exact active grant/capability and unexpired allow decision in SQL, not only in the preceding read.
+- [x] Heartbeat and completion event statements are fenced by the preceding successful state update to avoid recording an event when its state mutation did not occur.
+- [ ] Output validator integration, task result retrieval API, failure/abstention paths, expiry recovery, concurrency tests and authenticated route integration remain outstanding.
+- [ ] No test run or live D1 execution is claimed for these new services. Latest CI must be checked against the final commit.
+- **Boundary:** no production migration, queue, external effect, financial operation or deployment.
