@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import {
   deriveAiExecutionPlanDigest,
+  deriveAiExecutionPlanReadiness,
   validateAiExecutionPlan,
 } from "../src/lib/ai/execution-plan-contract";
 import { persistAiExecutionPlan } from "../src/lib/ai/execution-plan-ledger";
@@ -343,5 +344,99 @@ describe("AI declarative execution plan", () => {
     } finally {
       sqlite.close();
     }
+  });
+
+  test("derives only root steps as ready and holds downstream steps", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {})).toEqual({
+      accepted: true,
+      readyStepIds: ["root"],
+      waitingStepIds: ["middle", "leaf"],
+      blockedStepIds: [],
+    });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      root: "succeeded_with_valid_result",
+    })).toEqual({
+      accepted: true,
+      readyStepIds: ["middle"],
+      waitingStepIds: ["leaf"],
+      blockedStepIds: [],
+    });
+  });
+
+  test("propagates a failed predecessor to every dependent descendant", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "middle", dependsOn: ["root"] },
+      { ...planBase.steps[0], stepId: "leaf", dependsOn: ["middle"] },
+      { ...planBase.steps[0], stepId: "independent", dependsOn: [] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "failed" })).toEqual({
+      accepted: true,
+      readyStepIds: ["independent"],
+      waitingStepIds: [],
+      blockedStepIds: ["middle", "leaf"],
+    });
+  });
+
+  test("accepts warning and approval evidence only as declared predecessor outcomes", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "warning-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "approval-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "warning-child", dependsOn: ["warning-root"] },
+      { ...planBase.steps[0], stepId: "approval-child", dependsOn: ["approval-root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      "warning-root": "succeeded_with_warning",
+      "approval-root": "human_approval_recorded",
+    })).toMatchObject({
+      accepted: true,
+      readyStepIds: ["warning-child", "approval-child"],
+      waitingStepIds: [],
+      blockedStepIds: [],
+    });
+  });
+
+  test("rejects unknown outcome keys, invalid outcomes and duplicate dependencies", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { unknown: "failed" }))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "maybe" }))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+    const duplicate = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root", "root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(duplicate, {}))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+  });
+
+  test("rejects cyclic graphs before deriving readiness", async () => {
+    const cyclic = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "a", dependsOn: ["b"] },
+      { ...planBase.steps[0], stepId: "b", dependsOn: ["a"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(cyclic, {}))
+      .toEqual({ accepted: false, reason: "dependency_cycle" });
+  });
+
+  test("does not mark descendants ready when a predecessor is merely pending", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { root: "stale" })).toEqual({
+      accepted: true,
+      readyStepIds: [],
+      waitingStepIds: [],
+      blockedStepIds: ["child"],
+    });
   });
 });
