@@ -54,6 +54,8 @@ export type TaskTransitionReason =
   | "terminal_state"
   | "transition_not_permitted"
   | "policy_denied"
+  | "policy_not_denied"
+  | "human_review_not_resolved"
   | "approval_missing"
   | "capability_not_revalidated"
   | "dispatch_missing"
@@ -104,7 +106,7 @@ const allowedTransitions: Record<TaskExecutionStatus, readonly TaskExecutionStat
   expired: [],
   cancelled: [],
   abstained: [],
-  needs_human_review: [],
+  needs_human_review: ["dispatched", "failed", "cancelled"],
 };
 
 const nonEmpty = (value: string | undefined): boolean =>
@@ -145,6 +147,52 @@ export function evaluateTaskTransition(
   if (terminal.has(from)) return result(from, to, "terminal_state");
   if (!allowedTransitions[from].includes(to)) {
     return result(from, to, "transition_not_permitted");
+  }
+
+  if (to === "denied" && (from === "queued" || from === "policy_checked")) {
+    return result(
+      from,
+      to,
+      evidence.policyDecision === "deny" ? "transition_allowed" : "policy_not_denied",
+    );
+  }
+
+  if (from === "needs_human_review") {
+    if (evidence.humanReviewResolved !== true) {
+      return result(from, to, "human_review_not_resolved");
+    }
+    if (to === "dispatched") {
+      if (evidence.capabilityRevalidated !== true) {
+        return result(from, to, "capability_not_revalidated");
+      }
+      if (
+        evidence.dispatchCreated !== true ||
+        !nonEmpty(evidence.dispatchId) ||
+        !nonEmpty(evidence.expectedWorkloadId)
+      ) {
+        return result(from, to, "dispatch_missing");
+      }
+      const policyReason = policyAllows(evidence);
+      return result(from, to, policyReason ?? "transition_allowed");
+    }
+    if (to === "failed") {
+      if (evidence.failureRecorded !== true) {
+        return result(from, to, "failure_not_recorded");
+      }
+      if (evidence.effectsReconciled !== true) {
+        return result(from, to, "effects_not_reconciled");
+      }
+      return result(from, to, "transition_allowed");
+    }
+    if (to === "cancelled") {
+      if (evidence.cancellationRequested !== true) {
+        return result(from, to, "cancellation_not_requested");
+      }
+      if (evidence.effectsReconciled !== true) {
+        return result(from, to, "effects_not_reconciled");
+      }
+      return result(from, to, "transition_allowed");
+    }
   }
 
   if (to === "policy_checked" && from === "queued") {
