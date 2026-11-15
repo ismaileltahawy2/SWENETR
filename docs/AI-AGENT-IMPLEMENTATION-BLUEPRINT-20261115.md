@@ -37,7 +37,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** unknown/disabled agent denied; expired/revoked identity denied; forged agent ID ignored; cross-tenant resource denied; capability escalation rejected; child scope widening rejected; stale policy version re-evaluated; secret values absent from logs and repository.
 
-**Status:** Partially implemented at the pure-policy layer: `src/lib/agents/capability-policy.ts` provides exact-scope grant evaluation and non-escalating delegation checks, with `tests/agent-capability-policy.test.ts`. The persisted identity/capability registry, workload authentication, grant storage/revocation and audited policy-change workflow are NOT implemented. Exact-head CI status is tracked separately; no production or platform identity is established by this helper.
+**Status:** Partially implemented at the pure-policy layer: `src/lib/agents/capability-policy.ts` provides exact-scope grant evaluation and non-escalating delegation checks, with `tests/agent-capability-policy.test.ts`. Additive persistence schema now exists in `migrations/0185_agent_control_plane_identity_and_policy.sql` for the agent registry, workload identity references, versioned capabilities, scoped grants and policy decisions, with DB-side revocation guards. The server registry API, workload credential verification, identity lifecycle service and transactional policy-change audit workflow are NOT implemented. Exact-head CI status is tracked separately; no production or platform identity is established by this helper.
 
 ## 2. Unified Mission Orchestrator
 
@@ -85,7 +85,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** no implicit role elevation; approval payload tampering rejected; expired approval rejected; approver authority checked at use time; self-approval rejected; revoked grant blocks execution; policy version drift triggers re-evaluation; R5 remains blocked without designated human authority.
 
-**Status:** Partially implemented at the pure-evidence layer: `src/lib/agents/approval-evidence.ts` validates a trusted approval record against exact effect hash, policy version, approver separation/type/authority, decision, expiry and revocation. The persisted approval workflow, approver authentication, configured-owner verification, signed payload binding, decision audit and execution-time reauthorization remain NOT implemented. Existing owner/merchant checks remain separate domain guards.
+**Status:** Partially implemented at the pure-evidence layer: `src/lib/agents/approval-evidence.ts` validates a trusted approval record against exact effect hash, policy version, approver separation/type/authority, decision, expiry and revocation. The schema migration also adds immutable approval records and append-only revocation events. The approval workflow/API, approver authentication, configured-owner verification at write time, signed payload creation, transactional decision audit and execution-time reauthorization remain NOT implemented. Existing owner/merchant checks remain separate domain guards.
 
 ## 5. Shared Memory & Knowledge
 
