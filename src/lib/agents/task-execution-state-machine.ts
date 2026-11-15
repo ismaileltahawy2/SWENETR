@@ -42,6 +42,7 @@ export interface TaskTransitionEvidence {
   readonly failureRecorded?: boolean;
   readonly abstentionRecorded?: boolean;
   readonly humanReviewRequired?: boolean;
+  readonly humanReviewResolved?: boolean;
   readonly outcomeUnknown?: boolean;
   readonly leaseExpired?: boolean;
   readonly cancellationRequested?: boolean;
