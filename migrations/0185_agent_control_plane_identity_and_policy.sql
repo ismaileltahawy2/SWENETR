@@ -342,3 +342,59 @@ BEFORE DELETE ON agent_audit_events
 BEGIN
   SELECT RAISE(ABORT,'agent audit events are append-only');
 END;
+
+CREATE TRIGGER trg_agent_registry_update_guard
+BEFORE UPDATE ON agent_registry
+WHEN
+  NEW.agent_id IS NOT OLD.agent_id
+  OR NEW.agent_key IS NOT OLD.agent_key
+  OR NEW.display_name IS NOT OLD.display_name
+  OR NEW.domain_key IS NOT OLD.domain_key
+  OR NEW.purpose IS NOT OLD.purpose
+  OR NEW.agent_version IS NOT OLD.agent_version
+  OR NEW.input_schema_version IS NOT OLD.input_schema_version
+  OR NEW.output_schema_version IS NOT OLD.output_schema_version
+  OR NEW.risk_ceiling IS NOT OLD.risk_ceiling
+  OR NEW.created_at IS NOT OLD.created_at
+  OR NOT (
+    (OLD.lifecycle_state='draft' AND NEW.lifecycle_state IN ('active','retired'))
+    OR (OLD.lifecycle_state='active' AND NEW.lifecycle_state IN ('suspended','retired'))
+    OR (OLD.lifecycle_state='suspended' AND NEW.lifecycle_state IN ('active','retired'))
+  )
+  OR (NEW.lifecycle_state='active' AND NEW.activated_at IS NULL)
+  OR (NEW.lifecycle_state='retired' AND NEW.retired_at IS NULL)
+BEGIN
+  SELECT RAISE(ABORT,'agent definition is versioned and immutable; only valid lifecycle transitions are allowed');
+END;
+
+CREATE TRIGGER trg_agent_registry_no_delete
+BEFORE DELETE ON agent_registry
+BEGIN
+  SELECT RAISE(ABORT,'agent definitions are retained as audit evidence');
+END;
+
+CREATE TRIGGER trg_agent_capability_definition_update_guard
+BEFORE UPDATE ON agent_capability_definitions
+WHEN
+  NEW.capability_id IS NOT OLD.capability_id
+  OR NEW.capability_key IS NOT OLD.capability_key
+  OR NEW.resource_type IS NOT OLD.resource_type
+  OR NEW.operation IS NOT OLD.operation
+  OR NEW.data_classification IS NOT OLD.data_classification
+  OR NEW.risk_tier IS NOT OLD.risk_tier
+  OR NEW.approval_class IS NOT OLD.approval_class
+  OR NEW.policy_version IS NOT OLD.policy_version
+  OR NEW.created_at IS NOT OLD.created_at
+  OR NOT (
+    (OLD.status='draft' AND NEW.status IN ('active','deprecated'))
+    OR (OLD.status='active' AND NEW.status='deprecated')
+  )
+BEGIN
+  SELECT RAISE(ABORT,'capability definitions are versioned and immutable; only activation/deprecation is allowed');
+END;
+
+CREATE TRIGGER trg_agent_capability_definition_no_delete
+BEFORE DELETE ON agent_capability_definitions
+BEGIN
+  SELECT RAISE(ABORT,'capability definitions are retained as policy evidence');
+END;
