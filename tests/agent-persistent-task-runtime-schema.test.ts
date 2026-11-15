@@ -30,6 +30,10 @@ const executionStartMigration = readFileSync(
   join(import.meta.dir, "../migrations/0189_agent_task_execution_start_boundary.sql"),
   "utf8",
 );
+const taskInputSchemaMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0190_agent_task_input_schema_version.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -41,6 +45,7 @@ beforeEach(() => {
   db.exec(resultVaultMigration);
   db.exec(dependencyMigration);
   db.exec(executionStartMigration);
+  db.exec(taskInputSchemaMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -273,6 +278,12 @@ describe("persistent agent task runtime migration 0186", () => {
     }
   });
 
+
+
+  test("persists immutable input schema versions on each task", () => {
+    expect(db.query("SELECT input_schema_version FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ input_schema_version: "v1" });
+    expect(() => db.query("UPDATE agent_tasks SET input_schema_version='v2' WHERE task_id='task:test'").run()).toThrow();
+  });
 
   test("database requires a one-time persisted execution-start timestamp", () => {
     const now = Math.floor(Date.now()/1000);
