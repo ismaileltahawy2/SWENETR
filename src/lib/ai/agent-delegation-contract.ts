@@ -101,11 +101,16 @@ export function validateAgentDelegation(
       || resourceIdCounts.get(resourceId) !== 1)
     || child.resourceScope.some((resource) => {
       const key = JSON.stringify([resource.type, resource.id]);
-      const parentResource = parentResourceByKey.get(key);
-      return !delegatedResources.has(resource.id) || !parentResources.has(key)
-        || (resource.expectedVersion ?? null) !== (parentResource?.expectedVersion ?? null);
+      return !delegatedResources.has(resource.id) || !parentResources.has(key);
     })) {
     return { accepted: false, reason: "resource_scope_escalation" };
+  }
+  if (child.resourceScope.some((resource) => {
+    const key = JSON.stringify([resource.type, resource.id]);
+    const parentResource = parentResourceByKey.get(key);
+    return (resource.expectedVersion ?? null) !== (parentResource?.expectedVersion ?? null);
+  })) {
+    return { accepted: false, reason: "resource_version_escalation" };
   }
 
   const parentCapabilities = new Set(parent.capabilityIds);
