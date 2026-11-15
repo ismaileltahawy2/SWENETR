@@ -897,3 +897,6 @@ Pass 26 verification status: CircleCI `ci/circleci: verify` succeeded on exact S
 - Added SQL-trigger test rejecting approval evidence with a digest different from its immutable action manifest; task state and approval/consumption ledgers remain unchanged.
 - Added append-only test proving persisted approval evidence cannot be updated or deleted.
 - Local database boundary only; no authenticated identity-provider integration or domain-command execution is enabled. Exact-head CI pending.
+
+
+Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact test SHA `fcbe7b53150d2f8e43cd3c40e9cf2eff2d4d4dcc`. The tests confirm rejection of manifest-digest mismatch and immutability of persisted approval evidence. This exact-head result does not validate an external human identity provider or enable a business dispatcher.
