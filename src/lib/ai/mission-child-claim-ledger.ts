@@ -100,6 +100,8 @@ export async function claimAiMissionChildExecution(
            AND child.mode='read'
            AND child.state='queued'
            AND child.version=?
+           AND json_extract(child.envelope_json,'$.taskId')=child.task_id
+           AND json_extract(child.envelope_json,'$.mode')='read'
            AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
            AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
            AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
@@ -108,6 +110,11 @@ export async function claimAiMissionChildExecution(
            AND parent.mode='read'
            AND parent.state='policy_checked'
            AND parent.version=?
+           AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+           AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+           AND json_extract(parent.envelope_json,'$.tenantId')=link.tenant_id
+           AND json_extract(parent.envelope_json,'$.principal.id')=link.principal_id
+           AND json_extract(parent.envelope_json,'$.mode')='read'
            AND julianday(parent.updated_at)<=julianday(?)
            AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
          ON CONFLICT(task_id) DO UPDATE SET
