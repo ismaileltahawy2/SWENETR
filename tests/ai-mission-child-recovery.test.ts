@@ -47,7 +47,7 @@ describe("read-only mission child recovery assessment", () => {
           expiresAt: "2026-11-14T11:00:00.000Z",
           leaseExpiresAt: "2026-11-14T12:01:00.000Z",
         }),
-        child("leased-stale", "task-leased-stale", "policy_checked", {
+        child("leased-stale", "task-leased-stale", "queued", {
           updatedAt: "2026-11-14T10:00:00.000Z",
           leaseExpiresAt: "2026-11-14T12:01:00.000Z",
         }),
