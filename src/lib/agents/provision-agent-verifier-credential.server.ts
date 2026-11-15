@@ -64,6 +64,15 @@ interface ProvisionScopeRow {
   workload_id: string;
   agent_id: string;
   agent_domain: string;
+  workload_status: string;
+  agent_status: string;
+  lease_id: string;
+  attempt_lease_generation: number;
+  lease_generation: number;
+  lease_expires_at: number;
+  lease_released_at: number | null;
+  task_status: string;
+  task_current_lease_id: string | null;
 }
 
 const MAX_CREDENTIAL_LIFETIME_SECONDS = 7_776_000;
@@ -129,7 +138,12 @@ export async function provisionAgentVerifierCredential(
         grant_record.operation,grant_record.effect_type,
         attempt.attempt_id,effect.effect_id,attempt.effect_sha256,attempt.payload_sha256,
         attempt.status AS attempt_status,effect.status AS effect_status,
-        attempt.workload_id,workload.agent_id,agent.domain_key AS agent_domain
+        attempt.workload_id,workload.agent_id,agent.domain_key AS agent_domain,
+        workload.status AS workload_status,agent.lifecycle_state AS agent_status,
+        attempt.lease_id,attempt.lease_generation AS attempt_lease_generation,
+        lease.lease_generation,lease.expires_at_epoch_seconds AS lease_expires_at,
+        lease.released_at_epoch_seconds AS lease_released_at,
+        task.status AS task_status,task.current_lease_id AS task_current_lease_id
      FROM agent_verifier_registry verifier
      JOIN agent_verifier_capability_grants grant_record
        ON grant_record.verifier_id=verifier.verifier_id
@@ -140,6 +154,7 @@ export async function provisionAgentVerifierCredential(
      JOIN agent_tasks task ON task.task_id=effect.task_id
      JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
      JOIN agent_registry agent ON agent.agent_id=workload.agent_id
+     JOIN agent_task_leases lease ON lease.lease_id=attempt.lease_id
      WHERE verifier.verifier_id=? AND verifier.verifier_version=?
        AND grant_record.verifier_grant_id=? AND attempt.effect_id=? AND effect.effect_id=?
        AND grant_record.tenant_id=task.tenant_id
@@ -162,7 +177,13 @@ export async function provisionAgentVerifierCredential(
     !["executing","outcome_unknown"].includes(scope.effect_status) ||
     scope.grant_not_before > now ||
     scope.grant_expires_at <= now ||
-    scope.independence_domain === scope.agent_domain
+    scope.independence_domain === scope.agent_domain ||
+    (scope.attempt_status === "started" && (
+      scope.workload_status !== "active" || scope.agent_status !== "active" ||
+      scope.task_status !== "running" || scope.task_current_lease_id !== scope.lease_id ||
+      scope.lease_released_at !== null || scope.lease_expires_at <= now ||
+      scope.attempt_lease_generation !== scope.lease_generation
+    ))
   ) throw new Error("An active independent verifier grant for the exact live attempt is required.");
 
   const latest = await db.prepare(
