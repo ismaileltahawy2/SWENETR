@@ -873,12 +873,13 @@ describe("persistent agent task runtime migration 0186", () => {
       leaseToken:claimed.leaseToken,idempotencyKey:"start:human:idem",
     });
     expect(started.status).toBe("started");
+    const effectExpiry=Math.floor(Date.now()/1000)+60;
     const pending=await prepareAgentEffect(makeD1Adapter(db),{
       taskId:"task:human",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
       workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
       payload:{annotation:"tenant-scoped human review"},
-      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+60,idempotencyKey:"effect:human:idem",
+      expiresAtEpochSeconds:effectExpiry,idempotencyKey:"effect:human:idem",
     });
     expect(pending.status).toBe("approval_pending");
     if(pending.status!=="approval_pending") return;
@@ -889,7 +890,7 @@ describe("persistent agent task runtime migration 0186", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('reviewer-grant:wrong','reviewer:test','tenant:test','cap:human','record','record:other',
        'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:wrong:idem')`)
-      .run(now-1,now+300,now-1);
+      .run(now,now+300,now);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
        policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
@@ -904,7 +905,7 @@ describe("persistent agent task runtime migration 0186", () => {
       SELECT 'approval:human:bad','agent','workload:test','reviewer:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:wrong'
       FROM agent_effect_intents WHERE effect_id=?`;
-    expect(()=>db.query(badApprovalSql).run(now,pending.expiresAtEpochSeconds,"approval:human:bad:idem",pending.effectId)).toThrow();
+    expect(()=>db.query(badApprovalSql).run(now,effectExpiry,"approval:human:bad:idem",pending.effectId)).toThrow();
     const approvalId="approval:human:good";
     db.query(`INSERT INTO agent_approval_records
       (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
@@ -913,7 +914,7 @@ describe("persistent agent task runtime migration 0186", () => {
       SELECT ?,'agent','workload:test','reviewer:test','human',NULL,
        effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
-      .run(approvalId,now,pending.expiresAtEpochSeconds,"approval:human:good:idem",pending.effectId);
+      .run(approvalId,now,effectExpiry,"approval:human:good:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({status:"authorized",approval_id:approvalId});
     db.query(`INSERT INTO agent_reviewer_grant_events
