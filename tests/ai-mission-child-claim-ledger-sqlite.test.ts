@@ -648,3 +648,22 @@ test("database insert trigger rejects non-human principal kinds in either task e
     } finally { db.close(); }
   }
 });
+
+test("database reclaim trigger rejects a changed principal kind in either envelope", async () => {
+  for (const taskId of [childId, parentId]) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      db.query("UPDATE ai_task_runs SET envelope_json=json_set(envelope_json,'$.principal.kind',?) WHERE task_id=?")
+        .run("agent", taskId);
+      expect(() => db.query(`UPDATE ai_mission_child_claims
+        SET worker_id=?,lease_token=?,attempt=attempt+1,claimed_at=?,lease_expires_at=?
+        WHERE task_id=?`).run(
+        "worker-reclaimer", "reclaimed-lease-token-0001",
+        "2026-11-15T07:03:00.000Z", "2026-11-15T07:04:00.000Z", childId,
+      )).toThrow();
+      expect(db.query("SELECT attempt FROM ai_mission_child_claims WHERE task_id=?").get(childId))
+        .toEqual({ attempt: 1 });
+    } finally { db.close(); }
+  }
+});
