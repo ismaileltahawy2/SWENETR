@@ -43,13 +43,24 @@ interface AttemptRecoveryRow {
   current_lease_id: string | null;
   dispatch_status: string;
   workload_status: string;
+  workload_not_before: number;
+  workload_expires_at: number;
+  dispatch_expires_at: number;
   agent_status: string;
   grant_status: string;
+  grant_not_before: number;
+  grant_expires_at: number;
+  capability_status: string;
+  policy_decision: string;
+  policy_created_at: number;
+  policy_expires_at: number | null;
   approval_decision: string;
   approval_expires_at: number;
   approval_revoked: number;
   reviewer_grant_id: string | null;
   reviewer_status: string | null;
+  reviewer_not_before: number | null;
+  reviewer_expires_at: number | null;
   reviewer_revoked: number;
 }
 
@@ -82,13 +93,20 @@ export async function recoverAgentEffectExecutionAttempt(
         l.expires_at_epoch_seconds AS lease_expires_at,
         l.released_at_epoch_seconds AS lease_released_at,
         t.status AS task_status,t.current_lease_id,
-        d.status AS dispatch_status,w.status AS workload_status,
+        d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires_at,
+        w.status AS workload_status,w.not_before_epoch_seconds AS workload_not_before,
+        w.expires_at_epoch_seconds AS workload_expires_at,
         a.lifecycle_state AS agent_status,g.status AS grant_status,
+        g.not_before_epoch_seconds AS grant_not_before,g.expires_at_epoch_seconds AS grant_expires_at,
+        c.status AS capability_status,p.decision AS policy_decision,
+        p.created_at_epoch_seconds AS policy_created_at,p.expires_at_epoch_seconds AS policy_expires_at,
         approval.decision AS approval_decision,
         approval.expires_at_epoch_seconds AS approval_expires_at,
         EXISTS(SELECT 1 FROM agent_approval_events event
           WHERE event.approval_id=approval.approval_id AND event.event_type='revoked') AS approval_revoked,
         reviewer.grant_id AS reviewer_grant_id,reviewer.status AS reviewer_status,
+        reviewer.not_before_epoch_seconds AS reviewer_not_before,
+        reviewer.expires_at_epoch_seconds AS reviewer_expires_at,
         EXISTS(SELECT 1 FROM agent_reviewer_grant_events event
           WHERE event.grant_id=reviewer.grant_id AND event.event_type='revoked') AS reviewer_revoked
      FROM agent_effect_execution_attempts attempt
@@ -99,6 +117,8 @@ export async function recoverAgentEffectExecutionAttempt(
      JOIN agent_workload_identities w ON w.workload_id=e.workload_id
      JOIN agent_registry a ON a.agent_id=w.agent_id
      JOIN agent_capability_grants g ON g.grant_id=e.grant_id
+     JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+     JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
      JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
      LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
      WHERE attempt.attempt_id=? LIMIT 1`,
@@ -119,12 +139,18 @@ export async function recoverAgentEffectExecutionAttempt(
   const invalidated = row.lease_released_at!==null ||
     row.lease_expires_at<=now || row.effect_expires_at<=now ||
     row.task_status!=="running" || row.current_lease_id!==row.lease_id ||
-    row.dispatch_status!=="claimed" || row.workload_status!=="active" ||
+    row.dispatch_status!=="claimed" || row.dispatch_expires_at<=now ||
+    row.workload_status!=="active" || row.workload_not_before>now || row.workload_expires_at<=now ||
     row.agent_status!=="active" || row.grant_status!=="active" ||
+    row.grant_not_before>now || row.grant_expires_at<=now ||
+    row.capability_status!=="active" || row.policy_decision!=="allow" ||
+    row.policy_created_at>now || (row.policy_expires_at!==null && row.policy_expires_at<=now) ||
     row.approval_decision!=="approved" || row.approval_expires_at<=now ||
     row.approval_revoked!==0 ||
     (row.reviewer_grant_id!==null &&
-      (row.reviewer_status!=="active" || row.reviewer_revoked!==0));
+      (row.reviewer_status!=="active" || row.reviewer_not_before===null ||
+       row.reviewer_not_before>now || row.reviewer_expires_at===null ||
+       row.reviewer_expires_at<=now || row.reviewer_revoked!==0));
   if (!invalidated) return {status:"not_expired"};
 
   const evidence=JSON.stringify({
@@ -142,8 +168,19 @@ export async function recoverAgentEffectExecutionAttempt(
     taskStatus:row.task_status,
     currentLeaseId:row.current_lease_id,
     dispatchStatus:row.dispatch_status,
+    dispatchExpiresAtEpochSeconds:row.dispatch_expires_at,
     workloadStatus:row.workload_status,
+    workloadNotBeforeEpochSeconds:row.workload_not_before,
+    workloadExpiresAtEpochSeconds:row.workload_expires_at,
     grantStatus:row.grant_status,
+    grantNotBeforeEpochSeconds:row.grant_not_before,
+    grantExpiresAtEpochSeconds:row.grant_expires_at,
+    capabilityStatus:row.capability_status,
+    policyDecision:row.policy_decision,
+    policyCreatedAtEpochSeconds:row.policy_created_at,
+    policyExpiresAtEpochSeconds:row.policy_expires_at,
+    reviewerNotBeforeEpochSeconds:row.reviewer_not_before,
+    reviewerExpiresAtEpochSeconds:row.reviewer_expires_at,
     approvalRevoked:row.approval_revoked===1,
     reviewerRevoked:row.reviewer_revoked===1,
     externalOutcomeObserved:false,
@@ -164,6 +201,8 @@ export async function recoverAgentEffectExecutionAttempt(
              JOIN agent_workload_identities w ON w.workload_id=e.workload_id
              JOIN agent_registry a ON a.agent_id=w.agent_id
              JOIN agent_capability_grants g ON g.grant_id=e.grant_id
+             JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+             JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
              JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
              LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
              WHERE e.effect_id=agent_effect_execution_attempts.effect_id
@@ -172,13 +211,26 @@ export async function recoverAgentEffectExecutionAttempt(
                  OR l.expires_at_epoch_seconds<=?
                  OR e.expires_at_epoch_seconds<=?
                  OR t.status<>'running' OR t.current_lease_id IS NOT e.lease_id
-                 OR d.status<>'claimed' OR w.status<>'active' OR a.lifecycle_state<>'active'
-                 OR g.status<>'active' OR approval.decision<>'approved'
+                 OR d.status<>'claimed' OR d.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+                 OR w.status<>'active'
+                 OR w.not_before_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+                 OR w.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+                 OR a.lifecycle_state<>'active' OR g.status<>'active'
+                 OR g.not_before_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+                 OR g.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+                 OR c.status<>'active' OR p.decision<>'allow'
+                 OR p.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+                 OR (p.expires_at_epoch_seconds IS NOT NULL AND
+                   p.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER))
+                 OR approval.decision<>'approved'
                  OR approval.expires_at_epoch_seconds<=?
                  OR EXISTS (SELECT 1 FROM agent_approval_events revoked
                    WHERE revoked.approval_id=approval.approval_id AND revoked.event_type='revoked')
                  OR (reviewer.grant_id IS NOT NULL AND
-                   (reviewer.status<>'active' OR EXISTS (SELECT 1 FROM agent_reviewer_grant_events revoked
+                   (reviewer.status<>'active'
+                     OR reviewer.not_before_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
+                     OR reviewer.expires_at_epoch_seconds<=CAST(strftime('%s','now') AS INTEGER)
+                     OR EXISTS (SELECT 1 FROM agent_reviewer_grant_events revoked
                      WHERE revoked.grant_id=reviewer.grant_id AND revoked.event_type='revoked'))))
            )`,
       ).bind(now,evidenceHash,row.attempt_id,now,now,now),
