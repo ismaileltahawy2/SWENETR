@@ -55,3 +55,22 @@ The inventory also inspected the root application manifest, package scripts, rou
 - `src/lib/bindings.server.ts` exposes optional Worker bindings and named SWENETR owner/admin/V3 flags; these are configuration contracts, not proof of a central agent capability registry or agent workload identity.
 
 **Refined interpretation:** this is not an empty repository. It contains meaningful SWENETR commerce-domain code and D1-oriented tests/migrations, while the full source migration remains explicitly incomplete and the dedicated SWENETR agent runtime is not evidenced in the inspected branch. Agent implementation must be integrated with the existing commerce server-function/domain boundaries, not replace them or create duplicate business logic.
+
+
+## Existing commerce server boundary map (read-only inspection)
+
+The principal commerce API is `src/lib/api/commerce.functions.ts` (4,514 lines in the inspected version). It uses TanStack `createServerFn`, Zod input validation, a server-side `currentUser()` session lookup and `requireDb()` for the optional D1 binding. The file contains these existing boundaries:
+
+| Existing function family | Observed entrypoints | Integration rule for future agents |
+|---|---|---|
+| Public discovery/read | `listProducts`, `listPublicStockoutRouteOptions`, `listPublicMerchants`, `getPublicStats` | Expose only approved public fields; do not leak merchant/customer private data. |
+| Account/session | `registerAccount`, `loginAccount`, `logoutAccount`, `getAccount` | Never let an agent create, authenticate or impersonate a user. Use authenticated principal context supplied by the server. |
+| Merchant operations | `createProduct`, `restockMerchantProduct`, `deleteMerchantProduct`, `getMerchantDashboard`, `updateOrderStatus` | Preserve existing merchant-role and row-owner checks. No cross-merchant access. |
+| Customer/order | `placeOrder` | Treat as a material commercial action. Agent may prepare/compare; order placement requires the user's explicit action and existing idempotency/stock/price/commission safeguards. |
+| Owner financial/policy | `getOwnerBudgetSurplusLedger`, `updateOwnerProjectShareException`, owner referral settlement/preview functions, owner commission restatement preview functions | Preserve configured owner identity checks and explicit confirmation phrases. No agent self-approval or autonomous financial policy update. |
+| TAHAWY | `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, `requestMyTahawyAggregationCompensation`, `approveOwnerTahawyAggregationCompensation` | Keep beneficiary and owner actions separate; preserve exact source, approval, idempotency and compensation boundaries. |
+| Horizontal stockout route | `createStockoutReferral`, `startStockoutRouteJourney`, `appendStockoutRouteJourneyHop`, `listStockoutReferralCandidates`, `listMyStockoutReferrals` | Agent may recommend/prepare a route, but merchant identity, three-sale eligibility, canonical product identity, route cap, notifications and journey evidence remain server/database-enforced. |
+
+**Important implementation caution:** these exported functions are application server-function entrypoints, not a ready-made internal agent adapter API. Do not invoke them from an agent by fabricating client/session context or by passing caller-selected handlers. Before enabling agent execution, define a server-only internal service/command layer that reuses the existing validated domain logic and receives a server-derived principal/capability context. Keep user-initiated checkout and owner-reserved actions outside autonomous agent authority.
+
+The file's owner ledger reader checks `currentUser()` against `SWENETR_OWNER_USER_ID` through `canReadBudgetSurplus`; merchant operations check authenticated role and ownership. These are useful existing security patterns, not a substitute for a complete central agent capability registry.
