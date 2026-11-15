@@ -28,6 +28,16 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("INSERT INTO agent_audit_events");
   });
 
+
+  test("routes lifecycle changes through database guards and append-only audit evidence", () => {
+    expect(api).toContain("export const changeAgentLifecycle");
+    expect(api).toContain("export const changeCapabilityStatus");
+    expect(api).toContain("WHERE changes()=1");
+    expect(api).toContain("agent.lifecycle_changed");
+    expect(api).toContain("agent.capability_status_changed");
+    expect(api).toContain("db.batch([update, audit])");
+  });
+
   test("keeps credentials out of the owner overview and UI", () => {
     expect(api).toContain("Never returns credential references or secret material");
     expect(api).not.toContain("credential_reference");
