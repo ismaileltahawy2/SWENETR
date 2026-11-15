@@ -107,7 +107,10 @@ describe("per-workload bearer credential verification", () => {
 
   test("rejects a modified signature", async () => {
     const token = await makeToken();
-    const altered = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
+    const parts = token.split(".");
+    const firstSignatureChar = parts[2][0];
+    parts[2] = (firstSignatureChar === "A" ? "B" : "A") + parts[2].slice(1);
+    const altered = parts.join(".");
     const principal = await verifyAgentWorkloadBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + altered, resolver,
       "swenetr-agent-issuer", "swenetr-agent-runtime",
