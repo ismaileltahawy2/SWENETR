@@ -176,3 +176,62 @@ export async function recordMissionChildEffectOutcome(
     return { accepted: false, executable: false, reason: "outcome_already_recorded" };
   }
 }
+
+
+export type MissionChildEffectReconciliationResult =
+  | { accepted: true; executable: false; effectId: string; resolvedOutcome: "succeeded" | "failed" }
+  | { accepted: false; executable: false; reason: "invalid_input" | "unknown_outcome_required" | "already_reconciled" | "persistence_failed" };
+
+/**
+ * Resolves an immutable outcome_unknown receipt using independently obtained
+ * provider evidence. This records a reconciliation decision; it never retries
+ * or replays the external operation.
+ */
+export async function recordMissionChildEffectReconciliation(
+  db: Database,
+  input: {
+    reconciliationId: string;
+    effectId: string;
+    resolvedOutcome: "succeeded" | "failed";
+    providerReceiptId: string;
+    evidenceSha256: string;
+    reconciledAt: string;
+    reconcilerId: string;
+  },
+): Promise<MissionChildEffectReconciliationResult> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const v = safe as typeof input;
+  const textOk = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (!textOk(v.reconciliationId,200) || !textOk(v.effectId,200) ||
+      !["succeeded","failed"].includes(v.resolvedOutcome) ||
+      !textOk(v.providerReceiptId,256) ||
+      !/^[a-f0-9]{64}$/.test(v.evidenceSha256) ||
+      !isValidAiTaskTimestamp(v.reconciledAt) ||
+      !textOk(v.reconcilerId,128)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  try {
+    const result = await db.prepare(
+      `INSERT INTO ai_mission_child_effect_reconciliations
+        (reconciliation_id,effect_id,resolved_outcome,provider_receipt_id,
+         evidence_sha256,reconciled_at,reconciler_id)
+       VALUES (?,?,?,?,?,?,?)`,
+    ).bind(
+      v.reconciliationId,v.effectId,v.resolvedOutcome,v.providerReceiptId,
+      v.evidenceSha256,v.reconciledAt,v.reconcilerId,
+    ).run();
+    if (result.meta.changes !== 1) {
+      return { accepted: false, executable: false, reason: "unknown_outcome_required" };
+    }
+    return {
+      accepted: true, executable: false,
+      effectId: v.effectId, resolvedOutcome: v.resolvedOutcome,
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "already_reconciled" };
+  }
+}
