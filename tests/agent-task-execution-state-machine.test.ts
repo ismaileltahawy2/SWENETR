@@ -13,6 +13,7 @@ const validDispatch: TaskTransitionEvidence = {
 
 const validClaim: TaskTransitionEvidence = {
   dispatchId: "dispatch:001",
+  claimDispatchId: "dispatch:001",
   expectedWorkloadId: "workload:catalog",
   workerWorkloadId: "workload:catalog",
   leaseAcquired: true,
@@ -72,6 +73,12 @@ describe("agent task dispatch and execution state machine", () => {
       evaluateTaskTransition("dispatched", "claimed", {
         ...validClaim,
         workerWorkloadId: "workload:other",
+      }).reason,
+    ).toBe("workload_identity_mismatch");
+    expect(
+      evaluateTaskTransition("dispatched", "claimed", {
+        ...validClaim,
+        claimDispatchId: "dispatch:forged",
       }).reason,
     ).toBe("workload_identity_mismatch");
     expect(
@@ -165,6 +172,20 @@ describe("agent task dispatch and execution state machine", () => {
         leaseExpiresAtEpochSeconds: 200,
       }).allowed,
     ).toBe(true);
+    expect(
+      evaluateTaskTransition("dispatched", "expired", {
+        dispatchExpired: true,
+        nowEpochSeconds: 201,
+        dispatchExpiresAtEpochSeconds: 200,
+      }).allowed,
+    ).toBe(true);
+    expect(
+      evaluateTaskTransition("dispatched", "expired", {
+        dispatchExpired: true,
+        nowEpochSeconds: 199,
+        dispatchExpiresAtEpochSeconds: 200,
+      }).reason,
+    ).toBe("lease_invalid");
     expect(evaluateTaskTransition("running", "expired", {}).reason).toBe("transition_not_permitted");
   });
 
