@@ -5450,3 +5450,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Bun execution and exact-head CI remain pending; no test pass is asserted.
 - [ ] Atomic D1 claim/heartbeat/completion repository, transaction-race tests and runtime integration remain open.
 - **Boundary:** source-only additive migration; not applied to Trade or Network. No worker, queue, public endpoint or external effect.
+
+
+### Server-side task claim and lease heartbeat — 2026-11-15
+
+- [x] Added `claim-agent-task.server.ts`: checks the dispatched task, exact workload, active agent/workload/capability/grant and persisted allow decision; creates a random lease token, stores only its SHA-256 hash, and writes claim state/lease/event in a D1 batch.
+- [x] Added `heartbeat-agent-task-lease.server.ts`: validates lease identity, dispatch, workload, generation and token hash; rechecks active agent/workload/grant/capability; caps extension by task, dispatch, workload and grant deadlines; records heartbeat event in a D1 batch.
+- [ ] These services are not wired to authenticated Worker routes or a queue. They have not yet been exercised against live D1 or a concurrency harness.
+- [ ] Exact-head CI passed for commit `43509c35e0aab6d1a84be93c56bb6b8c7727a349`; this confirms the repository pipeline for that exact head only, not runtime safety or production compatibility.
+- **Boundary:** no production migration, queue, external effect, financial operation or deployment.
