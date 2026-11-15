@@ -972,3 +972,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Defined bounded input/output contracts, allowed and forbidden operations, dependencies and acceptance evidence for customer commerce, merchant operations, supplier coordination, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance, owner executive, marketing/growth and administrative/technical agent families.
 - Added mission dependency examples, shared task/result state taxonomy, data-classification controls, adversarial acceptance checklist and eight ordered implementation work packages.
 - Specification-only. No specialist runtime, mission scheduler, command registration, source-code change, schema/migration, financial authority, ledger, deployment or publication is asserted or enabled. No tests were run for this documentation-only addition.
+
+
+## Mission planner and orchestration runtime specification — 2026-11-15
+
+- Added `docs/SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md`.
+- Specified mission/task envelopes, deterministic dependency DAG validation, bounded fan-out/depth/concurrency, durable scheduling invariants, result synthesis, failure taxonomy, retry/recovery behavior, storage reuse constraints, threat model and implementation/test sequence.
+- The specification explicitly keeps orchestration separate from domain command execution and prohibits automatic retries for ambiguous side-effect outcomes.
+- Design-only. No scheduler, queue, runtime code, migration, command dispatcher or new authority was implemented. No tests were run for this documentation-only addition.
