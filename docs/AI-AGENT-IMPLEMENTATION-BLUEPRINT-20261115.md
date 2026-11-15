@@ -409,3 +409,6 @@ Migration 0200 adds one immutable execution-attempt identity per effect. `beginA
 
 
 Follow-up hardening binds execution replay to the registered agent identity and verifies that the attempt digest still matches the current effect. Recovery now revalidates all relevant authority windows and states: workload, grant, dispatch, capability, policy, approval and reviewer grant, including revocation. CircleCI passed for commits `e96086611f542a85b4ba3b8c93a554cdb17af0a4` and `6e57466e526597bb5747b1da42f1d2564333f5c8`.
+
+
+Recovery time is now derived only from the server clock; callers cannot inject a timestamp to force expiry or future-date outcome evidence. CircleCI passed for exact hardening commit `5499bd9d821740e18391054bcd154d64855c9eb2`.
