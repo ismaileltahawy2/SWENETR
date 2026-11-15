@@ -960,6 +960,24 @@ VALUES
     throw new Error("Non-admin merchant was not denied AI approval recording: HTTP " +
       nonAdminApprovalAttempt.response.status + " " + nonAdminApprovalAttempt.body.slice(0, 800));
   }
+  const configuredAdminIdentitySpoof = await postServerFunction(approveAiTaskId, {
+    taskId: "30000000-0000-4000-8000-000000000006",
+    approvalId: "rpc-ai-approval-identity-spoof",
+    resourceType: "order",
+    resourceId: "rpc-order-own",
+    policyVersion: "rpc-test-policy-v1",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    approverId: "rpc-merchant-a",
+    requesterId: "rpc-merchant-a",
+    approvedAt: new Date().toISOString(),
+  }, { cookie: "swenetr_session=rpc-session-admin-ai" });
+  if (configuredAdminIdentitySpoof.response.status < 400 ||
+      configuredAdminIdentitySpoof.response.status >= 500 ||
+      !configuredAdminIdentitySpoof.body.includes("approverId")) {
+    throw new Error("AI approval RPC did not reject caller-supplied identity/timestamp fields: HTTP " +
+      configuredAdminIdentitySpoof.response.status + " " + configuredAdminIdentitySpoof.body.slice(0, 800));
+  }
+
   const configuredAdminMissingTaskApproval = await postServerFunction(approveAiTaskId, {
     taskId: "30000000-0000-4000-8000-000000000005",
     approvalId: "rpc-ai-approval-missing-task",
