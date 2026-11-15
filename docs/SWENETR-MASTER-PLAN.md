@@ -1273,3 +1273,8 @@ Added owner-authenticated server functions for sanitized registry overview and i
 ### Agent registry lifecycle controls (2026-11-15)
 
 Owner console now supports inert agent/capability draft creation and guarded lifecycle changes (activate/suspend/retire agents; activate/deprecate capability versions). SQL lifecycle triggers revoke dependent grants, including suspended workload identities when an agent is retired. Each lifecycle change is audited in the same D1 batch. Exact-head CI remains pending. Workload authentication, scoped grant issuance, policy-decision service and approvals are not yet implemented.
+
+
+### Agent capability authorization runtime (2026-11-15)
+
+Added server-only authorization service that revalidates the workload/agent/capability state and exact scoped grant on each request, enforces risk ceiling and approval class, derives current time server-side, and persists the policy decision plus audit evidence atomically. SQLite-backed tests cover allow/deny/approval/suspension and unknown identity cases. The service requires a verified principal supplied by trusted server middleware; workload credential verification is not yet implemented, so it is not exposed as a browser-callable API.
