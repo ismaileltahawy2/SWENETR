@@ -233,3 +233,8 @@ Added `src/lib/agents/revoke-agent-workload-credential.server.ts`: active/suspen
 ### Owner workload identity visibility (2026-11-15)
 
 The owner-only control-plane overview now returns bounded workload identity metadata (workload ID, agent label, credential version, lifecycle status, validity timestamps and revocation timestamp) and the `/agents` console renders it. Secret references, token values and key material are explicitly excluded. Contract tests assert this metadata boundary. This is read-only visibility; it does not issue or revoke credentials through the UI.
+
+
+### Owner capability grant lifecycle (2026-11-15)
+
+Added owner-authenticated server functions to issue and revoke capability grants. Issuance binds an exact workload, capability, tenant, resource type/ID, operation, policy version, and validity interval; the migration's database triggers remain the authoritative guard for active identity/capability, agent risk ceiling, grant lifetime containment, duplicate active exact scope, and parent-grant non-escalation. Revocation changes only the grant status and timestamp and appends an audit event in the same D1 batch. The owner console now displays bounded grant scope metadata and offers revocation of active grants. No grant is created automatically and no task/financial/external effect is dispatched by these functions. Exact-head CI remains pending.
