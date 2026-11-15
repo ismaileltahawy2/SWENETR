@@ -550,3 +550,5 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Active leases suppress stale/deadline recovery proposals; expired leases cease suppressing recovery. Parent reconciliation is blocked while any active lease exists.
 - Added pure and SQLite integration coverage proving a queued child with a live durable claim is not classified as stale or eligible for timeout, and that the gate treats it as unresolved.
 - The lease is not an execution permit. A future worker must atomically verify current lease ownership/token, versions, parent state, full audit chain, and authorization immediately before any dispatch or state transition. No handler execution, lease renewal/release, or production side effects are enabled.
+
+- Claim acquisition also rejects an expired child envelope or expired root mission envelope at the SQL boundary; SQLite regressions cover each deadline independently. Implementation: `cae09ad250cf9cbadd9c64bb42f0efe46875f195`; tests: `90d9d34e30eeb61059ed68dcbbeb0ad5d3b710c9`.
