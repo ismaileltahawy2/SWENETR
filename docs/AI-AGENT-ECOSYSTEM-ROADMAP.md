@@ -720,3 +720,10 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The commerce API now calls a dedicated server-side wrapper that constructs the four frozen read-only adapters internally; call sites no longer pass a handler map.
 - Added regression coverage for caller-injected handler data and authorization denial before database access.
 - This hardens the server composition boundary only. Durable mission-child dispatch/lease/effect integration and security-reviewed deployment bindings remain outstanding; no executable or side-effecting agent is enabled.
+
+
+### Execution-start authorization revalidation — 2026-11-15
+
+- Added a CAS-time and database-trigger guard that revalidates the child, parent, immutable dispatch receipt, and exact active claim attempt at the actual start instant.
+- Added immutable `execution_started_at` evidence via migration 0222. A reserved lease cannot advance after parent cancellation or claim expiry, even if the execution lease itself remains live.
+- SQLite regression tests cover authorization drift and attempts to bypass the service with direct SQL. Handler binding/invocation remains a separate, disabled gate.
