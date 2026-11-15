@@ -36,9 +36,11 @@ interface LeaseRow {
   grant_id: string;
   grant_status: string;
   grant_expires_at: number;
+  grant_not_before: number;
   capability_status: string;
   policy_decision: string;
   policy_expires_at: number | null;
+  policy_created_at: number;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -65,8 +67,8 @@ export async function heartbeatAgentTaskLease(
       t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds AS task_deadline_epoch_seconds,
       d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires_at,
       w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires_at,
-      a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,g.expires_at_epoch_seconds AS grant_expires_at,
-      c.status AS capability_status,p.decision AS policy_decision,p.expires_at_epoch_seconds AS policy_expires_at
+      a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,g.not_before_epoch_seconds AS grant_not_before,g.expires_at_epoch_seconds AS grant_expires_at,
+      c.status AS capability_status,p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,p.expires_at_epoch_seconds AS policy_expires_at
      FROM agent_task_leases l
      JOIN agent_tasks t ON t.task_id=l.task_id
      JOIN agent_task_dispatches d ON d.dispatch_id=l.dispatch_id
@@ -129,7 +131,7 @@ export async function heartbeatAgentTaskLease(
          AND EXISTS (SELECT 1 FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id
            WHERE w.workload_id=? AND w.agent_id=? AND w.status='active' AND w.expires_at_epoch_seconds>? AND a.lifecycle_state='active')
          AND EXISTS (SELECT 1 FROM agent_capability_grants g JOIN agent_tasks t ON t.task_id=?
-           WHERE g.grant_id=? AND g.workload_id=? AND g.status='active' AND g.expires_at_epoch_seconds>?
+           WHERE g.grant_id=? AND g.workload_id=? AND g.status='active' AND g.not_before_epoch_seconds<=? AND g.expires_at_epoch_seconds>?
              AND t.assigned_agent_id=? AND g.capability_id=t.required_capability_id AND g.tenant_id=t.tenant_id
              AND g.resource_type=t.resource_type AND g.resource_id=t.resource_id
              AND g.operation=t.operation AND g.policy_version=t.policy_version)
@@ -138,11 +140,11 @@ export async function heartbeatAgentTaskLease(
            JOIN agent_tasks t ON t.task_id=d.task_id WHERE d.dispatch_id=? AND p.decision='allow'
              AND p.workload_id=? AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
              AND p.resource_type=t.resource_type AND p.resource_id=t.resource_id AND p.operation=t.operation
-             AND p.policy_version=t.policy_version AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))
+             AND p.policy_version=t.policy_version AND p.created_at_epoch_seconds<=? AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>?))
          AND EXISTS (SELECT 1 FROM agent_tasks WHERE task_id=? AND (deadline_epoch_seconds IS NULL OR deadline_epoch_seconds>?))`,
     ).bind(now,expiresAt,input.leaseId,input.taskId,input.dispatchId,input.workloadId,input.leaseGeneration,
       tokenHash,now,now,input.taskId,input.leaseId,input.dispatchId,now,input.workloadId,input.agentId,now,
-      input.taskId,row.grant_id,input.workloadId,now,input.agentId,row.grant_id,input.dispatchId,input.workloadId,now,input.taskId,now),
+      input.taskId,row.grant_id,input.workloadId,now,now,input.agentId,row.grant_id,input.dispatchId,input.workloadId,now,now,input.taskId,now),
     db.prepare(
       `INSERT INTO agent_task_events
        (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
