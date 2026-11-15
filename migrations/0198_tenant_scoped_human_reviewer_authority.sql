@@ -322,3 +322,22 @@ WHEN NEW.status='executing'
 BEGIN
   SELECT RAISE(ABORT,'human approval requires a live reviewer grant at execution start');
 END;
+
+
+-- Revoking a reviewer grant invalidates any approved-but-not-started effects
+-- that depended on that grant. In-flight effects are not silently rewritten.
+CREATE TRIGGER trg_agent_reviewer_grant_revocation_rejects_pending_effects
+AFTER INSERT ON agent_reviewer_grant_events
+WHEN NEW.event_type='revoked'
+BEGIN
+  UPDATE agent_effect_intents
+  SET status='rejected'
+  WHERE status='authorized'
+    AND approval_class='human'
+    AND approval_id IN (
+      SELECT approval_id FROM agent_approval_records
+      WHERE reviewer_grant_id=NEW.grant_id
+        AND authority_class='human'
+        AND decision='approved'
+    );
+END;
