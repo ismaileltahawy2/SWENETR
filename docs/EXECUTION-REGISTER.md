@@ -5478,3 +5478,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Heartbeat now rechecks the persisted allow decision expiry and task deadline on each extension.
 - [ ] These services remain source-level only until Bun tests, D1 integration and concurrency tests pass. Authenticated route integration and a trusted reconciliation-evidence producer remain required.
 - **Safety boundary:** no automatic retry after unknown outcome; no production database changes, financial operations, external effects or deployment.
+
+
+### Final hardening pass — 2026-11-15
+
+- [x] Claim, heartbeat, success and reconciled-failure SQL now bind the active grant and policy decision to the task's exact assigned agent, capability, tenant, resource, operation and policy version.
+- [x] Initial and renewed lease expiry are capped by policy-decision expiry as well as dispatch, grant, workload and task deadlines.
+- [x] State-machine failure transition now requires effect reconciliation; test contract updated to reject an unreconciled failure.
+- [ ] Exact-head CI and runtime test results remain pending. Do not enable worker execution until these pass and authenticated route/queue integration is reviewed.
