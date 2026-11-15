@@ -5469,3 +5469,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Output validator integration, task result retrieval API, failure/abstention paths, expiry recovery, concurrency tests and authenticated route integration remain outstanding.
 - [ ] No test run or live D1 execution is claimed for these new services. Latest CI must be checked against the final commit.
 - **Boundary:** no production migration, queue, external effect, financial operation or deployment.
+
+
+### Task terminal paths and lease recovery — 2026-11-15
+
+- [x] Added `fail-agent-task.server.ts`: terminal failure requires a SHA-256 reconciliation-evidence digest, current valid lease, live authority and exact task/grant scope; task failure, lease release and audit event are persisted in one fenced D1 batch.
+- [x] Added `recover-expired-agent-task.server.ts`: expired lease before execution start moves the task to `expired`; expired lease after execution start moves it to `needs_human_review`. Recovery never retries or redispatches automatically.
+- [x] Heartbeat now rechecks the persisted allow decision expiry and task deadline on each extension.
+- [ ] These services remain source-level only until Bun tests, D1 integration and concurrency tests pass. Authenticated route integration and a trusted reconciliation-evidence producer remain required.
+- **Safety boundary:** no automatic retry after unknown outcome; no production database changes, financial operations, external effects or deployment.
