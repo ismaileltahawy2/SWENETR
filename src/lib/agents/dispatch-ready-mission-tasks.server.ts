@@ -1,0 +1,168 @@
+/**
+ * Mission orchestration scheduler: select dependency-ready tasks and issue
+ * bounded dispatches through the policy-gated dispatcher. It does not execute
+ * tasks, retry terminal tasks, or bypass workload credential verification.
+ */
+import type { D1Database } from "@cloudflare/workers-types";
+import { dispatchAgentTask, type DispatchAgentTaskResult } from "./dispatch-agent-task.server";
+import type { VerifiedAgentWorkload } from "./authorize-capability.server";
+import { deriveMissionProgress, type MissionTaskStatus } from "./derive-mission-progress";
+
+export interface VerifiedMissionScheduler {
+  readonly authenticated: true;
+  readonly tenantId: string;
+  /** Must be established by server-side scheduler authorization. */
+  readonly canScheduleTenantMissions: boolean;
+}
+
+export interface MissionSchedulerTask {
+  readonly taskKey: string;
+  readonly taskId: string;
+  readonly assignedAgentId: string;
+  readonly status: MissionTaskStatus;
+  readonly notBeforeEpochSeconds: number;
+  readonly deadlineEpochSeconds: number | null;
+}
+
+export type WorkloadResolver = (
+  assignedAgentId: string,
+) => Promise<VerifiedAgentWorkload | null>;
+
+export interface DispatchReadyMissionInput {
+  readonly missionId: string;
+  readonly maxDispatches: number;
+  readonly dispatchLifetimeSeconds: number;
+}
+
+export interface MissionDispatchSummary {
+  readonly missionId: string;
+  readonly eligibleTaskKeys: readonly string[];
+  readonly deferredTaskKeys: readonly string[];
+  readonly dispatched: readonly { taskKey: string; dispatchId: string }[];
+  readonly alreadyDispatchedTaskKeys: readonly string[];
+  readonly approvalRequiredTaskKeys: readonly string[];
+  readonly deniedTaskKeys: readonly string[];
+  readonly unavailableWorkloadTaskKeys: readonly string[];
+  readonly notReadyTaskKeys: readonly string[];
+}
+
+export type DispatchReadyMissionResult =
+  | { readonly status: "scheduled"; readonly summary: MissionDispatchSummary }
+  | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" };
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+
+export async function dispatchReadyMissionTasks(
+  db: D1Database,
+  scheduler: VerifiedMissionScheduler,
+  input: DispatchReadyMissionInput,
+  resolveWorkload: WorkloadResolver,
+): Promise<DispatchReadyMissionResult> {
+  if (!scheduler || scheduler.authenticated !== true ||
+      typeof scheduler.tenantId !== "string" || scheduler.tenantId.trim() === "" ||
+      scheduler.canScheduleTenantMissions !== true) {
+    return { status: "not_authorized" };
+  }
+  if (!input || typeof input.missionId !== "string" || input.missionId.trim() === "" ||
+      !Number.isSafeInteger(input.maxDispatches) || input.maxDispatches < 1 || input.maxDispatches > 10 ||
+      !Number.isSafeInteger(input.dispatchLifetimeSeconds) ||
+      input.dispatchLifetimeSeconds < 15 || input.dispatchLifetimeSeconds > 300 ||
+      typeof resolveWorkload !== "function") {
+    return { status: "invalid_request" };
+  }
+
+  const mission = await db.prepare(
+    "SELECT mission_id,status FROM agent_missions WHERE mission_id=? AND tenant_id=? LIMIT 1",
+  ).bind(input.missionId,scheduler.tenantId).first<{mission_id:string;status:string}>();
+  if (!mission) return { status: "not_found" };
+
+  const rows = await db.prepare(
+    `SELECT task_id,task_key,assigned_agent_id,status,not_before_epoch_seconds,deadline_epoch_seconds
+     FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
+  ).bind(input.missionId).all<MissionSchedulerTask>();
+  const tasks = rows.results ?? [];
+  const edges = await db.prepare(
+    `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
+     FROM agent_task_dependencies edge
+     JOIN agent_tasks task ON task.task_id=edge.task_id
+     JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
+     WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
+  ).bind(input.missionId).all<{task_key:string;depends_on_task_key:string}>();
+  const dependencies = new Map<string,string[]>();
+  for (const edge of edges.results ?? []) {
+    const values = dependencies.get(edge.task_key) ?? [];
+    values.push(edge.depends_on_task_key);
+    dependencies.set(edge.task_key,values);
+  }
+  const now = Math.floor(Date.now()/1000);
+  const progress = deriveMissionProgress(tasks.map(task => ({
+    taskKey:task.task_key,
+    status:task.status,
+    dependsOn:dependencies.get(task.task_key) ?? [],
+    notBeforeEpochSeconds:task.not_before_epoch_seconds,
+    ...(task.deadline_epoch_seconds !== null ? { deadlineEpochSeconds:task.deadline_epoch_seconds } : {}),
+  })),now);
+  if (["needs_human_review","failed","cancelled","abstained","succeeded","planning"].includes(progress.status)) {
+    return { status: "blocked" };
+  }
+
+  const eligible = progress.eligibleTaskKeys;
+  const selected = eligible.slice(0,input.maxDispatches);
+  const byKey = new Map(tasks.map(task => [task.task_key,task]));
+  const summary: MissionDispatchSummary = {
+    missionId:input.missionId,
+    eligibleTaskKeys:eligible,
+    deferredTaskKeys:eligible.slice(input.maxDispatches),
+    dispatched:[],
+    alreadyDispatchedTaskKeys:[],
+    approvalRequiredTaskKeys:[],
+    deniedTaskKeys:[],
+    unavailableWorkloadTaskKeys:[],
+    notReadyTaskKeys:[],
+  };
+  const results = await Promise.all(selected.map(async taskKey => {
+    const task = byKey.get(taskKey)!;
+    let workload: VerifiedAgentWorkload | null = null;
+    try { workload = await resolveWorkload(task.assignedAgentId); }
+    catch { workload = null; }
+    if (!workload || workload.agentId !== task.assignedAgentId) {
+      return { taskKey,status:"unavailable" as const };
+    }
+    const idempotencyKey = "mission-dispatch:"+await sha256Hex(input.missionId+":"+task.taskId)+":v1";
+    const result: DispatchAgentTaskResult = await dispatchAgentTask(db,workload,{
+      taskId:task.taskId,idempotencyKey,dispatchLifetimeSeconds:input.dispatchLifetimeSeconds,
+    });
+    switch(result.status) {
+      case "dispatched": return { taskKey,status:"dispatched" as const,dispatchId:result.dispatchId };
+      case "already_dispatched": return { taskKey,status:"already" as const };
+      case "needs_approval": return { taskKey,status:"approval" as const };
+      case "denied": case "not_authorized": return { taskKey,status:"denied" as const };
+      default: return { taskKey,status:"not_ready" as const };
+    }
+  }));
+  const dispatched: {taskKey:string;dispatchId:string}[] = [];
+  const already: string[] = [];
+  const approval: string[] = [];
+  const denied: string[] = [];
+  const unavailable: string[] = [];
+  const notReady: string[] = [];
+  for(const result of results) {
+    if(result.status==="dispatched") dispatched.push({taskKey:result.taskKey,dispatchId:result.dispatchId});
+    else if(result.status==="already") already.push(result.taskKey);
+    else if(result.status==="approval") approval.push(result.taskKey);
+    else if(result.status==="denied") denied.push(result.taskKey);
+    else if(result.status==="unavailable") unavailable.push(result.taskKey);
+    else notReady.push(result.taskKey);
+  }
+  return {
+    status:"scheduled",
+    summary:{
+      ...summary,dispatched,alreadyDispatchedTaskKeys:already,
+      approvalRequiredTaskKeys:approval,deniedTaskKeys:denied,
+      unavailableWorkloadTaskKeys:unavailable,notReadyTaskKeys:notReady,
+    },
+  };
+}
