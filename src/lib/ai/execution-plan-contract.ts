@@ -165,3 +165,106 @@ export async function validateAiExecutionPlan(
 
   return { accepted: true, plan, dispatchable: false, reason: "planning_only" };
 }
+
+
+export type AiExecutionStepOutcome =
+  | "succeeded_with_valid_result"
+  | "succeeded_with_warning"
+  | "human_approval_recorded"
+  | "explicitly_skipped_by_policy"
+  | "failed"
+  | "timed_out"
+  | "cancelled"
+  | "stale";
+
+export type AiExecutionPlanReadiness =
+  | { accepted: true; readyStepIds: string[]; waitingStepIds: string[]; blockedStepIds: string[] }
+  | { accepted: false; reason: "invalid_plan" | "dependency_missing" | "dependency_cycle" };
+
+/**
+ * Derives deterministic readiness from a validated declarative plan and
+ * persisted predecessor outcomes. This is a pure planning helper: it does
+ * not claim, invoke, or dispatch a task.
+ */
+export function deriveAiExecutionPlanReadiness(
+  planInput: unknown,
+  outcomeInput: unknown,
+): AiExecutionPlanReadiness {
+  const parsedPlan = aiExecutionPlanSchema.safeParse(snapshotPlainData(planInput));
+  if (!parsedPlan.success) return { accepted: false, reason: "invalid_plan" };
+  const plan = parsedPlan.data;
+  const parsedOutcomes = z.record(
+    z.string().trim().min(1).max(160),
+    z.enum([
+      "succeeded_with_valid_result",
+      "succeeded_with_warning",
+      "human_approval_recorded",
+      "explicitly_skipped_by_policy",
+      "failed",
+      "timed_out",
+      "cancelled",
+      "stale",
+    ]),
+  ).safeParse(snapshotPlainData(outcomeInput));
+  if (!parsedOutcomes.success) return { accepted: false, reason: "invalid_plan" };
+
+  const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
+  if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
+  const outcomes = parsedOutcomes.data;
+  if (Object.keys(outcomes).some((stepId) => !steps.has(stepId))) {
+    return { accepted: false, reason: "invalid_plan" };
+  }
+
+  for (const step of plan.steps) {
+    if (new Set(step.dependsOn).size !== step.dependsOn.length) {
+      return { accepted: false, reason: "invalid_plan" };
+    }
+    if (step.dependsOn.some((dependency) => !steps.has(dependency) || dependency === step.stepId)) {
+      return { accepted: false, reason: "dependency_missing" };
+    }
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (stepId: string): boolean => {
+    if (visiting.has(stepId)) return false;
+    if (visited.has(stepId)) return true;
+    visiting.add(stepId);
+    for (const dependency of steps.get(stepId)!.dependsOn) {
+      if (!visit(dependency)) return false;
+    }
+    visiting.delete(stepId);
+    visited.add(stepId);
+    return true;
+  };
+  for (const step of plan.steps) {
+    if (!visit(step.stepId)) return { accepted: false, reason: "dependency_cycle" };
+  }
+
+  const successful = new Set<AiExecutionStepOutcome>([
+    "succeeded_with_valid_result",
+    "succeeded_with_warning",
+    "human_approval_recorded",
+    "explicitly_skipped_by_policy",
+  ]);
+  const blocked = new Set<AiExecutionStepOutcome>([
+    "failed", "timed_out", "cancelled", "stale",
+  ]);
+  const readyStepIds: string[] = [];
+  const waitingStepIds: string[] = [];
+  const blockedStepIds: string[] = [];
+
+  for (const step of plan.steps) {
+    if (outcomes[step.stepId]) continue;
+    const dependencyOutcomes = step.dependsOn.map((dependency) => outcomes[dependency]);
+    if (dependencyOutcomes.some((outcome) => outcome !== undefined && blocked.has(outcome))) {
+      blockedStepIds.push(step.stepId);
+    } else if (dependencyOutcomes.every((outcome) => outcome !== undefined && successful.has(outcome))) {
+      readyStepIds.push(step.stepId);
+    } else {
+      waitingStepIds.push(step.stepId);
+    }
+  }
+
+  return { accepted: true, readyStepIds, waitingStepIds, blockedStepIds };
+}
