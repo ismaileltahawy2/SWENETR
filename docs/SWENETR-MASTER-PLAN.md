@@ -1258,3 +1258,8 @@ Added `src/lib/agents/approval-evidence.ts` and `tests/agent-approval-evidence.t
 ### Task dispatch and lease transition guard (2026-11-15)
 
 Added `src/lib/agents/task-execution-state-machine.ts` and regression tests for policy gating, capability revalidation, workload identity-bound claim, lease validity, persisted execution-start, result validation, expiry, cancellation and human-review routing. Unknown outcomes from running work are routed to review rather than blind replay. This is not yet a persistent dispatch/lease runtime; no queue, Worker, heartbeat, D1 migration or external effect is implemented. Exact-head CI is pending. See `docs/AI-AGENT-P0-TASK-EXECUTION-20261115.md`.
+
+
+### Persistent agent identity and policy schema (2026-11-15)
+
+Added additive migration `0185_agent_control_plane_identity_and_policy.sql` on the isolated working branch. It creates the versioned agent registry, workload identity references, capability catalogue/grants, policy decisions, immutable approval evidence/events and append-only audit store. Database guards enforce exact grant scope, non-escalating parent delegation and authority revocation propagation. Added isolated SQLite migration tests and local-only D1 harness checks. Exact-head CircleCI is pending. The migration has NOT been applied to Trade or Network production; no runtime APIs or credential-verification services are implemented yet. See `docs/AI-AGENT-P0-REGISTRY-SCHEMA-20261115.md`.
