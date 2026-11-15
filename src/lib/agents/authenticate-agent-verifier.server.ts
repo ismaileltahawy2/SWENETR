@@ -63,6 +63,7 @@ interface VerifierCredentialRow {
   effect_status: string;
   workload_id: string;
   agent_id: string;
+  agent_domain: string;
   task_tenant_id: string;
   actual_resource_type: string;
   actual_resource_id: string;
@@ -176,7 +177,9 @@ export async function verifyAgentVerifierBearerCredential(
     claims.exp <= now ||
     claims.exp <= claims.iat ||
     claims.exp - claims.iat > MAX_TOKEN_LIFETIME_SECONDS ||
-    claims.nbf > claims.exp
+    claims.nbf > claims.exp ||
+    claims.nbf < row.credential_not_before ||
+    claims.nbf < row.grant_not_before
   ) return null;
 
   let row: VerifierCredentialRow | null;
@@ -196,7 +199,8 @@ export async function verifyAgentVerifierBearerCredential(
           grant_record.operation,grant_record.effect_type,
           attempt.attempt_id,effect.effect_id,attempt.effect_sha256,attempt.payload_sha256,
           attempt.status AS attempt_status,effect.status AS effect_status,
-          attempt.workload_id,workload.agent_id,task.tenant_id AS task_tenant_id,
+          attempt.workload_id,workload.agent_id,executing_agent.domain_key AS agent_domain,
+          task.tenant_id AS task_tenant_id,
           effect.resource_type AS actual_resource_type,effect.resource_id AS actual_resource_id,
           effect.operation AS actual_operation,effect.effect_type AS actual_effect_type
        FROM agent_verifier_registry verifier
@@ -211,6 +215,7 @@ export async function verifyAgentVerifierBearerCredential(
        JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
        JOIN agent_tasks task ON task.task_id=effect.task_id
        JOIN agent_workload_identities workload ON workload.workload_id=attempt.workload_id
+       JOIN agent_registry executing_agent ON executing_agent.agent_id=workload.agent_id
        WHERE verifier.verifier_id=? AND verifier.verifier_version=?
          AND credential.credential_version=? AND grant_record.verifier_grant_id=?
          AND attempt.effect_id=? AND effect.effect_id=?
@@ -255,7 +260,8 @@ export async function verifyAgentVerifierBearerCredential(
     row.operation !== row.actual_operation ||
     row.effect_type !== row.actual_effect_type ||
     row.verifier_id === row.workload_id ||
-    row.verifier_id === row.agent_id
+    row.verifier_id === row.agent_id ||
+    row.independence_domain === row.agent_domain
   ) return null;
 
   let secretBytes: Uint8Array | null;
