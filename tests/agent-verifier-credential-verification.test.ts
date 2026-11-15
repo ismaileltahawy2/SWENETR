@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authenticate-agent-verifier.server";
 import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
+import { revokeAgentVerifierCredential } from "../src/lib/agents/revoke-agent-verifier-credential.server";
 
 let sqlite: Database;
 const migration = readFileSync(
@@ -285,6 +286,52 @@ describe("independent verifier bearer authentication", () => {
     );
     expect(principal?.verifierId).toBe("verifier:provider-readback");
     expect(principal?.attemptId).toBe("attempt:exact");
+  });
+
+  test("revokes verifier authority before deleting its secret", async () => {
+    const timestamp=now();
+    let storedReference="";
+    let secretDeleted=false;
+    const secretStore={
+      async put(input:{reference:string;secret:Uint8Array}) { storedReference=input.reference; },
+      async delete(input:{reference:string}) {
+        expect(input.reference).toBe(storedReference);
+        secretDeleted=true;
+      },
+    };
+    const issued=await provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite),secretStore,{
+        verifierId:"verifier:provider-readback",
+        verifierVersion:"1.0.0",
+        verifierGrantId:"verifier-grant:exact",
+        attemptId:"attempt:exact",
+        effectId:"effect:exact",
+        issuer:"swenetr-verifier-issuer",
+        audience:"swenetr-effect-verification",
+        actorUserId:"owner:test",
+        idempotencyKey:"verifier-credential-provision-0002",
+        nowEpochSeconds:timestamp,
+      },
+    );
+    const revoked=await revokeAgentVerifierCredential(
+      makeD1Adapter(sqlite),secretStore,{
+        verifierId:issued.verifierId,
+        verifierVersion:issued.verifierVersion,
+        credentialVersion:issued.credentialVersion,
+        actorUserId:"owner:test",
+        reasonCode:"security_rotation",
+        idempotencyKey:"verifier-credential-revoke-0002",
+        nowEpochSeconds:timestamp+1,
+      },
+    );
+    expect(revoked.status).toBe("revoked");
+    expect(secretDeleted).toBe(true);
+    const principal=await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
+      {async resolve(){throw new Error("revoked secret must not be resolved");}},
+      "swenetr-verifier-issuer","swenetr-effect-verification",
+    );
+    expect(principal).toBeNull();
   });
 
   test("supports monotonic credential rotation for the same verifier implementation", () => {
