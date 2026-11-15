@@ -18,6 +18,7 @@ The tests reuse the successfully created merchant-owned read task from the exist
 4. A second merchant receives `task_not_found` rather than the result.
 5. Ordinary merchant and financial-owner identities are denied full task audit.
 6. The dedicated local AI admin can retrieve the task audit and its event history.
+7. Even the configured AI admin cannot approve/promote the read-mode task into an executable task; the handler rejects the mismatched approval scope and all approval/consumption/manifest/plan ledgers remain empty.
 
 ## Transport contract
 
