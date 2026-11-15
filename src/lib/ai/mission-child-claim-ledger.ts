@@ -184,7 +184,7 @@ export type MissionChildClaimInspection =
   | {
       accepted: false;
       executable: false;
-      reason: "invalid_input" | "claim_not_owned" | "claim_expired" | "persistence_failed";
+      reason: "invalid_input" | "claim_not_owned" | "persistence_failed";
     };
 
 /**
