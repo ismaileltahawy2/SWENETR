@@ -878,3 +878,6 @@ Pass 25 verification status: `ci/circleci: verify` succeeded on exact SHA `c10db
 - Replay with the same approval key changes zero rows and leaves task version, event count and consumption count unchanged.
 - Approval evidence is seeded directly to isolate the SQL contract; authenticated human-session approval recording remains fail-closed while no domain command is registered.
 - No business action dispatcher, production setting, D1 binding, migration, financial rule or deployment changed. Exact-head CI pending.
+
+
+Pass 26 verification status: CircleCI `ci/circleci: verify` succeeded on exact SHA `76d8b753592231f21245b845c3b401890494fb21`. Atomic approval consumption, state advancement, human-attributed event append and replay no-op are verified by the added SQLite test on that commit. Authenticated identity-provider integration and business command dispatch remain unverified/disabled.
