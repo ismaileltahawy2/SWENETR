@@ -545,6 +545,40 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:cancel'").get()).toEqual({ status: "cancelled" });
   });
 
+  test("does not disclose an idempotent human-review replay outside current tenant or requester scope", async () => {
+    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
+    db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
+    const input = {
+      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
+      reconciliationEvidenceId: "evidence:replay:1",
+      reconciliationEvidenceSha256: "a".repeat(64), idempotencyKey: "review:replay:idem",
+    };
+    const owner = {
+      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
+      canReviewTenantTasks: false,
+    };
+    const resolved = await resolveAgentTaskReview(makeD1Adapter(db), owner, input, async () => true);
+    expect(resolved.status).toBe("resolved");
+
+    const crossTenant = await resolveAgentTaskReview(makeD1Adapter(db), {
+      ...owner, tenantId: "tenant:other", canReviewTenantTasks: true,
+    }, input, async () => { throw new Error("evidence verifier must not run for unauthorized replay"); });
+    expect(crossTenant.status).toBe("not_authorized");
+
+    const differentRequester = await resolveAgentTaskReview(makeD1Adapter(db), {
+      ...owner, userId: "user:other", canReviewTenantTasks: false,
+    }, input, async () => { throw new Error("evidence verifier must not run for unauthorized replay"); });
+    expect(differentRequester.status).toBe("not_authorized");
+
+    const authorizedReplay = await resolveAgentTaskReview(makeD1Adapter(db), owner, input, async () => {
+      throw new Error("idempotent replay must not re-run evidence verification");
+    });
+    expect(authorizedReplay.status).toBe("already_resolved");
+    if (authorizedReplay.status === "already_resolved") {
+      expect(authorizedReplay.reviewId).toBe(resolved.status === "resolved" ? resolved.reviewId : "");
+    }
+  });
+
   test("reads mission progress only for the requester or an authorized tenant reader", async () => {
     const owner = {
       authenticated: true as const, principalType: "user" as const,
