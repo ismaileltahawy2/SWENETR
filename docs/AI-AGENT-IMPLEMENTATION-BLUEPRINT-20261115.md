@@ -69,7 +69,7 @@ A component is not complete merely because its schema, UI, prompt, document or s
 
 **Acceptance tests:** two workers race to claim; only one wins; stale lease renewal rejected; worker crashes after start; heartbeat expires; retry retains history; cancellation races with claim; delayed worker cannot commit; duplicate delivery is idempotent; lost acknowledgement enters readback/reconciliation.
 
-**Status:** Specification defined. No queue, worker, lease store or orchestration runtime is evidenced in the inspected branch; implementation blocked pending platform/source confirmation.
+**Status:** Partially implemented at the pure transition-contract layer: `src/lib/agents/task-execution-state-machine.ts` validates dispatch/claim/lease/execution/result/expiry/cancellation/human-review transitions with focused tests. Persistent dispatch records, queue/claim mechanism, atomic lease acquisition/heartbeat, Worker execution, crash recovery and authoritative outcome readback remain NOT implemented; platform manifest currently does not opt into KV or Durable Objects, and no queue binding is established.
 
 ## 4. Permission & Approval Engine
 
