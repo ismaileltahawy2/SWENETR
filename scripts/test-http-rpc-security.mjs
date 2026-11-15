@@ -104,7 +104,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
-async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
+async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, data } = {}) {
   const headers = {
     "x-tsr-serverFn": "true",
     accept: "application/json",
@@ -112,7 +112,8 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(baseUrl + "/_serverFn/" + id, { method: "GET", headers });
+  const query = data === undefined ? "" : "?data=" + encodeURIComponent(JSON.stringify(await toJSONAsync({ data })));
+  const response = await fetch(baseUrl + "/_serverFn/" + id + query, { method: "GET", headers });
   const body = await response.text();
   let wire;
   try { wire = JSON.parse(body); } catch { wire = null; }
@@ -868,6 +869,9 @@ VALUES
   const listMyAiTaskRunsId = findRpcId("listMyAiTaskRuns");
   const listPendingAiTaskApprovalsId = findRpcId("listPendingAiTaskApprovals");
   const listRecentAiTasksId = findRpcId("listRecentAiTasks");
+  const listMyAiTaskStateEventsId = findRpcId("listMyAiTaskStateEvents");
+  const getMyAiTaskResultId = findRpcId("getMyAiTaskResult");
+  const getAiTaskAuditId = findRpcId("getAiTaskAudit");
   const aiLedgerCountSql = "SELECT (SELECT COUNT(*) FROM ai_task_runs)||'|'||(SELECT COUNT(*) FROM ai_task_state_events)||'|'||(SELECT COUNT(*) FROM ai_task_results)||'|'||(SELECT COUNT(*) FROM ai_human_approval_records)||'|'||(SELECT COUNT(*) FROM ai_human_approval_consumptions)||'|'||(SELECT COUNT(*) FROM ai_action_manifests)||'|'||(SELECT COUNT(*) FROM ai_task_execution_plans) AS state;";
   const aiLedgerCountsBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
 
@@ -1021,6 +1025,67 @@ VALUES
       readOnlyCommerceStateBefore + " after=" + readOnlyCommerceStateAfter);
   }
   console.log("[http-rpc-security] populated AI task history is visible only to its owning merchant; successful timeline read persisted one read task/result and four lifecycle events without commerce writes.");
+
+  const ownerTaskEvents = await getServerFunction(listMyAiTaskStateEventsId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+    data: { taskId: createdAiTaskId },
+  });
+  const otherMerchantTaskEvents = await getServerFunction(listMyAiTaskStateEventsId, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+    data: { taskId: createdAiTaskId },
+  });
+  if (ownerTaskEvents.response.status >= 500 ||
+      !ownerTaskEvents.body.includes("events") ||
+      !ownerTaskEvents.body.includes("read_result_persisted") ||
+      otherMerchantTaskEvents.response.status >= 500 ||
+      !otherMerchantTaskEvents.body.includes("events") ||
+      otherMerchantTaskEvents.body.includes("read_result_persisted")) {
+    throw new Error("AI task state-event RPC did not isolate populated event history to its owner: owner=" +
+      ownerTaskEvents.body.slice(0, 1000) + " other=" + otherMerchantTaskEvents.body.slice(0, 1000));
+  }
+
+  const ownerTaskResult = await getServerFunction(getMyAiTaskResultId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+    data: { taskId: createdAiTaskId },
+  });
+  const otherMerchantTaskResult = await getServerFunction(getMyAiTaskResultId, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+    data: { taskId: createdAiTaskId },
+  });
+  if (ownerTaskResult.response.status >= 500 ||
+      !ownerTaskResult.body.includes(createdAiTaskId) ||
+      !ownerTaskResult.body.includes('"ok":true') ||
+      otherMerchantTaskResult.response.status >= 500 ||
+      !otherMerchantTaskResult.body.includes("task_not_found") ||
+      otherMerchantTaskResult.body.includes('"ok":true')) {
+    throw new Error("AI task result RPC did not enforce owner-only result readback: owner=" +
+      ownerTaskResult.body.slice(0, 1200) + " other=" + otherMerchantTaskResult.body.slice(0, 1200));
+  }
+
+  const nonAdminTaskAudit = await getServerFunction(getAiTaskAuditId, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+    data: { taskId: createdAiTaskId },
+  });
+  const financialOwnerTaskAudit = await getServerFunction(getAiTaskAuditId, {
+    cookie: "swenetr_session=rpc-session-owner-policy",
+    data: { taskId: createdAiTaskId },
+  });
+  const configuredAdminTaskAudit = await getServerFunction(getAiTaskAuditId, {
+    cookie: "swenetr_session=rpc-session-admin-ai",
+    data: { taskId: createdAiTaskId },
+  });
+  if (nonAdminTaskAudit.response.status >= 500 ||
+      !nonAdminTaskAudit.body.includes("not_authorized") ||
+      financialOwnerTaskAudit.response.status >= 500 ||
+      !financialOwnerTaskAudit.body.includes("not_authorized") ||
+      configuredAdminTaskAudit.response.status >= 500 ||
+      !configuredAdminTaskAudit.body.includes(createdAiTaskId) ||
+      !configuredAdminTaskAudit.body.includes("read_result_persisted")) {
+    throw new Error("AI task audit RPC did not enforce admin-only access while preserving configured-admin readback: merchant=" +
+      nonAdminTaskAudit.body.slice(0, 800) + " owner=" + financialOwnerTaskAudit.body.slice(0, 800) +
+      " admin=" + configuredAdminTaskAudit.body.slice(0, 1200));
+  }
+  console.log("[http-rpc-security] task event and result RPCs isolate populated read records to the owning merchant; full task audit is restricted to the dedicated AI admin identity.");
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
