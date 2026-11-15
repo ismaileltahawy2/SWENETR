@@ -5651,3 +5651,12 @@ Migration 0196 adds a fail-closed revocation boundary: only an owner-approved ef
 ## Immutable approval evidence — 2026-11-15
 
 Migration 0197 makes approval decision rows and revocation events append-only at the database boundary. Updates and deletes are rejected, preserving the original approver, authority evidence, decision, expiry, revocation actor, and reason. SQLite regression coverage verifies both record and event immutability. CircleCI `ci/circleci: verify` passed for exact migration-and-test commit `3e19ef59738060c8ce0b03d3f8b24b8c9c014529`. Local Bun execution and live D1 behavior remain unverified.
+
+
+## Tenant-scoped human approval — 2026-11-15
+
+Migration 0198 adds explicit reviewer grants rather than broadening the global account-role model. Each grant is bound to one reviewer user, tenant, active human-approval capability, exact resource type/id, operation, policy version, and bounded validity window. Only the configured owner can issue or revoke grants through server-session endpoints; grant revocation is append-only and audited.
+
+Human approval decisions derive the reviewer identity from the authenticated server session, require a matching live grant, reject self-approval, and persist the exact reviewer-grant ID with the immutable approval. Database guards independently verify the grant/effect/task/lease/dispatch/workload/capability/policy scope. Revoking a grant transitions its approved-but-not-started human effects to `rejected`; the execution-start guard also rechecks that the reviewer grant remains live. Human approval does not grant access outside the exact resource and policy scope.
+
+CircleCI `ci/circleci: verify` passed for exact code-and-test commit `9ccb0e1d66acb734cc378b881fbc7ad4ccdf6371`; follow-up revocation invalidation commit `12c04677ccf0f9acbfaf476e57775157ee872e79` was pending at documentation time. Local Bun and live D1 behavior remain unverified. No reviewer grants have been issued in production, no migrations have been applied to production, and no adapter execution has been enabled.
