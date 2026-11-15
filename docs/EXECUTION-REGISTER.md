@@ -5264,3 +5264,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Created `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md` with evidence, interpretation, limits and ordered next actions.
 - [ ] A0.1–A0.4 remain open: identify authoritative SWENETR source, reconcile source/configuration/platform bindings, inventory actual runtime after migration, and establish exact-head acceptance baseline.
 - **Boundary:** read-only source inventory and documentation only. No runtime code, migration, database, financial state, deployment or public release changed.
+
+
+### A0 source inventory refinement — existing commerce layer preserved
+
+- [x] Identified `src/lib/api/commerce.functions.ts` and the existing `src/lib/commerce/` domain modules for order/stockout, commission/referral, FX display and TAHAWY.
+- [x] Identified TanStack Start/Bun/Cloudflare Worker toolchain, D1 opt-in manifest, placeholder-only local Wrangler config and server binding helper.
+- [x] Clarified that the missing component is the dedicated SWENETR agent-orchestration runtime, not the existing commerce domain. Agent integration must reuse server-owned commerce functions and domain logic.
+- **Boundary:** source inspection and documentation only; no runtime behavior or financial state changed.
