@@ -341,7 +341,7 @@ export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
       "capability_grant",
       grantId,
       details,
-      data.idempotencyKey + ":audit",
+      data.idempotencyKey,
     );
     const results = await db.batch([insert, audit]);
     const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
