@@ -5486,3 +5486,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Initial and renewed lease expiry are capped by policy-decision expiry as well as dispatch, grant, workload and task deadlines.
 - [x] State-machine failure transition now requires effect reconciliation; test contract updated to reject an unreconciled failure.
 - [ ] Exact-head CI and runtime test results remain pending. Do not enable worker execution until these pass and authenticated route/queue integration is reviewed.
+
+
+### Task result isolation and runtime contract tests — 2026-11-15
+
+- [x] Added `migrations/0187_agent_task_result_vault.sql`: validated outputs are stored in a separate immutable result table, not embedded in append-only task event details. The vault enforces task success, output-schema match and assigned-agent/workload match; JSON payload is capped at 64 KiB.
+- [x] Completion now canonicalizes JSON object keys, rejects non-JSON/cyclic/oversized values, catches validator exceptions, persists the result hash and result separately, then releases the lease and appends metadata-only event evidence.
+- [x] Added SQLite-backed service-contract tests for claim → validated completion, output-validator rejection, trusted reconciliation-verifier rejection/acceptance, claimed-lease expiry and running-lease quarantine.
+- [ ] Exact-head CI remains pending. The SQLite adapter is a local test harness contract, not proof of Cloudflare D1 production behavior.
+- [ ] Result retrieval remains intentionally unexposed pending a separately authorized read contract; authenticated Worker routes and orchestration are still outstanding.
