@@ -1255,6 +1255,14 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       taskId: childId, agentId: "catalog-guide", attempt: 1, effectName: "publish-order",
     }, "provider_keyed");
     if (!contract) throw new Error("effect contract expected");
+    const forged = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-forged-01", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1,
+      contract: { ...contract, idempotencyKey: "attacker-chosen-key" },
+      target: "orders-provider", operation: "create-order",
+      payloadSha256: "d".repeat(64), preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(forged).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
     const intent = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-intent-01", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
