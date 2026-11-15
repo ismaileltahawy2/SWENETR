@@ -440,7 +440,7 @@ describe("AI declarative execution plan", () => {
     });
   });
 
-  test("blocks timeout and cancellation outcomes while allowing explicit policy skip", async () => {
+  test("blocks timeout, cancellation and policy-skipped prerequisite outcomes", async () => {
     const plan = await makePlan({ steps: [
       { ...planBase.steps[0], stepId: "timeout-root", dependsOn: [] },
       { ...planBase.steps[0], stepId: "cancel-root", dependsOn: [] },
@@ -455,9 +455,9 @@ describe("AI declarative execution plan", () => {
       "skip-root": "explicitly_skipped_by_policy",
     })).toEqual({
       accepted: true,
-      readyStepIds: ["skip-child"],
+      readyStepIds: [],
       waitingStepIds: [],
-      blockedStepIds: ["timeout-child", "cancel-child"],
+      blockedStepIds: ["timeout-child", "cancel-child", "skip-child"],
     });
   });
 
