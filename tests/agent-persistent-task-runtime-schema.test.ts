@@ -14,6 +14,7 @@ import { dispatchAgentTask } from "../src/lib/agents/dispatch-agent-task.server"
 import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.server";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
+import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 
 const identityMigration = readFileSync(
   join(import.meta.dir, "../migrations/0185_agent_control_plane_identity_and_policy.sql"),
@@ -43,6 +44,10 @@ const effectIntentMigration = readFileSync(
   join(import.meta.dir, "../migrations/0191_agent_effect_intent_gateway.sql"),
   "utf8",
 );
+const taskReviewMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0192_agent_task_review_resolution.sql"),
+  "utf8",
+);
 
 let db: Database;
 
@@ -56,6 +61,7 @@ beforeEach(() => {
   db.exec(executionStartMigration);
   db.exec(taskInputSchemaMigration);
   db.exec(effectIntentMigration);
+  db.exec(taskReviewMigration);
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -389,6 +395,37 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
+
+
+  test("resolves quarantined tasks only with verified human reconciliation evidence", async () => {
+    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
+    db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
+    const reviewer = {
+      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
+      canReviewTenantTasks: false,
+    };
+    const input = {
+      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
+      reconciliationEvidenceId: "evidence:reconciliation:1",
+      reconciliationEvidenceSha256: "a".repeat(64), idempotencyKey: "review:task:test:idem",
+    };
+    const rejected = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>false);
+    expect(rejected.status).toBe("rejected");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "needs_human_review" });
+    const unauthorized = await resolveAgentTaskReview(makeD1Adapter(db),{
+      ...reviewer,userId:"user:other",
+    },input,async()=>true);
+    expect(unauthorized.status).toBe("not_authorized");
+    const resolved = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async evidence =>
+      evidence.taskId === "task:test" && evidence.missionId === "mission:test" &&
+      evidence.evidenceId === "evidence:reconciliation:1" && evidence.resolution === "failed");
+    expect(resolved.status).toBe("resolved");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "failed" });
+    expect(db.query("SELECT resolution,reviewer_user_id FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({ resolution: "failed", reviewer_user_id: "user:owner" });
+    const replay = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
+    expect(replay.status).toBe("already_resolved");
+  });
 
   test("reads mission progress only for the requester or an authorized tenant reader", async () => {
     const owner = {
