@@ -10,10 +10,10 @@ Added `src/lib/agents/task-execution-state-machine.ts` with deterministic task l
 
 - Policy evaluation and explicit approval evidence before dispatch preparation.
 - Capability revalidation and a concrete dispatch identity before dispatch.
-- Worker workload identity matching and lease acquisition before claim.
+- Worker workload identity and dispatch-ID matching, plus lease acquisition before claim.
 - A persisted execution-start boundary before running.
 - Lease-valid, validated results before success; recorded failures/abstentions before their terminal states.
-- Lease expiry only for dispatched/claimed work after the deadline.
+- Separate dispatch-deadline expiry before claim and lease expiry after claim; running work is never marked expired by this guard.
 - Routing unknown running outcomes to human review rather than assuming failure or replaying.
 - Explicit cancellation and effect reconciliation before cancelling running work.
 - Immutable terminal task outcomes.
