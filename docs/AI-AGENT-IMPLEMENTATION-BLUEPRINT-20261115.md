@@ -396,3 +396,6 @@ Migration 0199 adds a durable, append-only reviewer inbox linked to the exact ef
 
 
 The merchant workspace and customer account now expose a direct navigation link to the agent review center. Access remains server-authorized by the authenticated session and exact active reviewer grant; the visible link itself conveys no authority. CircleCI passed for `d1ffdf611098c365ebcc41b0b3febb6193b7b9ff`.
+
+
+Notification persistence now rejects future creation timestamps and constrains the one-way read acknowledgement to the interval from notification creation through current server time. CircleCI passed for exact migration/test commit `23f8ab472380815199b9e010c6819a6e07e229e8`.
