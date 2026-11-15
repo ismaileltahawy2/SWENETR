@@ -740,3 +740,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 
 - Execution reservations are now bounded by the exact dispatch claim's expiry in both the service query and SQLite insert guard (migration 0224).
 - Failed reservations return before inserting a lease, avoiding stranded single-use dispatches.
+
+
+### Effect-intent start-time binding — 2026-11-15
+
+- Migration 0225 binds each effect intent's prepared timestamp to the immutable execution start timestamp; pre-start effect intents are rejected.
+- Added SQLite regression coverage for pre-start rejection and post-start acceptance.
