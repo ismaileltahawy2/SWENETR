@@ -1088,6 +1088,26 @@ VALUES
   }
   console.log("[http-rpc-security] task event and result RPCs isolate populated read records to the owning merchant; full task audit is restricted to the dedicated AI admin identity.");
 
+  const adminCannotPromoteReadTask = await postServerFunction(approveAiTaskId, {
+    taskId: createdAiTaskId,
+    approvalId: "rpc-ai-read-task-promotion-attempt",
+    resourceType: "merchant_order",
+    resourceId: "rpc-order-own",
+    policyVersion: "rpc-test-policy-v1",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }, { cookie: "swenetr_session=rpc-session-admin-ai" });
+  if (adminCannotPromoteReadTask.response.status >= 500 ||
+      !adminCannotPromoteReadTask.body.includes("approval_scope_mismatch")) {
+    throw new Error("Configured AI admin was able to promote a read-mode task into an executable approval: HTTP " +
+      adminCannotPromoteReadTask.response.status + " " + adminCannotPromoteReadTask.body.slice(0, 1000));
+  }
+  const aiLedgersAfterReadPromotionAttempt = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", aiLedgerCountSql]);
+  if (!aiLedgersAfterReadPromotionAttempt.includes("1|4|1|0|0|0|0")) {
+    throw new Error("Read-task approval promotion attempt changed approval or execution ledgers: " +
+      aiLedgersAfterReadPromotionAttempt);
+  }
+  console.log("[http-rpc-security] even the configured AI admin cannot turn a read-only task into an executable approval; no approval or execution ledger rows were created.");
+
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
