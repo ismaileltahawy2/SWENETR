@@ -3,10 +3,10 @@
 CREATE TABLE agent_reviewer_grants (
   grant_id TEXT PRIMARY KEY,
   reviewer_user_id TEXT NOT NULL REFERENCES users(id),
-  tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id))>0),
+  tenant_id TEXT NOT NULL CHECK(length(trim(tenant_id))>0 AND tenant_id<>'*'),
   capability_id TEXT NOT NULL REFERENCES agent_capability_definitions(capability_id),
   resource_type TEXT NOT NULL CHECK(length(trim(resource_type))>0),
-  resource_id TEXT NOT NULL CHECK(length(trim(resource_id))>0),
+  resource_id TEXT NOT NULL CHECK(length(trim(resource_id))>0 AND resource_id<>'*'),
   operation TEXT NOT NULL CHECK(length(trim(operation))>0),
   policy_version TEXT NOT NULL CHECK(length(trim(policy_version))>0),
   status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
@@ -40,6 +40,35 @@ ALTER TABLE agent_approval_records
 CREATE INDEX idx_agent_approval_reviewer_grant
   ON agent_approval_records(reviewer_grant_id);
 
+
+
+-- Immutable evidence for each effect invalidated by a reviewer-grant revocation.
+CREATE TABLE agent_effect_events (
+  event_id TEXT PRIMARY KEY,
+  effect_id TEXT NOT NULL REFERENCES agent_effect_intents(effect_id),
+  event_type TEXT NOT NULL CHECK(event_type='reviewer_grant_revoked'),
+  from_status TEXT NOT NULL CHECK(from_status='authorized'),
+  to_status TEXT NOT NULL CHECK(to_status='rejected'),
+  reviewer_grant_id TEXT NOT NULL REFERENCES agent_reviewer_grants(grant_id),
+  actor_user_id TEXT NOT NULL REFERENCES users(id),
+  reason_code TEXT NOT NULL CHECK(length(trim(reason_code))>0),
+  idempotency_key TEXT NOT NULL UNIQUE CHECK(length(trim(idempotency_key))>0),
+  created_at_epoch_seconds INTEGER NOT NULL CHECK(created_at_epoch_seconds>=0),
+  UNIQUE(effect_id,event_type)
+);
+
+CREATE TRIGGER trg_agent_effect_event_no_update
+BEFORE UPDATE ON agent_effect_events
+BEGIN
+  SELECT RAISE(ABORT,'effect events are immutable');
+END;
+
+CREATE TRIGGER trg_agent_effect_event_no_delete
+BEFORE DELETE ON agent_effect_events
+BEGIN
+  SELECT RAISE(ABORT,'effect events are retained as audit evidence');
+END;
+
 -- Grant issuance can only describe an active human-review capability with an exact scope.
 CREATE TRIGGER trg_agent_reviewer_grant_insert_guard
 BEFORE INSERT ON agent_reviewer_grants
@@ -53,6 +82,7 @@ WHEN NOT EXISTS (
     AND c.policy_version=NEW.policy_version
     AND NEW.not_before_epoch_seconds>=NEW.created_at_epoch_seconds
     AND NEW.expires_at_epoch_seconds>NEW.created_at_epoch_seconds
+    AND NEW.expires_at_epoch_seconds<=NEW.created_at_epoch_seconds+7776000
 )
 BEGIN
   SELECT RAISE(ABORT,'reviewer grant must match an active human capability and exact scope');
@@ -330,6 +360,20 @@ CREATE TRIGGER trg_agent_reviewer_grant_revocation_rejects_pending_effects
 AFTER INSERT ON agent_reviewer_grant_events
 WHEN NEW.event_type='revoked'
 BEGIN
+  INSERT INTO agent_effect_events
+    (event_id,effect_id,event_type,from_status,to_status,reviewer_grant_id,
+     actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+  SELECT NEW.event_id || ':' || effect.effect_id,effect.effect_id,'reviewer_grant_revoked',
+    'authorized','rejected',NEW.grant_id,NEW.actor_user_id,NEW.reason_code,
+    NEW.idempotency_key || ':' || effect.effect_id,NEW.created_at_epoch_seconds
+  FROM agent_effect_intents effect
+  JOIN agent_approval_records approval ON approval.approval_id=effect.approval_id
+  WHERE effect.status='authorized'
+    AND effect.approval_class='human'
+    AND approval.reviewer_grant_id=NEW.grant_id
+    AND approval.authority_class='human'
+    AND approval.decision='approved';
+
   UPDATE agent_effect_intents
   SET status='rejected'
   WHERE status='authorized'
