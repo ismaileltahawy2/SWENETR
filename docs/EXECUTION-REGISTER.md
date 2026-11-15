@@ -5589,3 +5589,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`.
 - CI: https://app.circleci.com/workflow/09dbb0c5-d04c-4274-82c7-17a27c09cce9/job/2e96155e-010b-4c0b-a637-f0a4374c0940
 - [ ] Worker/queue trigger integration, credential-resolver production wiring, approval routes, effect authorization/execution, postcondition verification, and live D1/concurrency testing remain outstanding.
+
+
+### One-shot lease claim contract clarification — 2026-11-15
+
+- [x] Removed the unused `idempotencyKey` from `ClaimAgentTaskInput`; it was validated but never persisted or used to replay a claim.
+- [x] Documented the actual security contract: raw lease tokens are never persisted, therefore a lost claim response cannot be replayed. An ambiguous claim is handled by lease expiry/recovery, not by issuing a second token.
+- [ ] Add targeted claim-runtime regression tests and verify expiry recovery for a claim whose response was lost. No CI result is claimed for this docs/code-only checkpoint yet.
+- [ ] Keep claim primitive unexposed until a trusted authenticated workload route and explicit ambiguous-response UX/operations policy exist.
