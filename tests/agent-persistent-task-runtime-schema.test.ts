@@ -82,6 +82,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0199_agent_reviewer_inbox_notifications.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0200_agent_effect_execution_attempts.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0201_agent_effect_verification_evidence.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0202_agent_trusted_verifier_registry.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -1012,12 +1013,37 @@ describe("persistent agent task runtime migration 0186", () => {
       FROM agent_effect_intents WHERE effect_id=?`).run(Math.floor(Date.now()/1000),"f".repeat(64),
         Math.floor(Date.now()/1000),secondPending.effectId)).toThrow();
     const verifiedAt=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_verifier_registry
+      (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
+       verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('verifier:test','v1','provider',?,'provider-readback','authoritative_read_only',
+       'active',?,?)`).run("9".repeat(64),verifiedAt,verifiedAt);
+    db.query(`INSERT INTO agent_verifier_capability_grants
+      (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
+       resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
+       issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('verifier-grant:exact','verifier:test','v1','provider','tenant:test','record',
+       'record:1','read','record.annotation.prepare','active',?,?, 'owner:test',?,
+       'verifier-grant:exact:idem')`).run(verifiedAt-1,verifiedAt+300,verifiedAt-1);
+    expect(()=>db.query(`UPDATE agent_verifier_registry SET implementation_sha256=? WHERE verifier_id='verifier:test'`)
+      .run("8".repeat(64))).toThrow();
+    expect(()=>db.query(`UPDATE agent_verifier_capability_grants SET resource_id='*' WHERE verifier_grant_id='verifier-grant:exact'`).run()).toThrow();
+    expect(()=>db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
+       created_at_epoch_seconds,idempotency_key,verifier_grant_id)
+      SELECT 'verification:wrong-scope',?,effect_id,effect_sha256,payload_sha256,
+       'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:wrong-scope:idem',
+       'verifier-grant:wrong'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId)).toThrow();
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
-       created_at_epoch_seconds,idempotency_key)
+       created_at_epoch_seconds,idempotency_key,verifier_grant_id)
       SELECT 'verification:valid',?,effect_id,effect_sha256,payload_sha256,
-       'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:valid:idem'
+       'confirmed_applied','verifier:test','v1','provider',?,?,?,?,'verification:valid:idem',
+       'verifier-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId);
     db.query(`UPDATE agent_effect_execution_attempts
