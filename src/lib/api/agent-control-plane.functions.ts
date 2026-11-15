@@ -276,3 +276,101 @@ export const changeCapabilityStatus = createServerFn({ method: "POST" })
     const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
     return { ok: true as const, changed, status: data.status };
   });
+
+
+const capabilityGrantInput = z.object({
+  workloadId: z.string().trim().min(8).max(160),
+  capabilityId: z.string().trim().min(8).max(160),
+  tenantId: z.string().trim().min(1).max(160),
+  resourceType: z.string().trim().min(1).max(80),
+  resourceId: z.string().trim().min(1).max(200),
+  operation: z.string().trim().min(1).max(80),
+  policyVersion: z.string().trim().min(1).max(80),
+  notBeforeEpochSeconds: z.number().int().nonnegative(),
+  expiresAtEpochSeconds: z.number().int().positive(),
+  parentGrantId: z.string().trim().min(8).max(160).optional(),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+const revokeGrantInput = z.object({
+  grantId: z.string().trim().min(8).max(160),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/**
+ * Owner-authorized, exact-scope grant issuance. SQL triggers independently
+ * enforce active identities/capabilities, risk ceiling, expiry containment,
+ * and non-escalating parent scope.
+ */
+export const issueAgentCapabilityGrant = createServerFn({ method: "POST" })
+  .validator(capabilityGrantInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      data.notBeforeEpochSeconds < now - 30 ||
+      data.expiresAtEpochSeconds <= data.notBeforeEpochSeconds
+    ) throw new Error("Invalid capability grant validity interval.");
+
+    const grantId = "grant:" + uuid();
+    const details = {
+      workloadId: data.workloadId,
+      capabilityId: data.capabilityId,
+      tenantId: data.tenantId,
+      resourceType: data.resourceType,
+      resourceId: data.resourceId,
+      operation: data.operation,
+      policyVersion: data.policyVersion,
+      notBeforeEpochSeconds: String(data.notBeforeEpochSeconds),
+      expiresAtEpochSeconds: String(data.expiresAtEpochSeconds),
+      parentGrantId: data.parentGrantId ?? "",
+    };
+    const insert = db.prepare(
+      "INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,parent_grant_id,issued_by_principal_id,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id JOIN agent_capability_definitions c ON c.capability_id=? WHERE w.workload_id=? AND w.status='active' AND a.lifecycle_state='active' AND c.status='active')",
+    ).bind(
+      grantId, data.workloadId, data.capabilityId, data.tenantId,
+      data.resourceType, data.resourceId, data.operation, data.policyVersion,
+      data.notBeforeEpochSeconds, data.expiresAtEpochSeconds,
+      data.parentGrantId ?? null, actorId, data.idempotencyKey,
+      data.capabilityId, data.workloadId,
+    );
+    const audit = await conditionalAuditStatement(
+      actorId,
+      "agent.capability_grant_issued",
+      "capability_grant",
+      grantId,
+      details,
+      data.idempotencyKey + ":audit",
+    );
+    const results = await db.batch([insert, audit]);
+    const changed = Number(results[0]?.meta?.changes ?? 0) === 1;
+    if (!changed) throw new Error("Grant was not created; verify the exact active identity and capability scope.");
+    return { ok: true as const, grantId, status: "active" as const };
+  });
+
+/** Revoke an active grant once; retain its immutable scope as audit evidence. */
+export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
+  .validator(revokeGrantInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const now = Math.floor(Date.now() / 1000);
+    const update = db.prepare(
+      "UPDATE agent_capability_grants SET status='revoked',revoked_at_epoch_seconds=? WHERE grant_id=? AND status='active' AND revoked_at_epoch_seconds IS NULL",
+    ).bind(now, data.grantId);
+    const audit = await conditionalAuditStatement(
+      actorId,
+      "agent.capability_grant_revoked",
+      "capability_grant",
+      data.grantId,
+      { revokedAtEpochSeconds: String(now) },
+      data.idempotencyKey + ":audit",
+    );
+    const results = await db.batch([update, audit]);
+    return {
+      ok: true as const,
+      changed: Number(results[0]?.meta?.changes ?? 0) === 1,
+      status: "revoked" as const,
+    };
+  });
