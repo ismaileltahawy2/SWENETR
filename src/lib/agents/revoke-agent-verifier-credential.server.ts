@@ -74,7 +74,7 @@ export async function revokeAgentVerifierCredential(
        (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
         details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
        SELECT ?,'user',?,'agent.verifier_credential_revoked','agent_verifier_credential',
-        ?,?,?,?,?, WHERE changes()=1`,
+        ?,?,?,?,? WHERE changes()=1`,
     ).bind(
       crypto.randomUUID(),input.actorUserId,
       input.verifierId+"@"+input.verifierVersion+"/credential/"+input.credentialVersion,
