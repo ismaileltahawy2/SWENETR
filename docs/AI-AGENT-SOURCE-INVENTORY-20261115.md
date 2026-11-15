@@ -102,3 +102,6 @@ The initial inventory above is a dated baseline and has been superseded by commi
 - SQLite regression coverage in `tests/agent-persistent-task-runtime-schema.test.ts`.
 
 CircleCI passed for exact code-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and exact API queue/detail commit `5ba494af9576944dabc7dfe1900a030773155b58`. This is repository/CI evidence only: local Bun and live D1 behavior remain unverified. Migrations 0185–0198 have not been applied to production; no reviewer grants were issued in production; no queue/Worker trigger, browser approval UI, external adapter execution, postcondition verification, or outcome-unknown reconciliation is enabled. Existing commerce APIs and ledgers remain separate and are not directly callable by the agent runtime.
+
+
+The current branch also contains two generated file routes: `src/routes/agent-approvals.tsx` for tenant-scoped human review and reviewer decisions, and the updated `src/routes/agents.tsx` owner control plane for reviewer grant issuance, inventory and revocation. TanStack route generation and CircleCI passed on exact route/UI commits `6292881c673d9a754292824357fe05e94b0ee25e` and `06721d95cc8a88f54d1c5f246294e03809029ecb`. These are committed source/UI artifacts, not evidence of production deployment or live D1 migration.
