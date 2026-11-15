@@ -108,12 +108,17 @@ export async function resolveAgentTaskReview(
     return { status: "rejected" };
   }
 
-  const verified = await verifyEvidence({
-    taskId:input.taskId, missionId:task.mission_id, resolution:input.resolution,
-    evidenceId:input.reconciliationEvidenceId,
-    evidenceSha256:input.reconciliationEvidenceSha256, reviewerUserId:reviewer.userId,
-  }).catch(() => false);
-  if (verified !== true) return { status: "rejected" };
+  let verified = false;
+  try {
+    verified = await verifyEvidence({
+      taskId:input.taskId, missionId:task.mission_id, resolution:input.resolution,
+      evidenceId:input.reconciliationEvidenceId,
+      evidenceSha256:input.reconciliationEvidenceSha256, reviewerUserId:reviewer.userId,
+    }) === true;
+  } catch {
+    verified = false;
+  }
+  if (!verified) return { status: "rejected" };
 
   const now = Math.floor(Date.now()/1000);
   const reviewId = crypto.randomUUID();
