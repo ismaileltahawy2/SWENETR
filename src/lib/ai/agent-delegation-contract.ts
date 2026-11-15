@@ -19,7 +19,8 @@ export type AgentDelegationDecision =
       | "child_mode_escalation"
       | "child_outside_parent_window"
       | "policy_or_correlation_mismatch"
-      | "resource_version_escalation" };
+      | "resource_version_escalation"
+      | "child_task_identity_reuse" };
 
 function unique(values: readonly string[]): boolean {
   return new Set(values).size === values.length;
@@ -52,6 +53,9 @@ export function validateAgentDelegation(
   }
   if (delegation.parentTaskId !== parent.taskId || child.parentTaskId !== parent.taskId) {
     return { accepted: false, reason: "parent_task_mismatch" };
+  }
+  if (child.taskId === parent.taskId) {
+    return { accepted: false, reason: "child_task_identity_reuse" };
   }
   if (delegation.tenantId !== parent.tenantId || child.tenantId !== parent.tenantId) {
     return { accepted: false, reason: "tenant_scope_mismatch" };
