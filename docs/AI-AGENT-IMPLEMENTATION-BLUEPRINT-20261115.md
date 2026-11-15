@@ -291,3 +291,10 @@ Added recovery for an issued dispatch that expires before claim. It atomically c
 Migration 0192 records immutable human resolutions for tasks in `needs_human_review`. A server-only resolver requires a verified reviewer, tenant/requester authorization and trusted reconciliation evidence before failure/cancellation. The database rejects resolutions while a lease remains unreleased and prevents status changes without a matching immutable review record. Human-review resume is disabled until fresh authorization and dispatch can be performed.
 
 Prepared effect intents are deliberately non-executable: the current database state machine blocks prepared → authorized and direct execution transitions until a separate approval/authorization service and adapter commit path are implemented. CircleCI passed for code-and-test commit `067e1426f0a8ce0b0b903e7a0b8b0f4d8334f875`.
+
+
+## Evidence-gated human-review resolution
+
+Added an immutable review-resolution record and a server-only resolver for terminal fail/cancel decisions. The resolver requires a verified reviewer, tenant/requester authorization, no unreleased lease and a trusted reconciliation-evidence verifier. Database triggers require the review record before status transition and block direct task resumption until fresh dispatch authorization is implemented.
+
+CircleCI passed for code-and-test commit `9b173e83ec6c8021d6fd28de8f503dc078c40c5a`.
