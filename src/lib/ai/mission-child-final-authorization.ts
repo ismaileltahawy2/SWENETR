@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { AiTaskAuthorizationContext } from "./task-authorization";
 import type { SwenetrRole } from "./capability-registry";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-import { planAgentDispatch, type AgentHandler } from "./agent-orchestrator";
+import { planAgentDispatch } from "./agent-orchestrator";
 import { snapshotPlainData } from "./plain-data-snapshot";
 import { inspectClaimedMissionChildForDispatch } from "./mission-child-claim-ledger";
 import { resolveTrustedAgentHandler } from "./trusted-agent-handler-registry";
@@ -71,7 +71,6 @@ export async function authorizeClaimedMissionChildForDispatch(
     role: SwenetrRole;
     now: string;
     authorization: AiTaskAuthorizationContext;
-    handlers: Readonly<Record<string, AgentHandler | undefined>>;
   },
 ): Promise<MissionChildFinalAuthorizationResult> {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
@@ -80,7 +79,7 @@ export async function authorizeClaimedMissionChildForDispatch(
   const descriptors = Object.getOwnPropertyDescriptors(input);
   const allowedKeys = new Set([
     "taskId","parentTaskId","tenantId","principalId","workerId","leaseToken",
-    "expectedTaskVersion","expectedParentVersion","role","now","authorization","handlers",
+    "expectedTaskVersion","expectedParentVersion","role","now","authorization",
   ]);
   if (Reflect.ownKeys(input).some((key) =>
     typeof key !== "string" || !allowedKeys.has(key) ||
@@ -101,10 +100,7 @@ export async function authorizeClaimedMissionChildForDispatch(
   if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
     return { accepted: false, executable: false, reason: "invalid_input" };
   }
-  const value = {
-    ...(safe as object),
-    handlers: read("handlers"),
-  } as typeof input;
+  const value = safe as typeof input;
   const nonblank = (item: unknown, max: number) =>
     typeof item === "string" && item.trim().length > 0 && item.length <= max;
   if (!nonblank(value.taskId,128) || !nonblank(value.parentTaskId,128) ||
@@ -130,8 +126,7 @@ export async function authorizeClaimedMissionChildForDispatch(
     return { accepted: false, executable: false, reason: "authorization_context_invalid" };
   }
 
-  // Compatibility field `handlers` is deliberately ignored. Durable execution
-  // accepts code only through the deployment-owned trusted registry.
+  // Executable code is resolved only through the deployment-owned registry.
 
   try {
     const row = await db.prepare(
