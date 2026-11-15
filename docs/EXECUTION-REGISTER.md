@@ -5495,3 +5495,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added SQLite-backed service-contract tests for claim → validated completion, output-validator rejection, trusted reconciliation-verifier rejection/acceptance, claimed-lease expiry and running-lease quarantine.
 - [ ] Exact-head CI remains pending. The SQLite adapter is a local test harness contract, not proof of Cloudflare D1 production behavior.
 - [ ] Result retrieval remains intentionally unexposed pending a separately authorized read contract; authenticated Worker routes and orchestration are still outstanding.
+
+
+### CI evidence update — 2026-11-15
+
+- [x] CircleCI `ci/circleci: verify` passed for code-and-test commit `33a3579cd7981b9aa53b2b3fa5c17faf64ff4d30`.
+- Verified test scope includes claim → validated completion, result-vault immutability, validator rejection, lease heartbeat token/generation fencing, trusted reconciliation-verifier gating, pre-start expiry and running-outcome quarantine.
+- CI evidence: https://app.circleci.com/workflow/e4cc4078-7c6a-4d47-a381-6dbf2a07dbdd/job/27423fdf-7d42-421b-96c1-0b6903046f31
+- This is CI evidence for that exact code commit; later documentation-only commits are not represented by this status. It is not live D1 or production verification.
