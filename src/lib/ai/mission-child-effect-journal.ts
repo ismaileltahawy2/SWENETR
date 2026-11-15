@@ -52,7 +52,7 @@ export function createMissionChildEffectContract(
 
 export type MissionChildEffectIntentResult =
   | { accepted: true; executable: false; effectId: string; idempotencyKey: string }
-  | { accepted: false; executable: false; reason: "invalid_input" | "execution_not_running" | "effect_already_prepared" | "persistence_failed" };
+  | { accepted: false; executable: false; reason: "invalid_input" | "execution_not_running" | "effect_already_prepared" | "idempotency_payload_mismatch" | "persistence_failed" };
 
 /**
  * Persist the exact effect identity and payload digest before contacting an
@@ -121,7 +121,32 @@ export async function prepareMissionChildEffect(
       effectId: v.effectId, idempotencyKey: v.contract.idempotencyKey,
     };
   } catch {
-    return { accepted: false, executable: false, reason: "effect_already_prepared" };
+    try {
+      const existing = await db.prepare(
+        `SELECT effect_id,task_id,agent_id,attempt,effect_name,payload_sha256
+         FROM ai_mission_child_effect_intents WHERE idempotency_key=?`,
+      ).bind(v.contract.idempotencyKey).first<{
+        effect_id: string;
+        task_id: string;
+        agent_id: string;
+        attempt: number;
+        effect_name: string;
+        payload_sha256: string;
+      }>();
+      if (!existing) {
+        return { accepted: false, executable: false, reason: "persistence_failed" };
+      }
+      const sameIdentity = existing.task_id === v.taskId &&
+        existing.agent_id === v.agentId &&
+        existing.attempt === v.attempt &&
+        existing.effect_name === v.contract.effectName;
+      if (!sameIdentity || existing.payload_sha256 !== v.payloadSha256) {
+        return { accepted: false, executable: false, reason: "idempotency_payload_mismatch" };
+      }
+      return { accepted: false, executable: false, reason: "effect_already_prepared" };
+    } catch {
+      return { accepted: false, executable: false, reason: "persistence_failed" };
+    }
   }
 }
 
