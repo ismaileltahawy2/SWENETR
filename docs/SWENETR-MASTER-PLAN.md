@@ -1223,3 +1223,6 @@ The working-branch inventory is recorded in `docs/AI-AGENT-SOURCE-INVENTORY-2026
 
 
 **Source inventory refinement — 2026-11-15:** the repository is not empty: the inspected branch contains SWENETR commerce server functions and a substantial commerce-domain layer for orders, stockout routing, commissions, referrals, FX display and TAHAWY, plus D1-oriented migrations/tests and Cloudflare Worker binding helpers. The specific gap is the absence of an evidenced SWENETR-owned agent orchestration runtime in the inspected branch. Future agent integration must call and respect these existing domain/server boundaries rather than duplicate their business logic. See `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`.
+
+
+**Agent-to-commerce integration gate:** before any agent can execute a commerce operation, create a server-only internal command/service layer that reuses the current `commerce.functions.ts` validation and domain rules with server-derived principal/capability context. Exported application server functions are not automatically safe internal agent APIs. No autonomous checkout or owner-only financial/policy mutation is authorized.
