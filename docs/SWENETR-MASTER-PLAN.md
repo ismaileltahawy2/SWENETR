@@ -1206,3 +1206,10 @@ A new evidence-backed market review is recorded in [docs/MARKET-RADAR-2026-11-09
 **Priority and non-regression:** none of these proposals may displace the active P0 repository/migration/Worker-D1 work or the ordered P1 financial/referral/Association acceptance gates. The 2.5% owner-approved commission policy and 50/20/20/10 split remain unchanged, including the 5 November append-only historical-restatement direction and its existing evidence gates. The EGP transaction boundary and the owner-approved indicative display-only FX boundary remain unchanged. No new fee rate, paid provider, protocol partner, payment mandate, payout, production binding, migration, deployment or public release is authorized.
 
 The current working-branch code head immediately before these documentation-only additions was `c5bee53f5382041359f0bc58adae5ab6e5328af6`, with `ci/circleci: verify = success` on that exact SHA. This market review changes documentation only; it does not claim a new code/test result. These items remain proposals and are not active Execution Register implementation tasks until the owner approves their scope.
+
+
+## 2026-11-15 — Unified AI Agent Platform architecture baseline
+
+The additive architecture specification is `docs/AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md`. It defines one shared control plane for agent identity, capability policy, missions/tasks, dispatch, execution leases, prepared effects, approvals, result verification, governed memory and audit. Specialist agents remain bounded domain workers; they do not become independent authorities or duplicate orchestrators.
+
+Implementation is sequenced A0–A9 in the specification: evidence baseline; execution integrity; identity/policy; typed orchestration; effect gateway; evidence/memory; specialist-agent onboarding; human control plane; cross-domain integration; operational hardening. The current migration-0225 execution-start guard is recorded as narrow verified repository evidence only. Full agent-platform readiness is not claimed. Finance, commerce, legal, public-release and payout boundaries remain unchanged.
