@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS ai_mission_child_execution_leases (
   outcome_code TEXT,
   CHECK (
     (status='claimed' AND finished_at IS NULL AND outcome_code IS NULL) OR
-    (status IN ('completed','failed','expired') AND finished_at IS NOT NULL)
+    (status IN ('completed','failed','expired') AND finished_at IS NOT NULL AND outcome_code IS NOT NULL)
   )
 );
 
