@@ -798,7 +798,8 @@ async function executeAiCommerceResourceRead(
         }
         const dispatched = await dispatchServerCommerceRead({
           db,
-          task: data, authorization: authorizationContext,
+          task: data,
+          authorization: authorizationContext,
         });
         if (dispatched.status !== "succeeded" || dispatched.result.output === undefined) {
           return await recordAgentDispatchFailure(dispatched);
