@@ -209,6 +209,20 @@ export async function recordAgentEffectVerificationEvidence(
   const evidenceSha256=await sha256Hex(canonicalEvidence);
   const verificationId="verification:"+crypto.randomUUID();
   const idempotencyKey="verification:"+row.attempt_id+":"+evidenceSha256;
+  const existing=await db.prepare(
+    "SELECT verification_id,evidence_sha256,verdict FROM agent_effect_verification_evidence WHERE idempotency_key=? LIMIT 1",
+  ).bind(idempotencyKey).first<{verification_id:string;evidence_sha256:string;verdict:"confirmed_applied"|"confirmed_not_applied"|"inconclusive"}>();
+  if(existing) {
+    if(existing.evidence_sha256!==evidenceSha256||existing.verdict!==evaluated.verdict) {
+      return {status:"conflict"};
+    }
+    return {
+      status:"recorded",
+      verificationId:existing.verification_id,
+      verdict:existing.verdict,
+      evidenceSha256:existing.evidence_sha256,
+    };
+  }
   try {
     const result=await db.prepare(
       `INSERT INTO agent_effect_verification_evidence
