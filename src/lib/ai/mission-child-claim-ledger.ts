@@ -370,6 +370,149 @@ export async function transitionClaimedMissionChildToPolicyChecked(
   }
 }
 
+
+export type ClaimedMissionChildDispatchInspection =
+  | {
+      accepted: true;
+      executable: false;
+      taskId: string;
+      parentTaskId: string;
+      workerId: string;
+      attempt: number;
+      taskVersion: number;
+      parentVersion: number;
+      leaseExpiresAt: string;
+      state: "policy_checked";
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason: "invalid_input" | "claim_not_owned" | "persistence_failed";
+    };
+
+/**
+ * Read-only post-transition verification for the next dispatch authorization
+ * gate. It proves the current claim is still bound to the policy_checked child
+ * version and its matching immutable state event; it grants no execution.
+ */
+export async function inspectClaimedMissionChildForDispatch(
+  db: Database,
+  input: {
+    taskId: string;
+    parentTaskId: string;
+    tenantId: string;
+    principalId: string;
+    workerId: string;
+    leaseToken: string;
+    expectedTaskVersion: number;
+    expectedParentVersion: number;
+    now: string;
+  },
+): Promise<ClaimedMissionChildDispatchInspection> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const value = safe as typeof input;
+  const nonblank = (item: unknown, max: number) =>
+    typeof item === "string" && item.trim().length > 0 && item.length <= max;
+  if (!nonblank(value.taskId, 128) || !nonblank(value.parentTaskId, 128) ||
+      !nonblank(value.tenantId, 128) || !nonblank(value.principalId, 128) ||
+      !nonblank(value.workerId, 128) || !nonblank(value.leaseToken, 256) ||
+      value.leaseToken.length < 16 ||
+      !Number.isSafeInteger(value.expectedTaskVersion) || value.expectedTaskVersion < 1 ||
+      !Number.isSafeInteger(value.expectedParentVersion) || value.expectedParentVersion < 0 ||
+      !isValidAiTaskTimestamp(value.now)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  try {
+    const row = await db.prepare(
+      `SELECT claim.task_id,claim.parent_task_id,claim.worker_id,claim.attempt,
+              claim.task_version,claim.parent_version,claim.lease_expires_at
+       FROM ai_mission_child_claims claim
+       JOIN ai_mission_child_links link
+         ON link.child_task_id=claim.task_id
+        AND link.parent_task_id=claim.parent_task_id
+        AND link.tenant_id=claim.tenant_id
+        AND link.principal_id=claim.principal_id
+       JOIN ai_task_runs child
+         ON child.task_id=claim.task_id
+        AND child.tenant_id=claim.tenant_id
+        AND child.principal_kind='human'
+        AND child.principal_id=claim.principal_id
+        AND child.mode='read'
+        AND child.state='policy_checked'
+        AND child.version=claim.task_version
+        AND json_extract(child.envelope_json,'$.taskId')=child.task_id
+        AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
+        AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
+        AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
+        AND json_extract(child.envelope_json,'$.principal.kind')='human'
+        AND json_extract(child.envelope_json,'$.mode')='read'
+        AND julianday(child.updated_at)<=julianday(?)
+        AND julianday(child.updated_at)>julianday(claim.claimed_at)
+        AND julianday(claim.lease_expires_at)>julianday(?)
+        AND julianday(claim.lease_expires_at)<=julianday(json_extract(child.envelope_json,'$.expiresAt'))
+        AND EXISTS (
+          SELECT 1 FROM ai_task_state_events event
+          WHERE event.task_id=child.task_id
+            AND event.version=child.version
+            AND event.from_state='queued'
+            AND event.to_state='policy_checked'
+            AND event.actor_kind='system'
+            AND event.actor_id='mission-child-dispatch-gate'
+            AND event.reason_code='claimed_child_policy_checked'
+            AND event.occurred_at=child.updated_at
+        )
+       JOIN ai_task_runs parent
+         ON parent.task_id=claim.parent_task_id
+        AND parent.tenant_id=claim.tenant_id
+        AND parent.principal_kind='human'
+        AND parent.principal_id=claim.principal_id
+        AND parent.mode='read'
+        AND parent.state='policy_checked'
+        AND parent.version=claim.parent_version
+        AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+        AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+        AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
+        AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
+        AND json_extract(parent.envelope_json,'$.principal.kind')='human'
+        AND json_extract(parent.envelope_json,'$.mode')='read'
+        AND julianday(parent.updated_at)<=julianday(?)
+        AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
+        AND julianday(claim.lease_expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
+       WHERE claim.task_id=? AND claim.parent_task_id=?
+         AND claim.tenant_id=? AND claim.principal_id=?
+         AND claim.worker_id=? AND claim.lease_token=?
+         AND claim.task_version=? AND claim.parent_version=?
+       LIMIT 1`,
+    ).bind(
+      value.now, value.now, value.now, value.now,
+      value.taskId, value.parentTaskId, value.tenantId, value.principalId,
+      value.workerId, value.leaseToken, value.expectedTaskVersion,
+      value.expectedParentVersion,
+    ).first<{
+      task_id: string; parent_task_id: string; worker_id: string; attempt: number;
+      task_version: number; parent_version: number; lease_expires_at: string;
+    }>();
+    if (!row) return { accepted: false, executable: false, reason: "claim_not_owned" };
+    return {
+      accepted: true,
+      executable: false,
+      taskId: row.task_id,
+      parentTaskId: row.parent_task_id,
+      workerId: row.worker_id,
+      attempt: row.attempt,
+      taskVersion: row.task_version,
+      parentVersion: row.parent_version,
+      leaseExpiresAt: row.lease_expires_at,
+      state: "policy_checked",
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "persistence_failed" };
+  }
+}
+
 export type MissionChildClaimInspection =
   | {
       accepted: true;
