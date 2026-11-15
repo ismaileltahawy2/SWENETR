@@ -388,3 +388,8 @@ The reviewer queue is metadata-only and is filtered by the authenticated reviewe
 ### Approved effect read boundary
 
 The server-only `readAuthorizedAgentEffect` service allows a verified workload to read the approved proposal only while holding the exact live lease ID, generation and token. It revalidates all authority snapshots, approval and reviewer-grant status, then verifies the payload and descriptor hashes. Tests cover successful access, wrong token, wrong workload and revocation. CircleCI passed on `f2da599a628ce212f71f2ab34cb13d0e90cf7e69`. The service is not wired to a Worker route or adapter and performs no external effect.
+
+
+### Reviewer inbox notifications
+
+Migration 0199 adds a durable, append-only reviewer inbox linked to the exact effect and reviewer grant. Notification rows contain no proposal payload. The effect preparation path notifies all matching active reviewers in the same D1 batch; issuing a grant backfills notifications for matching pending effects. The approval center now displays unread items and opens the separate integrity-checked detail endpoint. Read acknowledgement is one-way and recipient-scoped. CircleCI passed for exact commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15`. This is in-app delivery only; email/push, background retry and production D1 migration remain outstanding.
