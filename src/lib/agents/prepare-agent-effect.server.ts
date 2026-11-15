@@ -51,6 +51,7 @@ interface EffectAuthorityRow {
   readonly capability_status: string;
   readonly approval_class: "none" | "human" | "owner";
   readonly policy_decision: string;
+  readonly policy_decision_id: string;
   readonly policy_created_at: number;
   readonly policy_expires_at: number | null;
 }
@@ -94,7 +95,7 @@ export async function prepareAgentEffect(
       a.lifecycle_state AS agent_status,g.grant_id,g.status AS grant_status,
       g.not_before_epoch_seconds AS grant_not_before,g.expires_at_epoch_seconds AS grant_expires_at,
       c.status AS capability_status,c.approval_class,
-      p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
+      p.decision AS policy_decision,p.decision_id AS policy_decision_id,p.created_at_epoch_seconds AS policy_created_at,
       p.expires_at_epoch_seconds AS policy_expires_at
      FROM agent_task_leases l
      JOIN agent_tasks t ON t.task_id=l.task_id
@@ -194,16 +195,12 @@ export async function prepareAgentEffect(
            AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=?)
        )`,
     ).bind(effectId,input.taskId,input.dispatchId,input.leaseId,input.workloadId,row.grant_id,
-      (await db.prepare("SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?")
-        .bind(input.dispatchId).first<{policy_decision_id:string}>())!.policy_decision_id,
-      input.effectType,row.resource_type,row.resource_id,row.operation,row.policy_version,row.approval_class,status,
-      payloadJson,payloadSha256,effectSha256,input.idempotencyKey,now,input.expiresAtEpochSeconds,
+      row.policy_decision_id,input.effectType,row.resource_type,row.resource_id,row.operation,row.policy_version,
+      row.approval_class,status,payloadJson,payloadSha256,effectSha256,input.idempotencyKey,now,input.expiresAtEpochSeconds,
       input.taskId,input.leaseId,input.agentId,row.tenant_id,row.resource_type,row.resource_id,row.operation,row.policy_version,
       input.leaseId,input.dispatchId,input.workloadId,input.leaseGeneration,tokenHash,input.expiresAtEpochSeconds,
       input.expiresAtEpochSeconds,input.agentId,now,input.expiresAtEpochSeconds,row.grant_id,input.workloadId,
-      now,input.expiresAtEpochSeconds,row.approval_class,
-      (await db.prepare("SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?")
-        .bind(input.dispatchId).first<{policy_decision_id:string}>())!.policy_decision_id,
+      now,input.expiresAtEpochSeconds,row.approval_class,row.policy_decision_id,
       now,input.expiresAtEpochSeconds,input.expiresAtEpochSeconds).run();
     if (result.success !== true || (result.meta?.changes ?? 0) !== 1) return { status: "rejected" };
   } catch {
