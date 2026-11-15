@@ -1263,3 +1263,8 @@ Added `src/lib/agents/task-execution-state-machine.ts` and regression tests for 
 ### Persistent agent identity and policy schema (2026-11-15)
 
 Added additive migration `0185_agent_control_plane_identity_and_policy.sql` on the isolated working branch. It creates the versioned agent registry, workload identity references, capability catalogue/grants, policy decisions, immutable approval evidence/events and append-only audit store. Database guards enforce exact grant scope, non-escalating parent delegation and authority revocation propagation. Added isolated SQLite migration tests and local-only D1 harness checks. Exact-head CircleCI is pending. The migration has NOT been applied to Trade or Network production; no runtime APIs or credential-verification services are implemented yet. See `docs/AI-AGENT-P0-REGISTRY-SCHEMA-20261115.md`.
+
+
+### Owner-gated agent registry surface (2026-11-15)
+
+Added owner-authenticated server functions for sanitized registry overview and inert draft agent/capability registration. Owner identity is derived from a live session and the protected owner binding; draft rows and audit evidence share one D1 batch. Added a read-only owner console route. Exact-head CI for these API/UI commits is pending. No production migration or deployment. Workload credentials, activation, grants, approvals, policy-decision runtime and mission execution remain future implementation stages.
