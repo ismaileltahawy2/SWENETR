@@ -313,3 +313,10 @@ The production FX conversion call site currently writes reporting-purpose valuat
 ## Legacy commission admission and TAHAWY read-model constraints — 2026-11-14
 
 The current fulfillment API calls only the 250bp and 50/20/20/10 commission helpers. Migration 0171 blocks new legacy 1%/50-40-10 allocations while preserving historical v1 rows; the legacy arithmetic helper remains for compatibility and is not yet safe to delete until repository-wide production callers are exhausted. TAHAWY direct-live-currency choice is rejected before writing; threshold choice is evidence-only. Populated aggregation-book summary currently fails closed because the persisted claim lacks trusted currency-definition release evidence required by the context-aware reader. See the core command/write matrix and financial reversal trace.
+
+
+## Integrated multi-agent operating architecture — 2026-11-15
+
+The target multi-agent topology, shared task contract, mission lifecycle, domain-authority boundaries, cross-agent consistency rules, recovery model and ordered release gates are consolidated in [SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md](./SWENETR-MULTI-AGENT-OPERATING-ARCHITECTURE-AND-EXECUTION-BLUEPRINT-20261115.md). The central orchestrator coordinates bounded specialist agents but does not own commerce writes, D1 access or privileged authority. Customer, merchant, supplier, product/catalog, inventory, order/fulfillment, referral/network, finance/accounting, legal/compliance, independent assurance and owner-executive roles are defined as logical agent families; this does not imply they are deployed services or fully implemented agents.
+
+The blueprint preserves the current distinction between source-supported read/prepare foundations and target-only mission scheduling, specialist coordination, independent assurance runtime and business command dispatch. The executable command registry remains empty. No new capability, financial authority, schema, migration, ledger behavior, deployment or publication is approved by this architecture record.
