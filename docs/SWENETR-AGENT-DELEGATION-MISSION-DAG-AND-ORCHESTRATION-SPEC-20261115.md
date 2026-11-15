@@ -202,3 +202,10 @@ This specification does not authorize a non-empty command registry, business com
 ## 14. Change record
 
 Documentation-only specification based on inspected source files. No runtime source, migration, capability, database binding, financial rule, ledger, deployment or publication changed. No tests were run by this documentation pass.
+
+
+## Implementation evidence addendum — 2026-11-15
+
+A subsequent source inspection confirmed that a pure delegation validator now exists at src/lib/ai/agent-delegation-contract.ts, with focused tests in tests/ai-agent-delegation-contract.test.ts. It validates parent/child linkage, agent identities, tenant, policy/correlation, expiry and lifetime bounds, resource/capability subset, mode attenuation, resource-version equality, ambiguous resource IDs and parent/child task identity separation. The validator explicitly does not create child tasks, authenticate agents, persist revocation evidence or dispatch work.
+
+This changes the delivery status: the pure delegation-contract portion of D2 has a source implementation and test coverage; persisted grant/revocation, scheduler integration and database enforcement remain open. The test suite was extended in this pass to cover expired parent, invalid current-time input, unknown delegated resource, capability expansion, child creation before parent and duplicate delegated capabilities. Exact-head CI was pending immediately after this test-only commit; no local test execution is claimed.
