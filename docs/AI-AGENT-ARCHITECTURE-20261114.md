@@ -396,3 +396,11 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Corrected the dispatcher contract comment: `dispatchAgentTask` accepts a caller-supplied handler map, so its handlers are not server-registered or trusted merely because the task passed routing and authorization.
 - This legacy path remains outside the durable mission-child dispatch/lease/effect ledgers. It must not be treated as a production-authorized invocation path until it is disabled or refactored to resolve handlers through a server-owned, deployment-controlled registry and the same durable authorization boundary.
 - No handler was enabled, no runtime behavior was changed in this documentation/comment-only correction, and no external side effect was introduced. Existing dispatcher tests do not establish server ownership of the handler map.
+
+
+### Deployment-owned handler registry boundary (2026-11-15)
+- Added `trusted-agent-handler-registry.ts` as the only handler lookup source for durable mission-child final authorization.
+- Registry is intentionally empty and exposes lookup/list operations only; it has no request-facing registration or mutation API. A caller-supplied handler map cannot authorize durable execution.
+- Final authorization now resolves the selected agent from this registry. With no approved deployment-owned handler registered, it fails closed with `handler_unavailable`; durable dispatch remains non-executable.
+- Added a regression test asserting the registry starts empty and does not resolve caller-invented agent identifiers.
+- The legacy `dispatchAgentTask` path remains a separate transitional API outside the durable lease/effect ledgers and must not be used as production invocation authority. No handlers or external effects were enabled.
