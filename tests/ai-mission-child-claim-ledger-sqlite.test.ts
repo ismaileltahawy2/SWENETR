@@ -7,6 +7,7 @@ import { persistAiMissionChildTask } from "../src/lib/ai/mission-child-task-ledg
 import { claimAiMissionChildExecution, inspectAiMissionChildExecutionClaim } from "../src/lib/ai/mission-child-claim-ledger";
 import { transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { loadMissionRecoverySnapshot } from "../src/lib/ai/mission-recovery-snapshot";
+import { planPersistedMissionChildDispatchReadiness } from "../src/lib/ai/mission-persisted-dispatch-readiness";
 
 const parentId = "11111111-1111-4111-8111-111111111111";
 const childId = "33333333-3333-4333-8333-333333333333";
@@ -151,6 +152,24 @@ test("mission child claim is exclusive while its durable lease is active", async
       recovery: {
         timeoutCandidates: [], staleRequiresReconciliation: [],
         leased: [{ taskId: childId, leaseExpiresAt: "2026-11-15T07:02:00.000Z" }],
+      },
+    });
+    const readiness = await planPersistedMissionChildDispatchReadiness(asD1(db), {
+      parentTaskId: parentId, tenantId, principalId, role: "customer",
+      now: "2026-11-15T07:00:30.000Z",
+      authorizationByTaskId: {
+        [childId]: {
+          authenticated: true, actorId: principalId, role: "customer",
+          tenantId, now: "2026-11-15T07:00:30.000Z", resourceOwners: {},
+        },
+      },
+      handlers: {},
+    });
+    expect(readiness).toMatchObject({
+      accepted: true, executable: false,
+      readiness: {
+        ready: [],
+        deferred: [{ taskId: childId, reason: "active_claim" }],
       },
     });
   } finally { db.close(); }
