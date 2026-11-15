@@ -87,6 +87,12 @@ CREATE TABLE agent_capability_grants (
   CHECK(parent_grant_id IS NULL OR parent_grant_id<>grant_id)
 );
 
+
+CREATE UNIQUE INDEX idx_agent_active_grant_exact_scope
+  ON agent_capability_grants(
+    workload_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version
+  ) WHERE status='active';
+
 CREATE INDEX idx_agent_capability_grants_workload_status
   ON agent_capability_grants(workload_id,status,expires_at_epoch_seconds);
 CREATE INDEX idx_agent_capability_grants_tenant_resource
