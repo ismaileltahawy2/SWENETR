@@ -502,3 +502,81 @@ export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
     }
     return { status: data.decision, approvalId };
   });
+
+
+const effectApprovalRevocationInput = z.object({
+  effectId: z.string().trim().min(8).max(100),
+  reasonCode: z.string().trim().min(2).max(100).regex(/^[a-z][a-z0-9_:-]*$/),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Revoke an owner approval only before the effect crosses into execution. */
+export const revokeOwnerAgentEffectApproval = createServerFn({ method: "POST" })
+  .validator(effectApprovalRevocationInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const now = Math.floor(Date.now() / 1000);
+    const effect = await db.prepare(
+      `SELECT e.effect_id,e.status,e.approval_class,e.approval_id,e.effect_sha256,
+        a.decision,a.authority_class,a.effect_sha256 AS approval_effect_sha256,
+        a.policy_version,a.approver_user_id
+       FROM agent_effect_intents e
+       LEFT JOIN agent_approval_records a ON a.approval_id=e.approval_id
+       WHERE e.effect_id=? LIMIT 1`,
+    ).bind(data.effectId).first<{
+      effect_id:string;status:string;approval_class:string;approval_id:string|null;
+      effect_sha256:string;decision:string|null;authority_class:string|null;
+      approval_effect_sha256:string|null;policy_version:string|null;approver_user_id:string|null;
+    }>();
+    if (!effect || effect.approval_class !== "owner" || !effect.approval_id ||
+        effect.decision !== "approved" || effect.authority_class !== "owner" ||
+        effect.approval_effect_sha256 !== effect.effect_sha256) {
+      return { status: "rejected" as const };
+    }
+    const prior = await db.prepare(
+      "SELECT approval_id,event_type,actor_principal_id,reason_code FROM agent_approval_events WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      approval_id:string;event_type:string;actor_principal_id:string;reason_code:string;
+    }>();
+    if (prior) {
+      if (prior.approval_id !== effect.approval_id || prior.event_type !== "revoked" ||
+          prior.actor_principal_id !== actorId || prior.reason_code !== data.reasonCode) {
+        return { status: "conflict" as const };
+      }
+      return { status: "already_revoked" as const };
+    }
+    if (effect.status !== "authorized") return { status: "rejected" as const };
+    const details = JSON.stringify({
+      effectId: effect.effect_id, approvalId: effect.approval_id,
+      effectSha256: effect.effect_sha256, reasonCode: data.reasonCode,
+    });
+    const payloadHash = await sha256Hex(details);
+    try {
+      const results = await db.batch([
+        db.prepare(
+          `INSERT INTO agent_approval_events
+           (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,?,'revoked',?,?,?,?)`,
+        ).bind(uuid(),effect.approval_id,actorId,data.reasonCode,data.idempotencyKey,now),
+        db.prepare(
+          `INSERT INTO agent_audit_events
+           (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+            details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,'user',?,'agent.effect_approval_revoked','agent_effect_intent',?,?,?,?,?)`,
+        ).bind(uuid(),actorId,effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
+      ]);
+      if (results.some(result => result.success !== true) ||
+          results.some(result => (result.meta?.changes ?? 0) !== 1)) {
+        return { status: "conflict" as const };
+      }
+    } catch {
+      return { status: "conflict" as const };
+    }
+    const after = await db.prepare(
+      "SELECT status FROM agent_effect_intents WHERE effect_id=? LIMIT 1",
+    ).bind(effect.effect_id).first<{status:string}>();
+    return after?.status === "rejected"
+      ? { status: "revoked" as const }
+      : { status: "conflict" as const };
+  });
