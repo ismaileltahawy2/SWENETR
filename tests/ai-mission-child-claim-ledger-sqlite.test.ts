@@ -91,6 +91,7 @@ async function setup() {
     "0221_ai_mission_child_effect_reconciliation.sql",
     "0222_ai_mission_child_execution_start_binding.sql",
     "0223_ai_mission_child_execution_effect_settlement_guard.sql",
+    "0224_ai_mission_child_execution_claim_deadline.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1452,7 +1453,7 @@ test("execution start revalidates parent authorization atomically and remains re
   } finally { db.close(); }
 });
 
-test("execution start rejects an expired parent-child claim even while the execution lease remains live", async () => {
+test("execution reservation is rejected if it would outlive its dispatch claim", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -1471,19 +1472,11 @@ test("execution start rejects an expired parent-child claim even while the execu
       startedAt: "2026-11-15T07:00:46.000Z",
       leaseExpiresAt: "2026-11-15T07:03:00.000Z",
     });
-    expect(lease).toMatchObject({ accepted: true });
-    const started = await startMissionChildExecution(asD1(db), {
-      executionId: "execution-expired-claim", workerId: "worker-executor",
-      leaseToken: "execution-expired-claim-token",
-      startedAt: "2026-11-15T07:02:01.000Z",
+    expect(lease).toEqual({
+      accepted: false, executable: false, reason: "dispatch_unavailable",
     });
-    expect(started).toEqual({
-      accepted: false, executable: false, reason: "lease_not_owned",
-    });
-    expect(db.query("SELECT execution_phase,status FROM ai_mission_child_execution_leases WHERE execution_id=?")
-      .get("execution-expired-claim")).toEqual({
-      execution_phase: "reserved", status: "claimed",
-    });
+    expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_execution_leases")
+      .get()).toEqual({ count: 0 });
   } finally { db.close(); }
 });
 
