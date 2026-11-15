@@ -22,7 +22,7 @@ export type PersistedMissionDispatchReadinessResult =
   | {
       accepted: false;
       executable: false;
-      reason: "snapshot_unavailable" | "authorization_context_missing" | "readiness_rejected";
+      reason: "snapshot_unavailable" | "authorization_context_missing" | "readiness_rejected" | "parent_not_dispatchable";
       detail?: string;
     };
 
@@ -143,6 +143,18 @@ export async function planPersistedMissionChildDispatchReadiness(
       executable: false,
       reason: "snapshot_unavailable",
       detail: snapshot.reason,
+    };
+  }
+
+  // Child dispatch is valid only while the root mission remains in its
+  // policy-authorized orchestration state. In particular, cancellation or
+  // terminal reconciliation must never leave queued children dispatchable.
+  if (snapshot.parentState !== "policy_checked") {
+    return {
+      accepted: false,
+      executable: false,
+      reason: "parent_not_dispatchable",
+      detail: snapshot.parentState,
     };
   }
 
