@@ -847,3 +847,6 @@ Pass 24 follow-through: the Worker harness now also sends a valid approval-shape
 
 
 Pass 24 identity-separation refinement: the disposable Worker fixture now seeds a dedicated `rpc-admin-ai` user/session and binds `SWENETR_ADMIN_USER_ID` to it, distinct from `SWENETR_OWNER_USER_ID=rpc-owner-policy`. Admin-only AI reads/approval-gate checks therefore no longer rely on the same fixture identity as owner financial-policy operations. This is test-only configuration.
+
+
+Pass 24 authority-separation follow-through: the local Worker harness now verifies that the financial owner is denied AI admin queue access, and the separate AI admin identity is denied the owner-only Budget Surplus ledger. This explicitly tests non-inheritance in both directions between `SWENETR_ADMIN_USER_ID` and `SWENETR_OWNER_USER_ID`.
