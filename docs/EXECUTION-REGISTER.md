@@ -813,3 +813,13 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - The branch now invokes the disposable local Cloudflare Worker build, generated server-function transport-ID check and HTTP/RPC security harness.
 - This is CI scope only. No runtime, migration, production D1, financial policy, ledger, capability or deployment behavior changed.
 - Exact-head CI must confirm the Worker build and HTTP/RPC harness; AI-specific HTTP/RPC tenant-isolation tests remain a separate open gate.
+
+
+## AI Worker HTTP/RPC role-boundary tests — Pass 23 (2026-11-15)
+
+- Added `docs/SWENETR-AI-WORKER-RPC-ROLE-BOUNDARY-PASS23-20261115.md`.
+- Extended the disposable local Worker HTTP/RPC harness to exercise AI task history, supplier preparation role, customer timeline role and admin-only approval endpoints over actual Worker transport.
+- Compared counts across all seven AI control-plane tables before/after rejected and prepare-only requests to assert no AI ledger writes.
+- Test fixtures use the existing local-only D1 database and seeded sessions; no remote/preview/production D1 is addressed.
+- This remains negative-path coverage only. Populated cross-tenant task/result isolation, successful supplier preparation, configured-admin approval lifecycle and business-command execution remain unproven.
+- Exact-head CI pending; do not mark tests verified until the workflow completes.
