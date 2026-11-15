@@ -77,7 +77,8 @@ export async function dispatchAgentTask(
   }>();
   if (existingDispatch) {
     if (existingDispatch.task_id !== input.taskId || existingDispatch.workload_id !== principal.workloadId ||
-        existingDispatch.status === "expired" || existingDispatch.status === "revoked") {
+        existingDispatch.status === "expired" || existingDispatch.status === "revoked" ||
+        (existingDispatch.status === "issued" && existingDispatch.expires_at_epoch_seconds <= Math.floor(Date.now()/1000))) {
       return { status: "conflict" };
     }
     return { status: "already_dispatched", dispatchId: existingDispatch.dispatch_id,
