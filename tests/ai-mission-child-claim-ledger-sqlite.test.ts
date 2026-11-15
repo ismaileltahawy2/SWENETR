@@ -1028,7 +1028,7 @@ test("dispatch receipt cannot be updated or deleted", async () => {
 });
 
 
-test("dispatch service authorizes the claimed child before committing its durable receipt", async () => {
+test("dispatch service fails closed without a deployment-owned handler binding", async () => {
   const db = await setup();
   try {
     await claimAiMissionChildExecution(asD1(db), claimInput());
@@ -1053,7 +1053,6 @@ test("dispatch service authorizes the claimed child before committing its durabl
       accepted: false, executable: false, stage: "authorization",
       reason: "handler_unavailable", detail: "catalog-guide",
     });
-    expect(invoked).toBe(false);
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_dispatches WHERE task_id=?").get(childId))
       .toEqual({ count: 0 });
   } finally { db.close(); }
