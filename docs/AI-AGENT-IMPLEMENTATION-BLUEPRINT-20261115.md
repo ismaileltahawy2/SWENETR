@@ -307,3 +307,8 @@ Added a bounded mission scheduler that selects only dependency-ready queued task
 Added a distinct result-read service. It requires requester ownership or explicit server-derived task-result permission within the tenant and verifies the result hash before returning content. Reading mission progress does not grant access to result payloads.
 
 CircleCI passed for code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`.
+
+
+## Claim response ambiguity and token delivery — 2026-11-15
+
+The claim primitive is intentionally one-shot because the raw lease token is returned once and only its SHA-256 digest is persisted. The prior `idempotencyKey` input was removed because it was only validated and did not implement replay. If a worker loses the successful claim response, it cannot recover the raw token; the lease must expire and the existing recovery path escalates a running/claimed task according to its state. This is safer than persisting recoverable bearer credentials, but it requires targeted runtime tests and an operationally explicit recovery path before any Worker route is exposed. This clarification has not yet received a new CI run.
