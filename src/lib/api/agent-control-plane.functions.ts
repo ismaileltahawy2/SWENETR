@@ -734,7 +734,8 @@ export const decideHumanAgentEffectApproval = createServerFn({method:"POST"})
     const effect=await db.prepare(
       `SELECT e.effect_id,e.effect_sha256,e.policy_version,e.approval_class,e.status,
         e.workload_id,e.lease_id AS effect_lease_id,e.expires_at_epoch_seconds,
-        t.tenant_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
+        e.resource_type,e.resource_id,e.operation,
+        t.tenant_id,t.required_capability_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
         l.released_at_epoch_seconds AS lease_released,l.expires_at_epoch_seconds AS lease_expires,
         d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
         w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
