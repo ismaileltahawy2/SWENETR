@@ -1199,8 +1199,7 @@ test("expired reservation is distinguishable from an expired running execution",
         now: "2026-11-15T07:00:30.000Z",
       });
       const dispatched = await commitTestDispatch(db);
-    const dispatched = await commitTestDispatch(db);
-    if (!dispatched.accepted) throw new Error("dispatch commit expected");
+      if (!dispatched.accepted) throw new Error("dispatch commit expected");
     const lease = await claimMissionChildExecutionLease(asD1(db), {
       executionId: "effect-execution-01", dispatchId: dispatched.dispatchId,
       taskId: childId, workerId: "effect-worker",
