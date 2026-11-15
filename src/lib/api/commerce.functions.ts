@@ -2547,7 +2547,7 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
   resourceId: z.string().trim().min(1).max(160),
   policyVersion: z.string().trim().min(1).max(160),
   expiresAt: z.string().datetime({ offset: true }),
-})).handler(async ({ data }) => {
+}).strict()).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
   const actor = await currentUser(db);
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
