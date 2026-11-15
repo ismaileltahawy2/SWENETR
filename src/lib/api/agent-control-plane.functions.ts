@@ -854,11 +854,14 @@ export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
         t.tenant_id,t.task_id
        FROM agent_effect_intents e
        JOIN agent_tasks t ON t.task_id=e.task_id
+       JOIN agent_missions m ON m.mission_id=t.mission_id
        JOIN agent_task_leases l ON l.lease_id=e.lease_id
        JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
        JOIN agent_workload_identities w ON w.workload_id=e.workload_id
+       JOIN agent_registry a ON a.agent_id=w.agent_id
        JOIN agent_capability_grants g ON g.grant_id=e.grant_id
        JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+       JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
        JOIN agent_reviewer_grants reviewer
          ON reviewer.reviewer_user_id=?
         AND reviewer.tenant_id=t.tenant_id
@@ -878,10 +881,19 @@ export const listHumanAgentApprovalQueue = createServerFn({method:"GET"})
          AND w.status='active' AND w.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
          AND g.status='active' AND g.expires_at_epoch_seconds>=e.expires_at_epoch_seconds
          AND c.status='active' AND c.approval_class='human'
+         AND a.lifecycle_state='active'
+         AND (t.deadline_epoch_seconds IS NULL OR t.deadline_epoch_seconds>=e.expires_at_epoch_seconds)
+         AND (m.requester_principal_type<>'user' OR m.requester_principal_id<>?)
+         AND p.decision='allow' AND p.workload_id=e.workload_id AND p.grant_id=e.grant_id
+         AND p.tenant_id=t.tenant_id AND p.capability_id=t.required_capability_id
+         AND p.resource_type=e.resource_type AND p.resource_id=e.resource_id
+         AND p.operation=e.operation AND p.policy_version=e.policy_version
+         AND p.created_at_epoch_seconds<=?
+         AND (p.expires_at_epoch_seconds IS NULL OR p.expires_at_epoch_seconds>=e.expires_at_epoch_seconds)
        GROUP BY e.effect_id
        ORDER BY e.expires_at_epoch_seconds ASC,e.created_at_epoch_seconds ASC
        LIMIT 50`,
-    ).bind(reviewerId,now,now).all<{
+    ).bind(reviewerId,now,now,reviewerId,now).all<{
       effect_id:string;effect_type:string;effect_sha256:string;resource_type:string;resource_id:string;
       operation:string;policy_version:string;created_at_epoch_seconds:number;expires_at_epoch_seconds:number;
       tenant_id:string;task_id:string;
@@ -904,39 +916,54 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
       `SELECT e.effect_id,e.task_id,e.dispatch_id,e.lease_id,e.workload_id,e.grant_id,
         e.effect_type,e.resource_type,e.resource_id,e.operation,e.policy_version,e.approval_class,
         e.status,e.payload_json,e.payload_sha256,e.effect_sha256,e.expires_at_epoch_seconds,
-        t.tenant_id,t.required_capability_id,t.status AS task_status,t.current_lease_id,
+        t.tenant_id,t.required_capability_id,t.status AS task_status,t.current_lease_id,t.deadline_epoch_seconds,
+        m.requester_principal_type,m.requester_principal_id,
         l.lease_generation,l.released_at_epoch_seconds AS lease_released,
         l.expires_at_epoch_seconds AS lease_expires,
         d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
         w.agent_id,w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
+        a.lifecycle_state AS agent_status,
         g.status AS workload_grant_status,g.expires_at_epoch_seconds AS workload_grant_expires,
-        c.status AS capability_status,c.approval_class AS capability_approval_class
+        c.status AS capability_status,c.approval_class AS capability_approval_class,
+        p.decision AS policy_decision,p.created_at_epoch_seconds AS policy_created_at,
+        p.expires_at_epoch_seconds AS policy_expires
        FROM agent_effect_intents e
        JOIN agent_tasks t ON t.task_id=e.task_id
+       JOIN agent_missions m ON m.mission_id=t.mission_id
        JOIN agent_task_leases l ON l.lease_id=e.lease_id
        JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
        JOIN agent_workload_identities w ON w.workload_id=e.workload_id
+       JOIN agent_registry a ON a.agent_id=w.agent_id
        JOIN agent_capability_grants g ON g.grant_id=e.grant_id
        JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+       JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
        WHERE e.effect_id=? LIMIT 1`,
     ).bind(data.effectId).first<{
       effect_id:string;task_id:string;dispatch_id:string;lease_id:string;workload_id:string;grant_id:string;
       effect_type:string;resource_type:string;resource_id:string;operation:string;policy_version:string;
       approval_class:string;status:string;payload_json:string;payload_sha256:string;effect_sha256:string;
       expires_at_epoch_seconds:number;tenant_id:string;required_capability_id:string;task_status:string;
-      current_lease_id:string|null;lease_generation:number;lease_released:number|null;lease_expires:number;
+      current_lease_id:string|null;deadline_epoch_seconds:number|null;
+      requester_principal_type:string;requester_principal_id:string;
+      lease_generation:number;lease_released:number|null;lease_expires:number;
       dispatch_status:string;dispatch_expires:number;agent_id:string;workload_status:string;
-      workload_expires:number;workload_grant_status:string;workload_grant_expires:number;
-      capability_status:string;capability_approval_class:string;
+      workload_expires:number;agent_status:string;workload_grant_status:string;workload_grant_expires:number;
+      capability_status:string;capability_approval_class:string;policy_decision:string;
+      policy_created_at:number;policy_expires:number|null;
     }>();
     if(!effect || effect.approval_class!=="human" || effect.capability_approval_class!=="human" ||
       effect.status!=="approval_pending" || effect.expires_at_epoch_seconds<=now ||
       effect.task_status!=="running" || effect.current_lease_id!==effect.lease_id ||
       effect.lease_released!==null || effect.lease_expires<effect.expires_at_epoch_seconds ||
+      (effect.deadline_epoch_seconds!==null && effect.deadline_epoch_seconds<effect.expires_at_epoch_seconds) ||
       effect.dispatch_status!=="claimed" || effect.dispatch_expires<effect.expires_at_epoch_seconds ||
       effect.workload_status!=="active" || effect.workload_expires<effect.expires_at_epoch_seconds ||
-      effect.workload_grant_status!=="active" || effect.workload_grant_expires<effect.expires_at_epoch_seconds ||
-      effect.capability_status!=="active")
+      effect.agent_status!=="active" || effect.workload_grant_status!=="active" ||
+      effect.workload_grant_expires<effect.expires_at_epoch_seconds ||
+      effect.capability_status!=="active" || effect.policy_decision!=="allow" ||
+      effect.policy_created_at>now ||
+      (effect.policy_expires!==null && effect.policy_expires<effect.expires_at_epoch_seconds) ||
+      (effect.requester_principal_type==="user" && effect.requester_principal_id===reviewerId))
       return {status:"not_available" as const};
     const reviewerGrant=await db.prepare(
       `SELECT grant_id FROM agent_reviewer_grants
