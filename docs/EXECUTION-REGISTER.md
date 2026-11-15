@@ -5394,3 +5394,9 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Corrected task-state gaps: explicit policy denial can reach terminal `denied`; human-review tasks can only resume after explicit review resolution and full revalidation, or fail/cancel after effects are reconciled.
 - [x] Added regression tests for denial and human-review resolution.
 - [ ] Exact-head CircleCI pending; no local Bun/Wrangler run. Workload credential verification and real Worker execution remain unimplemented.
+
+
+### Verification checkpoint — agent platform workstream (2026-11-15 11:53 UTC)
+
+- CircleCI `ci/circleci: verify` passed for exact branch head `08b5d6410f3ad9530cef56840caff520e73745dc` ([workflow/job](https://app.circleci.com/workflow/890a4379-0971-441b-9ef1-3c67aa1315f6/job/0fee160b-82a5-45dc-a389-54a6e43588b9)). This includes the agent schema, API contract, SQLite-backed authorization tests, owner UI, and task-state regression tests present at that commit.
+- This pass verifies the configured CI pipeline only. It does not mean the migration was applied to production, workload tokens are verifiable, a worker/queue runtime exists, or any external/financial effect is enabled.
