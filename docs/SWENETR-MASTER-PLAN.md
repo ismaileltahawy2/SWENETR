@@ -1341,3 +1341,12 @@ The mission planner now validates untrusted plans before persistence: stable can
 A pure mission progress read model derives status, partial completion, blocked tasks, eligible queued tasks and policy-checked dispatchable tasks. Migration 0189 adds a one-time execution-start timestamp, enforced by database triggers. The server-only start service atomically transitions claimed → running and records evidence; task completion now requires that persisted boundary.
 
 CircleCI passed on exact code-and-test commit `bba186404fd4a9756615a274e921b412cd2b366a`. This is repository CI evidence only. Mission persistence/orchestration, authenticated routes, authorized result reads, dispatch scheduling and live D1 remain outstanding; no production database was changed.
+
+
+### Mission persistence and controlled dispatch
+
+The branch now persists validated mission drafts and task DAGs through a server-only service. The requester must be supplied by trusted server authentication; client-supplied requester fields are overwritten. Mission and task inputs are checked by injected schema validators, and agent/capability registry versions must match before rows are created. Idempotent replay returns existing task IDs; altered reuse of the same key conflicts.
+
+A dependency-aware dispatch service checks that the workload belongs to the assigned active agent, all prerequisites succeeded, time windows are valid, and the exact capability grant allows the task. It persists policy_checked and dispatched events and a bounded dispatch record. Approval-required decisions do not create dispatches.
+
+Migration 0190 versions each task input schema. CircleCI passed on exact code-and-test commit `c928310d1558724cfca2025755a9ce96332f3e56`. Worker routes, human approval resolution, queue execution, mission cancellation/aggregation writes, retry policy and live D1 verification remain open.
