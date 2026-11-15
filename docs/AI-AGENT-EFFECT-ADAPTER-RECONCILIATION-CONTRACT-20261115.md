@@ -160,3 +160,17 @@ The existing one-shot execution start and conservative recovery services are sca
 - The current recovery test uses a test-created principal and SQLite adapter. It does not establish production identity authentication, Cloudflare D1 semantics, or Worker scheduling.
 
 These are explicit blockers, not completed capabilities.
+
+## 12. Trusted verifier registry and scope gate — 2026-11-15
+
+Migration 0202 adds a version-pinned verifier registry and exact-scope grants. Evidence insertion now requires:
+- an active verifier implementation/version registered for the declared source system;
+- a verifier configured for authoritative read-only verification;
+- an active, bounded grant for the exact tenant, resource type, resource ID, operation, and effect type;
+- the verifier grant to cover both the observation and evidence creation timestamps;
+- a verifier identity distinct from the execution workload identity;
+- the evidence to remain bound to the exact attempt, effect, payload digests and source system.
+
+Verifier implementation identity and grant scope are immutable. Registry lifecycle can be suspended or retired; verifier grants can only be revoked. Wildcard tenant/resource grants are rejected.
+
+**Important trust limitation:** this is a database registration and scope gate, not process authentication. The schema cannot prove that a caller is genuinely the registered verifier or that its claimed provider readback is truthful. A dedicated server-only verifier identity resolver, secret-backed credential binding, provider-specific read-only query implementation, canonical postcondition evaluator, and authenticated evidence-writing service remain mandatory. No verifier is provisioned or activated for production, and no provider is queried by this migration.
