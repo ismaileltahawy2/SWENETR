@@ -44,6 +44,11 @@ describe("agent control-plane API boundary", () => {
     expect(api).not.toContain("bearer_token");
     expect(api).not.toContain("private_key");
     expect(page).toContain("getAgentControlPlaneOverview");
+    expect(page).toContain("createAgentDraft");
+    expect(page).toContain("createCapabilityDraft");
+    expect(page).toContain("changeAgentLifecycle");
+    expect(page).toContain("changeCapabilityStatus");
+    expect(page).toContain("مسودة فقط");
     expect(page).not.toContain("credential_reference");
     expect(page).not.toContain("bearer_token");
   });
