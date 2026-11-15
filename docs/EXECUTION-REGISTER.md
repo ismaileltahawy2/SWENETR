@@ -956,3 +956,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Tightened child-task validation to require the same policy version and mission correlation ID as the parent, exact resource type/ID membership, exact expected-version snapshot, and no ambiguous parent resource IDs in an ID-only delegation envelope.
 - Expanded the suite to 14 test cases, including policy/correlation mismatch, resource-version substitution, resource-type substitution and ambiguous resource-ID rejection.
 - The previous exact-head CI success applies to commit `f8cf1cf1d1ac01daaaa6b235de4a7fbfa9a6bac3` only. The expanded changes are on a newer commit and require a new exact-head CI result before they can be marked verified.
+
+
+## Bounded agent delegation — expanded checks exact-head verification (2026-11-15)
+
+- Exact verified branch commit: `8fed9dad8c5b4952e91c1abc3289f061c6dd3e64`.
+- CircleCI `ci/circleci: verify`: success.
+- The 14-case suite now also covers parent policy-version and correlation-ID binding, child resource expected-version equality, exact resource type/ID scope, ambiguous parent resource IDs, and non-escalating operation mode.
+- This verifies the configured CI workflow on this exact commit. It still does not establish authenticated agent runtime, persisted delegation/revocation enforcement, task scheduling, business command dispatch or production execution.
