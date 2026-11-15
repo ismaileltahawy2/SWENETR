@@ -75,6 +75,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0195_agent_approval_decision_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0196_agent_approval_revocation_boundary.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0197_agent_approval_evidence_immutable.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0198_tenant_scoped_human_reviewer_authority.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -847,4 +848,83 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("UPDATE agent_task_events SET reason_code='rewritten' WHERE event_id='event:1'").run()).toThrow();
     expect(() => db.query("DELETE FROM agent_task_events WHERE event_id='event:1'").run()).toThrow();
   });
+
+  test("requires an exact tenant reviewer grant for human approval and rechecks it at execution", async () => {
+    db.query("INSERT INTO users (id) VALUES ('reviewer:test'),('owner:test')").run();
+    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:human','test.human.review','record','read','internal',1,'human','policy-v1','active')").run();
+    db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:human','workload:test','cap:human','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:human:idem')").run();
+    db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:human','agent','agent:test','workload:test','grant:human','tenant:test','cap:human','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:human:idem')").run("e".repeat(64));
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:human','mission:test','human-task','agent:test','cap:human','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:human:idem',150,150)").run("d".repeat(64));
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:human",idempotencyKey:"dispatch:human:idem",dispatchLifetimeSeconds:120,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:human",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:human:idem",leaseDurationSeconds:120,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:human",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:human:idem",
+    });
+    expect(started.status).toBe("started");
+    const pending=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:human",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"tenant-scoped human review"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+60,idempotencyKey:"effect:human:idem",
+    });
+    expect(pending.status).toBe("approval_pending");
+    if(pending.status!=="approval_pending") return;
+    const now=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:wrong','reviewer:test','tenant:test','cap:human','record','record:other',
+       'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:wrong:idem')`)
+      .run(now-1,now+300,now-1);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:exact','reviewer:test','tenant:test','cap:human','record','record:1',
+       'read','policy-v1','active',?,?, 'owner:test',?,'reviewer-grant:exact:idem')`)
+      .run(now-1,now+300,now-1);
+    const badApprovalSql=`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+      SELECT 'approval:human:bad','agent','workload:test','reviewer:test','human',NULL,
+       effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:wrong'
+      FROM agent_effect_intents WHERE effect_id=?`;
+    expect(()=>db.query(badApprovalSql).run(now,pending.expiresAtEpochSeconds,"approval:human:bad:idem",pending.effectId)).toThrow();
+    const approvalId="approval:human:good";
+    db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key,reviewer_grant_id)
+      SELECT ?,'agent','workload:test','reviewer:test','human',NULL,
+       effect_sha256,policy_version,'approved',?,?,?,'reviewer-grant:exact'
+      FROM agent_effect_intents WHERE effect_id=?`)
+      .run(approvalId,now,pending.expiresAtEpochSeconds,"approval:human:good:idem",pending.effectId);
+    expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
+      .toEqual({status:"authorized",approval_id:approvalId});
+    db.query(`INSERT INTO agent_reviewer_grant_events
+      (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('reviewer-revoke:test','reviewer-grant:exact','revoked','owner:test',
+        'reviewer_removed','reviewer-revoke:test:idem',?)`).run(now+1);
+    expect(db.query("SELECT status FROM agent_reviewer_grants WHERE grant_id='reviewer-grant:exact'").get())
+      .toEqual({status:"revoked"});
+    expect(()=>db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(pending.effectId)).toThrow();
+    expect(()=>db.query("UPDATE agent_reviewer_grants SET resource_id='record:changed' WHERE grant_id='reviewer-grant:wrong'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_reviewer_grant_events WHERE event_id='reviewer-revoke:test'").run()).toThrow();
+  });
+
 });
