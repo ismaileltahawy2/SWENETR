@@ -1475,6 +1475,13 @@ test("execution reservation is rejected if it would outlive its dispatch claim",
     expect(lease).toEqual({
       accepted: false, executable: false, reason: "dispatch_unavailable",
     });
+    expect(() => db.query(`INSERT INTO ai_mission_child_execution_leases
+      (execution_id,dispatch_id,task_id,worker_id,lease_token,lease_expires_at,started_at,status)
+      VALUES (?,?,?,?,?,?,?,'claimed')`).run(
+      "execution-direct-overrun", dispatched.dispatchId, childId,
+      "worker-direct", "direct-execution-token-0001",
+      "2026-11-15T07:03:00.000Z", "2026-11-15T07:00:46.000Z",
+    )).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM ai_mission_child_execution_leases")
       .get()).toEqual({ count: 0 });
   } finally { db.close(); }
