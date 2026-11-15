@@ -378,3 +378,8 @@ Verification: CircleCI passed for code-and-test commit `9ccb0e1d66acb734cc378b88
 ### Human reviewer queue and proposal read integrity
 
 The reviewer queue is metadata-only and is filtered by the authenticated reviewer's exact active grant. It excludes work requested by that same user and requires the task/lease/dispatch/workload/agent/capability/policy chain to remain live. The detail API repeats those checks, verifies the payload digest, recomputes the effect descriptor hash, and only then returns the proposal payload. Reviewer grants cannot use wildcard tenant/resource scope and are limited to 90 days. Revoking a grant writes immutable per-effect invalidation evidence and rejects approved-but-not-started effects. CircleCI passed for code-and-test commit `74a8729464c6534aea89e176e4c3c79667eebbdb` and API commit `5ba494af9576944dabc7dfe1900a030773155b58`. Browser UI, production migration, live D1 and adapter execution remain outstanding.
+
+
+### Human approval UI
+
+`/agent-approvals` renders the current user's exact-scope review queue, integrity-checked proposal detail, and approve/reject controls. The UI explicitly distinguishes approval from execution. The owner control-plane page includes reviewer-grant issuance, inventory and revocation. Route generation and CircleCI passed for reviewer page commit `6292881c673d9a754292824357fe05e94b0ee25e` and owner UI commit `06721d95cc8a88f54d1c5f246294e03809029ecb`. Notifications and direct role-aware navigation are still open; no adapter or production execution is enabled.
