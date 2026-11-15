@@ -111,3 +111,6 @@ A further server-only module, `src/lib/agents/read-authorized-agent-effect.serve
 
 
 Reviewer inbox delivery is implemented through `migrations/0199_agent_reviewer_inbox_notifications.sql`, the `agent_review_notifications` table, scoped insert/update/delete triggers, inbox list/read APIs in `src/lib/api/agent-control-plane.functions.ts`, and the inbox UI in `src/routes/agent-approvals.tsx`. Human approval preparation and reviewer-grant issuance both create scoped notifications. Migration/API/UI/test commit `e0a4ffa194b5cd65d1fdac745cf2d90174395c15` passed CircleCI. No email, push or background delivery worker is connected.
+
+
+Migration 0199 additionally bounds notification creation and read timestamps at the database layer; read acknowledgement cannot be reset, backdated before creation, or future-dated. The exact migration/test commit `23f8ab472380815199b9e010c6819a6e07e229e8` passed CircleCI.
