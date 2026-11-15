@@ -247,3 +247,13 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - Expired root missions remain eligible for read-only recovery assessment; expiry must not prevent the system from identifying expired child work. A regression test verifies timeout proposals are surfaced while parent and child ledger rows remain unchanged.
 - The endpoint currently classifies a child as stale after five minutes without a recorded state event. This is an observation threshold only and does not itself authorize any state change.
 - The D1-backed loader, recovery composition, and persisted reconciliation planner have SQLite-backed regression coverage. Local Bun execution remains unverified; CI status must be checked against the exact branch head.
+
+
+### Durable mission-child claim leases (2026-11-15)
+- Added migration `0211_ai_mission_child_execution_claims.sql` with a current-lease table and append-only claim-attempt events.
+- Added `claimAiMissionChildExecution`: the database claim is conditional on the exact immutable parent-child link, tenant and human principal, read-only child envelope, queued child state/version, and the exact parent version while the parent remains `policy_checked`.
+- A live lease cannot be replaced. An expired lease can be reclaimed only with a new claim attempt; every successful acquisition/reacquisition is recorded in the append-only event ledger.
+- Lease duration is bounded to five minutes. Invalid timestamps, stale versions, cancelled/advanced parents, wrong scope, and active competing claims fail closed.
+- Claims are coordination metadata only. The task remains `queued`, no handler is called, and no dispatch, retry, approval, financial action, or production side effect is enabled.
+- Added SQLite regression coverage for exclusive claims, expiry/reclaim, parent-version/cancellation rejection, and lease-duration bounds.
+- Verification is pending for the exact commit containing this increment. Local Bun execution is not claimed.
