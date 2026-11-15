@@ -300,6 +300,8 @@ INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-admin-ai','rpc-admin-ai',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-admin-ai-expired','rpc-admin-ai',datetime('now','-1 minute'));
 CREATE TRIGGER rpc_force_order_insert_failure
 BEFORE INSERT ON orders
 WHEN NEW.product_id='rpc-product-insert-failure'
@@ -960,6 +962,20 @@ VALUES
     throw new Error("Non-admin merchant was not denied AI approval recording: HTTP " +
       nonAdminApprovalAttempt.response.status + " " + nonAdminApprovalAttempt.body.slice(0, 800));
   }
+  const expiredAdminApprovalAttempt = await postServerFunction(approveAiTaskId, {
+    taskId: "30000000-0000-4000-8000-000000000007",
+    approvalId: "rpc-ai-approval-expired-session",
+    resourceType: "order",
+    resourceId: "rpc-order-own",
+    policyVersion: "rpc-test-policy-v1",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }, { cookie: "swenetr_session=rpc-session-admin-ai-expired" });
+  if (expiredAdminApprovalAttempt.response.status >= 500 ||
+      !expiredAdminApprovalAttempt.body.includes("not_authorized")) {
+    throw new Error("Expired configured AI-admin session was not denied approval recording: HTTP " +
+      expiredAdminApprovalAttempt.response.status + " " + expiredAdminApprovalAttempt.body.slice(0, 800));
+  }
+
   const configuredAdminIdentitySpoof = await postServerFunction(approveAiTaskId, {
     taskId: "30000000-0000-4000-8000-000000000006",
     approvalId: "rpc-ai-approval-identity-spoof",
