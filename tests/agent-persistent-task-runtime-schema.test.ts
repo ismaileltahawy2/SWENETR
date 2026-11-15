@@ -74,6 +74,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0194_agent_effect_approval_pending_insert.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0195_agent_approval_decision_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0196_agent_approval_revocation_boundary.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0197_agent_approval_evidence_immutable.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -197,6 +198,10 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(approvalId,now+1);
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({ status: "rejected" });
+    expect(() => db.query("UPDATE agent_approval_records SET decision='rejected' WHERE approval_id=?").run(approvalId)).toThrow();
+    expect(() => db.query("DELETE FROM agent_approval_records WHERE approval_id=?").run(approvalId)).toThrow();
+    expect(() => db.query("UPDATE agent_approval_events SET reason_code='rewritten' WHERE event_id='revoke:db-test'").run()).toThrow();
+    expect(() => db.query("DELETE FROM agent_approval_events WHERE event_id='revoke:db-test'").run()).toThrow();
     expect(() => db.query(`INSERT INTO agent_approval_events
       (event_id,approval_id,event_type,actor_principal_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:duplicate',?,'revoked','owner:test','operator_cancelled','revoke:duplicate:idem',?)`)
