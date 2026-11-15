@@ -1,5 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
+export interface AgentWorkloadSecretRevoker {
+  delete(input: { reference: string }): Promise<void>;
+}
+
 export interface RevokeAgentWorkloadCredentialInput {
   workloadId: string;
   actorUserId: string;
@@ -18,6 +22,7 @@ export type RevokeAgentWorkloadCredentialResult =
  */
 export async function revokeAgentWorkloadCredential(
   db: D1Database,
+  secretStore: AgentWorkloadSecretRevoker,
   input: RevokeAgentWorkloadCredentialInput,
 ): Promise<RevokeAgentWorkloadCredentialResult> {
   if (
@@ -32,6 +37,11 @@ export async function revokeAgentWorkloadCredential(
   if (!Number.isSafeInteger(now) || now < 0) {
     throw new Error("Invalid revocation timestamp.");
   }
+
+  const identity = await db.prepare(
+    "SELECT credential_reference FROM agent_workload_identities WHERE workload_id=? AND status IN ('active','suspended')",
+  ).bind(input.workloadId).first<{ credential_reference: string }>();
+  if (!identity) return { status: "already_inactive", workloadId: input.workloadId };
 
   const details = JSON.stringify({
     workloadId: input.workloadId,
@@ -57,7 +67,11 @@ export async function revokeAgentWorkloadCredential(
     ),
   ]);
   const changed = results[0]?.meta?.changes ?? 0;
-  return changed === 1
-    ? { status: "revoked", workloadId: input.workloadId }
-    : { status: "already_inactive", workloadId: input.workloadId };
+  if (changed !== 1) return { status: "already_inactive", workloadId: input.workloadId };
+  try {
+    await secretStore.delete({ reference: identity.credential_reference });
+  } catch {
+    throw new Error("Credential is revoked in D1, but secret deletion is unconfirmed; quarantine the secret reference.");
+  }
+  return { status: "revoked", workloadId: input.workloadId };
 }
