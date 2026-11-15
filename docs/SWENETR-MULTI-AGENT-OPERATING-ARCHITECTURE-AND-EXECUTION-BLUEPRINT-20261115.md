@@ -160,3 +160,12 @@ The system is not end-to-end complete until:
 - This artifact consolidates and orders target architecture from existing source and documentation evidence.
 - Documentation-only change. No runtime source, database schema/migration, capability grant, financial policy, ledger, payout, production binding, deployment or public publication changed.
 - The exact-head CI result recorded for Pass 29 is evidence for the current branch commit only; it does not establish production D1 state or executable agent dispatch.
+
+
+## Integration with the detailed agent catalogue and mission planner — 2026-11-15
+
+The normative specialist contracts and acceptance evidence are further specified in [SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md](./SWENETR-AGENT-CONTRACTS-COORDINATION-AND-ACCEPTANCE-CATALOGUE-20261115.md). That catalogue expands the logical specialist family count to 13 by adding Marketing and Growth Agent and Administrative and Technical Agent to the 11 families summarized in this blueprint. Their allowed inputs, outputs, dependencies, forbidden actions and acceptance criteria are governed by the catalogue.
+
+The deterministic mission envelope, role/policy preflight, graph limits, topological layers, retry classifications, result synthesis, observability and emergency-stop design are specified in [SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md](./SWENETR-MISSION-PLANNER-ORCHESTRATION-RUNTIME-SPEC-20261115.md). The [agent delegation and mission DAG supplement](./SWENETR-AGENT-DELEGATION-MISSION-DAG-AND-ORCHESTRATION-SPEC-20261115.md) narrows its focus to parent-child delegation, grant scope attenuation, persistence gaps and explicit dependency-readiness semantics. These documents are complementary: reuse existing task/plan/result/approval ledgers where sufficient; do not create parallel ledgers or schedulers for the same responsibility.
+
+**Fail-closed dependency rule:** a policy-skipped predecessor is not treated as success by the current plan schema. Its required dependents remain blocked. Optional-edge semantics may be introduced only through an explicit, validated edge contract; they must not be inferred from a skip outcome. A recorded human approval can satisfy a workflow dependency but never substitutes for a command-specific authorization and domain execution gate.
