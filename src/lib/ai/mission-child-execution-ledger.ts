@@ -190,3 +190,147 @@ export async function settleMissionChildExecutionLease(
     return { accepted: false, executable: false, reason: "invalid_transition" };
   }
 }
+
+
+export type MissionChildExecutionReadiness =
+  | {
+      accepted: true;
+      executable: false;
+      state: "reserved";
+      executionId: string;
+      dispatchId: string;
+      taskId: string;
+      parentTaskId: string;
+      tenantId: string;
+      principalId: string;
+      agentId: string;
+      attempt: number;
+      leaseExpiresAt: string;
+      nextGate: "trusted_handler_binding";
+    }
+  | {
+      accepted: false;
+      executable: false;
+      reason: "invalid_input" | "execution_not_ready" | "unavailable";
+    };
+
+/**
+ * Read-only bridge between the durable dispatch receipt and the execution
+ * lease. Revalidates the child, parent, tenant/principal, claim attempt and
+ * live reservation in one query. It deliberately returns no handler and
+ * cannot advance the lease to running or invoke any agent code.
+ */
+export async function inspectMissionChildExecutionReadiness(
+  db: Database,
+  input: {
+    executionId: string;
+    workerId: string;
+    leaseToken: string;
+    inspectedAt: string;
+  },
+): Promise<MissionChildExecutionReadiness> {
+  const safe = snapshotPlainData(input);
+  if (!safe || typeof safe !== "object" || Array.isArray(safe)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const v = safe as typeof input;
+  const validText = (value: unknown, max: number) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (!validText(v.executionId, 200) || !validText(v.workerId, 128) ||
+      !validText(v.leaseToken, 256) || v.leaseToken.length < 16 ||
+      !isValidAiTaskTimestamp(v.inspectedAt)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  try {
+    const row = await db.prepare(
+      `SELECT execution.execution_id,execution.dispatch_id,execution.task_id,
+              execution.lease_expires_at,dispatch.parent_task_id,
+              dispatch.tenant_id,dispatch.principal_id,dispatch.agent_id,
+              dispatch.claim_attempt
+       FROM ai_mission_child_execution_leases execution
+       JOIN ai_mission_child_dispatches dispatch
+         ON dispatch.dispatch_id=execution.dispatch_id
+        AND dispatch.task_id=execution.task_id
+       JOIN ai_task_runs child
+         ON child.task_id=dispatch.task_id
+        AND child.tenant_id=dispatch.tenant_id
+        AND child.principal_kind='human'
+        AND child.principal_id=dispatch.principal_id
+        AND child.mode='read'
+        AND child.state='dispatched'
+        AND child.version=dispatch.task_version
+        AND child.updated_at=dispatch.dispatched_at
+        AND json_extract(child.envelope_json,'$.taskId')=child.task_id
+        AND json_extract(child.envelope_json,'$.parentTaskId')=dispatch.parent_task_id
+        AND json_extract(child.envelope_json,'$.tenantId')=dispatch.tenant_id
+        AND json_extract(child.envelope_json,'$.principal.kind')='human'
+        AND json_extract(child.envelope_json,'$.principal.id')=dispatch.principal_id
+        AND json_extract(child.envelope_json,'$.mode')='read'
+       JOIN ai_task_runs parent
+         ON parent.task_id=dispatch.parent_task_id
+        AND parent.tenant_id=dispatch.tenant_id
+        AND parent.principal_kind='human'
+        AND parent.principal_id=dispatch.principal_id
+        AND parent.mode='read'
+        AND parent.state='policy_checked'
+        AND parent.version=dispatch.parent_version
+        AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
+        AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
+        AND json_extract(parent.envelope_json,'$.tenantId')=dispatch.tenant_id
+        AND json_extract(parent.envelope_json,'$.principal.kind')='human'
+        AND json_extract(parent.envelope_json,'$.principal.id')=dispatch.principal_id
+        AND json_extract(parent.envelope_json,'$.mode')='read'
+       JOIN ai_mission_child_claims claim
+         ON claim.task_id=dispatch.task_id
+        AND claim.parent_task_id=dispatch.parent_task_id
+        AND claim.tenant_id=dispatch.tenant_id
+        AND claim.principal_id=dispatch.principal_id
+        AND claim.worker_id=dispatch.worker_id
+        AND claim.attempt=dispatch.claim_attempt
+        AND claim.task_version=dispatch.task_version-1
+        AND claim.parent_version=dispatch.parent_version
+       WHERE execution.execution_id=? AND execution.worker_id=?
+         AND execution.lease_token=? AND execution.status='claimed'
+         AND execution.execution_phase='reserved'
+         AND julianday(execution.started_at)<=julianday(?)
+         AND julianday(execution.lease_expires_at)>julianday(?)
+         AND julianday(execution.lease_expires_at)<=julianday(json_extract(child.envelope_json,'$.expiresAt'))
+         AND julianday(execution.lease_expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
+         AND julianday(claim.lease_expires_at)>julianday(?)
+         AND julianday(dispatch.dispatched_at)<=julianday(?)`,
+    ).bind(
+      v.executionId,v.workerId,v.leaseToken,
+      v.inspectedAt,v.inspectedAt,v.inspectedAt,v.inspectedAt,
+    ).first<{
+      execution_id: string;
+      dispatch_id: string;
+      task_id: string;
+      lease_expires_at: string;
+      parent_task_id: string;
+      tenant_id: string;
+      principal_id: string;
+      agent_id: string;
+      claim_attempt: number;
+    }>();
+    if (!row) {
+      return { accepted: false, executable: false, reason: "execution_not_ready" };
+    }
+    return {
+      accepted: true,
+      executable: false,
+      state: "reserved",
+      executionId: row.execution_id,
+      dispatchId: row.dispatch_id,
+      taskId: row.task_id,
+      parentTaskId: row.parent_task_id,
+      tenantId: row.tenant_id,
+      principalId: row.principal_id,
+      agentId: row.agent_id,
+      attempt: row.claim_attempt,
+      leaseExpiresAt: row.lease_expires_at,
+      nextGate: "trusted_handler_binding",
+    };
+  } catch {
+    return { accepted: false, executable: false, reason: "unavailable" };
+  }
+}
