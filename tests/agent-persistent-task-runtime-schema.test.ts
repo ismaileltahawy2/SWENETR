@@ -1013,11 +1013,18 @@ describe("persistent agent task runtime migration 0186", () => {
       FROM agent_effect_intents WHERE effect_id=?`).run(Math.floor(Date.now()/1000),"f".repeat(64),
         Math.floor(Date.now()/1000),secondPending.effectId)).toThrow();
     const verifiedAt=Math.floor(Date.now()/1000);
+    expect(()=>db.query(`INSERT INTO agent_verifier_registry
+      (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
+       verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('verifier:premature','v1','provider',?,'provider-readback','authoritative_read_only',
+       'active',?,?)`).run("7".repeat(64),verifiedAt,verifiedAt)).toThrow();
     db.query(`INSERT INTO agent_verifier_registry
       (verifier_id,verifier_version,source_system,implementation_sha256,independence_domain,
        verification_mode,status,created_at_epoch_seconds,updated_at_epoch_seconds)
       VALUES ('verifier:test','v1','provider',?,'provider-readback','authoritative_read_only',
-       'active',?,?)`).run("9".repeat(64),verifiedAt,verifiedAt);
+       'draft',?,?)`).run("9".repeat(64),verifiedAt,verifiedAt);
+    db.query(`UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=?
+      WHERE verifier_id='verifier:test' AND verifier_version='v1'`).run(verifiedAt);
     db.query(`INSERT INTO agent_verifier_capability_grants
       (verifier_grant_id,verifier_id,verifier_version,source_system,tenant_id,resource_type,
        resource_id,operation,effect_type,status,not_before_epoch_seconds,expires_at_epoch_seconds,
