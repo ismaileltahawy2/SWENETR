@@ -1,13 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
-import { changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft, getAgentControlPlaneOverview, revokeAgentCapabilityGrant } from "@/lib/api/agent-control-plane.functions";
+import {
+  changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft,
+  getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
+  listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant,
+} from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
 
 type Overview = Awaited<ReturnType<typeof getAgentControlPlaneOverview>>;
+type ReviewerGrant = Awaited<ReturnType<typeof listAgentHumanReviewerGrants>>["grants"][number];
 
 function AgentControlPlanePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [reviewerGrants, setReviewerGrants] = useState<ReviewerGrant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -16,12 +22,15 @@ function AgentControlPlanePage() {
 
   useEffect(() => {
     let active = true;
-    void getAgentControlPlaneOverview()
-      .then((result) => {
-        if (active) setOverview(result);
+    void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants()])
+      .then(([result, grantResult]) => {
+        if (active) {
+          setOverview(result);
+          setReviewerGrants(grantResult.grants);
+        }
       })
       .catch(() => {
-        if (active) setError("تعذر التحقق من صلاحية المالك أو تحميل سجل الوكلاء.");
+        if (active) setError("تعذر التحقق من صلاحية المالك أو تحميل سجل الوكلاء والتفويضات.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -32,8 +41,68 @@ function AgentControlPlanePage() {
   }, []);
 
   async function refreshOverview() {
-    const result = await getAgentControlPlaneOverview();
+    const [result, grantResult] = await Promise.all([
+      getAgentControlPlaneOverview(),
+      listAgentHumanReviewerGrants(),
+    ]);
     setOverview(result);
+    setReviewerGrants(grantResult.grants);
+  }
+
+  async function createReviewerGrant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setCreating(true);
+    setActionMessage(null);
+    try {
+      const notBefore = Math.floor(new Date(String(form.get("notBefore") ?? "")).getTime() / 1000);
+      const expiresAt = Math.floor(new Date(String(form.get("expiresAt") ?? "")).getTime() / 1000);
+      const result = await grantAgentHumanReviewer({
+        data: {
+          reviewerUserId: String(form.get("reviewerUserId") ?? ""),
+          tenantId: String(form.get("tenantId") ?? ""),
+          capabilityId: String(form.get("capabilityId") ?? ""),
+          resourceId: String(form.get("resourceId") ?? ""),
+          notBeforeEpochSeconds: notBefore,
+          expiresAtEpochSeconds: expiresAt,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      if (result.status === "created" || result.status === "already_created") {
+        formElement.reset();
+        await refreshOverview();
+        setActionMessage("تم تسجيل تفويض المراجع المحدد النطاق: " + result.grantId);
+      } else {
+        setActionMessage("لم يُنشأ التفويض. تحقق من المستخدم والقدرة والنطاق والمدة.");
+      }
+    } catch {
+      setActionMessage("تعذر إنشاء تفويض المراجع. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function revokeReviewerGrant(grantId: string) {
+    setBusyId(grantId);
+    setActionMessage(null);
+    try {
+      const result = await revokeAgentHumanReviewerGrant({
+        data: {
+          grantId,
+          reasonCode: "owner_revoked",
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      await refreshOverview();
+      setActionMessage(result.status === "revoked" || result.status === "already_revoked"
+        ? "تم إلغاء تفويض المراجع؛ وستُرفض التأثيرات المعتمدة التي لم يبدأ تنفيذها."
+        : "لم يتم إلغاء التفويض. تحقق من حالته الحالية.");
+    } catch {
+      setActionMessage("تعذر إلغاء تفويض المراجع. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function createAgent(event: FormEvent<HTMLFormElement>) {
@@ -150,7 +219,7 @@ function AgentControlPlanePage() {
         <a className="sw-brand" href="/">
           <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
         </a>
-        <a className="sw-nav-cta" href="/developer">مركز المالك ↗</a>
+        <a className="sw-nav-cta" href="/agent-approvals">مراجعة التأثيرات ↗</a>
       </header>
 
       <section className="sw-dashboard-state">
@@ -245,6 +314,61 @@ function AgentControlPlanePage() {
                         <td>
                           {capability.status === "draft" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "active")}>تفعيل</button>}
                           {capability.status !== "deprecated" && <button type="button" disabled={busyId === String(capability.capability_id)} onClick={() => void updateCapability(String(capability.capability_id), "deprecated")}>إيقاف القدرة</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="sw-dashboard-state">
+            <h2>تفويض مراجعين بشريين — نطاق محدد</h2>
+            <p>يمنح هذا التفويض حق مراجعة تأثيرات قدرة واحدة داخل مستأجر ومورد وعملية محددين. الحد الأقصى للمدة 90 يوماً، ولا يتيح الوصول إلى موارد أخرى.</p>
+            <form className="sw-form" onSubmit={createReviewerGrant}>
+              <label>معرف حساب المراجع<input name="reviewerUserId" required minLength={1} maxLength={160} /></label>
+              <label>معرف المستأجر<input name="tenantId" required minLength={1} maxLength={160} /></label>
+              <label>القدرة البشرية
+                <select name="capabilityId" required defaultValue="">
+                  <option value="" disabled>اختر قدرة نشطة</option>
+                  {overview.capabilities.filter((capability) =>
+                    capability.approval_class === "human" && capability.status === "active"
+                  ).map((capability) => (
+                    <option key={String(capability.capability_id)} value={String(capability.capability_id)}>
+                      {String(capability.capability_key)} — {String(capability.resource_type)} / {String(capability.operation)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>معرف المورد المحدد<input name="resourceId" required minLength={1} maxLength={240} /></label>
+              <label>بداية التفويض<input name="notBefore" type="datetime-local" required /></label>
+              <label>انتهاء التفويض<input name="expiresAt" type="datetime-local" required /></label>
+              <button type="submit" disabled={creating || overview.capabilities.every((capability) =>
+                capability.approval_class !== "human" || capability.status !== "active"
+              )}>إصدار التفويض</button>
+            </form>
+            <h3>سجل التفويضات (آخر 100)</h3>
+            {reviewerGrants.length === 0 ? (
+              <p>لا توجد تفويضات مراجعة مسجلة.</p>
+            ) : (
+              <div className="sw-table-wrap">
+                <table className="sw-data-table">
+                  <thead><tr><th>المراجع</th><th>المستأجر</th><th>القدرة / المورد</th><th>العملية</th><th>الحالة</th><th>الانتهاء</th><th>الإجراء</th></tr></thead>
+                  <tbody>
+                    {reviewerGrants.map((grant) => (
+                      <tr key={grant.grant_id}>
+                        <td>{grant.reviewer_user_id}</td>
+                        <td>{grant.tenant_id}</td>
+                        <td>{grant.capability_id} / {grant.resource_type}:{grant.resource_id}</td>
+                        <td>{grant.operation}</td>
+                        <td>{grant.status}</td>
+                        <td>{new Date(grant.expires_at_epoch_seconds * 1000).toLocaleString("ar-EG")}</td>
+                        <td>
+                          {grant.status === "active" && (
+                            <button type="button" disabled={busyId === grant.grant_id}
+                              onClick={() => void revokeReviewerGrant(grant.grant_id)}>إلغاء التفويض</button>
+                          )}
                         </td>
                       </tr>
                     ))}
