@@ -1264,6 +1264,22 @@ test("external effect intent is persisted before outcome and receipt is immutabl
       payload: { orderId: "order-1" }, preparedAt: "2026-11-15T07:00:48.000Z",
     });
     expect(forged).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
+    let payloadGetterCalls = 0;
+    const accessorPayload = Object.defineProperty({}, "orderId", {
+      enumerable: true,
+      get() {
+        payloadGetterCalls += 1;
+        return "order-unsafe";
+      },
+    });
+    const invalidPayload = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-invalid-payload-01", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "create-order",
+      payload: accessorPayload, preparedAt: "2026-11-15T07:00:48.000Z",
+    });
+    expect(invalidPayload).toMatchObject({ accepted: false, executable: false, reason: "invalid_input" });
+    expect(payloadGetterCalls).toBe(0);
     const intent = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-intent-01", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
