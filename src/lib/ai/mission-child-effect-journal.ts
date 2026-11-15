@@ -260,3 +260,69 @@ export async function recordMissionChildEffectReconciliation(
     return { accepted: false, executable: false, reason: "already_reconciled" };
   }
 }
+
+
+export type MissionChildEffectRecoverySnapshot =
+  | { found: false; executable: false; state: "not_found" }
+  | {
+      found: true;
+      executable: false;
+      state: "prepared_unresolved" | "succeeded" | "failed" | "outcome_unknown" | "reconciled";
+      effectId: string;
+      idempotencyKey: string;
+      payloadSha256: string;
+      outcomeId: string | null;
+      providerReceiptId: string | null;
+      resolvedOutcome: "succeeded" | "failed" | null;
+      reconciliationId: string | null;
+    };
+
+/** Read-only recovery inspection. It never authorizes a retry or external call. */
+export async function inspectMissionChildEffectRecovery(
+  db: Database,
+  effectId: string,
+): Promise<MissionChildEffectRecoverySnapshot> {
+  if (typeof effectId !== "string" || !effectId.trim() || effectId.length > 200) {
+    return { found: false, executable: false, state: "not_found" };
+  }
+  try {
+    const row = await db.prepare(
+      `SELECT intent.effect_id,intent.idempotency_key,intent.payload_sha256,
+              outcome.outcome_id,outcome.outcome,outcome.provider_receipt_id,
+              reconciliation.reconciliation_id,reconciliation.resolved_outcome
+       FROM ai_mission_child_effect_intents intent
+       LEFT JOIN ai_mission_child_effect_outcomes outcome
+         ON outcome.effect_id=intent.effect_id
+       LEFT JOIN ai_mission_child_effect_reconciliations reconciliation
+         ON reconciliation.effect_id=intent.effect_id
+       WHERE intent.effect_id=?`,
+    ).bind(effectId).first<{
+      effect_id: string;
+      idempotency_key: string;
+      payload_sha256: string;
+      outcome_id: string | null;
+      outcome: "succeeded" | "failed" | "outcome_unknown" | null;
+      provider_receipt_id: string | null;
+      reconciliation_id: string | null;
+      resolved_outcome: "succeeded" | "failed" | null;
+    }>();
+    if (!row) return { found: false, executable: false, state: "not_found" };
+    const state = row.reconciliation_id
+      ? "reconciled"
+      : row.outcome ?? "prepared_unresolved";
+    return {
+      found: true,
+      executable: false,
+      state,
+      effectId: row.effect_id,
+      idempotencyKey: row.idempotency_key,
+      payloadSha256: row.payload_sha256,
+      outcomeId: row.outcome_id,
+      providerReceiptId: row.provider_receipt_id,
+      resolvedOutcome: row.resolved_outcome,
+      reconciliationId: row.reconciliation_id,
+    };
+  } catch {
+    return { found: false, executable: false, state: "not_found" };
+  }
+}
