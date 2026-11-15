@@ -1007,7 +1007,7 @@ describe("persistent agent task runtime migration 0186", () => {
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
        created_at_epoch_seconds,idempotency_key)
-      SELECT 'verification:wrong','${execution.attemptId}',effect_id,effect_sha256,payload_sha256,
+      SELECT 'verification:wrong','${execution.attemptId}',effect_id,effect_sha256,printf('%064d',0),
        'confirmed_applied','verifier:test','v1','provider','${externalReference}',?,? ,?,'verification:wrong:idem'
       FROM agent_effect_intents WHERE effect_id=?`).run(Math.floor(Date.now()/1000),"f".repeat(64),
         Math.floor(Date.now()/1000),secondPending.effectId)).toThrow();
