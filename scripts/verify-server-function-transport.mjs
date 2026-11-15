@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 const serverRoot = "dist/server";
 const clientRoot = "dist/client";
-const targetFunctions = ["loginAccount", "logoutAccount", "placeOrder", "registerAccount", "updateOrderStatus", "recordMyTahawyAggregationChoice", "readAiCommerceResource", "prepareAiSupplierWorkspace", "approveAiTask", "listMyAiTaskRuns", "listMyAiTaskStateEvents", "getMyAiTaskResult", "listPendingAiTaskApprovals", "getAiTaskAudit"];
+const targetFunctions = ["loginAccount", "logoutAccount", "placeOrder", "registerAccount", "updateOrderStatus", "recordMyTahawyAggregationChoice", "readAiCommerceResource", "prepareAiSupplierWorkspace", "approveAiTask", "listMyAiTaskRuns", "listMyAiTaskStateEvents", "getMyAiTaskResult", "listPendingAiTaskApprovals", "getAiTaskAudit", "listRecentAiTasks"];
 
 async function collectJavaScript(root) {
   const files = [];
