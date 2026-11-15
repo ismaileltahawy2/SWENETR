@@ -102,6 +102,7 @@ export async function claimAiMissionChildExecution(
            AND child.version=?
            AND json_extract(child.envelope_json,'$.taskId')=child.task_id
            AND json_extract(child.envelope_json,'$.mode')='read'
+           AND json_extract(child.envelope_json,'$.principal.kind')='human'
            AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
            AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
            AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
@@ -116,6 +117,7 @@ export async function claimAiMissionChildExecution(
            AND json_extract(parent.envelope_json,'$.tenantId')=link.tenant_id
            AND json_extract(parent.envelope_json,'$.principal.id')=link.principal_id
            AND json_extract(parent.envelope_json,'$.mode')='read'
+           AND json_extract(parent.envelope_json,'$.principal.kind')='human'
            AND julianday(parent.updated_at)<=julianday(?)
            AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
            AND julianday(?)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
@@ -254,6 +256,7 @@ export async function inspectAiMissionChildExecutionClaim(
         AND child.version=claim.task_version
         AND json_extract(child.envelope_json,'$.taskId')=child.task_id
         AND json_extract(child.envelope_json,'$.mode')='read'
+           AND json_extract(child.envelope_json,'$.principal.kind')='human'
         AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
         AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
         AND json_extract(child.envelope_json,'$.principal.id')=link.principal_id
@@ -273,6 +276,7 @@ export async function inspectAiMissionChildExecutionClaim(
         AND json_extract(parent.envelope_json,'$.tenantId')=claim.tenant_id
         AND json_extract(parent.envelope_json,'$.principal.id')=claim.principal_id
         AND json_extract(parent.envelope_json,'$.mode')='read'
+           AND json_extract(parent.envelope_json,'$.principal.kind')='human'
         AND julianday(parent.updated_at)<=julianday(?)
         AND julianday(json_extract(parent.envelope_json,'$.expiresAt'))>julianday(?)
         AND julianday(claim.lease_expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
