@@ -316,3 +316,10 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - A durable dispatch receipt can acquire only one execution lease (`UNIQUE` dispatch/task); the lease is bound to the dispatch receipt, child state/version, parent authorization state, worker, and deadline. The terminal transition is one-way and timestamp-checked in both application SQL and SQLite triggers; lease records cannot be deleted.
 - Expired/failed leases are terminal in this phase. No automatic retry or handler invocation is permitted; retry policy must be separately authorized and idempotency-safe.
 - Added SQLite coverage for unique acquisition, no handler invocation, one-time settlement, and replay rejection. Implementation `3eba9087074390010701743932c92fee30f41e77`, tests `38cf4a67798f8688e39f56872aeed04a5e3598e7`, trigger hardening `ecf52fc32e142de7e4f3949f8ce87c50a95cc535`.
+
+### Execution start boundary and crash-outcome classification (2026-11-15)
+- Added migration `0219_ai_mission_child_execution_phase.sql` with an explicit phase machine: `reserved` → `running` → (`completed` | `failed` | `outcome_unknown`), or `reserved` → `expired_before_start`.
+- `startMissionChildExecution` is the durable boundary immediately before a handler could be invoked. This phase still does not invoke handlers; all results remain `executable: false`.
+- An expired reservation is classified `expired_before_start` because the handler-start boundary was never recorded. An expired running execution is classified `outcome_unknown`, because a side effect may have happened before the worker lost contact. `outcome_unknown` is terminal and must not be retried automatically.
+- Completion/failure is accepted only from `running` and before lease expiry. SQLite trigger enforces legal phase transitions and immutable lease identity. Regression tests cover successful start/settlement and both crash classifications.
+- Migration `ff00c6d8c831097f440e5ed5b205c110ccd2d5a4`; implementation `b6f48c560126b693691754fc43878a2fcd49eee0`; tests `7b730c082f14a46656c234604380f834173b5240`.
