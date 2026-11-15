@@ -412,3 +412,13 @@ No model-provider integration, autonomous tool discovery, agent-created capabili
 - The authorization context is copied through the plain-data snapshot utility and structurally checked before routing. The abort-signal race check now uses the validated snapshot reference consistently.
 - Added regressions proving top-level accessor getters are never evaluated and unexpected dispatcher fields cannot reach a handler.
 - This narrows malformed-input and accidental-injection risk but does not convert the legacy dispatcher into a durable trusted execution path: server call sites still supply the read-only handler map, and persisted dispatch receipts, execution leases, and effect-journal linkage remain separate prerequisites. No side-effecting handlers are enabled.
+
+
+### Server-owned read-handler composition (2026-11-15)
+
+- Added `server-commerce-read-handlers.ts` as the single server-side composition point for the four existing read-only specialist adapters.
+- The authenticated commerce server function now creates one request-scoped handler map from its server-bound D1 database and reuses it across the capability switch. The map is frozen and exposes only the four reviewed read specialist IDs.
+- Browser input still cannot supply a handler map or database binding. The composition module accepts a database capability only from server code; it does not add a public registration API.
+- Added focused tests for the exact specialist set, runtime immutability, and request-scoped handler instances.
+- This is a transitional read-path composition improvement, not the deployment-owned durable mission-child registry. It does not add dispatch receipts, execution leases, effect-journal linkage, retries, or side effects. The durable trusted registry remains empty and final authorization remains fail-closed.
+- CI is the required verification source; no local Bun execution or production database acceptance is claimed.
