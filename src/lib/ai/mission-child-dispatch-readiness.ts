@@ -28,7 +28,7 @@ export type MissionChildDispatchReadiness =
         stepId: string;
         taskId: string;
         state: AiTaskState;
-        reason: "not_queued" | "dependency_or_concurrency" | "handler_unavailable" | "active_claim";
+        reason: "not_queued" | "dependency_or_concurrency" | "handler_unavailable" | "active_claim" | "expired";
       }>;
     }
   | {
@@ -159,6 +159,9 @@ export function planReadyMissionChildDispatches(input: {
     return { accepted: false, executable: false, reason: "invalid_parent" };
   }
   const parent: AiTaskEnvelope = parentResult.data;
+  if (Date.parse(parent.expiresAt) <= Date.parse(request.now)) {
+    return { accepted: false, executable: false, reason: "parent_expired" };
+  }
   const plan = snapshotPlainData(request.plan) as ValidatedMissionPlan | null;
   const childrenInput = snapshotPlainData(request.children);
   if (!["customer", "merchant", "supplier"].includes(request.role) ||
@@ -292,6 +295,13 @@ export function planReadyMissionChildDispatches(input: {
       deferred.push({
         stepId: child.stepId, taskId: child.taskId, state: child.state,
         reason: "active_claim",
+      });
+      continue;
+    }
+    if (Date.parse(child.task.expiresAt) <= Date.parse(request.now)) {
+      deferred.push({
+        stepId: child.stepId, taskId: child.taskId, state: child.state,
+        reason: "expired",
       });
       continue;
     }
