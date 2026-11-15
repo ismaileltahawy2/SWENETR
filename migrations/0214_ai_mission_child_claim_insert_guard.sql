@@ -15,6 +15,7 @@ WHEN NEW.attempt != 1
      AND child.version=NEW.task_version
      AND json_extract(child.envelope_json,'$.taskId')=child.task_id
      AND json_extract(child.envelope_json,'$.mode')='read'
+     AND json_extract(child.envelope_json,'$.principal.kind')='human'
      AND julianday(child.updated_at)<=julianday(NEW.claimed_at)
      AND json_extract(child.envelope_json,'$.parentTaskId')=link.parent_task_id
      AND json_extract(child.envelope_json,'$.tenantId')=link.tenant_id
@@ -30,6 +31,7 @@ WHEN NEW.attempt != 1
      AND parent.state='policy_checked'
      AND parent.version=NEW.parent_version
      AND json_extract(parent.envelope_json,'$.mode')='read'
+     AND json_extract(parent.envelope_json,'$.principal.kind')='human'
      AND json_extract(parent.envelope_json,'$.taskId')=parent.task_id
      AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
      AND json_extract(parent.envelope_json,'$.tenantId')=link.tenant_id
