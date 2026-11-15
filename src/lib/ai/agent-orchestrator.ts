@@ -78,7 +78,10 @@ export function planAgentDispatch(
 }
 
 /**
- * Invokes only a server-registered handler after successful planning.
+ * Transitional legacy dispatcher. The handler map is caller-supplied and is
+ * NOT a server-owned trusted registry; this path must not be used as production
+ * invocation authority. Durable mission-child execution remains the only
+ * approved direction, and this legacy path is not yet governed by that ledger.
  * Errors are contained and output is validated against the existing strict
  * capability result contract. Retries and state mutation are deliberately
  * outside this first runtime slice.
