@@ -521,3 +521,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - The dependency-aware child persistence coordinator now requires a bounded candidate array and validates each candidate record and step identifier before iteration.
 - Missing/non-array, oversized, null, array-shaped, or malformed candidate entries fail closed before any child task or parent-step link can be written. Duplicate valid step candidates retain their distinct duplicate-candidate rejection.
 - Added SQLite regression coverage asserting malformed batches create neither child task rows nor child-link rows. The coordinator remains persistence-only and children remain queued; this change does not enable dispatch.
+
+### Mission dispatch authorization snapshot isolation regression closure (2026-11-15)
+- Corrected persisted child dispatch readiness to use the per-child authorization contexts copied into a null-prototype server-side map before the asynchronous audit-snapshot read. The final readiness composition no longer dereferences the caller-owned authorization map after awaiting storage.
+- Added an adversarial SQLite regression that starts readiness planning, mutates the caller's original authorization context while the ledger read is pending, and verifies the accepted readiness proposal remains bound to the original actor snapshot. The child remains queued at version zero and no handler is invoked.
+- Exact branch head `f1ee3ad4ab639e0f43b0ca913d36a4bc933f4a7d`: CircleCI `ci/circleci: verify` passed. Local Bun execution is not claimed.
+- Dispatch remains proposal-only and non-executable. This closes a snapshot-isolation defect; it does not activate child execution, delegation, retries, or production side effects.
