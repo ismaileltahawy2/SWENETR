@@ -823,3 +823,11 @@ Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 
 - Test fixtures use the existing local-only D1 database and seeded sessions; no remote/preview/production D1 is addressed.
 - This remains negative-path coverage only. Populated cross-tenant task/result isolation, successful supplier preparation, configured-admin approval lifecycle and business-command execution remain unproven.
 - Exact-head CI pending; do not mark tests verified until the workflow completes.
+
+
+### Pass 23 populated tenant-isolation follow-through
+- Added a successful merchant-owned timeline read through the local Worker RPC.
+- Verified the resulting task is present in the owning merchant's task history and absent from a second merchant's history.
+- Verified one task, four lifecycle events and one result, with no approval/consumption/manifest/plan records.
+- Verified order count, stock and commission allocation state are unchanged by the read adapter.
+- This closes one populated task-history tenant-isolation case only; result/event endpoint isolation and privileged approval lifecycle remain open pending exact-head CI.
