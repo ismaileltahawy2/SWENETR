@@ -5636,3 +5636,8 @@ Migration 0194 replaces only the effect-intent INSERT guard's approval-class/sta
 ## Owner approval decision boundary — 2026-11-15
 
 Added a server-session owner-only approval decision endpoint for `owner`-class effect intents. It reloads the exact pending effect and live task/lease/dispatch/workload/agent/grant/capability/policy state, rejects owner self-approval when the mission requester is the same user, persists immutable approval evidence and audit, and verifies the resulting effect state. Migration 0195 requires a live exact owner authority at insert time, limits each effect digest to one decision, and atomically moves approved effects to `authorized` or rejected effects to `rejected`. The endpoint deliberately refuses `human` class until tenant-scoped reviewer authentication exists. Adapter execution remains disabled.
+
+
+### Owner approval replay and live lease revalidation — 2026-11-15
+
+The owner decision endpoint now checks an existing idempotency record before requiring the effect to remain pending/live, so a legitimate replay returns the prior decision rather than a false rejection after the successful transition. New decisions additionally require the task's current lease to equal the effect's bound lease and enforce the task deadline against the effect expiry. Identity still comes from the configured-owner session; human-class approvals remain unavailable.
