@@ -15,6 +15,7 @@ type ChildSnapshot = {
   version: number;
   updatedAt: string;
   expiresAt: string;
+  leaseExpiresAt?: string | null;
 };
 
 type TimeoutCandidate = {
@@ -38,6 +39,7 @@ export type MissionChildRecoveryAssessment =
       terminal: string[];
       terminalSteps: Array<{ stepId: string; taskId: string; state: AiTaskState }>;
       healthy: string[];
+      leased: Array<{ taskId: string; leaseExpiresAt: string }>;
     }
   | {
       accepted: false;
@@ -96,6 +98,7 @@ export function assessMissionChildRecovery(input: {
   const terminal: string[] = [];
   const terminalSteps: Array<{ stepId: string; taskId: string; state: AiTaskState }> = [];
   const healthy: string[] = [];
+  const leased: Array<{ taskId: string; leaseExpiresAt: string }> = [];
   const nowMs = Date.parse(candidate.now);
 
   for (const raw of candidate.children) {
@@ -109,7 +112,9 @@ export function assessMissionChildRecovery(input: {
         typeof child.state !== "string" ||
         typeof child.version !== "number" ||
         typeof child.updatedAt !== "string" ||
-        typeof child.expiresAt !== "string") {
+        typeof child.expiresAt !== "string" ||
+        (child.leaseExpiresAt !== undefined && child.leaseExpiresAt !== null &&
+          typeof child.leaseExpiresAt !== "string")) {
       return { accepted: false, executable: false, reason: "invalid_child" };
     }
     if (child.parentTaskId !== candidate.parentTaskId) {
@@ -128,6 +133,7 @@ export function assessMissionChildRecovery(input: {
       return { accepted: false, executable: false, reason: "invalid_version" };
     }
     if (!isValidAiTaskTimestamp(child.updatedAt) || !isValidAiTaskTimestamp(child.expiresAt) ||
+        (typeof child.leaseExpiresAt === "string" && !isValidAiTaskTimestamp(child.leaseExpiresAt)) ||
         Date.parse(child.updatedAt) > nowMs) {
       return { accepted: false, executable: false, reason: "invalid_timestamp" };
     }
@@ -137,6 +143,10 @@ export function assessMissionChildRecovery(input: {
     const state = child.state;
     const expired = Date.parse(child.expiresAt) <= nowMs;
     const stale = nowMs - Date.parse(child.updatedAt) >= candidate.staleAfterMs;
+    if (typeof child.leaseExpiresAt === "string" && Date.parse(child.leaseExpiresAt) > nowMs) {
+      leased.push({ taskId: child.taskId, leaseExpiresAt: child.leaseExpiresAt });
+      continue;
+    }
 
     if (isTerminalAiTaskState(state)) {
       terminal.push(child.taskId);
@@ -178,5 +188,6 @@ export function assessMissionChildRecovery(input: {
     terminal,
     terminalSteps,
     healthy,
+    leased,
   };
 }
