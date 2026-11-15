@@ -144,6 +144,9 @@ export function assessMissionChildRecovery(input: {
     const expired = Date.parse(child.expiresAt) <= nowMs;
     const stale = nowMs - Date.parse(child.updatedAt) >= candidate.staleAfterMs;
     if (typeof child.leaseExpiresAt === "string" && Date.parse(child.leaseExpiresAt) > nowMs) {
+      if (state !== "queued") {
+        return { accepted: false, executable: false, reason: "invalid_child" };
+      }
       leased.push({ taskId: child.taskId, leaseExpiresAt: child.leaseExpiresAt });
       continue;
     }
