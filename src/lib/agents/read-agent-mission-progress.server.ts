@@ -4,7 +4,7 @@
  * task payloads, credentials or result contents.
  */
 import type { D1Database } from "@cloudflare/workers-types";
-import { deriveMissionProgress, type MissionProgress } from "./derive-mission-progress";
+import { deriveMissionProgress, type MissionProgress, type MissionTaskStatus } from "./derive-mission-progress";
 import type { MissionRequesterType } from "./validate-mission-plan";
 
 export interface VerifiedMissionReader {
@@ -50,8 +50,7 @@ export async function readAgentMissionProgress(
     `SELECT task_id,task_key,status,not_before_epoch_seconds,deadline_epoch_seconds
      FROM agent_tasks WHERE mission_id=? ORDER BY task_key`,
   ).bind(missionId).all<{
-    task_id:string; task_key:string; status:MissionProgress["counts"] extends never ? never :
-      "queued"|"policy_checked"|"dispatched"|"claimed"|"running"|"succeeded"|"failed"|"denied"|"expired"|"cancelled"|"abstained"|"needs_human_review";
+    task_id:string; task_key:string; status:MissionTaskStatus;
     not_before_epoch_seconds:number; deadline_epoch_seconds:number|null;
   }>();
   const taskRows = tasks.results ?? [];
