@@ -89,6 +89,7 @@ async function setup() {
     "0219_ai_mission_child_execution_phase.sql",
     "0220_ai_mission_child_effect_journal.sql",
     "0221_ai_mission_child_effect_reconciliation.sql",
+    "0222_ai_mission_child_execution_start_binding.sql",
   ]) db.exec(readFileSync(root + name, "utf8"));
 
   db.query(`INSERT INTO ai_task_runs
@@ -1170,6 +1171,8 @@ test("execution lease settles once and rejects completion after expiry", async (
       startedAt: "2026-11-15T07:00:50.000Z",
     });
     expect(started).toMatchObject({ accepted: true, executable: false, phase: "running" });
+    expect(db.query("SELECT execution_started_at FROM ai_mission_child_execution_leases WHERE execution_id=?")
+      .get("execution-0003")).toEqual({ execution_started_at: "2026-11-15T07:00:50.000Z" });
     const settled = await settleMissionChildExecutionLease(asD1(db), {
       executionId: "execution-0003", workerId: "worker-executor",
       leaseToken: "execution-lease-token-0003",
@@ -1428,6 +1431,11 @@ test("execution start revalidates parent authorization atomically and remains re
       reasonCode: "owner_cancelled", now: "2026-11-15T07:00:49.000Z",
     });
     expect(cancelled).toMatchObject({ ok: true, state: "cancelled" });
+    expect(() => db.query(`UPDATE ai_mission_child_execution_leases
+      SET execution_phase='running',execution_started_at=?
+      WHERE execution_id=?`).run(
+      "2026-11-15T07:00:50.000Z", "execution-parent-cancelled",
+    )).toThrow();
     const started = await startMissionChildExecution(asD1(db), {
       executionId: "execution-parent-cancelled", workerId: "worker-executor",
       leaseToken: "execution-parent-cancelled-token",
