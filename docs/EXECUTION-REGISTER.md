@@ -5299,3 +5299,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Runtime implementation for all eight components remains **BLOCKED / NOT STARTED**; no runtime tests were run for this blueprint. Do not mark components complete based on the specification.
 - [ ] After source readiness: map/reuse existing runtime if present; implement components in dependency order (1 + 4 → 2 → 3 → 5 → 6 → 7 → 8); add exact-head automated tests/CI and verify no commerce/financial/public-release boundary is crossed.
 - No production data, secrets, money, public access, deployment, main branch or production configuration was changed by this checkpoint.
+
+
+### AI Agent P0 — fail-closed capability policy primitives (2026-11-15)
+
+- [x] Added `src/lib/agents/capability-policy.ts`: exact-scope capability preflight, authenticated/active principal checks, tenant and policy-version equality, validity window, revocation, and explicit `needs_approval` result for human/owner approval classes.
+- [x] Added `isCapabilityGrantSubset` to constrain child delegation to the parent's exact resource/capability/operation scope and time window; approval requirements cannot be downgraded.
+- [x] Added `tests/agent-capability-policy.test.ts` covering allow/deny, malformed inputs, inactive/unauthenticated principal, identity/tenant/scope mismatch, policy drift, early/expired/revoked grants, approval-required, and delegation narrowing.
+- [x] Added `docs/AI-AGENT-P0-CAPABILITY-PRIMITIVES-20261115.md` with implementation boundary and remaining dependencies.
+- [ ] Exact-head CircleCI is pending; local Bun tests/typecheck were not run. Do not mark this slice tested until CI completes successfully.
+- [ ] This is not the persisted identity registry, central approval engine, authentication mechanism, mission orchestrator, or effect executor. No external action is permitted by this helper alone.
+- **Boundary:** no D1 migration, production database, commerce/financial logic, secrets, access policy, deployment, or public release changed.
