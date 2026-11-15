@@ -573,3 +573,9 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Claim acquisition now rejects a child ledger row whose last-update timestamp is later than the claim clock, preventing future-dated state from entering a valid lease. Implementation `1748ff164c630a3bd00197248a281a62805b1e64`; SQLite regression `0b5a386db5e2ea2c70b48f3872ddc201bb73d039`.
 - Recovery now fails closed if an apparently active lease is attached to a non-queued child. Valid claims are created only for queued children; any state transition changes the version and invalidates the claim binding. Implementation `d5c9002b6fdf1fab1a6036d5756096304ece7b96`; regression `71351e2257cb18a94d8104b0fd6774d524c668f0`.
 - Dispatch-readiness planning now rejects an expired root mission and defers expired queued children to recovery instead of returning them as ready. This complements the SQL claim deadline checks and avoids presenting unusable work to workers. Implementation `e05334c7a904b81b5ca977de018e5755dd67c910`; regressions `5575ce785bb7279a425519b7f1a8b5164c57f42e`.
+
+### Claim/recovery state consistency hardening (2026-11-15)
+- Corrected the active-lease recovery fixture so a live claim is associated only with a queued child; a lease attached to a non-queued child is rejected as an invalid snapshot.
+- Strengthened database-level initial-claim and reclaim triggers to verify both child and root envelope identity, tenant/principal scope, and non-future task-row timestamps. These invariants now apply even to callers bypassing the TypeScript claim helper.
+- Added SQLite regression coverage for direct claim insertion against future-dated child and parent rows.
+- Changes: recovery fixture `c0de4e7d74af5b44608ffa5e689ad6b201f01700`; reclaim guard `7c2979112057290c41bf7dc9e76b3bd437b6d3d8`; insert guard `7938a70e9d288653c6827ca13e5d82c1bbe4262e`; regression `70de68fa7e30bd59531b940f671b62dd42123254`.
