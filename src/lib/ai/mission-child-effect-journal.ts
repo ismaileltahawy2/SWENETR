@@ -88,7 +88,18 @@ export async function prepareMissionChildEffect(
       !isValidAiTaskTimestamp(v.preparedAt) ||
       !v.contract || v.contract.taskId !== v.taskId ||
       v.contract.agentId !== v.agentId || v.contract.attempt !== v.attempt ||
+      !textOk(v.contract.effectName,128) ||
+      !["provider_keyed","transactional","manual_no_retry"].includes(v.contract.retryMode) ||
       !textOk(v.contract.idempotencyKey,512)) {
+    return { accepted: false, executable: false, reason: "invalid_input" };
+  }
+  const expectedContract = createMissionChildEffectContract({
+    taskId: v.taskId,
+    agentId: v.agentId,
+    attempt: v.attempt,
+    effectName: v.contract.effectName,
+  }, v.contract.retryMode);
+  if (!expectedContract || expectedContract.idempotencyKey !== v.contract.idempotencyKey) {
     return { accepted: false, executable: false, reason: "invalid_input" };
   }
   try {
