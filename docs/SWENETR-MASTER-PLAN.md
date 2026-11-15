@@ -1213,3 +1213,10 @@ The current working-branch code head immediately before these documentation-only
 The additive architecture specification is `docs/AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md`. It defines one shared control plane for agent identity, capability policy, missions/tasks, dispatch, execution leases, prepared effects, approvals, result verification, governed memory and audit. Specialist agents remain bounded domain workers; they do not become independent authorities or duplicate orchestrators.
 
 Implementation is sequenced A0–A9 in the specification: evidence baseline; execution integrity; identity/policy; typed orchestration; effect gateway; evidence/memory; specialist-agent onboarding; human control plane; cross-domain integration; operational hardening. The current migration-0225 execution-start guard is recorded as narrow verified repository evidence only. Full agent-platform readiness is not claimed. Finance, commerce, legal, public-release and payout boundaries remain unchanged.
+
+
+## 2026-11-15 — AI agent runtime source-readiness finding
+
+The working-branch inventory is recorded in `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`. It found no SWENETR-owned AI-agent runtime, mission/task/dispatch/lease/effect-intent migrations, or corresponding runtime test files in the inspected source/migrations/tests trees. The `packages/fnf`, `fnf-react`, and `quanta` AI guides describe usage of vendored Higgsfield SDKs and are not SWENETR business-agent implementations. Root `README.md` also states that full application source migration is incomplete and the repository is not deployable.
+
+**Priority correction:** source provenance and migration readiness (A0.1–A0.4) precede implementation of the unified agent runtime. Do not add a parallel orchestrator or treat the architecture document as shipped code. No deployment or public release is authorized.
