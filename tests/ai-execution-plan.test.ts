@@ -439,4 +439,38 @@ describe("AI declarative execution plan", () => {
       blockedStepIds: ["child"],
     });
   });
+
+  test("blocks timeout and cancellation outcomes while allowing explicit policy skip", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "timeout-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "cancel-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "skip-root", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "timeout-child", dependsOn: ["timeout-root"] },
+      { ...planBase.steps[0], stepId: "cancel-child", dependsOn: ["cancel-root"] },
+      { ...planBase.steps[0], stepId: "skip-child", dependsOn: ["skip-root"] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, {
+      "timeout-root": "timed_out",
+      "cancel-root": "cancelled",
+      "skip-root": "explicitly_skipped_by_policy",
+    })).toEqual({
+      accepted: true,
+      readyStepIds: ["skip-child"],
+      waitingStepIds: [],
+      blockedStepIds: ["timeout-child", "cancel-child"],
+    });
+  });
+
+  test("does not schedule a node whose own outcome is already terminal", async () => {
+    const plan = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "done", dependsOn: [] },
+      { ...planBase.steps[0], stepId: "pending", dependsOn: [] },
+    ] });
+    expect(deriveAiExecutionPlanReadiness(plan, { done: "succeeded_with_valid_result" })).toEqual({
+      accepted: true,
+      readyStepIds: ["pending"],
+      waitingStepIds: [],
+      blockedStepIds: [],
+    });
+  });
 });
