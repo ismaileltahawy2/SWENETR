@@ -705,3 +705,11 @@ The dependency guard also rejects a dependent child link whose creation timestam
 - Its authorization context is copied through the plain-data snapshot utility and checked for required identity, role, tenant, timestamp, and resource-owner structure before routing.
 - Added regression coverage for top-level getters, unknown input keys, inherited handler maps, and accessor-backed handler entries. CircleCI passed on exact branch head `ded79c2202ce42b8393b904f064a07453b6a660d`.
 - This is input hardening only. The legacy read dispatcher still uses server-supplied handler maps and remains outside the durable mission-child dispatch, execution-lease, and effect-journal chain. No side-effecting handler was enabled; no local test run, merge, or deployment is claimed.
+
+
+### Server-owned read-handler composition — 2026-11-15
+
+- Centralized construction of the four read-only specialist adapters in `src/lib/ai/server-commerce-read-handlers.ts`.
+- The authenticated commerce endpoint now composes one frozen, request-scoped handler map from its server-bound D1 handle and reuses it for the selected read capability.
+- Added focused composition tests. This removes repeated inline handler-map construction without claiming the transitional dispatcher is now governed by durable mission execution.
+- Remaining gate: connect any future executable handler only through deployment-controlled trusted bindings and the durable dispatch/lease/effect ledger. The trusted registry remains empty; no side-effecting handler is enabled.
