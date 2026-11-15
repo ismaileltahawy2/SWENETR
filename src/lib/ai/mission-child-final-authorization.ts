@@ -173,7 +173,6 @@ export async function authorizeClaimedMissionChildForDispatch(
       };
     }
     // Durable execution resolves code only from the deployment-owned registry.
-    // The compatibility input.handlers map is intentionally never consulted.
     const trustedHandler = resolveTrustedAgentHandler(dispatch.agent.id);
     if (typeof trustedHandler !== "function") {
       return {
