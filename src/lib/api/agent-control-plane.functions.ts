@@ -377,3 +377,124 @@ export const revokeAgentCapabilityGrant = createServerFn({ method: "POST" })
       status: "revoked" as const,
     };
   });
+
+
+const effectApprovalDecisionInput = z.object({
+  effectId: z.string().trim().min(8).max(100),
+  decision: z.enum(["approved", "rejected"]),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/**
+ * Owner-only decision endpoint. Human-class approvals deliberately remain
+ * unavailable until a separate tenant-scoped reviewer authority exists.
+ * Identity and owner authority come only from the authenticated server session.
+ */
+export const decideOwnerAgentEffectApproval = createServerFn({ method: "POST" })
+  .validator(effectApprovalDecisionInput)
+  .handler(async ({ data }) => {
+    const actorId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    const now = Math.floor(Date.now() / 1000);
+    const effect = await db.prepare(
+      `SELECT e.effect_id,e.effect_sha256,e.policy_version,e.approval_class,e.status,
+        e.workload_id,e.expires_at_epoch_seconds,
+        t.tenant_id,t.status AS task_status,t.current_lease_id,
+        l.released_at_epoch_seconds AS lease_released,l.expires_at_epoch_seconds AS lease_expires,
+        d.status AS dispatch_status,d.expires_at_epoch_seconds AS dispatch_expires,
+        w.status AS workload_status,w.expires_at_epoch_seconds AS workload_expires,
+        a.lifecycle_state AS agent_status,g.status AS grant_status,
+        g.expires_at_epoch_seconds AS grant_expires,c.status AS capability_status,
+        p.decision AS policy_decision,p.expires_at_epoch_seconds AS policy_expires,
+        m.requester_principal_type,m.requester_principal_id
+       FROM agent_effect_intents e
+       JOIN agent_tasks t ON t.task_id=e.task_id
+       JOIN agent_missions m ON m.mission_id=t.mission_id
+       JOIN agent_task_leases l ON l.lease_id=e.lease_id
+       JOIN agent_task_dispatches d ON d.dispatch_id=e.dispatch_id
+       JOIN agent_workload_identities w ON w.workload_id=e.workload_id
+       JOIN agent_registry a ON a.agent_id=w.agent_id
+       JOIN agent_capability_grants g ON g.grant_id=e.grant_id
+       JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+       JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
+       WHERE e.effect_id=? LIMIT 1`,
+    ).bind(data.effectId).first<{
+      effect_id:string;effect_sha256:string;policy_version:string;approval_class:string;status:string;
+      workload_id:string;expires_at_epoch_seconds:number;tenant_id:string;task_status:string;current_lease_id:string|null;
+      lease_released:number|null;lease_expires:number;dispatch_status:string;dispatch_expires:number;
+      workload_status:string;workload_expires:number;agent_status:string;grant_status:string;grant_expires:number;
+      capability_status:string;policy_decision:string;policy_expires:number|null;
+      requester_principal_type:string;requester_principal_id:string;
+    }>();
+    if (!effect || effect.approval_class !== "owner" || effect.status !== "approval_pending" ||
+        effect.expires_at_epoch_seconds <= now || effect.task_status !== "running" ||
+        effect.current_lease_id === null || effect.lease_released !== null ||
+        effect.lease_expires <= now || effect.dispatch_status !== "claimed" ||
+        effect.dispatch_expires <= now || effect.workload_status !== "active" ||
+        effect.workload_expires <= now || effect.agent_status !== "active" ||
+        effect.grant_status !== "active" || effect.grant_expires <= now ||
+        effect.capability_status !== "active" || effect.policy_decision !== "allow" ||
+        (effect.policy_expires !== null && effect.policy_expires <= now) ||
+        (effect.requester_principal_type === "user" && effect.requester_principal_id === actorId)) {
+      return { status: "rejected" as const };
+    }
+    const prior = await db.prepare(
+      "SELECT approval_id,decision,effect_sha256,policy_version,approver_user_id FROM agent_approval_records WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      approval_id:string;decision:"approved"|"rejected";effect_sha256:string;policy_version:string;approver_user_id:string;
+    }>();
+    if (prior) {
+      if (prior.effect_sha256 !== effect.effect_sha256 || prior.policy_version !== effect.policy_version ||
+          prior.decision !== data.decision || prior.approver_user_id !== actorId) {
+        return { status: "conflict" as const };
+      }
+      return { status: "already_decided" as const, approvalId: prior.approval_id, decision: prior.decision };
+    }
+    const approvalId = uuid();
+    const expiresAt = effect.expires_at_epoch_seconds;
+    const evidence = JSON.stringify({
+      authority: "configured_owner_session", actorId, effectId: effect.effect_id,
+      effectSha256: effect.effect_sha256, policyVersion: effect.policy_version,
+      decision: data.decision, approvalId, createdAt: now,
+    });
+    const authorityEvidenceSha256 = await sha256Hex(evidence);
+    const details = JSON.stringify({
+      approvalId, effectId: effect.effect_id, effectSha256: effect.effect_sha256,
+      policyVersion: effect.policy_version, decision: data.decision,
+    });
+    const payloadHash = await sha256Hex(details);
+    try {
+      const results = await db.batch([
+        db.prepare(
+          `INSERT INTO agent_approval_records
+           (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+            authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+            created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+           VALUES (?,'agent',?,?,'owner',?,?,?,?,?,?,?)`,
+        ).bind(approvalId,effect.workload_id,actorId,authorityEvidenceSha256,effect.effect_sha256,
+          effect.policy_version,data.decision,now,expiresAt,data.idempotencyKey),
+        db.prepare(
+          `INSERT INTO agent_audit_events
+           (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+            details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+           VALUES (?,'user',?,?,?,?,?,?,?,?)`,
+        ).bind(uuid(),actorId,"agent.effect_approval_"+data.decision,"agent_effect_intent",
+          effect.effect_id,details,payloadHash,data.idempotencyKey+":audit",now),
+      ]);
+      if (results.some(result => result.success !== true) ||
+          results.some(result => (result.meta?.changes ?? 0) !== 1)) {
+        return { status: "conflict" as const };
+      }
+    } catch {
+      return { status: "conflict" as const };
+    }
+    const finalEffect = await db.prepare(
+      "SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=? LIMIT 1",
+    ).bind(effect.effect_id).first<{status:string;approval_id:string|null}>();
+    const expectedStatus = data.decision === "approved" ? "authorized" : "rejected";
+    if (!finalEffect || finalEffect.status !== expectedStatus ||
+        (data.decision === "approved" && finalEffect.approval_id !== approvalId)) {
+      return { status: "conflict" as const };
+    }
+    return { status: data.decision, approvalId };
+  });
