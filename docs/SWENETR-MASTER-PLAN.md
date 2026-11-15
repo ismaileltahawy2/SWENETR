@@ -1391,3 +1391,8 @@ A bounded mission scheduler now selects only queued tasks whose dependencies hav
 A separate result-read service now exposes immutable task output only to the original mission requester or a server-authorized task-result reader within the same tenant. It verifies the stored SHA-256 before returning payload data. Mission progress access remains metadata-only and does not imply result-read permission.
 
 CircleCI passed on exact code-and-test commit `abd733da159d86f948998f6199e69c3edff1010e`. Queue/Worker integration, production credential resolver, approvals, effect execution, postcondition verification and live D1/concurrency checks remain open.
+
+
+## AI control-plane approval authority update — 2026-11-15
+
+Human approval is now designed as a separate tenant-scoped reviewer grant, not a global account role. The owner issues exact-scope grants; a reviewer can approve only an effect matching the grant's tenant, capability, resource, operation, policy version and validity window. The database stores the grant reference in the immutable approval record, rejects self-approval, and revalidates grant liveness at effect execution start. Revoking a grant invalidates its approved-but-not-started effects. Implementation is committed on `fix/commission-reserve-terminal-states`; CircleCI verification of the final revocation-invalidation follow-up is pending. Production migrations and grant issuance remain unperformed; external effect execution remains disabled.
