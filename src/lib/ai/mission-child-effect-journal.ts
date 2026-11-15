@@ -326,3 +326,37 @@ export async function inspectMissionChildEffectRecovery(
     return { found: false, executable: false, state: "unavailable" };
   }
 }
+
+
+function canonicalEffectJson(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    const encoded = JSON.stringify(value);
+    if (encoded === undefined) throw new TypeError("Unsupported effect payload");
+    return encoded;
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => canonicalEffectJson(item)).join(",")}]`;
+  }
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).sort().map((key) =>
+    `${JSON.stringify(key)}:${canonicalEffectJson(record[key])}`,
+  ).join(",")}}`;
+}
+
+/** Compute a canonical SHA-256 digest; object key order does not affect identity. */
+export async function hashMissionChildEffectPayload(payload: unknown): Promise<string | null> {
+  const safe = snapshotPlainData(payload);
+  if (safe === null && payload !== null) return null;
+  try {
+    const canonical = canonicalEffectJson(safe);
+    const digest = await globalThis.crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(canonical),
+    );
+    return Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  } catch {
+    return null;
+  }
+}
