@@ -1288,6 +1288,15 @@ test("external effect intent is persisted before outcome and receipt is immutabl
     expect(mismatchedReplay).toMatchObject({
       accepted: false, executable: false, reason: "idempotency_payload_mismatch",
     });
+    const changedOperationReplay = await prepareMissionChildEffect(asD1(db), {
+      effectId: "effect-intent-04", executionId: "effect-execution-01",
+      taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
+      target: "orders-provider", operation: "cancel-order",
+      payloadSha256: "a".repeat(64), preparedAt: "2026-11-15T07:00:49.000Z",
+    });
+    expect(changedOperationReplay).toMatchObject({
+      accepted: false, executable: false, reason: "idempotency_payload_mismatch",
+    });
     const samePayloadReplay = await prepareMissionChildEffect(asD1(db), {
       effectId: "effect-intent-03", executionId: "effect-execution-01",
       taskId: childId, agentId: "catalog-guide", attempt: 1, contract,
