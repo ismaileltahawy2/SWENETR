@@ -1454,6 +1454,55 @@ test("persisted dispatch readiness freezes authorization and handler registries 
 });
 
 
+test("persisted child dispatch readiness rejects queued children after the parent mission is cancelled", async () => {
+  const db = createDb();
+  try {
+    await persistAiMissionChildTask(asD1(db), {
+      parentTask: parentEnvelope, plan: plan as never, stepId: "catalog",
+      childTask: childEnvelope(),
+      authorizationContext: {
+        authenticated: true, actorId: principalId, role: "customer",
+        tenantId, now, resourceOwners: {},
+      },
+      now,
+    });
+    const cancelled = await transitionAiTaskRun(asD1(db), {
+      taskId: parentId,
+      from: "policy_checked",
+      to: "cancelled",
+      expectedVersion: 1,
+      actor: { kind: "human", id: principalId },
+      reasonCode: "mission_cancelled",
+      now: "2026-11-14T10:01:01.000Z",
+    });
+    expect(cancelled).toMatchObject({ ok: true, state: "cancelled", version: 2 });
+
+    const requestNow = "2026-11-14T10:01:02.000Z";
+    const result = await planPersistedMissionChildDispatchReadiness(asD1Read(db), {
+      parentTaskId: parentId,
+      tenantId,
+      principalId,
+      role: "customer",
+      now: requestNow,
+      authorizationByTaskId: {
+        [childId]: {
+          authenticated: true, actorId: principalId, role: "customer",
+          tenantId, now: requestNow, resourceOwners: {},
+        },
+      },
+      handlers: { "catalog-guide": async () => ({}) },
+    });
+    expect(result).toEqual({
+      accepted: false,
+      executable: false,
+      reason: "parent_not_dispatchable",
+      detail: "cancelled",
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("persisted result projection keeps the original request snapshot across its confirmation read", async () => {
   const db = createDb();
   try {
