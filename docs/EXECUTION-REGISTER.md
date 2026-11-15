@@ -5766,3 +5766,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added isolated SQLite authentication tests for exact-scope success, altered signature, substituted digest, revoked grant and unavailable secret store; added migration 0203 to the persistent runtime schema migration sequence.
 - [ ] CircleCI is pending for the exact implementation/test commit `631e686a7cb071ed443debf06a206afe6586c452`; do not mark this work CI-passing until the status is rechecked.
 - [ ] Credential issuance/provisioning, owner-authorized activation and grant APIs, production secret-store integration, provider-specific read-only query, canonical postcondition evaluator and authenticated evidence writer remain unimplemented. No production verifier is provisioned, no provider is queried, no external effect is enabled and no production D1 migration is applied.
+
+
+
+### Verifier independence-domain enforcement — 2026-11-15
+
+- [x] Verifier authentication now rejects a verifier whose declared independence domain equals the executing agent's registered domain, before resolving its secret.
+- [x] Migration 0204 adds a second database-enforced check at verification-evidence insertion, comparing the verifier domain with the executing agent domain.
+- [x] Added regression coverage for both authenticated-verifier domain separation and evidence insertion rejection for a same-domain verifier.
+- [x] CircleCI passed for verifier-authentication hardening commit `7cf886ef8995b60b9a5bc879987cd4d3b1cf4ba6` (workflow: https://app.circleci.com/workflow/d15c06b3-e69d-4e16-959a-bd1a91556662/job/a7a2efd2-cde3-489b-bb0a-cf9b99aec2a9) and migration 0204 commit `aeab813ddad99a106bd16a36600ad7b964c19eba` (workflow: https://app.circleci.com/workflow/ceac4597-bd3a-4645-bd22-54b8d93fa9d3/job/61be6fc4-7562-4447-bc77-f63dbf3cc384).
+- [ ] The combined migration/runtime regression commit `8bbb38b82a4c219b83e01dc950e0710ed0a840f6` is awaiting CircleCI. Do not close the test gate until that exact commit passes.
+- [ ] These controls still do not provision a verifier, authenticate a provider API, perform read-only provider queries, evaluate business postconditions, or write trusted evidence. Independence-domain labels require owner review; they are not by themselves proof of independence.
