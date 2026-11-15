@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { claimAgentTask } from "../src/lib/agents/claim-agent-task.server";
+import { heartbeatAgentTaskLease } from "../src/lib/agents/heartbeat-agent-task-lease.server";
 import { completeAgentTask } from "../src/lib/agents/complete-agent-task.server";
 import { failAgentTask } from "../src/lib/agents/fail-agent-task.server";
 import { recoverExpiredAgentTask } from "../src/lib/agents/recover-expired-agent-task.server";
@@ -65,6 +66,29 @@ function makeD1Adapter(database: Database): D1Database {
 afterEach(() => db.close());
 
 describe("persistent agent task runtime migration 0186", () => {
+
+
+  test("extends a lease only with the current token, generation and exact policy scope", async () => {
+    const now = Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:heartbeat','task:test','workload:test','grant:test','decision:test',1,?,4102444800,'dispatch:heartbeat:idem')").run(now);
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run("dispatch:heartbeat",now);
+    const claimed = await claimAgentTask(makeD1Adapter(db), {
+      taskId: "task:test", dispatchId: "dispatch:heartbeat", workloadId: "workload:test",
+      agentId: "agent:test", idempotencyKey: "claim:heartbeat:idem", leaseDurationSeconds: 60,
+    });
+    expect(claimed.status).toBe("claimed");
+    if (claimed.status !== "claimed") return;
+    const input = {
+      taskId: "task:test", leaseId: claimed.leaseId, dispatchId: "dispatch:heartbeat",
+      workloadId: "workload:test", agentId: "agent:test", leaseGeneration: claimed.leaseGeneration,
+      leaseToken: claimed.leaseToken, extensionSeconds: 120, idempotencyKey: "heartbeat:task:test:idem",
+    };
+    const rejected = await heartbeatAgentTaskLease(makeD1Adapter(db), { ...input, leaseToken: "wrong-token" });
+    expect(rejected.status).toBe("rejected");
+    const extended = await heartbeatAgentTaskLease(makeD1Adapter(db), input);
+    expect(extended.status).toBe("extended");
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test' AND reason_code='lease_heartbeat'").get()).toEqual({ count: 1 });
+  });
 
   test("claims a dispatched task and atomically persists a validated completion", async () => {
     const now = Math.floor(Date.now()/1000);
