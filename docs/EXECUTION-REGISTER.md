@@ -5546,3 +5546,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] CircleCI passed for exact code-and-test commit `8fc030c9b9939d616d5ad57e241f3062111672cf`.
 - CI: https://app.circleci.com/workflow/3aabc77f-0b82-4a8f-91b1-786a7d0deccd/job/523b646a-4112-4e0c-834e-fc0646a773cc
 - [ ] Human approval creation/resolution API, authorized effect transition, adapter execution, postcondition readback, ambiguous-outcome reconciliation, authenticated Worker routes and live D1 verification remain outstanding.
+
+
+### Mission progress read model and dispatch expiry recovery — 2026-11-15
+
+- [x] Added `read-agent-mission-progress.server.ts`: tenant-scoped, requester-owned or explicitly authorized tenant-reader access; returns operational counts/task keys only and never mission/task payloads or result contents.
+- [x] Mission aggregation now escalates nonterminal descendants whose prerequisite reached an unsuccessful terminal state to `needs_human_review`; it no longer reports blocked work as simply ready.
+- [x] Added `recover-expired-agent-dispatch.server.ts`: an issued dispatch that expires before claim transitions task and dispatch to expired with append-only evidence; no automatic redispatch.
+- [x] Corrected test harness to apply effect-intent migration exactly once.
+- [x] CircleCI passed for exact code-and-test commit `6b514bcb0d471b2f0e9eb55948fad7058c35e706`.
+- CI: https://app.circleci.com/workflow/8809d117-52f4-4aa5-a802-47660491e2b3/job/bdf16234-5cd4-42da-b8a3-9d6caafa3404
+- [ ] Mission cancellation, human-review resolution, controlled retry/revision, result-read authorization, approval APIs, effect adapter execution and live D1/concurrency verification remain outstanding.
