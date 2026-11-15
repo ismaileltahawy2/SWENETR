@@ -333,3 +333,8 @@ The persistent task runtime test suite now includes regression cases for cross-t
 The terminal review resolver contains the atomic persistence race: simultaneous authorized resolutions that pass the initial read/evidence checks cannot create multiple review records because the task and idempotency keys are unique. A losing transaction is returned as a typed `conflict`; the database batch remains atomic and the winning immutable review record is authoritative. A two-caller regression test has been added to the persistent task runtime suite.
 
 **Verification:** source and test are committed on the working branch at `5398b6b78abf31a27b09389bda3f517616ac1d0b`. CircleCI `ci/circleci: verify` subsequently reported **success** for the exact code-and-test commit `5398b6b78abf31a27b09389bda3f517616ac1d0b`. The later documentation-only commit has no reported status. Local Bun execution and live D1 concurrency behavior remain unverified. No production D1 migration or live Worker operation was performed.
+
+
+### Approval record orphan-prevention boundary — 2026-11-15
+
+Approval records are now database-bound to a pre-existing pending effect intent. The guard checks exact effect digest, policy version, approval class, agent workload requester identity, and expiry containment. Since the current intent creator only supports `none/prepared`, this intentionally fails closed and does not activate the human/owner approval path. A future approval workflow must first implement a separate, fully revalidated `approval_pending` intent creator; it must not relax the existing live-lease, grant, dispatch, and policy checks. No approval route or effect executor is enabled by this migration.
