@@ -483,3 +483,24 @@ test("database guard rejects a direct claim when child or parent rows are future
     } finally { db.close(); }
   }
 });
+
+test("claim inspection rejects future-dated parent or child task rows", async () => {
+  for (const target of ["child", "parent"] as const) {
+    const db = await setup();
+    try {
+      await claimAiMissionChildExecution(asD1(db), claimInput());
+      const taskId = target === "child" ? childId : parentId;
+      db.query("UPDATE ai_task_runs SET updated_at=? WHERE task_id=?")
+        .run("2026-11-15T07:00:02.000Z", taskId);
+      const inspected = await inspectAiMissionChildExecutionClaim(asD1(db), {
+        taskId: childId, parentTaskId: parentId, tenantId, principalId,
+        workerId: "worker-alpha", leaseToken: "lease-token-00000001",
+        expectedTaskVersion: 0, expectedParentVersion: 1,
+        now: "2026-11-15T07:00:01.000Z",
+      });
+      expect(inspected).toEqual({
+        accepted: false, executable: false, reason: "claim_not_owned",
+      });
+    } finally { db.close(); }
+  }
+});
