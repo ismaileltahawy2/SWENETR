@@ -1659,7 +1659,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
   test("requires snapshot and reviewer-grant binding for terminal review records", () => {
     const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     quarantineTask(now);
     insertCase(now);
     insertSnapshot(now);
