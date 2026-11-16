@@ -243,3 +243,12 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] The assertion requires the original order intent and journey snapshot hashes to remain equal, the snapshot JSON to remain exactly one hop, the journey to retain exactly one persisted hop, and that hop to remain the original A→B route.
 - [x] CircleCI `ci/circleci: verify` passed for exact commit [`f4c9694`](https://github.com/ismaileltahawy2/SWENETR/commit/f4c969428af00c6922362ad9b01983ba82e89ef3): [CircleCI job](https://app.circleci.com/workflow/e8442ad4-8a64-4c0f-a93a-0d68510d13e8/job/b3a38aab-e77a-4092-af85-b91f54e31ebd).
 - [ ] Separate-chain isolation and the full manual/system-recommended parity matrix remain separate Issue #61 acceptance items; this assertion does not close that issue.
+
+
+## Independent same-canonical route-chain isolation — 2026-11-16
+
+- [x] Added a second root product owned by an independent merchant, with the same verified canonical identity and manufacturing year as the A→B→C→D→E fixture, plus its own receiver and three fulfilled qualifying sales.
+- [x] Created the independent F→G route through the authenticated Worker RPC. Attempting to resolve it to the unrelated B→C terminal route is rejected and leaves no session or hop rows.
+- [x] Resolving F→G to its own terminal route succeeds with exactly one hop; persisted evidence confirms no F→G route appears in the original A-rooted journey.
+- [x] CircleCI `ci/circleci: verify` passed for exact commit [`f20055d`](https://github.com/ismaileltahawy2/SWENETR/commit/f20055d790425f24e6ba1f09014df3f248a198b3): [CircleCI job](https://app.circleci.com/workflow/9e63c2b9-91d8-41c9-a300-2ff3a9160302/job/83a964d1-3fb6-432a-be9f-585b2bd66708).
+- [ ] This closes the same-canonical route graph mixing case for the tested Worker/D1 path. Manual/system-recommended parity and any remaining #61 review gates remain open; do not close #61 on this evidence alone.
