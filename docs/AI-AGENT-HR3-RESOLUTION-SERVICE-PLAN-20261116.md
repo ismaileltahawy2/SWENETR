@@ -310,3 +310,13 @@ The HR3f pre-INSERT snapshot race is closed at repository level by a revision co
 - [ ] No API/UI exposure, provider adapter execution, production D1 migration or deployment.
 
 Do not route no-approval capabilities through owner/human approval as a workaround. Implement only an exact live-authority CAS with an immutable authorization/audit record and database-level guard.
+### HR3k — no-approval effect authorization implementation
+
+- [x] Migration 0218 adds an immutable authorization record, exact live-authority insert guard, guarded prepared-to-authorized transition, and an attempt-insert path requiring the no-approval record.
+- [x] Migration 0219 binds the audit event to the authorization record and requires both records before the transition; service executes authorization, audit and transition in one atomic batch.
+- [x] Added `authorize-no-approval-agent-effect.server.ts`; extended the read gate for approval class `none` without weakening human/owner approval validation.
+- [x] Added no-approval lifecycle integration test: bypass rejection, correct authorization, replay, immutable evidence, read gate, and exactly one execution attempt.
+- [x] Human-review effects are rejected by the no-approval authorization service.
+- [x] CircleCI `ci/circleci: verify` passed for `efc7e0e6bc6ea1ae8abddb8347c819b1c98e2580`.
+- [ ] Dedicated concurrent-race, audit-failure rollback and per-dimension stale-authority negative tests remain.
+- [ ] Production D1 migration, public API/UI, provider execution and deployment remain unperformed and unauthorized.
