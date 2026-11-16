@@ -6170,3 +6170,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended partial-secret-write and D1-batch-failure regressions: after a failed first issuance, the counter remains advanced and the next successful credential receives version 2 rather than reusing version 1.
 - [x] This verifies the update-first allocator preserves gaps after failed issuance, while the counter REPLACE guard prevents resetting the durable sequence.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 concurrency and recovery remain untested.
+
+
+### Verifier allocator REPLACE protection and update-first allocation — 2026-11-16
+
+- [x] Added migration `0239_agent_verifier_allocator_reject_replace.sql` to reject duplicate allocator-key inserts before SQLite REPLACE conflict handling.
+- [x] Changed verifier credential allocation to update an existing allocator first, insert only on first use, and retry as an update if concurrent first-use insertion wins. Existing 0232–0234 guards still constrain initialization and one-step advancement.
+- [x] Extended integration and populated-upgrade fixtures to reject REPLACE-based allocator resets while retaining the existing concurrent version-allocation tests.
+- [ ] Exact-head CircleCI verification is pending. Hosted D1 concurrency remains untested.
