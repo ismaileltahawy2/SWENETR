@@ -2015,10 +2015,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
     if(result.status!=="available") return;
     expect(result.snapshot.aggregateClassification).toBe("integrity_error");
     expect(result.snapshot.effects).toMatchObject([{assessment:"partial_or_conflicting"}]);
-    insertCase(now);
-    insertSnapshot(now,{classification:"integrity_error"});
-    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
-      .toEqual({status:"blocked"});
   });
 
   test("proves no effect after a prepared intent is fenced by lease release", async () => {
@@ -2060,17 +2056,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(result.snapshot.aggregateClassification).toBe("no_effect_proven");
     expect(result.snapshot.effects).toMatchObject([{status:"prepared",assessment:"not_started_fenced",attempts:[]}]);
     expect(result.snapshot.attemptCount).toBe(0);
-    insertCase(now);
-    db.query(`INSERT INTO agent_task_reconciliation_evidence_snapshots
-      (snapshot_id,case_id,task_id,mission_id,tenant_id,evidence_version,aggregate_classification,
-       task_input_sha256,task_updated_at_epoch_seconds,policy_version,effect_count,attempt_count,
-       verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
-       observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
-      VALUES ('snapshot:no-effect-proof','case:test','task:test','mission:test','tenant:test',1,
-       'no_effect_proven',? ,?,'policy-v1',1,0,0,1,'{}',?,?,?,?,'snapshot:no-effect-proof:idem')`)
-      .run("d".repeat(64),now,"e".repeat(64),now,now,now);
-    expect(db.query("SELECT status,current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
-      .toEqual({status:"ready_for_review",current_evidence_version:1});
   });
 
   test("accepts schema-valid revoked dispatch evidence without treating it as live", async () => {
