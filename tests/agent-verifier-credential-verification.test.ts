@@ -715,6 +715,35 @@ describe("independent verifier bearer authentication", () => {
     });
   });
 
+  test("rolls back quarantine when its audit event cannot be persisted", async () => {
+    sqlite.exec(`
+      CREATE TRIGGER reject_verifier_quarantine_audit
+      BEFORE INSERT ON agent_audit_events
+      WHEN NEW.event_type='agent.verifier_secret_quarantined'
+      BEGIN SELECT RAISE(ABORT,'simulated audit storage failure'); END;
+    `);
+    const db = makeD1Adapter(sqlite);
+    const failingStore = {
+      async put() { throw new Error("partial write"); },
+      async delete() { throw new Error("delete unavailable"); },
+    };
+    await expect(provisionAgentVerifierCredential(db, failingStore, {
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      issuer: "swenetr-verifier-issuer",
+      audience: "swenetr-effect-verification",
+      actorUserId: "owner:test",
+      idempotencyKey: "verifier-quarantine-audit-failure-0001",
+      nowEpochSeconds: now(),
+    })).rejects.toThrow("cleanup and durable quarantine are both unconfirmed");
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine",
+    ).get()).toEqual({count:0});
+  });
+
   test("records failed revocation cleanup and audits successful quarantine recovery", async () => {
     const timestamp = now();
     const reference = "swenetr/agent-verifiers/quarantine-test/v1";
