@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { D1AgentVerifierSecretEnvelopeStore, D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+import { inspectAgentEnvelopeRootKeyRetirement } from "../src/lib/agents/inspect-agent-envelope-root-key-retirement.server";
 
 let sqlite: Database;
 
@@ -125,5 +126,81 @@ describe("credential envelope root-key rewrap race safety", () => {
     expect(await racingStore.rewrapBatch(10)).toEqual({ migrated: 0, remaining: 0 });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
       .get(reference)).toEqual({ count: 0 });
+  });
+
+  test("retirement inspection stays blocked until both workload and verifier envelopes are rewrapped", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const db = makeD1Adapter(sqlite);
+    const workloadReference = "swenetr/agent-workloads/cross-family-case/v1";
+    const verifierReference = "swenetr/agent-verifiers/cross-family-case/v1";
+    const workloadSecret = crypto.getRandomValues(new Uint8Array(32));
+    const verifierSecret = crypto.getRandomValues(new Uint8Array(32));
+
+    const oldWorkloadStore = new D1AgentWorkloadSecretEnvelopeStore(db, {
+      rootKeyId: "cross-family-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifierStore = new D1AgentVerifierSecretEnvelopeStore(db, {
+      rootKeyId: "cross-family-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkloadStore.put({
+      reference: workloadReference,
+      secret: workloadSecret,
+      workloadId: "workload:cross-family",
+      agentId: "agent:cross-family",
+      credentialVersion: 1,
+    });
+    await oldVerifierStore.put({
+      reference: verifierReference,
+      secret: verifierSecret,
+      verifierId: "verifier:cross-family",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:cross-family",
+      attemptId: "attempt:cross-family",
+      effectId: "effect:cross-family",
+      credentialVersion: 1,
+    });
+
+    const nextKeySource = {
+      rootKeyId: "cross-family-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "cross-family-old": encode(oldKey) },
+    };
+    const nextWorkloadStore = new D1AgentWorkloadSecretEnvelopeStore(db, nextKeySource);
+    const nextVerifierStore = new D1AgentVerifierSecretEnvelopeStore(db, nextKeySource);
+
+    expect(await nextWorkloadStore.rewrapBatch(10)).toEqual({ migrated: 1, remaining: 0 });
+    expect(await inspectAgentEnvelopeRootKeyRetirement(db, ["cross-family-old"])).toEqual([{
+      rootKeyId: "cross-family-old",
+      workloadEnvelopeCount: 0,
+      verifierEnvelopeCount: 1,
+      eligibleForRetirement: false,
+    }]);
+
+    expect(await nextVerifierStore.rewrapBatch(10)).toEqual({ migrated: 1, remaining: 0 });
+    expect(await inspectAgentEnvelopeRootKeyRetirement(db, ["cross-family-old"])).toEqual([{
+      rootKeyId: "cross-family-old",
+      workloadEnvelopeCount: 0,
+      verifierEnvelopeCount: 0,
+      eligibleForRetirement: true,
+    }]);
+
+    expect(Array.from(await nextWorkloadStore.resolve({
+      workloadId: "workload:cross-family",
+      agentId: "agent:cross-family",
+      credentialReference: workloadReference,
+      credentialVersion: 1,
+    }) ?? [])).toEqual(Array.from(workloadSecret));
+    expect(Array.from(await nextVerifierStore.resolve({
+      verifierId: "verifier:cross-family",
+      verifierVersion: "v1",
+      credentialReference: verifierReference,
+      credentialVersion: 1,
+      verifierGrantId: "grant:cross-family",
+      attemptId: "attempt:cross-family",
+      effectId: "effect:cross-family",
+    }) ?? [])).toEqual(Array.from(verifierSecret));
   });
 
