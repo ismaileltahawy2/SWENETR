@@ -55,6 +55,10 @@ const versionAllocatorSingleStepMigration = readFileSync(
   join(import.meta.dir, "../migrations/0234_agent_verifier_credential_allocator_single_step.sql"),
   "utf8",
 );
+const versionAllocatorIdentityImmutableMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0236_agent_verifier_credential_allocator_identity_immutable.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -234,6 +238,7 @@ function seed() {
   sqlite.exec(versionAllocatorInitializationMigration);
   sqlite.exec(versionAllocatorRetentionMigration);
   sqlite.exec(versionAllocatorSingleStepMigration);
+  sqlite.exec(versionAllocatorIdentityImmutableMigration);
 }
 
 beforeEach(() => {
@@ -324,6 +329,24 @@ describe("encrypted verifier credential secret envelopes", () => {
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
     `).all()).toEqual([{ credential_version: 1 }, { credential_version: 2 }, { credential_version: 3 }]);
+    expect(() => sqlite.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_version='2.0.0'
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
+    expect(() => sqlite.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_id='verifier:attacker'
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
+    expect(sqlite.query(`
+      SELECT verifier_id,verifier_version,last_version
+      FROM agent_verifier_credential_version_allocators
+    `).all()).toEqual([{
+      verifier_id: "verifier:provider-readback",
+      verifier_version: "1.0.0",
+      last_version: 3,
+    }]);
   });
 
   test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
