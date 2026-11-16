@@ -85,3 +85,11 @@ Implemented `migrations/0224_agent_workload_secret_envelopes.sql` and `src/lib/a
 Provisioning now passes workload/agent/version binding into the secret-store adapter. Resolution requires the trusted workload ID, credential reference and version from the registry row and fails closed on missing/mismatched metadata or GCM authentication failure. Tests now cover ciphertext storage, round-trip resolution, wrong-workload rejection, deletion and staged old-key reads. CircleCI `ci/circleci: verify` passed for adapter/key-rotation commit `f982038a022e928f7f8f3bfe4b75c3f674894216` and exact test commit `dd29ca5f1fd555d4ee21d8981ff52effbc7b19fb`.
 
 Production binding, actual Worker/D1 runtime integration, key recovery process, bounded rewrap migration, owner routes and live issuance remain unimplemented. The Cloudflare Secrets Store account remains unconfigured.
+
+## Envelope identity and integrity hardening — 2026-11-16
+
+A follow-up code review found and corrected two reference-binding defects in the first adapter draft before production use: the put/resolve paths now consistently parse the version from their respective input reference fields, and root-key input bytes are zeroed only after Web Crypto has completed importing the key. The resolver now requires the trusted registry's agent ID in addition to workload ID, credential reference and version, and compares all of them with the immutable envelope metadata before decryption.
+
+Regression coverage now includes wrong-agent rejection, ciphertext tampering (authentication failure), malformed root-key rejection, envelope update immutability, and staged reads using a retiring root key. The test fixture drops the immutability trigger only to simulate out-of-band ciphertext corruption; the production table trigger remains in force.
+
+The follow-up test commit is 2134df96a558b6e6ea43e865d5b851a448de30b6; its exact-head CircleCI status is pending at the time of this update. The earlier corrected adapter commit b3142a98ffbf5b1d19e4f0301c66fad96f8da1a4 and agent-binding implementation commit 8d33a3b259704f56fca4f5d21c7c748bf5e2d366 have green ci/circleci: verify statuses.
