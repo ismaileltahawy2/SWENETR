@@ -291,6 +291,16 @@ describe("workload credential revocation", () => {
       "swenetr-agent-issuer","swenetr-agent-runtime",
     );
     expect(principal).toBeNull();
+    const retried=await revokeAgentWorkloadCredential(makeD1Adapter(sqlite),store,{
+      workloadId:issued.workloadId,
+      actorUserId:"owner:test",
+      reasonCode:"credential_rotated",
+      idempotencyKey:"revoke-cleanup-retry-0001",
+    });
+    expect(retried.status).toBe("already_inactive");
+    expect(secrets.has(issued.credentialReference)).toBe(false);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type='agent.workload_credential_revoked'").get(issued.workloadId))
+      .toEqual({count:1});
   });
 
   test("revokes the identity, deletes its secret, and remains idempotent", async () => {
