@@ -8,6 +8,7 @@ const api = readFileSync(
 );
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
 const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
+const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("derives owner authority from a live server-side session and protected owner binding", () => {
@@ -89,6 +90,16 @@ describe("agent control-plane API boundary", () => {
     expect(reviewerPage).toContain("المهام المعزولة للمراجعة البشرية");
     expect(reviewerPage).toContain("هذه المرحلة للقراءة فقط");
     expect(reviewerPage).not.toContain("resolveAgentTaskReview");
+  });
+
+
+  test("requires exact live reviewer grant scope for non-requester terminal task review", () => {
+    expect(taskReviewService).toContain("FROM agent_reviewer_grants g");
+    expect(taskReviewService).toContain("g.reviewer_user_id=? AND g.tenant_id=?");
+    expect(taskReviewService).toContain("g.capability_id=? AND g.resource_type=? AND g.resource_id=?");
+    expect(taskReviewService).toContain("g.operation=? AND g.policy_version=? AND g.status='active'");
+    expect(taskReviewService).toContain("g.expires_at_epoch_seconds>?");
+    expect(taskReviewService).toContain("c.approval_class='human'");
   });
 
 });
