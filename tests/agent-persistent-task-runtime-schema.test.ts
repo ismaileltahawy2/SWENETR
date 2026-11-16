@@ -2692,10 +2692,12 @@ describe("read-only task reconciliation evidence aggregation", () => {
        'task:post-request:idem',created_at_epoch_seconds,updated_at_epoch_seconds
       FROM agent_tasks WHERE task_id='task:test'`)
       .run();
-    expect(db.query("SELECT source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=? ORDER BY source_table")
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:post-request'").run();
+    expect(db.query("SELECT source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=? ORDER BY source_table,source_id,operation")
       .all(result.requestId)).toEqual([
         {source_table:"agent_task_events",source_id:"cancel-invalidate:event",operation:"insert"},
         {source_table:"agent_tasks",source_id:"task:post-request",operation:"insert"},
+        {source_table:"agent_tasks",source_id:"task:post-request",operation:"update"},
       ]);
     expect(() => db.query("DELETE FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
       .run(result.requestId)).toThrow();
