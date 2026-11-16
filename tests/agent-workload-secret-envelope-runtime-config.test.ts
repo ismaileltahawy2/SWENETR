@@ -36,6 +36,25 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
     })).rejects.toThrow("Secrets Store lookup failed");
   });
 
+  test("rejects invalid active key identifiers and non-text binding values", async () => {
+    const validKey = encode(crypto.getRandomValues(new Uint8Array(32)));
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root|v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(validKey),
+    })).rejects.toThrow("root-key ID is not configured");
+
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: { get: async () => 42 as unknown as string },
+    })).rejects.toThrow("root key is not configured or is invalid");
+
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(validKey),
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: { get: async () => { throw new Error("provider detail"); } },
+    })).rejects.toThrow("Secrets Store lookup failed");
+  });
+
   test("rejects malformed, oversized and non-object retiring-key configuration", async () => {
     const base = {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v2",
