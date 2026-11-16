@@ -12,12 +12,22 @@ const detailServiceSource=readFileSync(
   join(import.meta.dir,"../src/lib/agents/read-agent-task-reconciliation-review-detail.server.ts"),"utf8",
 );
 
+const resolutionServiceSource=readFileSync(
+  join(import.meta.dir,"../src/lib/agents/resolve-agent-task-review-from-snapshot.server.ts"),"utf8",
+);
+
 describe("read-only quarantined task review UI contract", () => {
   test("enforces task-to-mission tenant consistency in both reviewer read paths", () => {
     expect(inboxServiceSource).toContain("AND t.tenant_id=m.tenant_id");
     expect(detailServiceSource).toContain("AND t.tenant_id=m.tenant_id");
     expect(inboxServiceSource).toContain("g.tenant_id=m.tenant_id");
     expect(detailServiceSource).toContain("grant_row.tenant_id=m.tenant_id");
+  });
+
+  test("rejects task-to-mission tenant mismatch before resolving a review", () => {
+    expect(resolutionServiceSource).toContain("t.tenant_id,m.tenant_id AS mission_tenant_id");
+    expect(resolutionServiceSource).toContain("task.tenant_id !== task.mission_tenant_id");
+    expect(resolutionServiceSource).toContain("task.tenant_id !== reviewer.tenantId");
   });
 
   test("uses only the authenticated read-only detail server function", () => {
