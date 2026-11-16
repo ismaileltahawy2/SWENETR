@@ -290,3 +290,16 @@ A separate in-memory SQLite 3.46.1 smoke test exercised a minimal relational mod
 - A forced root-membership primary-key collision caused mission insertion to abort; after rollback, the attempted mission row was absent.
 
 This validates basic SQLite trigger/statement rollback behavior for the tested minimal schema only. It does not validate the complete proposed D3 schema, composite-FK coverage, D1 batch() semantics, Cloudflare's SQLite runtime or the exact repository local D1 harness. No executable migration or runtime writer was changed.
+
+
+## 17. D3 design-gate resolutions — 2026-11-16
+
+The canonical D3 schema now resolves three previously open design items without changing the V2 grant payload:
+
+1. **Policy binding:** `policy_version` is defined as an immutable policy-release identifier whose retained release artifact pins the exact capability-registry content/version. The admission writer must load that exact release and reject missing/mismatched releases. Capability-semantic changes require a new policy release ID. This is a design contract; the repository does not yet contain a persisted policy-release registry or writer implementation.
+2. **Trigger identities:** no synthetic membership ID is needed because `task_id` is the membership primary key. The generated grant event ID is `grant:<grant_id>` (42 characters for a UUID grant ID), within the existing 160-character event-ID bound.
+3. **Lost acknowledgements:** root retries preserve mission/root-task IDs; child retries preserve grant/child/parent IDs and tenant-scoped nonce. Readback compares the full immutable tuple; exact match is idempotent success, mismatch is a hard conflict. No replacement IDs or nonce rotation on retry.
+
+The schema also now requires a composite `(grant_id, mission_id, tenant_id)` membership-to-grant foreign key for delegated members, with root `grant_id` NULL and delegated `grant_id` required. The child-membership trigger additionally checks the grant's child task equals the membership task.
+
+Still open before executable SQL: fixed cross-runtime V2 digest vectors and locale-independent canonical ordering; exact Cloudflare D1 validation of composite FKs, trigger ownership, recursive cycle guard and batch rollback; full exact-head local D1 harness. No migration 0207 or runtime writer was created.
