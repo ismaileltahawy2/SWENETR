@@ -117,3 +117,10 @@ This is an observed filename-prefix collision, not proof of an applied-migration
 ## 7. Verification and non-claims
 
 This document is based on checked-in migration and TypeScript source inspection. No migration was created/applied, no database was mutated, and no local tests were run by this audit. Production/preview D1 migration history remains unknown. Existing CI status is reported separately against the exact current commit.
+
+
+## Local D1 harness cross-check — 2026-11-16
+
+A follow-up inspection found `wrangler.d1-test.jsonc` and `scripts/test-d1-local.sh`. The isolated harness pins a test-only database label and all Wrangler D1 commands to `--local`; it applies the migration directory twice, lists the migration ledger, then checks that every checked-in migration filename is recorded in `d1_migrations`. This exact-name ledger assertion is designed to detect a skipped migration even when numeric prefixes repeat.
+
+The repository's standard `verify.yml` workflow runs `bun run test`, typecheck and builds, but does not call `bun run test:d1:local`. The local D1 harness is a separate package script. It was inspected, not executed in this audit. Therefore duplicate-prefix ordering/ledger behavior is not yet empirically verified by this work slice. A safe next verification is the isolated local harness on the exact branch HEAD; its success would prove fresh local migration application and idempotency only, not hosted/production D1 state or behavior.
