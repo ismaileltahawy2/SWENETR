@@ -5889,4 +5889,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Added owner-authenticated server-function access to runtime health and displayed the read-only aggregate snapshot in the private `/agents` control center. The UI supports manual refresh and clearly distinguishes internal operational counters from live provider checks.
-- [ ] CI pending for the owner API/UI integration.
+- [x] CircleCI `ci/circleci: verify` passed for the owner API/UI integration and refresh-state correction at `517d7bbfe5b578aaf9443bb6e23f19d449935a6d`.
+
+- [x] Final owner control-center integration checkpoint: `517d7bbfe5b578aaf9443bb6e23f19d449935a6d` — CircleCI `ci/circleci: verify` success. No production cron activation or production D1 change.
