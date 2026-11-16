@@ -175,3 +175,17 @@ A review of the separate verifier credential issuer found that its generated 256
 - [x] Implementation: `6747668ab9114b3aaec7b705d4f955957af64898` — CircleCI verify passed.
 - [ ] Regression coverage: `eb474eb941726efdc871a05829af808e190943f7` — CI pending at checkpoint.
 - [ ] The verifier secret store remains an injected interface; a concrete encrypted-at-rest Worker/D1 adapter and owner issuance/delivery route are not yet implemented. The workload envelope adapter is not automatically interchangeable with verifier credentials because verifier identities and lifecycles have a different binding contract.
+
+
+## Verifier credential cleanup and authentication-buffer hardening — 2026-11-16
+
+A further review identified two verifier-specific secret-lifetime gaps:
+1. The verifier issuer previously attempted cleanup only after `put` resolved. A secret store that partially wrote and then rejected could leave an orphaned secret. Cleanup is now attempted whenever a write is attempted, and an unconfirmed cleanup error includes only the non-secret credential reference for quarantine.
+2. The verifier authentication resolver's returned secret buffer remained in memory after HMAC key import. It is now caller-owned, zeroized in `finally`, and undersized buffers are cleared before rejection.
+
+Regression coverage now checks partial-write cleanup, provisioning-buffer zeroization, successful authentication-buffer zeroization, and undersized-buffer zeroization.
+
+- [x] Partial-write cleanup implementation `f33b0e5d71637066a2559fc6d57fd79bef51e377` — CircleCI verify passed.
+- [x] Partial-write cleanup test `66174edb224e7cf4e29d6242cc97f2dc5d6c0c20` — CircleCI verify passed.
+- [ ] Authentication resolver zeroization implementation `184804e88a7d38088baef296fef97a9687722ef5` — CI pending at checkpoint.
+- [ ] Authentication zeroization tests `019c46a437be889e1e47820ab750c6032325bac3` — CI pending at checkpoint.
