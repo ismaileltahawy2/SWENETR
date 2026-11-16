@@ -9,6 +9,6 @@ WHEN NEW.status IS NOT OLD.status
    OR (OLD.status='planning' AND NEW.status IN ('ready','running','needs_human_review','succeeded','failed','cancelled','abstained'))
    OR (OLD.status='ready' AND NEW.status IN ('running','needs_human_review','succeeded','failed','cancelled','abstained'))
    OR (OLD.status='running' AND NEW.status IN ('ready','needs_human_review','succeeded','failed','cancelled','abstained'))
-   OR (OLD.status='needs_human_review' AND NEW.status IN ('running','ready','failed','cancelled','succeeded'))
+   OR (OLD.status='needs_human_review' AND NEW.status IN ('running','failed','cancelled','succeeded'))
  )
 BEGIN SELECT RAISE(ABORT,'mission lifecycle transition is not permitted'); END;
