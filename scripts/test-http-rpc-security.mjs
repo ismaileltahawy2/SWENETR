@@ -162,6 +162,10 @@ VALUES ('rpc-merchant-f','RPC Test Merchant F','rpc-merchant-f@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-g','RPC Test Merchant G','rpc-merchant-g@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-h','RPC Test Merchant H','rpc-merchant-h@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-i','RPC Test Merchant I','rpc-merchant-i@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
@@ -304,6 +308,10 @@ VALUES ('rpc-session-merchant-f','rpc-merchant-f',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-g','rpc-merchant-g',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-h','rpc-merchant-h',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-i','rpc-merchant-i',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
@@ -419,6 +427,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-origin-f','rpc-merchant-f','RPC independent chain root fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-g','rpc-merchant-g','RPC independent chain receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-h','rpc-merchant-h','RPC competing route receiver H',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-i','rpc-merchant-i','RPC competing route receiver I',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
   ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
@@ -1317,6 +1329,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (fourHopAppendB.response.status >= 500 || !(fourHopAppendB.okValue?.t === 2 && fourHopAppendB.okValue?.s === 2)) {
     throw new Error("Intermediate merchant B could not append the second four-hop edge through Worker RPC: HTTP " + fourHopAppendB.response.status + " " + fourHopAppendB.body.slice(0, 900));
+  }
+  const competingRouteCreations = await Promise.all([
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-receiver",
+      receivingProductId: "rpc-product-stockout-receiver-h",
+      idempotencyKey: "10000000-0000-4000-8000-000000000061",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-receiver",
+      receivingProductId: "rpc-product-stockout-receiver-i",
+      idempotencyKey: "10000000-0000-4000-8000-000000000062",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+  ]);
+  const competingRouteSuccesses = competingRouteCreations.filter(result => result.okValue?.t === 2 && result.okValue?.s === 2).length;
+  const competingRouteFailures = competingRouteCreations.filter(result => result.okValue?.s === 3).length;
+  const competingRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(attempt_no)||'|'||MAX(attempt_no)||'|'||COUNT(DISTINCT receiving_merchant_id)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-receiver' AND r.attempt_no=2 AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key IN ('10000000-0000-4000-8000-000000000061','10000000-0000-4000-8000-000000000062')) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-receiver';"]);
+  if (competingRouteSuccesses !== 1 || competingRouteFailures !== 1 || !competingRouteState.includes("2|1|2|2|2|1")) {
+    throw new Error("Concurrent route creation for one origin did not commit exactly one contiguous attempt with one paired notification set: successes=" + competingRouteSuccesses + " failures=" + competingRouteFailures + " state=" + competingRouteState);
   }
 
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
