@@ -196,8 +196,8 @@ export async function commitVerifiedAgentEffect(
     row.grant_expires_at < row.evidence_created_at ||
     row.evidence_verifier_id === row.workload_id ||
     row.evidence_verifier_id === row.workload_agent_id ||
-    row.verifier_independence_domain === principal.independenceDomain &&
-      row.verifier_independence_domain === ""
+    row.verifier_independence_domain !== principal.independenceDomain ||
+    row.verifier_independence_domain === row.executor_independence_domain
   ) return { status: "conflict" };
 
   const now = Math.floor(Date.now() / 1000);
