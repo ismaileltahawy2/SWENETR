@@ -97,3 +97,10 @@ HR3j is complete only when:
 - documentation distinguishes repository implementation, tests, production migration, and deployment.
 
 The pre-INSERT source-revision race is closed in repository code and passing CI. Mission cancellation remains unexposed; production D1 migration and deployment remain separate explicit gates.
+## 6. Follow-up hardening — re-parenting and deletion
+
+Source review after the first HR3j closeout identified a second class of mutations: moving an existing source row to another task/mission, or deleting a row that contributes to the canonical evidence projection. Migration `0217_agent_mission_cancellation_source_reparenting_and_deletes.sql` adds old-parent revision advancement and invalidation for task, dispatch, lease, effect, attempt, and verification re-parenting, plus pre-delete revision advancement and request invalidation for task, dispatch, lease, effect, attempt, and verification rows.
+
+Verification-evidence UPDATE is now revision-bound and invalidates existing requests. The original HR3g append-only invalidation table constrains `operation` to `insert`/`update`; deletion is therefore represented as an `update` invalidation event while preserving the exact source table and source identifier. No source deletion is treated as proof that an effect did not occur.
+
+The cancellation schema test suite applies migration 0217 after 0216 in all 12 relevant setup paths. CircleCI `ci/circleci: verify` passed for test commit `6dc613718a46990774294bb3915aa92f2a7a92e3`. This verifies migration compatibility with those repository test setups; it does not mean every individual re-parent/delete branch has a dedicated assertion yet.
