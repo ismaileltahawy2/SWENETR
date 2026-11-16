@@ -2499,6 +2499,13 @@ describe("HR4 read-only reconciliation review detail", () => {
       makeD1Adapter(db),"task:test","hr4:detail:snapshot:idem",now,
     );
     expect(persisted.status).toBe("persisted");
+    if(persisted.status!=="persisted") return;
+    db.query(`INSERT INTO agent_task_reconciliation_case_events
+      (event_id,case_id,from_status,to_status,event_type,actor_principal_type,actor_principal_id,
+       reason_code,evidence_version,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:hr4-safe-metadata',?,NULL,'ready_for_review','ready_for_review','system',
+       'system:test','metadata_allowlist_test',1,?,'{"providerResponse":"private-provider-response","token":"never-return"}',
+       'event:hr4-safe-metadata:idem',?)`).run(persisted.caseId,persisted.evidenceSha256,now);
     const result=await readAgentTaskReconciliationReviewDetail(
       makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now,
     );
@@ -2519,10 +2526,20 @@ describe("HR4 read-only reconciliation review detail", () => {
     ].sort());
     expect(JSON.stringify(result)).not.toContain("evidence_json");
     expect(JSON.stringify(result)).not.toContain("payload");
+    expect(JSON.stringify(result)).not.toContain("private-provider-response");
+    expect(JSON.stringify(result)).not.toContain("never-return");
+    expect(result.detail.reconciliation?.events).toContainEqual({
+      eventType:"ready_for_review",reasonCode:"metadata_allowlist_test",
+      actorType:"system",createdAtEpochSeconds:now,
+    });
     const unauthorized=await readAgentTaskReconciliationReviewDetail(
       makeD1Adapter(db),{authenticated:true,userId:"user:outsider"},"task:test",now,
     );
     expect(unauthorized.status).toBe("not_available");
+    const expired=await readAgentTaskReconciliationReviewDetail(
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now+3601,
+    );
+    expect(expired.status).toBe("not_available");
   });
 });
 
