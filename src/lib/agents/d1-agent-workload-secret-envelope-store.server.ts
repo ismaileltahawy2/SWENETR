@@ -54,13 +54,15 @@ function bytes(value: ArrayBuffer): Uint8Array { return new Uint8Array(value); }
 
 export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretStore {
   private readonly rootKeys: Map<string, Promise<CryptoKey>>;
+  private readonly activeRootKeyId: string;
 
   constructor(
     private readonly db: D1Database,
-    private readonly keySource: AgentWorkloadEnvelopeKeySource,
+    keySource: AgentWorkloadEnvelopeKeySource,
     private readonly now: () => number = () => Math.floor(Date.now() / 1000),
   ) {
     if (!/^[A-Za-z0-9._-]{1,120}$/.test(keySource.rootKeyId)) throw new Error("Invalid root key identifier.");
+    this.activeRootKeyId = keySource.rootKeyId;
     this.rootKeys = new Map();
     const entries = [[keySource.rootKeyId, keySource.rootKeyBase64Url] as const, ...Object.entries(keySource.previousRootKeys ?? {})];
     for (const [keyId, encodedKey] of entries) {
@@ -77,14 +79,14 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }
     const version = versionFromReference(input.reference);
     if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
-    const rootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
+    const rootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
     const wrappedDekNonce = crypto.getRandomValues(new Uint8Array(12));
     const secretNonce = crypto.getRandomValues(new Uint8Array(12));
     try {
       const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: dekAad(input.reference, input.workloadId, input.agentId, version, this.keySource.rootKeyId), tagLength: 128 },
+        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: dekAad(input.reference, input.workloadId, input.agentId, version, this.activeRootKeyId), tagLength: 128 },
         rootKey, dekRaw,
       ));
       const secretCiphertext = bytes(await crypto.subtle.encrypt(
@@ -95,7 +97,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
         `INSERT INTO agent_workload_secret_envelopes
          (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,workload_id,agent_id)
          VALUES (?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,?)`,
-      ).bind(input.reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, wrappedDekNonce, wrappedDekCiphertext, secretNonce, secretCiphertext, this.now(), input.workloadId, input.agentId).run();
+      ).bind(input.reference, version, SCHEMA_VERSION, this.activeRootKeyId, wrappedDekNonce, wrappedDekCiphertext, secretNonce, secretCiphertext, this.now(), input.workloadId, input.agentId).run();
       if ((result.meta?.changes ?? 0) !== 1) throw new Error("Workload secret envelope was not persisted.");
     } finally {
       dekRaw.fill(0);
@@ -147,7 +149,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
               schema_version,algorithm,created_at_epoch_seconds
        FROM agent_workload_secret_envelopes
        WHERE root_key_id<>? ORDER BY created_at_epoch_seconds,credential_reference LIMIT ?`,
-    ).bind(this.keySource.rootKeyId, limit).all<{
+    ).bind(this.activeRootKeyId, limit).all<{
       credential_reference: string; credential_version: number; workload_id: string; agent_id: string;
       root_key_id: string; wrapped_dek_nonce: ArrayBuffer; wrapped_dek_ciphertext: ArrayBuffer;
       secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer; schema_version: number;
@@ -155,7 +157,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }>();
     const selected = rows.results ?? [];
     if (selected.length === 0) return { migrated: 0, remaining: 0 };
-    const activeRootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
+    const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const statements = [];
     for (const row of selected) {
       if (row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
@@ -171,7 +173,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       try {
         const nextNonce = crypto.getRandomValues(new Uint8Array(12));
         const nextWrappedDek = bytes(await crypto.subtle.encrypt(
-          { name: "AES-GCM", iv: nextNonce, additionalData: dekAad(reference, row.workload_id, row.agent_id, version, this.keySource.rootKeyId), tagLength: 128 },
+          { name: "AES-GCM", iv: nextNonce, additionalData: dekAad(reference, row.workload_id, row.agent_id, version, this.activeRootKeyId), tagLength: 128 },
           activeRootKey, rawDek,
         ));
         statements.push(this.db.prepare(
@@ -181,7 +183,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
           `INSERT INTO agent_workload_secret_envelopes
            (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,workload_id,agent_id)
            SELECT ?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,? WHERE changes()=1`,
-        ).bind(reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, nextNonce, nextWrappedDek,
+        ).bind(reference, version, SCHEMA_VERSION, this.activeRootKeyId, nextNonce, nextWrappedDek,
           row.secret_nonce, row.secret_ciphertext, row.created_at_epoch_seconds, row.workload_id, row.agent_id));
       } finally {
         rawDek.fill(0);
@@ -199,7 +201,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }
     const remainingRow = await this.db.prepare(
       "SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE root_key_id<>?",
-    ).bind(this.keySource.rootKeyId).first<{ count: number }>();
+    ).bind(this.activeRootKeyId).first<{ count: number }>();
     return { migrated, remaining: Number(remainingRow?.count ?? 0) };
   }
 
