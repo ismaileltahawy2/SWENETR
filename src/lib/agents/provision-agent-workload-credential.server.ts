@@ -9,6 +9,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentWorkloadSecretStore {
   put(input: { reference: string; secret: Uint8Array }): Promise<void>;
+  /** Delete must be idempotent, including when put failed after a partial write. */
   delete(input: { reference: string }): Promise<void>;
 }
 
@@ -81,12 +82,23 @@ export async function provisionAgentWorkloadCredential(
   ).bind(input.agentId).first<{ agent_id: string }>();
   if (!agent) throw new Error("An active registered agent is required.");
 
-  const latest = await db.prepare(
-    "SELECT MAX(credential_version) AS version FROM agent_workload_identities WHERE agent_id=?",
-  ).bind(input.agentId).first<{ version: number | null }>();
-  const credentialVersion = (latest?.version ?? 0) + 1;
+  const allocation = await db.prepare(
+    `INSERT INTO agent_workload_credential_version_counters
+       (agent_id,next_version,updated_at_epoch_seconds)
+     SELECT ?,2,? WHERE EXISTS (
+       SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active'
+     )
+     ON CONFLICT(agent_id) DO UPDATE SET
+       next_version=agent_workload_credential_version_counters.next_version+1,
+       updated_at_epoch_seconds=MAX(
+         agent_workload_credential_version_counters.updated_at_epoch_seconds,
+         excluded.updated_at_epoch_seconds
+       )
+     RETURNING next_version-1 AS credential_version`,
+  ).bind(input.agentId,now,input.agentId).first<{credential_version:number}>();
+  const credentialVersion=Number(allocation?.credential_version);
   if (!Number.isSafeInteger(credentialVersion) || credentialVersion < 1) {
-    throw new Error("Unable to allocate a workload credential version.");
+    throw new Error("Unable to reserve a unique workload credential version.");
   }
 
   const workloadId = "workload:" + crypto.randomUUID();
@@ -128,11 +140,11 @@ export async function provisionAgentWorkloadCredential(
     secretMaterialPersisted: false,
   });
   const payloadHash = await sha256Hex(auditDetails);
-  let secretStored = false;
+  let secretWriteAttempted = false;
 
   try {
+    secretWriteAttempted = true;
     await secretStore.put({ reference: credentialReference, secret });
-    secretStored = true;
     const results = await db.batch([
       db.prepare(
         "INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) SELECT ?,?,?,?, ?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')",
@@ -151,7 +163,7 @@ export async function provisionAgentWorkloadCredential(
     const inserted = results[0]?.meta?.changes ?? 0;
     if (inserted !== 1) throw new Error("Workload identity was not inserted; the agent may no longer be active.");
   } catch (error) {
-    if (secretStored) {
+    if (secretWriteAttempted) {
       try {
         await secretStore.delete({ reference: credentialReference });
       } catch {
