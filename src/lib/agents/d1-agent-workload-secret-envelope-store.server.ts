@@ -23,6 +23,9 @@ function decodeBase64Url(value: string): Uint8Array {
 }
 
 function versionFromReference(reference: string): number {
+  if (typeof reference !== "string" || reference.includes("|")) {
+    throw new Error("Credential reference contains an unsupported AAD delimiter.");
+  }
   const match = /\/v([1-9][0-9]*)$/.exec(reference);
   const version = Number(match?.[1]);
   if (!match || !Number.isSafeInteger(version) || version < 1) {
@@ -78,7 +81,9 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       throw new Error("Invalid workload secret envelope input.");
     }
     const version = versionFromReference(input.reference);
-    if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
+    if (!input.workloadId || input.workloadId.length > 160 || input.workloadId.includes("|") ||
+        !input.agentId || input.agentId.length > 160 || input.agentId.includes("|") ||
+        input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
     const rootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
     const wrappedDekNonce = crypto.getRandomValues(new Uint8Array(12));
@@ -106,6 +111,10 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
 
   async resolve(input: { workloadId: string; agentId: string; credentialReference: string; credentialVersion: number }): Promise<Uint8Array | null> {
     const version = versionFromReference(input.credentialReference);
+    if (!input.workloadId || input.workloadId.length > 160 || input.workloadId.includes("|") ||
+        !input.agentId || input.agentId.length > 160 || input.agentId.includes("|")) {
+      throw new Error("Workload secret identity binding is invalid.");
+    }
     const row = await this.db.prepare(
       `SELECT credential_version,workload_id,agent_id,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext
        FROM agent_workload_secret_envelopes WHERE credential_reference=? LIMIT 1`,
