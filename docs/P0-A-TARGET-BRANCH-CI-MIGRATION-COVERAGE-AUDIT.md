@@ -183,3 +183,12 @@ A fresh recursive Git tree inventory of this exact branch head found:
 **Validation boundary:** the exact branch head reports a successful configured CircleCI verify check. The repository's local D1 harness is configured to apply the full numbered migration set, check repeat-application behavior, and inspect the Wrangler migration ledger; this review inspected the harness source and GitHub CI status but did not execute Wrangler or D1 locally. The result does not establish hosted/production D1 state, production migration history, or rollback readiness.
 
 **Disposition:** read-only inventory refresh. No migration was renumbered, rewritten, applied to a shared database, or deployed. The next P0 migration-acceptance slice is to compare the populated historical-upgrade fixtures and trigger/FK inventory against the current 0228 schema tail, then record any concrete uncovered invariant as a test-only task before changing schema or runtime behavior.
+
+
+## 2026-11-16 follow-up — migration 0229 append-only verifier reservations
+
+**Exact branch inventory refresh:** the recursive tree now contains **217** numbered SQL migration files, **210** unique numeric prefixes, and a maximum prefix of **0229**. The six historical duplicate-prefix groups and filename gaps recorded above are unchanged; they are not treated as missing schema behavior.
+
+Migration `0229_agent_verifier_credential_version_reservations_append_only.sql` adds BEFORE UPDATE and BEFORE DELETE guards to `agent_verifier_credential_version_reservations`. This makes each allocated verifier credential version a durable, immutable audit fact. The verifier integration fixture now checks that update/delete attempts fail and that the reservation remains unchanged. The same fixture was corrected to exercise the actual allocator contract: an unreserved credential insert is rejected; advancing the allocator creates the reservation; the reserved version is accepted; an unreserved skipped version is rejected.
+
+**Validation boundary:** the migration and tests are committed on the working branch. Exact-head CircleCI currently has multiple status records for the same context, including pending and failure records from separate runs; no claim of a fully green latest head is made until the latest exact SHA has a conclusive combined status. No live credential or secret data was touched.
