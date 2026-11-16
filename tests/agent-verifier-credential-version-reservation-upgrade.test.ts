@@ -1,0 +1,83 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, test } from "bun:test";
+
+const readMigration = (name: string) => readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
+const allocatorMigration = readMigration("0227_agent_verifier_credential_version_allocator.sql");
+const reservationMigration = readMigration("0228_agent_verifier_credential_version_reservations.sql");
+const appendOnlyMigration = readMigration("0229_agent_verifier_credential_version_reservations_append_only.sql");
+const allocatorBindingMigration = readMigration("0230_agent_verifier_credential_version_reservations_allocator_binding.sql");
+
+describe("verifier credential reservation historical upgrade", () => {
+  let db: Database | undefined;
+
+  afterEach(() => {
+    db?.close();
+    db = undefined;
+  });
+
+  test("backfills every existing credential before installing append-only allocator guards", () => {
+    db = new Database(":memory:");
+    db.exec("PRAGMA foreign_keys=ON;");
+    db.exec(`
+      CREATE TABLE agent_verifier_registry (
+        verifier_id TEXT NOT NULL,
+        verifier_version TEXT NOT NULL,
+        PRIMARY KEY(verifier_id,verifier_version)
+      );
+      CREATE TABLE agent_verifier_credentials (
+        verifier_id TEXT NOT NULL,
+        verifier_version TEXT NOT NULL,
+        credential_version INTEGER NOT NULL,
+        created_at_epoch_seconds INTEGER NOT NULL,
+        PRIMARY KEY(verifier_id,verifier_version,credential_version),
+        FOREIGN KEY(verifier_id,verifier_version)
+          REFERENCES agent_verifier_registry(verifier_id,verifier_version)
+      );
+      INSERT INTO agent_verifier_registry VALUES ('verifier:legacy','1.0.0');
+      INSERT INTO agent_verifier_credentials VALUES
+        ('verifier:legacy','1.0.0',1,100),
+        ('verifier:legacy','1.0.0',3,300);
+    `);
+
+    db.exec(allocatorMigration);
+    db.exec(reservationMigration);
+
+    expect(db.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 3 });
+    expect(db.query(`
+      SELECT credential_version,allocated_at_epoch_seconds
+      FROM agent_verifier_credential_version_reservations
+      ORDER BY credential_version
+    `).all()).toEqual([
+      { credential_version: 1, allocated_at_epoch_seconds: 100 },
+      { credential_version: 3, allocated_at_epoch_seconds: 300 },
+    ]);
+
+    // The later reservation guard must not invalidate historical lower-version backfill.
+    db.exec(appendOnlyMigration);
+    db.exec(allocatorBindingMigration);
+    expect(db.query(`
+      SELECT credential_version FROM agent_verifier_credential_version_reservations
+      ORDER BY credential_version
+    `).all()).toEqual([{ credential_version: 1 }, { credential_version: 3 }]);
+
+    // New allocations still create a reservation at the allocator's current version.
+    db.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET last_version=4
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run();
+    expect(db.query(`
+      SELECT credential_version FROM agent_verifier_credential_version_reservations
+      ORDER BY credential_version
+    `).all()).toEqual([
+      { credential_version: 1 },
+      { credential_version: 3 },
+      { credential_version: 4 },
+    ]);
+  });
+});
