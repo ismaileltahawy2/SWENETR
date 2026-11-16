@@ -1,19 +1,26 @@
 /**
  * Internal scheduled recovery coordinator.
  *
- * Tenant IDs are enumerated from persisted expired work, never from a request.
- * The global cap applies across all tenants in one scheduled invocation.
+ * Candidate work is selected globally across tenants by oldest expiry, so one
+ * high-volume tenant cannot monopolize the bounded batch. Tenant IDs and task
+ * identifiers come only from persisted D1 rows, never from a request.
  */
 import type { D1Database } from "@cloudflare/workers-types";
-import { recoverExpiredMissionWork } from "./recover-expired-mission-work.server";
+import { recoverExpiredAgentDispatch } from "./recover-expired-agent-dispatch.server";
+import { recoverExpiredAgentTask } from "./recover-expired-agent-task.server";
 
 export interface ScheduledMissionRecoverySummary {
-  readonly tenantsExamined: number;
   readonly examined: number;
   readonly dispatchesExpired: number;
   readonly leasesExpired: number;
   readonly tasksQuarantinedForReview: number;
   readonly conflicts: number;
+}
+
+interface ExpiredWorkCandidate {
+  readonly kind: "dispatch" | "lease";
+  readonly task_id: string;
+  readonly target_id: string;
 }
 
 export async function runScheduledMissionRecovery(
@@ -24,46 +31,58 @@ export async function runScheduledMissionRecovery(
     throw new TypeError("maxRecoveries must be between 1 and 25");
   }
 
-  const tenants = await db.prepare(
-    `SELECT DISTINCT mission.tenant_id
-     FROM agent_missions mission
-     JOIN agent_tasks task ON task.mission_id=mission.mission_id
-     LEFT JOIN agent_task_dispatches dispatch
-       ON dispatch.dispatch_id=task.current_dispatch_id AND dispatch.task_id=task.task_id
-     LEFT JOIN agent_task_leases lease
-       ON lease.lease_id=task.current_lease_id AND lease.task_id=task.task_id
-     WHERE (task.status='dispatched' AND dispatch.status='issued'
-              AND dispatch.expires_at_epoch_seconds<=?)
-        OR (task.status IN ('claimed','running') AND lease.released_at_epoch_seconds IS NULL
-              AND lease.expires_at_epoch_seconds<=?)
-     ORDER BY mission.tenant_id
-     LIMIT 25`,
-  ).bind(Math.floor(Date.now()/1000),Math.floor(Date.now()/1000))
-    .all<{tenant_id:string}>();
+  const now=Math.floor(Date.now()/1000);
+  const candidates=await db.prepare(
+    `SELECT kind,task_id,target_id FROM (
+       SELECT 'dispatch' AS kind,task.task_id AS task_id,
+         dispatch.dispatch_id AS target_id,
+         dispatch.expires_at_epoch_seconds AS expires_at
+       FROM agent_task_dispatches dispatch
+       JOIN agent_tasks task ON task.task_id=dispatch.task_id
+       WHERE task.status='dispatched'
+         AND task.current_dispatch_id=dispatch.dispatch_id
+         AND dispatch.status='issued'
+         AND dispatch.expires_at_epoch_seconds<=?
+       UNION ALL
+       SELECT 'lease' AS kind,task.task_id AS task_id,
+         lease.lease_id AS target_id,
+         lease.expires_at_epoch_seconds AS expires_at
+       FROM agent_task_leases lease
+       JOIN agent_tasks task ON task.task_id=lease.task_id
+       WHERE task.status IN ('claimed','running')
+         AND task.current_lease_id=lease.lease_id
+         AND lease.released_at_epoch_seconds IS NULL
+         AND lease.expires_at_epoch_seconds<=?
+     )
+     ORDER BY expires_at,task_id,kind
+     LIMIT ?`,
+  ).bind(now,now,maxRecoveries).all<ExpiredWorkCandidate>();
 
   const summary: ScheduledMissionRecoverySummary = {
-    tenantsExamined:0,examined:0,dispatchesExpired:0,leasesExpired:0,
-    tasksQuarantinedForReview:0,conflicts:0,
+    examined:(candidates.results??[]).length,
+    dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
   };
 
-  for (const tenant of tenants.results ?? []) {
-    const remaining=maxRecoveries-summary.examined;
-    if (remaining<=0) break;
-    const result=await recoverExpiredMissionWork(db,{
-      authenticated:true,
-      tenantId:tenant.tenant_id,
-      canRecoverTenantMissions:true,
-    },{maxRecoveries:remaining});
-    summary.tenantsExamined+=1;
-    if(result.status!=="recovered") {
-      summary.conflicts+=1;
+  for(const candidate of candidates.results??[]) {
+    if(candidate.kind==="dispatch") {
+      const result=await recoverExpiredAgentDispatch(db,{
+        taskId:candidate.task_id,
+        dispatchId:candidate.target_id,
+        idempotencyKey:"scheduled-recovery:dispatch:"+candidate.target_id,
+      });
+      if(result.status==="expired") summary.dispatchesExpired+=1;
+      else summary.conflicts+=1;
       continue;
     }
-    summary.examined+=result.summary.examined;
-    summary.dispatchesExpired+=result.summary.dispatchesExpired;
-    summary.leasesExpired+=result.summary.leasesExpired;
-    summary.tasksQuarantinedForReview+=result.summary.tasksQuarantinedForReview;
-    summary.conflicts+=result.summary.conflicts;
+
+    const result=await recoverExpiredAgentTask(db,{
+      taskId:candidate.task_id,
+      leaseId:candidate.target_id,
+      idempotencyKey:"scheduled-recovery:lease:"+candidate.target_id,
+    });
+    if(result.status==="expired") summary.leasesExpired+=1;
+    else if(result.status==="needs_human_review") summary.tasksQuarantinedForReview+=1;
+    else summary.conflicts+=1;
   }
   return summary;
 }
