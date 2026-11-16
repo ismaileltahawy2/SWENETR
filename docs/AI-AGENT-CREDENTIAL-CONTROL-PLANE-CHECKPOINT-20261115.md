@@ -123,3 +123,17 @@ Implementation:
 - `47ea6cf08e341d2e033ca4cd893da82e6b79f606` — configuration tests; CI pending at documentation time.
 
 No actual Worker secret, account binding, production D1 migration, one-time delivery route, or deployment was created. The key variables remain unconfigured until the user explicitly authorizes environment provisioning.
+
+
+## Owner-authenticated revocation API and protected Worker key factory — 2026-11-16
+
+- [x] Added a pure, testable factory that validates protected Worker key configuration and constructs the D1 envelope adapter.
+- [x] Added server-only runtime accessor using the actual D1 binding and Worker environment; key material is never read from request data.
+- [x] Declared active key ID, active 256-bit key, and bounded retiring-key JSON configuration in the server-only binding type.
+- [x] Added a key-independent D1 envelope deleter. This is deliberate: revocation must remain possible even when encryption-key configuration is missing or unavailable; deleting an envelope does not require decrypting it.
+- [x] Added owner-authenticated `revokeAgentWorkloadCredential` server function. It derives `actorUserId` only from the live owner session and invokes the existing audited revocation primitive.
+- [x] Added contract coverage proving the revocation API does not accept actor/owner identity from the client, and a deletion test proving repeated envelope deletion works without root-key configuration.
+- [x] CircleCI verify passed for implementation commits `c8933f82af230232eda8d24d0fe6c5d125f47484`, `7dc2f32d5dfb23ca1a4e05decced1afb44d40b97`, `897548022b35e878f3b7f654e94b8be9c9899534`, `4c773bb3509762c7da8e91af880f7ad7b035a48b`, `47ea6cf08e341d2e033ca4cd893da82e6b79f606`, `b1665fa47f16093d25768fd32c0f5795dafaea8f`, `b3b42915de55618001f178df3018ef7756369188`, `5921bb5704fef633465c9d688e9273e6b12dc5fd`, and `d9a5ef5e5e087ac0bcc907bb132dbb589e6e67d6`.
+- [ ] Owner UI for revocation and an owner issuance workflow with secure one-time bearer-token delivery remain open. No issuance API currently returns bearer material to a browser.
+- [ ] Protected Worker secrets must still be configured explicitly in the deployment environment; this work only adds the validated code path and binding declarations.
+- [ ] Production migration/deployment and independent key recovery drill remain unperformed.
