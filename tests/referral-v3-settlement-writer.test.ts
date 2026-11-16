@@ -321,6 +321,48 @@ test("TAHAWY-only writer fails closed when its batch rolls back on a line insert
   }
 });
 
+test("TAHAWY-only settlement rolls back all plan rows when its final commit transition fails", async () => {
+  const sqlite = createDatabase({
+    verticalMinor: 0, horizontalMinor: 0,
+    verticalTahawy: "1000", horizontalTahawy: "0",
+    verticalCustomerBeneficiaries: ["merchant-b"],
+  });
+  try {
+    const hold = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
+    const input = {
+      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
+      policyVersion: POLICY,
+      sourcePools: { vertical: "1000", horizontal: "0" },
+      plan: {
+        ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
+        lines: [{
+          mechanism: "vertical" as const, subpath: "vertical_customer" as const,
+          recipientId: "merchant-b", disposition: "reward" as const,
+          dispositionReason: "eligible_beneficiary" as const,
+          amountTahawy: "1000", depthFromRoot: 0,
+        }],
+        poolTransfers: [], totalInputTahawy: "1000", totalAccountedTahawy: "1000",
+      },
+    };
+    const result = await persistReferralV3TahawyOnlySettlementPlan(
+      createD1Adapter(sqlite, { failCashlessCommitTransition: true }), input,
+    );
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_only_settlements").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_only_settlement_lines").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'").get())
+      .toEqual({ status: "held" });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("cashless V3 settlement preserves the original TAHAWY pool through a complete mechanism transfer", async () => {
   const sqlite = createDatabase({
     verticalMinor: 0, horizontalMinor: 0,
@@ -632,7 +674,7 @@ test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async 
   }
 });
 
-function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean; failCashlessLineInsert?: boolean; failCommitTransition?: boolean } = {}) {
+function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean; failCashlessLineInsert?: boolean; failCommitTransition?: boolean; failCashlessCommitTransition?: boolean } = {}) {
   let loseAcknowledgement = options.loseAcknowledgement ?? false;
   if (options.failLineInsert) {
     sqlite.exec(`CREATE TRIGGER injected_v3_line_failure BEFORE INSERT ON commission_referral_v3_settlement_lines
@@ -646,6 +688,11 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
     sqlite.exec(`CREATE TRIGGER injected_v3_commit_transition_failure BEFORE UPDATE OF status ON commission_referral_v3_settlements
       WHEN NEW.status='committed'
       BEGIN SELECT RAISE(ABORT,'injected V3 final commit transition failure'); END`);
+  }
+  if (options.failCashlessCommitTransition) {
+    sqlite.exec(`CREATE TRIGGER injected_v3_cashless_commit_transition_failure BEFORE UPDATE OF status ON commission_referral_v3_tahawy_only_settlements
+      WHEN NEW.status='committed'
+      BEGIN SELECT RAISE(ABORT,'injected V3 cashless final commit transition failure'); END`);
   }
   const adapter = {
     prepare(sql: string) {
