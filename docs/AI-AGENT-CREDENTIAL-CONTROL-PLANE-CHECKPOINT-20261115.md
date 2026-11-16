@@ -21,7 +21,8 @@
 - Implement owner-authenticated issuance/revocation routes with a one-time secure token delivery mechanism.
 - [x] Added atomic per-agent credential-version allocation in migration 0223; concurrent issue requests reserve distinct versions.
 - [x] Strengthened idempotency and partial-secret-write cleanup behavior; cleanup failure explicitly quarantines the reference.
-- Verify the Worker/D1 runtime and exact-head CI.
+- [x] Exact-head CircleCI `verify` passed for the allocator, provisioning hardening and cleanup-failure regression.
+- Verify the Worker/D1 runtime and production secret-store binding in the actual hosting environment.
 - Keep mission dispatch and external effects disabled until these gates and the capability-grant lifecycle are proven.
 
 No production migration, deployment, merge, or external/financial action was performed.
