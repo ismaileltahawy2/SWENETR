@@ -74,6 +74,7 @@ beforeEach(() => {
   sqlite.exec(migration);
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0223_agent_workload_credential_version_allocator.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0231_agent_workload_credential_counter_initialization_guard.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
