@@ -104,8 +104,10 @@ function validText(value: string, max: number): boolean {
 
 /**
  * Creates a fresh verifier credential for one exact attempt/grant.
- * Concurrent version allocation is protected by the migration's SQL trigger;
- * any D1 failure causes best-effort deletion of the newly written secret.
+ * Existing allocator rows advance through a single guarded UPDATE; first-use
+ * inserts are protected against REPLACE and concurrent initialization races.
+ * The reservation trigger records each successful allocation before issuance.
+ * Any D1 failure after a secret write causes best-effort deletion of that secret.
  */
 export async function provisionAgentVerifierCredential(
   db: D1Database,
