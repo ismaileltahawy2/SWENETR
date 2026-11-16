@@ -173,6 +173,9 @@ describe("AI agent delegation V2 contract", () => {
     expect(await validateAgentDelegationV2(parent, grant, {
       ...child, expiresAt: "2026-11-16T09:09:00.000Z",
     }, context)).toEqual({ accepted: false, reason: "child_outside_grant_window" });
+    expect(await validateAgentDelegationV2(parent, grant, {
+      ...child, expiresAt: "2026-11-16T09:01:30.000Z",
+    }, context)).toEqual({ accepted: false, reason: "child_outside_grant_window" });
   });
 
   test("rejects altered grant content when digest is not recomputed", async () => {
