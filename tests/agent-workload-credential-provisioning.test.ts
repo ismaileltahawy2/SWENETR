@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentWorkloadBearerCredential } from "../src/lib/agents/authenticate-agent-workload.server";
 import { revokeAgentWorkloadCredential } from "../src/lib/agents/revoke-agent-workload-credential.server";
+import { D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 import {
   provisionAgentWorkloadCredential,
   type AgentWorkloadSecretStore,
@@ -68,6 +69,7 @@ beforeEach(() => {
   sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
   sqlite.exec(migration);
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0223_agent_workload_credential_version_allocator.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
@@ -76,6 +78,47 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("owner-mediated workload credential provisioning primitive", () => {
+  test("stores only authenticated ciphertext and resolves the exact workload credential", async () => {
+    const rootKey = crypto.getRandomValues(new Uint8Array(32));
+    const binary = String.fromCharCode(...rootKey);
+    const rootKeyBase64Url = btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const envelopeStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "test-root-v1",
+      rootKeyBase64Url,
+    });
+    const secret = crypto.getRandomValues(new Uint8Array(32));
+    const reference = "swenetr/agent-workloads/test-envelope/v1";
+    await envelopeStore.put({
+      reference,
+      secret,
+      workloadId: "workload:test-envelope",
+      agentId: "agent:provision-test",
+      credentialVersion: 1,
+    });
+    const row = sqlite.query("SELECT * FROM agent_workload_secret_envelopes WHERE credential_reference=?").get(reference) as Record<string, unknown>;
+    expect(row).toBeDefined();
+    expect(row.secret_ciphertext).not.toEqual(secret);
+    expect(row.wrapped_dek_ciphertext).not.toEqual(secret);
+    const resolved = await envelopeStore.resolve({
+      workloadId: "workload:test-envelope",
+      credentialReference: reference,
+      credentialVersion: 1,
+    });
+    expect(resolved).toEqual(secret);
+    await expect(envelopeStore.resolve({
+      workloadId: "workload:wrong",
+      credentialReference: reference,
+      credentialVersion: 1,
+    })).rejects.toThrow();
+    await envelopeStore.delete({ reference });
+    expect(await envelopeStore.resolve({
+      workloadId: "workload:test-envelope",
+      credentialReference: reference,
+      credentialVersion: 1,
+    })).toBeNull();
+  });
+
+
   test("stores a unique per-workload secret and returns a verifiable short-lived token once", async () => {
     const result = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
