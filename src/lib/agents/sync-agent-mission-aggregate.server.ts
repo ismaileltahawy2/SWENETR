@@ -132,3 +132,18 @@ export async function syncAgentMissionAggregate(
   }
   return {status:"updated",missionId,aggregateStatus:nextStatus,taskSnapshotSha256:snapshotHash};
 }
+
+/** Reconcile the parent mission after a task-level state transition. */
+export async function syncAgentMissionAggregateForTask(
+  db: D1Database,
+  taskId: string,
+): Promise<SyncAgentMissionAggregateResult> {
+  if(typeof taskId!=="string" || taskId.trim()==="") return {status:"invalid_request"};
+  const parent=await db.prepare(
+    `SELECT mission.mission_id,mission.tenant_id
+     FROM agent_tasks task JOIN agent_missions mission ON mission.mission_id=task.mission_id
+     WHERE task.task_id=? LIMIT 1`,
+  ).bind(taskId).first<{mission_id:string;tenant_id:string}>();
+  if(!parent) return {status:"not_found"};
+  return syncAgentMissionAggregate(db,parent.tenant_id,parent.mission_id);
+}
