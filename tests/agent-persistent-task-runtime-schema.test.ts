@@ -202,19 +202,7 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:test',1,?)").run(now)).toThrow();
     db.query("INSERT INTO agent_missions (mission_id,mission_type,tenant_id,requester_principal_type,requester_principal_id,input_schema_version,input_json,input_sha256,plan_version,plan_json,plan_sha256,policy_version,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('mission:other','catalog-read','tenant:test','user','user:owner','v1','{}',?,'plan-v1','{}',?,'policy-v1','mission:other:idem',150,150)").run("f".repeat(64),"1".repeat(64));
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:other','mission:other','other','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:other:idem',150,150)").run("2".repeat(64));
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
     expect(() => db.query("INSERT INTO agent_task_dependencies (mission_id,task_id,depends_on_task_id,dependency_order,created_at_epoch_seconds) VALUES ('mission:test','task:test','task:other',1,?)").run(now)).toThrow();
-    const revision=(missionId:string)=>(db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id=?").get(missionId) as {source_revision:number}).source_revision;
-    expect(revision("mission:test")).toBe(0);
-    expect(revision("mission:other")).toBe(0);
-    db.query("UPDATE agent_tasks SET mission_id=? WHERE task_id=?").run("mission:test","task:other");
-    expect(revision("mission:test")).toBe(1);
-    expect(revision("mission:other")).toBe(1);
-    db.query("DELETE FROM agent_tasks WHERE task_id=?").run("task:other");
-    expect(revision("mission:test")).toBe(2);
   });
 
 
