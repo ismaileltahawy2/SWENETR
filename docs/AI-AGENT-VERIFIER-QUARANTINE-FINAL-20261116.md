@@ -56,6 +56,13 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - Sequential replay test commit: `1afcd74af43730a093a79b0c3dfecc1d418a0eb2`; CircleCI verify passed.
 - Concurrent collision regression commit: `c574bdd1b98dabe4d3744e3b65f6cce6614e8952`; CircleCI verify passed.
 
+## One-time bearer response cache protection — 2026-11-16
+
+- The owner-authenticated verifier issuance handler now sets `Cache-Control: private, no-store` and `Pragma: no-cache` after same-origin validation and before owner authorization, secret-store access, or credential issuance.
+- This prevents compliant browser, proxy and edge caches from retaining the one-time bearer response. It supplements, but does not replace, short token expiry, owner authorization, same-origin checks, and the owner UI's automatic token clearing.
+- API contract tests assert both headers are set on the issuance handler before provisioning.
+- Implementation commit `8df09073f0475842d3737455edfd662f4d632e17` and contract test commit `d0f737074e1160bdca41a9085dbbfd7c858c9ea8` passed CircleCI verify.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
