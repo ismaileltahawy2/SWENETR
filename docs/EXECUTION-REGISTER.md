@@ -5867,3 +5867,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] CircleCI `ci/circleci: verify` passed for the recovery sweep implementation and regression tests at `c737b919a14f05f05388e76a0267e90eee52eec4`; it also passed on the documentation-inclusive checkpoint `84fbf38f77eb4e6987fb555d1181d41143ba27b4`. Production scheduler/Worker trigger remains intentionally unwired.
+
+
+- [x] Implemented a fail-closed scheduled Worker handler plus a cross-tenant recovery coordinator with a global 25-record cap. The handler requires both the explicit `SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED=true` flag and D1 binding; no HTTP route exposes it.
+- [x] Tests cover persisted tenant discovery, bounded processing and invalid limits.
+- [ ] Production cron is not activated: deployment generates Wrangler config independently and ignores local Wrangler trigger settings. Requires platform-level scheduled-trigger support and explicit enablement.
+- [ ] CI pending for this checkpoint. No production migration, binding or trigger was changed.
