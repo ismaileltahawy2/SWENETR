@@ -2315,6 +2315,26 @@ describe("HR3 persisted-snapshot resolution service", () => {
       .toEqual({status:"needs_human_review"});
   });
 
+  test("database prevents resolving a case without its matching immutable review record", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const snapshot=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3c:case-guard:snapshot:idem",now,
+    );
+    expect(snapshot.status).toBe("persisted");
+    if(snapshot.status!=="persisted") return;
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
+
+    expect(() => db.query(`UPDATE agent_task_reconciliation_cases
+      SET status='resolved',resolution_code='failed',resolution_event_id='event:unreviewed',
+          updated_at_epoch_seconds=?
+      WHERE case_id=? AND status='ready_for_review'`).run(now,snapshot.caseId)).toThrow();
+    expect(db.query("SELECT status,resolution_code,resolution_event_id FROM agent_task_reconciliation_cases WHERE case_id=?")
+      .get(snapshot.caseId)).toEqual({
+        status:"ready_for_review",resolution_code:null,resolution_event_id:null,
+      });
+  });
+
   test("database trigger rejects a direct resolution after reviewer grant revocation", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
