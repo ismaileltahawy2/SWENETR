@@ -1728,6 +1728,21 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .toEqual({count:0});
   });
 
+  test("accepts schema-valid revoked dispatch evidence without treating it as live", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       status,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:revoked-reader','task:test','workload:test','grant:test','decision:test',1,
+       'revoked',?,?,?)`).run(now-2,now+120,"dispatch:revoked-reader:idem");
+    const result=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    expect(result.status).toBe("available");
+    if(result.status!=="available") return;
+    expect(result.snapshot.dispatches).toMatchObject([{status:"revoked"}]);
+    expect(result.snapshot.aggregateClassification).toBe("no_effects_prepared");
+  });
+
   test("rejects invalid, missing and non-quarantined task requests", async () => {
     expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"",100))
       .toEqual({status:"invalid_request"});
