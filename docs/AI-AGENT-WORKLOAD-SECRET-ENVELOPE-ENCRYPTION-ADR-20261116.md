@@ -49,4 +49,12 @@ Cloudflare Secrets Store is a candidate root-key delivery mechanism, not a manda
 
 ## Status
 
-Approved architecture decision. Implementation is staged behind the existing server-only secret-store interface. Production integration remains blocked on provider/account validation, key recovery design, exact runtime binding verification, and all verification gates above.
+Approved architecture decision; the following implementation slice is complete behind the existing server-only secret-store interface:
+
+- [x] D1 ciphertext schema and immutable envelope metadata (migration 0224).
+- [x] AES-256-GCM envelope adapter with a fresh DEK per credential, unique nonces, purpose-specific AAD, exact workload/agent/version checks, ciphertext-only D1 persistence and idempotent deletion.
+- [x] Round-trip, ciphertext-at-rest, wrong identity, malformed key, tamper-authentication, immutability and staged old-key read tests.
+- [x] Bounded root-key DEK rewrap with per-row conditional replacement and a regression proving concurrent deletion cannot be undone.
+- [x] Exact-head CircleCI verify passed for adapter hardening commit `19800d58a4ea2869e9a949c119559fdf7a43bafc` and race-test commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`.
+
+Production integration remains blocked on provider/account validation, independently tested key recovery, actual Worker/D1 runtime binding verification, owner-authenticated issuance/revocation routes, secure one-time token delivery, and production migration/deployment. Cloudflare Secrets Store remains a candidate only; no account resource, binding, production secret or deployment has been created.
