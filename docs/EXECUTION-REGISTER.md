@@ -5894,3 +5894,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Final owner control-center integration checkpoint: `517d7bbfe5b578aaf9443bb6e23f19d449935a6d` — CircleCI `ci/circleci: verify` success. No production cron activation or production D1 change.
 
 - [x] Added API-boundary regression coverage proving the runtime health server function invokes the configured-owner session check before reading health, and the private owner page exposes manual refresh with the correct limitation notice. CircleCI `ci/circleci: verify` passed at `ed4bbf47c626cff566ea7daef8d7dcd453b58ddc`.
+
+
+- [x] Extended runtime health with repeated-failure detection (3+ failed task events per agent in the rolling hour), oldest human-review age and oldest approval-pending age.
+- [x] Repeated failure and approval queue age over one hour degrade health; unknown effect outcomes and human-review tasks remain attention-required.
+- [x] Owner `/agents` panel now displays these counters and queue ages in minutes. Added a regression test for repeated-failure detection and baseline zero-age signals.
+- [ ] CircleCI pending for this extension. Detection only: no auto-retry, restart, suspension or outbound reviewer alert.
