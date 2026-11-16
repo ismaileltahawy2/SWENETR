@@ -10,6 +10,14 @@ INSERT INTO agent_mission_cancellation_source_revisions
 SELECT mission_id,tenant_id,0,created_at_epoch_seconds
 FROM agent_mission_cancellation_execution_fences;
 
+CREATE TRIGGER trg_agent_cancellation_source_revision_insert_guard
+BEFORE INSERT ON agent_mission_cancellation_source_revisions
+WHEN NOT EXISTS (
+  SELECT 1 FROM agent_mission_cancellation_execution_fences f
+  WHERE f.mission_id=NEW.mission_id AND f.tenant_id=NEW.tenant_id
+)
+BEGIN SELECT RAISE(ABORT,'source revision requires an exact cancellation execution fence'); END;
+
 CREATE TRIGGER trg_agent_cancellation_source_revision_step_guard
 BEFORE UPDATE ON agent_mission_cancellation_source_revisions
 WHEN NEW.mission_id IS NOT OLD.mission_id OR NEW.tenant_id IS NOT OLD.tenant_id
@@ -45,6 +53,25 @@ CREATE TABLE agent_mission_cancellation_quiescence_cases (
   FOREIGN KEY(request_id,mission_id,tenant_id)
     REFERENCES agent_mission_cancellation_requests(request_id,mission_id,tenant_id)
 );
+
+CREATE TRIGGER trg_agent_cancellation_quiescence_case_insert_guard
+BEFORE INSERT ON agent_mission_cancellation_quiescence_cases
+WHEN NOT EXISTS (
+  SELECT 1 FROM agent_mission_cancellation_execution_fences f
+  JOIN agent_mission_cancellation_decisions d ON d.decision_id=f.decision_id
+  JOIN agent_mission_cancellation_requests r ON r.request_id=f.request_id
+  JOIN agent_missions m ON m.mission_id=f.mission_id
+  JOIN agent_mission_cancellation_source_revisions rev ON rev.mission_id=f.mission_id
+  WHERE f.fence_id=NEW.fence_id AND f.decision_id=NEW.decision_id
+    AND f.request_id=NEW.request_id AND f.mission_id=NEW.mission_id
+    AND f.tenant_id=NEW.tenant_id
+    AND d.decision='approved' AND d.request_id=NEW.request_id
+    AND r.tenant_id=NEW.tenant_id AND m.tenant_id=NEW.tenant_id
+    AND m.plan_sha256=f.plan_sha256
+    AND NEW.status='blocked' AND NEW.current_evidence_version=0
+    AND NEW.current_source_revision=rev.source_revision
+)
+BEGIN SELECT RAISE(ABORT,'quiescence case must bind an exact approved decision and execution fence'); END;
 
 CREATE TABLE agent_mission_cancellation_quiescence_snapshots (
   snapshot_id TEXT PRIMARY KEY,
@@ -113,7 +140,13 @@ WHEN NEW.case_id IS NOT OLD.case_id OR NEW.fence_id IS NOT OLD.fence_id
   OR NEW.created_at_epoch_seconds IS NOT OLD.created_at_epoch_seconds
   OR NEW.current_evidence_version<OLD.current_evidence_version
   OR NEW.current_source_revision<OLD.current_source_revision
+  OR NEW.updated_at_epoch_seconds<OLD.updated_at_epoch_seconds
   OR NEW.status NOT IN ('blocked','ready_for_finalization')
+  OR (NEW.status='blocked' AND (
+    NEW.current_evidence_version<>OLD.current_evidence_version
+    OR NEW.current_evidence_sha256 IS NOT OLD.current_evidence_sha256
+  ))
+  OR (OLD.status='ready_for_finalization' AND NEW.status='ready_for_finalization')
   OR (NEW.status='ready_for_finalization' AND NOT EXISTS (
     SELECT 1 FROM agent_mission_cancellation_quiescence_snapshots s
     JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=s.mission_id
