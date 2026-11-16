@@ -749,7 +749,13 @@ describe("independent verifier bearer authentication", () => {
     const db = makeD1Adapter(sqlite);
     const writtenReferences: string[] = [];
     const store = {
-      async put(input: { reference:string }) { writtenReferences.push(input.reference); },
+      async put(input: { reference:string }) {
+        writtenReferences.push(input.reference);
+        // Force version 3 to reach D1 before version 2; both reservations must remain valid.
+        if (input.reference.endsWith("/v2")) {
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+      },
       async delete() {},
     };
     const baseInput = {
