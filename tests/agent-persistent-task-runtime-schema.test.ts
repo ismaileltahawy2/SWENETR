@@ -1450,4 +1450,48 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+
+  test("requires an exact active reviewer grant before a non-requester can resolve a task", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('reviewer:exact')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status)
+      VALUES ('cap:resolve-review','review.resolve','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query(`INSERT INTO agent_tasks
+      (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,
+       operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,
+       idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('task:resolve-exact','mission:test','resolve-exact','agent:test','cap:resolve-review','tenant:test',
+       'record','record:resolve','read','policy-v1','{}',?,'v1',150,'task:resolve-exact:idem',150,150)`).run("8".repeat(64));
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:resolve-exact'").run(now);
+    const reviewer = {
+      authenticated: true as const, userId: "reviewer:exact", tenantId: "tenant:test",
+      canReviewTenantTasks: true,
+    };
+    const input = {
+      taskId: "task:resolve-exact", resolution: "failed" as const,
+      reasonCode: "effects_reconciled", reconciliationEvidenceId: "evidence:exact:1",
+      reconciliationEvidenceSha256: "f".repeat(64), idempotencyKey: "review:exact:idem",
+    };
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:resolve-wrong','reviewer:exact','tenant:test','cap:resolve-review','record','record:wrong',
+       'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:resolve-wrong:idem')`).run(now - 10, now + 300, now - 10);
+    const wrongScope = await resolveAgentTaskReview(makeD1Adapter(db), reviewer, input, async () => true);
+    expect(wrongScope.status).toBe("not_authorized");
+
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:resolve-exact','reviewer:exact','tenant:test','cap:resolve-review','record','record:resolve',
+       'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:resolve-exact:idem')`).run(now - 10, now + 300, now - 10);
+    const resolved = await resolveAgentTaskReview(makeD1Adapter(db), reviewer, input, async (evidence) =>
+      evidence.reviewerUserId === "reviewer:exact" && evidence.taskId === "task:resolve-exact");
+    expect(resolved.status).toBe("resolved");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:resolve-exact'").get())
+      .toEqual({ status: "failed" });
+  });
+
+
 });
