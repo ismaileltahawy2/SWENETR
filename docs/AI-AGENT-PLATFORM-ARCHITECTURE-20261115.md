@@ -254,3 +254,9 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Added tests for persisted-work discovery, global batch bound and invalid batch rejection.
 - [ ] Production cron trigger and feature flag are intentionally not activated. The deployment pipeline generates its own Wrangler configuration and ignores repository-local Wrangler settings; platform deployment metadata must explicitly support scheduled triggers before activation.
 - [ ] CI for the scheduled Worker entry pending. No production binding or cron configuration changed.
+
+
+### Scheduled recovery fairness correction — 2026-11-16
+
+- [x] Recovery candidate selection is now global across tenants and ordered by oldest expiry, with a hard invocation cap. It no longer enumerates a fixed lexical subset of tenant IDs or lets one tenant's backlog monopolize the batch.
+- [ ] CI for the fairness correction pending.
