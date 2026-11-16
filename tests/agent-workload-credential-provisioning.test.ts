@@ -130,6 +130,21 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       credentialReference: reference,
       credentialVersion: 1,
     })).toEqual(secret);
+    const rotation = await rotatedStore.rewrapBatch(10);
+    expect(rotation).toEqual({ migrated: 1, remaining: 0 });
+    const row = sqlite.query("SELECT root_key_id FROM agent_workload_secret_envelopes WHERE credential_reference=?")
+      .get(reference) as { root_key_id: string };
+    expect(row.root_key_id).toBe("root-new-v2");
+    const newOnlyStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "root-new-v2",
+      rootKeyBase64Url: encode(newKey),
+    });
+    expect(await newOnlyStore.resolve({
+      workloadId: "workload:rotation-test",
+      agentId: "agent:provision-test",
+      credentialReference: reference,
+      credentialVersion: 1,
+    })).toEqual(secret);
   });
 
   test("stores only authenticated ciphertext and resolves the exact workload credential", async () => {
