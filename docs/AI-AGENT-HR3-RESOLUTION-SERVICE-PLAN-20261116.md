@@ -106,3 +106,23 @@ Do not add resume, retry, redispatch, rollback, or new terminal states in HR3. A
 ## 6. Explicit non-goals
 
 No production D1 migration, deployment, public route, scheduled worker activation, live provider adapter, automatic retry, redispatch, financial mutation, or policy change is authorized by this plan.
+
+
+## HR3f — durable cancellation-request service (2026-11-16)
+
+Implemented:
+- `src/lib/agents/request-agent-mission-cancellation.server.ts` accepts only a verified server principal and validates the exact mission requester/tenant against persisted mission ownership.
+- A single D1 batch reads the mission, tasks, dispatches, leases, effect intents, execution attempts, and independent verification evidence. The service hashes a canonical, deterministically ordered snapshot and binds it into the immutable request digest.
+- The request insert rechecks mission ownership, tenant, plan digest, mission status, and task count. Migration 0211's insert trigger independently enforces mission owner, tenant, plan identity, and non-terminal mission state.
+- Request creation writes intent and its append-only event only. It does not mutate mission/task state, revoke dispatches, release leases, invoke providers, or reverse effects.
+- Idempotent replay is scoped to the same mission, tenant, and requester; conflicting reuse is rejected.
+
+Verification:
+- Added integration coverage in `tests/agent-persistent-task-runtime-schema.test.ts` for request persistence, unchanged mission status, append-only request event, and idempotent replay.
+- CircleCI `ci/circleci: verify` succeeded on service commit `49956117d5f6fbdc2755063a44670483ee755568` and test commit `055c19de657e21a5d6ed750f6fc8dededbee8009`.
+
+Not implemented:
+- Independent reviewer decision service.
+- Fresh full-snapshot comparison at decision time and a database-level serialization guard covering all effect-intent/verifier changes.
+- Quiescence proof, cancellation finalization, mission/task terminal transitions, UI/API wiring.
+- No production migration or deployment.
