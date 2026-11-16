@@ -69,3 +69,11 @@ A revocation can commit in D1 while deletion from the external secret store fail
 The quarantine error includes the non-secret reference. A regression proves that the first delete failure leaves the D1 identity revoked and bearer authentication denied, while a second call successfully deletes the secret without creating a second revocation audit event. CircleCI `ci/circleci: verify` passed for `38c46f0eac81b6ab472111335c4d511244fb4289`.
 
 No production secret store is configured or invoked.
+
+## Approved envelope-encryption architecture — 2026-11-16
+
+Decision approved and recorded in `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYPTION-ADR-20261116.md`. Per-workload credential secrets will be persisted in D1 only as authenticated AES-256-GCM ciphertext plus non-secret envelope metadata. The root key remains outside D1 and is supplied only to server-side runtime code. The envelope binds credential reference, workload, agent, version and schema discriminator as AAD. Key IDs are versioned; rotation must support old/new keys until all envelopes are migrated and verified. Root-key recovery is a production gate; losing the key without a tested recovery path makes affected secrets unrecoverable.
+
+Cloudflare Secrets Store is a candidate root-key source, not an approved fixed dependency. It remains open beta with documented account limits and static Worker bindings. Validate account availability, pricing, binding behavior and recovery before production wiring. No Cloudflare account resource, binding, API token, production migration or deployment was created by this decision.
+
+Implementation status: architecture approved; adapter, ciphertext schema, cryptographic tests and runtime binding are not yet implemented. No plaintext fallback is permitted.
