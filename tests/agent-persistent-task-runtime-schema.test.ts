@@ -27,6 +27,7 @@ import { resolveAgentTaskReviewFromSnapshot } from "../src/lib/agents/resolve-ag
 import { readAgentTaskReconciliationReviewDetail } from "../src/lib/agents/read-agent-task-reconciliation-review-detail.server";
 import { requestAgentMissionCancellation } from "../src/lib/agents/request-agent-mission-cancellation.server";
 import { decideAgentMissionCancellation } from "../src/lib/agents/decide-agent-mission-cancellation.server";
+import { readAgentMissionCancellationQuiescence } from "../src/lib/agents/read-agent-mission-cancellation-quiescence.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -2936,6 +2937,13 @@ describe("read-only task reconciliation evidence aggregation", () => {
     },input);
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
+    const activeQuiescence=await readAgentMissionCancellationQuiescence(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",
+    },{missionId:"mission:test",decisionId:decision.decisionId});
+    expect(activeQuiescence.status).toBe("available");
+    if(activeQuiescence.status!=="available") return;
+    expect(activeQuiescence.classification).toBe("blocked_active_work");
+    expect(activeQuiescence.blockedReasons).toContain("unreleased_task_lease");
     expect(db.query("SELECT decision,reviewer_user_id FROM agent_mission_cancellation_decisions WHERE decision_id=?")
       .get(decision.decisionId)).toEqual({decision:"approved",reviewer_user_id:"user:reviewer"});
     expect(db.query("SELECT event_type,actor_principal_id FROM agent_mission_cancellation_events WHERE request_id=? ORDER BY event_type")
@@ -2975,6 +2983,59 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(stale.status).toBe("stale_evidence");
     expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_decisions WHERE request_id=?")
       .get(staleRequest.requestId)).toEqual({count:0});
+  });
+
+
+  test("quiescence aggregator identifies safe queued work without mutating runtime state", async () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
+    const now=Math.floor(Date.now()/1000);
+    const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",
+    },{
+      missionId:"mission:test",reasonCode:"owner_requested",
+      idempotencyKey:"cancel-quiescence:request",
+    });
+    expect(request.status).toBe("requested");
+    if(request.status!=="requested") return;
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:cancel-quiescence','mission.cancel.approve','mission','approve_cancellation',
+       'internal',1,'human','policy-v1','active')`).run();
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('grant:cancel-quiescence','user:reviewer','tenant:test','cap:cancel-quiescence',
+       'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
+       'grant:cancel-quiescence:idem')`).run(now-1,now+3600,now);
+    const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
+    },{
+      requestId:request.requestId,requestSha256:request.requestSha256,
+      decision:"approved",reasonCode:"independent_review",
+      idempotencyKey:"cancel-quiescence:approval",
+    });
+    expect(decision.status).toBe("decided");
+    if(decision.status!=="decided") return;
+
+    const before=db.query("SELECT status,updated_at_epoch_seconds FROM agent_missions WHERE mission_id='mission:test'").get();
+    const snapshot=await readAgentMissionCancellationQuiescence(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",
+    },{missionId:"mission:test",decisionId:decision.decisionId});
+    expect(snapshot.status).toBe("available");
+    if(snapshot.status!=="available") return;
+    expect(snapshot.classification).toBe("quiescent");
+    expect(snapshot.eligibleTaskIds).toEqual(["task:test"]);
+    expect(snapshot.blockedReasons).toEqual([]);
+    expect(snapshot.snapshotSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(db.query("SELECT status,updated_at_epoch_seconds FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual(before);
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"queued"});
   });
 
 
