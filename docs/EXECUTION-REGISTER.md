@@ -6147,3 +6147,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Changed workload credential allocation from INSERT/UPSERT to update-first allocation, with insert-only initialization and a retry update for a concurrent first-insert race. Existing counters remain governed by the exact-one-step UPDATE guard.
 - [x] Extended provisioning tests for sequential versions 1, 2, 3, concurrent allocation, and REPLACE rejection; the populated migration fixture also checks that a historical counter cannot be reset.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 behavior remains untested.
+
+
+### Workload counter first-insert race and REPLACE defense — 2026-11-16
+
+- [x] Reworked workload version allocation to update an existing counter first, insert only for first use, and retry the update if a concurrent first insert wins.
+- [x] Added migration `0238_agent_workload_counter_reject_replace.sql` so duplicate-key `INSERT OR REPLACE` cannot reset an existing counter; the new update-first path remains compatible with this guard.
+- [x] Integration coverage now asserts sequential versions 1, 2, 3; concurrent provisioning; and rejection of a REPLACE attempt that would reset next_version.
+- [x] Historical migration fixture checks that a populated counter cannot be reset.
+- [ ] Exact-head CircleCI verification is pending. Hosted D1 concurrency behavior remains untested.
