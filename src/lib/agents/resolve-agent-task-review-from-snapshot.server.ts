@@ -18,7 +18,7 @@ export interface SnapshotTaskReviewer {
 
 export interface ResolveAgentTaskReviewFromSnapshotInput {
   readonly taskId: string;
-  readonly resolution: "failed" | "cancelled";
+  readonly resolution: "failed";
   readonly reasonCode: string;
   readonly reconciliationCaseId: string;
   readonly reconciliationEvidenceVersion: number;
@@ -30,7 +30,7 @@ export type ResolveAgentTaskReviewFromSnapshotResult =
   | {
       readonly status: "resolved" | "already_resolved";
       readonly reviewId: string;
-      readonly resolution: "failed" | "cancelled";
+      readonly resolution: "failed";
       readonly missionAggregateSync?: "updated" | "unchanged" | "pending";
     }
   | { readonly status: "rejected" | "not_authorized" | "invalid_request" | "conflict" };
@@ -74,7 +74,7 @@ export async function resolveAgentTaskReviewFromSnapshot(
     return { status: "not_authorized" };
   }
   if (!input || typeof input.taskId !== "string" || input.taskId.trim() === "" ||
-      !["failed","cancelled"].includes(input.resolution) ||
+      input.resolution !== "failed" ||
       !/^[a-z][a-z0-9_:-]{1,99}$/.test(input.reasonCode) ||
       typeof input.reconciliationCaseId !== "string" || input.reconciliationCaseId.trim() === "" ||
       !Number.isSafeInteger(input.reconciliationEvidenceVersion) ||
@@ -135,7 +135,7 @@ export async function resolveAgentTaskReviewFromSnapshot(
         existing.reconciliation_evidence_sha256 !== input.reconciliationEvidenceSha256 ||
         existing.reason_code !== input.reasonCode) return { status: "conflict" };
     return { status: "already_resolved",reviewId:existing.review_id,
-      resolution:existing.resolution as "failed"|"cancelled" };
+      resolution:existing.resolution as "failed" };
   }
   if (task.task_status !== "needs_human_review" || task.has_active_lease !== 0) {
     return { status: "rejected" };
