@@ -93,3 +93,10 @@ A follow-up code review found and corrected two reference-binding defects in the
 Regression coverage now includes wrong-agent rejection, ciphertext tampering (authentication failure), malformed root-key rejection, envelope update immutability, and staged reads using a retiring root key. The test fixture drops the immutability trigger only to simulate out-of-band ciphertext corruption; the production table trigger remains in force.
 
 The follow-up test commit is 2134df96a558b6e6ea43e865d5b851a448de30b6; its exact-head CircleCI status is pending at the time of this update. The earlier corrected adapter commit b3142a98ffbf5b1d19e4f0301c66fad96f8da1a4 and agent-binding implementation commit 8d33a3b259704f56fca4f5d21c7c748bf5e2d366 have green ci/circleci: verify statuses.
+
+
+## Bounded root-key rotation rewrap — 2026-11-16
+
+Added `rewrapBatch(limit)` to the D1 envelope adapter. It selects a bounded set of envelopes using retiring root-key IDs, authenticates and unwraps each DEK with its old key, wraps the same DEK under the active root key with a fresh nonce, then atomically replaces the immutable envelope row using a D1 batch (delete + insert). Credential ciphertext remains unchanged; its AAD binds the immutable credential/workload/agent/version identity but is intentionally independent of the root wrapping-key ID. DEK-wrapping AAD includes the root-key ID, preventing cross-key substitution. The old root key must remain configured until all rows are rewrapped and counts are verified.
+
+Tests cover a one-row rewrap, updated root-key ID, and successful resolution by a new runtime configured with only the new root key. CI verify passed for the implementation commit 0a2fdd36bdf807b23201b76b2a1e90f8d7af34c3 and rotation regression commit 5acec1304564d4756bb11250c8a16ff0101be84c; the latest test-fixture typing correction 6c8f6910a3b00715fdca5eeeceac763ce81529c6 is pending exact-head verification.
