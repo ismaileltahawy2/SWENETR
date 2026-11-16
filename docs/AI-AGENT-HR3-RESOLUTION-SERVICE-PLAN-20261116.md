@@ -268,13 +268,13 @@ This supersedes the earlier pending committed-effect preservation checkbox. HR3 
 
 ## HR3j — cancellation-request snapshot race (2026-11-16)
 
-- [x] Source inspection identified a pre-insert race in HR3f: the canonical execution-evidence read and immutable request INSERT are separate D1 operations. The INSERT rechecks mission ownership/plan/status and task count, while HR3g invalidation triggers only see mutations after the request row exists. These checks do not form a complete compare-and-set over effect-intent and verifier-evidence changes in the gap.
-- [x] Added ordered design specification: `docs/AI-AGENT-HR3J-CANCELLATION-REQUEST-SNAPSHOT-RACE-20261116.md`.
-- [ ] Implementation remains pending: add a mission source-revision ledger available before cancellation approval, advance it transactionally for every HR3f snapshot source, bind the observed revision into the immutable request hash, and require exact revision match at INSERT.
-- [ ] Required pre-insert race tests, cross-mission isolation tests, source-coverage tests and post-insert HR3g invalidation tests remain pending.
-- [ ] No migration, service change, API/UI exposure, production D1 migration or deployment has been performed for HR3j.
+<badge>Superseded by the implementation and regression closeout below</badge>
 
-Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remains an explicit open hardening gap. The existing HR3g post-insert invalidation and HR3i post-approval quiescence revision mechanisms remain unchanged.
+- [x] The pre-insert race was identified and documented.
+- [x] Source-revision ledger, service compare-and-set, database insert guard, and legacy-request quarantine are implemented below.
+- [x] Focused race, source-revision lifecycle, and legacy-v1 migration regressions pass CircleCI.
+- [x] HR3g post-insert invalidation and HR3i post-approval quiescence mechanisms remain in force.
+- [ ] Production D1 migration, public API/UI exposure, and deployment remain unperformed and unauthorized.
 
 ## HR3j — cancellation-request snapshot race implementation closeout (2026-11-16)
 
@@ -282,9 +282,12 @@ Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remai
 - [x] Added source-revision advancement triggers for mission UPDATE; task INSERT/UPDATE; dispatch INSERT/UPDATE; lease INSERT/UPDATE; task-event INSERT; effect-intent INSERT/UPDATE; execution-attempt INSERT/UPDATE; and verification-evidence INSERT.
 - [x] Updated `requestAgentMissionCancellation` to read the source revision in the same D1 evidence batch, include it in the canonical snapshot/request hashes, persist schema version `v2`, and conditionally INSERT only while the exact revision remains current.
 - [x] Added a database insert guard for exact current revision binding. Historical immutable `v1` requests are preserved and receive an append-only invalidation record during migration so they cannot be approved as if they had revision-bound evidence.
-- [x] Added regression coverage for a pre-INSERT source mutation race, revision advancement for mission/task/task-event changes, and the existing end-to-end committed-effect cancellation path.
-- [x] CircleCI `ci/circleci: verify` passed on implementation/test commit `7d099da549d173a2b34cab03e28d4faf8d83e115` and final migration hardening commit `a4cd1fb4693ea42952bd3102ec01f861b9e3c1d6`.
-- [ ] More granular per-operation revision assertions and a dedicated legacy-v1 migration regression remain recommended follow-up coverage; do not claim those tests are present.
+- [x] Strengthened the pre-INSERT race regression with a task `updated_at_epoch_seconds` mutation after the canonical read batch; mission `updated_at` and task count remain unchanged, so the source-revision compare-and-set detects the race.
+- [x] Added a dedicated legacy-v1 migration regression proving old requests are preserved and invalidated by migration 0216.
+- [x] Expanded the committed-effect cancellation lifecycle test to assert revision advancement after dispatch, claim, start, effect preparation, approval transition, attempt start, verifier-evidence insertion, verified commit and task completion; the initial two task INSERTs are asserted in the revision baseline.
+- [x] Retained focused mission/task/task-event revision advancement coverage.
+- [x] CircleCI `ci/circleci: verify` passed on implementation/test commit `7d099da549d173a2b34cab03e28d4faf8d83e115`, final migration hardening commit `a4cd1fb4693ea42952bd3102ec01f861b9e3c1d6`, race regression `01367e88f452f0c5247c52791a078accb6ffbfff`, legacy-v1 regression `01a1f1519310db7cdd31e0a622422219811d657b`, and lifecycle coverage `31062d96829f91de31f3bfdabe59834b93e28bd8`.
+- [x] Lifecycle-level revision assertions cover the tracked source families; separate standalone SQL tests for every individual trigger are not claimed.
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 The HR3f pre-INSERT snapshot race is closed at repository level by a revision compare-and-set and an independent database guard. HR3g post-INSERT invalidation remains active.
@@ -295,7 +298,7 @@ The HR3f pre-INSERT snapshot race is closed at repository level by a revision co
 - [x] Applied 0222 after 0217 in all 12 cancellation test setup paths.
 - [x] Added regression asserting all 11 unreachable triggers are absent after cleanup while task re-parenting and deletion remain blocked.
 - [x] CircleCI `ci/circleci: verify` passed for `82698f74d0d3b1013fe0fd9ca9fa03d77985b267`.
-- [ ] Granular per-operation revision assertions and dedicated legacy-v1 migration regression remain recommended follow-up coverage.
+- [x] Follow-up lifecycle-level source-revision assertions and dedicated legacy-v1 migration regression are complete and passing CI.
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 ### HR3j correction — verifier evidence is append-only
