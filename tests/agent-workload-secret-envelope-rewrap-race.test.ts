@@ -382,4 +382,65 @@ describe("credential envelope root-key rewrap race safety", () => {
       .rejects.toThrow("Verifier envelope rewrap batch returned an inconsistent row replacement result");
   });
 
+  test("reports remaining legacy references even when a rewrap selection returns no rows", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldWorkload = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "empty-select-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifier = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "empty-select-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkload.put({
+      reference: "swenetr/agent-workloads/empty-select/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:empty-select",
+      agentId: "agent:empty-select",
+      credentialVersion: 1,
+    });
+    await oldVerifier.put({
+      reference: "swenetr/agent-verifiers/empty-select/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:empty-select",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:empty-select",
+      attemptId: "attempt:empty-select",
+      effectId: "effect:empty-select",
+      credentialVersion: 1,
+    });
+
+    const emptySelectionDb = (table: string): D1Database => ({
+      prepare(sql: string) {
+        const statement = base.prepare(sql);
+        return {
+          bind: (...values: unknown[]) => { statement.bind(...values); return wrapped; },
+          all: () => sql.includes("SELECT credential_reference") && sql.includes(table)
+            ? Promise.resolve({ results: [] })
+            : statement.all(),
+          first: () => statement.first(),
+          run: () => statement.run(),
+        } as never;
+        function wrapped() { return statement; }
+      },
+      batch: base.batch.bind(base),
+    } as unknown as D1Database);
+
+    const keySource = {
+      rootKeyId: "empty-select-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "empty-select-old": encode(oldKey) },
+    };
+    const workloadResult = await new D1AgentWorkloadSecretEnvelopeStore(
+      emptySelectionDb("agent_workload_secret_envelopes"), keySource,
+    ).rewrapBatch(10);
+    const verifierResult = await new D1AgentVerifierSecretEnvelopeStore(
+      emptySelectionDb("agent_verifier_secret_envelopes"), keySource,
+    ).rewrapBatch(10);
+    expect(workloadResult).toEqual({ migrated: 0, remaining: 1 });
+    expect(verifierResult).toEqual({ migrated: 0, remaining: 1 });
+  });
+
 });
