@@ -6069,4 +6069,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] New reservations must match the allocator's current version; direct insertion of an arbitrary future reservation is rejected.
 - [x] The allocator may advance but cannot move backwards.
 - [x] Extended verifier integration tests for forged-reservation rejection, allocator monotonicity, and the corresponding automatically-created reservation.
-- [ ] Exact-head CircleCI verification is pending. The migrations are not applied to any hosted database; no verifier credentials or secrets were changed.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-inventory commit `32d29004c91f0c236343d6b79371d8f5244211dc`: https://app.circleci.com/workflow/802a6667-fe57-4b88-aa0e-7c49860f0668/job/998530ec-045b-4d19-9122-a584b78793fd. The migrations remain unapplied to hosted D1; no verifier credentials or secrets were changed.
