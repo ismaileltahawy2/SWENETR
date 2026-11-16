@@ -64,14 +64,16 @@ export async function syncAgentMissionAggregate(
   ).bind(missionId).all<TaskRow>();
   const tasks=taskResult.results??[];
   const edgeResult=await db.prepare(
-    `SELECT task.task_key,prerequisite.task_key AS depends_on_task_key
+    `SELECT task.task_id,task.task_key,prerequisite.task_id AS depends_on_task_id,
+      prerequisite.task_key AS depends_on_task_key,edge.dependency_order
      FROM agent_task_dependencies edge
      JOIN agent_tasks task ON task.task_id=edge.task_id
      JOIN agent_tasks prerequisite ON prerequisite.task_id=edge.depends_on_task_id
      WHERE edge.mission_id=? ORDER BY task.task_key,edge.dependency_order`,
-  ).bind(missionId).all<{task_key:string;depends_on_task_key:string}>();
+  ).bind(missionId).all<{task_id:string;task_key:string;depends_on_task_id:string;depends_on_task_key:string;dependency_order:number}>();
   const dependencies=new Map<string,string[]>();
-  for(const edge of edgeResult.results??[]) {
+  const dependencyRows=edgeResult.results??[];
+  for(const edge of dependencyRows) {
     const list=dependencies.get(edge.task_key)??[];
     list.push(edge.depends_on_task_key);
     dependencies.set(edge.task_key,list);
@@ -95,6 +97,7 @@ export async function syncAgentMissionAggregate(
     tasks:tasks.map(task=>({taskId:task.task_id,taskKey:task.task_key,status:task.status,
       notBefore:task.not_before_epoch_seconds,deadline:task.deadline_epoch_seconds,
       dependsOn:dependencies.get(task.task_key)??[]})),
+    dependencies:dependencyRows.map(edge=>({taskId:edge.task_id,dependsOnTaskId:edge.depends_on_task_id,order:edge.dependency_order})),
   });
   const snapshotHash=await sha256Hex(snapshot);
   if(mission.status===nextStatus) {
@@ -107,8 +110,15 @@ export async function syncAgentMissionAggregate(
     const results=await db.batch([
       db.prepare(
         `UPDATE agent_missions SET status=?,updated_at_epoch_seconds=?
-         WHERE mission_id=? AND tenant_id=? AND status=?`,
-      ).bind(nextStatus,now,missionId,tenantId,mission.status),
+         WHERE mission_id=? AND tenant_id=? AND status=?
+           AND (SELECT COUNT(*) FROM agent_tasks WHERE mission_id=?)=?
+           ${tasks.map(() => "AND EXISTS (SELECT 1 FROM agent_tasks WHERE mission_id=? AND task_id=? AND task_key=? AND status=? AND not_before_epoch_seconds=? AND deadline_epoch_seconds IS ?)").join("\n           ")}
+           AND (SELECT COUNT(*) FROM agent_task_dependencies WHERE mission_id=?)=? 
+           ${dependencyRows.map(() => "AND EXISTS (SELECT 1 FROM agent_task_dependencies WHERE mission_id=? AND task_id=? AND depends_on_task_id=? AND dependency_order=?)").join("\n           ")}`,
+      ).bind(nextStatus,now,missionId,tenantId,mission.status,missionId,tasks.length,
+        ...tasks.flatMap(task=>[missionId,task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds]),
+        missionId,dependencyRows.length,
+        ...dependencyRows.flatMap(edge=>[missionId,edge.task_id,edge.depends_on_task_id,edge.dependency_order])),
       db.prepare(
         `INSERT INTO agent_mission_events
          (event_id,mission_id,from_status,to_status,reason_code,actor_principal_type,
