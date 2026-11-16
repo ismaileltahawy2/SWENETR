@@ -6113,3 +6113,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended the verifier integration regression to reject a 2→4 jump, accept 2→3, reject rollback to 1, and verify reservations 1, 2, and 3 remain present.
 - [x] Applied the new guard in the historical reservation-upgrade fixture.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-audit commit `5fcade76f18eec9d22c3a1086573d8c5b7865553`: https://app.circleci.com/workflow/13f81bab-72ac-48f7-ab24-a12b429404a7/job/83fbaed6-2df5-4368-8c0e-937afae89c31. No hosted D1 database or live verifier credential was changed.
+
+
+### Workload allocator UPSERT compatibility correction — 2026-11-16
+
+- [x] Review of the actual provisioning SQL found a SQLite trigger interaction: `BEFORE INSERT` also runs for `INSERT ... ON CONFLICT`, and the provisioning statement deliberately proposes `next_version=2` on every call. The 0231 initialization guard therefore needed to distinguish first creation from conflict-update attempts.
+- [x] Added forward-only migration `0235_agent_workload_counter_upsert_initialization_compatibility.sql`: validate the initial value only when no counter row exists; existing rows remain protected by 0223's exact-one-step UPDATE guard.
+- [x] Added an integration regression that provisions three successive workload credentials and asserts versions 1, 2, 3 and counter value 4.
+- [x] Corrected the verifier historical-upgrade test so allocator deletion is asserted only after migration 0233 installs the retention trigger. The earlier assertion order was invalid; no production data was involved.
+- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
