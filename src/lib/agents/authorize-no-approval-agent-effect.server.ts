@@ -74,6 +74,8 @@ interface ExistingAuthorizationRow {
   agent_id: string;
   lease_id: string;
   lease_generation: number;
+  grant_id: string;
+  policy_decision_id: string;
   effect_sha256: string;
   payload_sha256: string;
   idempotency_key: string;
@@ -166,6 +168,7 @@ export async function authorizeNoApprovalAgentEffect(
   const existing = await db.prepare(
     `SELECT authorization.authorization_id,authorization.effect_id,authorization.workload_id,
         authorization.agent_id,authorization.lease_id,authorization.lease_generation,
+        authorization.grant_id,authorization.policy_decision_id,
         authorization.effect_sha256,authorization.payload_sha256,authorization.idempotency_key,
         effect.status
      FROM agent_effect_no_approval_authorizations authorization
@@ -177,6 +180,7 @@ export async function authorizeNoApprovalAgentEffect(
     if (!liveAuthority || existing.status !== "authorized" || existing.effect_id !== input.effectId || existing.workload_id !== principal.workloadId ||
         existing.agent_id !== principal.agentId || existing.lease_id !== input.leaseId ||
         existing.lease_generation !== input.leaseGeneration ||
+        existing.grant_id !== row.grant_id || existing.policy_decision_id !== row.policy_decision_id ||
         existing.effect_sha256 !== row.effect_sha256 ||
         existing.payload_sha256 !== row.payload_sha256 ||
         existing.idempotency_key !== input.idempotencyKey) {
@@ -245,10 +249,11 @@ export async function authorizeNoApprovalAgentEffect(
       db.prepare(
         `INSERT INTO agent_effect_no_approval_authorizations
          (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,
-          effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+          grant_id,policy_decision_id,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).bind(authorizationId,row.effect_id,row.workload_id,principal.agentId,row.lease_id,
-        row.lease_generation,row.effect_sha256,row.payload_sha256,input.idempotencyKey,now),
+        row.lease_generation,row.grant_id,row.policy_decision_id,row.effect_sha256,row.payload_sha256,
+        input.idempotencyKey,now),
       db.prepare(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
@@ -285,15 +290,16 @@ export async function authorizeNoApprovalAgentEffect(
     const raced = await db.prepare(
       `SELECT authorization.authorization_id,authorization.effect_id,
           authorization.workload_id,authorization.agent_id,authorization.lease_id,
-          authorization.lease_generation,authorization.effect_sha256,
-          authorization.payload_sha256,authorization.idempotency_key,effect.status
+          authorization.lease_generation,authorization.grant_id,authorization.policy_decision_id,
+          authorization.effect_sha256,authorization.payload_sha256,authorization.idempotency_key,effect.status
        FROM agent_effect_no_approval_authorizations authorization
        JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
        WHERE authorization.effect_id=? OR authorization.idempotency_key=? LIMIT 1`,
     ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
     if (raced && raced.effect_id===input.effectId && raced.workload_id===principal.workloadId &&
         raced.agent_id===principal.agentId && raced.lease_id===input.leaseId &&
-        raced.lease_generation===input.leaseGeneration && raced.effect_sha256===row.effect_sha256 &&
+        raced.lease_generation===input.leaseGeneration && raced.grant_id===row.grant_id &&
+        raced.policy_decision_id===row.policy_decision_id && raced.effect_sha256===row.effect_sha256 &&
         raced.payload_sha256===row.payload_sha256 && raced.idempotency_key===input.idempotencyKey &&
         raced.status==="authorized") {
       return { status: "already_authorized", effectId: row.effect_id, authorizationId: raced.authorization_id };
