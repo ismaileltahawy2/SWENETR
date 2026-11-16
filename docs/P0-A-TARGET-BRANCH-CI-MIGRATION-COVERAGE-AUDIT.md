@@ -260,3 +260,8 @@ The workload counter previously relied on a DELETE trigger to prevent removal, b
 ## 2026-11-16 follow-up — workload counter allocation and REPLACE defense through 0238
 
 The workload provisioner now uses update-first allocation rather than INSERT/UPSERT: an existing counter advances atomically; first use inserts version counter 2; if concurrent first-use inserts race, the loser retries as an update. Migration 0238 rejects a duplicate counter key before REPLACE conflict handling, preventing an existing counter from being reset through SQLite's REPLACE semantics. Integration tests cover sequential and concurrent issuance and reject the reset attempt. Hosted D1 concurrency remains untested.
+
+
+## Recursive migration inventory refresh — 2026-11-16 (through 0238)
+
+The branch contains 226 numbered SQL migration files and 219 unique numeric prefixes, with maximum prefix 0238. The six historical duplicate-prefix groups remain 0116 (2 files), 0117 (2), 0118 (3), 0119 (2), 0122 (2), and 0123 (2). The nineteen absent prefixes remain 0054, 0137–0152, 0169, and 0174. These are filename inventory observations only; they do not independently establish missing schema behavior. No migration was renumbered. Exact-head CI status for this inventory refresh is pending; no hosted D1 migration was executed.
