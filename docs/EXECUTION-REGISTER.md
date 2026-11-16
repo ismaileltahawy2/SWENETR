@@ -5899,4 +5899,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended runtime health with repeated-failure detection (3+ failed task events per agent in the rolling hour), oldest human-review age and oldest approval-pending age.
 - [x] Repeated failure and approval queue age over one hour degrade health; unknown effect outcomes and human-review tasks remain attention-required.
 - [x] Owner `/agents` panel now displays these counters and queue ages in minutes. Added a regression test for repeated-failure detection and baseline zero-age signals.
-- [ ] CircleCI pending for this extension. Detection only: no auto-retry, restart, suspension or outbound reviewer alert.
+- [x] CircleCI `ci/circleci: verify` passed for the complete extension (service, UI, tests and documentation) at `1d8b3f81ffaa0fae9bfe265f2674920c43e4c027`. Detection only: no auto-retry, restart, suspension or outbound reviewer alert.
