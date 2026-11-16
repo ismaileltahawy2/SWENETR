@@ -1647,7 +1647,13 @@ describe("agent task reconciliation evidence migration 0208", () => {
     },now);
     expect(wrongHash.status).toBe("conflict");
 
-    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1);
+    db.query(`INSERT INTO agent_task_events
+      (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,
+       actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('task-event:after-cancel-request','task:test','queued','running',
+       'task_state_changed_after_cancellation_request','system','test-runtime',?,'{}',
+       'task-event:after-cancel-request:idem',?)`)
+      .run("a".repeat(64),now+1);
     const stale=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
       taskId:"task:test",caseId:persisted.caseId,
       evidenceVersion:persisted.evidenceVersion,evidenceSha256:persisted.evidenceSha256,
