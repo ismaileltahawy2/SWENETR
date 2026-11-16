@@ -267,3 +267,22 @@ Implementation direction for the dedicated test:
 - Snapshot the committed effect, attempt, verification evidence and audit rows before cancellation, then compare exact persisted values afterward.
 
 This audit narrows the outstanding implementation work. It does not mark the E2E test as implemented or tested.
+
+
+
+### 16.2 Seeded no-human-approval path and verifier fixture boundary
+
+The shared `beforeEach` fixture already seeds:
+- `cap:test` with `approval_class='none'`, scoped to `tenant:test / record:1 / read / policy-v1`.
+- `mission:test` and queued `task:test`, assigned to `agent:test`, with output schema `v1`.
+- An active workload, capability grant and allow policy decision.
+
+Therefore the dedicated E2E should use `task:test` and `cap:test` rather than reusing the human-review fixture. This selects a no-human-approval effect path without weakening authorization. Add a second queued task under `mission:test` before dispatching `task:test`; verify the mission remains nonterminal after the first task completes.
+
+The verifier evidence boundary is distinct from effect execution:
+- The existing effect-runtime test constructs the independent verifier registry and exact-scope capability grant, then inserts the provider read-back observation into `agent_effect_verification_evidence` as a test fixture.
+- The effect is not marked committed by fixture SQL. `commitVerifiedAgentEffect` remains the only path used to transition the attempt and effect to committed and append the audit record.
+- The cancellation E2E may seed one immutable, hash-bound `confirmed_applied` observation through the same schema-constrained test-fixture pattern, then must invoke `commitVerifiedAgentEffect` and `completeAgentTask` as real services. It must not insert committed status, committed references, outcome hashes, or commit audit events directly.
+- The test must capture the exact verifier evidence row, committed effect row, committed attempt row, and effect-commit audit row before cancellation and assert they remain byte-for-byte unchanged after finalization.
+
+This fixture selection avoids the current human-approval/recovery path, while preserving independent-verification and service-enforced commit invariants. The new cancellation E2E remains outstanding until implemented and passing CI.
