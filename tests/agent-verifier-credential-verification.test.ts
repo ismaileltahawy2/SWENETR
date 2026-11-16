@@ -88,6 +88,7 @@ async function makeToken(overrides: Record<string, unknown> = {}) {
   return input + "." + base64url(signature);
 }
 
+let resolvedVerifierSecret: Uint8Array | null = null;
 const resolver = {
   async resolve(input: {
     verifierId: string; verifierVersion: string;
@@ -99,7 +100,8 @@ const resolver = {
       credentialReference: "secret-ref:verifier:v1",
       credentialVersion: 1,
     });
-    return secret;
+    resolvedVerifierSecret = new Uint8Array(secret);
+    return resolvedVerifierSecret;
   },
 };
 
@@ -197,6 +199,8 @@ describe("independent verifier bearer authentication", () => {
       makeD1Adapter(sqlite), "Bearer " + await makeToken(), resolver,
       "swenetr-verifier-issuer", "swenetr-effect-verification",
     );
+    expect(resolvedVerifierSecret).not.toBeNull();
+    expect(Array.from(resolvedVerifierSecret ?? []).every((byte) => byte === 0)).toBe(true);
     expect(principal).toEqual({
       authenticated: true,
       identity: "verifier:provider-readback@1.0.0",
@@ -211,6 +215,17 @@ describe("independent verifier bearer authentication", () => {
       payloadSha256: payloadDigest,
       independenceDomain: "provider-x-independent-domain",
     });
+  });
+
+  test("zeroizes undersized resolver buffers before rejecting", async () => {
+    const shortSecret = new Uint8Array(8).fill(7);
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + await makeToken(),
+      { async resolve() { return shortSecret; } },
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal).toBeNull();
+    expect(Array.from(shortSecret).every((byte) => byte === 0)).toBe(true);
   });
 
   test("rejects a signature alteration and digest substitution", async () => {
@@ -236,7 +251,7 @@ describe("independent verifier bearer authentication", () => {
     let resolved = false;
     const principal = await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + await makeToken(),
-      { async resolve() { resolved = true; return secret; } },
+      { async resolve() { resolved = true; return new Uint8Array(secret); } },
       "swenetr-verifier-issuer", "swenetr-effect-verification",
     );
     expect(principal).toBeNull();
@@ -249,7 +264,7 @@ describe("independent verifier bearer authentication", () => {
     let resolved = false;
     const principal = await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + await makeToken(),
-      { async resolve() { resolved = true; return secret; } },
+      { async resolve() { resolved = true; return new Uint8Array(secret); } },
       "swenetr-verifier-issuer", "swenetr-effect-verification",
     );
     expect(principal).toBeNull();
