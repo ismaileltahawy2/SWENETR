@@ -606,6 +606,13 @@ describe("independent verifier bearer authentication", () => {
     expect(Array.from(provisioningBuffer ?? []).every((byte) => byte === 0)).toBe(true);
     expect(storedSecret && Array.from(storedSecret).some((byte) => byte !== 0)).toBe(true);
     expect(deleted).toBe(false);
+    const provisionAudit = sqlite.query(
+      "SELECT details_json FROM agent_audit_events WHERE event_type='agent.verifier_credential_provisioned'",
+    ).get() as { details_json: string };
+    const provisionAuditDetails = JSON.parse(provisionAudit.details_json) as Record<string, unknown>;
+    expect(provisionAuditDetails.plaintextSecretMaterialPersisted).toBe(false);
+    expect(provisionAuditDetails).not.toHaveProperty("bearerToken");
+    expect(provisionAuditDetails).not.toHaveProperty("secret");
 
     const principal = await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
