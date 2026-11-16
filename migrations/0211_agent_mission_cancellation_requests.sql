@@ -110,14 +110,22 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
        SELECT 1 FROM agent_task_leases l
        JOIN agent_tasks t ON t.task_id=l.task_id
        WHERE t.mission_id=r.mission_id
-         AND l.acquired_at_epoch_seconds>=r.created_at_epoch_seconds
+         AND (l.acquired_at_epoch_seconds>=r.created_at_epoch_seconds
+           OR l.heartbeat_at_epoch_seconds>=r.created_at_epoch_seconds
+           OR l.released_at_epoch_seconds>=r.created_at_epoch_seconds)
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM agent_task_events e
+       JOIN agent_tasks t ON t.task_id=e.task_id
+       WHERE t.mission_id=r.mission_id
+         AND e.created_at_epoch_seconds>=r.created_at_epoch_seconds
      )
      AND NOT EXISTS (
        SELECT 1 FROM agent_effect_execution_attempts a
        JOIN agent_effect_intents e ON e.effect_id=a.effect_id
        JOIN agent_tasks t ON t.task_id=e.task_id
        WHERE t.mission_id=r.mission_id
-         AND a.started_at_epoch_seconds>=r.created_at_epoch_seconds
+         AND (a.started_at_epoch_seconds>=r.created_at_epoch_seconds\n           OR a.finished_at_epoch_seconds>=r.created_at_epoch_seconds)
      )
      AND NOT (r.requester_principal_type='user'
        AND r.requester_principal_id=NEW.reviewer_user_id)
