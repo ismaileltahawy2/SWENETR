@@ -109,3 +109,18 @@ A post-implementation review corrected the envelope resolver's AAD dispatch so d
 The bounded rewrap batch now makes replacement conditional on the immediately preceding delete having affected exactly one row. This prevents a stale selection from recreating an envelope that was concurrently deleted (for example, during credential revocation). The batch result is also checked pair-by-pair rather than estimating migrated rows from statement count. A dedicated race regression simulates deletion between selection and batch execution and asserts that the row remains absent.
 
 Implementation commit: `19800d58a4ea2869e9a949c119559fdf7a43bafc` — CircleCI verify passed. Race-test commits: `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`; CI status is being checked on the branch head. This remains isolated code/test coverage: no production key binding, production D1 migration, owner route, or deployment has occurred.
+
+
+## In-memory credential secret minimization — 2026-11-16
+
+A security review found that the bearer verifier imported the resolved HMAC secret into Web Crypto but left the resolver-returned byte buffer intact. The verifier now zeroes that caller-owned buffer immediately after key import, including the short-secret rejection path. The resolver contract explicitly requires a fresh, caller-owned buffer rather than a shared cache buffer. Tests assert zeroization on both successful import and undersized-secret rejection. The envelope writer also now zeroes its transient raw DEK if Web Crypto key import or subsequent encryption fails.
+
+Verified implementation commits:
+- `a520ab46e49142a40abc0e187e533a455c8cedd6` — verifier secret-buffer zeroization; CircleCI verify passed.
+- `84ea1b83b347d545c9e889bd5013cb9184b72692` — success-path zeroization regression; CircleCI verify passed.
+- `ceb0408688b7d1434ae7c48d8a848bf166f29093` — resolver fixtures return isolated buffers; CircleCI verify passed.
+- `873f13784ae05fd95ec1a68b411a02da5ddc7b51` — DEK cleanup on import failure; CircleCI verify passed.
+- `35e3e3a583c92ed7f68b24f68e9feb3187f09c80` — undersized-secret zeroization regression; CI was pending at the time this note was drafted.
+- `cd867e767ecaea3f2a5c866ac0054a9562de29ff` — resolver ownership contract; CI status to be checked.
+
+This reduces avoidable in-memory exposure; it does not guarantee immediate physical erasure of all runtime copies managed internally by the JavaScript engine or Web Crypto.
