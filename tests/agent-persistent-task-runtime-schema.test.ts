@@ -423,6 +423,11 @@ describe("persistent agent task runtime migration 0186", () => {
       idempotencyKey: "complete:runtime:idem",
     }, (version, value) => version === "v1" && typeof value === "object" && value !== null);
     expect(completed.status).toBe("succeeded");
+    expect(completed).toMatchObject({missionAggregateSync:"updated"});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"succeeded"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_events WHERE mission_id='mission:test'").get())
+      .toEqual({count:1});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "succeeded" });
     expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId)).toMatchObject({ terminal_reason: "task_succeeded" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_events WHERE task_id='task:test'").get()).toEqual({ count: 3 });
@@ -466,6 +471,9 @@ describe("persistent agent task runtime migration 0186", () => {
         taskId:"task:test",leaseId:claimed.leaseId,idempotencyKey:"recover:lost-claim:idem",
       });
       expect(recovered.status).toBe("expired");
+      expect(recovered).toMatchObject({missionAggregateSync:"updated"});
+      expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+        .toEqual({status:"failed"});
       expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
         .toEqual({status:"expired"});
       expect(db.query("SELECT released_at_epoch_seconds,terminal_reason FROM agent_task_leases WHERE lease_id=?").get(claimed.leaseId))
