@@ -2120,6 +2120,46 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 describe("HR3 persisted-snapshot resolution service", () => {
+  test("serializes competing snapshot-bound reviewers to one terminal record", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('review-grant:test','user:reviewer','tenant:test','cap:review','record','record:1',
+       'read','policy-v1','active',?,?,'user:owner',?,'review-grant:race:idem')`).run(now,now+3600,now);
+    const snapshot=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3c:race:snapshot:idem",now,
+    );
+    expect(snapshot.status).toBe("persisted");
+    if(snapshot.status!=="persisted") return;
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
+    const reviewer={authenticated:true as const,userId:"user:reviewer",tenantId:"tenant:test",canReviewTenantTasks:true};
+    const base={
+      taskId:"task:test",resolution:"failed" as const,reasonCode:"effects_reconciled",
+      reconciliationCaseId:snapshot.caseId,reconciliationEvidenceVersion:snapshot.evidenceVersion,
+      reconciliationEvidenceSha256:snapshot.evidenceSha256,
+    };
+    const results=await Promise.all([
+      resolveAgentTaskReviewFromSnapshot(makeD1Adapter(db),reviewer,{...base,idempotencyKey:"review:race:first"}),
+      resolveAgentTaskReviewFromSnapshot(makeD1Adapter(db),reviewer,{...base,idempotencyKey:"review:race:second"}),
+    ]);
+    expect(results.filter(result=>result.status==="resolved")).toHaveLength(1);
+    expect(results.every(result=>["resolved","conflict","rejected"].includes(result.status))).toBe(true);
+    expect(db.query("SELECT count(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"failed"});
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(snapshot.caseId))
+      .toEqual({status:"resolved"});
+  });
+
   test("rejects requester self-review and a revoked reviewer grant", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
