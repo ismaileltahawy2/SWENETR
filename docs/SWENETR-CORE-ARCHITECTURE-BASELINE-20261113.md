@@ -362,3 +362,12 @@ The D3 schema proposal has been reconciled against the exact V2 Zod contracts. I
 
 
 D3 v1 digest scope is deliberately minimal: only the V2 grant digest is retained because its canonicalization and verification contract already exists. Mission and dependency-edge digest columns were removed from the proposal; their immutable IDs, tenant-bound references, uniqueness and append-only guards provide defined integrity without inventing an untested digest format. Any future digest requires canonical test vectors before schema inclusion.
+
+
+## Mission DAG D3c SQL integrity and admission gates — 2026-11-16
+
+The D3c source review adds four persistence requirements before executable SQL: (1) locale-independent V2 resource canonical ordering with fixed cross-runtime digest vectors; (2) a trusted admission boundary that resolves capability policy against an immutable policy/registry release; (3) database-generated root membership on mission insertion and delegated-child membership plus the `granted` event on grant insertion, so mission/grant rows cannot be committed without their required relational evidence; and (4) tenant-safe composite foreign keys and JSON shape/set guards.
+
+The authenticated V2 requester is distinct from the task envelope principal and must be captured from authenticated server context; it must not be inferred from the root task's principal. The cross-task cycle guard is specified as a recursive CTE over reached task IDs using `UNION` deduplication, rejecting a proposed predecessor→successor edge when successor can already reach predecessor. The exact trigger/CTE behavior remains subject to the pinned D1/SQLite acceptance suite.
+
+These are architecture and SQL-contract refinements only. No migration 0207, runtime writer, test execution, local/remote D1 operation, scheduler, dispatch, business/financial behavior, merge or deployment is included. See [D3c admission-writer and digest hardening review](./SWENETR-MISSION-DAG-D3C-ADMISSION-WRITER-AND-DIGEST-HARDENING-REVIEW-20261116.md).
