@@ -209,7 +209,7 @@ The branch migration tail now includes `0231_agent_workload_credential_counter_i
 
 A new populated SQLite regression covers legacy credential versions 2 and 5 (backfilled counter 6), a new agent's first counter value 2, and rejection of a forged initial counter value 99. The existing workload provisioning fixture now applies 0231.
 
-The exact recursive inventory and CI state are pending refresh after this change. No hosted D1 database was migrated.
+Exact recursive inventory: 220 numbered migration files, 213 unique prefixes, maximum 0232; the six duplicate-prefix groups and nineteen missing numeric prefixes remain unchanged. CircleCI `ci/circleci: verify` passed on exact commit `f9afb1b4cb7421bd72190499ec1e60e545760645`: https://app.circleci.com/workflow/1283299e-240b-427f-8466-8157f6ca5211/job/e2147a75-a87f-455f-8689-5addba5d525d. No hosted D1 database was migrated.
 
 
 ## 2026-11-16 follow-up — paired allocator initialization guards through 0232
