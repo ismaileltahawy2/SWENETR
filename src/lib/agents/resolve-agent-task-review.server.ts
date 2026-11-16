@@ -44,6 +44,11 @@ export type ResolveAgentTaskReviewResult =
 interface ReviewTaskRow {
   readonly mission_id: string;
   readonly tenant_id: string;
+  readonly required_capability_id: string;
+  readonly resource_type: string;
+  readonly resource_id: string;
+  readonly operation: string;
+  readonly policy_version: string;
   readonly requester_principal_type: string;
   readonly requester_principal_id: string;
   readonly task_status: string;
@@ -77,7 +82,8 @@ export async function resolveAgentTaskReview(
   // A matching key must never disclose a prior review outside the reviewer's
   // currently authorized tenant/requester scope.
   const task = await db.prepare(
-    `SELECT t.mission_id,m.tenant_id,m.requester_principal_type,m.requester_principal_id,
+    `SELECT t.mission_id,m.tenant_id,t.required_capability_id,t.resource_type,t.resource_id,
+      t.operation,t.policy_version,m.requester_principal_type,m.requester_principal_id,
       t.status AS task_status,
       EXISTS (SELECT 1 FROM agent_task_leases l
         WHERE l.task_id=t.task_id AND l.released_at_epoch_seconds IS NULL) AS has_active_lease
@@ -85,10 +91,28 @@ export async function resolveAgentTaskReview(
      WHERE t.task_id=? LIMIT 1`,
   ).bind(input.taskId).first<ReviewTaskRow>();
   if (!task) return { status: "rejected" };
-  if (task.tenant_id !== reviewer.tenantId ||
-      (reviewer.canReviewTenantTasks !== true &&
-       (task.requester_principal_type !== "user" || task.requester_principal_id !== reviewer.userId))) {
-    return { status: "not_authorized" };
+  if (task.tenant_id !== reviewer.tenantId) return { status: "not_authorized" };
+  const isMissionRequester = task.requester_principal_type === "user" &&
+    task.requester_principal_id === reviewer.userId;
+  if (!isMissionRequester) {
+    if (reviewer.canReviewTenantTasks !== true) return { status: "not_authorized" };
+    const now = Math.floor(Date.now() / 1000);
+    const grant = await db.prepare(
+      `SELECT g.grant_id
+       FROM agent_reviewer_grants g
+       JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+       WHERE g.reviewer_user_id=? AND g.tenant_id=?
+         AND g.capability_id=? AND g.resource_type=? AND g.resource_id=?
+         AND g.operation=? AND g.policy_version=? AND g.status='active'
+         AND g.not_before_epoch_seconds<=? AND g.expires_at_epoch_seconds>?
+         AND c.status='active' AND c.approval_class='human'
+         AND c.resource_type=g.resource_type AND c.operation=g.operation
+         AND c.policy_version=g.policy_version
+       LIMIT 1`,
+    ).bind(reviewer.userId,task.tenant_id,task.required_capability_id,task.resource_type,
+      task.resource_id,task.operation,task.policy_version,now,now)
+      .first<{grant_id:string}>();
+    if (!grant) return { status: "not_authorized" };
   }
 
   const existing = await db.prepare(
