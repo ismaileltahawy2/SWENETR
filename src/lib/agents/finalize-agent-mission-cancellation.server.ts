@@ -115,15 +115,14 @@ export async function finalizeAgentMissionCancellation(
       (finalization_id,case_id,snapshot_id,fence_id,decision_id,request_id,mission_id,
        tenant_id,mission_from_status,evidence_version,source_revision,snapshot_sha256,
        finalization_sha256,idempotency_key,created_at_epoch_seconds)
-      SELECT ?,c.case_id,c.current_snapshot_id,c.fence_id,c.decision_id,c.request_id,
-        c.mission_id,c.tenant_id,?, ?,c.current_source_revision,?,?,?,?
+      SELECT ?,c.case_id,s.snapshot_id,c.fence_id,c.decision_id,c.request_id,
+        c.mission_id,c.tenant_id,?,?,c.current_source_revision,?,?,?,?
       FROM agent_mission_cancellation_quiescence_cases c
+      JOIN agent_mission_cancellation_quiescence_snapshots s
+        ON s.case_id=c.case_id AND s.evidence_version=c.current_evidence_version
       WHERE c.case_id=? AND c.tenant_id=? AND c.status='ready_for_finalization'
         AND c.current_evidence_version=? AND c.current_evidence_sha256=?
-        AND EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_snapshots s
-          WHERE s.case_id=c.case_id AND s.evidence_version=c.current_evidence_version
-            AND s.snapshot_sha256=c.current_evidence_sha256
-            AND s.snapshot_id=?)`)
+        AND s.snapshot_sha256=c.current_evidence_sha256 AND s.snapshot_id=?`)
       .bind(finalizationId,caseRow.mission_status,input.evidenceVersion,input.snapshotSha256,
         finalizationSha256,input.idempotencyKey,now,input.caseId,finalizer.tenantId,
         input.evidenceVersion,input.snapshotSha256,caseRow.snapshot_id).run();
