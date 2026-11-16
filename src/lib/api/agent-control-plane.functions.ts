@@ -1369,7 +1369,13 @@ export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ me
     setResponseHeader("Cache-Control", "private, no-store");
     setResponseHeader("Pragma", "no-cache");
     await requireConfiguredOwner();
-    const ids = await readAgentEnvelopeRetiringRootKeyIds(bindings());
-    return { retiringRootKeyIds: ids, actionTaken: "read_only_listing" as const };
+    const env = bindings();
+    const ids = await readAgentEnvelopeRetiringRootKeyIds(env);
+    return {
+      retiringRootKeyIds: ids,
+      retiringKeyMapConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS),
+      activeRootKeyIdConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID),
+      actionTaken: "read_only_listing" as const,
+    };
   });
 
