@@ -415,15 +415,17 @@ describe("credential envelope root-key rewrap race safety", () => {
     const emptySelectionDb = (table: string): D1Database => ({
       prepare(sql: string) {
         const statement = base.prepare(sql);
-        return {
-          bind: (...values: unknown[]) => { statement.bind(...values); return wrapped; },
-          all: () => sql.includes("SELECT credential_reference") && sql.includes(table)
-            ? Promise.resolve({ results: [] })
-            : statement.all(),
-          first: () => statement.first(),
-          run: () => statement.run(),
-        } as never;
-        function wrapped() { return statement; }
+        const wrapped = {
+          bind(...values: unknown[]) { statement.bind(...values); return wrapped; },
+          all() {
+            return sql.includes("SELECT credential_reference") && sql.includes(table)
+              ? Promise.resolve({ results: [] })
+              : statement.all();
+          },
+          first() { return statement.first(); },
+          run() { return statement.run(); },
+        };
+        return wrapped as never;
       },
       batch: base.batch.bind(base),
     } as unknown as D1Database);
