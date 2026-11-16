@@ -218,3 +218,12 @@ Remaining:
 ## 14. Server capability hardening
 
 The read-only quiescence reader, quiescence persistence service and finalization service now require explicit server-derived capability flags in addition to authenticated tenant context. The capability flags are not accepted from request JSON and must be attached by the trusted server authorization layer. CircleCI `verify` passed for service commits `668ecf8fc11b18c227d9baf425a947d2cf668451`, `8ecb089c6485cb9bf376714dc9f8516824e042c9`, and `89da016f3a6d6c8ef1fd46ace4e9ad6800358c42`; integration test updates passed at `21e0b0fe9cc384b1eb5ecc0de345e60aaee3d3cf`.
+
+
+## 15. Finalizer race and service-call correction (2026-11-16)
+
+- Corrected escaped newline characters in the quiescence-reader calls from the persistence and finalization services. The corrected commits passed CircleCI: `780ec2ea8f96c5a600fc5e4a822ec9d9287045d1` and `12c1e2d504fcb27dba412c7aabaef4c7edc787a8`.
+- Updated integration fixtures to supply the explicit server capability flags required by the quiescence persistence and finalization service contracts. CircleCI passed at `68e4dab29ea473bb2bde66bcf1799a4d1e6abbeb`.
+- Added a competing-finalizer test using two simultaneous calls with different idempotency keys. Exactly one finalization record and one set of lifecycle transitions are accepted; the competing request must conflict. CircleCI `verify` passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
+
+Still not claimed complete: a dedicated end-to-end cancellation test with an already committed and independently verified external effect remains outstanding. Existing effect-runtime tests separately verify the committed-effect and independent-verification invariants. No production D1 migration, API/UI wiring or deployment.
