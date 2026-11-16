@@ -4,6 +4,7 @@
  * later mission revision or human decision.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { syncAgentMissionAggregateForTask } from "./sync-agent-mission-aggregate.server";
 
 export interface RecoverExpiredDispatchInput {
   readonly taskId: string;
@@ -12,7 +13,7 @@ export interface RecoverExpiredDispatchInput {
 }
 
 export type RecoverExpiredDispatchResult =
-  | { readonly status: "expired" }
+  | { readonly status: "expired"; readonly missionAggregateSync: "updated" | "unchanged" | "pending" }
   | { readonly status: "not_recoverable" | "invalid_request" };
 
 export async function recoverExpiredAgentDispatch(
@@ -72,5 +73,6 @@ export async function recoverExpiredAgentDispatch(
   ]);
   if (batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "not_recoverable" };
-  return { status: "expired" };
+  const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
+  return { status: "expired", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
 }
