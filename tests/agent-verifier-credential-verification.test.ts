@@ -650,6 +650,9 @@ describe("independent verifier bearer authentication", () => {
     );
     expect(retry.status).toBe("already_inactive");
     expect(secretDeleted).toBe(true);
+    expect(sqlite.query(
+      "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(storedReference)).toEqual({status:"recovered"});
     const principal=await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
       {async resolve(){throw new Error("revoked secret must not be resolved");}},
