@@ -265,3 +265,8 @@ The workload provisioner now uses update-first allocation rather than INSERT/UPS
 ## Recursive migration inventory refresh — 2026-11-16 (through 0238)
 
 The branch contains 226 numbered SQL migration files and 219 unique numeric prefixes, with maximum prefix 0238. The six historical duplicate-prefix groups remain 0116 (2 files), 0117 (2), 0118 (3), 0119 (2), 0122 (2), and 0123 (2). The nineteen absent prefixes remain 0054, 0137–0152, 0169, and 0174. These are filename inventory observations only; they do not independently establish missing schema behavior. No migration was renumbered. CircleCI `ci/circleci: verify` passed on exact inventory commit `084ecbd223a87a75a3fa142cf08baf6ef431a5ee`: https://app.circleci.com/workflow/826872bd-c166-48a2-a386-05864c3a8c74/job/77a2cdef-9a6d-4299-b79d-5f727441c70f. No hosted D1 migration was executed.
+
+
+## 2026-11-16 follow-up — verifier allocator identity test now isolates migration 0236
+
+The historical-upgrade fixture now attempts both allocator identity mutations after applying migration 0236. This ensures the expected rejection is produced by the immutable-identity trigger rather than an earlier foreign-key constraint. The update-first verifier allocator implementation comment was also aligned with the actual guarded UPDATE / first-insert flow. Exact-head CI is pending for the current branch tip.
