@@ -211,6 +211,27 @@ describe("owner-mediated workload credential provisioning primitive", () => {
   });
 
 
+  test("rejects delimiter-bearing identity values that could make AAD tuples ambiguous", async () => {
+    const rootKey = crypto.getRandomValues(new Uint8Array(32));
+    const rootKeyBase64Url = btoa(String.fromCharCode(...rootKey)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    const envelopeStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "aad-delimiter-test",
+      rootKeyBase64Url,
+    });
+    const secret = crypto.getRandomValues(new Uint8Array(32));
+    await expect(envelopeStore.put({
+      reference: "swenetr/agent-workloads/aad-test/v1", secret,
+      workloadId: "workload|injected", agentId: "agent:provision-test", credentialVersion: 1,
+    })).rejects.toThrow("identity binding");
+    await expect(envelopeStore.put({
+      reference: "swenetr/agent-workloads/aad-test/v1", secret,
+      workloadId: "workload:aad-test", agentId: "agent|injected", credentialVersion: 1,
+    })).rejects.toThrow("identity binding");
+    await expect(envelopeStore.put({
+      reference: "swenetr/agent-workloads/aad|test/v1", secret,
+      workloadId: "workload:aad-test", agentId: "agent:provision-test", credentialVersion: 1,
+    })).rejects.toThrow("AAD delimiter");
+  });
   test("stores a unique per-workload secret and returns a verifiable short-lived token once", async () => {
     const result = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
