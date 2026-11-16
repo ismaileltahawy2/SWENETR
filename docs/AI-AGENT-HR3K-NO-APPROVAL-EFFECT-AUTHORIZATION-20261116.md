@@ -1,6 +1,6 @@
 # HR3k — no-approval effect authorization contract
 
-**Status:** Design specification only. No service, migration, API/UI route, provider adapter, production D1 migration, or deployment is included.
+**Status:** Repository implementation and CI verification complete. Production D1 migration, API/UI route, provider adapter, and deployment remain excluded.
 
 ## 1. Verified runtime gap
 
@@ -78,3 +78,17 @@ Run targeted SQLite integration tests and exact-head CircleCI `verify`. Keep pro
 ## 7. Rollout boundary
 
 Implement repository code and tests first. Production D1 migration, API/UI exposure, provider adapter execution and deployment are separate gates and remain unauthorized. Do not expose an action that can move funds or perform commerce writes through this path until the independent provider/effect controls are separately reviewed.
+## 8. Repository implementation — 2026-11-16
+
+**Status:** Implemented in repository code and passing CircleCI `verify`; production rollout remains out of scope.
+
+- Migration `0218_agent_effect_no_approval_authorization.sql` creates an immutable, one-per-effect authorization record, verifies the exact live task/dispatch/lease/workload/agent/grant/capability/policy tuple, permits only the prepared-to-authorized no-approval transition with matching evidence, and extends the attempt insert guard to accept either this evidence or the existing human/owner approval evidence.
+- Migration `0219_agent_effect_no_approval_audit_atomicity.sql` requires a matching audit event before the state transition. The audit event must bind the authorization ID, effect/payload digests, workload, agent, lease generation, and explicit `adapterInvoked=false` claim. The authorization, audit insert and effect transition execute in one D1 batch; failure rolls the batch back.
+- Added `src/lib/agents/authorize-no-approval-agent-effect.server.ts`. It authenticates the server-verified workload principal, checks the lease token hash, revalidates the live authority tuple, verifies payload/effect digests, supports idempotent replay, and performs no external execution.
+- Extended `read-authorized-agent-effect.server.ts` to return a no-approval payload only when the exact immutable authorization record exists and all live authority checks still pass. Human/owner approval checks remain separate and unchanged.
+- Added regression coverage for direct SQL bypass rejection, authorization without approval metadata, immutable authorization evidence, matching audit atomicity, replay, wrong lease token, read-gate validation, one-shot execution attempt, and rejection of the no-approval path for a human-review effect.
+- Exact-head CircleCI `ci/circleci: verify` passed for test commit `efc7e0e6bc6ea1ae8abddb8347c819b1c98e2580`.
+
+Remaining test expansion: isolated negative cases for each stale/revoked authority dimension, concurrent authorization races, audit-insert failure rollback, and direct-SQL attempts to forge a mismatched authorization/audit pair. Do not claim those individual cases are covered yet.
+
+Production D1 migration, public API/UI exposure, provider adapter execution, commerce writes, wallet/commission settlement and deployment remain unperformed and unauthorized.
