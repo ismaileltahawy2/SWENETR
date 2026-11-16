@@ -286,4 +286,11 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("ربط Secrets Store للمفتاح النشط غير مهيأ");
   });
 
+  test("validates active key readback before listing configured retiring IDs", () => {
+    const start = api.indexOf("export const listConfiguredAgentEnvelopeRetiringRootKeyIds");
+    const handler = api.slice(start);
+    expect(handler.indexOf("await createAgentVerifierSecretEnvelopeStore(requireDatabase(), env)"))
+      .toBeLessThan(handler.indexOf("readAgentEnvelopeRetiringRootKeyIds(env)"));
+  });
+
 });
