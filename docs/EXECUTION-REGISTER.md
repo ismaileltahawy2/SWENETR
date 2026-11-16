@@ -5947,3 +5947,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Worker/D1 integration now reads the earlier fulfilled A→B order after B→C is created and verifies its original one-hop snapshot hash, JSON length, journey hop count and route ID remain unchanged.
 - [x] CircleCI `ci/circleci: verify` passed at `f4c969428af00c6922362ad9b01983ba82e89ef3`: https://app.circleci.com/workflow/e8442ad4-8a64-4c0f-a93a-0d68510d13e8/job/b3a38aab-e77a-4092-af85-b91f54e31ebd.
 - [ ] Issue #61 remains open for separate-chain isolation and complete manual/system-recommended parity evidence.
+
+
+### Same-canonical independent route graph isolation — 2026-11-16
+
+- [x] Worker/D1 suite creates an independent F→G route with the same canonical identity/year as the A-rooted multi-hop graph; cross-graph resolution to B→C is rejected with no partial session/hops, while F→G resolves independently to one hop.
+- [x] CircleCI `ci/circleci: verify` passed at `f20055d790425f24e6ba1f09014df3f248a198b3`: https://app.circleci.com/workflow/9e63c2b9-91d8-41c9-a300-2ff3a9160302/job/83a964d1-3fb6-432a-be9f-585b2bd66708.
+- [ ] Manual/system-recommended parity remains a separate Issue #61 acceptance item.
