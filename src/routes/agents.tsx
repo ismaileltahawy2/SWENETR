@@ -3,17 +3,20 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft,
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
-  listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant,
+  listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
 
 type Overview = Awaited<ReturnType<typeof getAgentControlPlaneOverview>>;
 type ReviewerGrant = Awaited<ReturnType<typeof listAgentHumanReviewerGrants>>["grants"][number];
+type RuntimeHealth = Awaited<ReturnType<typeof getAgentRuntimeHealth>>;
 
 function AgentControlPlanePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reviewerGrants, setReviewerGrants] = useState<ReviewerGrant[]>([]);
+  const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealth | null>(null);
+  const [healthLoading, setHealthLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -22,11 +25,12 @@ function AgentControlPlanePage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants()])
-      .then(([result, grantResult]) => {
+    void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants(), getAgentRuntimeHealth()])
+      .then(([result, grantResult, healthResult]) => {
         if (active) {
           setOverview(result);
           setReviewerGrants(grantResult.grants);
+          setRuntimeHealth(healthResult);
         }
       })
       .catch(() => {
@@ -44,9 +48,20 @@ function AgentControlPlanePage() {
     const [result, grantResult] = await Promise.all([
       getAgentControlPlaneOverview(),
       listAgentHumanReviewerGrants(),
+      getAgentRuntimeHealth(),
     ]);
     setOverview(result);
     setReviewerGrants(grantResult.grants);
+    setRuntimeHealth(healthResult);
+  }
+
+  async function refreshRuntimeHealth() {
+    setHealthLoading(true);
+    try {
+      setRuntimeHealth(await getAgentRuntimeHealth());
+    } finally {
+      setHealthLoading(false);
+    }
   }
 
   async function createReviewerGrant(event: FormEvent<HTMLFormElement>) {
@@ -228,6 +243,45 @@ function AgentControlPlanePage() {
         <p>عرض مباشر لتعريفات الوكلاء والقدرات وسجلات القرارات والموافقات والتدقيق. لا تظهر مفاتيح أو قيم أسرار أو بيانات اعتماد.</p>
         {loading && <p role="status">جارٍ تحميل السجل...</p>}
         {error && <p role="alert">{error}</p>}
+      </section>
+
+      <section className="sw-dashboard-state">
+        <div className="sw-section-heading">
+          <div>
+            <p className="sw-overline">RUNTIME HEALTH</p>
+            <h2>صحة تشغيل الوكلاء</h2>
+          </div>
+          <button className="sw-button" type="button" disabled={healthLoading} onClick={() => {
+            void refreshRuntimeHealth().catch(() => setError("تعذر تحديث مؤشرات صحة تشغيل الوكلاء."));
+          }}>{healthLoading ? "جارٍ التحديث..." : "تحديث المؤشرات"}</button>
+        </div>
+        {healthLoading && !runtimeHealth && <p role="status">جارٍ قراءة مؤشرات التشغيل...</p>}
+        {runtimeHealth?.status === "ok" && (
+          <>
+            <p><strong>الحالة العامة:</strong> {
+              runtimeHealth.snapshot.status === "healthy" ? "مستقر حسب المؤشرات المتاحة" :
+              runtimeHealth.snapshot.status === "degraded" ? "توجد مؤشرات تحتاج متابعة" :
+              "توجد حالات تتطلب مراجعة بشرية"
+            }</p>
+            <p>آخر قراءة: {new Intl.DateTimeFormat("ar-EG", {dateStyle:"medium",timeStyle:"short"}).format(new Date(runtimeHealth.snapshot.observedAtEpochSeconds*1000))}</p>
+            <dl className="sw-owner-module-grid">
+              <div className="sw-owner-module"><dt>الوكلاء النشطون</dt><dd>{runtimeHealth.snapshot.activeAgents}</dd></div>
+              <div className="sw-owner-module"><dt>هويات التشغيل الصالحة</dt><dd>{runtimeHealth.snapshot.activeWorkloads}</dd></div>
+              <div className="sw-owner-module"><dt>المهام المنتظرة</dt><dd>{runtimeHealth.snapshot.queuedTasks}</dd></div>
+              <div className="sw-owner-module"><dt>المهام النشطة</dt><dd>{runtimeHealth.snapshot.activeTasks}</dd></div>
+              <div className="sw-owner-module"><dt>نبضات تشغيل متأخرة</dt><dd>{runtimeHealth.snapshot.staleRunningLeases}</dd></div>
+              <div className="sw-owner-module"><dt>توزيعات منتهية</dt><dd>{runtimeHealth.snapshot.expiredDispatches}</dd></div>
+              <div className="sw-owner-module"><dt>جلسات منتهية</dt><dd>{runtimeHealth.snapshot.expiredLeases}</dd></div>
+              <div className="sw-owner-module"><dt>مهام تنتظر مراجعة بشرية</dt><dd>{runtimeHealth.snapshot.tasksNeedingHumanReview}</dd></div>
+              <div className="sw-owner-module"><dt>موافقات معلقة</dt><dd>{runtimeHealth.snapshot.approvalPendingEffects}</dd></div>
+              <div className="sw-owner-module"><dt>نتائج تأثيرات غير محسومة</dt><dd>{runtimeHealth.snapshot.unknownEffectOutcomes}</dd></div>
+              <div className="sw-owner-module"><dt>مهام رئيسية فاشلة</dt><dd>{runtimeHealth.snapshot.failedMissions}</dd></div>
+            </dl>
+            <p>هذه مؤشرات قاعدة البيانات وسجل التشغيل؛ ولا تمثل فحصاً حياً لمزودي الخدمات أو اتصالاً خارجياً.</p>
+          </>
+        )}
+        {runtimeHealth?.status === "not_authorized" && <p role="alert">لا تتوفر صلاحية قراءة مؤشرات التشغيل.</p>}
+        {runtimeHealth?.status === "invalid_request" && <p role="alert">تعذر تكوين قراءة مؤشرات التشغيل.</p>}
       </section>
 
       {actionMessage && <section className="sw-dashboard-state" role="status"><p>{actionMessage}</p></section>}
