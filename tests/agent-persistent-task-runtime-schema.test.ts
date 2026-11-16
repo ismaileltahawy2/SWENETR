@@ -2782,4 +2782,109 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .run(request.requestId)).toThrow();
   });
 
+
+  test("cancellation request invalidation covers mission, task, dispatch, lease, effect, attempt and verifier changes", async () => {
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    const now=Math.floor(Date.now()/1000);
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatched=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"cancel-invalidation:dispatch:initial",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatched.status).toBe("dispatched");
+    if(dispatched.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatched.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"cancel-invalidation:claim:initial",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatched.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"cancellation invalidation fixture"},
+      expiresAtEpochSeconds:now+150,idempotencyKey:"cancel-invalidation:effect:initial",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+
+    const requester={authenticated:true as const,principalType:"user" as const,
+      principalId:"user:owner",tenantId:"tenant:test"};
+    const request=await requestAgentMissionCancellation(makeD1Adapter(db),requester,{
+      missionId:"mission:test",reasonCode:"owner_requested",reasonDetails:{test:true},
+      idempotencyKey:"cancel-invalidation:all-sources",
+    });
+    expect(request.status).toBe("requested");
+    if(request.status!=="requested") return;
+
+    const insertedDispatchId="dispatch:cancel-invalidation:second";
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       status,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES (?, 'task:test','workload:test','grant:test','decision:test',2,'issued',?,?,?)`)
+      .run(insertedDispatchId,now,now+120,insertedDispatchId+":idem");
+    const insertedLeaseId="lease:cancel-invalidation:second";
+    db.query(`INSERT INTO agent_task_leases
+      (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
+       acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
+      VALUES (?,'task:test',?,'workload:test',2,?,?,?,?)`)
+      .run(insertedLeaseId,insertedDispatchId,"a".repeat(64),now,now,now+120);
+    const insertedEffectId="effect:cancel-invalidation:second";
+    db.query(`INSERT INTO agent_effect_intents
+      (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
+       effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,
+       payload_json,payload_sha256,effect_sha256,idempotency_key,created_at_epoch_seconds,
+       expires_at_epoch_seconds)
+      VALUES (?,'task:test',?,?,'workload:test','grant:test','decision:test',
+       'record.annotation.prepare','record','record:1','read','policy-v1','none','prepared',
+       '{}',?,?,?, ?,?)`)
+      .run(insertedEffectId,insertedDispatchId,insertedLeaseId,"b".repeat(64),"c".repeat(64),
+        insertedEffectId+":idem",now,now+120);
+
+    // Each mutation is intentionally independent: all are post-request facts.
+    db.query("UPDATE agent_missions SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE mission_id='mission:test'").run();
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:test'").run();
+    db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(insertedDispatchId);
+    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=heartbeat_at_epoch_seconds+1,expires_at_epoch_seconds=expires_at_epoch_seconds+1 WHERE lease_id=?")
+      .run(insertedLeaseId);
+    db.query("UPDATE agent_effect_intents SET status='rejected' WHERE effect_id=?").run(insertedEffectId);
+
+    const attemptId="attempt:cancel-invalidation:second";
+    db.query(`INSERT INTO agent_effect_execution_attempts
+      (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,payload_sha256,
+       idempotency_key,status,started_at_epoch_seconds)
+      VALUES (?,?, 'workload:test',?,2,?,?,?,'started',?)`)
+      .run(attemptId,insertedEffectId,insertedLeaseId,"c".repeat(64),"b".repeat(64),attemptId+":idem",now);
+    db.query("UPDATE agent_effect_execution_attempts SET status='outcome_unknown',finished_at_epoch_seconds=?,outcome_sha256=? WHERE attempt_id=?")
+      .run(now+1,"d".repeat(64),attemptId);
+
+    db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,
+       evidence_sha256,created_at_epoch_seconds,idempotency_key)
+      VALUES (?, ?, ?, ?, ?, 'inconclusive','verifier:test','1','test-source',NULL,?,?,?,?)`)
+      .run("verification:cancel-invalidation:second",attemptId,insertedEffectId,
+        "c".repeat(64),"b".repeat(64),now+1,"e".repeat(64),now+1,
+        "verification:cancel-invalidation:second:idem");
+
+    const invalidations=db.query(`SELECT source_table,operation FROM agent_mission_cancellation_request_invalidations
+      WHERE request_id=? ORDER BY source_table,operation`).all(request.requestId);
+    expect(invalidations).toEqual([
+      {source_table:"agent_effect_execution_attempts",operation:"insert"},
+      {source_table:"agent_effect_execution_attempts",operation:"update"},
+      {source_table:"agent_effect_intents",operation:"insert"},
+      {source_table:"agent_effect_intents",operation:"update"},
+      {source_table:"agent_effect_verification_evidence",operation:"insert"},
+      {source_table:"agent_missions",operation:"update"},
+      {source_table:"agent_task_dispatches",operation:"insert"},
+      {source_table:"agent_task_dispatches",operation:"update"},
+      {source_table:"agent_task_leases",operation:"insert"},
+      {source_table:"agent_task_leases",operation:"update"},
+      {source_table:"agent_tasks",operation:"update"},
+    ]);
+    expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
+      .get(request.requestId)).toEqual({count:11});
+  });
+
 });
