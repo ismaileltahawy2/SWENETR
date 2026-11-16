@@ -244,7 +244,10 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
       wrapped_dek_nonce:ArrayBuffer; wrapped_dek_ciphertext:ArrayBuffer; secret_nonce:ArrayBuffer;
       secret_ciphertext:ArrayBuffer; created_at_epoch_seconds:number; schema_version:number; algorithm:string;
     }>();
-    const selected = rows.results ?? [];
+    if (!Array.isArray(rows.results)) {
+      throw new Error("Verifier envelope rewrap selection returned an invalid result set.");
+    }
+    const selected = rows.results;
     if (selected.length === 0) return { migrated:0, remaining:0 };
     const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const statements = [];
@@ -298,7 +301,11 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
     const remainingRow = await this.db.prepare(
       "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE root_key_id<>?",
     ).bind(this.activeRootKeyId).first<{count:number}>();
-    return { migrated, remaining:Number(remainingRow?.count ?? 0) };
+    const remaining = remainingRow?.count;
+    if (!Number.isSafeInteger(remaining) || remaining! < 0) {
+      throw new Error("Verifier envelope rewrap remaining count is invalid.");
+    }
+    return { migrated, remaining:remaining! };
   }
 
   async delete(input: { reference: string }): Promise<void> {
@@ -417,7 +424,10 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer; schema_version: number;
       algorithm: string; created_at_epoch_seconds: number;
     }>();
-    const selected = rows.results ?? [];
+    if (!Array.isArray(rows.results)) {
+      throw new Error("Workload envelope rewrap selection returned an invalid result set.");
+    }
+    const selected = rows.results;
     if (selected.length === 0) return { migrated: 0, remaining: 0 };
     const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const statements = [];
@@ -464,7 +474,11 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     const remainingRow = await this.db.prepare(
       "SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE root_key_id<>?",
     ).bind(this.activeRootKeyId).first<{ count: number }>();
-    return { migrated, remaining: Number(remainingRow?.count ?? 0) };
+    const remaining = remainingRow?.count;
+    if (!Number.isSafeInteger(remaining) || remaining! < 0) {
+      throw new Error("Workload envelope rewrap remaining count is invalid.");
+    }
+    return { migrated, remaining: remaining! };
   }
 
   async delete(input: { reference: string }): Promise<void> {
