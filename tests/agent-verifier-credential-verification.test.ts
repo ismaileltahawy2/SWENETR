@@ -304,6 +304,44 @@ describe("encrypted verifier credential secret envelopes", () => {
     expect(after).toEqual(before);
   });
 
+  test("does not recreate a verifier envelope deleted after selection but before rewrap", async () => {
+    const oldRoot = crypto.getRandomValues(new Uint8Array(32));
+    const newRoot = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldStore = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "verifier-race-old",
+      rootKeyBase64Url: Buffer.from(oldRoot).toString("base64url"),
+    }, () => now());
+    const input = {
+      reference: "swenetr/agent-verifiers/rewrap-race/v5",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      credentialVersion: 5,
+    };
+    await oldStore.put(input);
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: Parameters<D1Database["batch"]>[0]) {
+        sqlite.query("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+          .run(input.reference);
+        return base.batch(statements as never);
+      },
+    } as unknown as D1Database;
+    const rotatingStore = new D1AgentVerifierSecretEnvelopeStore(racingDb, {
+      rootKeyId: "verifier-race-new",
+      rootKeyBase64Url: Buffer.from(newRoot).toString("base64url"),
+      previousRootKeys: { "verifier-race-old": Buffer.from(oldRoot).toString("base64url") },
+    }, () => now());
+    expect(await rotatingStore.rewrapBatch(10)).toEqual({ migrated: 0, remaining: 0 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference)).toEqual({ count: 0 });
+  });
+
   test("stores only authenticated ciphertext and resolves only the exact verifier grant and attempt", async () => {
     const rootKey = crypto.getRandomValues(new Uint8Array(32));
     const rootKeyBase64Url = Buffer.from(rootKey).toString("base64url");
