@@ -134,8 +134,12 @@ describe("AI agent delegation V2 contract", () => {
     const expanded = await makeGrant({ capabilityIds: ["orders.customer.read-own", "finance.money.move"] });
     expect(await validateAgentDelegationV2(parent, expanded, child, context))
       .toEqual({ accepted: false, reason: "capability_scope_escalation" });
+    const parentWithUnknown = {
+      ...parent,
+      capabilityIds: [...parent.capabilityIds, "unknown.capability"],
+    };
     const unknown = await makeGrant({ capabilityIds: ["unknown.capability"] });
-    expect(await validateAgentDelegationV2(parent, unknown, child, context))
+    expect(await validateAgentDelegationV2(parentWithUnknown, unknown, child, context))
       .toEqual({ accepted: false, reason: "risk_escalation" });
   });
 
