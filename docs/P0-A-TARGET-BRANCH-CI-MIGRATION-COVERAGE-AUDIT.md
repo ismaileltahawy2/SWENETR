@@ -255,3 +255,8 @@ Migration 0237 adds a BEFORE INSERT duplicate-key guard to the verifier reservat
 ## 2026-11-16 follow-up — workload counter REPLACE hardening through 0238
 
 The workload counter previously relied on a DELETE trigger to prevent removal, but SQLite REPLACE may bypass ordinary DELETE triggers when recursive triggers are disabled. Migration 0238 rejects duplicate counter-key inserts. To preserve normal issuance, the workload provisioner now updates an existing counter first; it inserts only when no counter exists, and retries as an update if a concurrent first insert wins. The existing exact-one-step update trigger remains the monotonicity control. Integration coverage exercises sequential issuance, concurrent issuance, and attempted REPLACE reset. Exact-head CI is pending; hosted D1 behavior remains untested.
+
+
+## 2026-11-16 follow-up — workload counter allocation and REPLACE defense through 0238
+
+The workload provisioner now uses update-first allocation rather than INSERT/UPSERT: an existing counter advances atomically; first use inserts version counter 2; if concurrent first-use inserts race, the loser retries as an update. Migration 0238 rejects a duplicate counter key before REPLACE conflict handling, preventing an existing counter from being reset through SQLite's REPLACE semantics. Integration tests cover sequential and concurrent issuance and reject the reset attempt. Hosted D1 concurrency remains untested.
