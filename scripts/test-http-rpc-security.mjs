@@ -1416,6 +1416,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + multiHopStartKey + "';"]);
   const multiHopJourneyId = multiHopJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!multiHopJourneyId) throw new Error("Could not recover the resolved multi-hop journey ID: " + multiHopJourneyOutput);
+  // Manual selection and the public system-recommended option must materialize the same server-owned first-hop evidence.
+  const routeSelectionPathParity = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*) FROM stockout_route_chain_hops manual JOIN stockout_route_chain_hops recommended ON manual.route_id=recommended.route_id AND manual.hop_index=recommended.hop_index AND manual.original_product_id=recommended.original_product_id AND manual.original_merchant_id=recommended.original_merchant_id AND manual.receiving_product_id=recommended.receiving_product_id AND manual.receiving_merchant_id=recommended.receiving_merchant_id AND manual.canonical_product_id=recommended.canonical_product_id AND manual.manufacturing_year=recommended.manufacturing_year AND manual.route_status_snapshot=recommended.route_status_snapshot WHERE manual.journey_id='" + fourHopJourneyId + "' AND recommended.journey_id='" + multiHopJourneyId + "' AND manual.hop_index=1 AND recommended.hop_index=1 AND manual.route_id='" + persistedRouteId + "';"]);
+  if (!routeSelectionPathParity.includes("1")) throw new Error("Manual route selection and public system-recommended route selection did not use the same immutable server-side first-hop evidence: " + routeSelectionPathParity);
   const multiHopStartReplay = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
     terminalRouteId: downstreamRouteId,
