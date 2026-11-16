@@ -5,6 +5,7 @@ import {
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
   revokeAgentWorkloadCredential, revokeAgentVerifierCredential, provisionAgentVerifierCredential,
+  listAgentVerifierSecretQuarantine, retryAgentVerifierSecretQuarantineCleanup,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -12,10 +13,12 @@ export const Route = createFileRoute("/agents")({ component: AgentControlPlanePa
 type Overview = Awaited<ReturnType<typeof getAgentControlPlaneOverview>>;
 type ReviewerGrant = Awaited<ReturnType<typeof listAgentHumanReviewerGrants>>["grants"][number];
 type RuntimeHealth = Awaited<ReturnType<typeof getAgentRuntimeHealth>>;
+type VerifierQuarantine = Awaited<ReturnType<typeof listAgentVerifierSecretQuarantine>>["quarantinedSecrets"][number];
 
 function AgentControlPlanePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reviewerGrants, setReviewerGrants] = useState<ReviewerGrant[]>([]);
+  const [verifierQuarantine, setVerifierQuarantine] = useState<VerifierQuarantine[]>([]);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealth | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -28,12 +31,13 @@ function AgentControlPlanePage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants(), getAgentRuntimeHealth()])
-      .then(([result, grantResult, healthResult]) => {
+    void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants(), getAgentRuntimeHealth(), listAgentVerifierSecretQuarantine()])
+      .then(([result, grantResult, healthResult, quarantineResult]) => {
         if (active) {
           setOverview(result);
           setReviewerGrants(grantResult.grants);
           setRuntimeHealth(healthResult);
+          setVerifierQuarantine(quarantineResult.quarantinedSecrets);
         }
       })
       .catch(() => {
@@ -52,10 +56,12 @@ function AgentControlPlanePage() {
       getAgentControlPlaneOverview(),
       listAgentHumanReviewerGrants(),
       getAgentRuntimeHealth(),
+      listAgentVerifierSecretQuarantine(),
     ]);
     setOverview(result);
     setReviewerGrants(grantResult.grants);
     setRuntimeHealth(healthResult);
+    setVerifierQuarantine(quarantineResult.quarantinedSecrets);
   }
 
   async function refreshRuntimeHealth() {
@@ -141,6 +147,25 @@ function AgentControlPlanePage() {
         : "لم يتم تغيير حالة هوية التشغيل.");
     } catch {
       setActionMessage("تعذر إلغاء اعتماد هوية التشغيل. تحقق من الاتصال وحالة السجل.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function retryVerifierSecretCleanup(reference: string) {
+    if (!window.confirm("سيُعاد تنفيذ حذف السر المعزول. سيظل الاعتماد مبطلاً حتى لو فشلت إعادة المحاولة. هل تريد المتابعة؟")) return;
+    setBusyId(reference);
+    setActionMessage(null);
+    try {
+      const result = await retryAgentVerifierSecretQuarantineCleanup({
+        data: { credentialReference: reference, idempotencyKey: crypto.randomUUID() },
+      });
+      await refreshOverview();
+      setActionMessage(result.status === "recovered" || result.status === "already_recovered"
+        ? "تم تأكيد حذف السر وإغلاق سجل العزل."
+        : "لم يعد سجل العزل موجوداً.");
+    } catch {
+      setActionMessage("تعذر تأكيد حذف السر. سيظل سجل العزل مفتوحاً لإعادة المحاولة.");
     } finally {
       setBusyId(null);
     }
@@ -443,6 +468,33 @@ function AgentControlPlanePage() {
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {verifierQuarantine.length > 0 && (
+        <section className="sw-dashboard-state">
+          <h2>أسرار المُحقِّقين المعزولة — تتطلب معالجة</h2>
+          <p>هذه المراجع لا تعني أن الاعتماد ما زال صالحاً؛ فالإبطال في قاعدة البيانات يظل نافذاً. أعد محاولة الحذف حتى يُؤكد المخزن نجاحه.</p>
+          <div className="sw-table-wrap">
+            <table className="sw-data-table">
+              <thead><tr><th>المُحقِّق</th><th>إصدار الاعتماد</th><th>سبب العزل</th><th>محاولات الحذف</th><th>آخر محاولة</th><th>الإجراء</th></tr></thead>
+              <tbody>
+                {verifierQuarantine.map((item) => (
+                  <tr key={item.credential_reference}>
+                    <td>{String(item.verifier_id)} / {String(item.verifier_version)}</td>
+                    <td>{String(item.credential_version)}</td>
+                    <td>{String(item.reason_code)}</td>
+                    <td>{String(item.cleanup_attempts)}</td>
+                    <td>{new Date(Number(item.last_failure_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                    <td><button type="button" disabled={busyId === item.credential_reference}
+                      onClick={() => void retryVerifierSecretCleanup(item.credential_reference)}>
+                      {busyId === item.credential_reference ? "جارٍ التحقق..." : "إعادة محاولة الحذف"}
+                    </button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
