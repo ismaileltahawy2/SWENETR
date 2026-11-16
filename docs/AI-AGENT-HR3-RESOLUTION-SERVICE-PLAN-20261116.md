@@ -159,11 +159,11 @@ Implemented:
 Verification:
 - Service commit `0f585101c462a32c641bd1e3096ffa66e9b629fe`: CircleCI `ci/circleci: verify` succeeded.
 - Integration test commit `7498a79ef9d1e013a7dde3f9e461d2c9c78e5770`: CircleCI `ci/circleci: verify` succeeded. The test covers independent exact-scope approval, append-only decision event, no mission-state mutation, idempotent replay, and rejection after task evidence changes.
-- A further combined negative test for self-review and expired grants was attempted at `1dc568ed2ace39c5f0c7b9a2c11f0b26e363b938` and CircleCI failed. The failure cause was not available from the exposed status/log access. Its unverified test addition was isolated and reverted at `2ae7ed20212c044a5cdab669e24e8c4a4f2828bc`; do not count that negative test as covered by the service integration suite.
+- The earlier combined negative-test attempt at `1dc568ed2ace39c5f0c7b9a2c11f0b26e363b938` failed and was reverted at `2ae7ed20212c044a5cdab669e24e8c4a4f2828bc`; its cause remains unknown. This gap was subsequently closed by distinct service-level regressions listed in the HR3 current-state reconciliation below.
 
 Remaining:
 - HR3g all-source invalidation assertions now pass on exact branch head `97c6f7fccbc6e1b8c219b584774c6a872552eb3a`.
-- Explicit service-level negative coverage for requester self-review, revoked/expired grant and altered request hash remains incomplete; do not infer those service tests from database guards.
+- [x] Service-level negative coverage for requester self-review, revoked/expired grant and altered request hash is verified at commit `b7fd7b4fdefa5bee66e7f25600f8009126b71f89`; CircleCI `verify` succeeded.
 - HR3i-b/c/d quiescence assessment, persisted freshness evidence, guarded finalization, task/mission events and competing-finalizer protection have since been implemented and individually CI-verified in the later sections below.
 - Dedicated end-to-end cancellation coverage preserving an already committed and independently verified external effect remains outstanding.
 - Keep cancellation inactive: no route/UI exposure, no production migration, and no deployment.
@@ -176,7 +176,7 @@ Remaining:
 - [x] Database guards block new task insertion, dispatch insertion/claim, lease insertion, and task transitions into claimed/running after approval.
 - [x] Existing leases may heartbeat/release; existing work is not forcibly stopped. Fence remains active pending safe finalization; no automatic un-fence/resume path exists.
 - [x] Integration test proves fence creation, allowed existing-lease heartbeat and rejection of new dispatch, new lease and task start. CircleCI passed at `4d51690cae76dc7df7d0cb8855cc9e7cf939ea9b`.
-- [ ] Remaining HR3i-b/c/d: read-only post-fence quiescence snapshot, persisted freshness binding, atomic finalization and task/mission events.
+- [x] HR3i-b/c/d later completed: read-only post-fence quiescence, persisted source-revision freshness, guarded atomic finalization and task/mission events are recorded in the sections below.
 
 The HR3i contract is recorded in `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
 
@@ -186,7 +186,7 @@ The HR3i contract is recorded in `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESC
 - [x] Added `src/lib/agents/read-agent-mission-cancellation-quiescence.server.ts` with one-batch source reads, deterministic snapshot hash, fence/decision binding, task eligibility, active lease and effect outcome checks.
 - [x] CircleCI passed for implementation commits `76f3e79f9263f362011613c6ff97ab1de753172e`, `7508916bf4a5c51f02b72f62cdd4542d9c13f9cd`, and `21d2d8b74b148ae54ae0388a971a1cc61dcbe86c`.
 - [x] Tests prove active lease blocks quiescence and queued work is eligible without mutating state; CircleCI passed at `27175cbfb1981519e5b686622995d2afb3afa822`.
-- [ ] HR3i-c: persist snapshots with source-revision CAS and freshness invalidation.
+- [x] HR3i-c completed: source-revision CAS, immutable snapshots and invalidation are verified in the section below.
 - [ ] HR3i-d: atomic finalization, task events and mission lifecycle event.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
@@ -198,7 +198,7 @@ See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRAC
 - [x] Added source-revision CAS: a snapshot can persist only at the current source revision and next evidence version; subsequent mission/task/dispatch/lease/event/effect/attempt/verifier changes block readiness.
 - [x] Added `src/lib/agents/persist-agent-mission-cancellation-quiescence.server.ts`; it persists only a quiescent server-derived snapshot and supports exact idempotent replay.
 - [x] CircleCI passed for migration hardening commits `cc96114bdc73db4b0064e6ee83ac186aba1a38ed`, `b8737f059f0e83e235f909f543a5a35716403283`, `de4807cd023134c4fad194229b1eefebc60465cc`; aggregator binding `5c008e5e63266e129aa682436ed0df6232ccdba9`; service `f1446eff30d9aec43955de88fc65a80233477963`; and integration test `f7437d4d611c1796890be5ab530bfa830014a603`.
-- [ ] HR3i-d: guarded atomic finalization with immutable finalization record, task cancellation events, mission lifecycle event and concurrent-finalizer protection.
+- [x] HR3i-d completed: guarded atomic finalization, lifecycle events and concurrent-finalizer protection are verified in the sections below.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production D1 migration or deployment.
 
@@ -210,8 +210,8 @@ See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRAC
 - [x] Added `src/lib/agents/finalize-agent-mission-cancellation.server.ts`; it re-derives the live quiescence snapshot and requires exact case/version/hash before inserting the finalization record.
 - [x] Migration CircleCI passed at `028f60486101f0ca2548821cfc08217ca790d2c6` and `cfe48d4246722d5a07de0cddb635e7df5fc8d141`; service passed at `42e00b6c056dbc029a111ec0890a46378d9ea707` and `7fcbf7ad2bc9f2a62ba4fa95ddbfa8ebf79751ea`.
 - [x] Positive finalization integration test passed CircleCI at `26762181da262863629c07f4e6c21d19c8b0eafc`.
-- [ ] Stale-snapshot finalization test `9e88c6220ceaa3cae89abe70163694f2d40dc45b` was pending at documentation time.
-- [ ] Remaining: terminal-task/effect preservation tests, concurrent finalizer tests, and exact-head CI.
+- [x] Stale-snapshot finalization regression passed at `9e88c6220ceaa3cae89abe70163694f2d40dc45b`.
+- [x] Terminal-task preservation and concurrent-finalizer tests passed at `7746dd7cbdec83a8228acdeffb75e95eea0226a7` and `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`; exact latest-head CI is tracked separately. [ ] Dedicated committed-effect end-to-end preservation remains outstanding.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No API/UI, production migration or deployment.
 
@@ -230,7 +230,7 @@ Still pending: committed-effect preservation test, concurrent finalizer race tes
 - [x] Corrected malformed escaped newline sequences in quiescence-reader calls in persistence/finalization services; both commits passed CircleCI.
 - [x] Updated fixtures for explicit server capability flags; CircleCI passed at `68e4dab29ea473bb2bde66bcf1799a4d1e6abbeb`.
 - [x] Added competing-finalizer regression with distinct idempotency keys; exactly one finalization is accepted and the competitor conflicts. CircleCI passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
-- [ ] Dedicated end-to-end cancellation test preserving an already committed and independently verified external effect remains outstanding.
+- [ ] Dedicated end-to-end cancellation test preserving an already committed and independently verified external effect remains outstanding. This is the sole remaining HR3 backend verification gap before any decision to expose cancellation through an API/UI.
 
 No production D1 migration, API/UI wiring or deployment.
 
@@ -247,3 +247,7 @@ This closeout supersedes older pending checkboxes above where later implementati
 - [ ] A new service-level negative regression for an invalidated request was attempted at `ad56a1e690ce84ee5a48537308ec5862b96afa76`; CircleCI failed, the cause could not be determined from available status access, and the test-only change was reverted at `587d12da52aa37ffc9733432e686d8f552e8f71b`. The reverted test is not counted as coverage. The reverted branch head passed CircleCI `verify`; database invalidation-trigger coverage remains separately verified.
 
 The feature must not be described as fully complete until the committed-effect preservation test and any required authorization/integration gates are closed.
+
+## HR4 read-only reviewer UI boundary
+
+The separate HR4 implementation is documented in `docs/AI-AGENT-HR4-READ-ONLY-REVIEW-EXPERIENCE-20261116.md`. Its `/agent-approvals` task detail is strictly read-only: it may display allowlisted reconciliation metadata and bounded case history, but it does not invoke the HR3 task resolver, approve/reject/cancel a task or mission, refresh evidence, retry execution, or finalize cancellation. External-effect approvals remain a separate workflow. This UI does not expose the HR3 mission-cancellation services.
