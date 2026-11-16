@@ -130,3 +130,105 @@ The complete operation remains one D1 `batch()`. Every trigger-generated row par
 - Append-only guards prevent removal of the only root or delegated-child membership.
 - Reconciliation queries return zero orphan mission rows, orphan grants, or mismatched memberships after every accepted batch.
 
+
+
+## 11. Concrete relational and JSON enforcement contract
+
+This section narrows the five-table design into SQL-level requirements without authoring an executable migration.
+
+### 11.1 Tenant-safe foreign-key shape
+
+Every tenant-owned relation must carry the tenant key through the relationship, not rely only on a globally unique identifier in application code.
+
+- Add parent-key unique indexes required by SQLite composite foreign keys: `ai_task_runs(task_id, tenant_id)`, `ai_missions(mission_id, tenant_id)`, and where needed `ai_agent_delegations(grant_id, mission_id, tenant_id)`.
+- Membership references both `(task_id, tenant_id)` and `(mission_id, tenant_id)`.
+- Grant references both parent and child `(task_id, tenant_id)` pairs and its `(mission_id, tenant_id)`.
+- Dependency edges reference both endpoint task/tenant pairs and mission/tenant.
+- Enable and verify foreign-key enforcement on every D1 connection path; do not assume that declared FKs alone prove enforcement if the connection setting is disabled.
+- Keep `child_task_id` unique and `(tenant_id, nonce)` unique. Keep membership `task_id` primary-keyed to prevent cross-mission reuse.
+
+The redundant tenant columns are intentional integrity keys, not denormalized display fields.
+
+### 11.2 JSON storage guards
+
+For `resources_json` and `capability_ids_json`, require:
+
+- `json_valid(...)` and exact top-level JSON type `array`.
+- Resource count 1–50; capability count 1–30.
+- Every resource item is an object with string `type`, `id`, and `tenantId`; optional `expectedVersion` is either absent or a non-empty bounded string.
+- Every resource `tenantId` equals the grant tenant.
+- Resource tuples are unique by the contract identity `(type,id,tenantId)`; expected-version equality is a separate exact-scope comparison, not a way to create two identities for the same resource.
+- Every capability item is a bounded non-empty string and unique.
+- Compare grant resources to parent resources and child resources to grant resources by `type`, `id`, `tenantId`, and `COALESCE(expectedVersion,NULL)`. Do not compare raw JSON text or array order.
+- Compare capability arrays as set membership using `json_each`; do not compare serialized JSON strings because order is not semantically significant.
+
+The server remains responsible for validating the full strict Zod object shape and digest before the batch. SQL guards are defense-in-depth over the persisted JSON representation.
+
+### 11.3 Mission requester is not automatically the root task principal
+
+The task envelope's `principal` identifies the task principal. V2's `requester` is separately supplied as the authenticated requester. These are not guaranteed to be the same identity: a task may run under an agent principal on behalf of a human or system requester.
+
+Therefore:
+
+- Root mission admission must take requester identity from the authenticated server context, not infer it from `ai_task_runs.principal_kind/principal_id`.
+- Persist that identity in `ai_missions.requester_kind/requester_id`.
+- Each V2 grant's requester snapshot must equal the mission requester tuple.
+- The child task principal must equal `delegate_agent_id`; the parent task principal must be agent and equal `delegated_by_agent_id`.
+- Do not add a SQL equality requirement between mission requester and root task principal.
+- A writer must authenticate the requester independently; matching a stored requester tuple is not authentication.
+
+This resolves an ambiguity in the earlier phrase "root task requester snapshot" without changing the task envelope contract.
+
+### 11.4 Policy-version binding must be immutable and meaningful
+
+The existing task contract carries `policyVersion`, while the capability registry entries have a local `version: 1`. The grant schema does not separately persist a registry digest/version. Before D3 admission is implemented, choose one of these explicit contracts:
+
+1. Define `policyVersion` as an immutable release identifier that includes the exact capability-registry version/digest used for validation; or
+2. Add a separate `capability_registry_version`/digest to the V2 grant schema and canonical digest, which would require a separately versioned V2 contract change.
+
+Do not assume the current free-form `policyVersion` automatically changes whenever capability attributes change. Until this is resolved, the trusted writer must load the exact policy release named by the task/grant and reject an unavailable or mismatched release.
+
+### 11.5 Cycle guard without delimiter-based path encoding
+
+For a proposed edge `predecessor → successor`, a cycle exists exactly when the existing graph already contains a path `successor → predecessor`.
+
+Use a recursive CTE whose recursive row is only the reached task ID and whose recursion uses `UNION` (distinct), not `UNION ALL` with delimiter-concatenated IDs. Conceptual form:
+
+```sql
+WITH RECURSIVE reachable(task_id) AS (
+  SELECT NEW.successor_task_id
+  UNION
+  SELECT edge.successor_task_id
+  FROM ai_mission_dependency_edges AS edge
+  JOIN reachable
+    ON edge.predecessor_task_id = reachable.task_id
+  WHERE edge.mission_id = NEW.mission_id
+    AND edge.tenant_id = NEW.tenant_id
+)
+SELECT EXISTS (
+  SELECT 1 FROM reachable
+  WHERE task_id = NEW.predecessor_task_id
+);
+```
+
+Reject the insert when this expression is true. Also reject self-edges and endpoints not already members of the same mission. Because a D1 batch executes statements in order, each subsequent edge trigger sees earlier edges inserted by that same batch; a later cycle-forming edge aborts the batch. Validate this exact CTE on the project's pinned SQLite/D1 engine before implementation.
+
+### 11.6 Revocation and time boundary
+
+- Grant validity is the half-open interval `issued_at <= now < expires_at`; parent and child task expiry are also exclusive upper bounds.
+- Grant insert must reject an issue time earlier than the parent's creation, a grant expiry later than the parent's expiry, a child creation outside the grant interval, and a child expiry later than grant expiry.
+- A delegated parent is eligible only if its own parent grant exists, is unrevoked and unexpired at the new grant's `issued_at`; root membership is the only no-parent-grant exception.
+- Revocation insert must use `event_id = revocation_ref`, occur no earlier than `issued_at`, and be unique per grant. The server authenticates the revocation actor; SQL validates shape and linkage only.
+- Admission and revocation racing on the same grant must serialize through D1 writes. The writer must treat a failed compare/guard as a conflict and re-read; it must not retry with a newly minted grant identity automatically.
+
+## 12. Remaining design decisions before executable SQL
+
+1. Freeze the exact policy-release / capability-registry version binding.
+2. Resolve V2 canonical sorting and publish fixed digest vectors before any grant digest is persisted.
+3. Confirm D1/SQLite support and behavior for the composite-FK, trigger-generated membership and recursive-CTE cycle guard on the pinned runtime.
+4. Define a deterministic identity format and length for generated root membership, child membership and `granted` event records; keep all generated IDs within existing column bounds.
+5. Define exact root requester acquisition and persistence as the authenticated requester, separate from task principal.
+6. Define lost-ack idempotency readback keys for root mission admission and child grant admission; preserve the same task/grant/mission IDs on retries and reject conflicting payloads.
+7. Complete the D1 test matrix for foreign-key enforcement, malformed JSON, subset equality, trigger rollback, revocation races, graph cycles and exact digest vectors.
+
+No D3 table count change is proposed. These are contract clarifications and acceptance gates, not an executable SQL migration.
