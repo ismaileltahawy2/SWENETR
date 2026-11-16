@@ -1113,3 +1113,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Added explicit interactions with existing migration families 0185–0206. Existing task state, result, plan, approval and action-manifest authorities remain unchanged; no mission status column or duplicate per-task DAG is introduced.
 - Updated D3 design document with D3b trigger-order review and acceptance criteria. This is still design-only; no migration, runtime writer, scheduler, dispatch or database mutation was performed.
 - Exact prior HEAD `42dee8533659091e634ee8b1cd1982ad0b00b5c5` had CircleCI verify success. The new D3b documentation commit requires its own exact-head check.
+
+
+
+## Mission DAG D3 V2 contract/storage parity — 2026-11-16
+
+- Compared the proposed grant schema against the exact checked-in `agent-delegation-contract-v2.ts` and `task-contract.ts` Zod contracts.
+- Recorded exact UUID/bounded-ID, requester principal, resource tuple, capability-count, mode/risk, timestamp, nonce and SHA-256 digest constraints for D3c.
+- Corrected a potential overclaim: task envelopes have no independent risk field. The grant risk ceiling is checked against registered capability risks; critical remains rejected. Do not add or infer a parent risk column.
+- Root mission admission now requires a read/prepare task with null parentTaskId; child admission requires the immutable envelope parentTaskId to match the relational grant parent. Cross-task success requires succeeded task state plus mode-matching immutable result (read=completed, prepare=needs_input).
+- No runtime or migration changes; this is a contract-parity documentation refinement only.
