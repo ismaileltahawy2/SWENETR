@@ -224,3 +224,10 @@ Regression coverage now includes populated legacy verifier versions 1 and 3, new
 Migration 0233 adds a permanent DELETE guard to `agent_verifier_credential_version_allocators`. This closes a lifecycle gap: without retaining the allocator row, a reserved version whose credential write later failed could potentially be allocated again after allocator deletion/recreation. The reservation ledger remains append-only under 0229, and allocator rows are now retained like the workload counter rows.
 
 The populated historical-upgrade fixture asserts allocator deletion fails and the allocator value remains unchanged. Exact-head CI is pending; hosted D1 recovery remains untested.
+
+
+## 2026-11-16 follow-up — verifier allocator lifecycle through 0234
+
+Migration 0233 retains verifier allocator rows permanently so a reserved-but-uncommitted version cannot be recycled by deleting and recreating its allocator. Migration 0234 requires every allocator update to advance exactly one version; failed provisioning may consume a version, but a single allocator operation cannot skip arbitrary versions. These controls complement 0229's append-only reservation ledger and 0232's constrained initial allocator value.
+
+The verifier integration and historical-upgrade fixtures now cover allocator deletion rejection, exact single-step advancement, jump rejection, rollback rejection, and reservation retention. Exact-head CI is pending. No hosted D1 database was changed.
