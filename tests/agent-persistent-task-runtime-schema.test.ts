@@ -2971,6 +2971,45 @@ describe("read-only task reconciliation evidence aggregation", () => {
     const input={requestId:request.requestId,requestSha256:request.requestSha256,
       decision:"approved" as const,reasonCode:"independent_review",
       idempotencyKey:"cancel-decision-service:approval"};
+    const selfReview=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:owner",tenantId:"tenant:test",
+    },{...input,idempotencyKey:"cancel-decision-service:self-review"});
+    expect(selfReview.status).toBe("not_authorized");
+
+    const alteredHash=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
+    },{...input,requestSha256:"f".repeat(64),idempotencyKey:"cancel-decision-service:altered-hash"});
+    expect(alteredHash.status).toBe("conflict");
+
+    db.query("INSERT INTO users (id) VALUES ('user:expired-reviewer'),('user:revoked-reviewer')").run();
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('grant:cancel-expired','user:expired-reviewer','tenant:test','cap:cancel-decision',
+       'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
+       'grant:cancel-expired:idem')`).run(now-20,now-1,now-20);
+    const expiredGrantDecision=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:expired-reviewer",tenantId:"tenant:test",
+    },{...input,idempotencyKey:"cancel-decision-service:expired-grant"});
+    expect(expiredGrantDecision.status).toBe("not_authorized");
+
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('grant:cancel-revoked','user:revoked-reviewer','tenant:test','cap:cancel-decision',
+       'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
+       'grant:cancel-revoked:idem')`).run(now-1,now+3600,now);
+    db.query(`INSERT INTO agent_reviewer_grant_events
+      (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:cancel-revoked','grant:cancel-revoked','revoked','user:owner',
+       'grant_revoked','event:cancel-revoked:idem',?)`).run(now+1);
+    const revokedGrantDecision=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:revoked-reviewer",tenantId:"tenant:test",
+    },{...input,idempotencyKey:"cancel-decision-service:revoked-grant"});
+    expect(revokedGrantDecision.status).toBe("not_authorized");
+
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },input);
