@@ -22,6 +22,7 @@ import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-p
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskReconciliationEvidence } from "../src/lib/agents/read-agent-task-reconciliation-evidence.server";
 import { persistAgentTaskReconciliationEvidence } from "../src/lib/agents/persist-agent-task-reconciliation-evidence.server";
+import { verifyAgentTaskReconciliationSnapshot } from "../src/lib/agents/verify-agent-task-reconciliation-snapshot.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -1617,6 +1618,40 @@ describe("agent task reconciliation evidence migration 0208", () => {
       caseStatus:"blocked",
     });
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(result.caseId))
+      .toEqual({status:"blocked"});
+  });
+
+  test("verifies exact current persisted no-effect snapshot", async () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    const persisted=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3b:snapshot:verified:idem",now,
+    );
+    expect(persisted.status).toBe("persisted");
+    if(persisted.status!=="persisted") return;
+
+    const verified=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
+      taskId:"task:test",caseId:persisted.caseId,
+      evidenceVersion:persisted.evidenceVersion,evidenceSha256:persisted.evidenceSha256,
+    },now);
+    expect(verified).toMatchObject({
+      status:"verified",taskId:"task:test",caseId:persisted.caseId,
+      evidenceVersion:1,aggregateClassification:"no_effects_prepared",
+    });
+
+    const wrongHash=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
+      taskId:"task:test",caseId:persisted.caseId,
+      evidenceVersion:persisted.evidenceVersion,evidenceSha256:"f".repeat(64),
+    },now);
+    expect(wrongHash.status).toBe("conflict");
+
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1);
+    const stale=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
+      taskId:"task:test",caseId:persisted.caseId,
+      evidenceVersion:persisted.evidenceVersion,evidenceSha256:persisted.evidenceSha256,
+    },now+1);
+    expect(stale.status).toBe("rejected");
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(persisted.caseId))
       .toEqual({status:"blocked"});
   });
 
