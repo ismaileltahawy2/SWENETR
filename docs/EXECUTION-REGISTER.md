@@ -6184,3 +6184,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Corrected the populated historical-upgrade fixture: attempts to change `verifier_id` and `verifier_version` now occur only after migration 0236 installs the identity-immutability trigger. Previously, foreign-key constraints could reject the mutations before the intended trigger was installed, so that assertion did not isolate the guard.
 - [ ] Exact-head CircleCI verification is pending. No production database or credential was changed.
+
+
+### Verifier allocator test-order fix and exact-head CI — 2026-11-16
+
+- [x] Historical-upgrade assertions for immutable allocator identity now execute after migration 0236 installs the trigger.
+- [x] Updated the verifier provisioner comment to describe the actual update-first allocator and first-insert race handling.
+- [x] CircleCI `ci/circleci: verify` passed on exact test-fix commit `586b3c0ab6e0181d18efe8aeb7102195a446fe5a`: https://app.circleci.com/workflow/c6c0ed6c-4282-47e8-9339-977c648556c5/job/6ecf6272-d053-4792-883a-cc057194a63d.
+- [x] Recursive inventory through migration 0239: 227 numbered SQL files, 220 unique prefixes. Historical duplicate-prefix groups and numeric gaps remain unchanged; no renumbering.
+- [ ] Hosted D1 migration and concurrency/recovery behavior remain untested.
