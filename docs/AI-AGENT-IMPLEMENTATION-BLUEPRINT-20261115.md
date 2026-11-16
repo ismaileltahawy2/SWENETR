@@ -482,3 +482,14 @@ This addendum supersedes only the affected status statements above; the original
 - Exact-head CircleCI `ci/circleci: verify` passed for credential-envelope AAD/rewrap hardening commit `19800d58a4ea2869e9a949c119559fdf7a43bafc`, race regression commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`, and the corresponding credential checkpoint update `2822cbf14f31aa6133ffeb9311294c1bc2c13477`.
 - The credential provisioning and control-plane checkpoint documents are the detailed source of truth for credential-specific implementation evidence and outstanding gates.
 - No production secret, binding, D1 migration, public release, deployment, or live workload credential issuance is authorized or claimed by this addendum.
+
+
+### Component 1 — Credential runtime and owner revocation update (2026-11-16)
+
+- [x] Added validated server-only construction of the D1 envelope adapter from protected Worker environment secrets, including bounded staged retiring-key configuration.
+- [x] Added a key-independent envelope deletion adapter so credential revocation can proceed without decrypting secrets or depending on root-key availability.
+- [x] Added owner-authenticated workload revocation server function; owner identity is session-derived, and the operation rejects cross-origin requests.
+- [x] Added owner-console workload metadata and explicit-confirmation revocation UI. No bearer token or key material is displayed in the table.
+- [x] CI passed for the runtime factory, Worker binding declarations, key config tests, revocation adapter/API/UI and same-origin guard implementation/test commits. The corresponding final checkpoint documentation CI was pending at last check.
+- [ ] Owner issuance UI and one-time bearer delivery remain gated on a reviewed same-origin/CSRF policy and ephemeral-only client handling. No browser issuance endpoint has been created.
+- [ ] Worker secrets have not been configured; no production D1 migration or deployment has occurred.
