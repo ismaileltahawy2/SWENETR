@@ -76,6 +76,12 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - The test asserts the record remains `pending` with no recovery timestamp. This preserves retry eligibility until deletion is actually confirmed.
 - Test commit `02fa7aa474c86cc848b2ba04b79c0bae0139904f` passed CircleCI verify.
 
+## Verifier provisioning audit metadata precision — 2026-11-16
+
+- Renamed the audit detail flag from the ambiguous `secretMaterialPersisted` to `plaintextSecretMaterialPersisted`. The credential secret is stored through the encrypted secret-envelope adapter; the audit flag now explicitly states only that plaintext secret bytes are not persisted in the audit/D1 record.
+- Added a regression asserting the provision audit contains the explicit plaintext flag and excludes both the bearer token and raw secret field.
+- Implementation commit `5faa235f58d3979b75456f30a594c1a1607765b6` and test commit `5ebdde9268d63ebb5707576f0a3dace352490043` passed CircleCI verify.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
