@@ -2336,6 +2336,16 @@ describe("HR3 persisted-snapshot resolution service", () => {
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
+    expect(() => db.query(`INSERT INTO agent_task_review_resolutions
+      (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
+       reconciliation_evidence_id,reconciliation_evidence_sha256,idempotency_key,
+       created_at_epoch_seconds,reconciliation_case_id,reconciliation_evidence_version,
+       reviewer_grant_id)
+      VALUES ('review:future-direct','task:test','mission:test','user:reviewer','failed',
+       'effects_reconciled',?,?, 'review:future-direct:idem',?,?,?,'review-grant:revoked-before-insert')`)
+      .run(snapshot.snapshotId,snapshot.evidenceSha256,now+1,snapshot.caseId,
+        snapshot.evidenceVersion)).toThrow();
+
     db.query(`INSERT INTO agent_reviewer_grant_events
       (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:before-direct-insert','review-grant:revoked-before-insert','revoked',
