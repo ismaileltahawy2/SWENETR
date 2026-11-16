@@ -137,7 +137,7 @@ Implemented migration `0212_agent_mission_cancellation_evidence_invalidation.sql
 - Invalidation records cannot be updated or deleted; a changed execution path requires a new cancellation request and a newly derived snapshot.
 
 Verification:
-- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves a post-request task event, a newly inserted task, and a subsequent task metadata update each create durable invalidation records; invalidation records cannot be deleted. The task-insert and task-update regression passed CircleCI `verify` at `ebbb463d49cbdee36520dc354fb9861275bfd594`. A separate attempt to test mission-row updates failed CI and was reverted; mission-row update coverage remains unverified.
+- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves a post-request task event, task insertion/update, dispatch insertion/update, and lease insertion/update each create durable invalidation records; invalidation records cannot be deleted. Task metadata invalidation passed CircleCI `verify` at `ebbb463d49cbdee36520dc354fb9861275bfd594`, dispatch invalidation at `091f5db4bd94672092952d8600cc5423c09c414c`, and lease invalidation at `6661ceeabe7b64ec945d8cb59dedd51221e1c438`. A separate attempt to test mission-row updates failed CI and was reverted; mission-row update coverage remains unverified. Effect-intent, execution-attempt, and verifier-evidence trigger coverage remains pending.
 - CircleCI `ci/circleci: verify` succeeded for migration commit `551ef40ed57fb5250c1f13d3bebabf342d9d7492` and integration-test commit `726d245c4ec6eff7d0ede718476f8c53e00f8dd8`.
 
 Remaining:
