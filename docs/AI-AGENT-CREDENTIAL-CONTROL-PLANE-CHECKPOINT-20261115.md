@@ -157,3 +157,8 @@ The owner revocation server function now rejects requests without a valid HTTP(S
 - [x] Same-origin guard implementation: `723dcea6178f5a943005913291c7f7d66804ab81` — CircleCI verify passed.
 - [x] API contract regression: `b0f86279efd3ac1bb0a002eb3a2f6a8b43b0f313` — CircleCI verify passed.
 - [ ] Apply a consistent CSRF/origin policy to any future owner issuance or other credential-mutating endpoint before exposing it.
+
+
+Final CI confirmation for the owner-console revocation refinement and architecture status update:
+- `3c132a313a7bab8aa55ab901e59f3abeb8512883` — CircleCI verify passed.
+- `3420a476beb93c7b2c5844f2a13b4e9df9029c30` — CircleCI verify passed.
