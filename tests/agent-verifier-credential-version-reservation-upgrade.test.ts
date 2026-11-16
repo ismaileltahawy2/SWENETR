@@ -10,6 +10,7 @@ const appendOnlyMigration = readMigration("0229_agent_verifier_credential_versio
 const allocatorBindingMigration = readMigration("0230_agent_verifier_credential_version_reservations_allocator_binding.sql");
 const allocatorInitializationMigration = readMigration("0232_agent_verifier_credential_allocator_initialization_guard.sql");
 const allocatorRetentionMigration = readMigration("0233_agent_verifier_credential_allocator_no_delete.sql");
+const allocatorSingleStepMigration = readMigration("0234_agent_verifier_credential_allocator_single_step.sql");
 
 describe("verifier credential reservation historical upgrade", () => {
   let db: Database | undefined;
@@ -72,6 +73,7 @@ describe("verifier credential reservation historical upgrade", () => {
     db.exec(allocatorBindingMigration);
     db.exec(allocatorInitializationMigration);
     db.exec(allocatorRetentionMigration);
+    db.exec(allocatorSingleStepMigration);
     expect(db.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
