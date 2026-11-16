@@ -310,3 +310,6 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [ ] CircleCI failed for follow-up regression-test commit `a8c30293bce5ba670aacf9911170810e730618fa`; failure cause is not yet established and the test is not counted as passed.
 - [ ] Task-level evidence aggregation across every effect attempt is not implemented. The existing boolean evidence-verifier callback remains an internal trust boundary and must not be exposed to request data.
 - [ ] No resolution UI/API route, resume workflow, external adapter execution, production migration or cron activation is enabled.
+
+- [x] Simplified the regression fixture to isolate the original requester-without-grant bypass; replacement test commit: `fc2bbca059898f63c003af307feda0080da1e639`.
+- [ ] CI status for the replacement regression-test commit had not yet been reported at the latest check. See `docs/AI-AGENT-HR0-SOURCE-AUDIT-20261116.md` for the chronology; no test-pass claim is made.
