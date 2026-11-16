@@ -252,3 +252,12 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] Resolving F→G to its own terminal route succeeds with exactly one hop; persisted evidence confirms no F→G route appears in the original A-rooted journey.
 - [x] CircleCI `ci/circleci: verify` passed for exact commit [`f20055d`](https://github.com/ismaileltahawy2/SWENETR/commit/f20055d790425f24e6ba1f09014df3f248a198b3): [CircleCI job](https://app.circleci.com/workflow/9e63c2b9-91d8-41c9-a300-2ff3a9160302/job/83a964d1-3fb6-432a-be9f-585b2bd66708).
 - [ ] This closes the same-canonical route graph mixing case for the tested Worker/D1 path. Manual/system-recommended parity and any remaining #61 review gates remain open; do not close #61 on this evidence alone.
+
+
+## Public route recommendation eligibility parity — 2026-11-16
+
+- [x] Public route discovery now applies the same aggregate canonical-product stock check and exactly-one-open-stockout-episode rule as journey resolution, for both the initial and recursive edges.
+- [x] Recommendation and journey resolution bind origin/receiver product ownership and canonical identity, and require the verified identity's manufacturing-year component to match each route edge.
+- [x] Worker/D1 regression adds extra positive-stock listings for the same canonical product under the intermediate and independent origin merchants, then verifies public recommendations suppress both stale paths.
+- [x] CircleCI `ci/circleci: verify` passed for exact implementation commit [`a0bce8d`](https://github.com/ismaileltahawy2/SWENETR/commit/a0bce8d6e4b4007a03f36f81110c567ad0cefccf): [CircleCI job](https://app.circleci.com/workflow/c3b233cd-f356-4c2e-97e3-41d363c95653/job/7fd366a8-bcdf-4631-9360-9dc50098177b).
+- [x] The corresponding Worker/D1 test checkpoint passed at [`4fb713e`](https://github.com/ismaileltahawy2/SWENETR/commit/4fb713ef0f3c03116a28a1c4ad8c79a5d1d7a3df): [CircleCI job](https://app.circleci.com/workflow/bae619a7-78a6-456f-8c7c-a9315f0dd3e4/job/a1c3da04-61cf-49e1-97e9-548e218e0e80).
