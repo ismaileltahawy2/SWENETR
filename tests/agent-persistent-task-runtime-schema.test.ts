@@ -1609,7 +1609,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .run(now,now)).toThrow();
   });
 
-  test("accepts persisted no_effect_proven evidence and blocks integrity_error", () => {
+  test("accepts persisted no_effect_proven evidence for human review", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
     insertCase(now);
@@ -1618,10 +1618,17 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({status:"ready_for_review",current_evidence_version:1});
     expect(db.query("SELECT aggregate_classification FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'").get())
       .toEqual({aggregate_classification:"no_effect_proven"});
-    db.query("UPDATE agent_task_reconciliation_cases SET status='blocked' WHERE case_id='case:test'").run();
-    insertSnapshot(now,{version:2,classification:"integrity_error"});
+  });
+
+  test("persists integrity_error evidence without allowing human review", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now,{classification:"integrity_error"});
     expect(db.query("SELECT status,current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
-      .toEqual({status:"blocked",current_evidence_version:2});
+      .toEqual({status:"blocked",current_evidence_version:1});
+    expect(db.query("SELECT aggregate_classification FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'").get())
+      .toEqual({aggregate_classification:"integrity_error"});
   });
 
   test("keeps unknown and partial effect snapshots blocked", () => {
