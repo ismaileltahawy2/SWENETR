@@ -1637,7 +1637,15 @@ describe("read-only task reconciliation evidence aggregation", () => {
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
 
-    const first=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    const adapter=makeD1Adapter(db);
+    let batchCalls=0;
+    const originalBatch=adapter.batch.bind(adapter);
+    adapter.batch=(statements => {
+      batchCalls+=1;
+      return originalBatch(statements);
+    }) as typeof adapter.batch;
+    const first=await readAgentTaskReconciliationEvidence(adapter,"task:test",now);
+    expect(batchCalls).toBe(1);
     expect(first.status).toBe("available");
     if(first.status!=="available") return;
     expect(first.snapshot).toMatchObject({
