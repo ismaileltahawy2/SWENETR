@@ -91,7 +91,9 @@ export async function finalizeAgentMissionCancellation(
      caseRow.source_revision!==caseRow.current_source_revision||
      caseRow.classification!=="quiescent") return {status:"stale_evidence"};
 
-  const assessment=await readAgentMissionCancellationQuiescence(db,{\n    authenticated:true,tenantId:finalizer.tenantId,canReadCancellationQuiescence:true,\n  },{
+  const assessment=await readAgentMissionCancellationQuiescence(db,{
+    authenticated:true,tenantId:finalizer.tenantId,canReadCancellationQuiescence:true,
+  },{
     missionId:caseRow.mission_id,decisionId:caseRow.decision_id,
   });
   if(assessment.status!=="available") return {status:assessment.status};
