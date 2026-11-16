@@ -105,8 +105,15 @@ export async function readAgentRuntimeHealth(
         GROUP BY task.assigned_agent_id
         HAVING COUNT(*)>=3
       )) AS repeated_failure_agents,
-      COALESCE((SELECT MAX(0,?-updated_at_epoch_seconds) FROM agent_tasks
-        WHERE status='needs_human_review'),0) AS oldest_human_review_age_seconds,
+      COALESCE((SELECT MAX(MAX(0,?-review_event.created_at_epoch_seconds))
+        FROM agent_tasks reviewed_task
+        JOIN agent_task_events review_event ON review_event.event_id=(
+          SELECT event.event_id FROM agent_task_events event
+          WHERE event.task_id=reviewed_task.task_id
+            AND event.to_status='needs_human_review'
+          ORDER BY event.created_at_epoch_seconds DESC,event.event_id DESC LIMIT 1
+        )
+        WHERE reviewed_task.status='needs_human_review'),0) AS oldest_human_review_age_seconds,
       COALESCE((SELECT MAX(0,?-created_at_epoch_seconds) FROM agent_effect_intents
         WHERE status='approval_pending'),0) AS oldest_pending_approval_age_seconds`,
   ).bind(now,now,now,staleBefore,now,now,now-3600,now,now).first<HealthCounts>();
