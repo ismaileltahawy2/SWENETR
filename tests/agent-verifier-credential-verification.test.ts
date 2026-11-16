@@ -47,6 +47,10 @@ const versionAllocatorInitializationMigration = readFileSync(
   join(import.meta.dir, "../migrations/0232_agent_verifier_credential_allocator_initialization_guard.sql"),
   "utf8",
 );
+const versionAllocatorRetentionMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0233_agent_verifier_credential_allocator_no_delete.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -224,6 +228,7 @@ function seed() {
   sqlite.exec(versionReservationImmutabilityMigration);
   sqlite.exec(versionReservationAllocatorBindingMigration);
   sqlite.exec(versionAllocatorInitializationMigration);
+  sqlite.exec(versionAllocatorRetentionMigration);
 }
 
 beforeEach(() => {
