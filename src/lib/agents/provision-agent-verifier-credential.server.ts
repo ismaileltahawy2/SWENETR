@@ -7,6 +7,7 @@
  * a server-owned secret-store implementation.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
 
 export interface AgentVerifierSecretStore {
   /** Must consume/copy or encrypt the caller-owned bytes before resolving. */
@@ -290,7 +291,16 @@ export async function provisionAgentVerifierCredential(
     if(secretWriteAttempted) {
       try { await secretStore.delete({reference:credentialReference}); }
       catch {
-        throw new Error("Verifier credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
+        try {
+          await recordAgentVerifierSecretQuarantine(db, {
+            credentialReference, verifierId: input.verifierId,
+            verifierVersion: input.verifierVersion, credentialVersion,
+            reasonCode: "provision_cleanup_failed", nowEpochSeconds: now,
+          });
+        } catch {
+          throw new Error("Verifier credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed.");
+        }
+        throw new Error("Verifier credential provisioning failed; secret reference was durably quarantined for cleanup.");
       }
     }
     throw error;
