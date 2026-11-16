@@ -236,3 +236,12 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Added parent mission synchronization after an unclaimed dispatch expires. The task/dispatch/event recovery batch remains the authoritative state transition; aggregate sync is a subsequent read-model reconciliation and reports `updated`, `unchanged`, or `pending` explicitly.
 - [x] Added regression assertions for a single-task mission: expired dispatch closes the task as `expired`, advances the parent mission to `failed`, and appends exactly the matching mission lifecycle event.
 - [ ] CircleCI for this recovery integration pending. Local Bun and production D1 remain unverified.
+
+
+### Bounded mission recovery sweep — 2026-11-16
+
+- [x] Added `recover-expired-mission-work.server.ts`: a server-only, tenant-scoped recovery sweep requiring an authenticated scheduler principal and explicit recovery authority.
+- [x] The sweep examines at most 25 records per invocation, prioritizes expired unclaimed dispatches, then expired worker leases, and invokes the existing evidence-preserving recovery primitives.
+- [x] It never retries, redispatches, resumes or executes work. A lease that expired after execution began remains quarantined in `needs_human_review`.
+- [x] Added tests for tenant isolation, bounded-input validation, dispatch expiry, and uncertain running-lease quarantine with parent mission reconciliation.
+- [ ] CircleCI for this sweep and regression suite pending. No local Bun run or production scheduler wiring is claimed.
