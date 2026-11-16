@@ -27,6 +27,22 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("revokeWorkloadCredential(db");
   });
 
+  test("exposes verifier bearer issuance only through owner authentication and one-time response", () => {
+    const start = api.indexOf("export const provisionAgentVerifierCredential");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireSameOriginRequest()");
+    expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler).toContain("createAgentVerifierSecretEnvelopeStore(db, env)");
+    expect(handler).toContain("provisionVerifierCredential(db, secretStore");
+    expect(handler).toContain('issuer: "swenetr-agent-verifier-issuer"');
+    expect(handler).toContain('audience: "swenetr-agent-effect-verification"');
+    expect(handler).toContain("bearerToken: issued.bearerToken");
+    expect(handler).toContain('delivery: "one_time_owner_response"');
+    expect(handler).not.toContain("data.actorUserId");
+    expect(handler).not.toContain("console.");
+  });
+
   test("exposes verifier credential revocation only through the owner session and same-origin boundary", () => {
     const start = api.indexOf("export const revokeAgentVerifierCredential");
     const handler = api.slice(start);
@@ -118,6 +134,10 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("هويات تشغيل الوكلاء");
     expect(page).toContain("overview.workloads.map");
     expect(page).toContain("overview.verifierCredentials.map");
+    expect(page).toContain("provisionAgentVerifierCredential");
+    expect(page).toContain("إصدار الرمز لمرة واحدة");
+    expect(page).toContain("نسخ الرمز وإخفاؤه");
+    expect(page).toContain("setOneTimeVerifierToken(null)");
     expect(page).toContain("revokeAgentVerifierCredential");
     expect(page).toContain("إبطال اعتماد المُحقِّق");
     expect(page).toContain("revokeAgentWorkloadCredential");
