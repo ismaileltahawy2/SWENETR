@@ -1372,6 +1372,7 @@ export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ me
     setResponseHeader("Pragma", "no-cache");
     await requireConfiguredOwner();
     const env = bindings();
+    await createAgentVerifierSecretEnvelopeStore(requireDatabase(), env);
     const ids = await readAgentEnvelopeRetiringRootKeyIds(env);
     return {
       retiringRootKeyIds: ids,
