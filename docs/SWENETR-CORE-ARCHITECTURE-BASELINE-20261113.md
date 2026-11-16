@@ -381,3 +381,8 @@ The canonical D3 schema's earlier admission steps are reconciled: mission insert
 ### D3c task-envelope parity guard
 
 D3 admission triggers must not rely on `json_valid(envelope_json)` alone. They must compare persisted task identity columns to the corresponding JSON fields, validate mode/policy/correlation/timestamp parity, and distinguish an explicit root `parentTaskId: null` from a missing key. Delegated child parentTaskId must equal the grant's relational parent ID. This closes a direct-SQL consistency gap in the D3 write boundary; no existing task migration or runtime behavior was changed.
+
+
+### D3c trigger-owned admission smoke test
+
+The canonical D3 sequence is reconciled: mission insertion owns root membership creation; grant insertion owns both the granted event and delegated-child membership. A minimal in-memory SQLite 3.46.1 model passed valid admission and demonstrated rollback when either trigger-generated event or membership insertion was forced to fail. This is not a D1 compatibility result; the pinned local D1 harness remains mandatory before migration 0207.
