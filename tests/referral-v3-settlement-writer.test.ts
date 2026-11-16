@@ -632,7 +632,7 @@ test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async 
   }
 });
 
-function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean; failCashlessLineInsert?: boolean } = {}) {
+function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean; failCashlessLineInsert?: boolean; failCommitTransition?: boolean } = {}) {
   let loseAcknowledgement = options.loseAcknowledgement ?? false;
   if (options.failLineInsert) {
     sqlite.exec(`CREATE TRIGGER injected_v3_line_failure BEFORE INSERT ON commission_referral_v3_settlement_lines
@@ -641,6 +641,11 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
   if (options.failCashlessLineInsert) {
     sqlite.exec(`CREATE TRIGGER injected_v3_cashless_line_failure BEFORE INSERT ON commission_referral_v3_tahawy_only_settlement_lines
       BEGIN SELECT RAISE(ABORT,'injected V3 cashless line failure'); END`);
+  }
+  if (options.failCommitTransition) {
+    sqlite.exec(`CREATE TRIGGER injected_v3_commit_transition_failure BEFORE UPDATE OF status ON commission_referral_v3_settlements
+      WHEN NEW.status='committed'
+      BEGIN SELECT RAISE(ABORT,'injected V3 final commit transition failure'); END`);
   }
   const adapter = {
     prepare(sql: string) {
@@ -1091,6 +1096,30 @@ test("V3 writer rolls back all settlement facts on a line failure", async () => 
       .toEqual({ count: 0 });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines").get())
       .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 writer rolls back every destination and TAHAWY hold when the final commit transition fails", async () => {
+  const sqlite = createDatabase();
+  try {
+    const result = await persistReferralV3SettlementPlan(
+      createD1Adapter(sqlite, { failCommitTransition: true }),
+      await createPayload(),
+    );
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    for (const table of [
+      "commission_referral_v3_settlements",
+      "commission_referral_v3_pool_transfers",
+      "commission_referral_v3_settlement_lines",
+      "commission_referral_v3_tahawy_holds",
+      "commission_referral_v3_tahawy_hold_lines",
+    ]) {
+      expect(sqlite.query(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count: 0 });
+    }
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
   } finally {
