@@ -573,6 +573,11 @@ describe("persistent agent task runtime migration 0186", () => {
       taskId: "task:test", dispatchId: "dispatch:expired", idempotencyKey: "dispatch:recovery:idem",
     });
     expect(result.status).toBe("expired");
+    expect(result).toMatchObject({missionAggregateSync:"updated"});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"failed"});
+    expect(db.query("SELECT from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").get())
+      .toEqual({from_status:"queued",to_status:"failed",reason_code:"task_aggregate_reconciled"});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "expired" });
     expect(db.query("SELECT status FROM agent_task_dispatches WHERE dispatch_id='dispatch:expired'").get()).toEqual({ status: "expired" });
     expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:test'").get()).toEqual({ count: 1 });
