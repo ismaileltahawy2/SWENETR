@@ -335,3 +335,20 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] To avoid leaving unverified runtime code on the working branch, the unverified reader and its tests were reverted in commit `947fcaed9f2283d267602cc63f617c1fc061999d`. The migration and its passing SQLite tests remain.
 - [ ] HR2b remains open. Reintroduce the read-only builder only after the exact failed job can be diagnosed and its targeted test/typecheck can be run reliably.
 - [ ] No reconciliation decision route, task retry/resume, provider call, production D1 migration or public deployment was enabled.
+
+
+### HR2b — read-only task evidence aggregation — 2026-11-16 (verification pending)
+
+- [x] Added `src/lib/agents/read-agent-task-reconciliation-evidence.server.ts` as a read-only aggregator over the quarantined task, effect intents, execution attempts, verifier observations, task leases and dispatches.
+- [x] The aggregator validates task/mission tenant agreement, task input digest, effect and payload digests, attempt-to-lease identity/generation, and verification-to-effect digest binding.
+- [x] The aggregate is fail-closed: `confirmed_not_applied` is not treated as retry authorization or proof of no effect; a committed effect requires matching attempt outcome, external reference and `confirmed_applied` evidence; unknown and conflicting states remain blocked.
+- [x] The returned evidence document is canonicalized and SHA-256 digested. The module performs no writes and does not invoke providers.
+- [x] Added tests for deterministic empty-effect quarantine snapshots, request validation, and the absence of snapshot/case writes from the read path.
+- [ ] CircleCI verification for commit `b9d61f900d54b41e8f999d76ba9c5ffa1f9892ac` was pending at the latest check; do not count HR2b as CI-verified until the exact commit reports success.
+- [ ] Local Bun test/typecheck was not run in this environment.
+
+#### Evidence-model constraint discovered during HR2b
+
+- The current migration `0200_agent_effect_execution_attempts.sql` declares `effect_id TEXT NOT NULL UNIQUE`; therefore the persisted model currently allows at most one execution-attempt row per effect intent.
+- HR1's canonical contract speaks about collecting every attempt, but the present schema cannot represent multiple attempts for one effect. The reader currently preserves all persisted rows it receives, while the data model itself remains one-attempt-per-effect.
+- Before permitting any retry or multi-attempt execution design, a separate architecture decision and migration must define attempt numbering, lease-generation binding, idempotency, and the no-blind-retry invariant. No such permission is introduced by HR2b.
