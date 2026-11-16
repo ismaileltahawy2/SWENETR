@@ -6,6 +6,7 @@
  * have been reconciled. Unknown outcomes must go to human review instead.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { syncAgentMissionAggregateForTask } from "./sync-agent-mission-aggregate.server";
 
 export interface FailAgentTaskInput {
   readonly taskId: string;
@@ -22,7 +23,7 @@ export interface FailAgentTaskInput {
 }
 
 export type FailAgentTaskResult =
-  | { readonly status: "failed" }
+  | { readonly status: "failed"; readonly missionAggregateSync: "updated" | "unchanged" | "pending" }
   | { readonly status: "rejected" | "invalid_request" };
 
 interface FailureRow {
@@ -181,5 +182,6 @@ export async function failAgentTask(
   if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
-  return { status: "failed" };
+  const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
+  return { status: "failed", missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
 }
