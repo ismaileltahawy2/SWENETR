@@ -204,3 +204,14 @@ The verifier credential path previously had only an injected secret-store interf
 - [x] CI passed for verifier identity-binding changes `2d9a9a4deb43c2503a809f695614bafe9b9f463a`, `4aabf3e44ada7173f49d6e16d586f41c671ba9e0`, migration `86e2cc9229c5ab0aa6903f90cf948e64939eb856`, adapter `18241ffbaee73a375a642876fb3818dbd70fb719`, factory `04c8095461bca4a8715e382e347ab3e24cc47763`, runtime accessor `dea393821d6de900d4f05222dc7cc562dfe5845b`, envelope tests `0e145de089517866710b91152868a3747246121d`, deletion adapter `9824bdaaa379da69d9c2ae2210dd7b8f7e818aa1`, deletion regression `19a7bf76c615117f9076f2646fd0a86e1bd98580`, and rewrap implementation `9252828655911b8ff9a01e0af303c475d7a4d9e7`.
 - [ ] Rewrap regression `378156ee55093d4d46f171064412acc7f4c591cc` — CI pending at checkpoint.
 - [ ] No production migration or secret configuration has been applied. Owner-authorized verifier issuance/revocation routes and secure one-time delivery remain separate work.
+
+
+## Owner-managed verifier revocation — 2026-11-16
+
+- [x] The owner overview now includes verifier credential metadata (verifier/version, credential version, source system, status and expiry) without exposing credential references or secrets.
+- [x] Added a same-origin, owner-session-authenticated verifier credential revocation server function.
+- [x] Revocation uses the key-independent verifier envelope deleter, so D1 revocation and envelope cleanup do not require decrypting the secret or loading root keys.
+- [x] Added an owner-console table with explicit confirmation before revoking a verifier credential.
+- [x] API, UI and secret-deletion wiring commits passed CircleCI: `bf25e62b5fae4556ddf3ab216d601f7fa0bc4777` and `ae7878ae06f2c6f020686e443685cf90589dbf10`.
+- [ ] Contract regression `0a6b9ac2bea91d172b67934b577b1af158044696` — CI pending at checkpoint.
+- [ ] No verifier issuance endpoint or one-time bearer delivery is exposed. No production migration, protected secret configuration or deployment has been performed.
