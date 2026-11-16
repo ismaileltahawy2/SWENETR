@@ -89,20 +89,46 @@ export async function provisionAgentWorkloadCredential(
     throw new Error("Workload credential provisioning idempotency key has already been used; the one-time bearer token cannot be reissued.");
   }
 
-  const allocation = await db.prepare(
-    `INSERT INTO agent_workload_credential_version_counters
-       (agent_id,next_version,updated_at_epoch_seconds)
-     SELECT ?,2,? WHERE EXISTS (
-       SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active'
+  // Update an existing counter first. This avoids INSERT ... ON CONFLICT, whose
+  // BEFORE INSERT trigger path is indistinguishable from INSERT OR REPLACE in SQLite.
+  let allocation = await db.prepare(
+    `UPDATE agent_workload_credential_version_counters
+     SET next_version=next_version+1,
+         updated_at_epoch_seconds=MAX(updated_at_epoch_seconds,?)
+     WHERE agent_id=? AND EXISTS (
+       SELECT 1 FROM agent_registry
+       WHERE agent_id=? AND lifecycle_state='active'
      )
-     ON CONFLICT(agent_id) DO UPDATE SET
-       next_version=agent_workload_credential_version_counters.next_version+1,
-       updated_at_epoch_seconds=MAX(
-         agent_workload_credential_version_counters.updated_at_epoch_seconds,
-         excluded.updated_at_epoch_seconds
-       )
      RETURNING next_version-1 AS credential_version`,
-  ).bind(input.agentId,now,input.agentId).first<{credential_version:number}>();
+  ).bind(now,input.agentId,input.agentId).first<{credential_version:number}>();
+
+  if (!allocation) {
+    try {
+      allocation = await db.prepare(
+        `INSERT INTO agent_workload_credential_version_counters
+           (agent_id,next_version,updated_at_epoch_seconds)
+         SELECT ?,2,? WHERE EXISTS (
+           SELECT 1 FROM agent_registry
+           WHERE agent_id=? AND lifecycle_state='active'
+         )
+         RETURNING 1 AS credential_version`,
+      ).bind(input.agentId,now,input.agentId).first<{credential_version:number}>();
+    } catch (insertError) {
+      // A concurrent first provision may have inserted the counter after UPDATE
+      // returned no row. Retry as an UPDATE; otherwise preserve the original error.
+      allocation = await db.prepare(
+        `UPDATE agent_workload_credential_version_counters
+         SET next_version=next_version+1,
+             updated_at_epoch_seconds=MAX(updated_at_epoch_seconds,?)
+         WHERE agent_id=? AND EXISTS (
+           SELECT 1 FROM agent_registry
+           WHERE agent_id=? AND lifecycle_state='active'
+         )
+         RETURNING next_version-1 AS credential_version`,
+      ).bind(now,input.agentId,input.agentId).first<{credential_version:number}>();
+      if (!allocation) throw insertError;
+    }
+  }
   const credentialVersion=Number(allocation?.credential_version);
   if (!Number.isSafeInteger(credentialVersion) || credentialVersion < 1) {
     throw new Error("Unable to reserve a unique workload credential version.");
