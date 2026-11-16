@@ -361,3 +361,50 @@ Ordered gates:
 - **D4 — scheduler:** separate architecture and authorization review; remains disabled until persistence, concurrency, revocation and recovery are proven.
 
 **Current disposition:** D3 logical design is documented. Migration implementation, local D1 execution, scheduler, dispatch and production changes remain not performed.
+
+
+## 5. D3c consolidated admission and SQL-integrity contract — 2026-11-16
+
+This section supersedes the earlier manual membership insert steps in Sections 4.1, 4.2 and the D3b insertion-order description wherever they conflict. The five-table design remains unchanged.
+
+### 5.1 Trigger-owned membership completion
+
+- `AFTER INSERT ON ai_missions` creates the deterministic `root` membership. The mission insert guard validates the existing root task and authenticated requester/policy/correlation context; the membership guard validates the exact root task, mission and tenant tuple. The root writer does not separately insert membership.
+- `AFTER INSERT ON ai_agent_delegations` creates the deterministic `granted` event and the deterministic `delegated_child` membership in the same statement transaction. The grant guard validates an existing parent membership and child task row. The membership guard validates the just-inserted grant tuple. The child writer does not separately insert either derived row.
+- Trigger-generated IDs must be deterministic, stable on replay, and within the destination column bounds. Caller-supplied duplicate event or membership rows must fail through primary/unique constraints.
+- Append-only triggers prevent update/deletion of memberships and delegation events. Revocation remains a separately authenticated append-only event.
+
+### 5.2 Consolidated atomic admission order
+
+**Root mission:** insert task queued/version 0 → insert initial queued event → insert mission. The mission trigger inserts root membership.
+
+**Delegated child:** insert child task queued/version 0 → insert initial queued event → insert grant. The grant trigger inserts the granted event and child membership. Insert cross-task dependency edges only after both endpoints are members.
+
+All statements are submitted in one D1 `batch()`. A trigger failure, uniqueness conflict, FK violation or cycle rejection must roll back every earlier statement in that batch. A retry after a lost acknowledgement reads back by the original stable mission/task/grant IDs and verifies exact payload identity; it does not generate replacement IDs or widen scope.
+
+### 5.3 Relational integrity
+
+Use composite tenant-aware foreign keys for task, mission, grant and edge references, backed by the corresponding parent unique indexes. Membership `task_id` remains the primary key; grant `child_task_id` and `(tenant_id,nonce)` remain unique. Verify foreign-key enforcement on every D1 connection path.
+
+Grant JSON columns must be valid bounded arrays with strict element shapes, bounded counts and unique resource/capability identities. Scope comparisons operate on typed fields via `json_each`, including exact nullable `expectedVersion`; raw JSON string or array-order equality is prohibited.
+
+### 5.4 Requester and policy authority
+
+V2 authenticated `requester` is distinct from the task envelope `principal`. The root mission requester comes from authenticated server context and is not inferred from the root task principal. Every grant requester snapshot must equal the mission requester; parent/child task principals are separately bound to delegator/delegate agent identities.
+
+The task/grant `policyVersion` must resolve to an immutable policy release that pins the capability-registry interpretation. The current registry's local `version: 1` field alone does not establish that arbitrary `policyVersion` strings change when capability attributes change. Resolve this release-binding contract before writing a persistence migration.
+
+### 5.5 Cross-task cycle enforcement
+
+For a candidate edge `predecessor → successor`, reject when the existing graph already has a path from successor to predecessor. The SQL trigger should use a recursive CTE over reached task IDs with `UNION` deduplication, not delimiter-concatenated paths. It must also reject self-edges and endpoints outside the same mission/tenant. Verify the exact CTE on the pinned D1/SQLite engine; a D1 batch inserting multiple edges must reject and roll back if any later edge closes a cycle.
+
+### 5.6 V2 digest compatibility gate
+
+The current V2 canonical serializer uses default `localeCompare` for resource-key ordering and has no fixed cross-runtime canonical-byte test vectors. Before persisting grants, define locale-independent ordering and publish fixed SHA-256 vectors in Bun and Worker runtimes. Any change to canonical bytes is a V2 compatibility decision, not an incidental refactor.
+
+### 5.7 Explicit non-claims and pre-migration gates
+
+- SQL can enforce persisted tuple, tenant, time, subset, uniqueness, append-only and graph invariants. It cannot authenticate the requester/revocation actor or independently resolve capability registry semantics; the trusted writer must do so at the final admission boundary.
+- No mission status column, duplicate per-task step DAG, execution mode, scheduler, dispatch or business command is introduced.
+- Before migration 0207: close policy-release binding; freeze V2 digest vectors; test trigger-generated memberships/events, composite FKs, JSON guards, revocation races, lost-ack recovery, cycle rejection and full-batch rollback with the pinned local D1 harness.
+- No migration, runtime writer, test execution, database mutation or production behavior is authorized by this design addendum.
