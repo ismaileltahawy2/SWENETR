@@ -215,6 +215,81 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
     }
   }
 
+  /** Re-wrap verifier DEKs without changing secret ciphertext or verifier AAD. */
+  async rewrapBatch(limit = 25): Promise<{ migrated: number; remaining: number }> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("Verifier envelope rewrap batch size must be between 1 and 100.");
+    }
+    const rows = await this.db.prepare(
+      `SELECT credential_reference,credential_version,verifier_id,verifier_version,
+              verifier_grant_id,attempt_id,effect_id,root_key_id,wrapped_dek_nonce,
+              wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,
+              schema_version,algorithm
+       FROM agent_verifier_secret_envelopes
+       WHERE root_key_id<>? ORDER BY created_at_epoch_seconds,credential_reference LIMIT ?`,
+    ).bind(this.activeRootKeyId,limit).all<{
+      credential_reference:string; credential_version:number; verifier_id:string; verifier_version:string;
+      verifier_grant_id:string; attempt_id:string; effect_id:string; root_key_id:string;
+      wrapped_dek_nonce:ArrayBuffer; wrapped_dek_ciphertext:ArrayBuffer; secret_nonce:ArrayBuffer;
+      secret_ciphertext:ArrayBuffer; created_at_epoch_seconds:number; schema_version:number; algorithm:string;
+    }>();
+    const selected = rows.results ?? [];
+    if (selected.length === 0) return { migrated:0, remaining:0 };
+    const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
+    const statements = [];
+    for (const row of selected) {
+      if (row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
+        throw new Error("Cannot rewrap verifier envelope with unsupported metadata or unavailable retiring key.");
+      }
+      const identity = [
+        row.credential_reference,row.verifier_id,row.verifier_version,row.credential_version,
+        row.verifier_grant_id,row.attempt_id,row.effect_id,
+      ] as const;
+      const oldRootKey = await this.rootKeys.get(row.root_key_id)!;
+      const rawDek = bytes(await crypto.subtle.decrypt(
+        { name:"AES-GCM",iv:new Uint8Array(row.wrapped_dek_nonce),additionalData:verifierDekAad(...identity,row.root_key_id),tagLength:128 },
+        oldRootKey,row.wrapped_dek_ciphertext,
+      ));
+      try {
+        const nextNonce = crypto.getRandomValues(new Uint8Array(12));
+        const nextWrappedDek = bytes(await crypto.subtle.encrypt(
+          { name:"AES-GCM",iv:nextNonce,additionalData:verifierDekAad(...identity,this.activeRootKeyId),tagLength:128 },
+          activeRootKey,rawDek,
+        ));
+        statements.push(this.db.prepare(
+          "DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=? AND root_key_id=?",
+        ).bind(row.credential_reference,row.root_key_id));
+        statements.push(this.db.prepare(
+          `INSERT INTO agent_verifier_secret_envelopes
+           (credential_reference,credential_version,schema_version,algorithm,root_key_id,
+            wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,
+            created_at_epoch_seconds,verifier_id,verifier_version,verifier_grant_id,attempt_id,effect_id)
+           SELECT ?,?,1,'AES-256-GCM',?,?,?,?,?,?,?,?,?,? WHERE changes()=1`,
+        ).bind(
+          row.credential_reference,row.credential_version,this.activeRootKeyId,nextNonce,nextWrappedDek,
+          row.secret_nonce,row.secret_ciphertext,row.created_at_epoch_seconds,row.verifier_id,
+          row.verifier_version,row.verifier_grant_id,row.attempt_id,row.effect_id,
+        ));
+      } finally {
+        rawDek.fill(0);
+      }
+    }
+    const results = await this.db.batch(statements);
+    let migrated = 0;
+    for (let index=0; index<results.length; index+=2) {
+      const deleted = results[index]?.meta?.changes ?? 0;
+      const inserted = results[index+1]?.meta?.changes ?? 0;
+      if (deleted !== inserted || (deleted !== 0 && deleted !== 1)) {
+        throw new Error("Verifier envelope rewrap returned an inconsistent row replacement result.");
+      }
+      migrated += inserted;
+    }
+    const remainingRow = await this.db.prepare(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE root_key_id<>?",
+    ).bind(this.activeRootKeyId).first<{count:number}>();
+    return { migrated, remaining:Number(remainingRow?.count ?? 0) };
+  }
+
   async delete(input: { reference: string }): Promise<void> {
     if (!input.reference || input.reference.length > 300) throw new Error("Invalid verifier secret reference.");
     await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
