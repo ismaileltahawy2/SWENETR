@@ -137,12 +137,12 @@ Implemented migration `0212_agent_mission_cancellation_evidence_invalidation.sql
 - Invalidation records cannot be updated or deleted; a changed execution path requires a new cancellation request and a newly derived snapshot.
 
 Verification:
-- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves a post-request task event, task insertion/update, dispatch insertion/update, and lease insertion/update each create durable invalidation records; invalidation records cannot be deleted. Task metadata invalidation passed CircleCI `verify` at `ebbb463d49cbdee36520dc354fb9861275bfd594`, dispatch invalidation at `091f5db4bd94672092952d8600cc5423c09c414c`, and lease invalidation at `6661ceeabe7b64ec945d8cb59dedd51221e1c438`. A separate attempt to test mission-row updates failed CI and was reverted; mission-row update coverage remains unverified. Effect-intent, execution-attempt, and verifier-evidence trigger coverage remains pending.
+- Integration coverage is now complete for the migration's invalidation sources. The all-sources regression in `tests/agent-persistent-task-runtime-schema.test.ts` creates a live task/dispatch/lease/effect fixture, persists a cancellation request, then independently mutates the mission, task, dispatch, lease, effect intent, execution attempt and verifier evidence. It asserts all 11 expected source/operation records: mission UPDATE; task UPDATE; dispatch INSERT/UPDATE; lease INSERT/UPDATE; effect-intent INSERT/UPDATE; execution-attempt INSERT/UPDATE; verification-evidence INSERT. Separate tests cover post-request task-event INSERT, task INSERT and invalidation-record delete rejection. The complete current branch head `97c6f7fccbc6e1b8c219b584774c6a872552eb3a` passed CircleCI `ci/circleci: verify`. Earlier failed mission-update probe `c69cf8fa90d0862d638bc025b4e7c7fffb2a3da4` was isolated/reverted and is superseded by the passing all-sources regression at the current head.
 - CircleCI `ci/circleci: verify` succeeded for migration commit `551ef40ed57fb5250c1f13d3bebabf342d9d7492` and integration-test commit `726d245c4ec6eff7d0ede718476f8c53e00f8dd8`.
 
 Remaining:
-- The independent reviewer decision service and full end-to-end coverage for every invalidation source are still pending.
-- Quiescence proof, safe cancellation finalization, API/UI wiring, and production migration/deployment are not implemented.
+- HR3g invalidation-trigger coverage is verified at the current branch head; this does not by itself prove cancellation finalization or external-effect preservation.
+- API/UI wiring remains intentionally absent. Production D1 migration and deployment remain unperformed and require separate authorization.
 
 
 ## HR3h — independent mission-cancellation reviewer decision service (2026-11-16)
@@ -162,9 +162,10 @@ Verification:
 - A further combined negative test for self-review and expired grants was attempted at `1dc568ed2ace39c5f0c7b9a2c11f0b26e363b938` and CircleCI failed. The failure cause was not available from the exposed status/log access. Its unverified test addition was isolated and reverted at `2ae7ed20212c044a5cdab669e24e8c4a4f2828bc`; do not count that negative test as covered by the service integration suite.
 
 Remaining:
-- Verify all HR3g invalidation-source assertions on exact-head CI.
-- Add explicit negative tests for requester self-review, revoked/expired grant, altered request hash, and invalidated request through the new service (the database migration has separate grant and stale-request guards).
-- Implement a safe quiescence proof over fresh task/dispatch/lease/effect/attempt/verifier state, then a separate guarded finalization service and mission lifecycle event.
+- HR3g all-source invalidation assertions now pass on exact branch head `97c6f7fccbc6e1b8c219b584774c6a872552eb3a`.
+- Explicit service-level negative coverage for requester self-review, revoked/expired grant and altered request hash remains incomplete; do not infer those service tests from database guards.
+- HR3i-b/c/d quiescence assessment, persisted freshness evidence, guarded finalization, task/mission events and competing-finalizer protection have since been implemented and individually CI-verified in the later sections below.
+- Dedicated end-to-end cancellation coverage preserving an already committed and independently verified external effect remains outstanding.
 - Keep cancellation inactive: no route/UI exposure, no production migration, and no deployment.
 
 
@@ -232,3 +233,16 @@ Still pending: committed-effect preservation test, concurrent finalizer race tes
 - [ ] Dedicated end-to-end cancellation test preserving an already committed and independently verified external effect remains outstanding.
 
 No production D1 migration, API/UI wiring or deployment.
+
+
+## HR3 current-state reconciliation (2026-11-16)
+
+This closeout supersedes older pending checkboxes above where later implementation notes prove completion:
+- [x] HR3g invalidation-source trigger coverage: all 11 expected invalidation records asserted by the all-sources integration regression, plus task-event/task-insert coverage and append-only deletion rejection. Exact branch head `97c6f7fccbc6e1b8c219b584774c6a872552eb3a` passed CircleCI `ci/circleci: verify`.
+- [x] HR3h independent reviewer decision persistence and exact-scope grant enforcement implemented; service-level negative tests for self-review/revoked or expired grant/altered request hash remain a separate test gap.
+- [x] HR3i-a execution fence, HR3i-b read-only quiescence, HR3i-c persisted freshness/CAS and HR3i-d guarded atomic finalization implemented. Concurrent finalizer test passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
+- [ ] Dedicated end-to-end cancellation test where an external effect is already committed and independently verified, proving cancellation preserves that effect and its ledger/evidence unchanged.
+- [ ] API/UI wiring is not present; cancellation is not exposed.
+- [ ] Production D1 migrations and deployment have not been performed.
+
+The feature must not be described as fully complete until the committed-effect preservation test and any required authorization/integration gates are closed.
