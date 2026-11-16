@@ -222,3 +222,15 @@ Operational boundary: this service may only be called from a trusted server-side
 
 
 - [x] CI recheck: CircleCI `ci/circleci: verify` reported success for implementation/test checkpoints `7806139afe8df070b117ea4c7876d70ef7651337` and `0725a0d856e850813dfe76bc8436a81a92bba7d0`, and documentation checkpoint `e729de812f5802b129416d00895776e50701e1cc`. This records configured CI only; it is not a live-provider or production-D1 test.
+
+
+### Reconciliation orchestration and finalization hardening — 2026-11-16
+
+- [x] Corrected the finalizer's in-process trust-domain predicate so it rejects a verifier whose registered independence domain matches the executor's registered domain, as well as a principal that does not match its immutable registry identity.
+- [x] Added a regression check that a suspended verifier cannot finalize an effect; the verifier must be active again before the successful commit test proceeds.
+- [x] Added `reconcileAgentEffect`, a server-only orchestration primitive that authenticates, performs the allowlisted injected read-only lookup/evidence write, re-authenticates immediately before commit, and commits only a `confirmed_applied` result. Negative/inconclusive evidence is retained without commit.
+- [x] CircleCI passed for trust-domain fix `64102f298ebf2c7dcbb7fb8495330bf3a29b2fe9` and suspended-verifier regression `86f2e9a65548d15d8d714dcc4a0b859bdcb20146`.
+- [ ] CircleCI for orchestration commit `dfcd30710c0eb81bf55559a1eb3548f2ba6de96f` is pending at the time of this entry.
+- [ ] No production route, provider implementation, production secret-store binding or live effect is enabled.
+
+The orchestration function is not an HTTP endpoint and must only receive server-owned adapter and secret-store dependencies. It deliberately repeats authentication after provider readback to honor revocation races.
