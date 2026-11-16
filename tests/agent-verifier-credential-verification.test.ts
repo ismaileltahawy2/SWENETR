@@ -239,6 +239,9 @@ describe("encrypted verifier credential secret envelopes", () => {
       credentialVersion: 3,
     };
     await oldStore.put(input);
+    const beforeRewrap = sqlite.query(
+      "SELECT secret_ciphertext,wrapped_dek_ciphertext FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference) as { secret_ciphertext: Uint8Array; wrapped_dek_ciphertext: Uint8Array };
     const rotatingStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
       rootKeyId: "verifier-root-new",
       rootKeyBase64Url: newEncoded,
@@ -249,6 +252,11 @@ describe("encrypted verifier credential secret envelopes", () => {
     expect(sqlite.query(
       "SELECT root_key_id FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
     ).get(input.reference)).toEqual({ root_key_id: "verifier-root-new" });
+    const afterRewrap = sqlite.query(
+      "SELECT secret_ciphertext,wrapped_dek_ciphertext FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference) as { secret_ciphertext: Uint8Array; wrapped_dek_ciphertext: Uint8Array };
+    expect(Buffer.from(afterRewrap.secret_ciphertext)).toEqual(Buffer.from(beforeRewrap.secret_ciphertext));
+    expect(Buffer.from(afterRewrap.wrapped_dek_ciphertext)).not.toEqual(Buffer.from(beforeRewrap.wrapped_dek_ciphertext));
     const newOnlyStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
       rootKeyId: "verifier-root-new", rootKeyBase64Url: newEncoded,
     }, () => now());
