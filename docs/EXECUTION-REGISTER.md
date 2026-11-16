@@ -1089,3 +1089,15 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - The standard `.github/workflows/verify.yml` runs unit tests/typecheck/build but does not invoke `test:d1:local`; the local migration harness is a separate script and was not executed in this pass.
 - Duplicate numeric prefixes therefore remain a verification item, not a demonstrated defect. The exact-name ledger assertion is intended to detect skipped migrations when the harness is run.
 - No local or remote D1 migration was run; production/preview applied state remains unknown.
+
+
+## Mission DAG D3 cross-task persistence schema design — 2026-11-16
+
+- Added `docs/SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md` as a design-only artifact.
+- Refined the earlier D3 table proposal into five narrow authorities: immutable mission identity, task membership, immutable V2 delegation grants, append-only grant/revocation events, and cross-task dependency edges.
+- Explicitly rejected a duplicate `ai_mission_steps` graph: the existing immutable `ai_task_execution_plans` remains the sole per-task step DAG; mission edges connect whole task IDs only.
+- Defined tenant/requester/policy/correlation binding, one-parent-per-child, unique nonce, parent-version compare, exact resource/capability subset checks, grant/child time bounds, revocation derivation, and acyclic cross-task dependencies.
+- Specified atomic root and child admission batches; task state remains in `ai_task_runs`/`ai_task_state_events`, result evidence in `ai_task_results`, and mission status is derived only.
+- Confirmed `package.json` and `bun.lock` pin Wrangler 4.151.1. Upstream issue #13568 reports a migration-ordering bug in an older Wrangler line and a fix from 4.80.0; this reduces the prefix-collision concern but does not replace execution of the exact-head local-only harness.
+- Local D1 harness was inspected but not executed. No migration file was created/applied; no runtime, scheduler, dispatch, business/financial logic, remote D1 or production state changed.
+- CI success was observed on the previous exact commit `0231f9f313166de45d1f7c74bbb724e1fc452cc0`; the new design/documentation commits require their own exact-head CI check.
