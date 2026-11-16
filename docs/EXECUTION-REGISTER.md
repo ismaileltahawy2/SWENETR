@@ -6045,3 +6045,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Added an exact migration/source parity assertion: the test extracts every `DROP TRIGGER IF EXISTS` target from migration 0222 and requires it to equal the reviewed eleven-name allowlist. This prevents the regression fixture from silently overlooking a newly added or removed drop statement.
 - [ ] CI verification for the strengthened test and its execution-register update is pending.
+
+
+### Verifier credential reservation fixture correction — 2026-11-16
+
+- [x] Static review found that the monotonic-rotation test attempted to insert credential version 2 directly, bypassing migration 0228's required durable reservation. The database guard correctly rejects an unreserved version; the fixture therefore did not model the production allocator contract.
+- [x] Corrected the test to prove the direct unreserved insert is rejected, advance the allocator to version 2 (which creates the reservation through the migration trigger), assert the reservation exists, and then insert version 2 successfully.
+- [x] Retained the subsequent version-4 rejection to prove skipped/unreserved versions cannot bypass monotonic allocation.
+- [ ] Exact-head CircleCI verification is pending. No production credential, secret, or verifier state was modified.
