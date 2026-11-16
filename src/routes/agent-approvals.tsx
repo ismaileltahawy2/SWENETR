@@ -7,6 +7,7 @@ import {
   listMyAgentTaskReviewInbox,
   markMyAgentReviewNotificationRead,
   readHumanAgentApprovalDetail,
+  readMyAgentTaskReviewDetail,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agent-approvals")({
@@ -20,6 +21,7 @@ type InboxResult = Awaited<ReturnType<typeof listMyAgentReviewNotifications>>;
 type InboxItem = InboxResult["notifications"][number];
 type TaskReviewResult = Awaited<ReturnType<typeof listMyAgentTaskReviewInbox>>;
 type TaskReviewItem = Extract<TaskReviewResult, { status: "available" }>["items"][number];
+type TaskReviewDetailResult = Awaited<ReturnType<typeof readMyAgentTaskReviewDetail>>;
 
 function formatTime(epochSeconds: number) {
   return new Intl.DateTimeFormat("ar-EG", {
@@ -32,6 +34,8 @@ function HumanAgentApprovalsPage() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [notifications, setNotifications] = useState<InboxItem[]>([]);
   const [taskReviews, setTaskReviews] = useState<TaskReviewItem[]>([]);
+  const [selectedTaskReviewId, setSelectedTaskReviewId] = useState<string | null>(null);
+  const [taskReviewDetail, setTaskReviewDetail] = useState<Extract<TaskReviewDetailResult, { status: "available" }>["detail"] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,6 +55,25 @@ function HumanAgentApprovalsPage() {
     if (selectedId && !result.items.some((item) => item.effect_id === selectedId)) {
       setSelectedId(null);
       setDetail(null);
+    }
+  }
+
+  async function openTaskReviewDetail(taskId: string) {
+    setBusy(true);
+    setError(null);
+    setSelectedTaskReviewId(taskId);
+    setTaskReviewDetail(null);
+    try {
+      const result = await readMyAgentTaskReviewDetail({ data: { taskId } });
+      if (result.status !== "available") {
+        setError("لم تعد تفاصيل هذه المهمة متاحة ضمن صلاحيات المراجعة الحالية.");
+        return;
+      }
+      setTaskReviewDetail(result.detail);
+    } catch {
+      setError("تعذر تحميل تفاصيل المصالحة للقراءة فقط.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -207,7 +230,7 @@ function HumanAgentApprovalsPage() {
         ) : (
           <div className="sw-table-wrap">
             <table className="sw-data-table">
-              <thead><tr><th>المهمة</th><th>الوكيل</th><th>القدرة</th><th>المورد</th><th>العملية</th><th>عمر الانتظار</th><th>آخر تحديث</th></tr></thead>
+              <thead><tr><th>المهمة</th><th>الوكيل</th><th>القدرة</th><th>المورد</th><th>العملية</th><th>عمر الانتظار</th><th>آخر تحديث</th><th>التفاصيل</th></tr></thead>
               <tbody>
                 {taskReviews.map((task) => (
                   <tr key={task.task_id}>
@@ -218,6 +241,9 @@ function HumanAgentApprovalsPage() {
                     <td>{task.operation}</td>
                     <td>{Math.ceil(task.age_seconds / 60)} دقيقة</td>
                     <td>{formatTime(task.updated_at_epoch_seconds)}</td>
+                    <td><button type="button" disabled={busy} onClick={() => void openTaskReviewDetail(task.task_id)}>
+                      {selectedTaskReviewId === task.task_id ? "التفاصيل محددة" : "تفاصيل الأدلة"}
+                    </button></td>
                   </tr>
                 ))}
               </tbody>
@@ -225,6 +251,46 @@ function HumanAgentApprovalsPage() {
           </div>
         )}
       </section>
+
+      {taskReviewDetail && (
+        <section className="sw-dashboard-state" aria-live="polite">
+          <h2>تفاصيل المهمة المعزولة — للقراءة فقط</h2>
+          <p><strong>لا يتوفر من هذه الشاشة أي إجراء لإنهاء المهمة أو إعادة تشغيلها أو تغيير حالة القضية.</strong></p>
+          <dl className="sw-owner-module-grid">
+            <div className="sw-owner-module"><dt>المهمة</dt><dd>{taskReviewDetail.task.taskKey} / {taskReviewDetail.task.taskId}</dd></div>
+            <div className="sw-owner-module"><dt>المهمة الأم</dt><dd>{taskReviewDetail.task.missionId}</dd></div>
+            <div className="sw-owner-module"><dt>الوكيل</dt><dd>{taskReviewDetail.task.agentName} ({taskReviewDetail.task.agentKey})</dd></div>
+            <div className="sw-owner-module"><dt>القدرة</dt><dd>{taskReviewDetail.task.capabilityKey}</dd></div>
+            <div className="sw-owner-module"><dt>المورد والعملية</dt><dd>{taskReviewDetail.task.resourceType} / {taskReviewDetail.task.resourceId} — {taskReviewDetail.task.operation}</dd></div>
+            <div className="sw-owner-module"><dt>إصدار السياسة</dt><dd>{taskReviewDetail.task.policyVersion}</dd></div>
+            <div className="sw-owner-module"><dt>آخر تحديث</dt><dd>{formatTime(taskReviewDetail.task.updatedAtEpochSeconds)}</dd></div>
+          </dl>
+          {taskReviewDetail.reconciliation === null ? (
+            <p role="status">لم تُحفظ لقطة أدلة مصالحة لهذه المهمة بعد.</p>
+          ) : (
+            <>
+              <h3>حالة المصالحة</h3>
+              <dl className="sw-owner-module-grid">
+                <div className="sw-owner-module"><dt>حالة القضية</dt><dd>{taskReviewDetail.reconciliation.caseStatus}</dd></div>
+                <div className="sw-owner-module"><dt>تصنيف الأدلة</dt><dd>{taskReviewDetail.reconciliation.aggregateClassification ?? "غير متاح"}</dd></div>
+                <div className="sw-owner-module"><dt>إصدار الأدلة</dt><dd>{taskReviewDetail.reconciliation.evidenceVersion}</dd></div>
+                <div className="sw-owner-module"><dt>عدد التأثيرات</dt><dd>{taskReviewDetail.reconciliation.effectCount ?? "—"}</dd></div>
+                <div className="sw-owner-module"><dt>محاولات التنفيذ</dt><dd>{taskReviewDetail.reconciliation.attemptCount ?? "—"}</dd></div>
+                <div className="sw-owner-module"><dt>أدلة التحقق</dt><dd>{taskReviewDetail.reconciliation.verificationCount ?? "—"}</dd></div>
+                <div className="sw-owner-module"><dt>بصمة لقطة الأدلة</dt><dd><code>{taskReviewDetail.reconciliation.evidenceSha256 ?? "غير متاحة"}</code></dd></div>
+                <div className="sw-owner-module"><dt>الفترة المرصودة</dt><dd>{taskReviewDetail.reconciliation.observedFromEpochSeconds === null || taskReviewDetail.reconciliation.observedThroughEpochSeconds === null
+                  ? "غير متاحة"
+                  : formatTime(taskReviewDetail.reconciliation.observedFromEpochSeconds) + " — " + formatTime(taskReviewDetail.reconciliation.observedThroughEpochSeconds)}</dd></div>
+              </dl>
+              {taskReviewDetail.reconciliation.caseStatus === "ready_for_review" ? (
+                <p role="status">الأدلة مصنفة للمراجعة المستقلة. هذه الحالة لا تعني الموافقة أو التنفيذ.</p>
+              ) : (
+                <p role="alert">القضية ليست جاهزة للمراجعة النهائية؛ لا يمكن اتخاذ قرار من هذه الشاشة.</p>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <section className="sw-dashboard-state">
         <h2>طلبات المراجعة المتاحة ({items.length})</h2>
