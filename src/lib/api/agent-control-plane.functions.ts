@@ -17,6 +17,24 @@ function requireDatabase() {
   return db;
 }
 
+/** Reject cross-origin browser submissions before sensitive owner mutations. */
+function requireSameOriginRequest() {
+  const origin = getRequestHeader("origin");
+  const host = getRequestHeader("host");
+  if (!origin || !host) throw new Error("Same-origin request is required.");
+  let originHost = "";
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error("Unsupported request origin.");
+    }
+    originHost = parsed.host.toLowerCase();
+  } catch {
+    throw new Error("Same-origin request is required.");
+  }
+  if (originHost !== host.toLowerCase()) throw new Error("Same-origin request is required.");
+}
+
 function sessionToken(): string | null {
   const cookie = getRequestHeader("cookie") ?? "";
   const part = cookie.split(";").map((value) => value.trim()).find((value) => value.startsWith(COOKIE + "="));
@@ -1177,6 +1195,7 @@ const revokeWorkloadCredentialInput = z.object({
 export const revokeAgentWorkloadCredential = createServerFn({ method: "POST" })
   .validator(revokeWorkloadCredentialInput)
   .handler(async ({ data }) => {
+    requireSameOriginRequest();
     const actorUserId = await requireConfiguredOwner();
     const db = requireDatabase();
     return revokeWorkloadCredential(db, new D1AgentWorkloadSecretEnvelopeDeleter(db), {
