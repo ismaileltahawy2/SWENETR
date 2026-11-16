@@ -189,3 +189,18 @@ Regression coverage now checks partial-write cleanup, provisioning-buffer zeroiz
 - [x] Partial-write cleanup test `66174edb224e7cf4e29d6242cc97f2dc5d6c0c20` — CircleCI verify passed.
 - [ ] Authentication resolver zeroization implementation `184804e88a7d38088baef296fef97a9687722ef5` — CI pending at checkpoint.
 - [ ] Authentication zeroization tests `019c46a437be889e1e47820ab750c6032325bac3` — CI pending at checkpoint.
+
+
+## Encrypted independent-verifier secret store — 2026-11-16
+
+The verifier credential path previously had only an injected secret-store interface. It now has a concrete D1 AES-256-GCM envelope implementation, using the same protected Worker root-key configuration but a separate verifier-specific table and authenticated identity tuple.
+
+- [x] Migration `0225_agent_verifier_secret_envelopes.sql` creates immutable envelope rows with ciphertext, wrapped DEK, nonce, root-key ID and non-secret verifier/grant/attempt/effect metadata.
+- [x] Verifier envelope AAD binds credential reference/version, verifier ID/version, grant ID, attempt ID and effect ID; wrong-context resolution fails closed.
+- [x] Provisioning passes the exact grant/attempt/effect binding to the store before D1 credential registration; authentication passes the token's validated claims to the resolver and compares every field against the envelope.
+- [x] Runtime factory and Worker accessor construct the verifier store from the protected root-key bindings; no root key or plaintext secret is stored in D1.
+- [x] Added a key-independent deletion adapter for revocation during key-configuration outages.
+- [x] Added bounded DEK rewrapping to the active root key without changing verifier secret ciphertext, plus a new-key-only read-back test.
+- [x] CI passed for verifier identity-binding changes `2d9a9a4deb43c2503a809f695614bafe9b9f463a`, `4aabf3e44ada7173f49d6e16d586f41c671ba9e0`, migration `86e2cc9229c5ab0aa6903f90cf948e64939eb856`, adapter `18241ffbaee73a375a642876fb3818dbd70fb719`, factory `04c8095461bca4a8715e382e347ab3e24cc47763`, runtime accessor `dea393821d6de900d4f05222dc7cc562dfe5845b`, envelope tests `0e145de089517866710b91152868a3747246121d`, deletion adapter `9824bdaaa379da69d9c2ae2210dd7b8f7e818aa1`, deletion regression `19a7bf76c615117f9076f2646fd0a86e1bd98580`, and rewrap implementation `9252828655911b8ff9a01e0af303c475d7a4d9e7`.
+- [ ] Rewrap regression `378156ee55093d4d46f171064412acc7f4c591cc` — CI pending at checkpoint.
+- [ ] No production migration or secret configuration has been applied. Owner-authorized verifier issuance/revocation routes and secure one-time delivery remain separate work.
