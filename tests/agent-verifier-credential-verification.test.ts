@@ -7,7 +7,7 @@ import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authentic
 import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
 import { revokeAgentVerifierCredential } from "../src/lib/agents/revoke-agent-verifier-credential.server";
 import { recordAgentEffectVerificationEvidence } from "../src/lib/agents/record-agent-effect-verification-evidence.server";
-import { D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+import { D1AgentVerifierSecretEnvelopeDeleter, D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
 let sqlite: Database;
 const migration = readFileSync(
@@ -252,7 +252,8 @@ describe("encrypted verifier credential secret envelopes", () => {
       attemptId: identity.attemptId,
       effectId: identity.effectId,
     })).rejects.toThrow("does not match");
-    await store.delete({ reference });
+    await new D1AgentVerifierSecretEnvelopeDeleter(makeD1Adapter(sqlite))
+      .delete({ reference });
     expect(await store.resolve({
       verifierId: identity.verifierId,
       verifierVersion: identity.verifierVersion,
