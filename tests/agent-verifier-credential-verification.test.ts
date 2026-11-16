@@ -40,6 +40,9 @@ function makeD1Adapter(database: Database): D1Database {
           const result = database.query(sql).run(...(values as never[]));
           return { meta: { changes: result.changes } };
         },
+        async all<T>() {
+          return { results: database.query(sql).all(...(values as never[])) as T[] };
+        },
       };
       return query;
     },
@@ -200,6 +203,48 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("encrypted verifier credential secret envelopes", () => {
+  test("rewraps verifier data keys to the active root key in bounded batches", async () => {
+    const oldRoot = crypto.getRandomValues(new Uint8Array(32));
+    const newRoot = crypto.getRandomValues(new Uint8Array(32));
+    const oldEncoded = Buffer.from(oldRoot).toString("base64url");
+    const newEncoded = Buffer.from(newRoot).toString("base64url");
+    const oldStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-old", rootKeyBase64Url: oldEncoded,
+    }, () => now());
+    const secretBytes = crypto.getRandomValues(new Uint8Array(32));
+    const input = {
+      reference: "swenetr/agent-verifiers/rotate-test/v3",
+      secret: secretBytes,
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      credentialVersion: 3,
+    };
+    await oldStore.put(input);
+    const rotatingStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-new",
+      rootKeyBase64Url: newEncoded,
+      previousRootKeys: { "verifier-root-old": oldEncoded },
+    }, () => now());
+    const result = await rotatingStore.rewrapBatch(1);
+    expect(result).toEqual({ migrated: 1, remaining: 0 });
+    expect(sqlite.query(
+      "SELECT root_key_id FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference)).toEqual({ root_key_id: "verifier-root-new" });
+    const newOnlyStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-new", rootKeyBase64Url: newEncoded,
+    }, () => now());
+    const resolved = await newOnlyStore.resolve({
+      verifierId: input.verifierId, verifierVersion: input.verifierVersion,
+      credentialReference: input.reference, credentialVersion: input.credentialVersion,
+      verifierGrantId: input.verifierGrantId, attemptId: input.attemptId, effectId: input.effectId,
+    });
+    expect(resolved).toEqual(secretBytes);
+    resolved?.fill(0);
+  });
+
   test("stores only authenticated ciphertext and resolves only the exact verifier grant and attempt", async () => {
     const rootKey = crypto.getRandomValues(new Uint8Array(32));
     const rootKeyBase64Url = Buffer.from(rootKey).toString("base64url");
