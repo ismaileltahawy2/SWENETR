@@ -2911,6 +2911,20 @@ INSERT INTO orders (
   if (!/fulfilled\|reserved\|committed\|[1-9][0-9]*\|held/.test(retriedV3SettlementState)) {
     throw new Error("Same allocation retry after injected failure did not create one committed held settlement while preserving reserve and TAHAWY hold: " + retriedV3SettlementState);
   }
+  const committedV3Replay = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-commit-fault" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (committedV3Replay.response.status >= 500
+    || committedV3Replay.okValue?.s !== 2
+    || committedV3Replay.okValue?.d?.repeated !== true) {
+    throw new Error("Committed V3 settlement replay did not return the exact existing settlement as repeated: HTTP " + committedV3Replay.response.status + " " + committedV3Replay.body.slice(0, 1200));
+  }
+  const committedV3ReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-commit-fault')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id='rpc-order-v3-commit-fault')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-commit-fault')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds WHERE order_id='rpc-order-v3-commit-fault');"]);
+  if (!/1\|[0-9]+\|[1-9][0-9]*\|1/.test(committedV3ReplayState)) {
+    throw new Error("Committed V3 settlement replay duplicated or lost a settlement destination/TAHAWY hold: " + committedV3ReplayState);
+  }
 
 
   const v3LineLookup = runWrangler([
