@@ -162,3 +162,7 @@ The owner revocation server function now rejects requests without a valid HTTP(S
 Final CI confirmation for the owner-console revocation refinement and architecture status update:
 - `3c132a313a7bab8aa55ab901e59f3abeb8512883` — CircleCI verify passed.
 - `3420a476beb93c7b2c5844f2a13b4e9df9029c30` — CircleCI verify passed.
+
+
+Owner-console confirmation assertion:
+- [x] `1c12544f4cc8a19243a1ca335aa2e2262e314e28` — CircleCI verify passed; the contract suite now asserts the explicit browser confirmation before owner credential revocation.
