@@ -371,3 +371,8 @@ The D3c source review adds four persistence requirements before executable SQL: 
 The authenticated V2 requester is distinct from the task envelope principal and must be captured from authenticated server context; it must not be inferred from the root task's principal. The cross-task cycle guard is specified as a recursive CTE over reached task IDs using `UNION` deduplication, rejecting a proposed predecessor→successor edge when successor can already reach predecessor. The exact trigger/CTE behavior remains subject to the pinned D1/SQLite acceptance suite.
 
 These are architecture and SQL-contract refinements only. No migration 0207, runtime writer, test execution, local/remote D1 operation, scheduler, dispatch, business/financial behavior, merge or deployment is included. See [D3c admission-writer and digest hardening review](./SWENETR-MISSION-DAG-D3C-ADMISSION-WRITER-AND-DIGEST-HARDENING-REVIEW-20261116.md).
+
+
+### D3c follow-through — trigger sequence and cycle guard evidence (2026-11-16)
+
+The canonical D3 schema's earlier admission steps are reconciled: mission insertion owns root membership creation; grant insertion owns the granted event and delegated-child membership. The proposed cross-task recursive CTE cycle guard passed an isolated SQLite 3.46.1 smoke test for valid chains, cycle rejection, transaction rollback and mission scoping. This is not a D1 compatibility result. The pinned local D1 harness remains a prerequisite before migration 0207; no executable migration or runtime writer has been created.
