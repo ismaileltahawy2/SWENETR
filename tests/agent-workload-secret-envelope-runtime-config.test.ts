@@ -154,4 +154,26 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(encode(new Uint8Array(16))),
     })).rejects.toThrow("Invalid root encryption key encoding");
   });
+
+  test("returns only configured retiring key IDs without exposing key material", async () => {
+    const retiringSecret = encode(crypto.getRandomValues(new Uint8Array(32)));
+    let reads = 0;
+    const ids = await readAgentEnvelopeRetiringRootKeyIds({
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "active-root",
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: {
+        get: async () => { reads += 1; return JSON.stringify({ "old-root-a": retiringSecret, "old-root-b": retiringSecret }); },
+      },
+    });
+    expect(ids).toEqual(["old-root-a", "old-root-b"]);
+    expect(JSON.stringify(ids)).not.toContain(retiringSecret);
+    expect(reads).toBe(1);
+  });
+
+  test("fails closed when the retiring-key ID binding cannot be read", async () => {
+    await expect(readAgentEnvelopeRetiringRootKeyIds({
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: { get: async () => { throw new Error("provider detail"); } },
+    })).rejects.toThrow("Retiring root-key Secrets Store lookup failed");
+    expect(await readAgentEnvelopeRetiringRootKeyIds({})).toEqual([]);
+  });
+
 });
