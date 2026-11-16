@@ -148,3 +148,12 @@ No actual Worker secret, account binding, production D1 migration, one-time deli
 - [x] CircleCI verify passed for owner revocation API and UI commits `b3b42915de55618001f178df3018ef7756369188`, `5921bb5704fef633465c9d688e9273e6b12dc5fd`, `d9a5ef5e5e087ac0bcc907bb132dbb589e6e67d6`, `2d5d9d52dcb3f94ee25deb0e607ed9b9d161ebd0`, and `c93b28378f603951a41857a764b9a9a6784f6b0e`.
 - [ ] The final UI confirmation refinement commit `3c132a313a7bab8aa55ab901e59f3abeb8512883` was pending at the time of this note.
 - [ ] Credential issuance remains intentionally unavailable through browser APIs until the one-time token delivery boundary and CSRF/origin protections are explicitly implemented and reviewed.
+
+
+## Same-origin protection for owner credential revocation — 2026-11-16
+
+The owner revocation server function now rejects requests without a valid HTTP(S) Origin matching the request Host before checking the owner session or performing mutation. This adds a same-origin gate to the credential-revocation operation; the owner identity remains derived from the live session and protected owner binding. The UI also requires an explicit confirmation before invoking the operation.
+
+- [x] Same-origin guard implementation: `723dcea6178f5a943005913291c7f7d66804ab81` — CircleCI verify passed.
+- [x] API contract regression: `b0f86279efd3ac1bb0a002eb3a2f6a8b43b0f313` — CircleCI verify passed.
+- [ ] Apply a consistent CSRF/origin policy to any future owner issuance or other credential-mutating endpoint before exposing it.
