@@ -225,6 +225,8 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
         AND receiving.status='active'
         AND receiving.deleted_at IS NULL
        JOIN products origin ON origin.id=r.original_product_id
+        AND origin.owner_id=r.original_merchant_id
+        AND origin.canonical_product_id=r.canonical_product_id
        JOIN users original_owner
          ON original_owner.id=r.original_merchant_id
         AND original_owner.role='merchant'
@@ -4072,6 +4074,8 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                 json_array(r.id) AS route_ids_json
          FROM stockout_referral_routes r
          JOIN products origin ON origin.id=r.original_product_id
+           AND origin.owner_id=r.original_merchant_id
+           AND origin.canonical_product_id=r.canonical_product_id
          JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
            AND initial_receiving.owner_id=r.receiving_merchant_id
            AND initial_receiving.canonical_product_id=r.canonical_product_id
