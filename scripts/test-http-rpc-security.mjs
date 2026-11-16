@@ -2853,6 +2853,54 @@ INSERT INTO orders (
     throw new Error("Owner-only V3 settlement preparation failed: HTTP " + prepareV3Settlement.response.status + " " + prepareV3Settlement.body.slice(0, 1200));
   }
 
+  // Exercise the actual Worker/D1 V3 writer's final commit boundary. The
+  // fulfillment and immutable evidence snapshot must survive, while every
+  // settlement destination in the failed follow-up batch must roll back.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", `
+    INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+    VALUES ('rpc-product-v3-commit-fault','rpc-merchant-a','RPC V3 final commit fault fixture',1000,'EGP',4,'active');
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+      customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (
+      'rpc-order-v3-commit-fault','rpc-product-v3-commit-fault','rpc-merchant-a',
+      'RPC V3 commit fault customer','01000000081','Local test only',1,1000,1000,1000,'EGP',
+      'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+    );
+  `]);
+  const commitFaultFulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-v3-commit-fault", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (commitFaultFulfillment.response.status >= 500
+    || !(commitFaultFulfillment.okValue?.t === 2 && commitFaultFulfillment.okValue?.s === 2)) {
+    throw new Error("V3 commit-fault fixture did not fulfill before the injected settlement failure: HTTP " + commitFaultFulfillment.response.status + " " + commitFaultFulfillment.body.slice(0, 1200));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "CREATE TRIGGER rpc_fail_v3_final_settlement_commit BEFORE UPDATE OF status ON commission_referral_v3_settlements WHEN NEW.order_id='rpc-order-v3-commit-fault' AND NEW.status='committed' BEGIN SELECT RAISE(ABORT,'injected V3 final settlement commit failure'); END;"]);
+  const failedV3SettlementPreparation = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-commit-fault" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (failedV3SettlementPreparation.response.status >= 500 || failedV3SettlementPreparation.okValue?.s !== 3) {
+    throw new Error("Injected final V3 settlement commit failure did not fail closed through the owner Worker RPC: HTTP " + failedV3SettlementPreparation.response.status + " " + failedV3SettlementPreparation.body.slice(0, 1400));
+  }
+  const failedV3SettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral')||'|'||(SELECT status FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral' LIMIT 1)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlements s WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds h WHERE h.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_evidence_snapshots e WHERE e.order_id=o.id) FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-v3-commit-fault';"]);
+  if (!failedV3SettlementState.includes("fulfilled|1|reserved|0|0|0|0|1")) {
+    throw new Error("Failed V3 settlement batch did not preserve fulfilled order/reserve and roll back every destination while retaining the independent evidence snapshot: " + failedV3SettlementState);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "DROP TRIGGER rpc_fail_v3_final_settlement_commit;"]);
+
+
   const v3LineLookup = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", v3ConfigPath, "--command",
