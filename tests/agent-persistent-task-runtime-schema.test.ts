@@ -3156,7 +3156,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
     const persisted=await persistAgentMissionCancellationQuiescence(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canPersistCancellationQuiescence:true,
     },{
       missionId:"mission:test",decisionId:decision.decisionId,
       idempotencyKey:"cancel-finalization:quiescence",
@@ -3164,7 +3164,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(persisted.status).toBe("persisted");
     if(persisted.status!=="persisted") return;
 
-    const finalizer={authenticated:true as const,tenantId:"tenant:test"};
+    const finalizer={authenticated:true as const,tenantId:"tenant:test",canFinalizeMissionCancellation:true as const};
     const input={caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-finalization:finalize"};
     const result=await finalizeAgentMissionCancellation(makeD1Adapter(db),finalizer,input);
@@ -3226,7 +3226,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
     const persisted=await persistAgentMissionCancellationQuiescence(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canPersistCancellationQuiescence:true,
     },{
       missionId:"mission:test",decisionId:decision.decisionId,
       idempotencyKey:"cancel-finalization-stale:quiescence",
@@ -3290,7 +3290,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
     const persisted=await persistAgentMissionCancellationQuiescence(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canPersistCancellationQuiescence:true,
     },{
       missionId:"mission:test",decisionId:decision.decisionId,
       idempotencyKey:"cancel-preserve-terminal:quiescence",
