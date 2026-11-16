@@ -358,3 +358,7 @@ The D3 persistence design now includes a full trigger-order and authority review
 ## Mission DAG D3 V2 contract parity — 2026-11-16
 
 The D3 schema proposal has been reconciled against the exact V2 Zod contracts. It preserves UUID and bounded-ID constraints, requester principal shape, resource tenant/version tuples, capability bounds, read/prepare mode ceiling, capability-derived risk ceiling, nonce length/uniqueness and canonical SHA-256 digest requirements. The task envelope contains no parent risk field; no such authority is invented. Root mission admission is read/prepare-only with null parentTaskId; child admission binds its immutable envelope parentTaskId to the relational grant. Cross-task predecessor success requires task state `succeeded` and the mode-matching persisted result (`completed` for read, `needs_input` for prepare). See the D3 design document for the complete parity table and acceptance rules.
+
+
+
+D3 v1 digest scope is deliberately minimal: only the V2 grant digest is retained because its canonicalization and verification contract already exists. Mission and dependency-edge digest columns were removed from the proposal; their immutable IDs, tenant-bound references, uniqueness and append-only guards provide defined integrity without inventing an untested digest format. Any future digest requires canonical test vectors before schema inclusion.
