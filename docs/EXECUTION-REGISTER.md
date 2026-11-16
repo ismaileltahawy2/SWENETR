@@ -6130,3 +6130,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0236_agent_verifier_credential_allocator_identity_immutable.sql` to reject changes to either identity column.
 - [x] Extended both the verifier integration test and populated historical-upgrade fixture to assert identity re-keying is rejected.
 - [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live verifier credential was changed.
+
+
+### Verifier reservation REPLACE hardening — 2026-11-16
+
+- [x] Audit found that SQLite REPLACE conflict handling may delete and reinsert a row without firing ordinary DELETE triggers when recursive triggers are disabled. Existing UPDATE/DELETE immutability guards alone did not prove append-only behavior against `INSERT OR REPLACE`.
+- [x] Added forward-only migration `0237_agent_verifier_credential_reservations_reject_replace.sql` to reject an already-used reservation key before conflict resolution.
+- [x] Extended both integration and historical-upgrade fixtures to attempt a same-key `INSERT OR REPLACE` with a changed timestamp and assert rejection.
+- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
