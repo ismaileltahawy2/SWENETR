@@ -122,7 +122,7 @@ Append-only evidence for the grant lifecycle:
 - `idempotency_key` (revocation idempotency only). V1 does not duplicate a second digest: the grant digest binds the immutable grant, while event identity and append-only storage bind lifecycle evidence.
 
 Required guards:
-- Exactly one `granted` event for each persisted grant. A database `AFTER INSERT` trigger on `ai_agent_delegations` creates this event in the same SQLite statement/transaction using a deterministic event ID derived from `grant_id`; callers cannot create a grant without its event.
+- Exactly one `granted` event for each persisted grant. A database `AFTER INSERT` trigger on `ai_agent_delegations` creates this event in the same SQLite statement/transaction using a deterministic event ID derived from `grant_id`; the same trigger also creates the matching delegated-child membership. Callers cannot create a grant without either derived row.
 - At most one `revoked` event for each grant; its event ID must match the immutable `revocation_ref`, with a unique partial index on `(grant_id)` for `event_type='revoked'`.
 - Revocation timestamp cannot precede grant issue time.
 - Event rows cannot be updated or deleted.
@@ -159,9 +159,9 @@ One D1 batch must create:
 1. Root `ai_task_runs` row in `queued`, version 0.
 2. Its initial `ai_task_state_events` row (version 0, from_state NULL, to_state queued).
 3. `ai_missions` root/context row.
-4. Root `ai_mission_task_memberships` row.
+4. The `ai_missions` AFTER INSERT trigger creates the deterministic root `ai_mission_task_memberships` row in the same statement transaction.
 
-The batch must fail as a whole if task identity, mission identity, tenant, requester, policy, correlation, timestamp or membership guards fail.
+The writer MUST NOT separately insert the root membership. The batch must fail as a whole if task identity, mission identity, tenant, authenticated requester, policy, correlation, timestamp or trigger-generated membership guards fail.
 
 ### 4.2 Delegated child admission
 
