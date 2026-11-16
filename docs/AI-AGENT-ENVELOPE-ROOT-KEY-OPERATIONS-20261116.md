@@ -139,7 +139,7 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - It rejects empty, duplicate, malformed, or excessive key-ID lists; invalid count responses and any D1 query failure throw, so callers cannot interpret an incomplete inspection as eligible.
 - The helper is read-only: it does not rewrap, delete, retire, or mutate credentials, keys, or database rows.
 - Automated regression coverage includes zero references, workload-only references, verifier-only references, references in both families, multiple key IDs, query failure, and invalid inputs.
-- This helper is not yet wired to an owner UI, API, scheduled job, or deployment workflow. It does not replace the independent active-key read-back requirement in section 5.
+- The helper is wired to the owner-only inspection API and Agents owner console (sections 5D–5E). It is not wired to a scheduled job or deployment workflow. It does not replace the independent active-key read-back requirement in section 5.
 
 
 ## 5D. Owner-console inspection surface
@@ -152,3 +152,10 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 
 - Additional fail-closed guard: the owner endpoint accepts only IDs present in the configured retiring-key Secrets Store map. An arbitrary or active key ID cannot be presented as an empty/eligible retiring key. The resolver returns identifiers only; it does not return key values to the API or browser.
 - The identifier resolver also rejects the currently active root-key ID if it is mistakenly duplicated in the retiring-key map; the active key cannot be presented as a retirement candidate.
+
+## 5E. Configured retiring-key inventory
+
+- Added `listConfiguredAgentEnvelopeRetiringRootKeyIds`, an owner-authenticated, no-store API that returns only the non-secret IDs parsed from the configured retiring-key Secrets Store binding.
+- The owner console can load this list directly, avoiding manual transcription of key IDs before inspection.
+- Missing configuration returns an empty list; binding lookup or parsing failures fail closed. The endpoint never returns key values.
+- Automated contract coverage verifies owner authorization, no-store headers, the identifier-only resolver and the UI entry point.
