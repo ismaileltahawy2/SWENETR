@@ -290,9 +290,10 @@ export async function readAgentTaskReconciliationEvidence(
   }
 
   const unreleasedLeaseCount = leases.filter(lease => lease.released_at_epoch_seconds === null).length;
+  // Only an unclaimed issued dispatch can still start a new lease. A claimed
+  // dispatch is already bound to its lease and is not an independent live route.
   const liveDispatchCount = dispatches.filter(dispatch =>
-    (dispatch.status === "issued" || dispatch.status === "claimed") &&
-    dispatch.expires_at_epoch_seconds > nowEpochSeconds,
+    dispatch.status === "issued" && dispatch.expires_at_epoch_seconds > nowEpochSeconds,
   ).length;
 
   let hasApplied = false;
@@ -314,25 +315,34 @@ export async function readAgentTaskReconciliationEvidence(
         unreleasedLeaseCount === 0 && liveDispatchCount === 0) {
       assessment = "not_started_fenced";
       hasNotApplied = true;
-    } else if (attempts.length === 1 && attempts[0].status === "committed" &&
-        effect.status === "committed" &&
-        attempts[0].committedExternalReference !== null &&
-        attempts[0].committedExternalReference === effect.committed_external_reference &&
-        attempts[0].outcomeSha256 !== null &&
-        attempts[0].outcomeSha256 === effect.outcome_sha256 &&
+    } else if (attempts.length === 1 &&
+        ((attempts[0].status === "started" && effect.status === "executing") ||
+         (attempts[0].status === "outcome_unknown" && effect.status === "outcome_unknown") ||
+         (attempts[0].status === "committed" && effect.status === "committed")) &&
         verifications.some(verification =>
           verification.verdict === "confirmed_applied" &&
-          verification.externalReference === attempts[0].committedExternalReference &&
-          verification.evidenceSha256 === attempts[0].outcomeSha256 &&
+          verification.externalReference !== null &&
+          verification.externalReference.trim() !== "" &&
           verification.effectSha256 === effect.effect_sha256 &&
-          verification.payloadSha256 === effect.payload_sha256)) {
+          verification.payloadSha256 === effect.payload_sha256 &&
+          (attempts[0].status !== "committed" ||
+            (attempts[0].committedExternalReference === verification.externalReference &&
+             effect.committed_external_reference === verification.externalReference &&
+             attempts[0].outcomeSha256 !== null &&
+             attempts[0].outcomeSha256 === effect.outcome_sha256 &&
+             attempts[0].outcomeSha256 === verification.evidenceSha256)) &&
+          (attempts[0].status !== "outcome_unknown" ||
+            (attempts[0].outcomeSha256 !== null &&
+             attempts[0].outcomeSha256 === effect.outcome_sha256))) {
       assessment = "confirmed_applied";
       hasApplied = true;
     } else if (attempts.length > 1 ||
         (attempts[0]?.status === "committed" && effect.status !== "committed") ||
         (effect.status === "committed" && attempts[0]?.status !== "committed") ||
         verifications.some(verification => verification.verdict === "confirmed_applied" &&
-          attempts[0]?.status !== "committed")) {
+          !((attempts[0]?.status === "started" && effect.status === "executing") ||
+            (attempts[0]?.status === "outcome_unknown" && effect.status === "outcome_unknown") ||
+            (attempts[0]?.status === "committed" && effect.status === "committed")))) {
       assessment = "partial_or_conflicting";
       hasIntegrityError = true;
     } else {
