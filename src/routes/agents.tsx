@@ -122,6 +122,7 @@ function AgentControlPlanePage() {
   }
 
   async function revokeWorkloadCredential(workloadId: string) {
+    if (!window.confirm("سيؤدي هذا الإجراء إلى إبطال اعتماد هوية التشغيل فوراً. هل تريد المتابعة؟")) return;
     setBusyId(workloadId);
     setActionMessage(null);
     try {
