@@ -10,11 +10,11 @@ import { recoverExpiredAgentDispatch } from "./recover-expired-agent-dispatch.se
 import { recoverExpiredAgentTask } from "./recover-expired-agent-task.server";
 
 export interface ScheduledMissionRecoverySummary {
-  readonly examined: number;
-  readonly dispatchesExpired: number;
-  readonly leasesExpired: number;
-  readonly tasksQuarantinedForReview: number;
-  readonly conflicts: number;
+examined: number;
+  dispatchesExpired: number;
+  leasesExpired: number;
+  tasksQuarantinedForReview: number;
+  conflicts: number;
 }
 
 interface ExpiredWorkCandidate {
