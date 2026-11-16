@@ -11,6 +11,18 @@ const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-app
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("exposes workload revocation only through the configured owner session", () => {
+    const start = api.indexOf("export const revokeAgentWorkloadCredential");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler).toContain("new D1AgentWorkloadSecretEnvelopeDeleter(db)");
+    expect(handler).toContain("actorUserId,");
+    expect(handler).not.toContain("data.actorUserId");
+    expect(handler).not.toContain("data.ownerUserId");
+    expect(handler).toContain("revokeWorkloadCredential(db");
+  });
+
   test("derives owner authority from a live server-side session and protected owner binding", () => {
     expect(api).toContain("SWENETR_OWNER_USER_ID");
     expect(api).toContain("getRequestHeader(\"cookie\")");
