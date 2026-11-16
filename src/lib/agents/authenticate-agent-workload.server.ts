@@ -13,6 +13,7 @@ export interface AgentCredentialSecretResolver {
     workloadId: string;
     credentialReference: string;
     credentialVersion: number;
+    agentId: string;
   }): Promise<Uint8Array | null>;
 }
 
@@ -153,6 +154,7 @@ export async function verifyAgentWorkloadBearerCredential(
       workloadId: workload.workload_id,
       credentialReference: workload.credential_reference,
       credentialVersion: workload.credential_version,
+      agentId: workload.agent_id,
     });
   } catch {
     return null;
