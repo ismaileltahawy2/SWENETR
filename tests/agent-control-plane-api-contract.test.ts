@@ -21,6 +21,8 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("verifierTokenExpiry * 1000 - Date.now()");
     expect(page).toContain("window.setTimeout");
     expect(page).toContain("window.clearTimeout(timeoutId)");
+    expect(page).toContain('window.addEventListener("pagehide", clearOneTimeToken)');
+    expect(page).toContain('window.removeEventListener("pagehide", clearOneTimeToken)');
     expect(page).toContain("setOneTimeVerifierToken(null)");
     expect(page).toContain("setVerifierTokenExpiry(null)");
   });
