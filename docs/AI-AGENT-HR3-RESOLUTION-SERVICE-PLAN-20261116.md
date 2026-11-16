@@ -55,8 +55,10 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Added a direct database-boundary test proving a case cannot be moved to `resolved` without its matching immutable review record; CircleCI passed at `e9d4ec1148fc0d415b28c6d0f18ee1827befe290`.
 - [x] Added update/delete rejection assertions for persisted-snapshot resolution records; CircleCI passed at `78a9c36c9002523cedfb8db762488dba0e3a89fe`.
 
+- [x] Found that the mission transition contract requires explicit cancellation-request evidence, while no persisted request record is currently available to the task resolver. Until that evidence model exists, the snapshot resolver accepts only `failed`; both service validation and migration 0210 reject `cancelled`. CircleCI passed for service, migration and regression coverage at `53f2bcd9e035ece888bd9cc7d75c05bb12963af6`, `4a86a4503039bc21c22134c23f6baf7a5f24c9c5`, `e8667f0aed7c0438be28fd084bfd7c9cb8b01d82` and `d05178685a6ca5dfca3cbc5e7c9bd60b5e9637e1`.
+
 ### HR3d — Restricted decision set
-Initially support only decisions already permitted by the current task state machine and schema:
+Initially support only decisions already permitted by the current task state machine and schema. The current snapshot resolver supports failure only; cancellation remains blocked until a durable, independently verifiable cancellation-request record is designed and enforced:
 - confirm failure after no-effect proof;
 - cancel only when existing mission/domain policy explicitly permits it;
 - keep quarantined / request fresh evidence without terminal transition.
