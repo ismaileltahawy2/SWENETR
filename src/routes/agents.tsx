@@ -5,7 +5,7 @@ import {
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
   revokeAgentWorkloadCredential, revokeAgentVerifierCredential, provisionAgentVerifierCredential,
-  listAgentVerifierSecretQuarantine, retryAgentVerifierSecretQuarantineCleanup, inspectAgentEnvelopeRootKeyRetirementStatus,
+  listAgentVerifierSecretQuarantine, retryAgentVerifierSecretQuarantineCleanup, inspectAgentEnvelopeRootKeyRetirementStatus, listConfiguredAgentEnvelopeRetiringRootKeyIds,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -32,6 +32,7 @@ function AgentControlPlanePage() {
   const [retirementInspection, setRetirementInspection] = useState<Awaited<ReturnType<typeof inspectAgentEnvelopeRootKeyRetirementStatus>> | null>(null);
   const [retirementInspectionError, setRetirementInspectionError] = useState<string | null>(null);
   const [inspectingRetirement, setInspectingRetirement] = useState(false);
+  const [loadingRetiringIds, setLoadingRetiringIds] = useState(false);
 
   useEffect(() => {
     if (!oneTimeVerifierToken || verifierTokenExpiry === null) return;
@@ -87,6 +88,23 @@ function AgentControlPlanePage() {
     setReviewerGrants(grantResult.grants);
     setRuntimeHealth(healthResult);
     setVerifierQuarantine(quarantineResult.quarantinedSecrets);
+  }
+
+  async function loadConfiguredRetiringKeys() {
+    setLoadingRetiringIds(true);
+    setRetirementInspectionError(null);
+    try {
+      const result = await listConfiguredAgentEnvelopeRetiringRootKeyIds();
+      setRetiringKeyIdsInput(result.retiringRootKeyIds.join("\\n"));
+      setRetirementInspection(null);
+      if (result.retiringRootKeyIds.length === 0) {
+        setRetirementInspectionError("لا توجد مفاتيح قديمة مهيأة حالياً في Secrets Store.");
+      }
+    } catch {
+      setRetirementInspectionError("تعذر قراءة قائمة معرّفات المفاتيح القديمة. لم يتم تحميل أي بيانات.");
+    } finally {
+      setLoadingRetiringIds(false);
+    }
   }
 
   async function inspectRetiringKeys() {
@@ -576,6 +594,11 @@ function AgentControlPlanePage() {
         <section className="sw-dashboard-state">
           <h2>فحص مفاتيح التشفير قبل التقاعد — قراءة فقط</h2>
           <p>أدخل معرّفات المفاتيح القديمة (كل معرّف في سطر أو مفصول بفاصلة). يفحص النظام مراجعها في جدولي أسرار التشغيل والمُحقِّق. لا ينفذ هذا الفحص إعادة تغليف أو حذفاً أو تعطيل مفاتيح.</p>
+          <div className="sw-form">
+            <button type="button" onClick={() => void loadConfiguredRetiringKeys()} disabled={loadingRetiringIds}>
+              {loadingRetiringIds ? "جارٍ تحميل المعرّفات..." : "تحميل معرّفات المفاتيح القديمة المهيأة"}
+            </button>
+          </div>
           <form className="sw-form" onSubmit={(event) => { event.preventDefault(); void inspectRetiringKeys(); }}>
             <label>معرّفات مفاتيح التقاعد<textarea rows={3} value={retiringKeyIdsInput} onChange={(event) => setRetiringKeyIdsInput(event.target.value)} placeholder="root-key-2026-01" required /></label>
             <button type="submit" disabled={inspectingRetirement || !retiringKeyIdsInput.trim()}>
