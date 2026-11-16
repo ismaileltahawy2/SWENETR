@@ -1,0 +1,58 @@
+import type { D1Database } from "@cloudflare/workers-types";
+
+export interface AgentVerifierQuarantineSecretDeleter {
+  delete(input: { reference: string }): Promise<void>;
+}
+
+export async function retryAgentVerifierSecretQuarantineCleanup(
+  db: D1Database,
+  secretStore: AgentVerifierQuarantineSecretDeleter,
+  input: { credentialReference: string; actorUserId: string; idempotencyKey: string; nowEpochSeconds?: number },
+): Promise<{ status: "recovered" | "already_recovered" | "not_found" }> {
+  if (
+    !input.credentialReference || input.credentialReference.length > 300 ||
+    !input.actorUserId || input.actorUserId.length > 160 ||
+    !input.idempotencyKey || input.idempotencyKey.length < 12 || input.idempotencyKey.length > 160
+  ) throw new Error("Invalid verifier quarantine recovery input.");
+  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid verifier quarantine recovery timestamp.");
+  const row = await db.prepare(
+    `SELECT verifier_id,verifier_version,credential_version,status
+     FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1`,
+  ).bind(input.credentialReference).first<{
+    verifier_id:string; verifier_version:string; credential_version:number; status:string;
+  }>();
+  if (!row) return { status: "not_found" };
+  if (row.status === "recovered") return { status: "already_recovered" };
+
+  await secretStore.delete({ reference: input.credentialReference });
+  const details = JSON.stringify({
+    verifierId: row.verifier_id,
+    verifierVersion: row.verifier_version,
+    credentialVersion: row.credential_version,
+    cleanupRecoveredAtEpochSeconds: now,
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
+  const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+  const results = await db.batch([
+    db.prepare(
+      `UPDATE agent_verifier_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=?
+       WHERE credential_reference=? AND status='pending'`,
+    ).bind(now,input.credentialReference),
+    db.prepare(
+      `INSERT INTO agent_audit_events
+       (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+        details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+       SELECT ?,'user',?,'agent.verifier_secret_quarantine_recovered',
+        'agent_verifier_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
+    ).bind(
+      crypto.randomUUID(),input.actorUserId,input.credentialReference,details,payloadHash,
+      input.idempotencyKey,now,
+    ),
+  ]);
+  if ((results[0]?.meta?.changes ?? 0) === 1) return { status: "recovered" };
+  const latest = await db.prepare(
+    "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
+  ).bind(input.credentialReference).first<{status:string}>();
+  return latest?.status === "recovered" ? { status: "already_recovered" } : { status: "not_found" };
+}
