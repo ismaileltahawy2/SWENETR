@@ -31,8 +31,8 @@ function versionFromReference(reference: string): number {
   return version;
 }
 
-function aad(reference: string, version: number, purpose: "secret" | "dek", rootKeyId: string): Uint8Array {
-  return encoder.encode(["SWENETR", "agent-workload-secret", "v1", purpose, reference, String(version), rootKeyId].join("|"));
+function aad(reference: string, workloadId: string, agentId: string, version: number, purpose: "secret" | "dek", rootKeyId: string): Uint8Array {
+  return encoder.encode(["SWENETR", "agent-workload-secret", "v1", purpose, reference, workloadId, agentId, String(version), rootKeyId].join("|"));
 }
 
 async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<CryptoKey> {
@@ -54,11 +54,12 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     this.rootKeyPromise = importAesKey(decodeBase64Url(keySource.rootKeyBase64Url), ["encrypt", "decrypt"]);
   }
 
-  async put(input: { reference: string; secret: Uint8Array }): Promise<void> {
+  async put(input: { reference: string; secret: Uint8Array; workloadId: string; agentId: string; credentialVersion: number }): Promise<void> {
     if (!input.reference || input.reference.length > 300 || !(input.secret instanceof Uint8Array) || input.secret.byteLength < 32) {
       throw new Error("Invalid workload secret envelope input.");
     }
     const version = versionFromReference(input.reference);
+    if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
     const rootKey = await this.rootKeyPromise;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
     const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
@@ -66,46 +67,46 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     const secretNonce = crypto.getRandomValues(new Uint8Array(12));
     try {
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: aad(input.reference, version, "dek", this.keySource.rootKeyId), tagLength: 128 },
+        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: aad(input.reference, input.workloadId, input.agentId, version, "dek", this.keySource.rootKeyId), tagLength: 128 },
         rootKey, dekRaw,
       ));
       const secretCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: secretNonce, additionalData: aad(input.reference, version, "secret", this.keySource.rootKeyId), tagLength: 128 },
+        { name: "AES-GCM", iv: secretNonce, additionalData: aad(input.reference, input.workloadId, input.agentId, version, "secret", this.keySource.rootKeyId), tagLength: 128 },
         dek, input.secret,
       ));
       const result = await this.db.prepare(
         `INSERT INTO agent_workload_secret_envelopes
-         (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds)
-         VALUES (?,?,?,'AES-256-GCM',?,?,?,?,?,?)`,
-      ).bind(input.reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, wrappedDekNonce, wrappedDekCiphertext, secretNonce, secretCiphertext, this.now()).run();
+         (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,workload_id,agent_id)
+         VALUES (?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,?)`,
+      ).bind(input.reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, wrappedDekNonce, wrappedDekCiphertext, secretNonce, secretCiphertext, this.now(), input.workloadId, input.agentId).run();
       if ((result.meta?.changes ?? 0) !== 1) throw new Error("Workload secret envelope was not persisted.");
     } finally {
       dekRaw.fill(0);
     }
   }
 
-  async resolve(input: { reference: string }): Promise<Uint8Array> {
+  async resolve(input: { workloadId: string; credentialReference: string; credentialVersion: number }): Promise<Uint8Array | null> {
     const version = versionFromReference(input.reference);
     const row = await this.db.prepare(
-      `SELECT credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext
+      `SELECT credential_version,workload_id,agent_id,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext
        FROM agent_workload_secret_envelopes WHERE credential_reference=? LIMIT 1`,
-    ).bind(input.reference).first<{
-      credential_version: number; schema_version: number; algorithm: string; root_key_id: string;
+    ).bind(input.credentialReference).first<{
+      credential_version: number; workload_id: string; agent_id: string; schema_version: number; algorithm: string; root_key_id: string;
       wrapped_dek_nonce: ArrayBuffer; wrapped_dek_ciphertext: ArrayBuffer; secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer;
     }>();
-    if (!row) throw new Error("Workload secret envelope is unavailable.");
-    if (row.credential_version !== version || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || row.root_key_id !== this.keySource.rootKeyId) {
+    if (!row) return null;
+    if (row.credential_version !== version || row.credential_version !== input.credentialVersion || row.workload_id !== input.workloadId || !row.agent_id || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || row.root_key_id !== this.keySource.rootKeyId) {
       throw new Error("Workload secret envelope metadata does not match the configured key or credential reference.");
     }
     const rootKey = await this.rootKeyPromise;
     const rawDek = bytes(await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: aad(input.reference, version, "dek", row.root_key_id), tagLength: 128 },
+      { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: aad(input.credentialReference, input.workloadId, row.agent_id, version, "dek", row.root_key_id), tagLength: 128 },
       rootKey, row.wrapped_dek_ciphertext,
     ));
     try {
       const dek = await importAesKey(rawDek, ["decrypt"]);
       return bytes(await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: new Uint8Array(row.secret_nonce), additionalData: aad(input.reference, version, "secret", row.root_key_id), tagLength: 128 },
+        { name: "AES-GCM", iv: new Uint8Array(row.secret_nonce), additionalData: aad(input.credentialReference, input.workloadId, row.agent_id, version, "secret", row.root_key_id), tagLength: 128 },
         dek, row.secret_ciphertext,
       ));
     } finally {
