@@ -998,7 +998,7 @@ describe("independent verifier bearer authentication", () => {
 
   test("supports monotonic credential rotation for the same verifier implementation", () => {
     const timestamp = now();
-    sqlite.query(`
+    const insertVersionTwo = () => sqlite.query(`
       INSERT INTO agent_verifier_credentials
       (verifier_id,verifier_version,credential_version,issuer,audience,credential_reference,
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,
@@ -1009,6 +1009,20 @@ describe("independent verifier bearer authentication", () => {
       "swenetr-effect-verification","secret-ref:verifier:v2",
       timestamp - 1,timestamp + 600,timestamp,
     );
+
+    // A credential version is not valid merely because it is greater than the current maximum.
+    expect(() => insertVersionTwo()).toThrow();
+    sqlite.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET last_version=2
+      WHERE verifier_id=? AND verifier_version=?
+    `).run("verifier:provider-readback", "1.0.0");
+    expect(sqlite.query(`
+      SELECT credential_version FROM agent_verifier_credential_version_reservations
+      WHERE verifier_id=? AND verifier_version=? AND credential_version=2
+    `).get("verifier:provider-readback", "1.0.0")).toEqual({ credential_version: 2 });
+
+    insertVersionTwo();
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE verifier_id=? AND verifier_version=?",
     ).get("verifier:provider-readback","1.0.0")).toEqual({count:2});
