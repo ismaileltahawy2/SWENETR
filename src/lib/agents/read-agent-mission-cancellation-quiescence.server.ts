@@ -144,7 +144,6 @@ export async function readAgentMissionCancellationQuiescence(
     blockedReasons.push("unknown_task_tenant_scope");
   const taskIds=new Set(tasks.map(task=>String(task.task_id)));
   const dispatchIds=new Set(dispatches.map(dispatch=>String(dispatch.dispatch_id)));
-  const leaseIds=new Set(leases.map(lease=>String(lease.lease_id)));
   for(const task of tasks){
     if(task.current_dispatch_id!==null&&task.current_dispatch_id!==undefined&&
        !dispatches.some(dispatch=>dispatch.dispatch_id===task.current_dispatch_id&&dispatch.task_id===task.task_id))
@@ -197,8 +196,9 @@ export async function readAgentMissionCancellationQuiescence(
       blockedReasons.push("effect_outcome_unknown:"+effectId);continue;
     }
     if(status==="committed"){
-      if(!attempt||attempt.status!=="committed"||
-         attempt.lease_id!==effect.lease_id||attempt.lease_generation!==effect.lease_generation||
+      const effectLease=leases.find(lease=>lease.lease_id===effect.lease_id);
+      if(!attempt||attempt.status!=="committed"||!effectLease||
+         attempt.lease_id!==effect.lease_id||attempt.lease_generation!==effectLease.lease_generation||
          attempt.effect_sha256!==effect.effect_sha256||
          attempt.payload_sha256!==effect.payload_sha256||
          attempt.committed_external_reference!==effect.committed_external_reference||
