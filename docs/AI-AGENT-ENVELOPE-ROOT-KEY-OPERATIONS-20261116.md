@@ -71,6 +71,13 @@ The application-level async resolver is implemented; binding declaration, accoun
 7. Validate successful read-back using the new active key, then remove the retired key from the runtime previous-key map.
 8. Retain the offline escrow copy according to the approved key-retention policy.
 
+## 5A. Verifier rewrap deletion-race regression — 2026-11-16
+
+- Added a verifier-specific regression for the interval between selecting an old-key envelope and committing its rewrap batch.
+- The test deletes the selected verifier envelope immediately before the batch executes and verifies that the conditional delete/insert sequence reports `migrated: 0`, `remaining: 0`, and does not recreate the deleted row.
+- This complements the existing workload-envelope deletion-race regression; both secret-envelope families now have direct coverage for this non-resurrection invariant.
+- Test commit `f6ec2812e26906c7204cb78383cb57e3b6d7d65b` passed CircleCI verify.
+
 ## 6. Key loss or suspected compromise
 
 - If the active key is unavailable, restore the exact key material from protected escrow under the same key ID. Do not generate a replacement and relabel it as the old key.
