@@ -57,6 +57,7 @@ export async function readAgentTaskReviewInbox(
      JOIN agent_registry a ON a.agent_id=t.assigned_agent_id
      JOIN agent_capability_definitions c ON c.capability_id=t.required_capability_id
      WHERE t.status='needs_human_review'
+       AND t.tenant_id=m.tenant_id
        AND c.status='active' AND c.approval_class='human'
        AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=?)
        AND NOT EXISTS (
