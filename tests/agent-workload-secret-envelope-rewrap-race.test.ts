@@ -44,7 +44,6 @@ function makeD1Adapter(database: Database): D1Database {
 
 const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-  .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
 
 beforeEach(() => {
   sqlite = new Database(":memory:");
