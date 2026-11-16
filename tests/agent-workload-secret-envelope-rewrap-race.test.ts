@@ -203,4 +203,26 @@ describe("credential envelope root-key rewrap race safety", () => {
       effectId: "effect:cross-family",
     }) ?? [])).toEqual(Array.from(verifierSecret));
   });
+  test("fails closed when either rewrap selection query omits its result set", async () => {
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const malformedDb = {
+      prepare() {
+        const statement = {
+          bind() { return statement; },
+          async all() { return {}; },
+          async first() { return { count: 0 }; },
+          async run() { return { success: true, meta: { changes: 0 } }; },
+        };
+        return statement;
+      },
+      async batch() { return []; },
+    } as unknown as D1Database;
+    const keySource = { rootKeyId: "malformed-result-key", rootKeyBase64Url: encode(key) };
+
+    const workloadStore = new D1AgentWorkloadSecretEnvelopeStore(malformedDb, keySource);
+    const verifierStore = new D1AgentVerifierSecretEnvelopeStore(malformedDb, keySource);
+    await expect(workloadStore.rewrapBatch(10)).rejects.toThrow("selection returned an invalid result set");
+    await expect(verifierStore.rewrapBatch(10)).rejects.toThrow("selection returned an invalid result set");
+  });
+
 });
