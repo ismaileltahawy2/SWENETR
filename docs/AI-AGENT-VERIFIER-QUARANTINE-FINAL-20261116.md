@@ -70,6 +70,12 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - API/UI contract regression covers pagehide listener registration and removal.
 - Implementation commit `2256b6c1d0ed25fff4de9060a59939270b1bc6d4` and test commit `fed1be9f2508d86049c7a7f4d4a87c1b7de25fff` passed CircleCI verify.
 
+## Quarantine recovery failure-path regression — 2026-11-16
+
+- Added a regression proving that a failed secret-store deletion does not transition a quarantine record to `recovered` and does not emit a recovery audit event.
+- The test asserts the record remains `pending` with no recovery timestamp. This preserves retry eligibility until deletion is actually confirmed.
+- Test commit `02fa7aa474c86cc848b2ba04b79c0bae0139904f` passed CircleCI verify.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
