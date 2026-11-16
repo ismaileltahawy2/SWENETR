@@ -240,3 +240,8 @@ The first version of the 0231 initialization guard did not account for SQLite fi
 Migration 0235 replaces that guard with an existence-aware initialization check: it validates only a genuinely new counter row; the existing 0223 UPDATE guard continues to require an exact one-step increment. The workload provisioning integration fixture applies 0235 and now tests three sequential issues, expecting credential versions 1, 2, 3 and counter value 4.
 
 The verifier reservation upgrade fixture's allocator-delete assertion was also moved after 0233 installs the DELETE guard; the earlier assertion order was not a valid test of that trigger. Exact-head CI is pending. No hosted D1 database was changed.
+
+
+## 2026-11-16 follow-up — verifier allocator identity immutability through 0236
+
+Migration 0236 prevents changing `verifier_id` or `verifier_version` on an existing credential allocator. The allocator identity defines the namespace for immutable reservation evidence; re-keying the counter without moving or rewriting its reservation history could detach the two. The verifier integration and populated historical-upgrade fixtures now assert that both identity-column updates fail. Exact-head CI is pending; no hosted D1 database was changed.
