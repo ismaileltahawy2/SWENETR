@@ -139,8 +139,9 @@ describe("AI agent delegation V2 contract", () => {
       capabilityIds: [...parent.capabilityIds, "unknown.capability"],
     };
     const unknown = await makeGrant({ capabilityIds: ["unknown.capability"] });
-    expect(await validateAgentDelegationV2(parentWithUnknown, unknown, child, context))
-      .toEqual({ accepted: false, reason: "risk_escalation" });
+    expect(await validateAgentDelegationV2(parentWithUnknown, unknown, {
+      ...child, capabilityIds: ["unknown.capability"],
+    }, context)).toEqual({ accepted: false, reason: "risk_escalation" });
   });
 
   test("rejects mode and risk ceilings that exceed the parent or registered capability", async () => {
