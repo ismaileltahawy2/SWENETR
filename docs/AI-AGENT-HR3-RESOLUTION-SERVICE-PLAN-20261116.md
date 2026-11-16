@@ -126,3 +126,20 @@ Not implemented:
 - Fresh full-snapshot comparison at decision time and a database-level serialization guard covering all effect-intent/verifier changes.
 - Quiescence proof, cancellation finalization, mission/task terminal transitions, UI/API wiring.
 - No production migration or deployment.
+
+
+## HR3g — cancellation request evidence invalidation (2026-11-16)
+
+Implemented migration `0212_agent_mission_cancellation_evidence_invalidation.sql`:
+- Adds append-only invalidation records bound to the exact cancellation request and mission.
+- Invalidates outstanding requests when mission status/progress changes, tasks are inserted/updated, dispatches or leases change, task events are appended, effect intents change, execution attempts change, or independent verification evidence is inserted.
+- Adds a database guard that rejects any reviewer decision bound to an invalidated request.
+- Invalidation records cannot be updated or deleted; a changed execution path requires a new cancellation request and a newly derived snapshot.
+
+Verification:
+- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves a post-request task event creates a durable invalidation and that the invalidation cannot be deleted.
+- CircleCI `ci/circleci: verify` succeeded for migration commit `551ef40ed57fb5250c1f13d3bebabf342d9d7492` and integration-test commit `726d245c4ec6eff7d0ede718476f8c53e00f8dd8`.
+
+Remaining:
+- The independent reviewer decision service and full end-to-end coverage for every invalidation source are still pending.
+- Quiescence proof, safe cancellation finalization, API/UI wiring, and production migration/deployment are not implemented.
