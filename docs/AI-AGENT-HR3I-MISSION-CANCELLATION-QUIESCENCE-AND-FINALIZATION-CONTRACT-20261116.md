@@ -190,3 +190,25 @@ Remaining:
 - Atomic task cancellation events and mission cancelled lifecycle event.
 - Concurrency, stale-snapshot, no-live-lease, effect-preservation and idempotency tests.
 - No API/UI, production migration or deployment.
+
+
+## 13. HR3i-d — atomic cancellation finalization (2026-11-16)
+
+Implemented:
+- Migration `0215_agent_mission_cancellation_finalization.sql` adds an immutable, one-per-mission finalization record.
+- The database insertion guard requires the exact approved decision, fence, ready quiescence case, current evidence version/hash/source revision, matching immutable snapshot, nonterminal mission, terminal-or-cancelable task states, no unreleased leases, no started/unknown attempts, and independently verified committed effects.
+- The finalization trigger atomically marks eligible never-started queued/policy-checked/dispatched tasks cancelled, preserves already-terminal tasks, marks the quiescence case finalized, transitions the mission to cancelled, and appends task and mission lifecycle events.
+- The finalization service re-derives the live quiescence snapshot before insertion. Source-revision guards reject any race between the fresh read and finalization persistence.
+- No provider is called and no committed external effect is reversed.
+
+Verification:
+- Migration commits `028f60486101f0ca2548821cfc08217ca790d2c6` and `cfe48d4246722d5a07de0cddb635e7df5fc8d141`: CircleCI `verify` succeeded.
+- Service commits `42e00b6c056dbc029a111ec0890a46378d9ea707` and `7fcbf7ad2bc9f2a62ba4fa95ddbfa8ebf79751ea`: CircleCI `verify` succeeded.
+- Positive integration test commit `26762181da262863629c07f4e6c21d19c8b0eafc`: CircleCI `verify` succeeded. It proves task cancellation, mission cancellation, append-only lifecycle events, finalized case state and idempotent replay.
+- Stale-finalization regression commit `9e88c6220ceaa3cae89abe70163694f2d40dc45b`: CircleCI was pending at documentation time; do not count it as verified until exact-head status succeeds.
+
+Remaining:
+- Verify stale-finalization regression on CI.
+- Add coverage preserving pre-existing terminal tasks and committed independently verified effects.
+- Add concurrent finalizer/idempotency-key conflict coverage.
+- No API/UI, production D1 migration or deployment.
