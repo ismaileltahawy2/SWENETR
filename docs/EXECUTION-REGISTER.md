@@ -6178,3 +6178,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Changed verifier credential allocation to update an existing allocator first, insert only on first use, and retry as an update if concurrent first-use insertion wins. Existing 0232–0234 guards still constrain initialization and one-step advancement.
 - [x] Extended integration and populated-upgrade fixtures to reject REPLACE-based allocator resets while retaining the existing concurrent version-allocation tests.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 concurrency remains untested.
+
+
+### Verifier allocator identity-guard test ordering correction — 2026-11-16
+
+- [x] Corrected the populated historical-upgrade fixture: attempts to change `verifier_id` and `verifier_version` now occur only after migration 0236 installs the identity-immutability trigger. Previously, foreign-key constraints could reject the mutations before the intended trigger was installed, so that assertion did not isolate the guard.
+- [ ] Exact-head CircleCI verification is pending. No production database or credential was changed.
