@@ -1660,6 +1660,86 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
   });
 
+  test("invalidates ready review when new verifier evidence is appended", async () => {
+    db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:verifier-review','test.verifier.review','record','read','internal',1,'owner','policy-v1','active')").run();
+    db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:verifier-review','workload:test','cap:verifier-review','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:verifier-review:idem')").run();
+    db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:verifier-review','agent','agent:test','workload:test','grant:verifier-review','tenant:test','cap:verifier-review','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:verifier-review:idem')").run("f".repeat(64));
+    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:verifier-review','mission:test','verifier-review','agent:test','cap:verifier-review','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:verifier-review:idem',150,150)").run("2".repeat(64));
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:verifier-review",idempotencyKey:"dispatch:verifier-review:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:verifier-review",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:verifier-review:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:verifier-review",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:verifier-review:idem",
+    });
+    expect(started.status).toBe("started");
+    const pending=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:verifier-review",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"verifier invalidation"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+120,idempotencyKey:"effect:verifier-review:idem",
+    });
+    expect(pending.status).toBe("approval_pending");
+    if(pending.status!=="approval_pending") return;
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('owner:verifier-review')").run();
+    db.query(`INSERT INTO agent_approval_records
+      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
+       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
+       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      SELECT 'approval:verifier-review','agent','workload:test','owner:verifier-review','owner',?,
+       effect_sha256,policy_version,'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
+      .run("a".repeat(64),now,now+120,"approval:verifier-review:idem",pending.effectId);
+    const execution=await beginAgentEffectExecution(makeD1Adapter(db),principal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"attempt:verifier-review:idem",
+    });
+    expect(execution.status).toBe("started");
+    if(execution.status!=="started") return;
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:verifier-review'").run(now);
+    db.query(`INSERT INTO agent_task_reconciliation_cases
+      (case_id,task_id,mission_id,tenant_id,opened_reason,opened_by_principal_type,
+       opened_by_principal_id,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('case:verifier-review','task:verifier-review','mission:test','tenant:test',
+       'ambiguous_effect_outcome','system','system:reconciler',?,?)`).run(now,now);
+    db.query(`INSERT INTO agent_task_reconciliation_evidence_snapshots
+      (snapshot_id,case_id,task_id,mission_id,tenant_id,evidence_version,aggregate_classification,
+       task_input_sha256,task_updated_at_epoch_seconds,policy_version,effect_count,attempt_count,
+       verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
+       observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
+      VALUES ('snapshot:verifier-review','case:verifier-review','task:verifier-review','mission:test',
+       'tenant:test',1,'outcome_unknown',? ,?,'policy-v1',1,1,0,1,'{}',?,?,?,?,'snapshot:verifier-review:idem')`)
+      .run("2".repeat(64),now,"e".repeat(64),now,now,now);
+    db.query(`INSERT INTO agent_effect_verification_evidence
+      (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
+       verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
+       created_at_epoch_seconds,idempotency_key)
+      SELECT 'verification:reconciliation',attempt.attempt_id,effect.effect_id,effect.effect_sha256,
+       effect.payload_sha256,'inconclusive','verifier:test','1.0.0','provider:test',NULL,
+       attempt.started_at_epoch_seconds,?, ?, 'verification:reconciliation:idem'
+      FROM agent_effect_execution_attempts attempt
+      JOIN agent_effect_intents effect ON effect.effect_id=attempt.effect_id
+      WHERE attempt.attempt_id=?`)
+      .run("c".repeat(64),now,execution.attemptId);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:verifier-review'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
+      .toMatchObject({reason_code:"agent_effect_verification_evidence_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:verifier-review'").get())
+      .toEqual({count:1});
+  });
+
   test("invalidates ready review when an execution attempt outcome changes", async () => {
     db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:attempt-review','test.attempt.review','record','read','internal',1,'owner','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:attempt-review','workload:test','cap:attempt-review','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:attempt-review:idem')").run();
