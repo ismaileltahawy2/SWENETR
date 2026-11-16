@@ -70,11 +70,6 @@ describe("credential envelope root-key rewrap race safety", () => {
       credentialVersion: 1,
     });
 
-    const rotatedStore = new D1AgentWorkloadSecretEnvelopeStore(base, {
-      rootKeyId: "root-race-new",
-      rootKeyBase64Url: encode(newKey),
-      previousRootKeys: { "root-race-old": encode(oldKey) },
-    });
     const racingDb = {
       prepare: base.prepare.bind(base),
       async batch(statements: Parameters<D1Database["batch"]>[0]) {
