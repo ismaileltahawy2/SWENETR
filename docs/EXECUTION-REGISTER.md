@@ -5970,3 +5970,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Injected receiver-notification failure rolls back route creation and both notification writes; CircleCI passed at `5c21fc00d131c6fc2c5e1dc9dfff777648c4b832`.
 - [x] Third route attempt writes both notifications, hides the origin listing, and exact terminal replay does not duplicate effects; CircleCI passed at `9502882c14cc51296c574510ff009c5300987984`.
 - [ ] Financial reward settlement/release remains a separate gate; these route tests perform no payout or production activation.
+
+
+### Manual and system-recommended stockout route selection parity — 2026-11-16
+
+- [x] Public recommendation exposes the same route-edge pair consumed by `startStockoutRouteJourney`; persisted first-hop evidence from manual and recommendation-selected journeys matches on route, product/merchant handoff, canonical identity/year and route status.
+- [x] CircleCI `ci/circleci: verify` passed at `ae371f5f97801163f8507a298f675535b54c2b1c`.
+- [x] This closes the remaining route-selection parity test gap; financial settlement remains separate and unactivated.
