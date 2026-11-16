@@ -2315,6 +2315,50 @@ describe("HR3 persisted-snapshot resolution service", () => {
       .toEqual({status:"needs_human_review"});
   });
 
+  test("database trigger rejects a direct resolution after reviewer grant revocation", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('review-grant:revoked-before-insert','user:reviewer','tenant:test','cap:review',
+       'record','record:1','read','policy-v1','active',?,?, 'user:owner',?,'review-grant:revoked-before-insert:idem')`)
+      .run(now,now+3600,now);
+    const snapshot=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3c:revoked-trigger:snapshot:idem",now,
+    );
+    expect(snapshot.status).toBe("persisted");
+    if(snapshot.status!=="persisted") return;
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
+    db.query(`INSERT INTO agent_reviewer_grant_events
+      (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('revoke:before-direct-insert','review-grant:revoked-before-insert','revoked',
+       'user:owner','reviewer_access_removed','revoke:before-direct-insert:idem',?)`).run(now+1);
+
+    expect(() => db.query(`INSERT INTO agent_task_review_resolutions
+      (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
+       reconciliation_evidence_id,reconciliation_evidence_sha256,idempotency_key,
+       created_at_epoch_seconds,reconciliation_case_id,reconciliation_evidence_version,
+       reviewer_grant_id)
+      VALUES ('review:revoked-direct','task:test','mission:test','user:reviewer','failed',
+       'effects_reconciled',?,?, 'review:revoked-direct:idem',?,?,?,'review-grant:revoked-before-insert')`)
+      .run(snapshot.snapshotId,snapshot.evidenceSha256,now+2,snapshot.caseId,
+        snapshot.evidenceVersion)).toThrow();
+
+    expect(db.query("SELECT count(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"needs_human_review"});
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(snapshot.caseId))
+      .toEqual({status:"ready_for_review"});
+  });
+
   test("commits a reviewed failure against the exact no-effect snapshot", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
