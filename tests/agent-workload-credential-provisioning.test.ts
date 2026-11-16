@@ -67,6 +67,7 @@ beforeEach(() => {
   sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE users (id TEXT PRIMARY KEY);");
   sqlite.exec(migration);
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0223_agent_workload_credential_version_allocator.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
@@ -129,6 +130,49 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(second.credentialReference).not.toBe(first.credentialReference);
     expect(secrets.has(first.credentialReference)).toBe(true);
     expect(secrets.has(second.credentialReference)).toBe(true);
+  });
+
+  test("allocates distinct monotonic versions for concurrent provisioning requests", async () => {
+    const input={
+      agentId:"agent:provision-test",
+      issuer:"swenetr-agent-issuer",
+      audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",
+      nowEpochSeconds:Math.floor(Date.now()/1000),
+    };
+    const [first,second]=await Promise.all([
+      provisionAgentWorkloadCredential(makeD1Adapter(sqlite),store,{
+        ...input,idempotencyKey:"provision-concurrent-credential-0001",
+      }),
+      provisionAgentWorkloadCredential(makeD1Adapter(sqlite),store,{
+        ...input,idempotencyKey:"provision-concurrent-credential-0002",
+      }),
+    ]);
+    expect([first.credentialVersion,second.credentialVersion].sort((a,b)=>a-b)).toEqual([1,2]);
+    expect(secrets.has(first.credentialReference)).toBe(true);
+    expect(secrets.has(second.credentialReference)).toBe(true);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities WHERE agent_id='agent:provision-test'").get())
+      .toEqual({count:2});
+  });
+
+  test("removes a secret when the store reports failure after a partial write", async () => {
+    const partialStore:AgentWorkloadSecretStore={
+      async put({reference,secret}) {
+        secrets.set(reference,secret.slice());
+        throw new Error("store acknowledgement lost after write");
+      },
+      async delete({reference}) { secrets.delete(reference); },
+    };
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite),partialStore,{
+      agentId:"agent:provision-test",
+      issuer:"swenetr-agent-issuer",
+      audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",
+      idempotencyKey:"provision-partial-store-write-0001",
+    })).rejects.toThrow("store acknowledgement lost after write");
+    expect(secrets.size).toBe(0);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
+      .toEqual({count:0});
   });
 
   test("does not provision for an inactive or unknown agent", async () => {
