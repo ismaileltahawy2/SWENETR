@@ -9,9 +9,13 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - Bounded root-key rewrapping with unchanged secret ciphertext.
 - Owner-only same-origin issuance; short-lived bearer returned once in the authenticated response and cleared from UI after copy/dismissal.
 - Owner-only revocation; D1 authority is revoked before secret deletion and deletion does not require encryption keys.
-- Durable quarantine for failed cleanup, using only a non-secret reference and recovery metadata.
+- Durable quarantine for failed cleanup, using only a non-secret reference and recovery metadata; quarantine creation is now atomically paired with an audit event identifying the authenticated owner.
 - Owner-only quarantine listing and retry; successful recovery is audited.
 - Provisioning cleanup failures and revocation cleanup failures both enter quarantine; revocation retries close the quarantine record when deletion succeeds.
+- Migration `0227_agent_verifier_credential_version_allocator.sql` adds atomic monotonic credential version allocation.
+- Migration `0228_agent_verifier_credential_version_reservations.sql` records every reserved version and updates the credential insert guard, allowing concurrent reservations to commit out of order without reusing versions.
+- Concurrent provisioning regression deliberately delays version 2 so version 3 attempts to commit first.
+- Root-key initialization, rotation, recovery, quarantine and rollback procedures are documented in `docs/AI-AGENT-ENVELOPE-ROOT-KEY-OPERATIONS-20261116.md`; this is a runbook, not a production setup.
 
 ## CircleCI verify — success
 
@@ -28,10 +32,23 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - `3f30c882341326384b010045476a5bab69c93da0` — partial provisioning write + failed deletion quarantine test.
 - `29624dd5e77449c9fe827dffe1e3df02cbd21095` — revocation retry closes quarantine test.
 
+## Additional CircleCI verify — success
+
+- `42266feac2725643cf8a72a37dacc4630bf6e2a7` — quarantine creation and audit are one D1 batch.
+- `39cf511db464879099f071090e1fdda3e9a9e592` — provisioning passes the authenticated actor into quarantine audit.
+- `32d760666ac5d57e0edeb1b307cac8ff2697560d` — revocation passes the authenticated actor into quarantine audit.
+- `fd035b301ace74189ee67e69fdbc0b7cf3085d8c` — provisioning quarantine audit contract regression.
+- `919ec8a706442e6fea58d84d2b1d4099478461f6` — atomic credential allocator migration.
+- `5decca663192a5a8b2e5b08242770ff0d1445900` — provisioning uses atomic allocator.
+- `bd72e3b565211137a861679dd8f62abb0e79e2c4` — reservation ledger and concurrency-safe insert guard.
+- `0e05965931b68e0f3fc18481e9732103561372af` — reservation migration fixture.
+- `32626d197ced284d9a25caecbbc9cd88777fe87a` — out-of-order concurrent provisioning regression.
+- `1209580a4461d17421e8305f2b505de2bbf6dcf8` — root-key operations runbook.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
 - No Cloudflare production root-key secret or binding was created.
 - No live external verifier was issued a production credential.
 - No deployment or public release occurred.
-- Production alerting, scheduled quarantine sweeps and an operational recovery runbook remain future work.
+- Production alerting and scheduled quarantine sweeps remain future work.
