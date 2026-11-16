@@ -27,6 +27,21 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("revokeWorkloadCredential(db");
   });
 
+  test("exposes verifier credential revocation only through the owner session and same-origin boundary", () => {
+    const start = api.indexOf("export const revokeAgentVerifierCredential");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireSameOriginRequest()");
+    expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler).toContain("new D1AgentVerifierSecretEnvelopeDeleter(db)");
+    expect(handler).toContain("revokeVerifierCredential(db");
+    expect(handler).toContain("actorUserId,");
+    expect(handler).not.toContain("data.actorUserId");
+    expect(handler).not.toContain("data.ownerUserId");
+    expect(api).toContain("verifierCredentials: verifierCredentials.results ?? []");
+    expect(api).toContain("FROM agent_verifier_credentials c");
+  });
+
   test("derives owner authority from a live server-side session and protected owner binding", () => {
     expect(api).toContain("SWENETR_OWNER_USER_ID");
     expect(api).toContain("getRequestHeader(\"cookie\")");
@@ -102,6 +117,9 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("changeCapabilityStatus");
     expect(page).toContain("هويات تشغيل الوكلاء");
     expect(page).toContain("overview.workloads.map");
+    expect(page).toContain("overview.verifierCredentials.map");
+    expect(page).toContain("revokeAgentVerifierCredential");
+    expect(page).toContain("إبطال اعتماد المُحقِّق");
     expect(page).toContain("revokeAgentWorkloadCredential");
     expect(page).toContain("إلغاء الاعتماد");
     expect(page).toContain("window.confirm");
