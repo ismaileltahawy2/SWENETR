@@ -6138,3 +6138,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0237_agent_verifier_credential_reservations_reject_replace.sql` to reject an already-used reservation key before conflict resolution.
 - [x] Extended both integration and historical-upgrade fixtures to attempt a same-key `INSERT OR REPLACE` with a changed timestamp and assert rejection.
 - [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
+
+
+### Workload counter REPLACE protection and update-first allocation — 2026-11-16
+
+- [x] Identified that SQLite `INSERT OR REPLACE` can bypass ordinary DELETE-trigger protection when recursive triggers are disabled, potentially resetting a workload credential counter and reusing a version.
+- [x] Added migration `0238_agent_workload_counter_reject_replace.sql` to reject duplicate counter-key inserts before REPLACE conflict handling.
+- [x] Changed workload credential allocation from INSERT/UPSERT to update-first allocation, with insert-only initialization and a retry update for a concurrent first-insert race. Existing counters remain governed by the exact-one-step UPDATE guard.
+- [x] Extended provisioning tests for sequential versions 1, 2, 3, concurrent allocation, and REPLACE rejection; the populated migration fixture also checks that a historical counter cannot be reset.
+- [ ] Exact-head CircleCI verification is pending. Hosted D1 behavior remains untested.
