@@ -1549,6 +1549,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
   function insertSnapshot(now: number, options: {
     version?: number; classification?: string; snapshotId?: string;
     taskUpdatedAt?: number; taskInputHash?: string; tenantId?: string;
+    effectCount?: number; attemptCount?: number; evidenceCount?: number; evidenceJson?: string;
   } = {}) {
     const version=options.version ?? 1;
     db.query(`INSERT INTO agent_task_reconciliation_evidence_snapshots
@@ -1556,7 +1557,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
        task_input_sha256,task_updated_at_epoch_seconds,policy_version,effect_count,attempt_count,
        verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
        observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
-      VALUES (?, 'case:test','task:test','mission:test',?,?,?, ?,?,'policy-v1',0,0,0,0,?,?,?, ?,?,?)`)
+      VALUES (?, 'case:test','task:test','mission:test',?,?,?, ?,?,'policy-v1',?,?,0,?,?,?, ?,?,?)`)
       .run(
         options.snapshotId ?? `snapshot:test:${version}`,
         options.tenantId ?? "tenant:test",
@@ -1564,7 +1565,10 @@ describe("agent task reconciliation evidence migration 0208", () => {
         options.classification ?? "no_effects_prepared",
         options.taskInputHash ?? "d".repeat(64),
         options.taskUpdatedAt ?? now,
-        JSON.stringify({effects:[],attempts:[],verifications:[]}),
+        options.effectCount ?? 0,
+        options.attemptCount ?? 0,
+        options.evidenceCount ?? 0,
+        options.evidenceJson ?? JSON.stringify({effects:[],attempts:[],verifications:[]}),
         "e".repeat(64),
         now-1,now,now,
         `snapshot:test:${version}:idem`,
@@ -1759,6 +1763,60 @@ describe("agent task reconciliation evidence migration 0208", () => {
     expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
       .toMatchObject({reason_code:"agent_effect_verification_evidence_changed",from_status:"ready_for_review",to_status:"blocked"});
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:verifier-review'").get())
+      .toEqual({count:1});
+  });
+
+  test("invalidates ready review when a legacy execution attempt is inserted", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:legacy-attempt-insert:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:legacy-attempt-insert:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:legacy-attempt-insert:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"legacy attempt insert"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:legacy-attempt-insert:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now,claimed.leaseId);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    insertCase(now);
+    insertSnapshot(now,{classification:"no_effect_proven",effectCount:1,evidenceCount:1,
+      evidenceJson:JSON.stringify({effects:[{effectId:prepared.effectId,assessment:"not_started_fenced"}],attempts:[],verifications:[]})});
+    // A legacy writer that predates the one-shot execution guard may append an attempt
+    // after the case was marked ready. The invalidation trigger must fail closed.
+    db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
+    db.query(`INSERT INTO agent_effect_execution_attempts
+      (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
+       payload_sha256,idempotency_key,status,started_at_epoch_seconds)
+      SELECT 'attempt:legacy-insert',effect.effect_id,effect.workload_id,effect.lease_id,lease.lease_generation,
+       effect.effect_sha256,effect.payload_sha256,'attempt:legacy-insert:idem','started',?
+      FROM agent_effect_intents effect
+      JOIN agent_task_leases lease ON lease.lease_id=effect.lease_id
+      WHERE effect.effect_id=?`).run(now,prepared.effectId);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_effect_execution_attempts_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'").get())
       .toEqual({count:1});
   });
 
