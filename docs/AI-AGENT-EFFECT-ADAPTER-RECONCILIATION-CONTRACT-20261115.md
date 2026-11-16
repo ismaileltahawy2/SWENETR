@@ -206,3 +206,16 @@ The server-only `recordAgentEffectVerificationEvidence` service now composes ver
 This service never calls a mutating provider method and never transitions an attempt/effect to `committed`. It returns an inconclusive/negative observation as evidence but does not authorize retry or terminal recovery. No concrete provider adapter, provider credential, route, scheduler or production secret-store integration is configured. The injected adapter is trusted server code and must be registered/allowlisted by server configuration; accepting an adapter from request data would invalidate the trust model.
 
 The evidence writer uses a deterministic idempotency key derived from the attempt ID and canonical evidence digest. Replaying an identical observation returns the existing evidence record rather than creating a duplicate. Credential revocation is also cleanup-retryable: if D1 revocation succeeds but secret deletion is unavailable, later revocation calls retry deletion for the already-revoked credential; authentication remains denied throughout.
+
+
+### Atomic evidence-backed effect finalization — 2026-11-16
+
+- [x] Added `commitVerifiedAgentEffect` as a server-only finalization primitive. It accepts an already-authenticated verifier principal and one exact immutable verification ID; it does not call a provider or execute/retry an effect.
+- [x] Revalidates verifier ID/version/source/implementation digest, active verifier lifecycle, exact active verifier grant and tenant/resource/operation/effect scope, independence-domain separation, immutable attempt/effect/payload digests, `confirmed_applied` verdict, external reference and evidence digest.
+- [x] Supports two narrowly bounded states: a still-live `started/executing` attempt, or an `outcome_unknown` attempt whose task is quarantined as `needs_human_review` and whose lease is expired/released. It does not resume the task.
+- [x] Uses one D1 batch to transition the attempt first, then the effect, then append the audit event. Existing database triggers require the exact same verification evidence and external reference for both commit transitions.
+- [x] Exact replay returns `already_committed`; mismatched verifier/grant/evidence or conflicting state returns a conflict. Concurrent failed finalization attempts do not append duplicate audit rows.
+- [ ] CircleCI for the implementation and regression-test commits is pending. Local Bun execution and live D1 concurrency behavior are not yet verified.
+- [ ] No provider adapter, production secret store, authenticated route, queue consumer, production D1 migration or external effect execution is enabled.
+
+Operational boundary: this service may only be called from a trusted server-side path after verifier authentication. The principal is not request data. A committed effect is evidence-backed bookkeeping of an observed external result, not permission to repeat or mutate the external operation.
