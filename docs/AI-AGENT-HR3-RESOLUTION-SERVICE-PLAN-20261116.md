@@ -222,3 +222,13 @@ See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRAC
 - [x] Added explicit server capability gates to quiescence read, snapshot persistence and finalization services. CircleCI passed at `668ecf8fc11b18c227d9baf425a947d2cf668451`, `8ecb089c6485cb9bf376714dc9f8516824e042c9`, `89da016f3a6d6c8ef1fd46ace4e9ad6800358c42`, and test update `21e0b0fe9cc384b1eb5ecc0de345e60aaee3d3cf`.
 
 Still pending: committed-effect preservation test, concurrent finalizer race test, final exact-head CI, and any route/UI approval. No production migration or deployment.
+
+
+## HR3i-d follow-up (2026-11-16)
+
+- [x] Corrected malformed escaped newline sequences in quiescence-reader calls in persistence/finalization services; both commits passed CircleCI.
+- [x] Updated fixtures for explicit server capability flags; CircleCI passed at `68e4dab29ea473bb2bde66bcf1799a4d1e6abbeb`.
+- [x] Added competing-finalizer regression with distinct idempotency keys; exactly one finalization is accepted and the competitor conflicts. CircleCI passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
+- [ ] Dedicated end-to-end cancellation test preserving an already committed and independently verified external effect remains outstanding.
+
+No production D1 migration, API/UI wiring or deployment.
