@@ -96,7 +96,7 @@ function AgentControlPlanePage() {
     setRetirementInspectionError(null);
     try {
       const result = await listConfiguredAgentEnvelopeRetiringRootKeyIds();
-      setRetiringKeyIdsInput(result.retiringRootKeyIds.join("\\n"));
+      setRetiringKeyIdsInput(result.retiringRootKeyIds.join("\n"));
       setRetirementInspection(null);
       setRetiringKeyConfigurationStatus(
         !result.activeRootKeyIdConfigured ? "active-missing" :
