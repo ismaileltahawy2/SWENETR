@@ -129,7 +129,6 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       agentId: "agent:provision-test",
       credentialReference: reference,
       credentialVersion: 1,
-      agentId: "agent:provision-test",
     })).toEqual(secret);
   });
 
@@ -166,7 +165,6 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       agentId: "agent:provision-test",
       credentialReference: reference,
       credentialVersion: 1,
-      agentId: "agent:provision-test",
     })).rejects.toThrow();
 
     await expect(envelopeStore.resolve({
