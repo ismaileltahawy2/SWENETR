@@ -646,6 +646,9 @@ describe("persistent agent task runtime migration 0186", () => {
       evidence.taskId === "task:test" && evidence.missionId === "mission:test" &&
       evidence.evidenceId === "evidence:reconciliation:1" && evidence.resolution === "failed");
     expect(resolved.status).toBe("resolved");
+    expect(resolved).toMatchObject({missionAggregateSync:"updated"});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"failed"});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "failed" });
     expect(db.query("SELECT resolution,reviewer_user_id FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
       .toEqual({ resolution: "failed", reviewer_user_id: "user:owner" });
@@ -670,6 +673,7 @@ describe("persistent agent task runtime migration 0186", () => {
     const cancelled = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,cancelInput,async evidence =>
       evidence.resolution === "cancelled" && evidence.taskId === "task:cancel");
     expect(cancelled.status).toBe("resolved");
+    expect(cancelled).toMatchObject({missionAggregateSync:"unchanged"});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:cancel'").get()).toEqual({ status: "cancelled" });
   });
 
