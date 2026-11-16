@@ -1203,3 +1203,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Forced grant-event primary-key collision aborted the grant statement; rollback left no attempted grant, event or child membership. Forced root-membership primary-key collision aborted mission insertion; rollback left no attempted mission row.
 - This is a minimal SQLite trigger/rollback smoke test only. It is not a full-schema or Cloudflare D1 test; the pinned repository D1 harness remains unexecuted and mandatory before migration 0207.
 - No runtime source, executable migration, test file, remote database, scheduler, dispatch, commerce/financial behavior, merge or deployment changed.
+
+
+### D3 policy binding, composite grant membership and lost-ack contract — 2026-11-16
+
+- Defined `policy_version` as an immutable policy-release ID that pins the exact capability registry content/version; writer must load that exact release. Capability-semantic changes require a new release ID. This remains a design contract; no policy registry or writer has been implemented.
+- Added delegated-membership composite FK `(grant_id, mission_id, tenant_id)` and exact child-task linkage; root membership has NULL grant ID, delegated membership requires a grant ID.
+- Fixed deterministic grant event ID as `grant:<grant_id>` (42 chars for UUID) and confirmed no synthetic membership ID is needed (`task_id` is the membership PK).
+- Specified stable lost-ack readback: preserve mission/root-task or grant/child/parent/nonce identities; exact immutable tuple match is idempotent success, mismatch is a hard conflict.
+- Remaining gates: fixed cross-runtime V2 digest vectors/locale-independent sort; full Cloudflare D1 compatibility and exact-head D1 harness. No migration 0207, runtime writer, DB mutation, scheduler, dispatch, merge or deployment.
