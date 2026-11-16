@@ -57,6 +57,7 @@ interface ReviewTaskRow {
 
 const isSha256 = (value: string): boolean => /^[a-f0-9]{64}$/.test(value);
 
+/** @deprecated Legacy Boolean-callback resolver retained for historical tests only. Production code must use resolveAgentTaskReviewFromSnapshot. */
 export async function resolveAgentTaskReview(
   db: D1Database,
   reviewer: VerifiedTaskReviewer,
