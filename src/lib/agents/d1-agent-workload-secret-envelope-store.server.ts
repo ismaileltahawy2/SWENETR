@@ -55,6 +55,20 @@ async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<Crypto
 
 function bytes(value: ArrayBuffer): Uint8Array { return new Uint8Array(value); }
 
+/** Deletion-only adapter: revocation must remain available even when root-key configuration is unavailable. */
+export class D1AgentWorkloadSecretEnvelopeDeleter {
+  constructor(private readonly db: D1Database) {}
+
+  async delete(input: { reference: string }): Promise<void> {
+    if (typeof input.reference !== "string" || input.reference.length === 0 || input.reference.length > 300) {
+      throw new Error("Invalid workload secret reference for deletion.");
+    }
+    await this.db.prepare(
+      "DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?",
+    ).bind(input.reference).run();
+  }
+}
+
 export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretStore {
   private readonly rootKeys: Map<string, Promise<CryptoKey>>;
   private readonly activeRootKeyId: string;
