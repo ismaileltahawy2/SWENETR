@@ -1,6 +1,6 @@
 # HR4 — Read-only human-review experience
 
-**Status:** HR4a–HR4c implemented. Allowlist, authorization, missing/blocked evidence and active-lease denial tests passed CircleCI `verify` at `7ffe1069a3e17756b9d39a95a694096f8066d4e8`. Final UI refinement passed at `dcdc864380c6bc8b639765f36471162876e5801e`; snapshot-pointer digest consistency passed at `a2b51c44e9f0ebad9478f94d58de3fc58241b9ea`; the UI contract test preventing task decision controls passed at `c0e57333c226549211098182cb8c659379bd5b56`; allowlisted event metadata and expired-reviewer-grant denial passed at `493ce71101e319cb3a64fff5c6f078cd5cc74db3`. HR4 introduces no task decision controls, no retry/resume path, and no production deployment authorization.
+**Status:** HR4a–HR4c implemented. Allowlist, authorization, missing/blocked evidence and active-lease denial tests passed CircleCI `verify` at `7ffe1069a3e17756b9d39a95a694096f8066d4e8`. Final UI refinement passed at `dcdc864380c6bc8b639765f36471162876e5801e`; snapshot-pointer digest consistency passed at `a2b51c44e9f0ebad9478f94d58de3fc58241b9ea`; the UI contract test preventing task decision controls passed at `c0e57333c226549211098182cb8c659379bd5b56`; allowlisted event metadata and expired-reviewer-grant denial passed at `493ce71101e319cb3a64fff5c6f078cd5cc74db3`; revoked-reviewer-grant denial passed at `6af5a4820c80baddc930a43040d25fd8880593e4`. HR4 introduces no task decision controls, no retry/resume path, and no production deployment authorization.
 
 ## 1. Current UI baseline
 
