@@ -227,3 +227,25 @@ The read-only quiescence reader, quiescence persistence service and finalization
 - Added a competing-finalizer test using two simultaneous calls with different idempotency keys. Exactly one finalization record and one set of lifecycle transitions are accepted; the competing request must conflict. CircleCI `verify` passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
 
 Still not claimed complete: a dedicated end-to-end cancellation test with an already committed and independently verified external effect remains outstanding. Existing effect-runtime tests separately verify the committed-effect and independent-verification invariants. No production D1 migration, API/UI wiring or deployment.
+
+
+
+## 16. Dedicated committed-effect preservation E2E test — execution plan (2026-11-16)
+
+The remaining test must exercise the production service sequence rather than fabricate committed rows with SQL. The inspected contracts establish the following fixture shape:
+
+1. Create a mission with at least two independent tasks. The first task performs a real effect-runtime lifecycle; the second remains queued. A single-task mission must not be used because successful task completion may make its parent mission terminal, which is not eligible for cancellation.
+2. Dispatch, claim and start the first task using the existing workload/capability fixture. Prepare the effect through `prepareAgentEffect`; satisfy its actual approval requirements if any; start it with `beginAgentEffectExecution`.
+3. Record an independent `confirmed_applied` observation using the verifier registry/grant path, then call `commitVerifiedAgentEffect`. Capture the exact effect row, attempt row, external reference, outcome hash, verification row and append-only audit/event counts.
+4. Complete the first task through `completeAgentTask` with its real lease, dispatch, generation, token and schema-valid result. This is required to release the lease through the supported lifecycle. Confirm the task is terminal while the second task remains queued and the mission remains nonterminal.
+5. Run the existing cancellation sequence without bypasses: `requestAgentMissionCancellation`, independent `decideAgentMissionCancellation`, `persistAgentMissionCancellationQuiescence`, then `finalizeAgentMissionCancellation`.
+6. Assert the mission becomes cancelled and only the queued task is cancelled. The already-succeeded task remains succeeded and receives no cancellation event. Assert the committed effect, committed attempt, external reference, outcome digest, independent verification evidence, and their immutable audit/event records are byte-for-byte unchanged; no second attempt, provider invocation, reversal, or compensating effect is created.
+7. Replay finalization with the same idempotency key and assert `already_finalized`; use a second key in a competing call and assert conflict without duplicate records.
+
+Important constraints found during source inspection:
+- `completeAgentTask` validates the live lease, workload, agent, dispatch, capability grant, policy decision, task deadline and output schema, then atomically stores the result, releases the lease and appends the success event. Do not replace it with direct SQL status mutation.
+- The quiescence reader accepts committed effects only when the intent and attempt agree on lease generation, effect/payload hashes, external reference and outcome hash, and at least one consistent independent `confirmed_applied` verification exists with no contradictory verification.
+- A committed task should be preserved as terminal; a separate queued task gives the mission a cancellable unit while keeping the parent mission nonterminal before the cancellation request.
+- The test must use the existing real verifier authentication/authorization fixture and actual effect services. It must not insert a forged `committed` intent or attempt row to simulate a provider outcome.
+
+Status: plan only. The E2E test has not yet been implemented or run. No production migration, API/UI exposure or deployment is authorized by this test plan.
