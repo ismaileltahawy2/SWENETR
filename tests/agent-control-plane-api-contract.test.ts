@@ -247,4 +247,18 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("لا يغني عن اختبار القراءة بالمفتاح النشط");
   });
 
+
+  test("lists configured retiring root-key IDs only to the configured owner", () => {
+    const start = api.indexOf("export const listConfiguredAgentEnvelopeRetiringRootKeyIds");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(bindings())");
+    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).not.toContain("rootKeyBase64Url");
+    expect(handler).not.toContain("previousRootKeys");
+    expect(page).toContain("listConfiguredAgentEnvelopeRetiringRootKeyIds");
+    expect(page).toContain("تحميل معرّفات المفاتيح القديمة المهيأة");
+  });
+
 });
