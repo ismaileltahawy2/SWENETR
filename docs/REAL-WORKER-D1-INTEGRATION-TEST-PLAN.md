@@ -56,7 +56,7 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 
 **Status:** Partially verified through the built Worker RPC on the working branch. The isolated local Worker/D1 suite exercises eligible route creation and paired notifications, idempotent replay and payload-mismatch rejection, route-aware checkout, reusable route edges across independent customer journeys, A→B→C journey resolution, multi-hop order binding, and terminal C fulfillment with immutable route evidence. The latest exact branch head `f1e92f5daef2f8804a30a10904706d7933094836` passed CircleCI, including the full Bun suite, local D1 migration smoke, Worker build, and HTTP/RPC integration script.
 
-**Still not verified end-to-end through Worker RPC:** a full journey containing the initial reusable route plus all three permitted appended transfers (four persisted hops), and rejection of a fifth hop through the live RPC path. The four-hop ceiling is covered by pure helper and migration tests. Do not overstate that as full Worker/D1 lifecycle coverage.
+**Four-hop Worker RPC acceptance completed:** the isolated local Worker/D1 suite now starts an independent journey through the real journey-start RPC, appends B→C, C→D and D→E through authenticated merchant RPC calls, verifies four contiguous persisted hops and immutable route snapshots, rejects a fifth append, and proves no hop/idempotency/event/route/notification/order/stock mutation from the rejected request. Exact replay and mismatched-key replay are also covered.
 
 1. **Eligibility setup:** Seed verified canonical identity, an origin merchant with an active origin listing at stock zero, a distinct receiving merchant with an active matching listing and positive stock, and three persisted fulfilled orders belonging to the origin merchant for the exact canonical product. Confirm the setup is local-only.
 2. **Fail-closed cases:** Through actual RPC requests, reject fewer than three fulfilled sales, sales by another merchant, a different canonical identity, unverified identity, invalid/out-of-stock receiver, self-routing, and attempt number four. Verify no route or notification rows persist after rejection.
@@ -224,3 +224,14 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] Recursive and initial path edges bind the verified canonical identity's manufacturing-year component to the persisted route year; initial receiver listings must also match the route's canonical product identity.
 - [x] CircleCI `ci/circleci: verify` passed at [`c69de79`](https://github.com/ismaileltahawy2/SWENETR/commit/c69de79019e3678c53dfb08da4106af4f0efc118) and [`7cf5ea2`](https://github.com/ismaileltahawy2/SWENETR/commit/7cf5ea2da2cad7984a055045775ae903f0d791d8).
 - [ ] These are source/persistence guard improvements, not the missing four-hop Worker RPC acceptance test. Issue #73 remains open until the maximum-depth and fifth-hop no-mutation assertions run against local D1.
+
+
+## Four-hop Worker RPC boundary verified — 2026-11-16
+
+- [x] Added isolated local-only merchant D/E accounts, sessions, listings and fulfilled-sale history to exercise a complete A→B→C→D→E route (four persisted route hops).
+- [x] Started the independent journey through `startStockoutRouteJourney` while the first receiver had stock, then appended the next three edges through `appendStockoutRouteJourneyHop` using the authenticated owners of B, C and D.
+- [x] Read back D1 and asserted indices 1..4, exact predecessor links, product/merchant handoffs, canonical identity/year, exact route IDs, and route-status snapshot equality.
+- [x] Called the live append RPC as merchant E with the fourth hop as predecessor; the fifth hop was rejected before route lookup. Before/after snapshots prove no fifth hop or append-idempotency row, no guard event, no route-state change, no notification/order change, and no inventory change.
+- [x] Verified exact fourth-hop replay returns the durable original result and reusing its key with a different route is rejected without changing persisted state.
+- [x] Full CircleCI `ci/circleci: verify` passed for exact commit [`d2e15b2`](https://github.com/ismaileltahawy2/SWENETR/commit/d2e15b26c32a285a760d703cc22df2e836ec2979): [CircleCI job](https://app.circleci.com/workflow/0cf450f9-cf97-4d79-8844-b1d6dbf62ea8/job/e79a90d2-9d65-4438-873c-17a2b376278c).
+- [x] This verifies the maximum four-hop and fifth-hop rejection boundary only in disposable local Worker/D1. No remote D1, deployment, V3 activation, payout, or financial movement was performed.
