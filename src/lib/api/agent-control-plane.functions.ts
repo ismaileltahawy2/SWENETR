@@ -1353,6 +1353,8 @@ export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ meth
       throw new Error("Every inspected key ID must exist in the configured retiring-key map.");
     }
     const db = requireDatabase();
+    // Validate the active root-key Secrets Store read and key encoding before exposing any retirement eligibility.
+    await createAgentVerifierSecretEnvelopeStore(db, env);
     const results = await inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds);
     return {
       inspectedAtEpochSeconds: Math.floor(Date.now() / 1000),
@@ -1375,6 +1377,7 @@ export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ me
       retiringRootKeyIds: ids,
       retiringKeyMapConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS),
       activeRootKeyIdConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID),
+      activeRootKeyBindingConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY),
       actionTaken: "read_only_listing" as const,
     };
   });
