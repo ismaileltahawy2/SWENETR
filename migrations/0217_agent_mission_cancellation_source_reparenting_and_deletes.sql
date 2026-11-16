@@ -25,7 +25,7 @@ BEGIN
   WHERE mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=OLD.task_id);
   INSERT OR IGNORE INTO agent_mission_cancellation_request_invalidations
     (invalidation_id,request_id,mission_id,source_table,source_id,operation,observed_at_epoch_seconds,evidence_sha256)
-  SELECT lower(hex(randomblob(16)),r.request_id,r.mission_id,'agent_task_dispatches',OLD.dispatch_id,'update',
+  SELECT lower(hex(randomblob(16))),r.request_id,r.mission_id,'agent_task_dispatches',OLD.dispatch_id,'update',
     CAST(strftime('%s','now') AS INTEGER),lower(hex(randomblob(32)))
   FROM agent_mission_cancellation_requests r
   JOIN agent_tasks t ON t.mission_id=r.mission_id WHERE t.task_id=OLD.task_id;
