@@ -10,6 +10,7 @@ import { readAgentMissionCancellationQuiescence } from "./read-agent-mission-can
 export interface VerifiedCancellationQuiescenceWriter {
   readonly authenticated: true;
   readonly tenantId: string;
+  readonly canPersistCancellationQuiescence: true;
 }
 export interface PersistAgentMissionCancellationQuiescenceInput {
   readonly missionId: string;
@@ -30,7 +31,7 @@ export async function persistAgentMissionCancellationQuiescence(
   writer:VerifiedCancellationQuiescenceWriter,
   input:PersistAgentMissionCancellationQuiescenceInput,
 ):Promise<PersistAgentMissionCancellationQuiescenceResult>{
-  if(!writer||writer.authenticated!==true||!identifier(writer.tenantId))
+  if(!writer||writer.authenticated!==true||writer.canPersistCancellationQuiescence!==true||!identifier(writer.tenantId))
     return {status:"not_authorized"};
   if(!input||!identifier(input.missionId)||!identifier(input.decisionId)||
      typeof input.idempotencyKey!=="string"||
@@ -50,7 +51,7 @@ export async function persistAgentMissionCancellationQuiescence(
       evidenceVersion:prior.evidence_version,snapshotSha256:prior.snapshot_sha256};
   }
 
-  const assessment=await readAgentMissionCancellationQuiescence(db,writer,{
+  const assessment=await readAgentMissionCancellationQuiescence(db,{\n    authenticated:true,tenantId:writer.tenantId,canReadCancellationQuiescence:true,\n  },{
     missionId:input.missionId,decisionId:input.decisionId,
   });
   if(assessment.status!=="available") return {status:assessment.status};
