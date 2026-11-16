@@ -879,6 +879,33 @@ describe("independent verifier bearer authentication", () => {
     ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
   });
 
+  test("keeps quarantine pending and unaudited when secret deletion cannot be confirmed", async () => {
+    const timestamp = now();
+    const reference = "swenetr/agent-verifiers/quarantine-delete-failure/v1";
+    sqlite.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
+       status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES (?,?,?,1,'revocation_cleanup_failed','pending',1,?,?,'secret_store_delete_failed')
+    `).run(reference,"verifier:provider-readback","1.0.0",timestamp,timestamp);
+    await expect(retryAgentVerifierSecretQuarantineCleanup(
+      makeD1Adapter(sqlite),
+      { async delete() { throw new Error("secret store unavailable"); } },
+      {
+        credentialReference: reference,
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-quarantine-delete-fail-0001",
+        nowEpochSeconds: timestamp + 1,
+      },
+    )).rejects.toThrow("secret store unavailable");
+    expect(sqlite.query(
+      "SELECT status,recovered_at_epoch_seconds FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(reference)).toEqual({status:"pending",recovered_at_epoch_seconds:null});
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantine_recovered'",
+    ).get()).toEqual({count:0});
+  });
+
   test("keeps concurrent requests with the same idempotency key to one durable credential", async () => {
     const db = makeD1Adapter(sqlite);
     const writes: string[] = [];
