@@ -377,4 +377,5 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Each invalidation appends an immutable case event tied to the current evidence version and digest. Historical snapshots are retained; invalidation does not resolve the task, retry work, or authorize a provider action.
 - [x] SQLite regression tests cover task-version changes and a newly inserted dispatch; both prove the case is blocked while the original snapshot remains stored.
 - [x] CircleCI `verify` passed for migration/test commit `a460d4c5e7ef4c6fc296b39f3e700b59af35ae70`.
-- [ ] Remaining HR2c acceptance coverage: persisted `no_effect_proven` and `integrity_error` fixtures, plus focused invalidation tests for lease, effect-intent, attempt and verifier-evidence mutations. Do not start HR3 until this is closed.
+- [x] Added a focused SQLite test proving that a lease heartbeat/expiry update blocks a review-ready case while retaining its original evidence snapshot; CircleCI `verify` passed for test commit `dd29edc9c0871d4c9131e2fb8f6053c30b825b63`.
+- [ ] Remaining HR2c acceptance coverage: persisted `no_effect_proven` and `integrity_error` fixtures, plus focused invalidation tests for effect-intent, attempt and verifier-evidence mutations. Do not start HR3 until this is closed.
