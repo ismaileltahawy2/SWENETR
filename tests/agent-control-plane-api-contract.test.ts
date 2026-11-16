@@ -43,6 +43,23 @@ describe("agent control-plane API boundary", () => {
     expect(handler).not.toContain("console.");
   });
 
+  test("keeps verifier secret quarantine listing and cleanup recovery owner-only", () => {
+    const listStart = api.indexOf("export const listAgentVerifierSecretQuarantine");
+    const retryStart = api.indexOf("export const retryAgentVerifierSecretQuarantineCleanup");
+    const listHandler = api.slice(listStart, retryStart);
+    const retryHandler = api.slice(retryStart);
+    expect(listStart).toBeGreaterThanOrEqual(0);
+    expect(retryStart).toBeGreaterThan(listStart);
+    expect(listHandler).toContain("await requireConfiguredOwner()");
+    expect(listHandler).toContain("WHERE status='pending'");
+    expect(retryHandler).toContain("requireSameOriginRequest()");
+    expect(retryHandler).toContain("await requireConfiguredOwner()");
+    expect(retryHandler).toContain("new D1AgentVerifierSecretEnvelopeDeleter(db)");
+    expect(retryHandler).toContain("retryVerifierSecretCleanup(");
+    expect(page).toContain("verifierQuarantine.map");
+    expect(page).toContain("إعادة محاولة الحذف");
+  });
+
   test("exposes verifier credential revocation only through the owner session and same-origin boundary", () => {
     const start = api.indexOf("export const revokeAgentVerifierCredential");
     const handler = api.slice(start);
