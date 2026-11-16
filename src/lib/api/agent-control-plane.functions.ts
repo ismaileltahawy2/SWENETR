@@ -10,6 +10,7 @@ import { D1AgentWorkloadSecretEnvelopeDeleter, D1AgentVerifierSecretEnvelopeDele
 import { revokeAgentVerifierCredential as revokeVerifierCredential } from "../agents/revoke-agent-verifier-credential.server";
 import { provisionAgentVerifierCredential as provisionVerifierCredential } from "../agents/provision-agent-verifier-credential.server";
 import { createAgentVerifierSecretEnvelopeStore } from "../agents/create-agent-workload-secret-envelope-store.server";
+import { retryAgentVerifierSecretQuarantineCleanup as retryVerifierSecretCleanup } from "../agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1283,4 +1284,46 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
       effectId: issued.effectId,
       delivery: "one_time_owner_response" as const,
     };
+  });
+
+
+/** Owner-only list of verifier secret references awaiting deletion recovery. */
+export const listAgentVerifierSecretQuarantine = createServerFn({ method: "GET" })
+  .handler(async () => {
+    await requireConfiguredOwner();
+    const result = await requireDatabase().prepare(
+      `SELECT credential_reference,verifier_id,verifier_version,credential_version,
+        reason_code,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds
+       FROM agent_verifier_secret_quarantine
+       WHERE status='pending'
+       ORDER BY last_failure_epoch_seconds ASC LIMIT 100`,
+    ).all<{
+      credential_reference:string; verifier_id:string; verifier_version:string;
+      credential_version:number; reason_code:string; cleanup_attempts:number;
+      first_failure_epoch_seconds:number; last_failure_epoch_seconds:number;
+    }>();
+    return { quarantinedSecrets: result.results ?? [] };
+  });
+
+const retryVerifierSecretCleanupInput = z.object({
+  credentialReference: z.string().trim().min(1).max(300),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Owner-only retry: deletes the secret without loading encryption keys, then audits recovery. */
+export const retryAgentVerifierSecretQuarantineCleanup = createServerFn({ method: "POST" })
+  .validator(retryVerifierSecretCleanupInput)
+  .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    const actorUserId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    return retryVerifierSecretCleanup(
+      db,
+      new D1AgentVerifierSecretEnvelopeDeleter(db),
+      {
+        credentialReference: data.credentialReference,
+        actorUserId,
+        idempotencyKey: data.idempotencyKey,
+      },
+    );
   });
