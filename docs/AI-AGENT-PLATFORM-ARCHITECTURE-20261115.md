@@ -260,3 +260,13 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 - [x] Recovery candidate selection is now global across tenants and ordered by oldest expiry, with a hard invocation cap. It no longer enumerates a fixed lexical subset of tenant IDs or lets one tenant's backlog monopolize the batch.
 - [ ] CI for the fairness correction pending.
+
+
+### Owner runtime health read model — 2026-11-16
+
+- [x] Added `read-agent-runtime-health.server.ts`: owner-authorized, read-only operational snapshot using aggregate counts only. It exposes no task/workload identifiers, tenant IDs, payloads, credentials or provider data.
+- [x] Signals include active agents/workloads, queued and active tasks, stale running heartbeats, expired dispatches/leases, human-review tasks, approval-pending effects, unknown effect outcomes and failed missions.
+- [x] Health classification distinguishes `healthy`, `degraded` and `attention_required`; an unknown external-effect outcome or human-review task is never hidden inside a healthy state.
+- [x] Workload counts include only workloads whose parent agent is currently active. Heartbeat staleness threshold is bounded to 30–3600 seconds.
+- [x] Added regression coverage for owner authorization, aggregate-only output, baseline health and invalid thresholds.
+- [ ] CI for this health read model pending. No owner UI route, production scheduler activation or production D1 change is included.
