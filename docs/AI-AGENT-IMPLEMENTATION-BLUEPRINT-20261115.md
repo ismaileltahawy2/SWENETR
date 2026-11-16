@@ -457,3 +457,28 @@ Status: decision recorded; implementation and verification remain open. This doe
 Migration 0224 and a server-only D1 adapter now implement the approved envelope contract: AES-256-GCM, fresh per-credential DEK, distinct random 96-bit nonces for wrapping and payload encryption, AAD binding to credential reference/workload/agent/version/purpose/key ID, ciphertext-only D1 persistence, immutable envelope rows and idempotent deletion. The adapter accepts an active root key plus retiring root-key values for staged decryption during rotation. The provisioning primitive now passes exact identity/version context; the authentication resolver supplies trusted registry identity fields when resolving. Tests cover round-trip, ciphertext at rest, wrong-workload denial, deletion and staged key rotation. CircleCI `ci/circleci: verify` passed for adapter/key-rotation commit `f982038a022e928f7f8f3bfe4b75c3f674894216` and exact test commit `dd29ca5f1fd555d4ee21d8981ff52effbc7b19fb`.
 
 Remaining gates: actual server-side secret binding and Worker/D1 runtime test, independent root-key recovery validation, bounded rewrap/retirement implementation, security review, and eventual owner-authenticated one-time delivery. No production resources or deployment have been created.
+
+## Dated implementation-status delta — 2026-11-16
+
+This addendum supersedes only the affected status statements above; the original component requirements and non-goals remain in force. It does not imply that the eight-component platform is complete.
+
+### Component 1 — Agent identity, capability and credential control
+
+- [x] Persistent registry, workload identity, versioned capability and scoped grant foundations are present in migration 0185.
+- [x] Server-side workload bearer verification checks the trusted D1 identity, agent lifecycle, issuer/audience, validity interval and exact credential version.
+- [x] Credential issuance/revocation primitives, monotonic per-agent version allocation, replay rejection, partial-write cleanup and retryable revocation cleanup are implemented and covered by tests.
+- [x] Migration 0224 and the D1 AES-256-GCM envelope adapter persist ciphertext/wrapped DEKs and non-secret metadata only; AAD binds the credential reference, workload, agent and version.
+- [x] Staged old/new root-key reads and bounded DEK rewrap are implemented. Rewrap replacement is conditional on the matching row still existing, preventing concurrent deletion from being undone.
+- [ ] Production root-key provider/binding, independent key-recovery drill, owner issuance/revocation API, one-time credential delivery, actual Worker/D1 integration and production migration remain open.
+
+### Component 2 — Mission orchestration and cancellation safety
+
+- [x] Persistent mission/task runtime foundations, task evidence reconciliation, cancellation request/decision/quiescence/finalization services and source-revision invalidation are implemented in additive migrations and server-only services.
+- [x] Cancellation finalization requires an approved decision, execution fence, ready quiescence evidence, exact current source snapshot and independently verified effects; committed verified effects remain preserved.
+- [ ] Full autonomous orchestration, production queue/worker bindings, provider-backed effect readback and live runtime deployment remain open. A test fixture that simulates provider read-back is not evidence of a live external provider integration.
+
+### Verification and deployment boundary
+
+- Exact-head CircleCI `ci/circleci: verify` passed for credential-envelope AAD/rewrap hardening commit `19800d58a4ea2869e9a949c119559fdf7a43bafc`, race regression commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`, and the corresponding credential checkpoint update `2822cbf14f31aa6133ffeb9311294c1bc2c13477`.
+- The credential provisioning and control-plane checkpoint documents are the detailed source of truth for credential-specific implementation evidence and outstanding gates.
+- No production secret, binding, D1 migration, public release, deployment, or live workload credential issuance is authorized or claimed by this addendum.
