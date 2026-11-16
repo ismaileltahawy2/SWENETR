@@ -5847,3 +5847,8 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] CircleCI `ci/circleci: verify` passed for the complete mission-aggregate and task-lifecycle synchronization checkpoint `a72dc92433cbeb64d67d95bbf25c7e974dfe203d`. This verifies the configured CI workflow only; no local Bun run or production D1 migration is claimed.
+
+
+- [x] Fixed the deferred-work lifecycle edge case: migration 0207 permits `running -> ready` when queued tasks remain after an active batch ends; regression coverage verifies the aggregate event.
+- [x] Kept human-review recovery explicit; no automatic `needs_human_review -> ready` transition was added.
+- [ ] CI for migration 0207 and its regression test pending; production D1 migration not applied.
