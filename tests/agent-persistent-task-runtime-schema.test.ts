@@ -383,12 +383,20 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(wrongToken.status).toBe("not_authorized");
 
-    const authorized=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
-      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
-      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:authorize:idem",
-    });
-    expect(authorized.status).toBe("authorized");
-    if(authorized.status!=="authorized") return;
+    const concurrentAuthorizations=await Promise.all([
+      authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+        effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+        leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:authorize:idem",
+      }),
+      authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+        effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+        leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:authorize:idem",
+      }),
+    ]);
+    expect(concurrentAuthorizations.map(result=>result.status).sort())
+      .toEqual(["already_authorized","authorized"]);
+    const authorized=concurrentAuthorizations.find(result=>result.status==="authorized");
+    if(!authorized || authorized.status!=="authorized") return;
     expect(db.query("SELECT status,approval_class,approval_id FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
       .toEqual({status:"authorized",approval_class:"none",approval_id:null});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
