@@ -79,10 +79,10 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
     const rootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
-    const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
     const wrappedDekNonce = crypto.getRandomValues(new Uint8Array(12));
     const secretNonce = crypto.getRandomValues(new Uint8Array(12));
     try {
+      const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
         { name: "AES-GCM", iv: wrappedDekNonce, additionalData: dekAad(input.reference, input.workloadId, input.agentId, version, this.keySource.rootKeyId), tagLength: 128 },
         rootKey, dekRaw,
