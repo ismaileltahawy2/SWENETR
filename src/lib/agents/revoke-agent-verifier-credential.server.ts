@@ -77,6 +77,7 @@ export async function revokeAgentVerifierCredential(
           verifierId: input.verifierId,
           verifierVersion: input.verifierVersion,
           credentialVersion: input.credentialVersion,
+          actorUserId: input.actorUserId,
           reasonCode: "revocation_cleanup_failed",
           nowEpochSeconds: now,
         });
@@ -138,6 +139,7 @@ export async function revokeAgentVerifierCredential(
         verifierId: input.verifierId,
         verifierVersion: input.verifierVersion,
         credentialVersion: input.credentialVersion,
+        actorUserId: input.actorUserId,
         reasonCode: "revocation_cleanup_failed",
         nowEpochSeconds: now,
       });
