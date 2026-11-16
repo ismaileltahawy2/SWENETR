@@ -38,6 +38,20 @@ describe("agent control-plane API boundary", () => {
     expect(api).toContain("db.batch([update, audit])");
   });
 
+  test("exposes aggregate runtime health only after configured-owner authentication", () => {
+    const start=api.indexOf("export const getAgentRuntimeHealth");
+    const end=api.indexOf("});",start);
+    const healthHandler=api.slice(start,end);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(healthHandler).toContain("await requireConfiguredOwner()");
+    expect(healthHandler).toContain("readAgentRuntimeHealth(requireDatabase()");
+    expect(healthHandler).toContain("canReadAgentRuntimeHealth: true");
+    expect(page).toContain("getAgentRuntimeHealth");
+    expect(page).toContain("صحة تشغيل الوكلاء");
+    expect(page).toContain("تحديث المؤشرات");
+    expect(page).toContain("لا تمثل فحصاً حياً");
+  });
+
   test("keeps credentials out of the owner overview and UI", () => {
     expect(api).toContain("Never returns credential references or secret material");
     expect(api).not.toContain("credential_reference");
