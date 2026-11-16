@@ -1655,6 +1655,28 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({status:"blocked"});
   });
 
+  test("requires snapshot and reviewer-grant binding for terminal review records", () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
+
+    expect(() => db.query(`INSERT INTO agent_task_review_resolutions
+      (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
+       reconciliation_evidence_id,reconciliation_evidence_sha256,idempotency_key,created_at_epoch_seconds)
+      VALUES ('review:unbound','task:test','mission:test','user:reviewer','failed',
+       'effects_reconciled','case:test',?,'review:unbound:idem',?)`)
+      .run("e".repeat(64),now)).toThrow();
+    expect(() => db.query("UPDATE agent_task_reconciliation_cases SET status='resolved',resolution_code='failed' WHERE case_id='case:test'").run())
+      .toThrow();
+    expect(db.query("SELECT count(*) AS count FROM agent_task_review_resolutions").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"ready_for_review"});
+  });
+
   test("creates exact quarantined-task case and advances immutable evidence version", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
