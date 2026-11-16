@@ -1421,6 +1421,108 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!multiHopTerminalEvidence.includes("fulfilled|1|1|fulfilled")) {
     throw new Error("Multi-hop fulfillment did not terminalize the exact journey and preserve terminal-edge evidence: " + multiHopTerminalEvidence);
   }
+
+  // Continue the independent journey through C->D and D->E, appending only while each next receiver still has stock.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver-c';"]);
+  const fourHopRouteCD = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-receiver-c",
+    receivingProductId: "rpc-product-stockout-receiver-d",
+    idempotencyKey: "10000000-0000-4000-8000-000000000053",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (fourHopRouteCD.response.status >= 500 || !(fourHopRouteCD.okValue?.t === 2 && fourHopRouteCD.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant C could not create its downstream C-to-D route: HTTP " + fourHopRouteCD.response.status + " " + fourHopRouteCD.body.slice(0, 900));
+  }
+  const fourHopRouteCDId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000053';"]).match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopRouteCDId) throw new Error("Could not recover C-to-D route ID.");
+  const fourHopSecondPredecessor = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND hop_index=2;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopSecondPredecessor) throw new Error("Could not recover the second four-hop predecessor.");
+  const fourHopAppendC = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopSecondPredecessor,
+    routeId: fourHopRouteCDId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000054",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (fourHopAppendC.response.status >= 500 || !(fourHopAppendC.okValue?.t === 2 && fourHopAppendC.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant C could not append the third four-hop edge through Worker RPC: HTTP " + fourHopAppendC.response.status + " " + fourHopAppendC.body.slice(0, 900));
+  }
+
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver-d';"]);
+  const fourHopRouteDE = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-receiver-d",
+    receivingProductId: "rpc-product-stockout-receiver-e",
+    idempotencyKey: "10000000-0000-4000-8000-000000000055",
+  }, { cookie: "swenetr_session=rpc-session-merchant-d" });
+  if (fourHopRouteDE.response.status >= 500 || !(fourHopRouteDE.okValue?.t === 2 && fourHopRouteDE.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant D could not create its downstream D-to-E route: HTTP " + fourHopRouteDE.response.status + " " + fourHopRouteDE.body.slice(0, 900));
+  }
+  const fourHopRouteDEId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000055';"]).match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopRouteDEId) throw new Error("Could not recover D-to-E route ID.");
+  const fourHopThirdPredecessor = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND hop_index=3;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopThirdPredecessor) throw new Error("Could not recover the third four-hop predecessor.");
+  const fourHopAppendD = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopThirdPredecessor,
+    routeId: fourHopRouteDEId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000056",
+  }, { cookie: "swenetr_session=rpc-session-merchant-d" });
+  if (fourHopAppendD.response.status >= 500 || !(fourHopAppendD.okValue?.t === 2 && fourHopAppendD.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant D could not append the fourth four-hop edge through Worker RPC: HTTP " + fourHopAppendD.response.status + " " + fourHopAppendD.body.slice(0, 900));
+  }
+
+  const fourHopRows = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h2 JOIN stockout_route_chain_hops h1 ON h1.journey_id=h2.journey_id AND h1.hop_index=1 WHERE h2.journey_id='" + fourHopJourneyId + "' AND h2.hop_index=2 AND h2.predecessor_hop_id=h1.id AND h2.original_product_id=h1.receiving_product_id AND h2.original_merchant_id=h1.receiving_merchant_id AND h2.canonical_product_id=h1.canonical_product_id AND h2.manufacturing_year=h1.manufacturing_year)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h3 JOIN stockout_route_chain_hops h2 ON h2.journey_id=h3.journey_id AND h2.hop_index=2 WHERE h3.journey_id='" + fourHopJourneyId + "' AND h3.hop_index=3 AND h3.predecessor_hop_id=h2.id AND h3.original_product_id=h2.receiving_product_id AND h3.original_merchant_id=h2.receiving_merchant_id AND h3.canonical_product_id=h2.canonical_product_id AND h3.manufacturing_year=h2.manufacturing_year)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h4 JOIN stockout_route_chain_hops h3 ON h3.journey_id=h4.journey_id AND h3.hop_index=3 WHERE h4.journey_id='" + fourHopJourneyId + "' AND h4.hop_index=4 AND h4.predecessor_hop_id=h3.id AND h4.original_product_id=h3.receiving_product_id AND h4.original_merchant_id=h3.receiving_merchant_id AND h4.canonical_product_id=h3.canonical_product_id AND h4.manufacturing_year=h3.manufacturing_year)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND canonical_product_id='rpc-canonical-stockout' AND manufacturing_year='2020' AND route_status_snapshot IN ('restock_notified','listing_hidden'));"]);
+  if (!fourHopRows.includes("4|1|4|1|1|1|4")) throw new Error("Four-hop journey did not persist contiguous indices, exact predecessor/product/merchant/identity/year linkage and immutable route snapshots: " + fourHopRows);
+
+  const fourHopFourthHopId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND hop_index=4;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopFourthHopId) throw new Error("Could not recover fourth hop for the fifth-hop rejection test.");
+  const fourHopBoundaryBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND append_idempotency_key IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM user_notifications WHERE route_id IN ('" + persistedRouteId + "','" + downstreamRouteId + "','" + fourHopRouteCDId + "','" + fourHopRouteDEId + "') AND kind='stockout_referral')||'|'||(SELECT COUNT(*) FROM orders)||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-d')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-e')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE id IN ('" + persistedRouteId + "','" + downstreamRouteId + "','" + fourHopRouteCDId + "','" + fourHopRouteDEId + "') AND route_status IN ('restock_notified','listing_hidden'));"]);
+  const fifthHopKey = "10000000-0000-4000-8000-000000000057";
+  const fifthHopAttempt = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopFourthHopId,
+    routeId: "rpc-missing-fifth-hop-route",
+    idempotencyKey: fifthHopKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-e" });
+  if (fifthHopAttempt.response.status >= 500 || fifthHopAttempt.okValue?.s !== 3) {
+    throw new Error("Worker RPC did not reject a fifth persisted hop at the four-hop boundary: HTTP " + fifthHopAttempt.response.status + " " + fifthHopAttempt.body.slice(0, 900));
+  }
+  const fourHopBoundaryAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND append_idempotency_key IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM user_notifications WHERE route_id IN ('" + persistedRouteId + "','" + downstreamRouteId + "','" + fourHopRouteCDId + "','" + fourHopRouteDEId + "') AND kind='stockout_referral')||'|'||(SELECT COUNT(*) FROM orders)||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-d')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-e')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE id IN ('" + persistedRouteId + "','" + downstreamRouteId + "','" + fourHopRouteCDId + "','" + fourHopRouteDEId + "') AND route_status IN ('restock_notified','listing_hidden'));"]);
+  if (!fourHopBoundaryBefore || fourHopBoundaryAfter !== fourHopBoundaryBefore || !fourHopBoundaryAfter.startsWith("4|3|")) {
+    throw new Error("Rejected fifth-hop RPC changed persisted hops, append idempotency, journey events, notifications, orders, stock or route states: before=" + fourHopBoundaryBefore + " after=" + fourHopBoundaryAfter);
+  }
+
+  const fourHopFinalReplay = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopThirdPredecessor,
+    routeId: fourHopRouteDEId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000056",
+  }, { cookie: "swenetr_session=rpc-session-merchant-d" });
+  if (fourHopFinalReplay.response.status >= 500 || !(fourHopFinalReplay.okValue?.t === 2 && fourHopFinalReplay.okValue?.s === 2)
+    || !fourHopFinalReplay.okValue?.d?.repeated) {
+    throw new Error("Exact replay of the fourth hop did not return its durable original result: HTTP " + fourHopFinalReplay.response.status + " " + fourHopFinalReplay.body.slice(0, 900));
+  }
+  const fourHopMismatchReplay = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopThirdPredecessor,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000056",
+  }, { cookie: "swenetr_session=rpc-session-merchant-d" });
+  if (fourHopMismatchReplay.response.status >= 500 || fourHopMismatchReplay.okValue?.s !== 3) {
+    throw new Error("Fourth-hop idempotency key reuse with a different route was not rejected: HTTP " + fourHopMismatchReplay.response.status + " " + fourHopMismatchReplay.body.slice(0, 900));
+  }
+  const fourHopReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MAX(hop_index)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND append_idempotency_key='" + "stockout-journey-hop:10000000-0000-4000-8000-000000000056" + "') FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "';"]);
+  if (!fourHopReplayState.includes("4|4|1|1")) throw new Error("Exact/mismatched fourth-hop replay changed the four-hop durable state: " + fourHopReplayState);
+  console.log("[http-rpc-security] four-hop journey accepted through authenticated Worker RPC with exact predecessor/identity snapshots; fifth hop rejected without any persisted side effect, and idempotent replay remained stable.");
   const firstMultiHopEntitlements = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + multiHopOrderId + "' ORDER BY merchant_id;"]);
   if (!firstMultiHopEntitlements.includes("rpc-merchant-a|3|1|2|1|eligible_within_post_stockout_allowance")
