@@ -132,3 +132,8 @@ The workload credential issuer now zeroes its generated raw HMAC secret buffer i
 
 - Implementation: `6a2c9982e8f635c25e0bcc1ea4ed6e555041f30e` — CircleCI verify passed.
 - Regression test: `1afc225d47251bc3ebcee5013c28eba2bf1de181` — CircleCI status pending at the time this note was drafted.
+
+
+## Root-key configuration lifetime minimization — 2026-11-16
+
+The D1 envelope-store instance no longer retains the configuration object containing base64url root-key material. It copies only the active non-secret key ID and retains imported non-extractable Web Crypto key handles; encoded active/retiring key strings remain constructor-local rather than becoming long-lived instance properties. Decoded raw key buffers continue to be cleared after import resolves. This reduces avoidable in-memory copies but does not claim physical erasure of immutable JavaScript strings or engine-managed memory.
