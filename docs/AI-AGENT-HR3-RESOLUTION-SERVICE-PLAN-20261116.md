@@ -178,3 +178,14 @@ Remaining:
 - [ ] Remaining HR3i-b/c/d: read-only post-fence quiescence snapshot, persisted freshness binding, atomic finalization and task/mission events.
 
 The HR3i contract is recorded in `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
+
+
+## HR3i-b — read-only cancellation quiescence assessment (2026-11-16)
+
+- [x] Added `src/lib/agents/read-agent-mission-cancellation-quiescence.server.ts` with one-batch source reads, deterministic snapshot hash, fence/decision binding, task eligibility, active lease and effect outcome checks.
+- [x] CircleCI passed for implementation commits `76f3e79f9263f362011613c6ff97ab1de753172e`, `7508916bf4a5c51f02b72f62cdd4542d9c13f9cd`, and `21d2d8b74b148ae54ae0388a971a1cc61dcbe86c`.
+- [x] Tests prove active lease blocks quiescence and queued work is eligible without mutating state; CircleCI passed at `27175cbfb1981519e5b686622995d2afb3afa822`.
+- [ ] HR3i-c: persist snapshots with source-revision CAS and freshness invalidation.
+- [ ] HR3i-d: atomic finalization, task events and mission lifecycle event.
+
+See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
