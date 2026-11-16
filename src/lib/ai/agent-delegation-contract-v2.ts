@@ -216,6 +216,8 @@ export async function validateAgentDelegationV2(
     if (!capability || riskRank[capability.risk] > riskRank[grant.riskCeiling]
       || modeRank[capability.mode as "read" | "prepare"] === undefined
       || modeRank[capability.mode as "read" | "prepare"] > modeRank[grant.modeCeiling]
+      || modeRank[capability.mode as "read" | "prepare"] > modeRank[child.mode]
+      || !grant.resources.some((resource) => capability.resourceTypes.includes(resource.type))
       || capability.executionEnabled) {
       return { accepted: false, reason: "risk_escalation" };
     }
