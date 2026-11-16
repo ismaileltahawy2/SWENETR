@@ -260,11 +260,13 @@ describe("independent verifier bearer authentication", () => {
     const timestamp = now();
     let storedReference = "";
     let storedSecret: Uint8Array | null = null;
+    let provisioningBuffer: Uint8Array | null = null;
     let deleted = false;
     const secretStore = {
       async put(input: {reference:string;secret:Uint8Array}) {
         storedReference=input.reference;
-        storedSecret=input.secret;
+        provisioningBuffer=input.secret;
+        storedSecret=new Uint8Array(input.secret);
       },
       async delete(input: {reference:string}) {
         if(input.reference===storedReference) deleted=true;
@@ -289,6 +291,9 @@ describe("independent verifier bearer authentication", () => {
     expect(issued.effectId).toBe("effect:exact");
     expect(storedReference).toBe(issued.credentialReference);
     expect(storedSecret?.byteLength).toBe(32);
+    expect(provisioningBuffer).not.toBeNull();
+    expect(Array.from(provisioningBuffer ?? []).every((byte) => byte === 0)).toBe(true);
+    expect(storedSecret && Array.from(storedSecret).some((byte) => byte !== 0)).toBe(true);
     expect(deleted).toBe(false);
 
     const principal = await verifyAgentVerifierBearerCredential(
@@ -306,8 +311,12 @@ describe("independent verifier bearer authentication", () => {
   test("writes evidence only after authenticated read-only postcondition verification", async () => {
     const timestamp=now();
     let issuedSecret:Uint8Array|null=null;
+    let provisioningBuffer:Uint8Array|null=null;
     const store={
-      async put(input:{reference:string;secret:Uint8Array}) { issuedSecret=input.secret; },
+      async put(input:{reference:string;secret:Uint8Array}) {
+        provisioningBuffer=input.secret;
+        issuedSecret=new Uint8Array(input.secret);
+      },
       async delete() {},
     };
     const issued=await provisionAgentVerifierCredential(
@@ -319,6 +328,9 @@ describe("independent verifier bearer authentication", () => {
         idempotencyKey:"verifier-credential-provision-0002",nowEpochSeconds:timestamp,
       },
     );
+    expect(provisioningBuffer).not.toBeNull();
+    expect(Array.from(provisioningBuffer ?? []).every((byte) => byte === 0)).toBe(true);
+    expect(issuedSecret && Array.from(issuedSecret).some((byte) => byte !== 0)).toBe(true);
     let lookupCount=0;
     const result=await recordAgentEffectVerificationEvidence(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
