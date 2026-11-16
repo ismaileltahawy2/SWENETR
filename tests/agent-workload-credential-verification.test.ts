@@ -75,7 +75,7 @@ const resolver = {
       credentialReference: "secret-ref:credential-test:v1",
       credentialVersion: 1,
     });
-    return secret;
+    return secret.slice();
   },
 };
 
@@ -103,6 +103,20 @@ describe("per-workload bearer credential verification", () => {
       agentId: "agent:credential-test",
       authenticated: true,
     });
+  });
+
+  test("zeroes resolver-owned secret bytes immediately after importing the verification key", async () => {
+    const token = await makeToken();
+    const resolvedSecret = secret.slice();
+    const principal = await verifyAgentWorkloadBearerCredential(
+      makeD1Adapter(sqlite),
+      "Bearer " + token,
+      { async resolve() { return resolvedSecret; } },
+      "swenetr-agent-issuer",
+      "swenetr-agent-runtime",
+    );
+    expect(principal?.authenticated).toBe(true);
+    expect(resolvedSecret.every((byte) => byte === 0)).toBe(true);
   });
 
   test("rejects a modified signature", async () => {
