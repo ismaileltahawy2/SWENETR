@@ -161,3 +161,5 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - Automated contract coverage verifies owner authorization, no-store headers, the identifier-only resolver and the UI entry point.
 
 - The owner inventory API separately reports whether the active key ID and retiring-key map bindings are configured. A missing retiring-key binding is not presented as an empty, successfully inspected map; the UI explicitly marks it as unconfigured and blocks interpretation of an empty list as proof that no retiring keys exist.
+
+- Cross-family regression coverage now exercises the complete retirement gate: workload and verifier envelopes are both created under an old key; rewrapping only workload envelopes leaves the old key ineligible because verifier references remain; after verifier rewrap, both counts reach zero and both credentials still decrypt under the new active key. The same test suite separately proves that a verifier envelope deleted between selection and the rewrap batch is not recreated.
