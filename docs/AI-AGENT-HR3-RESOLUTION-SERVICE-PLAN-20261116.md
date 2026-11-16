@@ -244,5 +244,6 @@ This closeout supersedes older pending checkboxes above where later implementati
 - [ ] Dedicated end-to-end cancellation test where an external effect is already committed and independently verified, proving cancellation preserves that effect and its ledger/evidence unchanged.
 - [ ] API/UI wiring is not present; cancellation is not exposed.
 - [ ] Production D1 migrations and deployment have not been performed.
+- [ ] A new service-level negative regression for an invalidated request was attempted at `ad56a1e690ce84ee5a48537308ec5862b96afa76`; CircleCI failed, the cause could not be determined from available status access, and the test-only change was reverted at `587d12da52aa37ffc9733432e686d8f552e8f71b`. The reverted test is not counted as coverage. The reverted branch head passed CircleCI `verify`.
 
 The feature must not be described as fully complete until the committed-effect preservation test and any required authorization/integration gates are closed.
