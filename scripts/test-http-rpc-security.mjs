@@ -2908,7 +2908,7 @@ INSERT INTO orders (
   }
   const retriedV3SettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
     "SELECT o.status||'|'||(SELECT status FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral')||'|'||(SELECT status FROM commission_referral_v3_settlements s WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id=o.id)||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds h WHERE h.order_id=o.id) FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-v3-commit-fault';"]);
-  if (!/fulfilled\\|reserved\\|committed\\|[1-9][0-9]*\\|held/.test(retriedV3SettlementState)) {
+  if (!/fulfilled\|reserved\|committed\|[1-9][0-9]*\|held/.test(retriedV3SettlementState)) {
     throw new Error("Same allocation retry after injected failure did not create one committed held settlement while preserving reserve and TAHAWY hold: " + retriedV3SettlementState);
   }
 
