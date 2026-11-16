@@ -63,6 +63,13 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - API contract tests assert both headers are set on the issuance handler before provisioning.
 - Implementation commit `8df09073f0475842d3737455edfd662f4d632e17` and contract test commit `d0f737074e1160bdca41a9085dbbfd7c858c9ea8` passed CircleCI verify.
 
+## One-time bearer browser lifecycle hardening — 2026-11-16
+
+- The owner console now clears the one-time verifier bearer from React state on the browser `pagehide` event, with listener cleanup when the token is hidden or the component unmounts.
+- This complements the existing short-expiry timer, explicit hide action, and copy-then-hide action. The bearer is not persisted in local/session storage.
+- API/UI contract regression covers pagehide listener registration and removal.
+- Implementation commit `2256b6c1d0ed25fff4de9060a59939270b1bc6d4` and test commit `fed1be9f2508d86049c7a7f4d4a87c1b7de25fff` passed CircleCI verify.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
