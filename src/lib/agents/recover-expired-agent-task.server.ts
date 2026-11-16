@@ -6,6 +6,7 @@
  * review. This primitive never redispatches or repeats a task.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { syncAgentMissionAggregateForTask } from "./sync-agent-mission-aggregate.server";
 
 export interface RecoverExpiredAgentTaskInput {
   readonly taskId: string;
@@ -14,7 +15,7 @@ export interface RecoverExpiredAgentTaskInput {
 }
 
 export type RecoverExpiredAgentTaskResult =
-  | { readonly status: "expired" | "needs_human_review" }
+  | { readonly status: "expired" | "needs_human_review"; readonly missionAggregateSync: "updated" | "unchanged" | "pending" }
   | { readonly status: "not_recoverable" | "invalid_request" };
 
 interface RecoveryRow {
@@ -88,5 +89,6 @@ export async function recoverExpiredAgentTask(
   if (batch.some(r => r.success !== true) || batch.some(r => (r.meta?.changes ?? 0) !== 1)) {
     return { status: "not_recoverable" };
   }
-  return { status: nextStatus };
+  const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
+  return { status: nextStatus, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
 }
