@@ -159,16 +159,30 @@ export async function verifyAgentWorkloadBearerCredential(
   } catch {
     return null;
   }
-  if (!(secretBytes instanceof Uint8Array) || secretBytes.byteLength < 32) return null;
+  if (!(secretBytes instanceof Uint8Array)) return null;
+  if (secretBytes.byteLength < 32) {
+    secretBytes.fill(0);
+    return null;
+  }
 
+  let key: CryptoKey;
   try {
-    const key = await crypto.subtle.importKey(
+    key = await crypto.subtle.importKey(
       "raw",
       secretBytes,
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["verify"],
     );
+  } catch {
+    return null;
+  } finally {
+    // The resolver transfers a short-lived byte buffer to this verifier.
+    // Web Crypto owns the imported key material from this point onward.
+    secretBytes.fill(0);
+  }
+
+  try {
     const signingInput = encoder.encode(parts[0] + "." + parts[1]);
     const valid = await crypto.subtle.verify(
       "HMAC",
