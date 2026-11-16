@@ -61,3 +61,11 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - Added automatic removal of the one-time verifier bearer from the owner page when its short expiry is reached, with timer cleanup when the token changes or the component unmounts.
 - CircleCI `ci/circleci: verify` passed for `aa20feef0ac68bfc3c1885d38fdabb473d795408`, `3265192a9c09af32a78b68b65749b01b16007df7`, `360c087c0c81647ddd236c040962b4e53ccd8b24`, and `dcfafa5fd114d074a3ae94872124900639a505ef`.
 
+## Bearer-expiry display correction — 2026-11-16
+
+- The owner console previously used the credential's long-lived `expiresAtEpochSeconds` to hide the one-time bearer. This could leave an already-expired short-lived bearer visible in the page.
+- The provisioning service now returns `bearerExpiresAtEpochSeconds` separately from the persisted credential expiry; the owner API forwards it and the UI uses it for the automatic hide timer.
+- Added service-level assertions that the bearer expiry matches its 90-second issuance lifetime while the underlying credential expiry remains later, plus an API/UI contract regression preventing the old field from being reused.
+- The bearer expiry is a display-hygiene control only. Authentication remains enforced server-side from signed token claims and credential/grant state; browser clock accuracy does not alter server-side expiry enforcement.
+- Code commits: `5e2c1e78b89820f1d700b7daea365eab4481772f`, `60a5fbe47e060f8618584b8432bf9c8d19d6536a`, `b71621186ed18a2956e413c9d987fb0c5c383ae4`, `a5ec4dec62cdbcfa041f4eb2fdea45f5e764ca23`, `65b3b08cbd8f084a0fae956c4752457f70ef22b5`.
+
