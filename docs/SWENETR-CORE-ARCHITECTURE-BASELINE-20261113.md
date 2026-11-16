@@ -352,3 +352,9 @@ The design defines atomic root/child admission, tenant and requester binding, un
 ## Mission DAG D3b trigger-order review — 2026-11-16
 
 The D3 persistence design now includes a full trigger-order and authority review against checked-in AI migrations 0185–0206. A circular admission prerequisite was removed: grant insertion requires an existing parent membership and child task row; child membership follows the grant and verifies its exact mission/tenant/parent/child tuple. The grant's `AFTER INSERT` trigger creates its unique deterministic grant event transactionally. Root and child admission statement order is specified for D1 batch atomicity, with cross-task edges inserted only after endpoint memberships. Existing task-state/result/plan/approval/action-manifest authorities remain unchanged. See [D3 cross-task persistence schema design](./SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md). This remains a design proposal; no migration or runtime behavior was changed.
+
+
+
+## Mission DAG D3 V2 contract parity — 2026-11-16
+
+The D3 schema proposal has been reconciled against the exact V2 Zod contracts. It preserves UUID and bounded-ID constraints, requester principal shape, resource tenant/version tuples, capability bounds, read/prepare mode ceiling, capability-derived risk ceiling, nonce length/uniqueness and canonical SHA-256 digest requirements. The task envelope contains no parent risk field; no such authority is invented. Root mission admission is read/prepare-only with null parentTaskId; child admission binds its immutable envelope parentTaskId to the relational grant. Cross-task predecessor success requires task state `succeeded` and the mode-matching persisted result (`completed` for read, `needs_input` for prepare). See the D3 design document for the complete parity table and acceptance rules.
