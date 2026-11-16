@@ -238,7 +238,7 @@ export async function readAgentTaskReconciliationEvidence(
       dispatches.some(dispatch =>
         !dispatch.dispatch_id || !Number.isSafeInteger(dispatch.dispatch_sequence) ||
         dispatch.dispatch_sequence < 1 || !Number.isSafeInteger(dispatch.expires_at_epoch_seconds) ||
-        !["issued","claimed","expired","cancelled"].includes(dispatch.status))) {
+        !["issued","claimed","expired","revoked"].includes(dispatch.status))) {
     return { status: "integrity_error" };
   }
   const leaseById = new Map(leases.map(lease => [lease.lease_id, lease]));
