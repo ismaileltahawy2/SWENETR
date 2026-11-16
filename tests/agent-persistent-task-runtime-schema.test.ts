@@ -26,6 +26,7 @@ import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { readAgentRuntimeHealth } from "../src/lib/agents/read-agent-runtime-health.server";
+import { readAgentTaskReviewInbox } from "../src/lib/agents/read-agent-task-review-inbox.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
@@ -1401,5 +1402,52 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query("UPDATE agent_reviewer_grants SET resource_id='record:changed' WHERE grant_id='reviewer-grant:wrong'").run()).toThrow();
     expect(()=>db.query("DELETE FROM agent_reviewer_grant_events WHERE event_id='reviewer-revoke:test'").run()).toThrow();
   });
+
+
+  test("lists only quarantined tasks covered by the reviewer's exact live grant", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('reviewer:test')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status)
+      VALUES ('cap:review-inbox','review.inbox','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query(`INSERT INTO agent_tasks
+      (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,
+       operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,
+       idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('task:review-inbox','mission:test','review-inbox','agent:test','cap:review-inbox','tenant:test',
+       'record','record:review','read','policy-v1','{"secret":"must-not-leak"}',?,'v1',150,
+       'task:review-inbox:idem',150,150)`).run("9".repeat(64));
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review-inbox'").run(now - 60);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:inbox-wrong','reviewer:test','tenant:test','cap:review-inbox','record','record:other',
+       'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:inbox-wrong:idem')`).run(now - 10, now + 300, now - 10);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:inbox-exact','reviewer:test','tenant:test','cap:review-inbox','record','record:review',
+       'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:inbox-exact:idem')`).run(now - 10, now + 300, now - 10);
+
+    const inbox = await readAgentTaskReviewInbox(makeD1Adapter(db), {
+      authenticated: true, userId: "reviewer:test",
+    }, { limit: 10, nowEpochSeconds: now });
+    expect(inbox.status).toBe("available");
+    if (inbox.status !== "available") return;
+    expect(inbox.items).toHaveLength(1);
+    expect(inbox.items[0]).toMatchObject({
+      task_id: "task:review-inbox", mission_id: "mission:test",
+      resource_type: "record", resource_id: "record:review", operation: "read",
+      policy_version: "policy-v1", age_seconds: 60,
+    });
+    expect(JSON.stringify(inbox.items)).not.toContain("must-not-leak");
+    expect(await readAgentTaskReviewInbox(makeD1Adapter(db), {
+      authenticated: true, userId: "reviewer:other",
+    }, { nowEpochSeconds: now })).toMatchObject({ status: "available", items: [] });
+    expect(await readAgentTaskReviewInbox(makeD1Adapter(db), {
+      authenticated: true, userId: "reviewer:test",
+    }, { limit: 101, nowEpochSeconds: now })).toEqual({ status: "invalid_request" });
+  });
+
 
 });
