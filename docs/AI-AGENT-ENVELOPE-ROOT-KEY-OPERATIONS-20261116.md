@@ -140,3 +140,12 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - The helper is read-only: it does not rewrap, delete, retire, or mutate credentials, keys, or database rows.
 - Automated regression coverage includes zero references, workload-only references, verifier-only references, references in both families, multiple key IDs, query failure, and invalid inputs.
 - This helper is not yet wired to an owner UI, API, scheduled job, or deployment workflow. It does not replace the independent active-key read-back requirement in section 5.
+
+
+## 5D. Owner-console inspection surface
+
+- Added an owner-authenticated, read-only server function, `inspectAgentEnvelopeRootKeyRetirementStatus`, with a bounded input of 1–20 unique key IDs.
+- Added a read-only section to the Agents owner console. It displays separate workload and verifier envelope counts and blocks any interpretation of a partial/failed query as eligible.
+- The endpoint derives owner identity from the live session and protected owner binding. No key material is accepted or returned.
+- The result is advisory only: zero references in both tables is necessary but not sufficient. Active-key read-back and independent environment/database identity checks remain mandatory.
+- No retirement, deletion, rewrap, key configuration, production access, or deployment action is exposed by this surface.
