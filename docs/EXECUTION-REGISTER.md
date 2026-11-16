@@ -5886,3 +5886,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Health status reports `healthy`, `degraded` or `attention_required`; output intentionally omits task/workload IDs, tenant IDs and sensitive payloads.
 - [x] Tests added for authorization, aggregate-only output, healthy baseline and invalid threshold.
 - [ ] CI pending. No dashboard/API route or production activation added; health service remains a server-side primitive.
+
+
+- [x] Added owner-authenticated server-function access to runtime health and displayed the read-only aggregate snapshot in the private `/agents` control center. The UI supports manual refresh and clearly distinguishes internal operational counters from live provider checks.
+- [ ] CI pending for the owner API/UI integration.
