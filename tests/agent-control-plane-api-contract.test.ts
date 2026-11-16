@@ -73,4 +73,17 @@ describe("agent control-plane API boundary", () => {
     expect(page).not.toContain("credential_reference");
     expect(page).not.toContain("bearer_token");
   });
+
+  test("exposes a read-only task-review inbox behind authenticated exact-scope reviewer authority", () => {
+    expect(api).toContain("readAgentTaskReviewInbox");
+    expect(api).toContain("export const listMyAgentTaskReviewInbox");
+    const start = api.indexOf("export const listMyAgentTaskReviewInbox");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireAuthenticatedAgentReviewer()");
+    expect(handler).toContain("userId: reviewerId");
+    expect(handler).toContain("{ limit: 50 }");
+    expect(handler).not.toContain("resolveAgentTaskReview");
+  });
+
 });
