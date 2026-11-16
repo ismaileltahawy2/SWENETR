@@ -160,3 +160,26 @@ PR #72 advanced again during this review. The latest observed head is `23eb216ab
 ### PR #72 latest green head — 2026-11-09
 
 The PR advanced again to exact head `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; CircleCI `ci/circleci: verify` now reports **success** for that exact SHA. Its base remains `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` with CircleCI **failure**. The PR remains Draft/open and still changes 91 files, including the same historical `0005` edit and seven 0153–0159 prefix collisions. A green head check does not resolve the base-branch failure, migration-history conflict, policy review, or merge-base risk. Keep it unmerged.
+
+
+## 2026-11-16 — refreshed exact-head migration inventory
+
+**Audited branch head:** `d75fc2b026dcff0d878b2df56b80e902f9f8c93b`  
+**Commit title:** `Record concurrent Worker D1 V3 settlement evidence`  
+**Exact-head combined status:** `ci/circleci: verify = success`  
+**Status evidence:** https://app.circleci.com/workflow/987f8b91-205e-45d5-aa4a-0aabf022ee0d/job/16d74f9a-fab5-4ac8-aa16-baeecce1fb92
+
+A fresh recursive Git tree inventory of this exact branch head found:
+
+- **216** numbered SQL migration files.
+- **209** unique numeric prefixes.
+- Maximum prefix: **0228**.
+- Repeated-prefix groups remain exactly: `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, and `0123`×2.
+- Missing numeric prefixes through 0228: `0054`, `0137`–`0152`, `0169`, and `0174`. These are filename gaps, not proof of missing schema behavior or failed application.
+- The latest numbered migrations are 0209–0228 and concern the AI-agent reconciliation, cancellation, authorization, and credential-envelope control plane.
+
+**Reconciliation against older inventory:** prior sections in this document stop at migration 0181 and are historical snapshots. They are not the current migration count or tail. Preserve them as history; use this 0228 inventory as the latest observed baseline.
+
+**Validation boundary:** the exact branch head reports a successful configured CircleCI verify check. The repository's local D1 harness is configured to apply the full numbered migration set, check repeat-application behavior, and inspect the Wrangler migration ledger; this review inspected the harness source and GitHub CI status but did not execute Wrangler or D1 locally. The result does not establish hosted/production D1 state, production migration history, or rollback readiness.
+
+**Disposition:** read-only inventory refresh. No migration was renumbered, rewritten, applied to a shared database, or deployed. The next P0 migration-acceptance slice is to compare the populated historical-upgrade fixtures and trigger/FK inventory against the current 0228 schema tail, then record any concrete uncovered invariant as a test-only task before changing schema or runtime behavior.
