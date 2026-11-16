@@ -331,3 +331,11 @@ The blueprint preserves the current distinction between source-supported read/pr
 - Recommended D3 boundary: minimal mission membership + immutable delegation grant/event evidence + cross-task dependency edges; atomic child-task/queued-event/grant/event/edge admission; mission status derived from existing task/result/event authorities.
 - No migration, runtime source, database, financial logic or dispatch behavior changed. No tests run by this audit.
 - Exact previous CI checkpoint before this documentation commit: commit `9a2ba64eae6144b8b8ec46059a3403cea417ad31`, `ci/circleci: verify = success`. New documentation commit requires its own exact-head status check.
+
+
+### Local D1 migration-harness cross-check — 2026-11-16
+
+- Follow-up source inspection located `wrangler.d1-test.jsonc` and `scripts/test-d1-local.sh`. The harness is isolated to the test-only database name and uses `--local` for every Wrangler D1 command; it applies the migration directory twice and checks every exact filename against `d1_migrations`.
+- The standard `.github/workflows/verify.yml` runs unit tests/typecheck/build but does not invoke `test:d1:local`; the local migration harness is a separate script and was not executed in this pass.
+- Duplicate numeric prefixes therefore remain a verification item, not a demonstrated defect. The exact-name ledger assertion is intended to detect skipped migrations when the harness is run.
+- No local or remote D1 migration was run; production/preview applied state remains unknown.
