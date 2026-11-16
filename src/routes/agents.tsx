@@ -4,7 +4,7 @@ import {
   changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft,
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
-  revokeAgentWorkloadCredential, revokeAgentVerifierCredential,
+  revokeAgentWorkloadCredential, revokeAgentVerifierCredential, provisionAgentVerifierCredential,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -23,6 +23,8 @@ function AgentControlPlanePage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [oneTimeVerifierToken, setOneTimeVerifierToken] = useState<string | null>(null);
+  const [verifierTokenExpiry, setVerifierTokenExpiry] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -141,6 +143,39 @@ function AgentControlPlanePage() {
       setActionMessage("تعذر إلغاء اعتماد هوية التشغيل. تحقق من الاتصال وحالة السجل.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function issueVerifierCredential(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    if (!window.confirm("سيُصدر هذا الإجراء رمز اعتماد قصير العمر مرتبطاً بمحاولة وتأثير ومنحة محددة. سيظهر الرمز مرة واحدة فقط. هل تريد المتابعة؟")) return;
+    setCreating(true);
+    setActionMessage(null);
+    setOneTimeVerifierToken(null);
+    setVerifierTokenExpiry(null);
+    try {
+      const result = await provisionAgentVerifierCredential({
+        data: {
+          verifierId: String(form.get("verifierId") ?? ""),
+          verifierVersion: String(form.get("verifierVersion") ?? ""),
+          verifierGrantId: String(form.get("verifierGrantId") ?? ""),
+          attemptId: String(form.get("attemptId") ?? ""),
+          effectId: String(form.get("effectId") ?? ""),
+          lifetimeSeconds: Number(form.get("lifetimeSeconds") ?? 120),
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      formElement.reset();
+      setOneTimeVerifierToken(result.bearerToken);
+      setVerifierTokenExpiry(result.expiresAtEpochSeconds);
+      await refreshOverview();
+      setActionMessage("تم إصدار الاعتماد. انسخ الرمز الآن؛ لن يُعرض مرة أخرى بعد إغلاق هذه الرسالة.");
+    } catch {
+      setActionMessage("تعذر إصدار الاعتماد. يجب أن تكون المنحة والمحاولة والتأثير نشطة ومتطابقة، وأن يكون المُحقِّق مستقلاً عن الوكيل المنفذ.");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -406,6 +441,40 @@ function AgentControlPlanePage() {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {overview && (
+        <section className="sw-dashboard-state">
+          <h2>إصدار اعتماد مُحقِّق — صلاحية المالك</h2>
+          <p>الإصدار محصور في محاولة تنفيذ وتأثير ومنحة نشطة محددة. الرمز قصير العمر (30–180 ثانية)، ولا يُخزَّن نصه الصريح في قاعدة البيانات أو سجل التدقيق.</p>
+          <form className="sw-form" onSubmit={issueVerifierCredential}>
+            <label>معرّف المُحقِّق<input name="verifierId" required minLength={3} maxLength={160} /></label>
+            <label>إصدار المُحقِّق<input name="verifierVersion" required maxLength={80} /></label>
+            <label>معرّف المنحة<input name="verifierGrantId" required minLength={3} maxLength={160} /></label>
+            <label>معرّف محاولة التنفيذ<input name="attemptId" required minLength={3} maxLength={160} /></label>
+            <label>معرّف التأثير<input name="effectId" required minLength={3} maxLength={160} /></label>
+            <label>عمر الرمز بالثواني<select name="lifetimeSeconds" defaultValue="120"><option value="30">30</option><option value="60">60</option><option value="120">120</option><option value="180">180</option></select></label>
+            <button className="sw-button sw-button-gold" type="submit" disabled={creating}>إصدار الرمز لمرة واحدة</button>
+          </form>
+          {oneTimeVerifierToken && (
+            <div className="sw-dashboard-state" role="alert">
+              <h3>رمز الاعتماد — لن يُعرض مجدداً</h3>
+              <p>ينتهي في: {verifierTokenExpiry ? new Date(verifierTokenExpiry * 1000).toLocaleString("ar-EG") : "—"}</p>
+              <textarea readOnly rows={4} value={oneTimeVerifierToken} aria-label="رمز اعتماد المُحقِّق لمرة واحدة" />
+              <button type="button" onClick={() => {
+                void navigator.clipboard.writeText(oneTimeVerifierToken).then(() => {
+                  setOneTimeVerifierToken(null);
+                  setVerifierTokenExpiry(null);
+                  setActionMessage("تم نسخ الرمز ثم إخفاؤه من الصفحة.");
+                }).catch(() => setActionMessage("تعذر النسخ التلقائي. انسخ الرمز يدوياً ثم أغلق العرض."));
+              }}>نسخ الرمز وإخفاؤه</button>
+              <button type="button" onClick={() => {
+                setOneTimeVerifierToken(null);
+                setVerifierTokenExpiry(null);
+              }}>إخفاء الرمز الآن</button>
             </div>
           )}
         </section>
