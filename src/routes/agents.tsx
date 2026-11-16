@@ -102,7 +102,7 @@ function AgentControlPlanePage() {
         (!result.activeRootKeyIdConfigured || !result.activeRootKeyBindingConfigured) ? "active-missing" :
         !result.retiringKeyMapConfigured ? "missing" : "configured",
       );
-      if (!result.activeRootKeyIdConfigured) {
+      if (!result.activeRootKeyIdConfigured || !result.activeRootKeyBindingConfigured) {
         setRetirementInspectionError("معرّف المفتاح النشط أو ربط Secrets Store للمفتاح النشط غير مهيأ؛ لا يمكن اعتبار قائمة التقاعد مكتملة.");
       } else if (!result.retiringKeyMapConfigured) {
         setRetirementInspectionError("ربط مفاتيح التقاعد غير مهيأ؛ القائمة الفارغة لا تثبت عدم وجود مفاتيح قديمة.");
