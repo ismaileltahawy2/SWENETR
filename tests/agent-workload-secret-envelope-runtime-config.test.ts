@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
-import { createAgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/create-agent-workload-secret-envelope-store.server";
+import { createAgentVerifierSecretEnvelopeStore, createAgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/create-agent-workload-secret-envelope-store.server";
+import { D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
 const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -84,6 +85,25 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
     await createAgentWorkloadSecretEnvelopeStore(makeDb({}), config);
     await createAgentWorkloadSecretEnvelopeStore(makeDb({}), config);
     expect(reads).toBe(2);
+  });
+
+  test("constructs verifier envelope storage from asynchronous Secrets Store bindings", async () => {
+    let activeReads = 0;
+    let previousReads = 0;
+    const active = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const previous = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const store = await createAgentVerifierSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "verifier-root-v2",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: {
+        get: async () => { activeReads += 1; return active; },
+      },
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: {
+        get: async () => { previousReads += 1; return JSON.stringify({ "verifier-root-v1": previous }); },
+      },
+    });
+    expect(store).toBeInstanceOf(D1AgentVerifierSecretEnvelopeStore);
+    expect(activeReads).toBe(1);
+    expect(previousReads).toBe(1);
   });
 
   test("rejects a configured root key that is not exactly 256 bits", async () => {
