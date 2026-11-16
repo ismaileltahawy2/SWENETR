@@ -34,9 +34,22 @@ This contract is grounded in the official Cloudflare documentation:
 
 ## 3. Current repository integration state
 
-The current factory in `src/lib/agents/create-agent-workload-secret-envelope-store.server.ts` reads `SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL` and the optional previous-key JSON synchronously. The runtime accessor in `src/lib/agents/get-agent-verifier-secret-envelope-store.server.ts` (and the workload counterpart) currently returns a store synchronously. `src/lib/bindings.server.ts` types these properties as strings. The app manifest currently enables D1 only; no Secrets Store binding declaration or store ID is present in the inspected configuration.
+The application code now resolves the active and optional retiring root-key values through the documented asynchronous Secrets Store binding contract:
 
-Therefore the integration is **not implemented** yet. The documented asynchronous binding contract must be implemented in code, with tests for missing binding, rejected `get()`, malformed JSON, valid current/previous keys, and request-scoped resolution, before any deployment.
+- `AgentEnvelopeSecretBinding.get(): Promise<string>` is the narrow runtime interface.
+- `readAgentEnvelopeKeySource`, `createAgentWorkloadSecretEnvelopeStore`, and `createAgentVerifierSecretEnvelopeStore` are asynchronous and fail closed on missing bindings, lookup failures, malformed retiring-key JSON, or invalid values.
+- Runtime accessors are asynchronous. The owner verifier-issuance API awaits store construction after same-origin and owner authorization.
+- Resolved values are obtained per invocation; there is no module/global cache of key material.
+- Regression tests cover missing configuration, rejected lookup, malformed/oversized retiring-key JSON, active/retiring key use, and fresh binding reads on repeated factory calls.
+
+Deployment remains blocked by infrastructure configuration, not by the application-level resolver. The repository's `app.manifest.json` currently declares D1 only. The checked-in `wrangler.jsonc` explicitly says it is a local build/dev placeholder and that deploy CI generates an authoritative configuration from marketplace metadata, ignoring this file. No Secrets Store binding, account store ID, or secret name has been provisioned or declared in that authoritative deployment path. Do not add a guessed store ID or modify production deployment metadata without the actual platform configuration and owner approval.
+
+Before deployment, the platform/deploy configuration must explicitly inject:
+- `SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID` as a non-secret Worker variable.
+- `SWENETR_AGENT_ENVELOPE_ROOT_KEY` as a Secrets Store binding.
+- Optionally, `SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS` as a separate Secrets Store binding for rotation.
+
+The application-level async resolver is implemented; binding declaration, account secret provisioning, non-production end-to-end verification, and production rollout are not yet implemented or tested.
 
 ## 4. Initial provisioning gate
 
