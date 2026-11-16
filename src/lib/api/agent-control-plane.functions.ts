@@ -1342,6 +1342,8 @@ const inspectAgentEnvelopeRootKeyRetirementInput = z.object({
 export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ method: "GET" })
   .validator(inspectAgentEnvelopeRootKeyRetirementInput)
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    setResponseHeader("Pragma", "no-cache");
     await requireConfiguredOwner();
     const db = requireDatabase();
     const results = await inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds);
