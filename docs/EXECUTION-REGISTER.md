@@ -6061,3 +6061,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended the verifier credential integration fixture to assert that both mutation paths abort and that the original reservation row remains byte-for-byte unchanged.
 - [x] Corrected the neighboring monotonic-rotation fixture: it now proves an unreserved direct version insert is rejected, advances the allocator to create the reservation, then inserts the reserved version; an unreserved skipped version remains rejected.
 - [ ] Exact-head CircleCI verification is pending. No live verifier credentials, secret envelopes, or external secret store were changed.
+
+
+### Verifier credential reservation allocator binding — 2026-11-16
+
+- [x] Added forward-only migration `0230_agent_verifier_credential_version_reservations_allocator_binding.sql`.
+- [x] New reservations must match the allocator's current version; direct insertion of an arbitrary future reservation is rejected.
+- [x] The allocator may advance but cannot move backwards.
+- [x] Extended verifier integration tests for forged-reservation rejection, allocator monotonicity, and the corresponding automatically-created reservation.
+- [ ] Exact-head CircleCI verification is pending. The migrations are not applied to any hosted database; no verifier credentials or secrets were changed.
