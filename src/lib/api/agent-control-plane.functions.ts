@@ -1280,6 +1280,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
       bearerToken: issued.bearerToken,
       notBeforeEpochSeconds: issued.notBeforeEpochSeconds,
       expiresAtEpochSeconds: issued.expiresAtEpochSeconds,
+      bearerExpiresAtEpochSeconds: issued.bearerExpiresAtEpochSeconds,
       attemptId: issued.attemptId,
       effectId: issued.effectId,
       delivery: "one_time_owner_response" as const,
