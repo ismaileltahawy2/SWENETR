@@ -94,26 +94,29 @@ export async function resolveAgentTaskReview(
   if (task.tenant_id !== reviewer.tenantId) return { status: "not_authorized" };
   const isMissionRequester = task.requester_principal_type === "user" &&
     task.requester_principal_id === reviewer.userId;
-  if (!isMissionRequester) {
-    if (reviewer.canReviewTenantTasks !== true) return { status: "not_authorized" };
-    const now = Math.floor(Date.now() / 1000);
-    const grant = await db.prepare(
-      `SELECT g.grant_id
-       FROM agent_reviewer_grants g
-       JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
-       WHERE g.reviewer_user_id=? AND g.tenant_id=?
-         AND g.capability_id=? AND g.resource_type=? AND g.resource_id=?
-         AND g.operation=? AND g.policy_version=? AND g.status='active'
-         AND g.not_before_epoch_seconds<=? AND g.expires_at_epoch_seconds>?
-         AND c.status='active' AND c.approval_class='human'
-         AND c.resource_type=g.resource_type AND c.operation=g.operation
-         AND c.policy_version=g.policy_version
-       LIMIT 1`,
-    ).bind(reviewer.userId,task.tenant_id,task.required_capability_id,task.resource_type,
-      task.resource_id,task.operation,task.policy_version,now,now)
-      .first<{grant_id:string}>();
-    if (!grant) return { status: "not_authorized" };
+  // A requester cannot review their own mission, even if a reviewer grant is
+  // accidentally or separately present. Resolution always requires an
+  // independent reviewer and an exact, currently active tenant-scoped grant.
+  if (isMissionRequester || reviewer.canReviewTenantTasks !== true) {
+    return { status: "not_authorized" };
   }
+  const now = Math.floor(Date.now() / 1000);
+  const grant = await db.prepare(
+    `SELECT g.grant_id
+     FROM agent_reviewer_grants g
+     JOIN agent_capability_definitions c ON c.capability_id=g.capability_id
+     WHERE g.reviewer_user_id=? AND g.tenant_id=?
+       AND g.capability_id=? AND g.resource_type=? AND g.resource_id=?
+       AND g.operation=? AND g.policy_version=? AND g.status='active'
+       AND g.not_before_epoch_seconds<=? AND g.expires_at_epoch_seconds>?
+       AND c.status='active' AND c.approval_class='human'
+       AND c.resource_type=g.resource_type AND c.operation=g.operation
+       AND c.policy_version=g.policy_version
+     LIMIT 1`,
+  ).bind(reviewer.userId,task.tenant_id,task.required_capability_id,task.resource_type,
+    task.resource_id,task.operation,task.policy_version,now,now)
+    .first<{grant_id:string}>();
+  if (!grant) return { status: "not_authorized" };
 
   const existing = await db.prepare(
     `SELECT review_id,task_id,resolution,reviewer_user_id,reconciliation_evidence_id,reconciliation_evidence_sha256,reason_code
