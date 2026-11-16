@@ -5917,3 +5917,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added regression coverage proving a wrong-resource grant cannot resolve the task and an exact active grant can proceed only with the injected reconciliation verifier confirming evidence.
 - [x] CircleCI `ci/circleci: verify` passed for the complete code/test checkpoint `30532b70ca5b92faa9ff0be3b5df7f5783fda7d8`.
 - [ ] Trusted production reconciliation verifier and server endpoint remain unimplemented; no UI terminal decision action is exposed.
+
+
+### Stockout route atomic append eligibility — 2026-11-16
+
+- [x] Repeated aggregate canonical-product stock check, exact-one-open-stockout-episode check, and verified canonical manufacturing-year binding inside the atomic hop INSERT.
+- [x] CircleCI `ci/circleci: verify` passed at `a4b9379a3d2fe261044915c51ce44640f443a9a8` and `8d4ddf2cfd274c2a453b2a20982e0379f6409ce6`.
+- [ ] Worker RPC acceptance at four persisted hops and safe fifth-hop rejection remains open (issue #73); no claim of end-to-end maximum-depth coverage.
