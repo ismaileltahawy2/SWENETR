@@ -268,7 +268,7 @@ This supersedes the earlier pending committed-effect preservation checkbox. HR3 
 
 ## HR3j — cancellation-request snapshot race (2026-11-16)
 
-<badge>Superseded by the implementation and regression closeout below</badge>
+**Status:** Superseded by the implementation and regression closeout below.
 
 - [x] The pre-insert race was identified and documented.
 - [x] Source-revision ledger, service compare-and-set, database insert guard, and legacy-request quarantine are implemented below.
