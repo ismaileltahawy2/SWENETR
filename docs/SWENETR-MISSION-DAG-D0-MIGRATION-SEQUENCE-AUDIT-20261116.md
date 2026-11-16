@@ -124,3 +124,12 @@ This document is based on checked-in migration and TypeScript source inspection.
 A follow-up inspection found `wrangler.d1-test.jsonc` and `scripts/test-d1-local.sh`. The isolated harness pins a test-only database label and all Wrangler D1 commands to `--local`; it applies the migration directory twice, lists the migration ledger, then checks that every checked-in migration filename is recorded in `d1_migrations`. This exact-name ledger assertion is designed to detect a skipped migration even when numeric prefixes repeat.
 
 The repository's standard `verify.yml` workflow runs `bun run test`, typecheck and builds, but does not call `bun run test:d1:local`. The local D1 harness is a separate package script. It was inspected, not executed in this audit. Therefore duplicate-prefix ordering/ledger behavior is not yet empirically verified by this work slice. A safe next verification is the isolated local harness on the exact branch HEAD; its success would prove fresh local migration application and idempotency only, not hosted/production D1 state or behavior.
+
+
+## Wrangler version and migration-ordering follow-up — 2026-11-16
+
+- Confirmed `package.json` pins Wrangler `4.151.1` and `bun.lock` resolves the same version.
+- Upstream workers-sdk issue #13568 documented a migration-file ordering defect in an older Wrangler line; a maintainer comment on the issue states the ordering fix was included from 4.80.0. The project's pinned version is newer than that stated fix.
+- This narrows the earlier ordering uncertainty: duplicate numeric prefixes are not, by themselves, evidence that this repository's current pinned Wrangler will apply migrations out of order. It does not prove the exact checked-in directory order or the local D1 ledger result for this branch.
+- The isolated harness remains the acceptance test: run it on the exact branch HEAD, confirm first application order, second application no-op, and exact filename equality with `d1_migrations`. It has not been executed in this work slice.
+- References: Cloudflare D1 migration docs (https://developers.cloudflare.com/d1/reference/migrations/); upstream ordering issue/resolution discussion (https://github.com/cloudflare/workers-sdk/issues/13568).
