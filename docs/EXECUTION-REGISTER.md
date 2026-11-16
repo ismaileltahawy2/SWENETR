@@ -5996,3 +5996,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Removed only the test trigger and retried the same allocation through the same owner RPC/idempotency identity. The settlement then commits with held destination lines and a held TAHAWY source hold; the referral reserve remains reserved.
 - [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test commit `f2bec77600da1f2b11ad5ef124efaed8523693c1`: https://app.circleci.com/workflow/843c21e6-6291-4de0-a5a4-5b099705ea99/job/44e09448-ef0b-4f79-b5fb-690a08832416.
 - [ ] This proves the configured local Worker/D1 binding path only; it does not establish hosted independent-client D1 contention or authorize financial activation, reserve release, payout or deployment.
+
+
+### Worker/D1 V3 settlement final-commit fault injection — 2026-11-16
+
+- [x] Added a disposable local Worker/D1 RPC scenario with an accepted order, fulfillment transition and immutable V3 evidence snapshot.
+- [x] Injected a D1 trigger failure on the settlement header's final `preparing → committed` transition, invoked the owner-only settlement preparation RPC, and verified a fail-closed response.
+- [x] Persisted-state assertion confirms the order remains fulfilled, the referral reserve remains reserved, no settlement header/transfer/destination line/TAHAWY hold is left behind, and the independently committed evidence snapshot remains available: `fulfilled|1|reserved|0|0|0|0|1`.
+- [x] CircleCI `ci/circleci: verify` passed on exact Worker RPC test commit `b30785d0c88f4431cc12bbdd6250fb3a1309ddd7`: https://app.circleci.com/workflow/f44fce6f-f088-433e-a883-22f592bb3acf/job/c3f972e7-b196-44a0-aff7-3298249eb820.
+- [ ] Hosted independent-client D1 contention, reserve release/payout and production activation remain separate unapproved gates. This test authorizes none of them.
