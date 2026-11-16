@@ -1,8 +1,8 @@
 /**
- * Server-only construction of the workload credential envelope store.
+ * Server-only construction of workload and verifier credential envelope stores.
  *
- * Root key material is supplied through protected Worker secrets, never from
- * request data or D1. No secret binding is configured by this module itself.
+ * Root-key material is resolved from Cloudflare Secrets Store bindings per
+ * invocation. Never cache resolved key material in module/global scope.
  */
 import type { D1Database } from "@cloudflare/workers-types";
 import {
@@ -11,10 +11,14 @@ import {
   type AgentWorkloadEnvelopeKeySource,
 } from "./d1-agent-workload-secret-envelope-store.server";
 
+export interface AgentEnvelopeSecretBinding {
+  get(): Promise<string>;
+}
+
 export interface AgentWorkloadEnvelopeRuntimeConfig {
   SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID?: string;
-  SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL?: string;
-  SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON?: string;
+  SWENETR_AGENT_ENVELOPE_ROOT_KEY?: AgentEnvelopeSecretBinding;
+  SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS?: AgentEnvelopeSecretBinding;
 }
 
 function parsePreviousKeys(value: string | undefined): Record<string, string> {
@@ -40,37 +44,53 @@ function parsePreviousKeys(value: string | undefined): Record<string, string> {
   return Object.fromEntries(entries as [string, string][]);
 }
 
-/** Validated key source shared by the workload and verifier envelope adapters. */
-export function readAgentEnvelopeKeySource(
+/** Resolve and validate protected key material for this invocation only. */
+export async function readAgentEnvelopeKeySource(
   config: AgentWorkloadEnvelopeRuntimeConfig,
-): AgentWorkloadEnvelopeKeySource {
+): Promise<AgentWorkloadEnvelopeKeySource> {
   const rootKeyId = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID;
-  const rootKeyBase64Url = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL;
   if (!rootKeyId || !/^[A-Za-z0-9._-]{1,120}$/.test(rootKeyId)) {
     throw new Error("The active agent envelope root-key ID is not configured.");
   }
-  if (!rootKeyBase64Url || rootKeyBase64Url.length > 128) {
-    throw new Error("The active agent envelope root key is not configured.");
+  if (!config.SWENETR_AGENT_ENVELOPE_ROOT_KEY ||
+      typeof config.SWENETR_AGENT_ENVELOPE_ROOT_KEY.get !== "function") {
+    throw new Error("The active agent envelope root-key Secrets Store binding is not configured.");
+  }
+
+  let rootKeyBase64Url: string;
+  let previousRootKeysJson: string | undefined;
+  try {
+    rootKeyBase64Url = await config.SWENETR_AGENT_ENVELOPE_ROOT_KEY.get();
+    previousRootKeysJson = config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS
+      ? await config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS.get()
+      : undefined;
+  } catch {
+    throw new Error("Agent envelope root-key Secrets Store lookup failed.");
+  }
+  if (typeof rootKeyBase64Url !== "string" || !rootKeyBase64Url || rootKeyBase64Url.length > 128) {
+    throw new Error("The active agent envelope root key is not configured or is invalid.");
+  }
+  if (previousRootKeysJson !== undefined && typeof previousRootKeysJson !== "string") {
+    throw new Error("Retiring root-key Secrets Store value must be text.");
   }
   return {
     rootKeyId,
     rootKeyBase64Url,
-    previousRootKeys: parsePreviousKeys(config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON),
+    previousRootKeys: parsePreviousKeys(previousRootKeysJson),
   };
 }
 
-/** Pure configuration boundary, separately testable without a Worker runtime. */
-export function createAgentWorkloadSecretEnvelopeStore(
+/** Each call resolves fresh Secrets Store values; no key is retained globally. */
+export async function createAgentWorkloadSecretEnvelopeStore(
   db: D1Database,
   config: AgentWorkloadEnvelopeRuntimeConfig,
-): D1AgentWorkloadSecretEnvelopeStore {
-  return new D1AgentWorkloadSecretEnvelopeStore(db, readAgentEnvelopeKeySource(config));
+): Promise<D1AgentWorkloadSecretEnvelopeStore> {
+  return new D1AgentWorkloadSecretEnvelopeStore(db, await readAgentEnvelopeKeySource(config));
 }
 
-export function createAgentVerifierSecretEnvelopeStore(
+export async function createAgentVerifierSecretEnvelopeStore(
   db: D1Database,
   config: AgentWorkloadEnvelopeRuntimeConfig,
-): D1AgentVerifierSecretEnvelopeStore {
-  return new D1AgentVerifierSecretEnvelopeStore(db, readAgentEnvelopeKeySource(config));
+): Promise<D1AgentVerifierSecretEnvelopeStore> {
+  return new D1AgentVerifierSecretEnvelopeStore(db, await readAgentEnvelopeKeySource(config));
 }
-
