@@ -245,3 +245,12 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] It never retries, redispatches, resumes or executes work. A lease that expired after execution began remains quarantined in `needs_human_review`.
 - [x] Added tests for tenant isolation, bounded-input validation, dispatch expiry, and uncertain running-lease quarantine with parent mission reconciliation.
 - [ ] CircleCI for this sweep and regression suite pending. No local Bun run or production scheduler wiring is claimed.
+
+
+### Scheduled recovery Worker entry — 2026-11-16
+
+- [x] Added a scheduled Worker handler to `src/server.ts`. It is inert unless `SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED=true` and the D1 binding are both present; HTTP requests cannot invoke this handler.
+- [x] Added `run-scheduled-mission-recovery.server.ts`, which discovers tenant IDs from persisted expired work, processes tenants sequentially, and enforces a global maximum of 25 recoveries per invocation.
+- [x] Added tests for persisted-work discovery, global batch bound and invalid batch rejection.
+- [ ] Production cron trigger and feature flag are intentionally not activated. The deployment pipeline generates its own Wrangler configuration and ignores repository-local Wrangler settings; platform deployment metadata must explicitly support scheduled triggers before activation.
+- [ ] CI for the scheduled Worker entry pending. No production binding or cron configuration changed.
