@@ -1108,6 +1108,22 @@ describe("persistent agent task runtime migration 0186", () => {
       payloadSha256:verifierDigests.payload_sha256,
       independenceDomain:"provider-readback",
     };
+    db.exec(`CREATE TRIGGER test_reject_effect_finalization
+      BEFORE UPDATE OF status ON agent_effect_intents
+      WHEN NEW.status='committed'
+      BEGIN SELECT RAISE(ABORT,'forced finalization failure for rollback test'); END;`);
+    const interruptedFinalization = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:rollback-test:idem",
+    });
+    expect(interruptedFinalization.status).toBe("conflict");
+    expect(db.query("SELECT status FROM agent_effect_execution_attempts WHERE attempt_id=?")
+      .get(execution.attemptId)).toEqual({status:"outcome_unknown"});
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?")
+      .get(secondPending.effectId)).toEqual({status:"outcome_unknown"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect.committed_after_independent_verification'")
+      .get()).toEqual({count:0});
+    db.exec("DROP TRIGGER test_reject_effect_finalization");
     const wrongGrantFinalization = await commitVerifiedAgentEffect(makeD1Adapter(db),{
       ...verifierPrincipal,verifierGrantId:"verifier-grant:wrong",
     },{
