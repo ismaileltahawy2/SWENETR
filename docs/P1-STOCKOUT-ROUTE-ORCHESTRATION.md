@@ -175,13 +175,13 @@ The suite is part of the branch's CircleCI Worker/RPC security job. These cases 
 
 ### Remaining route-specific acceptance
 
-1. Add a Worker-level failure-injection case for one of the two stockout notification writes and prove the route + both notifications roll back as one batch. The migration sentinel tests alone are not sufficient for this handler boundary.
-2. Add an authenticated same-key replay attempt by a different merchant and prove no route identity or notification information is disclosed.
-3. Add competing createStockoutReferral requests for the same origin/attempt and prove exactly one contiguous attempt commits; route journey append concurrency tests do not prove route-edge creation concurrency.
-4. Complete the final-attempt path through the actual Worker RPC: attempt 3 notifications, origin listing hide/pause, and exact terminal replay.
-5. Keep financial attribution separate: route/journey evidence does not create horizontal referral rewards. V3 loader/planner and the atomic V3 reserve settlement writer remain unintegrated.
+- [x] Worker-level failure injection now aborts the receiving-merchant notification on a third route attempt and proves the route plus notification writes roll back; exact CI commit: `5c21fc00d131c6fc2c5e1dc9dfff777648c4b832`.
+- [x] A different authenticated merchant replays another merchant's idempotency key and receives a generic denial without the route ID; route and notification evidence remains unchanged; exact CI commit: `db493a036a9f0401ff2f73a342bdb135df9c8b0d`.
+- [x] Competing `createStockoutReferral` calls for the same origin/attempt produce exactly one attempt-2 route and exactly two recipient notifications; exact CI commit: `ade877aeb6d1e05828272cffff61b418ccf02b3a`.
+- [x] The actual Worker RPC creates attempt 3, emits both notifications, hides/pauses the origin listing, and returns an idempotent exact terminal replay without duplicate records; exact CI commit: `9502882c14cc51296c574510ff009c5300987984`.
+- [ ] Keep financial attribution separate: route/journey evidence does not itself create horizontal referral rewards. V3 loader/planner and the atomic V3 reserve settlement writer remain separate integration gates.
 
-No production D1 operation, payout, reserve release, or deployment is authorized.
+All four completed cases passed the configured CircleCI verify job on their exact commits. No production D1 operation, payout, reserve release, or deployment is authorized.
 
 
 ## Migration 0162 — merchant stockout episode and restock foundation
