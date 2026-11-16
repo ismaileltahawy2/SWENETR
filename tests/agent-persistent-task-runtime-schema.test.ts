@@ -2650,6 +2650,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
   test("derives and persists an idempotent mission cancellation request without changing runtime state", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     const requester={authenticated:true as const,principalType:"user" as const,
       principalId:"user:owner",tenantId:"tenant:test"};
     const input={missionId:"mission:test",reasonCode:"owner_requested",
@@ -2666,6 +2667,17 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(replay).toEqual({...result,status:"already_requested"});
     expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_requests").get())
       .toEqual({count:1});
+    const now=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_events
+      (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,
+       actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('cancel-invalidate:event','task:test','queued','queued','post_request_change',
+       'system','system:test',?,'{}','cancel-invalidate:event:idem',?)`)
+      .run("a".repeat(64),now);
+    expect(db.query("SELECT source_table,source_id FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
+      .all(result.requestId)).toEqual([{source_table:"agent_task_events",source_id:"cancel-invalidate:event"}]);
+    expect(() => db.query("DELETE FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
+      .run(result.requestId)).toThrow();
   });
 
   test("persists mission cancellation intent and requires an independent exact-scope reviewer", () => {
