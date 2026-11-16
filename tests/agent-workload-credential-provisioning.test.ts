@@ -79,6 +79,28 @@ afterEach(() => sqlite.close());
 
 describe("owner-mediated workload credential provisioning primitive", () => {
 
+
+  test("rejects malformed root keys and prevents envelope mutation", async () => {
+    expect(() => new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "bad-root",
+      rootKeyBase64Url: "not-a-256-bit-key",
+    })).toThrow();
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const encoded = btoa(String.fromCharCode(...key)).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const envelopeStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "immutable-root",
+      rootKeyBase64Url: encoded,
+    });
+    await envelopeStore.put({
+      reference: "swenetr/agent-workloads/immutable-test/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:immutable-test",
+      agentId: "agent:provision-test",
+      credentialVersion: 1,
+    });
+    expect(() => sqlite.query("UPDATE agent_workload_secret_envelopes SET root_key_id='attacker'").run()).toThrow();
+  });
+
   test("reads an envelope with its retiring root key during staged key rotation", async () => {
     const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
       .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
