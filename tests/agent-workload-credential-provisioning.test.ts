@@ -208,7 +208,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(secrets.size).toBe(0);
   });
 
-  test("deletes the newly provisioned secret when the atomic D1 batch fails", async () => {
+  test("rejects a replayed provisioning idempotency key before allocating another version", async () => {
     const input = {
       agentId: "agent:provision-test",
       issuer: "swenetr-agent-issuer",
@@ -219,14 +219,33 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
       ...input, idempotencyKey: "provision-test-idempotency-0005",
     });
+    const counterBefore=sqlite.query("SELECT next_version FROM agent_workload_credential_version_counters WHERE agent_id='agent:provision-test'").get();
     await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
       ...input, idempotencyKey: "provision-test-idempotency-0005",
-    })).rejects.toThrow();
+    })).rejects.toThrow("one-time bearer token cannot be reissued");
     expect(secrets.size).toBe(1);
-    const count = sqlite.query(
-      "SELECT COUNT(*) AS count FROM agent_workload_identities",
-    ).get() as { count: number };
-    expect(count.count).toBe(1);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
+      .toEqual({count:1});
+    expect(sqlite.query("SELECT next_version FROM agent_workload_credential_version_counters WHERE agent_id='agent:provision-test'").get())
+      .toEqual(counterBefore);
+  });
+
+  test("deletes the secret when the atomic D1 identity-and-audit batch fails", async () => {
+    const base=makeD1Adapter(sqlite);
+    const failingDb={
+      prepare:base.prepare.bind(base),
+      async batch() { throw new Error("injected D1 batch failure"); },
+    } as unknown as D1Database;
+    await expect(provisionAgentWorkloadCredential(failingDb,store,{
+      agentId:"agent:provision-test",
+      issuer:"swenetr-agent-issuer",
+      audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",
+      idempotencyKey:"provision-d1-batch-failure-0001",
+    })).rejects.toThrow("injected D1 batch failure");
+    expect(secrets.size).toBe(0);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
+      .toEqual({count:0});
   });
 
   test("rejects credential lifetimes outside the short-lived policy", async () => {
@@ -246,6 +265,34 @@ describe("owner-mediated workload credential provisioning primitive", () => {
 
 
 describe("workload credential revocation", () => {
+  test("keeps D1 revocation effective and identifies the secret when deletion fails", async () => {
+    const issued=await provisionAgentWorkloadCredential(makeD1Adapter(sqlite),store,{
+      agentId:"agent:provision-test",
+      issuer:"swenetr-agent-issuer",
+      audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",
+      idempotencyKey:"revoke-cleanup-failure-provision-0001",
+    });
+    const failingRevoker={
+      async delete() { throw new Error("secret store unavailable"); },
+    };
+    await expect(revokeAgentWorkloadCredential(makeD1Adapter(sqlite),failingRevoker,{
+      workloadId:issued.workloadId,
+      actorUserId:"owner:test",
+      reasonCode:"credential_rotated",
+      idempotencyKey:"revoke-cleanup-failure-0001",
+    })).rejects.toThrow(issued.credentialReference);
+    expect(sqlite.query("SELECT status FROM agent_workload_identities WHERE workload_id=?").get(issued.workloadId))
+      .toEqual({status:"revoked"});
+    expect(secrets.has(issued.credentialReference)).toBe(true);
+    const principal=await verifyAgentWorkloadBearerCredential(
+      makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
+      {async resolve({credentialReference}){return secrets.get(credentialReference)??null;}},
+      "swenetr-agent-issuer","swenetr-agent-runtime",
+    );
+    expect(principal).toBeNull();
+  });
+
   test("revokes the identity, deletes its secret, and remains idempotent", async () => {
     const issued = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
