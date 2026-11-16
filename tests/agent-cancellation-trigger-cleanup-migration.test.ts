@@ -31,6 +31,9 @@ describe("0222 unreachable cancellation revision trigger cleanup", () => {
   });
 
   test("drops only the eleven obsolete triggers, preserves unrelated guards, and is safe to reapply", () => {
+    const migrationDropNames = [...migration.matchAll(/DROP\\s+TRIGGER\\s+IF\\s+EXISTS\\s+([A-Za-z0-9_]+)/gi)].map((match) => match[1]);
+    expect(migrationDropNames).toEqual(obsoleteTriggers);
+
     db = new Database(":memory:");
     db.exec(`
       CREATE TABLE migration_fixture (id TEXT PRIMARY KEY);
