@@ -151,3 +151,4 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - No retirement, deletion, rewrap, key configuration, production access, or deployment action is exposed by this surface.
 
 - Additional fail-closed guard: the owner endpoint accepts only IDs present in the configured retiring-key Secrets Store map. An arbitrary or active key ID cannot be presented as an empty/eligible retiring key. The resolver returns identifiers only; it does not return key values to the API or browser.
+- The identifier resolver also rejects the currently active root-key ID if it is mistakenly duplicated in the retiring-key map; the active key cannot be presented as a retirement candidate.
