@@ -31,3 +31,12 @@ No production migration, deployment, merge, or external/financial action was per
 ## Follow-up execution — 2026-11-16
 
 The missing concurrency-safe version allocator and partial-secret-write cleanup tests have now been implemented and passed CircleCI. Remaining gates are unchanged: select and configure a supported platform secret store, bind it server-side only, derive owner identity from the authenticated session, and design a one-time token delivery path that never exposes secrets to browser logs or persistent client storage. The current implementation remains a server-only primitive; issuance/revocation API and UI routes remain unimplemented and no live workload credential has been provisioned.
+
+## Idempotency and secret-store integration findings — 2026-11-16
+
+- [x] Provisioning checks the audit idempotency key before version allocation; a replay is rejected without creating a new secret or consuming a credential version. The final D1 unique constraint remains the concurrency backstop.
+- [x] Secret-store cleanup warnings now include the non-secret credential reference, so operators can identify the item requiring quarantine.
+- [x] Revocation remains effective in D1 even when secret deletion fails; the warning identifies the retained secret reference, and bearer verification denies the revoked identity before resolving any secret.
+- [x] CircleCI `ci/circleci: verify` passed for `9d2a31901523bb3bbb32b17f0c5f202df6c161bc`.
+- Platform review found Cloudflare Secrets Store is currently open beta, has a 100-secret account limit, and is consumed through statically configured Worker bindings. It can host a root key but is not directly a dynamic per-workload secret store. No secret or binding was created.
+- A versioned envelope-encryption design (root key in Secrets Store; authenticated ciphertext in an existing store) is documented as a candidate only. It changes the storage contract and requires an explicit architecture decision before implementation or production wiring.
