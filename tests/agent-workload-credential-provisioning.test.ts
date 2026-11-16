@@ -76,6 +76,7 @@ beforeEach(() => {
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0231_agent_workload_credential_counter_initialization_guard.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0235_agent_workload_counter_upsert_initialization_compatibility.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0238_agent_workload_counter_reject_replace.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
@@ -253,6 +254,28 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       workloadId: "workload:aad-test", agentId: "agent:provision-test", credentialVersion: 1,
     })).rejects.toThrow("AAD delimiter");
   });
+  test("rejects REPLACE attempts that would reset a workload credential counter", () => {
+    sqlite.query(`
+      INSERT INTO agent_workload_credential_version_counters
+        (agent_id,next_version,updated_at_epoch_seconds)
+      VALUES ('agent:provision-test',2,100)
+    `).run();
+    sqlite.query(`
+      UPDATE agent_workload_credential_version_counters
+      SET next_version=3,updated_at_epoch_seconds=101
+      WHERE agent_id='agent:provision-test'
+    `).run();
+    expect(() => sqlite.query(`
+      INSERT OR REPLACE INTO agent_workload_credential_version_counters
+        (agent_id,next_version,updated_at_epoch_seconds)
+      VALUES ('agent:provision-test',2,102)
+    `).run()).toThrow(/counters are retained/);
+    expect(sqlite.query(`
+      SELECT next_version FROM agent_workload_credential_version_counters
+      WHERE agent_id='agent:provision-test'
+    `).get()).toEqual({ next_version: 3 });
+  });
+
   test("continues sequential workload credential provisioning after the counter exists", async () => {
     const issue = (idempotencyKey: string) => provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
