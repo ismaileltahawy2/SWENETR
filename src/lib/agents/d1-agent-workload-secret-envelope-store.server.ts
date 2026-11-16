@@ -11,7 +11,6 @@ export interface AgentWorkloadEnvelopeKeySource {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 const SCHEMA_VERSION = 1;
 const ALGORITHM = "AES-256-GCM";
 
@@ -58,7 +57,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     if (!input.reference || input.reference.length > 300 || !(input.secret instanceof Uint8Array) || input.secret.byteLength < 32) {
       throw new Error("Invalid workload secret envelope input.");
     }
-    const version = versionFromReference(input.reference);
+    const version = versionFromReference(input.credentialReference);
     if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
     const rootKey = await this.rootKeyPromise;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
@@ -119,6 +118,3 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
   }
 }
 
-export function decodeWorkloadSecretUtf8(secret: Uint8Array): string {
-  return decoder.decode(secret);
-}
