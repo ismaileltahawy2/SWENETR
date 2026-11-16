@@ -110,6 +110,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0218_agent_effect_no_approval_authorization.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0219_agent_effect_no_approval_audit_atomicity.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0220_agent_effect_no_approval_authorization_shape_guard.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0221_agent_effect_no_approval_authority_binding.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -372,8 +373,8 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(()=>db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     const manualAuthorizationTime=Math.floor(Date.now()/1000);
     expect(()=>db.transaction(()=>{
-      db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('manual:no-audit',?,?,?,?,?,?,?,?,?)")
-        .run(prepared.effectId,"workload:test","agent:test",claimed.leaseId,claimed.leaseGeneration,prepared.effectSha256,prepared.payloadSha256,"manual:no-audit:idem",manualAuthorizationTime);
+      db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,grant_id,policy_decision_id,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('manual:no-audit',?,?,?,?,?,?,?,?,?,?,?)")
+        .run(prepared.effectId,"workload:test","agent:test",claimed.leaseId,claimed.leaseGeneration,"grant:test","decision:test",prepared.effectSha256,prepared.payloadSha256,"manual:no-audit:idem",manualAuthorizationTime);
       db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId);
     })()).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
@@ -387,17 +388,17 @@ describe("persistent agent task runtime migration 0186", () => {
       approvalClass:"none",adapterInvoked:false,
     });
     expect(()=>db.transaction(()=>{
-      db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('manual:bad-audit',?,?,?,?,?,?,?,?,?)")
+      db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,grant_id,policy_decision_id,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('manual:bad-audit',?,?,?,?,?,?,?,?,?,?,?)")
         .run(prepared.effectId,"workload:test","agent:test",claimed.leaseId,claimed.leaseGeneration,
-          prepared.effectSha256,prepared.payloadSha256,"manual:bad-audit:idem",forgedAuthorizationTime);
+          "grant:test","decision:test",prepared.effectSha256,prepared.payloadSha256,"manual:bad-audit:idem",forgedAuthorizationTime);
       db.query("INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('audit:bad-actor','system','workload:test','agent.effect.authorized_without_approval','agent_effect_intent',?,?,?,'manual:bad-audit:idem:audit',?)")
         .run(prepared.effectId,forgedDetails,"e".repeat(64),forgedAuthorizationTime);
     })()).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
       .toEqual({count:0});
-    expect(()=>db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('',?,?,?,?,?,?,?,?,?)")
+    expect(()=>db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,grant_id,policy_decision_id,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('',?,?,?,?,?,?,?,?,?,?,?)")
       .run(prepared.effectId,"workload:test","agent:test",claimed.leaseId,claimed.leaseGeneration,
-        prepared.effectSha256,prepared.payloadSha256,"empty:authorization:idem",forgedAuthorizationTime)).toThrow();
+        "grant:test","decision:test",prepared.effectSha256,prepared.payloadSha256,"empty:authorization:idem",forgedAuthorizationTime)).toThrow();
     const wrongToken=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
       effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:"not-the-lease-token",idempotencyKey:"no-approval:authorize:idem",
@@ -442,6 +443,8 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({status:"authorized",approval_class:"none",approval_id:null});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
       .toEqual({count:1});
+    expect(db.query("SELECT grant_id,policy_decision_id FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({grant_id:"grant:test",policy_decision_id:"decision:test"});
     expect(()=>db.query("UPDATE agent_effect_no_approval_authorizations SET workload_id='workload:other' WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
     expect(()=>db.query("DELETE FROM agent_effect_no_approval_authorizations WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
 
