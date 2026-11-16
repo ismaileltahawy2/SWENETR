@@ -5823,3 +5823,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] CircleCI recheck returned success for the implementation/test checkpoints `7806139afe8df070b117ea4c7876d70ef7651337` and `0725a0d856e850813dfe76bc8436a81a92bba7d0`, and documentation checkpoint `e729de812f5802b129416d00895776e50701e1cc`.
+
+
+### Follow-up hardening — 2026-11-16
+
+- [x] Fixed verifier/executor trust-domain comparison in the finalization service.
+- [x] Added a suspended-verifier rejection regression test; CircleCI passed for `86f2e9a65548d15d8d714dcc4a0b859bdcb20146`.
+- [x] Added server-only `reconcileAgentEffect` to compose read-only evidence capture, second authentication, and evidence-backed finalization; non-confirmed outcomes remain recorded but uncommitted.
+- [ ] CI for orchestration commit `dfcd30710c0eb81bf55559a1eb3548f2ba6de96f` pending.
+- [ ] Production adapter, secret store, route and external execution remain disabled.
