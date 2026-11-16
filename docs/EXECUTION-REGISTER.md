@@ -5880,3 +5880,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] CircleCI `ci/circleci: verify` passed for the global oldest-expiry selection and bounded recovery coordinator at `43518a22e83ed960001587f360bccea6f1a5fab9`.
 
 - [x] Scheduled recovery summary formatting cleanup committed at `eb269f98ba37e42e60b77afe816b3ce5d8d236c8`; the preceding implementation checkpoint passed CircleCI. Final formatting-only checkpoint status is pending.
+
+
+- [x] Added owner-only, read-only runtime health snapshot with aggregate counters and bounded heartbeat-staleness threshold. Signals cover agent/workload availability, task queues/leases, expired dispatches, human review, approval-pending/unknown effects and failed missions.
+- [x] Health status reports `healthy`, `degraded` or `attention_required`; output intentionally omits task/workload IDs, tenant IDs and sensitive payloads.
+- [x] Tests added for authorization, aggregate-only output, healthy baseline and invalid threshold.
+- [ ] CI pending. No dashboard/API route or production activation added; health service remains a server-side primitive.
