@@ -67,8 +67,10 @@ export async function readAgentRuntimeHealth(
   const counts=await db.prepare(
     `SELECT
       (SELECT COUNT(*) FROM agent_registry WHERE lifecycle_state='active') AS active_agents,
-      (SELECT COUNT(*) FROM agent_workload_identities
-        WHERE status='active' AND not_before_epoch_seconds<=? AND expires_at_epoch_seconds>?) AS active_workloads,
+      (SELECT COUNT(*) FROM agent_workload_identities workload
+        JOIN agent_registry agent ON agent.agent_id=workload.agent_id
+        WHERE workload.status='active' AND agent.lifecycle_state='active'
+          AND workload.not_before_epoch_seconds<=? AND workload.expires_at_epoch_seconds>?) AS active_workloads,
       (SELECT COUNT(*) FROM agent_tasks WHERE status IN ('queued','policy_checked')) AS queued_tasks,
       (SELECT COUNT(*) FROM agent_tasks WHERE status IN ('dispatched','claimed','running')) AS active_tasks,
       (SELECT COUNT(*) FROM agent_task_leases lease
