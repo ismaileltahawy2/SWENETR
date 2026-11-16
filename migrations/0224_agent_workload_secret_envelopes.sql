@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS agent_workload_secret_envelopes (
   wrapped_dek_ciphertext BLOB NOT NULL CHECK (length(wrapped_dek_ciphertext) >= 48),
   secret_nonce BLOB NOT NULL CHECK (length(secret_nonce) = 12),
   secret_ciphertext BLOB NOT NULL CHECK (length(secret_ciphertext) >= 16),
-  created_at_epoch_seconds INTEGER NOT NULL CHECK (created_at_epoch_seconds >= 0)
+  created_at_epoch_seconds INTEGER NOT NULL CHECK (created_at_epoch_seconds >= 0),
+  workload_id TEXT NOT NULL CHECK (length(workload_id) BETWEEN 1 AND 160),
+  agent_id TEXT NOT NULL CHECK (length(agent_id) BETWEEN 1 AND 160)
 );
 
 CREATE TRIGGER IF NOT EXISTS agent_workload_secret_envelopes_no_update
