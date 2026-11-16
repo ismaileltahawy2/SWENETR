@@ -54,3 +54,10 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - No live external verifier was issued a production credential.
 - No deployment or public release occurred.
 - Production alerting and scheduled quarantine sweeps remain future work.
+
+## Owner console hardening — 2026-11-16
+
+- Fixed the owner-console refresh path to bind the quarantine-list result before updating quarantine state; added a contract regression for the four-way refresh result.
+- Added automatic removal of the one-time verifier bearer from the owner page when its short expiry is reached, with timer cleanup when the token changes or the component unmounts.
+- CircleCI `ci/circleci: verify` passed for `aa20feef0ac68bfc3c1885d38fdabb473d795408`, `3265192a9c09af32a78b68b65749b01b16007df7`, `360c087c0c81647ddd236c040962b4e53ccd8b24`, and `dcfafa5fd114d074a3ae94872124900639a505ef`.
+
