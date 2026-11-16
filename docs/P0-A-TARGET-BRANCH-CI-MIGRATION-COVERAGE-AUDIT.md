@@ -270,3 +270,10 @@ The branch contains 226 numbered SQL migration files and 219 unique numeric pref
 ## 2026-11-16 follow-up — verifier allocator identity test now isolates migration 0236
 
 The historical-upgrade fixture now attempts both allocator identity mutations after applying migration 0236. This ensures the expected rejection is produced by the immutable-identity trigger rather than an earlier foreign-key constraint. The update-first verifier allocator implementation comment was also aligned with the actual guarded UPDATE / first-insert flow. Exact-head CI is pending for the current branch tip.
+
+
+## Recursive migration inventory refresh — 2026-11-16 (through 0239)
+
+The target branch contains 227 numbered SQL migration files and 220 unique numeric prefixes, with maximum prefix 0239. The six historical duplicate-prefix groups remain 0116 (2), 0117 (2), 0118 (3), 0119 (2), 0122 (2), and 0123 (2). The nineteen absent prefixes remain 0054, 0137–0152, 0169, and 0174. These are filename inventory observations only; they do not independently establish missing schema behavior. No migration was renumbered.
+
+The historical verifier allocator identity assertions now run after migration 0236 installs its guard. CircleCI `ci/circleci: verify` passed on exact test-fix commit `586b3c0ab6e0181d18efe8aeb7102195a446fe5a`: https://app.circleci.com/workflow/c6c0ed6c-4282-47e8-9339-977c648556c5/job/6ecf6272-d053-4792-883a-cc057194a63d. This pass predates the documentation-only refresh in this section. No hosted D1 migration was executed.
