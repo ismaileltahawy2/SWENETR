@@ -1859,22 +1859,43 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
   });
 
-  test("invalidates ready review when an existing lease heartbeat changes", () => {
+  test("invalidates ready review when a new lease is inserted", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
-    insertCase(now);
-    insertSnapshot(now);
     db.query(`INSERT INTO agent_task_dispatches
       (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
        issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      VALUES ('dispatch:lease-invalidate','task:test','workload:test','grant:test','decision:test',1,?,?,?)`)
-      .run(now,now+300,"dispatch:lease-invalidate:idem");
+      VALUES ('dispatch:lease-insert','task:test','workload:test','grant:test','decision:test',1,?,?,?)`)
+      .run(now,now+300,"dispatch:lease-insert:idem");
+    insertCase(now);
+    insertSnapshot(now);
     db.query(`INSERT INTO agent_task_leases
       (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
        acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
-      VALUES ('lease:invalidate','task:test','dispatch:lease-invalidate','workload:test',1,?, ?,?,?)`)
+      VALUES ('lease:insert','task:test','dispatch:lease-insert','workload:test',1,?,?,?,?)`)
       .run("f".repeat(64),now,now,now+120);
-    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE lease_id='lease:invalidate'")
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_task_leases_changed",from_status:"ready_for_review",to_status:"blocked"});
+  });
+
+  test("invalidates ready review when an existing lease heartbeat changes", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:lease-update','task:test','workload:test','grant:test','decision:test',1,?,?,?)`)
+      .run(now,now+300,"dispatch:lease-update:idem");
+    db.query(`INSERT INTO agent_task_leases
+      (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
+       acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
+      VALUES ('lease:update','task:test','dispatch:lease-update','workload:test',1,?,?,?,?)`)
+      .run("f".repeat(64),now,now,now+120);
+    insertCase(now);
+    insertSnapshot(now);
+    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE lease_id='lease:update'")
       .run(now+1,now+121);
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
       .toEqual({status:"blocked"});
