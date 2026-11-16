@@ -137,7 +137,7 @@ Implemented migration `0212_agent_mission_cancellation_evidence_invalidation.sql
 - Invalidation records cannot be updated or deleted; a changed execution path requires a new cancellation request and a newly derived snapshot.
 
 Verification:
-- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves a post-request task event creates a durable invalidation and that the invalidation cannot be deleted.
+- Integration test in `tests/agent-persistent-task-runtime-schema.test.ts` proves both a post-request task event and a newly inserted task create durable invalidation records, and that invalidation records cannot be deleted. The task-insert regression passed CircleCI `verify` at `82e7259aad9d52ea01c1296fcc2ae04ea8c68c25`.
 - CircleCI `ci/circleci: verify` succeeded for migration commit `551ef40ed57fb5250c1f13d3bebabf342d9d7492` and integration-test commit `726d245c4ec6eff7d0ede718476f8c53e00f8dd8`.
 
 Remaining:
