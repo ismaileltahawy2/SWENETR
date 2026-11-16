@@ -286,3 +286,16 @@ The verifier evidence boundary is distinct from effect execution:
 - The test must capture the exact verifier evidence row, committed effect row, committed attempt row, and effect-commit audit row before cancellation and assert they remain byte-for-byte unchanged after finalization.
 
 This fixture selection avoids the current human-approval/recovery path, while preserving independent-verification and service-enforced commit invariants. The new cancellation E2E remains outstanding until implemented and passing CI.
+
+
+#### 16.3 Authorization gate correction — no-approval effects cannot currently execute
+
+A direct source inspection found that the apparent `approval_class='none'` route is not currently executable through the existing runtime:
+- `prepareAgentEffect` stores a no-approval effect as `prepared`.
+- `readAuthorizedAgentEffect` explicitly rejects `approval_class='none'` and requires `status='authorized'`.
+- `beginAgentEffectExecution` depends on that read gate and only transitions an `authorized` effect to `executing`.
+- No existing transition from `prepared` to `authorized` for the no-approval class was found in the inspected runtime path.
+
+Accordingly, the dedicated cancellation-preservation E2E must not use `cap:test` as originally suggested in §16.2. Use a real, explicitly approved human/owner effect path with the live scoped approval record, while keeping the task's execution lease live through independent verification and commit. Do not work around this gate with direct SQL status changes.
+
+This is a separate runtime design gap to resolve before enabling no-approval effects. It is not necessary to weaken the gate or expand this cancellation test to cover that feature. The E2E can remain on the currently supported approval path.
