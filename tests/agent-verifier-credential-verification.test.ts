@@ -695,6 +695,14 @@ describe("independent verifier bearer authentication", () => {
       status: "pending",
       cleanup_attempts: 1,
     });
+    expect(sqlite.query(
+      "SELECT actor_principal_type,actor_principal_id,event_type,entity_id FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantined'",
+    ).get()).toEqual({
+      actor_principal_type: "user",
+      actor_principal_id: "owner:test",
+      event_type: "agent.verifier_secret_quarantined",
+      entity_id: attemptedReference,
+    });
   });
 
   test("records failed revocation cleanup and audits successful quarantine recovery", async () => {
