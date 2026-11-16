@@ -226,3 +226,6 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Added a regression test that starts with a persisted `running` mission and queued task, reconciles it to `ready`, and verifies the exact append-only lifecycle event.
 - [x] Kept `needs_human_review` resume semantics unchanged: no automatic transition to `ready`; any resume remains explicit and separately authorized.
 - [ ] CI for this correction pending. No local Bun run or production migration is claimed.
+
+
+- [x] Hardened mission aggregate persistence against stale concurrent reads: the atomic compare-and-set now verifies the complete task snapshot and dependency-edge snapshot inside the update transaction before changing the mission state or appending its event. The guard uses JSON snapshot comparison rather than per-edge bind expansion, remaining bounded by the validated 100-task mission limit without approaching SQLite's bind-variable ceiling.
