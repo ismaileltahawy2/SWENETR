@@ -4,6 +4,8 @@
  */
 import type { D1Database } from "@cloudflare/workers-types";
 import type { AgentWorkloadSecretStore } from "./provision-agent-workload-credential.server";
+import type { AgentVerifierSecretStore } from "./provision-agent-verifier-credential.server";
+import type { AgentVerifierCredentialSecretResolver } from "./authenticate-agent-verifier.server";
 
 export interface AgentWorkloadEnvelopeKeySource {
   rootKeyId: string;
@@ -66,6 +68,144 @@ export class D1AgentWorkloadSecretEnvelopeDeleter {
     await this.db.prepare(
       "DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?",
     ).bind(input.reference).run();
+  }
+}
+
+function verifierSecretAad(
+  reference: string, verifierId: string, verifierVersion: string, credentialVersion: number,
+  grantId: string, attemptId: string, effectId: string,
+): Uint8Array {
+  return encoder.encode([
+    "SWENETR", "agent-verifier-secret", "v1", "secret", reference, verifierId,
+    verifierVersion, String(credentialVersion), grantId, attemptId, effectId,
+  ].join("|"));
+}
+
+function verifierDekAad(
+  reference: string, verifierId: string, verifierVersion: string, credentialVersion: number,
+  grantId: string, attemptId: string, effectId: string, rootKeyId: string,
+): Uint8Array {
+  return encoder.encode([
+    "SWENETR", "agent-verifier-secret", "v1", "dek", reference, verifierId,
+    verifierVersion, String(credentialVersion), grantId, attemptId, effectId, rootKeyId,
+  ].join("|"));
+}
+
+/** D1 encrypted envelope adapter for independent verifier credentials. */
+export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretStore, AgentVerifierCredentialSecretResolver {
+  private readonly rootKeys: Map<string, Promise<CryptoKey>>;
+  private readonly activeRootKeyId: string;
+
+  constructor(
+    private readonly db: D1Database,
+    keySource: AgentWorkloadEnvelopeKeySource,
+    private readonly now: () => number = () => Math.floor(Date.now() / 1000),
+  ) {
+    if (!/^[A-Za-z0-9._-]{1,120}$/.test(keySource.rootKeyId)) throw new Error("Invalid root key identifier.");
+    this.activeRootKeyId = keySource.rootKeyId;
+    this.rootKeys = new Map();
+    const entries = [[keySource.rootKeyId, keySource.rootKeyBase64Url] as const, ...Object.entries(keySource.previousRootKeys ?? {})];
+    for (const [keyId, encodedKey] of entries) {
+      if (!/^[A-Za-z0-9._-]{1,120}$/.test(keyId) || this.rootKeys.has(keyId)) throw new Error("Invalid or duplicate root key identifier.");
+      const raw = decodeBase64Url(encodedKey);
+      const imported = importAesKey(raw, ["encrypt", "decrypt"]).finally(() => raw.fill(0));
+      this.rootKeys.set(keyId, imported);
+    }
+  }
+
+  async put(input: {
+    reference: string; secret: Uint8Array; verifierId: string; verifierVersion: string;
+    verifierGrantId: string; attemptId: string; effectId: string; credentialVersion: number;
+  }): Promise<void> {
+    const fields = [input.verifierId, input.verifierVersion, input.verifierGrantId, input.attemptId, input.effectId];
+    if (!input.reference || input.reference.length > 300 ||
+        !(input.secret instanceof Uint8Array) || input.secret.byteLength < 32 ||
+        fields.some(value => !value || value.length > 160 || value.includes("|")) ||
+        input.verifierVersion.length > 80 || input.credentialVersion !== versionFromReference(input.reference)) {
+      throw new Error("Invalid verifier secret envelope identity.");
+    }
+    const rootKey = await this.rootKeys.get(this.activeRootKeyId)!;
+    const dekRaw = crypto.getRandomValues(new Uint8Array(32));
+    const wrappedDekNonce = crypto.getRandomValues(new Uint8Array(12));
+    const secretNonce = crypto.getRandomValues(new Uint8Array(12));
+    try {
+      const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
+      const identity = [input.reference,input.verifierId,input.verifierVersion,input.credentialVersion,input.verifierGrantId,input.attemptId,input.effectId] as const;
+      const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: verifierDekAad(...identity,this.activeRootKeyId), tagLength: 128 },
+        rootKey, dekRaw,
+      ));
+      const secretCiphertext = bytes(await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: secretNonce, additionalData: verifierSecretAad(...identity), tagLength: 128 },
+        dek, input.secret,
+      ));
+      const result = await this.db.prepare(
+        `INSERT INTO agent_verifier_secret_envelopes
+         (credential_reference,credential_version,schema_version,algorithm,root_key_id,
+          wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,
+          created_at_epoch_seconds,verifier_id,verifier_version,verifier_grant_id,attempt_id,effect_id)
+         VALUES (?,?,1,'AES-256-GCM',?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(
+        input.reference,input.credentialVersion,this.activeRootKeyId,wrappedDekNonce,
+        wrappedDekCiphertext,secretNonce,secretCiphertext,this.now(),input.verifierId,
+        input.verifierVersion,input.verifierGrantId,input.attemptId,input.effectId,
+      ).run();
+      if ((result.meta?.changes ?? 0) !== 1) throw new Error("Verifier secret envelope was not persisted.");
+    } finally {
+      dekRaw.fill(0);
+    }
+  }
+
+  async resolve(input: {
+    verifierId: string; verifierVersion: string; credentialReference: string; credentialVersion: number;
+    verifierGrantId: string; attemptId: string; effectId: string;
+  }): Promise<Uint8Array | null> {
+    const version = versionFromReference(input.credentialReference);
+    const fields = [input.verifierId,input.verifierVersion,input.verifierGrantId,input.attemptId,input.effectId];
+    if (fields.some(value => !value || value.length > 160 || value.includes("|")) ||
+        input.verifierVersion.length > 80 || input.credentialVersion !== version) {
+      throw new Error("Invalid verifier secret envelope lookup identity.");
+    }
+    const row = await this.db.prepare(
+      `SELECT credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,
+              wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,verifier_id,
+              verifier_version,verifier_grant_id,attempt_id,effect_id
+       FROM agent_verifier_secret_envelopes WHERE credential_reference=? LIMIT 1`,
+    ).bind(input.credentialReference).first<{
+      credential_version:number; schema_version:number; algorithm:string; root_key_id:string;
+      wrapped_dek_nonce:ArrayBuffer; wrapped_dek_ciphertext:ArrayBuffer; secret_nonce:ArrayBuffer;
+      secret_ciphertext:ArrayBuffer; verifier_id:string; verifier_version:string;
+      verifier_grant_id:string; attempt_id:string; effect_id:string;
+    }>();
+    if (!row) return null;
+    if (row.credential_version !== version || row.credential_version !== input.credentialVersion ||
+        row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM ||
+        row.verifier_id !== input.verifierId || row.verifier_version !== input.verifierVersion ||
+        row.verifier_grant_id !== input.verifierGrantId || row.attempt_id !== input.attemptId ||
+        row.effect_id !== input.effectId || !this.rootKeys.has(row.root_key_id)) {
+      throw new Error("Verifier secret envelope metadata does not match the authenticated verifier grant and attempt.");
+    }
+    const identity = [input.credentialReference,input.verifierId,input.verifierVersion,input.credentialVersion,input.verifierGrantId,input.attemptId,input.effectId] as const;
+    const rootKey = await this.rootKeys.get(row.root_key_id)!;
+    const rawDek = bytes(await crypto.subtle.decrypt(
+      { name:"AES-GCM",iv:new Uint8Array(row.wrapped_dek_nonce),additionalData:verifierDekAad(...identity,row.root_key_id),tagLength:128 },
+      rootKey,row.wrapped_dek_ciphertext,
+    ));
+    try {
+      const dek = await importAesKey(rawDek,["decrypt"]);
+      return bytes(await crypto.subtle.decrypt(
+        { name:"AES-GCM",iv:new Uint8Array(row.secret_nonce),additionalData:verifierSecretAad(...identity),tagLength:128 },
+        dek,row.secret_ciphertext,
+      ));
+    } finally {
+      rawDek.fill(0);
+    }
+  }
+
+  async delete(input: { reference: string }): Promise<void> {
+    if (!input.reference || input.reference.length > 300) throw new Error("Invalid verifier secret reference.");
+    await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+      .bind(input.reference).run();
   }
 }
 
