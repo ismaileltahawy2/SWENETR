@@ -270,3 +270,11 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Workload counts include only workloads whose parent agent is currently active. Heartbeat staleness threshold is bounded to 30–3600 seconds.
 - [x] Added regression coverage for owner authorization, aggregate-only output, baseline health and invalid thresholds.
 - [ ] CI for this health read model pending. No owner UI route, production scheduler activation or production D1 change is included.
+
+
+### Owner control-center health integration — 2026-11-16
+
+- [x] Exposed the aggregate health read model through an owner-authenticated GET server function. Owner identity is derived from the existing protected session + `SWENETR_OWNER_USER_ID` check; no client-supplied principal or permission flag is trusted.
+- [x] Added the operational health panel to `/agents`, including manual refresh, timestamp, status classification and bounded aggregate counters.
+- [x] The UI explicitly states that these are database/runtime-ledger indicators, not live external-provider connectivity checks. No polling, scheduler activation or external effects are enabled.
+- [ ] CI for the control-center integration pending.
