@@ -200,27 +200,40 @@ export async function provisionAgentVerifierCredential(
     throw new Error("Verifier credential provisioning idempotency key has already been used.");
   }
 
-  const allocation = await db.prepare(
-    `INSERT INTO agent_verifier_credential_version_allocators
-      (verifier_id,verifier_version,last_version)
-     VALUES (?, ?, COALESCE((
-       SELECT MAX(credential_version) FROM agent_verifier_credentials
-       WHERE verifier_id=? AND verifier_version=?
-     ),0)+1)
-     ON CONFLICT(verifier_id,verifier_version) DO UPDATE SET
-       last_version=MAX(
-         agent_verifier_credential_version_allocators.last_version,
-         COALESCE((
+  // Advance an existing allocator first. A plain insert is used only for
+  // first creation so the database can reject REPLACE-based counter resets.
+  let allocation = await db.prepare(
+    `UPDATE agent_verifier_credential_version_allocators
+     SET last_version=last_version+1
+     WHERE verifier_id=? AND verifier_version=?
+     RETURNING last_version`,
+  ).bind(input.verifierId,input.verifierVersion).first<{last_version:number}>();
+
+  if (!allocation) {
+    try {
+      allocation = await db.prepare(
+        `INSERT INTO agent_verifier_credential_version_allocators
+           (verifier_id,verifier_version,last_version)
+         VALUES (?, ?, COALESCE((
            SELECT MAX(credential_version) FROM agent_verifier_credentials
            WHERE verifier_id=? AND verifier_version=?
-         ),0)
-       )+1
-     RETURNING last_version`,
-  ).bind(
-    input.verifierId,input.verifierVersion,
-    input.verifierId,input.verifierVersion,
-    input.verifierId,input.verifierVersion,
-  ).first<{last_version:number}>();
+         ),0)+1)
+         RETURNING last_version`,
+      ).bind(
+        input.verifierId,input.verifierVersion,
+        input.verifierId,input.verifierVersion,
+      ).first<{last_version:number}>();
+    } catch (insertError) {
+      // Another concurrent first issuance may have inserted the allocator.
+      allocation = await db.prepare(
+        `UPDATE agent_verifier_credential_version_allocators
+         SET last_version=last_version+1
+         WHERE verifier_id=? AND verifier_version=?
+         RETURNING last_version`,
+      ).bind(input.verifierId,input.verifierVersion).first<{last_version:number}>();
+      if (!allocation) throw insertError;
+    }
+  }
   const credentialVersion=allocation?.last_version;
   if(!Number.isSafeInteger(credentialVersion)||!credentialVersion||credentialVersion<1) {
     throw new Error("Unable to atomically allocate a verifier credential version.");
