@@ -192,3 +192,12 @@ A fresh recursive Git tree inventory of this exact branch head found:
 Migration `0229_agent_verifier_credential_version_reservations_append_only.sql` adds BEFORE UPDATE and BEFORE DELETE guards to `agent_verifier_credential_version_reservations`. This makes each allocated verifier credential version a durable, immutable audit fact. The verifier integration fixture now checks that update/delete attempts fail and that the reservation remains unchanged. The same fixture was corrected to exercise the actual allocator contract: an unreserved credential insert is rejected; advancing the allocator creates the reservation; the reserved version is accepted; an unreserved skipped version is rejected.
 
 **Validation boundary:** the migration and tests are committed on the working branch. Exact-head CircleCI currently has multiple status records for the same context, including pending and failure records from separate runs; no claim of a fully green latest head is made until the latest exact SHA has a conclusive combined status. No live credential or secret data was touched.
+
+
+## 2026-11-16 follow-up — migration tail advanced through 0230
+
+The latest recursive branch tree now contains **218** numbered SQL migration files, **211** unique numeric prefixes, and maximum prefix **0230**. This supersedes the immediately preceding 0229 inventory snapshot; earlier dated counts remain historical records.
+
+Migration 0230 complements 0229 with two additional controls: a reservation insert must match the allocator's current version, and the allocator cannot move backwards. The verifier credential test fixture now covers forged future-reservation rejection and allocator rollback rejection, alongside the append-only update/delete assertions. This closes the source-level bypass in which a direct reservation insert could otherwise authorize a credential version that the allocator had not issued.
+
+Exact-head CircleCI is still pending at the time of this inventory update. The local SQLite test fixtures and configured CI are not a substitute for applying the migrations to a hosted D1 database; no hosted database was changed.
