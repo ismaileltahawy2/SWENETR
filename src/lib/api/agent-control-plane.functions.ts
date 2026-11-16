@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
@@ -1257,6 +1257,9 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
   .validator(provisionVerifierCredentialInput)
   .handler(async ({ data }) => {
     requireSameOriginRequest();
+    // The one-time bearer must never be retained by browser, proxy or edge caches.
+    setResponseHeader("Cache-Control", "private, no-store");
+    setResponseHeader("Pragma", "no-cache");
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
