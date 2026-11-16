@@ -225,4 +225,69 @@ describe("credential envelope root-key rewrap race safety", () => {
     await expect(verifierStore.rewrapBatch(10)).rejects.toThrow("selection returned an invalid result set");
   });
 
+  test("rejects invalid post-rewrap remaining counts for both envelope families", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const workloadReference = "swenetr/agent-workloads/invalid-count/v1";
+    const verifierReference = "swenetr/agent-verifiers/invalid-count/v1";
+    const oldWorkload = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "invalid-count-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifier = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "invalid-count-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkload.put({
+      reference: workloadReference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:invalid-count",
+      agentId: "agent:invalid-count",
+      credentialVersion: 1,
+    });
+    await oldVerifier.put({
+      reference: verifierReference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:invalid-count",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:invalid-count",
+      attemptId: "attempt:invalid-count",
+      effectId: "effect:invalid-count",
+      credentialVersion: 1,
+    });
+
+    const withInvalidCount = (table: string): D1Database => ({
+      prepare(sql: string) {
+        const inner = base.prepare(sql);
+        const wrapped = {
+          bind(...values: unknown[]) { inner.bind(...values); return wrapped; },
+          all() { return inner.all(); },
+          first() {
+            return sql.includes("SELECT COUNT(*) AS count FROM " + table)
+              ? Promise.resolve({ count: Number.NaN })
+              : inner.first();
+          },
+          run() { return inner.run(); },
+        };
+        return wrapped as never;
+      },
+      batch: base.batch.bind(base),
+    } as unknown as D1Database);
+
+    const nextKeySource = {
+      rootKeyId: "invalid-count-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "invalid-count-old": encode(oldKey) },
+    };
+    const workloadStore = new D1AgentWorkloadSecretEnvelopeStore(
+      withInvalidCount("agent_workload_secret_envelopes"), nextKeySource,
+    );
+    const verifierStore = new D1AgentVerifierSecretEnvelopeStore(
+      withInvalidCount("agent_verifier_secret_envelopes"), nextKeySource,
+    );
+    await expect(workloadStore.rewrapBatch(10)).rejects.toThrow("remaining count is invalid");
+    await expect(verifierStore.rewrapBatch(10)).rejects.toThrow("remaining count is invalid");
+  });
+
 });
