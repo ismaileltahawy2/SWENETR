@@ -276,4 +276,14 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("قد تتغير المراجع بعد ظهوره");
   });
 
+  test("validates the active root-key Secrets Store read before returning retirement eligibility", () => {
+    const start = api.indexOf("export const inspectAgentEnvelopeRootKeyRetirementStatus");
+    const handler = api.slice(start);
+    expect(handler).toContain("await createAgentVerifierSecretEnvelopeStore(db, env)");
+    expect(handler.indexOf("await createAgentVerifierSecretEnvelopeStore(db, env)"))
+      .toBeLessThan(handler.indexOf("inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds)"));
+    expect(handler).toContain("activeRootKeyBindingConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY)");
+    expect(page).toContain("ربط Secrets Store للمفتاح النشط غير مهيأ");
+  });
+
 });
