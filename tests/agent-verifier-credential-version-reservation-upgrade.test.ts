@@ -71,11 +71,6 @@ describe("verifier credential reservation historical upgrade", () => {
       { credential_version: 1, allocated_at_epoch_seconds: 100 },
       { credential_version: 3, allocated_at_epoch_seconds: 300 },
     ]);
-    expect(() => db?.query(`
-      INSERT OR REPLACE INTO agent_verifier_credential_version_reservations
-        (verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds)
-      VALUES ('verifier:legacy','1.0.0',3,999)
-    `).run()).toThrow(/immutable/);
 
     // The later reservation guard must not invalidate historical lower-version backfill.
     db.exec(appendOnlyMigration);
@@ -89,6 +84,11 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
     `).all()).toEqual([{ credential_version: 1 }, { credential_version: 3 }]);
+    expect(() => db?.query(`
+      INSERT OR REPLACE INTO agent_verifier_credential_version_reservations
+        (verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds)
+      VALUES ('verifier:legacy','1.0.0',3,999)
+    `).run()).toThrow(/immutable/);
 
     expect(() => db?.query(`
       DELETE FROM agent_verifier_credential_version_allocators
