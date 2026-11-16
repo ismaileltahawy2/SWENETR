@@ -277,3 +277,12 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] The Worker suite verifies that the public recommendation resolver exposes the exact A→B and B→C route pair, then starts the recommended journey through the same `startStockoutRouteJourney` server writer used by a manually selected route.
 - [x] Persisted first-hop evidence from the manually selected one-edge journey and the public-recommended multi-hop journey is compared across route ID, source/destination product and merchant, canonical identity, manufacturing year and route-status snapshot; the shared facts must match exactly.
 - [x] CircleCI `ci/circleci: verify` passed for exact commit [`ae371f5`](https://github.com/ismaileltahawy2/SWENETR/commit/ae371f5f97801163f8507a298f675535b54c2b1c): [CircleCI job](https://app.circleci.com/workflow/88de556c-76a2-4233-b851-381ab024e013/job/fdfff2f1-ea8e-4116-a21d-923ec6667d33).
+
+
+## V3 settlement final-commit failure through the actual Worker/D1 RPC — 2026-11-16
+
+- [x] Seeded an isolated local order and fulfilled it through the Worker RPC, then verified that the immutable V3 evidence snapshot had been created independently of settlement.
+- [x] Injected a D1 trigger that aborts the V3 settlement header's final commit transition and invoked the owner-only settlement preparation RPC.
+- [x] RPC fails closed; persisted-state assertion confirms the fulfilled order and reserved referral reserve remain unchanged, no settlement header/transfer/destination line/TAHAWY hold is committed, and the evidence snapshot remains: `fulfilled|1|reserved|0|0|0|0|1`.
+- [x] CircleCI verify passed on exact commit `b30785d0c88f4431cc12bbdd6250fb3a1309ddd7`.
+- [ ] This local Worker/D1 failure injection is not a substitute for hosted independent-client D1 contention. No reserve release, payout or deployment is authorized.
