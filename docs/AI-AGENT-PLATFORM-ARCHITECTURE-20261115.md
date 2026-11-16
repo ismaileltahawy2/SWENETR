@@ -214,3 +214,7 @@ The source inventory maps the current `src/lib/api/commerce.functions.ts` server
 - [ ] CI for this migration/service/scheduler/test checkpoint is pending. Local Bun execution and production D1 migration are not yet verified.
 
 The aggregate synchronizer is server-only and does not dispatch, retry, execute, or resolve tasks. Human-review and terminal task outcomes remain subject to their existing task-level evidence gates.
+
+
+- [x] Extended parent mission aggregate reconciliation to task lifecycle completion, evidence-reconciled failure, expired-lease recovery and human-review resolution. Each task transition commits first under its existing task/lease/evidence guards; the server then reconciles the parent mission and exposes `missionAggregateSync` as updated/unchanged/pending rather than misreporting task success if aggregate persistence is unavailable.
+- [x] Added regression assertions for a completed task advancing its mission to `succeeded`, a pre-execution expired task advancing the mission to `failed`, and human review resolution advancing/retaining the correct aggregate state.
