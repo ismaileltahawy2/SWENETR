@@ -5977,3 +5977,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Public recommendation exposes the same route-edge pair consumed by `startStockoutRouteJourney`; persisted first-hop evidence from manual and recommendation-selected journeys matches on route, product/merchant handoff, canonical identity/year and route status.
 - [x] CircleCI `ci/circleci: verify` passed at `ae371f5f97801163f8507a298f675535b54c2b1c`.
 - [x] This closes the remaining route-selection parity test gap; financial settlement remains separate and unactivated.
+
+
+### V3 settlement final-transition rollback fault injection — 2026-11-16
+
+- [x] Added a database trigger that injects failure specifically on the final `preparing → committed` settlement-header transition, after the batch has attempted the TAHAWY hold/header, hold lines, transfers and settlement destination lines.
+- [x] Verified the entire SQLite transaction rolls back: no settlement header, transfer, destination line, TAHAWY hold or hold-line survives; the source referral reserve remains `reserved`.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `ce4cdc52b60457b93a6564ff91b528573b962012`: https://app.circleci.com/workflow/b4681125-b785-4b95-adb6-0f02944f11e9/job/409a44a4-aed8-461e-8f07-d7dfbc0f35fa.
+- [ ] This is a SQLite transaction-boundary fault-injection test, not independent-client hosted D1 contention or Worker binding fault injection. Rewards/reserves remain held; no payout or deployment.
