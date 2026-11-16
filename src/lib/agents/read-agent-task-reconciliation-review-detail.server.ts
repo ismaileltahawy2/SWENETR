@@ -63,6 +63,7 @@ interface DetailRow {
   task_updated_at: number;
   case_id: string | null;
   case_status: string | null;
+  snapshot_id: string | null;
   evidence_version: number | null;
   evidence_sha256: string | null;
   aggregate_classification: string | null;
@@ -96,7 +97,7 @@ export async function readAgentTaskReconciliationReviewDetail(
         t.status AS task_status,t.created_at_epoch_seconds AS task_created_at,
         t.updated_at_epoch_seconds AS task_updated_at,
         c.case_id,c.status AS case_status,c.current_evidence_version AS evidence_version,
-        c.current_evidence_sha256 AS evidence_sha256,
+        c.current_evidence_sha256 AS evidence_sha256,snapshot.snapshot_id,
         snapshot.aggregate_classification,snapshot.effect_count,snapshot.attempt_count,
         snapshot.verification_count,snapshot.observed_from_epoch_seconds,
         snapshot.observed_through_epoch_seconds,
@@ -118,6 +119,7 @@ export async function readAgentTaskReconciliationReviewDetail(
      LEFT JOIN agent_task_reconciliation_cases c ON c.task_id=t.task_id
      LEFT JOIN agent_task_reconciliation_evidence_snapshots snapshot
        ON snapshot.case_id=c.case_id AND snapshot.evidence_version=c.current_evidence_version
+        AND snapshot.evidence_sha256=c.current_evidence_sha256
      WHERE t.task_id=? AND t.status='needs_human_review'
        AND t.tenant_id=m.tenant_id
        AND capability.status='active' AND capability.approval_class='human'
@@ -141,7 +143,8 @@ export async function readAgentTaskReconciliationReviewDetail(
   if (!row) return { status: "not_available" };
   if (row.task_status !== "needs_human_review" ||
       (row.case_status !== null &&
-        !["open","evidence_pending","ready_for_review","blocked","resolved"].includes(row.case_status))) {
+        !["open","evidence_pending","ready_for_review","blocked","resolved"].includes(row.case_status)) ||
+      (row.evidence_version !== null && row.evidence_version > 0 && row.snapshot_id === null)) {
     return { status: "not_available" };
   }
   let events: {eventType:string;reasonCode:string;actorType:string;createdAtEpochSeconds:number}[];
