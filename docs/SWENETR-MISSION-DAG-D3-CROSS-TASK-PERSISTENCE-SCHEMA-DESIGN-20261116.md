@@ -420,3 +420,18 @@ Migration 0186 guarantees valid JSON and immutable task identity fields, but D3 
 - Optional idempotency/approval fields must be reconciled with their relational columns whenever present/used.
 
 The strict server-side Zod validator remains required. SQL parity guards are defense-in-depth against direct SQL rows whose JSON is syntactically valid but whose envelope and indexed relational identity disagree.
+
+
+### 5.9 Composite grant linkage and deterministic trigger identities
+
+The membership row must carry nullable `grant_id`: it is NULL for the root member and required for `delegated_child`. For delegated members, enforce a composite foreign key `(grant_id, mission_id, tenant_id)` to the matching unique parent key on `ai_agent_delegations`; the membership trigger additionally checks `child_task_id = task_id`. This prevents a grant identifier from being rebound to a different mission or tenant even if application code supplies a valid-looking ID. Root membership must have `grant_id IS NULL`; delegated membership must have a non-NULL grant ID.
+
+No synthetic membership primary key is needed: `task_id` is already the membership primary key and each task can belong to at most one mission. The generated grant event ID is `grant:` concatenated with the canonical UUID grant ID; a UUID is 36 characters, so this identifier is 42 characters and remains below the existing 160-character event-ID bound. These formats are fixed for schema version 1 and covered by exact-string tests.
+
+### 5.10 Immutable policy-release binding
+
+For D3 version 1, `policy_version` is an immutable policy-release identifier, not a mutable label. The release artifact it names must pin the exact capability registry content/version (including capability IDs, mode, risk, resource types, allowed roles, scope and execution-enabled state). The admission writer must load that exact release and reject unavailable or mismatched releases; it must not validate against whatever registry happens to be current in process memory. Any change to capability semantics requires a new policy release identifier. This resolves the policy/registry binding without adding a new grant field or changing the V2 canonical digest contract. The policy-release artifact and its content digest must be retained for audit for at least as long as grants referencing it are retained.
+
+### 5.11 Stable lost-ack readback contract
+
+Root admission retries retain the original `mission_id` and `root_task_id`; child admission retries retain the original `grant_id`, `child_task_id`, `parent_task_id`, and tenant-scoped nonce. After an ambiguous acknowledgement, the writer reads back by those stable identities and compares the complete immutable tuple: tenant, mission, requester, task envelope identity, parent/child linkage, policy release, resource/capability scope, validity window, revocation reference and grant digest. An exact match is an idempotent success; a missing row or any conflicting field is a hard conflict requiring investigation. Never generate replacement IDs, rotate the nonce, or widen scope automatically on retry.
