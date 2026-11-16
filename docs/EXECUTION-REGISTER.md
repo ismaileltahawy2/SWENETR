@@ -1101,3 +1101,15 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Confirmed `package.json` and `bun.lock` pin Wrangler 4.151.1. Upstream issue #13568 reports a migration-ordering bug in an older Wrangler line and a fix from 4.80.0; this reduces the prefix-collision concern but does not replace execution of the exact-head local-only harness.
 - Local D1 harness was inspected but not executed. No migration file was created/applied; no runtime, scheduler, dispatch, business/financial logic, remote D1 or production state changed.
 - CI success was observed on the previous exact commit `0231f9f313166de45d1f7c74bbb724e1fc452cc0`; the new design/documentation commits require their own exact-head CI check.
+
+
+
+## Mission DAG D3b trigger-order and authority review — 2026-11-16
+
+- Re-read the complete checked-in AI migration family 0185–0206, including approval, task state, result, plan, action-manifest, expiry and success/result triggers.
+- Closed a circular prerequisite in the initial D3 high-level proposal: grant admission now checks an existing parent membership and an existing child task row, then child membership is inserted after the grant and verifies that exact grant. No deferred FK behavior is assumed.
+- Made grant creation evidence mandatory by specifying an `AFTER INSERT` trigger that appends the single deterministic `granted` event in the same SQLite transaction. Revocation uses the immutable predeclared `revocation_ref`, a unique partial index per grant and append-only event triggers.
+- Defined root and child D1 batch statement order, including initial queued state events before mission/grant records, membership before cross-task edges, and whole-batch rollback on any guard failure.
+- Added explicit interactions with existing migration families 0185–0206. Existing task state, result, plan, approval and action-manifest authorities remain unchanged; no mission status column or duplicate per-task DAG is introduced.
+- Updated D3 design document with D3b trigger-order review and acceptance criteria. This is still design-only; no migration, runtime writer, scheduler, dispatch or database mutation was performed.
+- Exact prior HEAD `42dee8533659091e634ee8b1cd1982ad0b00b5c5` had CircleCI verify success. The new D3b documentation commit requires its own exact-head check.
