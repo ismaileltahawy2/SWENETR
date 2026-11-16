@@ -5851,7 +5851,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Fixed the deferred-work lifecycle edge case: migration 0207 permits `running -> ready` when queued tasks remain after an active batch ends; regression coverage verifies the aggregate event.
 - [x] Kept human-review recovery explicit; no automatic `needs_human_review -> ready` transition was added.
-- [ ] CI for migration 0207 and its regression test pending; production D1 migration not applied.
+- [x] CircleCI `ci/circleci: verify` passed for implementation checkpoint `1a90b4402117ebd70275240af6006102ff3713b1`; production D1 migration not applied.
 
 
 - [x] Mission aggregate writes now compare the full persisted task and dependency snapshots inside the atomic update, rejecting stale reconciliation attempts rather than committing a mission state derived from outdated task rows.
