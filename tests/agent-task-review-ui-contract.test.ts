@@ -5,7 +5,21 @@ import { describe, expect, test } from "bun:test";
 const routeSource=readFileSync(join(import.meta.dir,"../src/routes/agent-approvals.tsx"),"utf8");
 const apiSource=readFileSync(join(import.meta.dir,"../src/lib/api/agent-control-plane.functions.ts"),"utf8");
 
+const inboxServiceSource=readFileSync(
+  join(import.meta.dir,"../src/lib/agents/read-agent-task-review-inbox.server.ts"),"utf8",
+);
+const detailServiceSource=readFileSync(
+  join(import.meta.dir,"../src/lib/agents/read-agent-task-reconciliation-review-detail.server.ts"),"utf8",
+);
+
 describe("read-only quarantined task review UI contract", () => {
+  test("enforces task-to-mission tenant consistency in both reviewer read paths", () => {
+    expect(inboxServiceSource).toContain("AND t.tenant_id=m.tenant_id");
+    expect(detailServiceSource).toContain("AND t.tenant_id=m.tenant_id");
+    expect(inboxServiceSource).toContain("g.tenant_id=m.tenant_id");
+    expect(detailServiceSource).toContain("grant_row.tenant_id=m.tenant_id");
+  });
+
   test("uses only the authenticated read-only detail server function", () => {
     expect(routeSource).toContain("readMyAgentTaskReviewDetail");
     expect(routeSource).toContain("openTaskReviewDetail");
