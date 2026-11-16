@@ -235,3 +235,11 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] Verified exact fourth-hop replay returns the durable original result and reusing its key with a different route is rejected without changing persisted state.
 - [x] Full CircleCI `ci/circleci: verify` passed for exact commit [`d2e15b2`](https://github.com/ismaileltahawy2/SWENETR/commit/d2e15b26c32a285a760d703cc22df2e836ec2979): [CircleCI job](https://app.circleci.com/workflow/0cf450f9-cf97-4d79-8844-b1d6dbf62ea8/job/e79a90d2-9d65-4438-873c-17a2b376278c).
 - [x] This verifies the maximum four-hop and fifth-hop rejection boundary only in disposable local Worker/D1. No remote D1, deployment, V3 activation, payout, or financial movement was performed.
+
+
+## Order snapshot isolation under later route creation — 2026-11-16
+
+- [x] Extended the local Worker/D1 route suite to re-read the earlier fulfilled A→B order after the reusable B→C edge is created.
+- [x] The assertion requires the original order intent and journey snapshot hashes to remain equal, the snapshot JSON to remain exactly one hop, the journey to retain exactly one persisted hop, and that hop to remain the original A→B route.
+- [x] CircleCI `ci/circleci: verify` passed for exact commit [`f4c9694`](https://github.com/ismaileltahawy2/SWENETR/commit/f4c969428af00c6922362ad9b01983ba82e89ef3): [CircleCI job](https://app.circleci.com/workflow/e8442ad4-8a64-4c0f-a93a-0d68510d13e8/job/b3a38aab-e77a-4092-af85-b91f54e31ebd).
+- [ ] Separate-chain isolation and the full manual/system-recommended parity matrix remain separate Issue #61 acceptance items; this assertion does not close that issue.
