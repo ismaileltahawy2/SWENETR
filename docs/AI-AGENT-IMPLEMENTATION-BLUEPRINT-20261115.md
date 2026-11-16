@@ -451,3 +451,9 @@ The owner approved provider-neutral envelope encryption for workload credentials
 Cloudflare Secrets Store remains an optional candidate root-key source, not a hard dependency: official documentation currently identifies it as open beta, with a 100-secret account limit, one store per account, and static Worker bindings. No account secret, binding, API token, production D1 migration or deployment has been created. The ADR is `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYPTION-ADR-20261116.md`.
 
 Status: decision recorded; implementation and verification remain open. This does not authorize public rollout or live credential issuance.
+
+### Workload credential envelope adapter implementation — 2026-11-16
+
+Migration 0224 and a server-only D1 adapter now implement the approved envelope contract: AES-256-GCM, fresh per-credential DEK, distinct random 96-bit nonces for wrapping and payload encryption, AAD binding to credential reference/workload/agent/version/purpose/key ID, ciphertext-only D1 persistence, immutable envelope rows and idempotent deletion. The adapter accepts an active root key plus retiring root-key values for staged decryption during rotation. The provisioning primitive now passes exact identity/version context; the authentication resolver supplies trusted registry identity fields when resolving. Tests cover round-trip, ciphertext at rest, wrong-workload denial, deletion and staged key rotation. Latest exact-head CircleCI is pending and must pass before this work is considered verified.
+
+Remaining gates: actual server-side secret binding and Worker/D1 runtime test, independent root-key recovery validation, bounded rewrap/retirement implementation, security review, and eventual owner-authenticated one-time delivery. No production resources or deployment have been created.
