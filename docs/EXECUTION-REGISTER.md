@@ -1131,3 +1131,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Removed proposed `mission_digest` and `edge_digest` columns from D3 v1 because no canonicalization/verification contract exists for them in source. Immutable identities, tenant-bound references, uniqueness and append-only triggers are the defined integrity controls.
 - Retained `grant_digest` only because delegation V2 already defines exact canonical serialization and SHA-256 validation. Future mission/edge digests require canonical test vectors before schema inclusion.
 - Documentation-only; no migration or runtime change.
+
+
+## Mission DAG D3c admission-writer and digest hardening review — 2026-11-16
+
+- Added `docs/SWENETR-MISSION-DAG-D3C-ADMISSION-WRITER-AND-DIGEST-HARDENING-REVIEW-20261116.md` after fetching the exact-head V2 grant validator, task contract, capability registry, V2 tests and the relevant checked-in AI persistence migrations.
+- Identified that V2 canonical resource sorting currently uses default `localeCompare`; this is not an explicit locale-independent canonical ordering contract. Existing tests derive and verify with the same implementation and contain no fixed cross-runtime digest vectors. D3c must define a locale-independent comparator and fixed serialization/SHA-256 vectors before freezing persisted V2 digests.
+- Clarified that capability registration, risk, mode, resource-type and execution-enabled checks are resolved from the in-process capability registry and cannot be independently recomputed by the proposed SQL tables. The final trusted admission writer must repeat V2 validation and capability-policy checks, bind the policy/registry interpretation, and separately enumerate SQL-enforceable invariants.
+- Rechecked migrations 0186/0187/0189/0190/0199/0200/0204/0205/0206 against the admission boundary. Existing task state/result/expiry guards support the D3 model but do not provide mission membership, grants, nonce uniqueness, revocation or cross-task edges.
+- No runtime source, test, migration 0207, database, scheduler, dispatch, business/financial logic or operational behavior changed. No tests or local D1 harness were run.
+- Exact prior HEAD before this documentation slice: `eb86deed47003099b170f2924aae12a41f53ce2c`; CircleCI `ci/circleci: verify` was success on that exact HEAD. New documentation commits require a fresh exact-head status check.
