@@ -98,3 +98,35 @@ The application-level async resolver is implemented; binding declaration, accoun
 - If an application release must be rolled back, retain the database schema and restore a compatible application version that understands the active envelope format and key IDs.
 - Do not issue live verifier credentials, apply production migrations, configure production keys or deploy publicly until the owner explicitly approves each production change.
 - Record release commit, migration checksums, non-secret key IDs, verification results and operator approval. Never record key values, bearer tokens or plaintext secrets.
+
+## 5B. Read-only retirement verification queries
+
+Run these queries against the target D1 database after the final rewrap batch and before removing any retiring key from the runtime key map. They are read-only and intentionally inspect both envelope families; a zero result from only one table is not sufficient.
+
+```sql
+-- Workload envelopes, grouped by root key ID.
+SELECT root_key_id, COUNT(*) AS envelope_count
+FROM agent_workload_secret_envelopes
+GROUP BY root_key_id
+ORDER BY root_key_id;
+
+-- Verifier envelopes, grouped by root key ID.
+SELECT root_key_id, COUNT(*) AS envelope_count
+FROM agent_verifier_secret_envelopes
+GROUP BY root_key_id
+ORDER BY root_key_id;
+```
+
+For a specific retiring key ID, independently run the exact-count checks below (bind the key ID as a parameter; do not interpolate untrusted text):
+
+```sql
+SELECT COUNT(*) AS remaining_workload_envelopes
+FROM agent_workload_secret_envelopes
+WHERE root_key_id = ?;
+
+SELECT COUNT(*) AS remaining_verifier_envelopes
+FROM agent_verifier_secret_envelopes
+WHERE root_key_id = ?;
+```
+
+Retirement is permitted only when **both** counts are exactly zero for **every** retiring key ID, the active-key read-back checks succeed, and the operator records the database/environment identity and non-secret key ID. If either query fails, returns an unexpected result, or cannot be run against the intended database, treat retirement as blocked. Do not infer completion from `rewrapBatch().remaining` alone: that value is scoped to one store/table and is not an independent cross-family verification. These queries do not remove keys, modify rows, or authorize production changes.
