@@ -239,11 +239,11 @@ No production D1 migration, API/UI wiring or deployment.
 
 This closeout supersedes older pending checkboxes above where later implementation notes prove completion:
 - [x] HR3g invalidation-source trigger coverage: all 11 expected invalidation records asserted by the all-sources integration regression, plus task-event/task-insert coverage and append-only deletion rejection. Exact branch head `97c6f7fccbc6e1b8c219b584774c6a872552eb3a` passed CircleCI `ci/circleci: verify`.
-- [x] HR3h independent reviewer decision persistence and exact-scope grant enforcement implemented; service-level negative tests for self-review/revoked or expired grant/altered request hash remain a separate test gap.
+- [x] HR3h independent reviewer decision persistence and exact-scope grant enforcement implemented. Service-level regressions now prove requester self-review is `not_authorized`, an altered request hash is `conflict`, and expired or revoked reviewer grants are `not_authorized`; these tests passed CircleCI `verify` at `b7fd7b4fdefa5bee66e7f25600f8009126b71f89`.
 - [x] HR3i-a execution fence, HR3i-b read-only quiescence, HR3i-c persisted freshness/CAS and HR3i-d guarded atomic finalization implemented. Concurrent finalizer test passed at `f517ac08ed55d6c55f7d93e38719f3d7a852da6a`.
 - [ ] Dedicated end-to-end cancellation test where an external effect is already committed and independently verified, proving cancellation preserves that effect and its ledger/evidence unchanged.
 - [ ] API/UI wiring is not present; cancellation is not exposed.
 - [ ] Production D1 migrations and deployment have not been performed.
-- [ ] A new service-level negative regression for an invalidated request was attempted at `ad56a1e690ce84ee5a48537308ec5862b96afa76`; CircleCI failed, the cause could not be determined from available status access, and the test-only change was reverted at `587d12da52aa37ffc9733432e686d8f552e8f71b`. The reverted test is not counted as coverage. The reverted branch head passed CircleCI `verify`.
+- [ ] A new service-level negative regression for an invalidated request was attempted at `ad56a1e690ce84ee5a48537308ec5862b96afa76`; CircleCI failed, the cause could not be determined from available status access, and the test-only change was reverted at `587d12da52aa37ffc9733432e686d8f552e8f71b`. The reverted test is not counted as coverage. The reverted branch head passed CircleCI `verify`; database invalidation-trigger coverage remains separately verified.
 
 The feature must not be described as fully complete until the committed-effect preservation test and any required authorization/integration gates are closed.
