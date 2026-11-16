@@ -125,7 +125,8 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
        JOIN agent_effect_intents e ON e.effect_id=a.effect_id
        JOIN agent_tasks t ON t.task_id=e.task_id
        WHERE t.mission_id=r.mission_id
-         AND (a.started_at_epoch_seconds>=r.created_at_epoch_seconds\n           OR a.finished_at_epoch_seconds>=r.created_at_epoch_seconds)
+         AND (a.started_at_epoch_seconds>=r.created_at_epoch_seconds
+           OR a.finished_at_epoch_seconds>=r.created_at_epoch_seconds)
      )
      AND NOT (r.requester_principal_type='user'
        AND r.requester_principal_id=NEW.reviewer_user_id)
