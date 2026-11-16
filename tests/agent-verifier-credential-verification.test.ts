@@ -308,6 +308,40 @@ describe("independent verifier bearer authentication", () => {
     expect(principal?.attemptId).toBe("attempt:exact");
   });
 
+  test("cleans up a verifier secret when the secret store partially writes then rejects", async () => {
+    const timestamp = now();
+    let partialWrite = false;
+    let cleanupAttempted = false;
+    const store = {
+      async put() {
+        partialWrite = true;
+        throw new Error("simulated partial secret-store write");
+      },
+      async delete() {
+        cleanupAttempted = true;
+        partialWrite = false;
+      },
+    };
+    await expect(provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite), store, {
+        verifierId: "verifier:provider-readback",
+        verifierVersion: "1.0.0",
+        verifierGrantId: "verifier-grant:exact",
+        attemptId: "attempt:exact",
+        effectId: "effect:exact",
+        issuer: "swenetr-verifier-issuer",
+        audience: "swenetr-effect-verification",
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-credential-partial-write-0001",
+        nowEpochSeconds: timestamp,
+      },
+    )).rejects.toThrow("simulated partial secret-store write");
+    expect(cleanupAttempted).toBe(true);
+    expect(partialWrite).toBe(false);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE credential_version=2").get())
+      .toEqual({ count: 0 });
+  });
+
   test("writes evidence only after authenticated read-only postcondition verification", async () => {
     const timestamp=now();
     let issuedSecret:Uint8Array|null=null;
