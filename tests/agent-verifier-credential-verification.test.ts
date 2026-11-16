@@ -196,8 +196,6 @@ function seed() {
   sqlite.exec(rotationMigration);
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
-  sqlite.exec(versionAllocatorMigration);
-  sqlite.exec(versionReservationMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
@@ -209,6 +207,8 @@ function seed() {
     "swenetr-effect-verification","secret-ref:verifier:v1",
     timestamp - 30,timestamp + 600,timestamp,
   );
+  sqlite.exec(versionAllocatorMigration);
+  sqlite.exec(versionReservationMigration);
 }
 
 beforeEach(() => {
