@@ -114,9 +114,13 @@ export async function requestAgentMissionCancellation(
       JOIN agent_effect_intents e ON e.effect_id=a.effect_id
       JOIN agent_tasks t ON t.task_id=e.task_id
       WHERE t.mission_id=? ORDER BY v.attempt_id,v.created_at_epoch_seconds,v.verification_id`).bind(input.missionId),
+    db.prepare(`SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id=? AND tenant_id=? LIMIT 1`).bind(input.missionId,requester.tenantId),
   ]);
   if (reads.some(r => r.success !== true)) return { status: "conflict" };
   const mission = (reads[0].results?.[0] ?? null) as DbRow | null;
+  const sourceRevisionRow = (reads[7].results?.[0] ?? null) as {source_revision?:unknown} | null;
+  if (!sourceRevisionRow || !Number.isSafeInteger(Number(sourceRevisionRow.source_revision)) || Number(sourceRevisionRow.source_revision)<0) return { status: "conflict" };
+  const sourceRevision = Number(sourceRevisionRow.source_revision);
   if (!mission) return { status: "not_found" };
   if (mission.requester_principal_type !== requester.principalType ||
       mission.requester_principal_id !== requester.principalId ||
@@ -125,7 +129,8 @@ export async function requestAgentMissionCancellation(
     return { status: "conflict" };
   }
   const snapshot = {
-    schemaVersion:"mission-cancellation-snapshot.v1",
+    schemaVersion:"mission-cancellation-snapshot.v2",
+    sourceRevision,
     mission,
     tasks:reads[1].results ?? [],
     dispatches:reads[2].results ?? [],
@@ -138,7 +143,8 @@ export async function requestAgentMissionCancellation(
   const requestId = crypto.randomUUID();
   const createdAt = Math.floor(Date.now()/1000);
   const requestBody = {
-    schemaVersion:"mission-cancellation-request.v1",
+    schemaVersion:"mission-cancellation-request.v2",
+    sourceRevision,
     requestId,missionId:input.missionId,tenantId:requester.tenantId,
     requesterPrincipalType:requester.principalType,requesterPrincipalId:requester.principalId,
     planVersion:String(mission.plan_version),planSha256:String(mission.plan_sha256),
@@ -150,19 +156,21 @@ export async function requestAgentMissionCancellation(
     const result = await db.prepare(`INSERT INTO agent_mission_cancellation_requests
       (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,
        plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,
-       request_sha256,schema_version,idempotency_key,created_at_epoch_seconds)
-      SELECT ?,?,?,?,?,?,?,?,?,?,?, 'v1',?,?
+       request_sha256,schema_version,idempotency_key,created_at_epoch_seconds,source_revision)
+      SELECT ?,?,?,?,?,?,?,?,?,?,?, 'v2',?,?,?
       WHERE EXISTS (SELECT 1 FROM agent_missions m WHERE m.mission_id=? AND m.tenant_id=?
         AND m.requester_principal_type=? AND m.requester_principal_id=?
         AND m.plan_sha256=? AND m.status NOT IN ('succeeded','failed','cancelled','abstained')
         AND m.updated_at_epoch_seconds=?)
+      AND EXISTS (SELECT 1 FROM agent_mission_cancellation_request_source_revisions rev
+        WHERE rev.mission_id=? AND rev.tenant_id=? AND rev.source_revision=?)
       AND (SELECT COUNT(*) FROM agent_tasks WHERE mission_id=?)=?`)
       .bind(requestId,input.missionId,requester.tenantId,requester.principalType,
         requester.principalId,String(mission.plan_version),String(mission.plan_sha256),
         taskSnapshotSha256,input.reasonCode,detailsJson,requestSha256,input.idempotencyKey,
-        createdAt,input.missionId,requester.tenantId,requester.principalType,
+        createdAt,sourceRevision,input.missionId,requester.tenantId,requester.principalType,
         requester.principalId,String(mission.plan_sha256),Number(mission.updated_at_epoch_seconds),
-        input.missionId,(reads[1].results ?? []).length).run();
+        input.missionId,requester.tenantId,sourceRevision,input.missionId,(reads[1].results ?? []).length).run();
     if ((result.meta?.changes ?? 0) !== 1) return { status: "conflict" };
   } catch {
     return { status: "conflict" };
