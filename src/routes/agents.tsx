@@ -4,7 +4,7 @@ import {
   changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft,
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
-  revokeAgentWorkloadCredential,
+  revokeAgentWorkloadCredential, revokeAgentVerifierCredential,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -139,6 +139,30 @@ function AgentControlPlanePage() {
         : "لم يتم تغيير حالة هوية التشغيل.");
     } catch {
       setActionMessage("تعذر إلغاء اعتماد هوية التشغيل. تحقق من الاتصال وحالة السجل.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function revokeVerifierCredential(verifierId: string, verifierVersion: string, credentialVersion: number) {
+    if (!window.confirm("سيؤدي هذا الإجراء إلى إبطال اعتماد المُحقِّق فوراً ومنع استخدام رمزه. هل تريد المتابعة؟")) return;
+    const actionId = verifierId + "@" + verifierVersion + "/v" + credentialVersion;
+    setBusyId(actionId);
+    setActionMessage(null);
+    try {
+      const result = await revokeAgentVerifierCredential({
+        data: {
+          verifierId, verifierVersion, credentialVersion,
+          reasonCode: "owner_revoked",
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      await refreshOverview();
+      setActionMessage(result.status === "revoked" || result.status === "already_inactive"
+        ? "تم إبطال اعتماد المُحقِّق؛ وستُرفض محاولات التحقق اللاحقة."
+        : "لم تتغير حالة اعتماد المُحقِّق.");
+    } catch {
+      setActionMessage("تعذر إبطال اعتماد المُحقِّق. قد يكون السجل مبطلاً بالفعل ويحتاج حذف السر إلى إعادة المحاولة.");
     } finally {
       setBusyId(null);
     }
@@ -339,6 +363,47 @@ function AgentControlPlanePage() {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {overview && (
+        <section className="sw-dashboard-state">
+          <h2>اعتمادات المُحقِّقين المستقلين</h2>
+          <p>تعرض هذه القائمة بيانات الاعتماد الوصفية فقط؛ ولا تعرض الرموز أو مفاتيح التشفير.</p>
+          {overview.verifierCredentials.length === 0 ? (
+            <p>لا توجد اعتمادات مُحقِّقين مسجلة.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table className="sw-data-table">
+                <thead><tr><th>المُحقِّق</th><th>الإصدار</th><th>إصدار الاعتماد</th><th>مصدر التحقق</th><th>الحالة</th><th>الانتهاء</th><th>الإجراء</th></tr></thead>
+                <tbody>
+                  {overview.verifierCredentials.map((credential) => {
+                    const actionId = String(credential.verifier_id) + "@" + String(credential.verifier_version) + "/v" + String(credential.credential_version);
+                    return (
+                      <tr key={actionId}>
+                        <td>{String(credential.verifier_id)}</td>
+                        <td>{String(credential.verifier_version)}</td>
+                        <td>{String(credential.credential_version)}</td>
+                        <td>{String(credential.source_system)}</td>
+                        <td>{String(credential.status)}</td>
+                        <td>{new Date(Number(credential.expires_at_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                        <td>
+                          {credential.status !== "revoked" && (
+                            <button type="button" disabled={busyId === actionId}
+                              onClick={() => void revokeVerifierCredential(
+                                String(credential.verifier_id), String(credential.verifier_version), Number(credential.credential_version),
+                              )}>
+                              {busyId === actionId ? "جارٍ الإبطال..." : "إبطال الاعتماد"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
