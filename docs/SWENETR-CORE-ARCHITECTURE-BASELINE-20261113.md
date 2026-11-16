@@ -339,3 +339,10 @@ The blueprint preserves the current distinction between source-supported read/pr
 - The standard `.github/workflows/verify.yml` runs unit tests/typecheck/build but does not invoke `test:d1:local`; the local migration harness is a separate script and was not executed in this pass.
 - Duplicate numeric prefixes therefore remain a verification item, not a demonstrated defect. The exact-name ledger assertion is intended to detect skipped migrations when the harness is run.
 - No local or remote D1 migration was run; production/preview applied state remains unknown.
+
+
+## Mission DAG D3 cross-task persistence boundary — 2026-11-16
+
+The D3 design is recorded in [SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md](./SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md). It proposes five persistence authorities: mission identity, mission task membership, immutable V2 delegation grants, append-only grant/revocation events, and cross-task task-level dependency edges. It deliberately does not add a second mission-step DAG: `ai_task_execution_plans` remains authoritative for intra-task steps and dependencies; `ai_task_runs`/`ai_task_state_events` remain authoritative for task state; `ai_task_results` remains authoritative for result evidence. Mission status is derived and not persisted as a competing state machine.
+
+The design defines atomic root/child admission, tenant and requester binding, unique child/nonce constraints, parent-version and expiry guards, revocation semantics, and cycle rejection. It remains a design proposal only. No migration, runtime writer, scheduler, dispatch or business/financial authority was added. The local D1 harness is still unexecuted. Wrangler 4.151.1 is pinned in both package manifest and lockfile; exact local migration-ledger verification remains a D3a gate.
