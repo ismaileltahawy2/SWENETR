@@ -463,7 +463,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
         rawDek.fill(0);
       }
     }
-    const results = await this.db.batch(statements);
+    const results = statements.length > 0 ? await this.db.batch(statements) : [];
     if (!Array.isArray(results) || results.length !== statements.length) {
       throw new Error("Workload envelope rewrap batch returned an invalid result set.");
     }
