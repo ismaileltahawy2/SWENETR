@@ -219,3 +219,6 @@ The evidence writer uses a deterministic idempotency key derived from the attemp
 - [ ] No provider adapter, production secret store, authenticated route, queue consumer, production D1 migration or external effect execution is enabled.
 
 Operational boundary: this service may only be called from a trusted server-side path after verifier authentication. The principal is not request data. A committed effect is evidence-backed bookkeeping of an observed external result, not permission to repeat or mutate the external operation.
+
+
+- [x] CI recheck: CircleCI `ci/circleci: verify` reported success for implementation/test checkpoints `7806139afe8df070b117ea4c7876d70ef7651337` and `0725a0d856e850813dfe76bc8436a81a92bba7d0`, and documentation checkpoint `e729de812f5802b129416d00895776e50701e1cc`. This records configured CI only; it is not a live-provider or production-D1 test.
