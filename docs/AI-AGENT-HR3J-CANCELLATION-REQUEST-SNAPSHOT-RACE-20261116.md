@@ -105,6 +105,13 @@ Migration `0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql` dro
 
 The cancellation test suite applies migration 0222 after 0217 in all 12 relevant setup paths. A dedicated regression confirms the 11 triggers are absent after cleanup and that task re-parenting and deletion remain rejected by the owning schema. CircleCI `ci/circleci: verify` passed for test commit `82698f74d0d3b1013fe0fd9ca9fa03d77985b267`.
 
-Remaining HR3j follow-up coverage is granular per-operation revision assertions and a dedicated legacy-v1 migration regression. Do not claim exhaustive source-operation coverage until those tests exist.
+### 2026-11-16 regression-coverage closeout
+
+- The pre-INSERT race test now commits a task `updated_at_epoch_seconds` mutation after the canonical read batch. It does not change mission `updated_at` or task count, so the revision compare-and-set is the only request-insert guard that detects this specific race. The regression passed in CircleCI commit `01367e88f452f0c5247c52791a078accb6ffbfff`.
+- A dedicated migration regression inserts a historical immutable `v1` request before migration 0216, then proves migration 0216 preserves it and appends the required invalidation record. CircleCI passed for `01a1f1519310db7cdd31e0a622422219811d657b`.
+- The committed-effect cancellation lifecycle now asserts source revision advancement after dispatch, claim, task start, effect preparation, human approval transition, execution-attempt start, verifier-evidence insertion, verified commit, and task completion. It also asserts the initial two task INSERTs are reflected in the ledger. The focused mission/task/task-event revision test remains in place. CircleCI passed for `31062d96829f91de31f3bfdabe59834b93e28bd8`.
+- These tests provide lifecycle-level coverage for every source family tracked by migration 0216; they do not claim a separate SQL mutation test for every individual trigger.
+
+Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
