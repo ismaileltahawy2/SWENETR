@@ -6078,3 +6078,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The fixture applies 0227–0230 in order and verifies that 0228 backfills both historical reservations while setting the allocator to version 3; later append-only and allocator-binding guards do not invalidate the lower historical reservation.
 - [x] The fixture advances the allocator to version 4 and verifies the new reservation is added without rewriting historical records.
 - [ ] Exact-head CI verification is pending. This is an in-memory SQLite migration fixture; hosted D1 upgrade/recovery remains untested.
+
+
+### Workload credential counter initialization hardening — 2026-11-16
+
+- [x] Source audit found that migration 0223's counter insert guard accepted any initial `next_version >= 2`, allowing an out-of-sequence initial counter if a row were inserted outside the provisioning path.
+- [x] Added forward-only migration `0231_agent_workload_credential_counter_initialization_guard.sql`: a new counter must equal one plus the agent's highest existing credential version, defaulting to version 2 for an agent with no credentials. Existing legacy rows are backfilled by 0223 before this guard is installed.
+- [x] Added a populated SQLite migration regression covering legacy versions 2 and 5 (counter backfills to 6), a new agent (first counter value 2), and rejection of a forged initial value 99.
+- [x] Updated the workload credential provisioning fixture to apply migration 0231.
+- [ ] Exact-head CircleCI verification is pending. Hosted D1 historical-upgrade/recovery remains untested.
