@@ -434,7 +434,7 @@ This addendum supersedes only the dated implementation-status descriptions above
 ### HR3/HR4 verification boundary
 
 - HR3i cancellation finalization preserves a committed, independently verified effect in a backend integration test; the test verifier is a schema-constrained fixture, not a live external provider call.
-- HR3j source-revision ledger and request compare-and-set close the pre-insert cancellation snapshot race at repository level; granular per-operation and legacy-v1 migration assertions remain follow-up coverage.
+- HR3j source-revision ledger and request compare-and-set close the pre-insert cancellation snapshot race at repository level. The race regression isolates task-metadata mutation from mission timestamp/task-count guards; lifecycle tests assert source revision advances across dispatch, claim, task start, effect preparation, approval, attempt start, verifier evidence, commit and task completion; a dedicated migration test verifies legacy-v1 request quarantine. Exact-head CircleCI passes are recorded in the HR3j specification.
 - HR3k adds migrations 0218–0221, `authorize-no-approval-agent-effect.server.ts`, and a read gate that accepts `approval_class='none'` only with immutable authorization and audit evidence bound to the exact workload, agent, lease generation, grant, policy decision and effect digests. Tests cover replay/concurrency, audit rollback, wrong principal/token, revoked grant, released lease, deprecated capability, forged audit actor, and human-effect rejection.
 - HR4 `/agent-approvals` task detail is read-only. It does not resolve tasks, refresh evidence, retry execution, cancel missions or invoke provider adapters.
 
