@@ -331,9 +331,8 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Only `no_effect_proven` and `no_effects_prepared` snapshots advance a case to `ready_for_review`; applied, partial, unknown and integrity-error classifications remain blocked.
 - [x] Added SQLite coverage for exact quarantined task binding, cross-tenant rejection, non-quarantined rejection, immutable snapshots/events, version sequencing, stale task version and changed input hash rejection, and blocked unknown/partial evidence.
 - [x] CircleCI `verify` passed for commit `0bb86cff3dc61077f9465625aabcb6a82258d59f`.
-- [ ] HR2b read-only aggregation implementation was attempted in commits `c929244cb214198a2bb071159bc7c25a17931e49` and `74d59b47ccd892c8476bd9b59aa04dba3db3c623`, but CircleCI `verify` failed. CircleCI job logs require an authenticated session and the failure cause could not be established from available repository status data.
-- [x] To avoid leaving unverified runtime code on the working branch, the unverified reader and its tests were reverted in commit `947fcaed9f2283d267602cc63f617c1fc061999d`. The migration and its passing SQLite tests remain.
-- [ ] HR2b remains open. Reintroduce the read-only builder only after the exact failed job can be diagnosed and its targeted test/typecheck can be run reliably.
+- [x] The initial HR2b reader attempts in commits `c929244cb214198a2bb071159bc7c25a17931e49` and `74d59b47ccd892c8476bd9b59aa04dba3db3c623` failed CI and were reverted in `947fcaed9f2283d267602cc63f617c1fc061999d`; this history is retained as failed iteration evidence, not as current implementation.
+- [x] HR2b was subsequently reimplemented and verified; see the HR2b section below.
 - [ ] No reconciliation decision route, task retry/resume, provider call, production D1 migration or public deployment was enabled.
 
 
@@ -362,3 +361,13 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Corrected two aggregation semantics: a claimed dispatch is not counted as an unclaimed live dispatch; a persisted independent `confirmed_applied` observation on an `outcome_unknown` attempt is recognized as applied evidence pending finalization, rather than misclassified as an integrity error. Correction commit `13ddd4512c77366dea69a638c29f323dab67e821` passed CircleCI.
 - [x] Integration test commit `66ca6dd69c06df08a1acc234fe96f0d0546379e0` passed CircleCI `verify`.
 - [x] Architecture documentation commit `62138024db123f2436e01c0526167089f8513720` passed CircleCI `verify` on the latest status check.
+
+
+### HR2b follow-up — atomicity and source validation — 2026-11-16
+
+- [x] Replaced independent parallel reads with one D1 `batch()` containing task, effect/attempt/verification, lease and dispatch reads. This prevents a digest from combining task state from one instant with execution evidence from another.
+- [x] Added regression coverage asserting the reader issues exactly one atomic batch and remains read-only.
+- [x] Rejects malformed lease/dispatch identity, generation, sequence and expiry data; rejects verifier observations timestamped after the requested observation time.
+- [x] Corrected the observation interval so future lease/dispatch expiry deadlines are not misreported as evidence observation timestamps.
+- [x] CircleCI `verify` passed for the atomic-read implementation commit `6ccf72b0a546cfcc425a87ec9958ffa3764d650b`, validation commit `ef621c17c43e0a990b83487f30c53879f3c81175`, and regression-test commit `83c39a7e3d50dcf4302f40cfda1e82376923007b`.
+- [ ] HR2c remains open: migration 0208 currently binds snapshots to task version/input/policy, but does not yet invalidate a `ready_for_review` case when later lease, dispatch, effect-attempt, or verifier-evidence rows are appended. A source-change invalidation guard and its SQLite tests are required before the evidence snapshot can be treated as freshness-complete.
