@@ -228,7 +228,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     const principal = await verifyAgentWorkloadBearerCredential(
       makeD1Adapter(sqlite),
       "Bearer " + result.bearerToken,
-      { async resolve({ credentialReference }) { return secrets.get(credentialReference) ?? null; } },
+      { async resolve({ credentialReference }) { return secrets.get(credentialReference)?.slice() ?? null; } },
       "swenetr-agent-issuer",
       "swenetr-agent-runtime",
     );
@@ -422,7 +422,7 @@ describe("workload credential revocation", () => {
     expect(secrets.has(issued.credentialReference)).toBe(true);
     const principal=await verifyAgentWorkloadBearerCredential(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
-      {async resolve({credentialReference}){return secrets.get(credentialReference)??null;}},
+      {async resolve({credentialReference}){return secrets.get(credentialReference)?.slice()??null;}},
       "swenetr-agent-issuer","swenetr-agent-runtime",
     );
     expect(principal).toBeNull();
