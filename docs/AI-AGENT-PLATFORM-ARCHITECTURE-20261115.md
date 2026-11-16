@@ -288,3 +288,13 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Exposed the new aggregate signals in the owner `/agents` panel, with queue ages displayed in minutes.
 - [x] Regression coverage added for the rolling-hour repeated-failure threshold and healthy zero-value queue metrics.
 - [ ] CI pending for this extension. No automatic restart, retry, suspension, reviewer notification, effect execution or financial mutation was introduced.
+
+### Quarantined task human-review inbox — read-only boundary (2026-11-16)
+
+- `read-agent-task-review-inbox.server.ts` provides a bounded, read-only list of tasks in `needs_human_review`.
+- Each task must match a live reviewer grant on the exact reviewer user, tenant, capability, resource type, resource ID, operation and policy version. The query excludes expired/revoked grants, self-review by the mission requester, non-human/inactive capabilities, and tasks with an unreleased lease.
+- The read model returns metadata only. It never returns task input, result-vault content, effect payloads, lease tokens, credential references or provider data.
+- `listMyAgentTaskReviewInbox` derives reviewer identity from the authenticated server session. The reviewer page displays this inbox separately from external-effect approvals and labels it read-only.
+- Non-requester terminal review additionally requires an exact active reviewer grant and an active human-review capability; a boolean permission flag alone is insufficient.
+- Resolution controls are intentionally absent. The terminal-resolution service still requires trusted reconciliation evidence and is not exposed through a production route. No task is failed, cancelled, resumed or redispatched by this inbox.
+- No migration, production D1 change, scheduler activation or external effect was introduced.
