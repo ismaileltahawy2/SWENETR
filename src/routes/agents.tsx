@@ -99,11 +99,11 @@ function AgentControlPlanePage() {
       setRetiringKeyIdsInput(result.retiringRootKeyIds.join("\n"));
       setRetirementInspection(null);
       setRetiringKeyConfigurationStatus(
-        !result.activeRootKeyIdConfigured ? "active-missing" :
+        (!result.activeRootKeyIdConfigured || !result.activeRootKeyBindingConfigured) ? "active-missing" :
         !result.retiringKeyMapConfigured ? "missing" : "configured",
       );
       if (!result.activeRootKeyIdConfigured) {
-        setRetirementInspectionError("معرّف المفتاح النشط غير مهيأ؛ لا يمكن اعتبار قائمة التقاعد مكتملة.");
+        setRetirementInspectionError("معرّف المفتاح النشط أو ربط Secrets Store للمفتاح النشط غير مهيأ؛ لا يمكن اعتبار قائمة التقاعد مكتملة.");
       } else if (!result.retiringKeyMapConfigured) {
         setRetirementInspectionError("ربط مفاتيح التقاعد غير مهيأ؛ القائمة الفارغة لا تثبت عدم وجود مفاتيح قديمة.");
       } else if (result.retiringRootKeyIds.length === 0) {
@@ -614,7 +614,7 @@ function AgentControlPlanePage() {
               {inspectingRetirement ? "جارٍ فحص مراجع المفاتيح..." : "فحص المراجع في الجدولين"}
             </button>
           </form>
-          {retiringKeyConfigurationStatus && <p>حالة الإعداد: {retiringKeyConfigurationStatus === "configured" ? "روابط المعرّفات مهيأة" : retiringKeyConfigurationStatus === "missing" ? "خريطة المفاتيح القديمة غير مهيأة" : "معرّف المفتاح النشط غير مهيأ"}</p>}
+          {retiringKeyConfigurationStatus && <p>حالة الإعداد: {retiringKeyConfigurationStatus === "configured" ? "روابط المعرّفات مهيأة" : retiringKeyConfigurationStatus === "missing" ? "خريطة المفاتيح القديمة غير مهيأة" : "إعداد المفتاح النشط غير مكتمل"}</p>}
           {retirementInspectionError && <p role="alert">{retirementInspectionError}</p>}
           {retirementInspection && (
             <>
