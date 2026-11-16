@@ -289,12 +289,16 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
       }
     }
     const results = await this.db.batch(statements);
+    if (!Array.isArray(results) || results.length !== statements.length) {
+      throw new Error("Verifier envelope rewrap batch returned an invalid result set.");
+    }
     let migrated = 0;
     for (let index=0; index<results.length; index+=2) {
-      const deleted = results[index]?.meta?.changes ?? 0;
-      const inserted = results[index+1]?.meta?.changes ?? 0;
-      if (deleted !== inserted || (deleted !== 0 && deleted !== 1)) {
-        throw new Error("Verifier envelope rewrap returned an inconsistent row replacement result.");
+      const deleted = results[index]?.meta?.changes;
+      const inserted = results[index+1]?.meta?.changes;
+      if (!Number.isSafeInteger(deleted) || !Number.isSafeInteger(inserted) ||
+          (deleted !== 0 && deleted !== 1) || deleted !== inserted) {
+        throw new Error("Verifier envelope rewrap batch returned an inconsistent row replacement result.");
       }
       migrated += inserted;
     }
@@ -462,12 +466,16 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       }
     }
     const results = await this.db.batch(statements);
+    if (!Array.isArray(results) || results.length !== statements.length) {
+      throw new Error("Workload envelope rewrap batch returned an invalid result set.");
+    }
     let migrated = 0;
     for (let index = 0; index < results.length; index += 2) {
-      const deleted = results[index]?.meta?.changes ?? 0;
-      const inserted = results[index + 1]?.meta?.changes ?? 0;
-      if (deleted !== inserted || (deleted !== 0 && deleted !== 1)) {
-        throw new Error("Envelope rewrap batch returned an inconsistent row replacement result.");
+      const deleted = results[index]?.meta?.changes;
+      const inserted = results[index + 1]?.meta?.changes;
+      if (!Number.isSafeInteger(deleted) || !Number.isSafeInteger(inserted) ||
+          (deleted !== 0 && deleted !== 1) || deleted !== inserted) {
+        throw new Error("Workload envelope rewrap batch returned an inconsistent row replacement result.");
       }
       migrated += inserted;
     }
