@@ -1602,15 +1602,22 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
   });
 
-  test("persists blocked classifications without granting review readiness", async () => {
+  test("persists unknown outcomes as blocked snapshots", async () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
+    db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=? WHERE task_id='task:test'").run(now-10);
     const result=await persistAgentTaskReconciliationEvidence(
       makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",now,
     );
-    // A task that never started and has no effects is safely reviewable; this
-    // fixture deliberately changes the source start marker to model uncertainty.
     expect(result.status).toBe("persisted");
+    if(result.status!=="persisted") return;
+    expect(result).toMatchObject({
+      evidenceVersion:1,
+      aggregateClassification:"outcome_unknown",
+      caseStatus:"blocked",
+    });
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id=?").get(result.caseId))
+      .toEqual({status:"blocked"});
   });
 
   test("creates exact quarantined-task case and advances immutable evidence version", () => {
