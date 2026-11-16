@@ -52,7 +52,7 @@ function AgentControlPlanePage() {
   }, []);
 
   async function refreshOverview() {
-    const [result, grantResult, healthResult] = await Promise.all([
+    const [result, grantResult, healthResult, quarantineResult] = await Promise.all([
       getAgentControlPlaneOverview(),
       listAgentHumanReviewerGrants(),
       getAgentRuntimeHealth(),
