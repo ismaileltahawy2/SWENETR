@@ -71,7 +71,7 @@ export async function revokeAgentWorkloadCredential(
   try {
     await secretStore.delete({ reference: identity.credential_reference });
   } catch {
-    throw new Error("Credential is revoked in D1, but secret deletion is unconfirmed; quarantine the secret reference.");
+    throw new Error("Credential is revoked in D1, but secret deletion is unconfirmed; quarantine secret reference: " + identity.credential_reference);
   }
   return { status: "revoked", workloadId: input.workloadId };
 }
