@@ -276,3 +276,17 @@ Migration 0186 defines both relational task columns (`task_id`, `tenant_id`, `pr
 The trusted server still runs the strict Zod envelope schema. These SQL checks are necessary because the durable table currently guarantees valid JSON and immutable identity, not the entire Zod schema or all column/JSON parity. A D3 membership/grant trigger must independently validate every field it relies on.
 
 This is a design finding; no existing migration was altered.
+
+
+## 16. Trigger-owned admission smoke test and stale-sequence reconciliation — 2026-11-16
+
+The canonical D3 design's older Section 4.4 manual-insert sequence was stale relative to the accepted D3c trigger-owned completion rule. It has now been rewritten: root membership is mission-trigger-owned; delegated-child membership and the granted event are grant-trigger-owned. The writer must not insert those derived rows manually.
+
+A separate in-memory SQLite 3.46.1 smoke test exercised a minimal relational model with foreign keys enabled and the proposed trigger ownership pattern:
+
+- Valid root mission insertion created exactly one root membership.
+- Valid grant insertion created exactly one deterministic granted event and one delegated-child membership.
+- A forced deterministic grant-event ID collision caused the grant insert to abort; after rollback, the attempted grant, its event and its child membership were all absent.
+- A forced root-membership primary-key collision caused mission insertion to abort; after rollback, the attempted mission row was absent.
+
+This validates basic SQLite trigger/statement rollback behavior for the tested minimal schema only. It does not validate the complete proposed D3 schema, composite-FK coverage, D1 batch() semantics, Cloudflare's SQLite runtime or the exact repository local D1 harness. No executable migration or runtime writer was changed.
