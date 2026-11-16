@@ -77,3 +77,11 @@ Decision approved and recorded in `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYP
 Cloudflare Secrets Store is a candidate root-key source, not an approved fixed dependency. It remains open beta with documented account limits and static Worker bindings. Validate account availability, pricing, binding behavior and recovery before production wiring. No Cloudflare account resource, binding, API token, production migration or deployment was created by this decision.
 
 Implementation status: architecture approved; adapter, ciphertext schema, cryptographic tests and runtime binding are not yet implemented. No plaintext fallback is permitted.
+
+## Envelope adapter implementation — 2026-11-16
+
+Implemented `migrations/0224_agent_workload_secret_envelopes.sql` and `src/lib/agents/d1-agent-workload-secret-envelope-store.server.ts`. The adapter uses Web Crypto AES-256-GCM, a fresh random DEK per credential, independent 96-bit nonces for DEK wrapping and credential encryption, and AAD bound to credential reference, workload ID, agent ID, credential version, purpose and root-key ID. D1 stores ciphertext, wrapped DEK, nonce and non-secret metadata only. The envelope table rejects updates; deletion remains idempotent for cleanup. Root keys are injected as base64url values from server-only configuration; the adapter supports an active root key plus explicitly supplied retiring keys for staged read compatibility.
+
+Provisioning now passes workload/agent/version binding into the secret-store adapter. Resolution requires the trusted workload ID, credential reference and version from the registry row and fails closed on missing/mismatched metadata or GCM authentication failure. Tests now cover ciphertext storage, round-trip resolution, wrong-workload rejection, deletion and staged old-key reads. Exact-head CircleCI status for the latest test change is pending at the time of this note; do not mark this adapter fully verified until CI passes.
+
+Production binding, actual Worker/D1 runtime integration, key recovery process, bounded rewrap migration, owner routes and live issuance remain unimplemented. The Cloudflare Secrets Store account remains unconfigured.
