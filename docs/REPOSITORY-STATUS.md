@@ -58,3 +58,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 
 
 - Next hosting step documented at docs/SAFE-HOSTING-NEXT-STEP.md. Cloudflare Workers/D1 is a technically plausible free-tier candidate, but no destination database or credentials are configured; production remains untouched pending isolated staging and rollback.
+
+
+## 2026-11-16 — Database backup/recovery preparation
+- Added `docs/DATABASE-BACKUP-AND-RESTORE-RUNBOOK.md` and linked it from the living master plan.
+- Confirmed repository-side D1 configuration: `app.manifest.json` enables D1; `wrangler.jsonc` says preview and production share one D1 database and contains placeholder identifiers.
+- Confirmed the current `main` branch has migration files `0001` through `0004`; they are schema migrations, not a production database backup.
+- No Cloudflare credentials or verified production D1 identifier were available. No remote database command was run and production remains untouched.
+- Backup state: **NOT VERIFIED**. Restore state: **NOT TESTED**. Migration rehearsal: **NOT TESTED**.
+- Next gate: verify the exact production database from the owner-authorized Cloudflare account, export to encrypted storage outside Git, then restore only into a separately created test database and complete the documented checks.
