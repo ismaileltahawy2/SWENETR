@@ -51,3 +51,14 @@ The missing concurrency-safe version allocator and partial-secret-write cleanup 
 - [ ] Prove key recovery/rotation and Worker/D1 integration before production use.
 
 The approval authorizes implementation of the architecture, not production resource creation, production migration/deployment, owner issuance routes, or live credential provisioning.
+
+## Envelope adapter implementation update — 2026-11-16
+
+- [x] Added migration 0224 for immutable per-workload AES-GCM ciphertext envelopes and non-secret binding metadata.
+- [x] Added server-only D1 envelope adapter with per-secret DEK, independent nonces, AAD identity binding, fail-closed resolution, idempotent deletion, and active/retiring root-key read support.
+- [x] Provisioning now passes workload ID, agent ID and credential version to the storage adapter.
+- [x] Added round-trip, ciphertext-at-rest, wrong-workload and staged-key-rotation regression coverage.
+- [ ] Exact-head CircleCI verification is pending; no success claim until the latest commit reports green.
+- [ ] Actual Cloudflare Worker/D1 binding, provider account validation, tested key recovery, and bounded rewrap/retirement workflow remain open.
+
+No production D1 migration, account secret, binding, deployment, owner issuance route or live credential issuance has occurred.
