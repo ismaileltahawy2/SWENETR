@@ -5840,3 +5840,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added server-only aggregate synchronizer that derives state from task/dependency records and atomically persists the mission state plus an event.
 - [x] Wired scheduler completion to synchronize mission state; added test assertions for queued-to-running and replay idempotency.
 - [ ] CircleCI for this checkpoint pending. Local Bun and production D1 remain unverified; migration not applied to production.
+
+
+- [x] Parent mission synchronization now also runs after task completion, reconciled failure, expired lease recovery and human-review resolution; callers can distinguish updated, unchanged and pending aggregate synchronization.
+- [x] Added regression assertions for completion, expiry and human-review aggregate updates.
