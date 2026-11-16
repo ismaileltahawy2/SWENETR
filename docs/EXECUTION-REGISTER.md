@@ -6008,3 +6008,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Added mixed V3 Budget Surplus coverage: the vertical component is diverted only for verified absence while the horizontal component pays its two verified merchants and sends only the one-minor-unit fractional remainder to surplus. The test asserts exact minor/TAHAWY amounts and that the full source reserve remains reserved. CircleCI verify passed on exact commit `b0a53c5b6fa029b3ae25613feb761dfea69e3dff`: https://app.circleci.com/workflow/af09c8d5-33a5-40d6-8d83-7ac0a43d466d/job/5144712b-10c9-4e11-8b26-27c0cb896ab0.
 - [x] Added exact Worker/D1 replay after an injected final-commit failure is removed: the same owner RPC returns `repeated=true`, with one settlement header, its original destination lines and one TAHAWY hold. CircleCI verify passed on exact commit `c37067755886db69ba3caeae7fca9896f4945ec2`: https://app.circleci.com/workflow/cf02c51e-9605-4c14-b6c6-0259714480fb/job/7c165222-8e0c-4911-b502-9f627d92b81d.
+
+
+### Concurrent Worker/D1 V3 settlement preparation — 2026-11-16
+
+- [x] Added a fresh fulfilled-order fixture and launched two independent authenticated owner settlement-preparation RPC requests concurrently against the same allocation before either had a settlement.
+- [x] Both RPC requests converged successfully; persisted-state assertion confirms exactly one settlement header, one held TAHAWY hold, one or more destination lines, and the source referral reserve remains `reserved`.
+- [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test commit `8ec742ddcb7b5e153489eb4b20c2533103c12fc2`: https://app.circleci.com/workflow/46fba292-a4d6-4dc3-905d-09ded0e537ac/job/29c431de-b499-4707-9cf7-c2724430f1e6.
+- [ ] This is concurrent local Worker/D1 RPC execution, not hosted multi-client D1 contention. Reserve release, payout, merge and deployment remain unapproved.
