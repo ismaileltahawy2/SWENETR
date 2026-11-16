@@ -12,6 +12,7 @@ const allocatorInitializationMigration = readMigration("0232_agent_verifier_cred
 const allocatorRetentionMigration = readMigration("0233_agent_verifier_credential_allocator_no_delete.sql");
 const allocatorSingleStepMigration = readMigration("0234_agent_verifier_credential_allocator_single_step.sql");
 const allocatorIdentityImmutableMigration = readMigration("0236_agent_verifier_credential_allocator_identity_immutable.sql");
+const reservationNoReplaceMigration = readMigration("0237_agent_verifier_credential_reservations_reject_replace.sql");
 
 describe("verifier credential reservation historical upgrade", () => {
   let db: Database | undefined;
@@ -70,6 +71,11 @@ describe("verifier credential reservation historical upgrade", () => {
       { credential_version: 1, allocated_at_epoch_seconds: 100 },
       { credential_version: 3, allocated_at_epoch_seconds: 300 },
     ]);
+    expect(() => db?.query(`
+      INSERT OR REPLACE INTO agent_verifier_credential_version_reservations
+        (verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds)
+      VALUES ('verifier:legacy','1.0.0',3,999)
+    `).run()).toThrow(/immutable/);
 
     // The later reservation guard must not invalidate historical lower-version backfill.
     db.exec(appendOnlyMigration);
@@ -78,6 +84,7 @@ describe("verifier credential reservation historical upgrade", () => {
     db.exec(allocatorRetentionMigration);
     db.exec(allocatorSingleStepMigration);
     db.exec(allocatorIdentityImmutableMigration);
+    db.exec(reservationNoReplaceMigration);
     expect(db.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
