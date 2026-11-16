@@ -1648,6 +1648,39 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const independentJourneyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MIN(h.hop_index)||'|'||MAX(h.hop_index)||'|'||COUNT(DISTINCT h.route_id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops other JOIN stockout_route_chain_sessions os ON os.id=other.journey_id WHERE os.starting_route_id='" + persistedRouteId + "' AND other.route_id='" + independentRouteId + "') FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id WHERE s.idempotency_key='stockout-journey-start:" + independentStartKey + "';"]);
   if (!independentJourneyState.includes("1|1|1|1|0")) throw new Error("Independent same-canonical journey did not remain a single isolated F-to-G hop: " + independentJourneyState);
+  const independentAttemptTwo = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-h",
+    idempotencyKey: "10000000-0000-4000-8000-000000000064",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (independentAttemptTwo.response.status >= 500 || !(independentAttemptTwo.okValue?.t === 2 && independentAttemptTwo.okValue?.s === 2)) {
+    throw new Error("Independent merchant F could not create its second permitted route attempt: HTTP " + independentAttemptTwo.response.status + " " + independentAttemptTwo.body.slice(0, 900));
+  }
+  const independentAttemptThree = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-i",
+    idempotencyKey: "10000000-0000-4000-8000-000000000065",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (independentAttemptThree.response.status >= 500 || !(independentAttemptThree.okValue?.t === 2 && independentAttemptThree.okValue?.s === 2)) {
+    throw new Error("Independent merchant F could not create its third permitted route attempt: HTTP " + independentAttemptThree.response.status + " " + independentAttemptThree.body.slice(0, 900));
+  }
+  const independentFinalRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.route_status||'|'||r.attempt_no||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id))||'|'||p.status||'|'||(p.deleted_at IS NOT NULL)||'|'||p.stock FROM stockout_referral_routes r JOIN products p ON p.id=r.original_product_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065';"]);
+  if (!independentFinalRouteState.includes("listing_hidden|3|2|paused|1|0")) {
+    throw new Error("Third route attempt did not persist both notifications and hide the exhausted origin listing: " + independentFinalRouteState);
+  }
+  const independentFinalReplay = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-i",
+    idempotencyKey: "10000000-0000-4000-8000-000000000065",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (independentFinalReplay.response.status >= 500 || !(independentFinalReplay.okValue?.t === 2 && independentFinalReplay.okValue?.s === 2)
+    || !independentFinalReplay.okValue?.d?.repeated) {
+    throw new Error("Third-attempt terminal replay did not return its exact completed route without duplicating effects: HTTP " + independentFinalReplay.response.status + " " + independentFinalReplay.body.slice(0, 900));
+  }
+  const independentFinalReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000065')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000065' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin-f');"]);
+  if (!independentFinalReplayState.includes("1|2|3")) throw new Error("Third-attempt replay duplicated the terminal route or recipient notifications: " + independentFinalReplayState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-b','rpc-merchant-b','RPC extra B inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout'); INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-f','rpc-merchant-f','RPC extra F inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout');"]);
   const staleRouteRecommendations = await getServerFunction(publicRouteOptionsId);
