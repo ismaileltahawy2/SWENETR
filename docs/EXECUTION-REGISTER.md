@@ -5924,3 +5924,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Repeated aggregate canonical-product stock check, exact-one-open-stockout-episode check, and verified canonical manufacturing-year binding inside the atomic hop INSERT.
 - [x] CircleCI `ci/circleci: verify` passed at `a4b9379a3d2fe261044915c51ce44640f443a9a8` and `8d4ddf2cfd274c2a453b2a20982e0379f6409ce6`.
 - [ ] Worker RPC acceptance at four persisted hops and safe fifth-hop rejection remains open (issue #73); no claim of end-to-end maximum-depth coverage.
+
+
+### Journey path resolution guard parity — 2026-11-16
+
+- [x] Journey path discovery and atomic hop persistence now revalidate aggregate canonical-product stock, exactly one open stockout episode, verified identity/year consistency, and initial receiver canonical identity.
+- [x] CircleCI `ci/circleci: verify` passed at `c69de79019e3678c53dfb08da4106af4f0efc118` and `7cf5ea2da2cad7984a055045775ae903f0d791d8`.
+- [ ] Four-hop Worker RPC acceptance and fifth-hop no-mutation proof remain pending under issue #73.
