@@ -89,12 +89,15 @@ describe("read-only agent envelope root-key retirement inspection", () => {
     await expect(inspectAgentEnvelopeRootKeyRetirement(db, Array.from({ length: 21 }, (_, i) => `key-${i}`))).rejects.toThrow();
   });
   test("fails closed when either envelope count is missing, negative, or unsafe", async () => {
-    const malformedDb = (table: string, count: unknown) => ({
-      prepare(sql: string) {
+    const malformedDb = (invalidFamily: "workload" | "verifier", count: unknown) => ({
+      prepare() {
         const statement = {
           bind() { return statement; },
           async first() {
-            return sql.includes(table) ? { envelope_count: count } : { envelope_count: 0 };
+            return {
+              workload_envelope_count: invalidFamily === "workload" ? count : 0,
+              verifier_envelope_count: invalidFamily === "verifier" ? count : 0,
+            };
           },
         };
         return statement;
@@ -103,10 +106,10 @@ describe("read-only agent envelope root-key retirement inspection", () => {
 
     for (const invalidCount of [undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
       await expect(inspectAgentEnvelopeRootKeyRetirement(
-        malformedDb("agent_workload_secret_envelopes", invalidCount), ["old-key"],
+        malformedDb("workload", invalidCount), ["old-key"],
       )).rejects.toThrow("invalid envelope count");
       await expect(inspectAgentEnvelopeRootKeyRetirement(
-        malformedDb("agent_verifier_secret_envelopes", invalidCount), ["old-key"],
+        malformedDb("verifier", invalidCount), ["old-key"],
       )).rejects.toThrow("invalid envelope count");
     }
   });
