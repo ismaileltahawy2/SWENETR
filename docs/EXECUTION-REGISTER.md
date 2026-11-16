@@ -1194,3 +1194,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Added the parity contract to the canonical D3 schema design. The strict server-side Zod validation remains required; SQL parity checks defend against direct SQL rows with valid JSON but mismatched relational/envelope identities.
 - Exact checked HEAD `4a49659befcabaaef539b8a5467f7facac02112c` reported `ci/circleci: verify = success`. This resolves the previously recorded failure state for the earlier D3c documentation slice; it does not yet certify later commits.
 - No runtime source, tests, migrations, D1 harness, database, scheduler, dispatch, financial/commerce behavior, merge or deployment changed.
+
+
+### D3c trigger-owned admission smoke test — 2026-11-16
+
+- Reconciled the stale D3 schema Section 4.4 sequence: root membership is created by the mission AFTER INSERT trigger; grant AFTER INSERT creates both the deterministic granted event and delegated-child membership. No writer-side duplicate inserts are permitted.
+- Minimal in-memory SQLite 3.46.1 model with foreign_keys=ON accepted a valid root + child admission and generated the expected memberships/event.
+- Forced grant-event primary-key collision aborted the grant statement; rollback left no attempted grant, event or child membership. Forced root-membership primary-key collision aborted mission insertion; rollback left no attempted mission row.
+- This is a minimal SQLite trigger/rollback smoke test only. It is not a full-schema or Cloudflare D1 test; the pinned repository D1 harness remains unexecuted and mandatory before migration 0207.
+- No runtime source, executable migration, test file, remote database, scheduler, dispatch, commerce/financial behavior, merge or deployment changed.
