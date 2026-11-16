@@ -6087,3 +6087,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a populated SQLite migration regression covering legacy versions 2 and 5 (counter backfills to 6), a new agent (first counter value 2), and rejection of a forged initial value 99.
 - [x] Updated the workload credential provisioning fixture to apply migration 0231.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 historical-upgrade/recovery remains untested.
+
+
+### Verifier credential allocator initialization hardening — 2026-11-16
+
+- [x] Follow-up audit found the verifier allocator had the same initial-row gap as the workload counter: the reservation trigger proved that a reservation matched the allocator, but did not constrain an arbitrary first allocator value.
+- [x] Added forward-only migration `0232_agent_verifier_credential_allocator_initialization_guard.sql`. A new verifier allocator must begin at one above the highest persisted credential version, or at version 1 when no credential exists. Historical allocator rows are backfilled by 0228 before the guard is installed.
+- [x] Extended the populated historical-upgrade fixture to reject an initial value of 99 for a new verifier, accept version 1, and verify the allocator trigger creates its corresponding reservation.
+- [x] Updated the verifier integration fixture to apply migration 0232.
+- [ ] Exact-head CircleCI verification is pending. Hosted D1 historical-upgrade/recovery remains untested.
