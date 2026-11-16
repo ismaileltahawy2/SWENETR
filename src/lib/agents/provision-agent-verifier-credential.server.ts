@@ -192,12 +192,30 @@ export async function provisionAgentVerifierCredential(
     ))
   ) throw new Error("An active independent verifier grant for the exact live attempt is required.");
 
-  const latest = await db.prepare(
-    "SELECT MAX(credential_version) AS version FROM agent_verifier_credentials WHERE verifier_id=? AND verifier_version=?",
-  ).bind(input.verifierId,input.verifierVersion).first<{version:number|null}>();
-  const credentialVersion=(latest?.version??0)+1;
-  if(!Number.isSafeInteger(credentialVersion)||credentialVersion<1) {
-    throw new Error("Unable to allocate a verifier credential version.");
+  const allocation = await db.prepare(
+    `INSERT INTO agent_verifier_credential_version_allocators
+      (verifier_id,verifier_version,last_version)
+     VALUES (?, ?, COALESCE((
+       SELECT MAX(credential_version) FROM agent_verifier_credentials
+       WHERE verifier_id=? AND verifier_version=?
+     ),0)+1)
+     ON CONFLICT(verifier_id,verifier_version) DO UPDATE SET
+       last_version=MAX(
+         agent_verifier_credential_version_allocators.last_version,
+         COALESCE((
+           SELECT MAX(credential_version) FROM agent_verifier_credentials
+           WHERE verifier_id=? AND verifier_version=?
+         ),0)
+       )+1
+     RETURNING last_version`,
+  ).bind(
+    input.verifierId,input.verifierVersion,
+    input.verifierId,input.verifierVersion,
+    input.verifierId,input.verifierVersion,
+  ).first<{last_version:number}>();
+  const credentialVersion=allocation?.last_version;
+  if(!Number.isSafeInteger(credentialVersion)||!credentialVersion||credentialVersion<1) {
+    throw new Error("Unable to atomically allocate a verifier credential version.");
   }
 
   const credentialReference = "swenetr/agent-verifiers/" +
