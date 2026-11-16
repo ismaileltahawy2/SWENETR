@@ -288,3 +288,10 @@ Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remai
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 The HR3f pre-INSERT snapshot race is closed at repository level by a revision compare-and-set and an independent database guard. HR3g post-INSERT invalidation remains active.
+### HR3j follow-up hardening — source re-parenting and deletes
+
+- [x] Added migration `0217_agent_mission_cancellation_source_reparenting_and_deletes.sql` to advance the old mission revision and invalidate requests when source rows are re-parented; cover verifier-evidence updates; and advance/invalidate before deletion of task, dispatch, lease, effect, attempt, and verification rows.
+- [x] Applied migration 0217 in all 12 cancellation test setup paths after migration 0216.
+- [x] CircleCI `ci/circleci: verify` passed for `6dc613718a46990774294bb3915aa92f2a7a92e3`.
+- [ ] Dedicated assertions for each individual re-parent/delete trigger remain a follow-up test gap. Migration execution and the existing integration suite pass; do not claim exhaustive branch-level coverage.
+- [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
