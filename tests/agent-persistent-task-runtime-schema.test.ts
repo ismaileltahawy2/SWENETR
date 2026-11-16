@@ -2339,7 +2339,7 @@ describe("HR3 persisted-snapshot resolution service", () => {
     db.query(`INSERT INTO agent_reviewer_grant_events
       (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('revoke:before-direct-insert','review-grant:revoked-before-insert','revoked',
-       'user:owner','reviewer_access_removed','revoke:before-direct-insert:idem',?)`).run(now+1);
+       'user:owner','reviewer_access_removed','revoke:before-direct-insert:idem',?)`).run(now);
 
     expect(() => db.query(`INSERT INTO agent_task_review_resolutions
       (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
@@ -2348,7 +2348,7 @@ describe("HR3 persisted-snapshot resolution service", () => {
        reviewer_grant_id)
       VALUES ('review:revoked-direct','task:test','mission:test','user:reviewer','failed',
        'effects_reconciled',?,?, 'review:revoked-direct:idem',?,?,?,'review-grant:revoked-before-insert')`)
-      .run(snapshot.snapshotId,snapshot.evidenceSha256,now+2,snapshot.caseId,
+      .run(snapshot.snapshotId,snapshot.evidenceSha256,now,snapshot.caseId,
         snapshot.evidenceVersion)).toThrow();
 
     expect(db.query("SELECT count(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
