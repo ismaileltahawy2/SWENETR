@@ -2640,4 +2640,82 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",100))
       .toEqual({status:"not_quarantined"});
   });
+  test("persists mission cancellation intent and requires an independent exact-scope reviewer", () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+
+    const request={
+      requestId:"cancel-request:mission-test",
+      missionId:"mission:test",
+      tenantId:"tenant:test",
+      planSha256:"c".repeat(64),
+      taskSnapshotSha256:"d".repeat(64),
+      requestSha256:"e".repeat(64),
+    };
+    db.query(`INSERT INTO agent_mission_cancellation_requests
+      (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,
+       plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,
+       request_sha256,schema_version,idempotency_key,created_at_epoch_seconds)
+      VALUES (?,?,?,'user','user:owner','plan-v1',?,?, 'owner_requested','{}',?,
+       'v1','cancel-request:mission-test:idem',?)`)
+      .run(request.requestId,request.missionId,request.tenantId,request.planSha256,
+        request.taskSnapshotSha256,request.requestSha256,now);
+
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"queued"});
+    expect(db.query("SELECT event_type FROM agent_mission_cancellation_events ORDER BY created_at_epoch_seconds")
+      .all()).toEqual([{event_type:"requested"}]);
+
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:cancel-approve','mission.cancel.approve','mission','approve_cancellation',
+       'internal',1,'human','policy-v1','active')`).run();
+
+    const addGrant=(grantId:string,reviewerId:string)=>db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES (?,?,?,'cap:cancel-approve','mission','mission:test','approve_cancellation',
+       'policy-v1','active',?,?,?, ?,?)`)
+      .run(grantId,reviewerId,"tenant:test",now,now+3600,"user:owner",now,grantId+":idem");
+
+    addGrant("grant:cancel-owner","user:owner");
+    expect(() => db.query(`INSERT INTO agent_mission_cancellation_decisions
+      (decision_id,request_id,mission_id,tenant_id,reviewer_user_id,reviewer_grant_id,
+       decision,reason_code,request_sha256,plan_sha256,task_snapshot_sha256,idempotency_key,
+       created_at_epoch_seconds)
+      VALUES ('cancel-decision:self',?,?,?,?,?,'approved','self_approval',?,?,?,
+       'cancel-decision:self:idem',?)`)
+      .run(request.requestId,request.missionId,request.tenantId,"user:owner",
+        "grant:cancel-owner",request.requestSha256,request.planSha256,
+        request.taskSnapshotSha256,now)).toThrow();
+
+    addGrant("grant:cancel-reviewer","user:reviewer");
+    db.query(`INSERT INTO agent_mission_cancellation_decisions
+      (decision_id,request_id,mission_id,tenant_id,reviewer_user_id,reviewer_grant_id,
+       decision,reason_code,request_sha256,plan_sha256,task_snapshot_sha256,idempotency_key,
+       created_at_epoch_seconds)
+      VALUES ('cancel-decision:approved',?,?,?,?,?,'approved','independent_review',?,?,?,
+       'cancel-decision:approved:idem',?)`)
+      .run(request.requestId,request.missionId,request.tenantId,"user:reviewer",
+        "grant:cancel-reviewer",request.requestSha256,request.planSha256,
+        request.taskSnapshotSha256,now);
+
+    expect(db.query("SELECT event_type,actor_principal_id FROM agent_mission_cancellation_events ORDER BY event_type")
+      .all()).toEqual([
+        {event_type:"approved",actor_principal_id:"user:reviewer"},
+        {event_type:"requested",actor_principal_id:"user:owner"},
+      ]);
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"queued"});
+    expect(() => db.query("UPDATE agent_mission_cancellation_requests SET reason_code='rewritten' WHERE request_id=?")
+      .run(request.requestId)).toThrow();
+    expect(() => db.query("DELETE FROM agent_mission_cancellation_decisions WHERE request_id=?")
+      .run(request.requestId)).toThrow();
+    expect(() => db.query("DELETE FROM agent_mission_cancellation_events WHERE request_id=?")
+      .run(request.requestId)).toThrow();
+  });
+
 });
