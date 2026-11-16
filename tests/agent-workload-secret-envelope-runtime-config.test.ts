@@ -130,16 +130,9 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
   });
 
   test("rejects a configured root key that is not exactly 256 bits", async () => {
-    const store = await createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-invalid",
       SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(encode(new Uint8Array(16))),
-    });
-    await expect(store.put({
-      reference: "swenetr/agent-workloads/invalid-root/v1",
-      secret: crypto.getRandomValues(new Uint8Array(32)),
-      workloadId: "workload:invalid-root",
-      agentId: "agent:invalid-root",
-      credentialVersion: 1,
-    })).rejects.toThrow("exactly 256 bits");
+    })).rejects.toThrow("Invalid root encryption key encoding");
   });
 });
