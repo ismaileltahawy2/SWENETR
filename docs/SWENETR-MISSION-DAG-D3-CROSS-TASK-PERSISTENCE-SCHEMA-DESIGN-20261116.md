@@ -407,3 +407,17 @@ The current V2 canonical serializer uses default `localeCompare` for resource-ke
 - No mission status column, duplicate per-task step DAG, execution mode, scheduler, dispatch or business command is introduced.
 - Before migration 0207: close policy-release binding; freeze V2 digest vectors; test trigger-generated memberships/events, composite FKs, JSON guards, revocation races, lost-ack recovery, cycle rejection and full-batch rollback with the pinned local D1 harness.
 - No migration, runtime writer, test execution, database mutation or production behavior is authorized by this design addendum.
+
+
+### 5.8 Task-row / envelope parity at the D3 write boundary
+
+Migration 0186 guarantees valid JSON and immutable task identity fields, but D3 must not assume that every relational task column is fully reconciled with every envelope field by the existing migration family. The mission/grant triggers must verify the exact parity for each participating task:
+
+- `task_id`, `tenant_id`, `principal_kind`, `principal_id`, and `mode` equal `taskId`, `tenantId`, `principal.kind`, `principal.id`, and `mode` in `envelope_json`.
+- The mode is only `read` or `prepare`; policy version and correlation ID are present, bounded and match the mission/grant.
+- `createdAt` and `expiresAt` parse as valid timestamps; expiry is strictly later than creation; the row creation timestamp matches the envelope instant.
+- Root task `parentTaskId` must be explicitly JSON `null` (`json_type(...)= 'null'`), not a missing key.
+- Delegated child `parentTaskId` must be JSON text exactly equal to the grant's parent task ID.
+- Optional idempotency/approval fields must be reconciled with their relational columns whenever present/used.
+
+The strict server-side Zod validator remains required. SQL parity guards are defense-in-depth against direct SQL rows whose JSON is syntactically valid but whose envelope and indexed relational identity disagree.
