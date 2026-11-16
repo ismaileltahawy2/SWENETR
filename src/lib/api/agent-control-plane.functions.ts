@@ -6,7 +6,8 @@ import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.serv
 import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
 import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-task-reconciliation-review-detail.server";
 import { revokeAgentWorkloadCredential as revokeWorkloadCredential } from "../agents/revoke-agent-workload-credential.server";
-import { D1AgentWorkloadSecretEnvelopeDeleter } from "../agents/d1-agent-workload-secret-envelope-store.server";
+import { D1AgentWorkloadSecretEnvelopeDeleter, D1AgentVerifierSecretEnvelopeDeleter } from "../agents/d1-agent-workload-secret-envelope-store.server";
+import { revokeAgentVerifierCredential as revokeVerifierCredential } from "../agents/revoke-agent-verifier-credential.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -135,10 +136,11 @@ const capabilityDraftInput = z.object({
 export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).handler(async () => {
   await requireConfiguredOwner();
   const db = requireDatabase();
-  const [agents, capabilities, workloads, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
+  const [agents, capabilities, workloads, verifierCredentials, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
     db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all(),
     db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all(),
     db.prepare("SELECT w.workload_id,w.agent_id,a.agent_key,a.display_name,w.credential_version,w.status,w.not_before_epoch_seconds,w.expires_at_epoch_seconds,w.revoked_at_epoch_seconds,w.created_at FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id ORDER BY w.created_at DESC LIMIT 100").all(),
+    db.prepare("SELECT c.verifier_id,c.verifier_version,c.credential_version,c.status,c.not_before_epoch_seconds,c.expires_at_epoch_seconds,c.revoked_at_epoch_seconds,v.source_system,v.independence_domain,c.created_at_epoch_seconds FROM agent_verifier_credentials c JOIN agent_verifier_registry v ON v.verifier_id=c.verifier_id AND v.verifier_version=c.verifier_version ORDER BY c.created_at_epoch_seconds DESC LIMIT 100").all(),
     db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all(),
     db.prepare("SELECT g.grant_id,g.workload_id,a.agent_key,c.capability_key,g.tenant_id,g.resource_type,g.resource_id,g.operation,g.policy_version,g.not_before_epoch_seconds,g.expires_at_epoch_seconds,g.status,g.revoked_at_epoch_seconds FROM agent_capability_grants g JOIN agent_workload_identities w ON w.workload_id=g.workload_id JOIN agent_registry a ON a.agent_id=w.agent_id JOIN agent_capability_definitions c ON c.capability_id=g.capability_id ORDER BY g.created_at DESC LIMIT 100").all(),
     db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all(),
@@ -149,6 +151,7 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
     agents: agents.results ?? [],
     capabilities: capabilities.results ?? [],
     workloads: workloads.results ?? [],
+    verifierCredentials: verifierCredentials.results ?? [],
     grantCounts: grants.results ?? [],
     recentGrants: recentGrants.results ?? [],
     decisionCounts: decisions.results ?? [],
@@ -1200,6 +1203,31 @@ export const revokeAgentWorkloadCredential = createServerFn({ method: "POST" })
     const db = requireDatabase();
     return revokeWorkloadCredential(db, new D1AgentWorkloadSecretEnvelopeDeleter(db), {
       workloadId: data.workloadId,
+      actorUserId,
+      reasonCode: data.reasonCode,
+      idempotencyKey: data.idempotencyKey,
+    });
+  });
+
+const revokeVerifierCredentialInput = z.object({
+  verifierId: z.string().trim().min(3).max(160),
+  verifierVersion: z.string().trim().min(1).max(80),
+  credentialVersion: z.number().int().min(1),
+  reasonCode: z.string().trim().regex(/^[a-z][a-z0-9._-]{2,79}$/),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Owner-only verifier credential revocation; identity is session-derived. */
+export const revokeAgentVerifierCredential = createServerFn({ method: "POST" })
+  .validator(revokeVerifierCredentialInput)
+  .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    const actorUserId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    return revokeVerifierCredential(db, new D1AgentVerifierSecretEnvelopeDeleter(db), {
+      verifierId: data.verifierId,
+      verifierVersion: data.verifierVersion,
+      credentialVersion: data.credentialVersion,
       actorUserId,
       reasonCode: data.reasonCode,
       idempotencyKey: data.idempotencyKey,
