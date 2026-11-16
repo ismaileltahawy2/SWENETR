@@ -76,7 +76,7 @@ Decision approved and recorded in `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYP
 
 Cloudflare Secrets Store is a candidate root-key source, not an approved fixed dependency. It remains open beta with documented account limits and static Worker bindings. Validate account availability, pricing, binding behavior and recovery before production wiring. No Cloudflare account resource, binding, API token, production migration or deployment was created by this decision.
 
-Implementation status: architecture approved; adapter, ciphertext schema, cryptographic tests and runtime binding are not yet implemented. No plaintext fallback is permitted.
+Implementation status at the time of the ADR: architecture approved; adapter, ciphertext schema, cryptographic tests and runtime binding were then pending. The adapter, schema and isolated tests have since been implemented as recorded below. Production runtime binding, key recovery, owner issuance/revocation routes and deployment remain pending. No plaintext fallback is permitted.
 
 ## Envelope adapter implementation — 2026-11-16
 
