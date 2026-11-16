@@ -7,6 +7,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { dispatchAgentTask, type DispatchAgentTaskResult } from "./dispatch-agent-task.server";
 import type { VerifiedAgentWorkload } from "./authorize-capability.server";
 import { deriveMissionProgress, type MissionTaskStatus } from "./derive-mission-progress";
+import { syncAgentMissionAggregate } from "./sync-agent-mission-aggregate.server";
 
 export interface VerifiedMissionScheduler {
   readonly authenticated: true;
@@ -48,7 +49,7 @@ export interface MissionDispatchSummary {
 
 export type DispatchReadyMissionResult =
   | { readonly status: "scheduled"; readonly summary: MissionDispatchSummary }
-  | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" };
+  | { readonly status: "blocked" | "not_found" | "not_authorized" | "invalid_request" | "conflict" };
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
@@ -157,6 +158,10 @@ export async function dispatchReadyMissionTasks(
     else if(result.status==="denied") denied.push(result.taskKey);
     else if(result.status==="unavailable") unavailable.push(result.taskKey);
     else notReady.push(result.taskKey);
+  }
+  const aggregate = await syncAgentMissionAggregate(db,scheduler.tenantId,input.missionId);
+  if(aggregate.status!=="updated" && aggregate.status!=="unchanged") {
+    return {status:"conflict"};
   }
   return {
     status:"scheduled",
