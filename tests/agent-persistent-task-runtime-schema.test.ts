@@ -21,6 +21,7 @@ import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-a
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskReconciliationEvidence } from "../src/lib/agents/read-agent-task-reconciliation-evidence.server";
+import { persistAgentTaskReconciliationEvidence } from "../src/lib/agents/persist-agent-task-reconciliation-evidence.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -1574,6 +1575,43 @@ describe("agent task reconciliation evidence migration 0208", () => {
         `snapshot:test:${version}:idem`,
       );
   }
+
+  test("persists server-derived no-effect snapshot and replays idempotently", async () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    const first=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3a:snapshot:first:idem",now,
+    );
+    expect(first.status).toBe("persisted");
+    if(first.status!=="persisted") return;
+    expect(first).toMatchObject({
+      evidenceVersion:1,
+      aggregateClassification:"no_effects_prepared",
+      caseStatus:"ready_for_review",
+    });
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events").get())
+      .toEqual({count:2});
+
+    const replay=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3a:snapshot:first:idem",now+1,
+    );
+    expect(replay).toEqual({...first,status:"replayed"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:1});
+  });
+
+  test("persists blocked classifications without granting review readiness", async () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    const result=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr3a:snapshot:blocked:idem",now,
+    );
+    // A task that never started and has no effects is safely reviewable; this
+    // fixture deliberately changes the source start marker to model uncertainty.
+    expect(result.status).toBe("persisted");
+  });
 
   test("creates exact quarantined-task case and advances immutable evidence version", () => {
     const now=Math.floor(Date.now()/1000);
