@@ -2655,6 +2655,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     const requester={authenticated:true as const,principalType:"user" as const,
       principalId:"user:owner",tenantId:"tenant:test"};
     const input={missionId:"mission:test",reasonCode:"owner_requested",
@@ -2826,6 +2827,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
   test("cancellation request invalidation covers mission, task, dispatch, lease, effect, attempt and verifier changes", async () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatched=await dispatchAgentTask(makeD1Adapter(db),principal,{
@@ -2932,6 +2934,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3068,6 +3071,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3122,6 +3126,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3197,6 +3202,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3265,6 +3271,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3341,6 +3348,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3406,6 +3414,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3467,10 +3476,68 @@ describe("read-only task reconciliation evidence aggregation", () => {
 });
 
 
+
+  test("cancellation request source revisions reject a stale snapshot captured before a source mutation", async () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
+    const before = db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number};
+    expect(before.source_revision).toBe(0);
+    const base = makeD1Adapter(db);
+    const racing = {
+      prepare: (sql:string) => base.prepare(sql),
+      async batch(statements:Array<{run:()=>{success:boolean;meta:{changes:number}}}>) {
+        const result = await base.batch(statements);
+        // Simulate a committed source mutation after the canonical read batch
+        // but before the request INSERT is issued.
+        db.query("UPDATE agent_missions SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE mission_id='mission:test'").run();
+        return result;
+      },
+    } as unknown as D1Database;
+    const requester={authenticated:true as const,principalType:"user" as const,
+      principalId:"user:owner",tenantId:"tenant:test"};
+    const result=await requestAgentMissionCancellation(racing,requester,{
+      missionId:"mission:test",reasonCode:"owner_requested",
+      idempotencyKey:"cancel-source-race:test:idem",
+    });
+    expect(result).toEqual({status:"conflict"});
+    expect(db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get())
+      .toEqual({source_revision:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_requests").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_mission_cancellation_events").get())
+      .toEqual({count:0});
+  });
+
+  test("cancellation request source revisions advance for mission, task and task-event changes", () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
+    const revision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
+    expect(revision()).toBe(0);
+    db.query("UPDATE agent_missions SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE mission_id='mission:test'").run();
+    expect(revision()).toBe(1);
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:test'").run();
+    expect(revision()).toBe(2);
+    const now=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_events
+      (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,
+       actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('cancel-source-revision:event','task:test','queued','queued','source_revision_test',
+       'system','system:test',?,'{}','cancel-source-revision:event:idem',?)`)
+      .run("b".repeat(64),now);
+    expect(revision()).toBe(3);
+    expect(()=>db.query("UPDATE agent_mission_cancellation_request_source_revisions SET source_revision=source_revision+2 WHERE mission_id='mission:test'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").run()).toThrow();
+  });
+
   test("mission cancellation preserves a committed independently verified effect on a succeeded task", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:effect-reviewer'),('user:cancel-reviewer')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
