@@ -512,6 +512,90 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:0});
   });
 
+  test("rejects no-approval authorization after its capability grant is revoked", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:no-approval-revoked-grant",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:no-approval-revoked-grant",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:no-approval-revoked-grant",
+    });
+    expect(started.status).toBe("started");
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"grant revocation must fence authorization"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+90,
+      idempotencyKey:"effect:no-approval-revoked-grant",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_capability_grants SET status='revoked',revoked_at_epoch_seconds=? WHERE grant_id='grant:test'")
+      .run(Math.floor(Date.now()/1000));
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:no-approval-revoked-grant",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after the bound lease is released", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:no-approval-released-lease",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:no-approval-released-lease",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:no-approval-released-lease",
+    });
+    expect(started.status).toBe("started");
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"lease release must fence authorization"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+90,
+      idempotencyKey:"effect:no-approval-released-lease",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='test_release' WHERE lease_id=?")
+      .run(Math.floor(Date.now()/1000),claimed.leaseId);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:no-approval-released-lease",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:0});
+  });
+
   test("reconciles a running mission back to ready when queued work remains", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_missions SET status='running',updated_at_epoch_seconds=? WHERE mission_id='mission:test'").run(now);
