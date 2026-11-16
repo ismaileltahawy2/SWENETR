@@ -7,6 +7,7 @@ import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authentic
 import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
 import { revokeAgentVerifierCredential } from "../src/lib/agents/revoke-agent-verifier-credential.server";
 import { recordAgentEffectVerificationEvidence } from "../src/lib/agents/record-agent-effect-verification-evidence.server";
+import { D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
 let sqlite: Database;
 const migration = readFileSync(
@@ -15,6 +16,10 @@ const migration = readFileSync(
 );
 const rotationMigration = readFileSync(
   join(import.meta.dir, "../migrations/0205_agent_verifier_credential_rotation.sql"),
+  "utf8",
+);
+const envelopeMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0225_agent_verifier_secret_envelopes.sql"),
   "utf8",
 );
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
@@ -173,6 +178,7 @@ function seed() {
   `);
   sqlite.exec(migration);
   sqlite.exec(rotationMigration);
+  sqlite.exec(envelopeMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
@@ -192,6 +198,72 @@ beforeEach(() => {
   seed();
 });
 afterEach(() => sqlite.close());
+
+describe("encrypted verifier credential secret envelopes", () => {
+  test("stores only authenticated ciphertext and resolves only the exact verifier grant and attempt", async () => {
+    const rootKey = crypto.getRandomValues(new Uint8Array(32));
+    const rootKeyBase64Url = Buffer.from(rootKey).toString("base64url");
+    const store = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-v1",
+      rootKeyBase64Url,
+    }, () => now());
+    const plaintext = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
+    const reference = "swenetr/agent-verifiers/envelope-test/v2";
+    const identity = {
+      reference,
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      credentialVersion: 2,
+    };
+    await store.put({ ...identity, secret: plaintext });
+    const row = sqlite.query(
+      "SELECT root_key_id,verifier_id,verifier_grant_id,attempt_id,effect_id,secret_ciphertext FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(reference) as {
+      root_key_id: string; verifier_id: string; verifier_grant_id: string;
+      attempt_id: string; effect_id: string; secret_ciphertext: Uint8Array;
+    };
+    expect(row.root_key_id).toBe("verifier-root-v1");
+    expect(row.verifier_id).toBe(identity.verifierId);
+    expect(row.verifier_grant_id).toBe(identity.verifierGrantId);
+    expect(row.attempt_id).toBe(identity.attemptId);
+    expect(row.effect_id).toBe(identity.effectId);
+    expect(Buffer.from(row.secret_ciphertext).includes(Buffer.from(plaintext))).toBe(false);
+
+    const resolved = await store.resolve({
+      verifierId: identity.verifierId,
+      verifierVersion: identity.verifierVersion,
+      credentialReference: reference,
+      credentialVersion: identity.credentialVersion,
+      verifierGrantId: identity.verifierGrantId,
+      attemptId: identity.attemptId,
+      effectId: identity.effectId,
+    });
+    expect(resolved).toEqual(plaintext);
+    resolved?.fill(0);
+    await expect(store.resolve({
+      verifierId: identity.verifierId,
+      verifierVersion: identity.verifierVersion,
+      credentialReference: reference,
+      credentialVersion: identity.credentialVersion,
+      verifierGrantId: "verifier-grant:substituted",
+      attemptId: identity.attemptId,
+      effectId: identity.effectId,
+    })).rejects.toThrow("does not match");
+    await store.delete({ reference });
+    expect(await store.resolve({
+      verifierId: identity.verifierId,
+      verifierVersion: identity.verifierVersion,
+      credentialReference: reference,
+      credentialVersion: identity.credentialVersion,
+      verifierGrantId: identity.verifierGrantId,
+      attemptId: identity.attemptId,
+      effectId: identity.effectId,
+    })).toBeNull();
+  });
+});
 
 describe("independent verifier bearer authentication", () => {
   test("authenticates only the exact verifier, grant, attempt and digests", async () => {
