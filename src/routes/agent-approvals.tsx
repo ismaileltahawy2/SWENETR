@@ -276,6 +276,7 @@ function HumanAgentApprovalsPage() {
             <>
               <h3>حالة المصالحة</h3>
               <dl className="sw-owner-module-grid">
+                <div className="sw-owner-module"><dt>معرف القضية</dt><dd>{taskReviewDetail.reconciliation.caseId}</dd></div>
                 <div className="sw-owner-module"><dt>حالة القضية</dt><dd>{taskReviewDetail.reconciliation.caseStatus}</dd></div>
                 <div className="sw-owner-module"><dt>تصنيف الأدلة</dt><dd>{taskReviewDetail.reconciliation.aggregateClassification ?? "غير متاح"}</dd></div>
                 <div className="sw-owner-module"><dt>إصدار الأدلة</dt><dd>{taskReviewDetail.reconciliation.evidenceVersion}</dd></div>
@@ -283,6 +284,7 @@ function HumanAgentApprovalsPage() {
                 <div className="sw-owner-module"><dt>محاولات التنفيذ</dt><dd>{taskReviewDetail.reconciliation.attemptCount ?? "—"}</dd></div>
                 <div className="sw-owner-module"><dt>أدلة التحقق</dt><dd>{taskReviewDetail.reconciliation.verificationCount ?? "—"}</dd></div>
                 <div className="sw-owner-module"><dt>بصمة لقطة الأدلة</dt><dd><code>{taskReviewDetail.reconciliation.evidenceSha256 ?? "غير متاحة"}</code></dd></div>
+                <div className="sw-owner-module"><dt>تاريخ حفظ اللقطة</dt><dd>{taskReviewDetail.reconciliation.snapshotCreatedAtEpochSeconds === null ? "لم تُحفظ بعد" : formatTime(taskReviewDetail.reconciliation.snapshotCreatedAtEpochSeconds)}</dd></div>
                 <div className="sw-owner-module"><dt>الفترة المرصودة</dt><dd>{taskReviewDetail.reconciliation.observedFromEpochSeconds === null || taskReviewDetail.reconciliation.observedThroughEpochSeconds === null
                   ? "غير متاحة"
                   : formatTime(taskReviewDetail.reconciliation.observedFromEpochSeconds) + " — " + formatTime(taskReviewDetail.reconciliation.observedThroughEpochSeconds)}</dd></div>
