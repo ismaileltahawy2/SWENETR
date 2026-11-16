@@ -5923,14 +5923,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Repeated aggregate canonical-product stock check, exact-one-open-stockout-episode check, and verified canonical manufacturing-year binding inside the atomic hop INSERT.
 - [x] CircleCI `ci/circleci: verify` passed at `a4b9379a3d2fe261044915c51ce44640f443a9a8` and `8d4ddf2cfd274c2a453b2a20982e0379f6409ce6`.
-- [ ] Worker RPC acceptance at four persisted hops and safe fifth-hop rejection remains open (issue #73); no claim of end-to-end maximum-depth coverage.
+- [x] Superseded by the 2026-11-16 four-hop Worker RPC acceptance checkpoint below; issue #73 is closed after exact-commit CI verification.
 
 
 ### Journey path resolution guard parity — 2026-11-16
 
 - [x] Journey path discovery and atomic hop persistence now revalidate aggregate canonical-product stock, exactly one open stockout episode, verified identity/year consistency, and initial receiver canonical identity.
 - [x] CircleCI `ci/circleci: verify` passed at `c69de79019e3678c53dfb08da4106af4f0efc118` and `7cf5ea2da2cad7984a055045775ae903f0d791d8`.
-- [ ] Four-hop Worker RPC acceptance and fifth-hop no-mutation proof remain pending under issue #73.
+- [x] Superseded: four-hop acceptance and fifth-hop no-mutation proof passed through the actual local Worker/D1 RPC harness; issue #73 is closed.
 
 
 ### Four-hop stockout journey Worker RPC acceptance — 2026-11-16
@@ -5946,14 +5946,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Worker/D1 integration now reads the earlier fulfilled A→B order after B→C is created and verifies its original one-hop snapshot hash, JSON length, journey hop count and route ID remain unchanged.
 - [x] CircleCI `ci/circleci: verify` passed at `f4c969428af00c6922362ad9b01983ba82e89ef3`: https://app.circleci.com/workflow/e8442ad4-8a64-4c0f-a93a-0d68510d13e8/job/b3a38aab-e77a-4092-af85-b91f54e31ebd.
-- [ ] Issue #61 remains open for separate-chain isolation and complete manual/system-recommended parity evidence.
+- [x] Superseded: separate-chain isolation and manual/system-recommended parity were verified through Worker/D1; issue #61 is closed.
 
 
 ### Same-canonical independent route graph isolation — 2026-11-16
 
 - [x] Worker/D1 suite creates an independent F→G route with the same canonical identity/year as the A-rooted multi-hop graph; cross-graph resolution to B→C is rejected with no partial session/hops, while F→G resolves independently to one hop.
 - [x] CircleCI `ci/circleci: verify` passed at `f20055d790425f24e6ba1f09014df3f248a198b3`: https://app.circleci.com/workflow/9e63c2b9-91d8-41c9-a300-2ff3a9160302/job/83a964d1-3fb6-432a-be9f-585b2bd66708.
-- [ ] Manual/system-recommended parity remains a separate Issue #61 acceptance item.
+- [x] Manual/system-recommended parity is verified at `ae371f5f97801163f8507a298f675535b54c2b1c`; issue #61 is closed.
 
 
 ### Public route recommendation eligibility revalidation — 2026-11-16
