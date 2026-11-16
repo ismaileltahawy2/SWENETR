@@ -14,7 +14,8 @@ CREATE UNIQUE INDEX idx_agent_task_review_resolution_case
 
 CREATE TRIGGER trg_agent_task_review_resolution_requires_current_snapshot
 BEFORE INSERT ON agent_task_review_resolutions
-WHEN NEW.reconciliation_case_id IS NULL
+WHEN NEW.created_at_epoch_seconds > CAST(strftime('%s','now') AS INTEGER)
+  OR NEW.reconciliation_case_id IS NULL
   OR NEW.reconciliation_evidence_version IS NULL
   OR NEW.reconciliation_evidence_version<1
   OR NEW.reviewer_grant_id IS NULL
