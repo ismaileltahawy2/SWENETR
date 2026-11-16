@@ -337,6 +337,98 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+  test("authorizes and executes a no-approval effect only with immutable live authorization evidence", async () => {
+    const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
+    const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:no-approval:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:no-approval:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:no-approval:idem",
+    });
+    expect(started.status).toBe("started");
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"no-approval capability path"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+90,
+      idempotencyKey:"effect:no-approval:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+
+    expect(()=>db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId)).toThrow();
+    const wrongToken=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:"not-the-lease-token",idempotencyKey:"no-approval:authorize:idem",
+    });
+    expect(wrongToken.status).toBe("not_authorized");
+
+    const authorized=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:authorize:idem",
+    });
+    expect(authorized.status).toBe("authorized");
+    if(authorized.status!=="authorized") return;
+    expect(db.query("SELECT status,approval_class,approval_id FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({status:"authorized",approval_class:"none",approval_id:null});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:1});
+    expect(()=>db.query("UPDATE agent_effect_no_approval_authorizations SET workload_id='workload:other' WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
+    expect(()=>db.query("DELETE FROM agent_effect_no_approval_authorizations WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
+
+    const replay=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:authorize:idem",
+    });
+    expect(replay).toEqual({status:"already_authorized",effectId:prepared.effectId,authorizationId:authorized.authorizationId});
+
+    const readable=await readAuthorizedAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,
+    });
+    expect(readable.status).toBe("ok");
+    if(readable.status==="ok"){
+      expect(readable.effect.approvalClass).toBe("none");
+      expect(readable.effect.approvalId).toBeNull();
+      expect(readable.effect.payload).toEqual({annotation:"no-approval capability path"});
+      expect(readable.effect.effectSha256).toBe(prepared.effectSha256);
+    }
+    const wrongRead=await readAuthorizedAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:"wrong-token",
+    });
+    expect(wrongRead.status).toBe("not_authorized");
+
+    const execution=await beginAgentEffectExecution(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:execution:idem",
+    });
+    expect(execution.status).toBe("started");
+    if(execution.status!=="started") return;
+    const executionReplay=await beginAgentEffectExecution(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:execution:idem",
+    });
+    expect(executionReplay).toEqual({status:"already_started",attemptId:execution.attemptId,effectId:prepared.effectId});
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({status:"executing"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_execution_attempts WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect.authorized_without_approval' AND entity_id=?").get(prepared.effectId))
+      .toEqual({count:1});
+  });
+
   test("reconciles a running mission back to ready when queued work remains", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_missions SET status='running',updated_at_epoch_seconds=? WHERE mission_id='mission:test'").run(now);
