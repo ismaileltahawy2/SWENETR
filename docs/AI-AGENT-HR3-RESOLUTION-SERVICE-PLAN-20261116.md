@@ -275,3 +275,16 @@ This supersedes the earlier pending committed-effect preservation checkbox. HR3 
 - [ ] No migration, service change, API/UI exposure, production D1 migration or deployment has been performed for HR3j.
 
 Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remains an explicit open hardening gap. The existing HR3g post-insert invalidation and HR3i post-approval quiescence revision mechanisms remain unchanged.
+
+## HR3j — cancellation-request snapshot race implementation closeout (2026-11-16)
+
+- [x] Added migration `0216_agent_mission_cancellation_request_source_revision.sql`, creating a mission-scoped monotonic revision ledger for existing and newly created missions.
+- [x] Added source-revision advancement triggers for mission UPDATE; task INSERT/UPDATE; dispatch INSERT/UPDATE; lease INSERT/UPDATE; task-event INSERT; effect-intent INSERT/UPDATE; execution-attempt INSERT/UPDATE; and verification-evidence INSERT.
+- [x] Updated `requestAgentMissionCancellation` to read the source revision in the same D1 evidence batch, include it in the canonical snapshot/request hashes, persist schema version `v2`, and conditionally INSERT only while the exact revision remains current.
+- [x] Added a database insert guard for exact current revision binding. Historical immutable `v1` requests are preserved and receive an append-only invalidation record during migration so they cannot be approved as if they had revision-bound evidence.
+- [x] Added regression coverage for a pre-INSERT source mutation race, revision advancement for mission/task/task-event changes, and the existing end-to-end committed-effect cancellation path.
+- [x] CircleCI `ci/circleci: verify` passed on implementation/test commit `7d099da549d173a2b34cab03e28d4faf8d83e115` and final migration hardening commit `a4cd1fb4693ea42952bd3102ec01f861b9e3c1d6`.
+- [ ] More granular per-operation revision assertions and a dedicated legacy-v1 migration regression remain recommended follow-up coverage; do not claim those tests are present.
+- [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
+
+The HR3f pre-INSERT snapshot race is closed at repository level by a revision compare-and-set and an independent database guard. HR3g post-INSERT invalidation remains active.
