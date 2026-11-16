@@ -6096,3 +6096,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended the populated historical-upgrade fixture to reject an initial value of 99 for a new verifier, accept version 1, and verify the allocator trigger creates its corresponding reservation.
 - [x] Updated the verifier integration fixture to apply migration 0232.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 historical-upgrade/recovery remains untested.
+
+
+### Verifier allocator retention invariant — 2026-11-16
+
+- [x] A follow-up lifecycle audit found that the verifier allocator, unlike the workload counter, had no DELETE guard. Deleting it could permit reuse of a reserved-but-not-yet-committed credential version.
+- [x] Added forward-only migration `0233_agent_verifier_credential_allocator_no_delete.sql` to retain verifier allocator rows permanently.
+- [x] Extended the historical reservation upgrade fixture to prove deletion is rejected and the allocator value remains unchanged; updated the verifier integration fixture to apply 0233.
+- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
