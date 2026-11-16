@@ -145,6 +145,23 @@ export async function authorizeNoApprovalAgentEffect(
 
   if (!row) return { status: "not_found" };
   if (row.lease_token_sha256 !== tokenHash) return { status: "not_authorized" };
+  const liveAuthority = row.approval_class === "none" && row.approval_id === null &&
+    row.approval_count === 0 && row.lease_released_at === null &&
+    row.lease_expires_at > now && row.lease_expires_at >= row.expires_at_epoch_seconds &&
+    row.task_status === "running" && row.current_lease_id === row.lease_id &&
+    row.execution_started_at !== null &&
+    (row.task_deadline === null || row.task_deadline >= row.expires_at_epoch_seconds) &&
+    row.dispatch_status === "claimed" && row.dispatch_expires_at > now &&
+    row.dispatch_expires_at >= row.expires_at_epoch_seconds &&
+    row.workload_status === "active" && row.workload_not_before <= now &&
+    row.workload_expires_at > now && row.workload_expires_at >= row.expires_at_epoch_seconds &&
+    row.agent_status === "active" && row.grant_status === "active" &&
+    row.grant_not_before <= now && row.grant_expires_at > now &&
+    row.grant_expires_at >= row.expires_at_epoch_seconds &&
+    row.capability_status === "active" && row.capability_approval_class === "none" &&
+    row.policy_decision === "allow" && row.policy_created_at <= now &&
+    (row.policy_expires_at === null || row.policy_expires_at >= row.expires_at_epoch_seconds) &&
+    row.expires_at_epoch_seconds > now;
 
   const existing = await db.prepare(
     `SELECT authorization.authorization_id,authorization.effect_id,authorization.workload_id,
@@ -157,7 +174,7 @@ export async function authorizeNoApprovalAgentEffect(
   ).bind(input.effectId,input.idempotencyKey).first<ExistingAuthorizationRow>();
 
   if (existing) {
-    if (existing.effect_id !== input.effectId || existing.workload_id !== principal.workloadId ||
+    if (!liveAuthority || existing.status !== "authorized" || existing.effect_id !== input.effectId || existing.workload_id !== principal.workloadId ||
         existing.agent_id !== principal.agentId || existing.lease_id !== input.leaseId ||
         existing.lease_generation !== input.leaseGeneration ||
         existing.effect_sha256 !== row.effect_sha256 ||
