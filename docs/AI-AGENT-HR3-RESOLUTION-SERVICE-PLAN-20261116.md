@@ -301,3 +301,12 @@ The HR3f pre-INSERT snapshot race is closed at repository level by a revision co
 - Verifier evidence UPDATE/DELETE are already rejected by its owning schema. The attempted update assertion in commit `8cc545855c3a46446040c36db544f37ae28de80a` failed CI and was reverted; corrected test commit `069d234f43c75dfc5eb91297e9a414663294b420` passed.
 - Migration 0217 no longer adds redundant verifier UPDATE/DELETE triggers. Verifier INSERT remains covered by the 0216 source revision and HR3g invalidation triggers.
 - Do not count verifier UPDATE/DELETE as supported mutations or claim they have dedicated revision triggers; they are blocked by the existing immutable evidence contract.
+
+## HR3k — no-approval effect authorization gap (2026-11-16)
+
+- [x] Source inspection confirms `prepareAgentEffect` stores `approval_class='none'` as `prepared` and returns `approvalRequired=false`, while `readAuthorizedAgentEffect` rejects `approval_class='none'` and requires `authorized`; `beginAgentEffectExecution` depends on that read gate.
+- [x] Added design contract: `docs/AI-AGENT-HR3K-NO-APPROVAL-EFFECT-AUTHORIZATION-20261116.md`.
+- [ ] Authorization service, read-gate extension, database guards and regression tests remain unimplemented.
+- [ ] No API/UI exposure, provider adapter execution, production D1 migration or deployment.
+
+Do not route no-approval capabilities through owner/human approval as a workaround. Implement only an exact live-authority CAS with an immutable authorization/audit record and database-level guard.
