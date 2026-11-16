@@ -6122,3 +6122,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added an integration regression that provisions three successive workload credentials and asserts versions 1, 2, 3 and counter value 4.
 - [x] Corrected the verifier historical-upgrade test so allocator deletion is asserted only after migration 0233 installs the retention trigger. The earlier assertion order was invalid; no production data was involved.
 - [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
+
+
+### Verifier allocator identity immutability — 2026-11-16
+
+- [x] Audit found that the verifier allocator's primary-key identity (`verifier_id`, `verifier_version`) could be changed independently of its append-only reservation history.
+- [x] Added forward-only migration `0236_agent_verifier_credential_allocator_identity_immutable.sql` to reject changes to either identity column.
+- [x] Extended both the verifier integration test and populated historical-upgrade fixture to assert identity re-keying is rejected.
+- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live verifier credential was changed.
