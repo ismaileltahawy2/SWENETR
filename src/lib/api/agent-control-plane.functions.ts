@@ -12,6 +12,7 @@ import { provisionAgentVerifierCredential as provisionVerifierCredential } from 
 import { createAgentVerifierSecretEnvelopeStore } from "../agents/create-agent-workload-secret-envelope-store.server";
 import { retryAgentVerifierSecretQuarantineCleanup as retryVerifierSecretCleanup } from "../agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import { inspectAgentEnvelopeRootKeyRetirement } from "../agents/inspect-agent-envelope-root-key-retirement.server";
+import { readAgentEnvelopeRetiringRootKeyIds } from "../agents/create-agent-workload-secret-envelope-store.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1345,6 +1346,12 @@ export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ meth
     setResponseHeader("Cache-Control", "private, no-store");
     setResponseHeader("Pragma", "no-cache");
     await requireConfiguredOwner();
+    const env = bindings();
+    const configuredRetiringIds = await readAgentEnvelopeRetiringRootKeyIds(env);
+    const configuredIdSet = new Set(configuredRetiringIds);
+    if (data.retiringRootKeyIds.some((id) => !configuredIdSet.has(id))) {
+      throw new Error("Every inspected key ID must exist in the configured retiring-key map.");
+    }
     const db = requireDatabase();
     const results = await inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds);
     return {
