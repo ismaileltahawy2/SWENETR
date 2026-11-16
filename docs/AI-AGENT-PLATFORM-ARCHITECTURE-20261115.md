@@ -313,3 +313,13 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 - [x] Simplified the regression fixture to isolate the original requester-without-grant bypass; replacement test commit: `fc2bbca059898f63c003af307feda0080da1e639`.
 - [ ] CI status for the replacement regression-test commit had not yet been reported at the latest check. See `docs/AI-AGENT-HR0-SOURCE-AUDIT-20261116.md` for the chronology; no test-pass claim is made.
+
+
+### HR1 task-level reconciliation evidence contract — 2026-11-16
+
+- [x] Defined the canonical task-level evidence snapshot across every effect intent, execution attempt, verifier observation, dispatch and lease; one per-effect success/negative observation cannot stand in for complete task reconciliation.
+- [x] Defined fail-closed aggregate classifications: `no_effect_proven`, `all_effects_applied`, `partial_effects`, `outcome_unknown`, `integrity_error` and `no_effects_prepared`.
+- [x] Specified provider consistency requirements, immutable/versioned evidence snapshots, invalidation triggers, exact reviewer decision binding and acceptance tests.
+- [x] Documented the contract in `docs/AI-AGENT-HR1-TASK-RECONCILIATION-EVIDENCE-CONTRACT-20261116.md`.
+- [x] CircleCI passed for the self-review regression test commit `fc2bbca059898f63c003af307feda0080da1e639`.
+- [ ] HR1 is a design artifact only; no schema, snapshot query, adapter, resolver rewrite or decision UI has been implemented. HR2a–HR4 remain open.
