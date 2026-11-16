@@ -2693,8 +2693,16 @@ describe("read-only task reconciliation evidence aggregation", () => {
       FROM agent_tasks WHERE task_id='task:test'`)
       .run();
     db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:post-request'").run();
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:post-request','task:test','workload:test','grant:test','decision:test',
+       1,?,?,'dispatch:post-request:idem')`).run(now,now+3600);
+    db.query("UPDATE agent_task_dispatches SET status='expired' WHERE dispatch_id='dispatch:post-request'").run();
     expect(db.query("SELECT source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=? ORDER BY source_table,source_id,operation")
       .all(result.requestId)).toEqual([
+        {source_table:"agent_task_dispatches",source_id:"dispatch:post-request",operation:"insert"},
+        {source_table:"agent_task_dispatches",source_id:"dispatch:post-request",operation:"update"},
         {source_table:"agent_task_events",source_id:"cancel-invalidate:event",operation:"insert"},
         {source_table:"agent_tasks",source_id:"task:post-request",operation:"insert"},
         {source_table:"agent_tasks",source_id:"task:post-request",operation:"update"},
