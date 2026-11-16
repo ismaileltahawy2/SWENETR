@@ -277,7 +277,7 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Exposed the aggregate health read model through an owner-authenticated GET server function. Owner identity is derived from the existing protected session + `SWENETR_OWNER_USER_ID` check; no client-supplied principal or permission flag is trusted.
 - [x] Added the operational health panel to `/agents`, including manual refresh, timestamp, status classification and bounded aggregate counters.
 - [x] The UI explicitly states that these are database/runtime-ledger indicators, not live external-provider connectivity checks. No polling, scheduler activation or external effects are enabled.
-- [ ] CI for the control-center integration pending.
+- [x] Branch-head CI verification: the owner control-center health integration is included in the verified branch state at `f05bd13b8223d0cf227263411d85b2115c6a816a` (`ci/circleci: verify` success).
 
 
 ### Failure-pattern and queue-aging signals — 2026-11-16
@@ -287,7 +287,7 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Repeated failures and approvals pending longer than one hour mark the aggregate health as degraded. Existing human-review and unknown-effect outcomes continue to require attention.
 - [x] Exposed the new aggregate signals in the owner `/agents` panel, with queue ages displayed in minutes.
 - [x] Regression coverage added for the rolling-hour repeated-failure threshold and healthy zero-value queue metrics.
-- [ ] CI pending for this extension. No automatic restart, retry, suspension, reviewer notification, effect execution or financial mutation was introduced.
+- [x] The failure-pattern and queue-aging extension is included in the verified branch state at `f05bd13b8223d0cf227263411d85b2115c6a816a` (`ci/circleci: verify` success). No automatic restart, retry, suspension, reviewer notification, effect execution or financial mutation was introduced.
 
 ### Quarantined task human-review inbox — read-only boundary (2026-11-16)
 
@@ -395,3 +395,9 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - Note: A separate verifier evidence-count tightening attempt failed CI without accessible logs and was reverted; do not infer its cause.
 - [x] HR4 read-only task-review detail is implemented: the server derives reviewer identity, checks exact live grant scope and task/mission tenant consistency, returns only allowlisted task/case/snapshot metadata plus a bounded 20-event timeline, verifies the current snapshot pointer/hash pair, and the `/agent-approvals` task section displays it without task decision controls. Tests cover exact reviewer access, payload/evidence JSON exclusion, absent evidence, blocked evidence and active-lease denial. CircleCI `verify` passed at `7ffe1069a3e17756b9d39a95a694096f8066d4e8`; final UI refinement passed at `dcdc864380c6bc8b639765f36471162876e5801e`; pointer/hash consistency passed at `a2b51c44e9f0ebad9478f94d58de3fc58241b9ea`; UI no-decision-control contract passed at `c0e57333c226549211098182cb8c659379bd5b56`.
 - [x] HR4 remains read-only; no task-resolution route has been exposed. No production D1 migration was needed.
+
+
+### Runtime health aggregation correction — 2026-11-16
+
+- [x] Excluded tasks without an assigned agent from the rolling-hour repeated-failure agent count. Unassigned failures remain visible through the general task/mission counters but can no longer be misrepresented as one repeatedly failing agent.
+- [x] CircleCI `verify` passed for exact branch commit `f05bd13b8223d0cf227263411d85b2115c6a816a`.
