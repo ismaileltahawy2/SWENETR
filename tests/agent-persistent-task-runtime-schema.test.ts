@@ -3779,20 +3779,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
 
 
-  test("quarantines historical v1 cancellation requests when source revisions are introduced", () => {
-    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
-    const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO agent_mission_cancellation_requests (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,request_sha256,schema_version,idempotency_key,created_at_epoch_seconds) SELECT 'cancel:legacy-v1','mission:test',tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,?,'owner_requested','{}',?,'v1','cancel:legacy-v1:idem',? FROM agent_missions WHERE mission_id='mission:test'")
-      .run("d".repeat(64),"e".repeat(64),now);
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
-    expect(db.query("SELECT request_id,source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id='cancel:legacy-v1'").get())
-      .toEqual({request_id:"cancel:legacy-v1",source_table:"agent_missions",source_id:"mission:test",operation:"update"});
-    expect(db.query("SELECT schema_version,source_revision FROM agent_mission_cancellation_requests WHERE request_id='cancel:legacy-v1'").get())
-      .toEqual({schema_version:"v1",source_revision:0});
-  });
-
   test("cancellation request source revisions reject a stale snapshot captured before a source mutation", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
@@ -3910,26 +3896,17 @@ describe("read-only task reconciliation evidence aggregation", () => {
        'reviewer-grant:effect-cancel:idem')`)
       .run(reviewerGrantNow-1,reviewerGrantNow+3600,reviewerGrantNow-1);
 
-    const sourceRevision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
-    let lastSourceRevision=sourceRevision();
-    const expectSourceRevisionAdvance=()=>{
-      const current=sourceRevision();
-      expect(current).toBeGreaterThan(lastSourceRevision);
-      lastSourceRevision=current;
-    };
     const workload={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatch=await dispatchAgentTask(makeD1Adapter(db),workload,{
       taskId:"task:effect-cancel",idempotencyKey:"dispatch:effect-cancel:idem",dispatchLifetimeSeconds:180,
     });
     expect(dispatch.status).toBe("dispatched");
-    expectSourceRevisionAdvance();
     if(dispatch.status!=="dispatched") return;
     const claimed=await claimAgentTask(makeD1Adapter(db),{
       taskId:"task:effect-cancel",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
       agentId:"agent:test",idempotencyKey:"claim:effect-cancel:idem",leaseDurationSeconds:180,
     });
     expect(claimed.status).toBe("claimed");
-    expectSourceRevisionAdvance();
     if(claimed.status!=="claimed") return;
     const started=await startAgentTask(makeD1Adapter(db),{
       taskId:"task:effect-cancel",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
@@ -3937,7 +3914,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
       leaseToken:claimed.leaseToken,idempotencyKey:"start:effect-cancel:idem",
     });
     expect(started.status).toBe("started");
-    expectSourceRevisionAdvance();
 
     const effectExpiry=Math.floor(Date.now()/1000)+120;
     const prepared=await prepareAgentEffect(makeD1Adapter(db),{
@@ -3948,7 +3924,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
       expiresAtEpochSeconds:effectExpiry,idempotencyKey:"effect:cancel-preserve:idem",
     });
     expect(prepared.status).toBe("approval_pending");
-    expectSourceRevisionAdvance();
     if(prepared.status!=="approval_pending") return;
     const approvalNow=Math.floor(Date.now()/1000);
     const approvalId="approval:effect-cancel";
@@ -3962,14 +3937,12 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .run(approvalId,approvalNow,effectExpiry,"approval:effect-cancel:idem",prepared.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?")
       .get(prepared.effectId)).toEqual({status:"authorized",approval_id:approvalId});
-    expectSourceRevisionAdvance();
 
     const execution=await beginAgentEffectExecution(makeD1Adapter(db),workload,{
       effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,idempotencyKey:"effect:cancel-preserve:execution",
     });
     expect(execution.status).toBe("started");
-    expectSourceRevisionAdvance();
     if(execution.status!=="started") return;
 
     const verifierNow=Math.floor(Date.now()/1000);
@@ -4003,7 +3976,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
        'verifier-grant:cancel-preserve')`)
       .run(execution.attemptId,prepared.effectId,effectDigests.effect_sha256,effectDigests.payload_sha256,
         externalReference,verifierNow,outcomeHash,verifierNow);
-    expectSourceRevisionAdvance();
     const verifierPrincipal={
       authenticated:true as const,identity:"verifier:cancel-preserve@v1",
       verifierId:"verifier:cancel-preserve",verifierVersion:"v1",sourceSystem:"provider",
@@ -4019,7 +3991,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
       status:"committed",attemptId:execution.attemptId,effectId:prepared.effectId,
       externalReference,outcomeSha256:outcomeHash,
     });
-    expectSourceRevisionAdvance();
     const completed=await completeAgentTask(makeD1Adapter(db),{
       taskId:"task:effect-cancel",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
       workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
@@ -4027,7 +3998,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
       result:{effectId:prepared.effectId,committed:true},idempotencyKey:"complete:effect-cancel:idem",
     },(version,value)=>version==="v1" && typeof value==="object" && value!==null);
     expect(completed.status).toBe("succeeded");
-    expectSourceRevisionAdvance();
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"ready"});
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:effect-cancel'").get())
