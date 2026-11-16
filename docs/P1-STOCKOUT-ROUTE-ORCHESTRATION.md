@@ -173,15 +173,17 @@ This section supersedes the earlier statement that no Worker/API-level stockout-
 
 The suite is part of the branch's CircleCI Worker/RPC security job. These cases are local Wrangler D1 Worker integration, not remote/production D1 proof.
 
-### Remaining route-specific acceptance
+### Worker/D1 route-specific acceptance — completed
 
-- [x] Worker-level failure injection now aborts the receiving-merchant notification on a third route attempt and proves the route plus notification writes roll back; exact CI commit: `5c21fc00d131c6fc2c5e1dc9dfff777648c4b832`.
-- [x] A different authenticated merchant replays another merchant's idempotency key and receives a generic denial without the route ID; route and notification evidence remains unchanged; exact CI commit: `db493a036a9f0401ff2f73a342bdb135df9c8b0d`.
-- [x] Competing `createStockoutReferral` calls for the same origin/attempt produce exactly one attempt-2 route and exactly two recipient notifications; exact CI commit: `ade877aeb6d1e05828272cffff61b418ccf02b3a`.
-- [x] The actual Worker RPC creates attempt 3, emits both notifications, hides/pauses the origin listing, and returns an idempotent exact terminal replay without duplicate records; exact CI commit: `9502882c14cc51296c574510ff009c5300987984`.
-- [ ] Keep financial attribution separate: route/journey evidence does not itself create horizontal referral rewards. V3 loader/planner and the atomic V3 reserve settlement writer remain separate integration gates.
+- [x] Worker-level failure injection aborts the receiving-merchant notification on a third route attempt and proves the route plus notification writes roll back; CircleCI passed at `5c21fc00d131c6fc2c5e1dc9dfff777648c4b832`.
+- [x] A different authenticated merchant replays another merchant's idempotency key and receives a generic denial without the route ID; route and notification evidence remains unchanged; CircleCI passed at `db493a036a9f0401ff2f73a342bdb135df9c8b0d`.
+- [x] Competing `createStockoutReferral` calls for the same origin/attempt produce exactly one attempt-2 route and exactly two recipient notifications; CircleCI passed at `ade877aeb6d1e05828272cffff61b418ccf02b3a`.
+- [x] The actual Worker RPC creates attempt 3, emits both notifications, hides/pauses the origin listing, and returns an idempotent exact terminal replay without duplicate records; CircleCI passed at `9502882c14cc51296c574510ff009c5300987984`.
+- [x] Manual route selection and the public system-recommended option invoke the same `startStockoutRouteJourney` writer. The test compares their persisted first-hop product/merchant/identity/year/status evidence; CircleCI passed at `ae371f5f97801163f8507a298f675535b54c2b1c`.
+- [x] Public route recommendations and journey resolution share aggregate-stock, stockout-episode, ownership, canonical-identity and manufacturing-year guards; positive aggregate stock suppresses stale recommendations.
+- [x] Four-hop acceptance, fifth-hop rejection, exact/mismatched replay, earlier-order snapshot immutability and same-canonical independent graph isolation are verified through the actual local Worker/D1 RPC harness.
 
-All four completed cases passed the configured CircleCI verify job on their exact commits. No production D1 operation, payout, reserve release, or deployment is authorized.
+All listed route-specific Worker/D1 acceptance cases are covered by passing exact-commit CircleCI verify jobs. Financial attribution/reward settlement remains a separate integration gate and is not activated by route evidence. No production D1 operation, payout, reserve release, or deployment is authorized.
 
 
 ## Migration 0162 — merchant stockout episode and restock foundation
