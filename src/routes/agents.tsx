@@ -33,6 +33,7 @@ function AgentControlPlanePage() {
   const [retirementInspectionError, setRetirementInspectionError] = useState<string | null>(null);
   const [inspectingRetirement, setInspectingRetirement] = useState(false);
   const [loadingRetiringIds, setLoadingRetiringIds] = useState(false);
+  const [retiringKeyConfigurationStatus, setRetiringKeyConfigurationStatus] = useState<"configured" | "missing" | "active-missing" | null>(null);
 
   useEffect(() => {
     if (!oneTimeVerifierToken || verifierTokenExpiry === null) return;
@@ -97,8 +98,16 @@ function AgentControlPlanePage() {
       const result = await listConfiguredAgentEnvelopeRetiringRootKeyIds();
       setRetiringKeyIdsInput(result.retiringRootKeyIds.join("\\n"));
       setRetirementInspection(null);
-      if (result.retiringRootKeyIds.length === 0) {
-        setRetirementInspectionError("لا توجد مفاتيح قديمة مهيأة حالياً في Secrets Store.");
+      setRetiringKeyConfigurationStatus(
+        !result.activeRootKeyIdConfigured ? "active-missing" :
+        !result.retiringKeyMapConfigured ? "missing" : "configured",
+      );
+      if (!result.activeRootKeyIdConfigured) {
+        setRetirementInspectionError("معرّف المفتاح النشط غير مهيأ؛ لا يمكن اعتبار قائمة التقاعد مكتملة.");
+      } else if (!result.retiringKeyMapConfigured) {
+        setRetirementInspectionError("ربط مفاتيح التقاعد غير مهيأ؛ القائمة الفارغة لا تثبت عدم وجود مفاتيح قديمة.");
+      } else if (result.retiringRootKeyIds.length === 0) {
+        setRetirementInspectionError("خريطة مفاتيح التقاعد مهيأة لكنها لا تحتوي على مفاتيح قديمة.");
       }
     } catch {
       setRetirementInspectionError("تعذر قراءة قائمة معرّفات المفاتيح القديمة. لم يتم تحميل أي بيانات.");
@@ -605,6 +614,7 @@ function AgentControlPlanePage() {
               {inspectingRetirement ? "جارٍ فحص مراجع المفاتيح..." : "فحص المراجع في الجدولين"}
             </button>
           </form>
+          {retiringKeyConfigurationStatus && <p>حالة الإعداد: {retiringKeyConfigurationStatus === "configured" ? "روابط المعرّفات مهيأة" : retiringKeyConfigurationStatus === "missing" ? "خريطة المفاتيح القديمة غير مهيأة" : "معرّف المفتاح النشط غير مهيأ"}</p>}
           {retirementInspectionError && <p role="alert">{retirementInspectionError}</p>}
           {retirementInspection && (
             <>
