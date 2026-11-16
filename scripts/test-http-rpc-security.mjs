@@ -1549,7 +1549,46 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const fourHopReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MAX(hop_index)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + fourHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND append_idempotency_key='" + "stockout-journey-hop:10000000-0000-4000-8000-000000000056" + "') FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "';"]);
   if (!fourHopReplayState.includes("4|4|1|1")) throw new Error("Exact/mismatched fourth-hop replay changed the four-hop durable state: " + fourHopReplayState);
-  console.log("[http-rpc-security] four-hop journey accepted through authenticated Worker RPC with exact predecessor/identity snapshots; fifth hop rejected without any persisted side effect, and idempotent replay remained stable.");
+
+  // A second root with the same canonical identity/year must remain an independent route graph.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-origin-f';"]);
+  const independentRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin-f",
+    receivingProductId: "rpc-product-stockout-receiver-g",
+    idempotencyKey: "10000000-0000-4000-8000-000000000058",
+  }, { cookie: "swenetr_session=rpc-session-merchant-f" });
+  if (independentRoute.response.status >= 500 || !(independentRoute.okValue?.t === 2 && independentRoute.okValue?.s === 2)) {
+    throw new Error("Independent merchant F could not create a same-identity route in its own chain: HTTP " + independentRoute.response.status + " " + independentRoute.body.slice(0, 900));
+  }
+  const independentRouteId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000058';"]).match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!independentRouteId) throw new Error("Could not recover independent F-to-G route ID.");
+  const crossChainStartKey = "10000000-0000-4000-8000-000000000059";
+  const crossChainStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: independentRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: crossChainStartKey,
+  });
+  if (crossChainStart.response.status >= 500 || crossChainStart.okValue?.s !== 3) {
+    throw new Error("Journey resolver mixed an unrelated same-canonical route graph into the independent F-to-G chain: HTTP " + crossChainStart.response.status + " " + crossChainStart.body.slice(0, 900));
+  }
+  const crossChainRejectedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + crossChainStartKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_route_chain_sessions s ON s.id=h.journey_id WHERE s.idempotency_key='stockout-journey-start:" + crossChainStartKey + "');"]);
+  if (!crossChainRejectedState.includes("0|0")) throw new Error("Rejected cross-chain resolution left a partial session or hop: " + crossChainRejectedState);
+  const independentStartKey = "10000000-0000-4000-8000-000000000060";
+  const independentStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: independentRouteId,
+    terminalRouteId: independentRouteId,
+    idempotencyKey: independentStartKey,
+  });
+  if (independentStart.response.status >= 500 || !(independentStart.okValue?.t === 2 && independentStart.okValue?.s === 2)) {
+    throw new Error("Independent F-to-G chain could not resolve on its own: HTTP " + independentStart.response.status + " " + independentStart.body.slice(0, 900));
+  }
+  const independentJourneyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(h.hop_index)||'|'||MAX(h.hop_index)||'|'||COUNT(DISTINCT h.route_id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops other JOIN stockout_route_chain_sessions os ON os.id=other.journey_id WHERE os.starting_route_id='" + persistedRouteId + "' AND other.route_id='" + independentRouteId + "') FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id WHERE s.idempotency_key='stockout-journey-start:" + independentStartKey + "';"]);
+  if (!independentJourneyState.includes("1|1|1|1|0")) throw new Error("Independent same-canonical journey did not remain a single isolated F-to-G hop: " + independentJourneyState);
+  console.log("[http-rpc-security] four-hop journey accepted; fifth hop rejected without side effects; exact/mismatched replay verified; independent same-canonical chain could not mix route graphs.");
   const firstMultiHopEntitlements = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + multiHopOrderId + "' ORDER BY merchant_id;"]);
   if (!firstMultiHopEntitlements.includes("rpc-merchant-a|3|1|2|1|eligible_within_post_stockout_allowance")
