@@ -25,15 +25,16 @@ export async function inspectAgentEnvelopeRootKeyRetirement(
 
   const results: AgentEnvelopeRootKeyRetirementCount[] = [];
   for (const rootKeyId of retiringRootKeyIds) {
-    const workload = await db.prepare(
-      "SELECT COUNT(*) AS envelope_count FROM agent_workload_secret_envelopes WHERE root_key_id=?",
-    ).bind(rootKeyId).first<{ envelope_count: number }>();
-    const verifier = await db.prepare(
-      "SELECT COUNT(*) AS envelope_count FROM agent_verifier_secret_envelopes WHERE root_key_id=?",
-    ).bind(rootKeyId).first<{ envelope_count: number }>();
+    const counts = await db.prepare(
+      "SELECT (SELECT COUNT(*) FROM agent_workload_secret_envelopes WHERE root_key_id=?) AS workload_envelope_count, " +
+      "(SELECT COUNT(*) FROM agent_verifier_secret_envelopes WHERE root_key_id=?) AS verifier_envelope_count",
+    ).bind(rootKeyId, rootKeyId).first<{
+      workload_envelope_count: number;
+      verifier_envelope_count: number;
+    }>();
 
-    const workloadEnvelopeCount = workload?.envelope_count;
-    const verifierEnvelopeCount = verifier?.envelope_count;
+    const workloadEnvelopeCount = counts?.workload_envelope_count;
+    const verifierEnvelopeCount = counts?.verifier_envelope_count;
     if (!Number.isSafeInteger(workloadEnvelopeCount) || workloadEnvelopeCount! < 0 ||
         !Number.isSafeInteger(verifierEnvelopeCount) || verifierEnvelopeCount! < 0) {
       throw new Error("Root-key retirement inspection returned an invalid envelope count.");
