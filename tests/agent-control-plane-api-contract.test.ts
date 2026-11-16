@@ -11,6 +11,15 @@ const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-app
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("refreshes verifier quarantine state with the other owner overview data", () => {
+    const start = page.indexOf("async function refreshOverview()");
+    const end = page.indexOf("\n  }", start);
+    const refresh = page.slice(start, end);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(refresh).toContain("[result, grantResult, healthResult, quarantineResult]");
+    expect(refresh).toContain("listAgentVerifierSecretQuarantine()");
+    expect(refresh).toContain("setVerifierQuarantine(quarantineResult.quarantinedSecrets)");
+  });
   test("exposes workload revocation only through the configured owner session", () => {
     const start = api.indexOf("export const revokeAgentWorkloadCredential");
     const handler = api.slice(start);
