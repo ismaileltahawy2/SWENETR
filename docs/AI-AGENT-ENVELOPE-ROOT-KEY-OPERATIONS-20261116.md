@@ -168,3 +168,4 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 
 - Both workload and verifier rewrap implementations now fail closed if the D1 selection result omits its result array or the post-batch remaining count is missing, negative, or not a safe integer. This prevents malformed D1 responses from being normalized into a false zero-remaining result. Regression coverage checks malformed selection responses for both envelope families.
 - Additional regression coverage now verifies that invalid post-rewrap remaining counts are rejected for both workload and verifier stores; a malformed count cannot be reported as successful completion.
+- Retirement inspection tests also cover missing, negative, non-finite, and unsafe integer counts in either envelope family; all such responses fail closed rather than producing an eligible result.
