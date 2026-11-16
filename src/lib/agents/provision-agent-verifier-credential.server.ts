@@ -10,7 +10,10 @@ import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentVerifierSecretStore {
   /** Must consume/copy or encrypt the caller-owned bytes before resolving. */
-  put(input: { reference: string; secret: Uint8Array }): Promise<void>;
+  put(input: {
+    reference: string; secret: Uint8Array; verifierId: string; verifierVersion: string;
+    verifierGrantId: string; attemptId: string; effectId: string; credentialVersion: number;
+  }): Promise<void>;
   /** Must be idempotent and remove partial writes even when put rejected. */
   delete(input: { reference: string }): Promise<void>;
 }
@@ -250,7 +253,12 @@ export async function provisionAgentVerifierCredential(
   let secretWriteAttempted=false;
   try {
     secretWriteAttempted=true;
-    await secretStore.put({reference:credentialReference,secret});
+    await secretStore.put({
+      reference: credentialReference, secret,
+      verifierId: input.verifierId, verifierVersion: input.verifierVersion,
+      verifierGrantId: input.verifierGrantId, attemptId: input.attemptId,
+      effectId: input.effectId, credentialVersion,
+    });
     const results=await db.batch([
       db.prepare(
         `INSERT INTO agent_verifier_credentials
