@@ -1481,6 +1481,26 @@ describe("persistent agent task runtime migration 0186", () => {
     const wrongScope = await resolveAgentTaskReview(makeD1Adapter(db), reviewer, input, async () => true);
     expect(wrongScope.status).toBe("not_authorized");
 
+    // Even an exact reviewer grant must not let the mission requester review
+    // their own quarantined task.
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
+      VALUES ('reviewer-grant:requester-self','user:owner','tenant:test','cap:resolve-review','record','record:resolve',
+       'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:requester-self:idem')`).run(now - 10, now + 300, now - 10);
+    let requesterEvidenceVerifierCalled = false;
+    const selfReview = await resolveAgentTaskReview(makeD1Adapter(db), {
+      authenticated: true, userId: "user:owner", tenantId: "tenant:test",
+      canReviewTenantTasks: true,
+    }, { ...input, idempotencyKey: "review:requester-self:idem" }, async () => {
+      requesterEvidenceVerifierCalled = true;
+      return true;
+    });
+    expect(selfReview.status).toBe("not_authorized");
+    expect(requesterEvidenceVerifierCalled).toBe(false);
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:resolve-exact'").get())
+      .toEqual({ status: "needs_human_review" });
+
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,
        status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,created_at_epoch_seconds,idempotency_key)
