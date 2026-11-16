@@ -24,6 +24,7 @@ import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.se
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
+import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
@@ -583,6 +584,23 @@ describe("persistent agent task runtime migration 0186", () => {
     }});
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"failed"});
+  });
+
+  test("scheduled recovery coordinator discovers persisted tenant work and applies a global cap", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:scheduled','task:test','workload:test','grant:test','decision:test',1,100,101,'dispatch:scheduled:idem')").run();
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id='dispatch:scheduled',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const summary=await runScheduledMissionRecovery(makeD1Adapter(db),1);
+    expect(summary).toEqual({
+      tenantsExamined:1,examined:1,dispatchesExpired:1,leasesExpired:0,
+      tasksQuarantinedForReview:0,conflicts:0,
+    });
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"failed"});
+  });
+
+  test("scheduled recovery coordinator rejects an unsafe batch size", async () => {
+    await expect(runScheduledMissionRecovery(makeD1Adapter(db),26)).rejects.toThrow();
   });
 
   test("recovery sweep quarantines an expired running lease and updates its mission", async () => {
