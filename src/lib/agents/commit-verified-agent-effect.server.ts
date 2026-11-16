@@ -418,7 +418,7 @@ export async function commitVerifiedAgentEffect(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,'verifier',?,'agent.effect.committed_after_independent_verification',
+         SELECT ?,'system',?,'agent.effect.committed_after_independent_verification',
            'agent_effect_execution_attempt',?,?,?,?,?
          WHERE EXISTS (
            SELECT 1 FROM agent_effect_execution_attempts attempt
