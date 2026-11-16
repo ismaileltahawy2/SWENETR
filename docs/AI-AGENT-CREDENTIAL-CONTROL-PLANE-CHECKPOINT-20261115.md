@@ -70,3 +70,18 @@ No production D1 migration, account secret, binding, deployment, owner issuance 
 - [x] Added a dedicated race regression for deletion between envelope selection and the rewrap batch.
 - [x] CircleCI verify passed for implementation commit `19800d58a4ea2869e9a949c119559fdf7a43bafc`, race-test commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`, and the initial security-review documentation commit `821e600e8f3f3d07853c701e9b4893e5d315d1ea`.
 - [ ] Production root-key binding, recovery drill, owner-authenticated issuance/revocation API, one-time delivery channel, production migration and deployment remain open.
+
+
+## In-memory credential secret minimization — 2026-11-16
+
+A security review found that the bearer verifier imported the resolved HMAC secret into Web Crypto but left the resolver-returned byte buffer intact. The verifier now zeroes that caller-owned buffer immediately after key import, including the short-secret rejection path. The resolver contract explicitly requires a fresh, caller-owned buffer rather than a shared cache buffer. Tests assert zeroization on both successful import and undersized-secret rejection. The envelope writer also now zeroes its transient raw DEK if Web Crypto key import or subsequent encryption fails.
+
+Verified implementation commits:
+- `a520ab46e49142a40abc0e187e533a455c8cedd6` — verifier secret-buffer zeroization; CircleCI verify passed.
+- `84ea1b83b347d545c9e889bd5013cb9184b72692` — success-path zeroization regression; CircleCI verify passed.
+- `ceb0408688b7d1434ae7c48d8a848bf166f29093` — resolver fixtures return isolated buffers; CircleCI verify passed.
+- `873f13784ae05fd95ec1a68b411a02da5ddc7b51` — DEK cleanup on import failure; CircleCI verify passed.
+- `35e3e3a583c92ed7f68b24f68e9feb3187f09c80` — undersized-secret zeroization regression; CI was pending at the time this note was drafted.
+- `cd867e767ecaea3f2a5c866ac0054a9562de29ff` — resolver ownership contract; CI status to be checked.
+
+This reduces avoidable in-memory exposure; it does not guarantee immediate physical erasure of all runtime copies managed internally by the JavaScript engine or Web Crypto.
