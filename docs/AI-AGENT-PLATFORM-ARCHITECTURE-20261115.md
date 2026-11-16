@@ -355,7 +355,7 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 - [x] Follow-up architecture documentation commit `d81adea612482c8415713955eaf4eb932add249e` also passed CircleCI `verify`.
 - [x] Added integration assertions to the existing persisted execution lifecycle fixture: an abandoned attempt remains `outcome_unknown`; after a valid independent `confirmed_applied` verifier observation, the effect is assessed as applied while the task aggregate remains `partial_effects` because another prepared effect has not been applied. CircleCI passed for the coverage commit `66ca6dd69c06df08a1acc234fe96f0d0546379e0`.
-- [ ] HR2c remains: add explicit persisted fixtures for `no_effect_proven` and `integrity_error`, and verify stale evidence snapshots are rejected after task/lease/dispatch changes. Keep the current reader read-only.
+- [ ] HR2c remaining coverage: add explicit persisted fixtures for `no_effect_proven` and `integrity_error`; prove the invalidation behavior for lease, effect-intent, attempt and verifier-evidence changes. Keep the reader read-only.
 
 
 - [x] Corrected two aggregation semantics: a claimed dispatch is not counted as an unclaimed live dispatch; a persisted independent `confirmed_applied` observation on an `outcome_unknown` attempt is recognized as applied evidence pending finalization, rather than misclassified as an integrity error. Correction commit `13ddd4512c77366dea69a638c29f323dab67e821` passed CircleCI.
@@ -370,4 +370,11 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Rejects malformed lease/dispatch identity, generation, sequence and expiry data; rejects verifier observations timestamped after the requested observation time.
 - [x] Corrected the observation interval so future lease/dispatch expiry deadlines are not misreported as evidence observation timestamps.
 - [x] CircleCI `verify` passed for the atomic-read implementation commit `6ccf72b0a546cfcc425a87ec9958ffa3764d650b`, validation commit `ef621c17c43e0a990b83487f30c53879f3c81175`, and regression-test commit `83c39a7e3d50dcf4302f40cfda1e82376923007b`.
-- [ ] HR2c remains open: migration 0208 currently binds snapshots to task version/input/policy, but does not yet invalidate a `ready_for_review` case when later lease, dispatch, effect-attempt, or verifier-evidence rows are appended. A source-change invalidation guard and its SQLite tests are required before the evidence snapshot can be treated as freshness-complete.
+### HR2c — persisted evidence freshness invalidation — 2026-11-16
+
+- [x] Added `migrations/0209_agent_reconciliation_evidence_invalidation.sql`.
+- [x] A review-ready case is moved to `blocked` when its quarantined task version/status/policy changes, or when effect-intent, lease, dispatch, execution-attempt, or verifier-evidence rows are inserted or updated.
+- [x] Each invalidation appends an immutable case event tied to the current evidence version and digest. Historical snapshots are retained; invalidation does not resolve the task, retry work, or authorize a provider action.
+- [x] SQLite regression tests cover task-version changes and a newly inserted dispatch; both prove the case is blocked while the original snapshot remains stored.
+- [x] CircleCI `verify` passed for migration/test commit `a460d4c5e7ef4c6fc296b39f3e700b59af35ae70`.
+- [ ] Remaining HR2c acceptance coverage: persisted `no_effect_proven` and `integrity_error` fixtures, plus focused invalidation tests for lease, effect-intent, attempt and verifier-evidence mutations. Do not start HR3 until this is closed.
