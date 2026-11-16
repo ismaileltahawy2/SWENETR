@@ -5,7 +5,7 @@ import {
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
   revokeAgentWorkloadCredential, revokeAgentVerifierCredential, provisionAgentVerifierCredential,
-  listAgentVerifierSecretQuarantine, retryAgentVerifierSecretQuarantineCleanup,
+  listAgentVerifierSecretQuarantine, retryAgentVerifierSecretQuarantineCleanup, inspectAgentEnvelopeRootKeyRetirementStatus,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -28,6 +28,10 @@ function AgentControlPlanePage() {
   const [creating, setCreating] = useState(false);
   const [oneTimeVerifierToken, setOneTimeVerifierToken] = useState<string | null>(null);
   const [verifierTokenExpiry, setVerifierTokenExpiry] = useState<number | null>(null);
+  const [retiringKeyIdsInput, setRetiringKeyIdsInput] = useState("");
+  const [retirementInspection, setRetirementInspection] = useState<Awaited<ReturnType<typeof inspectAgentEnvelopeRootKeyRetirementStatus>> | null>(null);
+  const [retirementInspectionError, setRetirementInspectionError] = useState<string | null>(null);
+  const [inspectingRetirement, setInspectingRetirement] = useState(false);
 
   useEffect(() => {
     if (!oneTimeVerifierToken || verifierTokenExpiry === null) return;
@@ -83,6 +87,21 @@ function AgentControlPlanePage() {
     setReviewerGrants(grantResult.grants);
     setRuntimeHealth(healthResult);
     setVerifierQuarantine(quarantineResult.quarantinedSecrets);
+  }
+
+  async function inspectRetiringKeys() {
+    const retiringRootKeyIds = retiringKeyIdsInput.split(/[\\s,;]+/).map((id) => id.trim()).filter(Boolean);
+    setInspectingRetirement(true);
+    setRetirementInspection(null);
+    setRetirementInspectionError(null);
+    try {
+      const result = await inspectAgentEnvelopeRootKeyRetirementStatus({ data: { retiringRootKeyIds } });
+      setRetirementInspection(result);
+    } catch {
+      setRetirementInspectionError("تعذر إكمال الفحص. اعتبر التقاعد محظوراً حتى ينجح فحص كامل للجدولين.");
+    } finally {
+      setInspectingRetirement(false);
+    }
   }
 
   async function refreshRuntimeHealth() {
@@ -549,6 +568,40 @@ function AgentControlPlanePage() {
                 setVerifierTokenExpiry(null);
               }}>إخفاء الرمز الآن</button>
             </div>
+          )}
+        </section>
+      )}
+
+      {overview && (
+        <section className="sw-dashboard-state">
+          <h2>فحص مفاتيح التشفير قبل التقاعد — قراءة فقط</h2>
+          <p>أدخل معرّفات المفاتيح القديمة (كل معرّف في سطر أو مفصول بفاصلة). يفحص النظام مراجعها في جدولي أسرار التشغيل والمُحقِّق. لا ينفذ هذا الفحص إعادة تغليف أو حذفاً أو تعطيل مفاتيح.</p>
+          <form className="sw-form" onSubmit={(event) => { event.preventDefault(); void inspectRetiringKeys(); }}>
+            <label>معرّفات مفاتيح التقاعد<textarea rows={3} value={retiringKeyIdsInput} onChange={(event) => setRetiringKeyIdsInput(event.target.value)} placeholder="root-key-2026-01" required /></label>
+            <button type="submit" disabled={inspectingRetirement || !retiringKeyIdsInput.trim()}>
+              {inspectingRetirement ? "جارٍ فحص مراجع المفاتيح..." : "فحص المراجع في الجدولين"}
+            </button>
+          </form>
+          {retirementInspectionError && <p role="alert">{retirementInspectionError}</p>}
+          {retirementInspection && (
+            <>
+              <p>وقت الفحص: {new Date(retirementInspection.inspectedAtEpochSeconds * 1000).toLocaleString("ar-EG")}</p>
+              <p>{retirementInspection.allEligibleForRetirement
+                ? "لا توجد مراجع في الجدولين للمفاتيح المحددة. هذا شرط ضروري فقط، وليس إذناً بالتقاعد."
+                : "توجد مراجع متبقية؛ التقاعد محظور لهذه المفاتيح."}</p>
+              <div className="sw-table-wrap">
+                <table className="sw-data-table">
+                  <thead><tr><th>معرّف المفتاح</th><th>أسرار التشغيل</th><th>أسرار المُحقِّق</th><th>نتيجة الفحص</th></tr></thead>
+                  <tbody>{retirementInspection.results.map((item) => (
+                    <tr key={item.rootKeyId}>
+                      <td>{item.rootKeyId}</td><td>{item.workloadEnvelopeCount}</td><td>{item.verifierEnvelopeCount}</td>
+                      <td>{item.eligibleForRetirement ? "صفر مراجع" : "مراجع متبقية — محظور"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p>هذا الفحص لا يغني عن اختبار القراءة بالمفتاح النشط والتحقق المستقل من بيئة قاعدة البيانات. لا يوجد إجراء تقاعد أو حذف في هذه الشاشة.</p>
+            </>
           )}
         </section>
       )}
