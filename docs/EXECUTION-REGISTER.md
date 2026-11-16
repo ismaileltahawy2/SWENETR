@@ -5985,3 +5985,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Verified the entire SQLite transaction rolls back: no settlement header, transfer, destination line, TAHAWY hold or hold-line survives; the source referral reserve remains `reserved`.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `ce4cdc52b60457b93a6564ff91b528573b962012`: https://app.circleci.com/workflow/b4681125-b785-4b95-adb6-0f02944f11e9/job/409a44a4-aed8-461e-8f07-d7dfbc0f35fa.
 - [ ] This is a SQLite transaction-boundary fault-injection test, not independent-client hosted D1 contention or Worker binding fault injection. Rewards/reserves remain held; no payout or deployment.
+
+- [x] Added the matching TAHAWY-only settlement failure case: an injected failure on its final `preparing → committed` transition leaves no settlement header or destination lines, while the independently committed TAHAWY source hold remains `held`. CircleCI passed on exact test commit `5bbad638ce6f768a9ca8332d50f424fb43bdd284`: https://app.circleci.com/workflow/e163dfd9-c178-47df-8abe-7512cc30442b/job/dc615d37-9d7b-4b75-b742-6351b265085c.
