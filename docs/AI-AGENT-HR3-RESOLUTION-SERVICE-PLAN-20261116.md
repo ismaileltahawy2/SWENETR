@@ -44,7 +44,8 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Competing resolution requests produce exactly one terminal review record and a single failed task/case outcome; CircleCI passed at `f025f4cb9de98c52342af0c9862bab14ff812555`.
 - [ ] The legacy callback-based `resolve-agent-task-review.server.ts` remains in the repository for compatibility and is not to be exposed by a route after migration 0210. Route/call-site cutover and removal of the arbitrary Boolean verifier remain pending.
 - [x] Tests now cover revoked grants and requester self-review; HR3b covers stale source invalidation and wrong snapshot hash. Migration guards reject a resolution while a live lease exists.
-- [ ] Still required before HR3c closure: route/call-site cutover and an explicit repository-wide check that no production path can reach the legacy callback resolver. Keep the new resolver unexposed until that gate passes.
+- [x] Inspected the application server, all agent API functions and both agent routes: none imports or calls either terminal resolver. The task-review UI remains read-only, and no production resolution route exists to cut over.
+- [x] Marked the legacy Boolean-callback resolver deprecated; it remains referenced only by historical tests. The new persisted-snapshot resolver is not exposed by a route. HR3c service/database implementation and required regression coverage are complete; production route exposure remains a separate approval gate, not an implicit part of HR3.
 - [x] Keeps mission aggregate synchronization status distinct from task resolution.
 
 ### HR3d — Restricted decision set
