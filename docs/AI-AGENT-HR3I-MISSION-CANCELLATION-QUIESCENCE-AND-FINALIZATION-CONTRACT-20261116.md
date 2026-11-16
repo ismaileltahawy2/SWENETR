@@ -205,10 +205,16 @@ Verification:
 - Migration commits `028f60486101f0ca2548821cfc08217ca790d2c6` and `cfe48d4246722d5a07de0cddb635e7df5fc8d141`: CircleCI `verify` succeeded.
 - Service commits `42e00b6c056dbc029a111ec0890a46378d9ea707` and `7fcbf7ad2bc9f2a62ba4fa95ddbfa8ebf79751ea`: CircleCI `verify` succeeded.
 - Positive integration test commit `26762181da262863629c07f4e6c21d19c8b0eafc`: CircleCI `verify` succeeded. It proves task cancellation, mission cancellation, append-only lifecycle events, finalized case state and idempotent replay.
-- Stale-finalization regression commit `9e88c6220ceaa3cae89abe70163694f2d40dc45b`: CircleCI was pending at documentation time; do not count it as verified until exact-head status succeeds.
+- Stale-finalization regression commit `9e88c6220ceaa3cae89abe70163694f2d40dc45b`: CircleCI `verify` succeeded; a task source change after snapshot persistence blocks finalization and leaves mission/task states unchanged.
+- Terminal-task preservation test commit `7746dd7cbdec83a8228acdeffb75e95eea0226a7`: CircleCI `verify` succeeded; an already-succeeded task remains succeeded and receives no cancellation event.
 
 Remaining:
 - Verify stale-finalization regression on CI.
 - Add coverage preserving pre-existing terminal tasks and committed independently verified effects.
 - Add concurrent finalizer/idempotency-key conflict coverage.
 - No API/UI, production D1 migration or deployment.
+
+
+## 14. Server capability hardening
+
+The read-only quiescence reader, quiescence persistence service and finalization service now require explicit server-derived capability flags in addition to authenticated tenant context. The capability flags are not accepted from request JSON and must be attached by the trusted server authorization layer. CircleCI `verify` passed for service commits `668ecf8fc11b18c227d9baf425a947d2cf668451`, `8ecb089c6485cb9bf376714dc9f8516824e042c9`, and `89da016f3a6d6c8ef1fd46ace4e9ad6800358c42`; integration test updates passed at `21e0b0fe9cc384b1eb5ecc0de345e60aaee3d3cf`.
