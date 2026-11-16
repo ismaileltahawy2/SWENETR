@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
 
 export interface AgentVerifierSecretRevoker {
   delete(input: { reference: string }): Promise<void>;
@@ -57,7 +58,19 @@ export async function revokeAgentVerifierCredential(
     try {
       await secretStore.delete({reference:row.credential_reference});
     } catch {
-      throw new Error("Verifier credential is already revoked, but secret deletion is still unconfirmed; quarantine the secret reference.");
+      try {
+        await recordAgentVerifierSecretQuarantine(db, {
+          credentialReference: row.credential_reference,
+          verifierId: input.verifierId,
+          verifierVersion: input.verifierVersion,
+          credentialVersion: input.credentialVersion,
+          reasonCode: "revocation_cleanup_failed",
+          nowEpochSeconds: now,
+        });
+      } catch {
+        throw new Error("Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed.");
+      }
+      throw new Error("Verifier credential is revoked; secret reference was durably quarantined for cleanup.");
     }
     return {
       status:"already_inactive",
@@ -106,7 +119,19 @@ export async function revokeAgentVerifierCredential(
   try {
     await secretStore.delete({reference:row.credential_reference});
   } catch {
-    throw new Error("Verifier credential is revoked in D1, but secret deletion is unconfirmed; quarantine the secret reference.");
+    try {
+      await recordAgentVerifierSecretQuarantine(db, {
+        credentialReference: row.credential_reference,
+        verifierId: input.verifierId,
+        verifierVersion: input.verifierVersion,
+        credentialVersion: input.credentialVersion,
+        reasonCode: "revocation_cleanup_failed",
+        nowEpochSeconds: now,
+      });
+    } catch {
+      throw new Error("Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed.");
+    }
+    throw new Error("Verifier credential is revoked; secret reference was durably quarantined for cleanup.");
   }
   return {
     status:"revoked",
