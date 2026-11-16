@@ -23,6 +23,7 @@ import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-rev
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
+import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
@@ -564,6 +565,36 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+
+  test("runs a bounded tenant-scoped recovery sweep for expired dispatches", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:sweep-expired','task:test','workload:test','grant:test','decision:test',1,100,101,'dispatch:sweep-expired:idem')").run();
+    db.query("UPDATE agent_tasks SET status='dispatched',current_dispatch_id='dispatch:sweep-expired',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    const denied=await recoverExpiredMissionWork(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:other",canRecoverTenantMissions:true,
+    },{maxRecoveries:5});
+    expect(denied.status).toBe("recovered");
+    expect(denied).toMatchObject({summary:{examined:0,dispatchesExpired:0}});
+    const result=await recoverExpiredMissionWork(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",canRecoverTenantMissions:true,
+    },{maxRecoveries:5});
+    expect(result).toMatchObject({status:"recovered",summary:{
+      examined:1,dispatchesExpired:1,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
+    }});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"failed"});
+  });
+
+  test("recovery sweep requires an authenticated tenant-scoped scheduler", async () => {
+    const denied=await recoverExpiredMissionWork(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",canRecoverTenantMissions:false,
+    },{maxRecoveries:1});
+    expect(denied.status).toBe("not_authorized");
+    const invalid=await recoverExpiredMissionWork(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",canRecoverTenantMissions:true,
+    },{maxRecoveries:26});
+    expect(invalid.status).toBe("invalid_request");
+  });
 
   test("expires an unclaimed dispatch without issuing a replacement", async () => {
     const now = Math.floor(Date.now()/1000);
