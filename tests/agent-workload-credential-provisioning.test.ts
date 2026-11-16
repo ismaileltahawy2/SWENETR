@@ -153,6 +153,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       credentialReference: reference,
       credentialVersion: 1,
     })).rejects.toThrow();
+    sqlite.exec("DROP TRIGGER agent_workload_secret_envelopes_no_update");
     sqlite.query("UPDATE agent_workload_secret_envelopes SET secret_ciphertext=? WHERE credential_reference=?")
       .run(new Uint8Array(64), reference);
     await expect(envelopeStore.resolve({
