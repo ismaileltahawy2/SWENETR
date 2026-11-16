@@ -9,6 +9,11 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { VerifiedAgentWorkload } from "./authorize-capability.server";
 
 export interface AgentCredentialSecretResolver {
+  /**
+   * Returns a caller-owned, short-lived byte buffer. The verifier zeroes this
+   * buffer immediately after importing the HMAC key; implementations must
+   * return a copy rather than a shared/cache-owned backing buffer.
+   */
   resolve(input: {
     workloadId: string;
     credentialReference: string;
