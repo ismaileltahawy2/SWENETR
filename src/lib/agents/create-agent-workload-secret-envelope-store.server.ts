@@ -60,7 +60,12 @@ export async function readAgentEnvelopeRetiringRootKeyIds(
     throw new Error("Retiring root-key Secrets Store value must be text.");
   }
   const retiringKeys = parsePreviousKeys(serialized);
-  return Object.keys(retiringKeys);
+  const retiringIds = Object.keys(retiringKeys);
+  if (config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID &&
+      retiringIds.includes(config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID)) {
+    throw new Error("The active root-key ID cannot be inspected as a retiring key.");
+  }
+  return retiringIds;
 }
 
 /** Resolve and validate protected key material for this invocation only. */
