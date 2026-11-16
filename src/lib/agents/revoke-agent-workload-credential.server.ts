@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentWorkloadSecretRevoker {
+  /** Delete must be idempotent so a previously quarantined cleanup can be retried safely. */
   delete(input: { reference: string }): Promise<void>;
 }
 
@@ -39,9 +40,27 @@ export async function revokeAgentWorkloadCredential(
   }
 
   const identity = await db.prepare(
-    "SELECT credential_reference FROM agent_workload_identities WHERE workload_id=? AND status IN ('active','suspended')",
-  ).bind(input.workloadId).first<{ credential_reference: string }>();
+    "SELECT credential_reference,status FROM agent_workload_identities WHERE workload_id=?",
+  ).bind(input.workloadId).first<{ credential_reference: string; status: "active" | "suspended" | "revoked" }>();
   if (!identity) return { status: "already_inactive", workloadId: input.workloadId };
+
+  const deleteSecretOrQuarantine = async () => {
+    try {
+      await secretStore.delete({ reference: identity.credential_reference });
+    } catch {
+      throw new Error(
+        "Credential is revoked or inactive in D1, but secret deletion is unconfirmed; retry cleanup for secret reference: " +
+        identity.credential_reference,
+      );
+    }
+  };
+
+  // A prior D1 revocation may have succeeded while the external secret-store
+  // delete failed. Retry cleanup even though the identity is already revoked.
+  if (identity.status === "revoked") {
+    await deleteSecretOrQuarantine();
+    return { status: "already_inactive", workloadId: input.workloadId };
+  }
 
   const details = JSON.stringify({
     workloadId: input.workloadId,
@@ -67,11 +86,10 @@ export async function revokeAgentWorkloadCredential(
     ),
   ]);
   const changed = results[0]?.meta?.changes ?? 0;
-  if (changed !== 1) return { status: "already_inactive", workloadId: input.workloadId };
-  try {
-    await secretStore.delete({ reference: identity.credential_reference });
-  } catch {
-    throw new Error("Credential is revoked in D1, but secret deletion is unconfirmed; quarantine secret reference: " + identity.credential_reference);
+  if (changed !== 1) {
+    await deleteSecretOrQuarantine();
+    return { status: "already_inactive", workloadId: input.workloadId };
   }
+  await deleteSecretOrQuarantine();
   return { status: "revoked", workloadId: input.workloadId };
 }
