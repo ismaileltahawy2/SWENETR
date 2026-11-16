@@ -63,6 +63,10 @@ const versionReservationNoReplaceMigration = readFileSync(
   join(import.meta.dir, "../migrations/0237_agent_verifier_credential_reservations_reject_replace.sql"),
   "utf8",
 );
+const versionAllocatorNoReplaceMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0239_agent_verifier_allocator_reject_replace.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -244,6 +248,7 @@ function seed() {
   sqlite.exec(versionAllocatorSingleStepMigration);
   sqlite.exec(versionAllocatorIdentityImmutableMigration);
   sqlite.exec(versionReservationNoReplaceMigration);
+  sqlite.exec(versionAllocatorNoReplaceMigration);
 }
 
 beforeEach(() => {
@@ -322,6 +327,15 @@ describe("encrypted verifier credential secret envelopes", () => {
       SET last_version=3
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
     `).run();
+    expect(sqlite.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 3 });
+    expect(() => sqlite.query(`
+      INSERT OR REPLACE INTO agent_verifier_credential_version_allocators
+        (verifier_id,verifier_version,last_version)
+      VALUES ('verifier:provider-readback','1.0.0',1)
+    `).run()).toThrow(/allocators are retained/);
     expect(sqlite.query(`
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
