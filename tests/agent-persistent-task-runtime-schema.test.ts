@@ -25,6 +25,7 @@ import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-miss
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
 import { recoverExpiredMissionWork } from "../src/lib/agents/recover-expired-mission-work.server";
 import { runScheduledMissionRecovery } from "../src/lib/agents/run-scheduled-mission-recovery.server";
+import { readAgentRuntimeHealth } from "../src/lib/agents/read-agent-runtime-health.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
@@ -133,6 +134,33 @@ afterEach(() => db.close());
 describe("persistent agent task runtime migration 0186", () => {
 
 
+
+  test("owner runtime health snapshot exposes aggregate operational counts only", async () => {
+    const result=await readAgentRuntimeHealth(makeD1Adapter(db),{
+      authenticated:true,principalId:"user:owner",canReadAgentRuntimeHealth:true,
+    });
+    expect(result.status).toBe("ok");
+    if(result.status!=="ok") return;
+    expect(result.snapshot).toMatchObject({
+      status:"healthy",activeAgents:1,activeWorkloads:1,queuedTasks:1,activeTasks:0,
+      staleRunningLeases:0,expiredDispatches:0,expiredLeases:0,
+      tasksNeedingHumanReview:0,approvalPendingEffects:0,unknownEffectOutcomes:0,failedMissions:0,
+      staleHeartbeatThresholdSeconds:120,
+    });
+    expect(JSON.stringify(result)).not.toContain("task:test");
+    expect(JSON.stringify(result)).not.toContain("workload:test");
+  });
+
+  test("runtime health read rejects unauthorized readers and unsafe thresholds", async () => {
+    const unauthorized=await readAgentRuntimeHealth(makeD1Adapter(db),{
+      authenticated:true,principalId:"user:other",canReadAgentRuntimeHealth:false,
+    });
+    expect(unauthorized).toEqual({status:"not_authorized"});
+    const invalid=await readAgentRuntimeHealth(makeD1Adapter(db),{
+      authenticated:true,principalId:"user:owner",canReadAgentRuntimeHealth:true,
+    },29);
+    expect(invalid).toEqual({status:"invalid_request"});
+  });
 
   test("persists immutable dependency edges and rejects cross-mission edges", () => {
     const now = Math.floor(Date.now()/1000);
