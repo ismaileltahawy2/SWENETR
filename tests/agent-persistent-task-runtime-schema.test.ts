@@ -22,7 +22,6 @@ import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-p
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
-import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
