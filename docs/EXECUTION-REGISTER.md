@@ -6053,3 +6053,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Corrected the test to prove the direct unreserved insert is rejected, advance the allocator to version 2 (which creates the reservation through the migration trigger), assert the reservation exists, and then insert version 2 successfully.
 - [x] Retained the subsequent version-4 rejection to prove skipped/unreserved versions cannot bypass monotonic allocation.
 - [ ] Exact-head CircleCI verification is pending. No production credential, secret, or verifier state was modified.
+
+
+### Verifier credential reservation append-only invariant — 2026-11-16
+
+- [x] Added forward-only migration `0229_agent_verifier_credential_version_reservations_append_only.sql` with fail-closed BEFORE UPDATE and BEFORE DELETE guards on the durable verifier credential version reservation ledger.
+- [x] Extended the verifier credential integration fixture to assert that both mutation paths abort and that the original reservation row remains byte-for-byte unchanged.
+- [x] Corrected the neighboring monotonic-rotation fixture: it now proves an unreserved direct version insert is rejected, advances the allocator to create the reservation, then inserts the reserved version; an unreserved skipped version remains rejected.
+- [ ] Exact-head CircleCI verification is pending. No live verifier credentials, secret envelopes, or external secret store were changed.
