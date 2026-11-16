@@ -38,6 +38,7 @@ export type ResolveAgentTaskReviewFromSnapshotResult =
 interface ReviewTaskRow {
   mission_id: string;
   tenant_id: string;
+  mission_tenant_id: string;
   required_capability_id: string;
   resource_type: string;
   resource_id: string;
@@ -85,7 +86,8 @@ export async function resolveAgentTaskReviewFromSnapshot(
   }
 
   const task = await db.prepare(
-    `SELECT t.mission_id,m.tenant_id,t.required_capability_id,t.resource_type,t.resource_id,
+    `SELECT t.mission_id,t.tenant_id,m.tenant_id AS mission_tenant_id,
+      t.required_capability_id,t.resource_type,t.resource_id,
       t.operation,t.policy_version,m.requester_principal_type,m.requester_principal_id,
       t.status AS task_status,
       EXISTS (SELECT 1 FROM agent_task_leases l
@@ -94,6 +96,7 @@ export async function resolveAgentTaskReviewFromSnapshot(
      WHERE t.task_id=? LIMIT 1`,
   ).bind(input.taskId).first<ReviewTaskRow>();
   if (!task) return { status: "rejected" };
+  if (task.tenant_id !== task.mission_tenant_id) return { status: "rejected" };
   if (task.tenant_id !== reviewer.tenantId) return { status: "not_authorized" };
   const isMissionRequester = task.requester_principal_type === "user" &&
     task.requester_principal_id === reviewer.userId;
