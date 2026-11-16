@@ -2699,11 +2699,20 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('dispatch:post-request','task:test','workload:test','grant:test','decision:test',
        1,?,?,'dispatch:post-request:idem')`).run(now,now+3600);
     db.query("UPDATE agent_task_dispatches SET status='expired' WHERE dispatch_id='dispatch:post-request'").run();
+    db.query(`INSERT INTO agent_task_leases
+      (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
+       acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
+      VALUES ('lease:post-request','task:test','dispatch:post-request','workload:test',
+       1,?, ?, ?, ?)`).run("f".repeat(64),now,now,now+1800);
+    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE lease_id='lease:post-request'")
+      .run(now+1,now+1801);
     expect(db.query("SELECT source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=? ORDER BY source_table,source_id,operation")
       .all(result.requestId)).toEqual([
         {source_table:"agent_task_dispatches",source_id:"dispatch:post-request",operation:"insert"},
         {source_table:"agent_task_dispatches",source_id:"dispatch:post-request",operation:"update"},
         {source_table:"agent_task_events",source_id:"cancel-invalidate:event",operation:"insert"},
+        {source_table:"agent_task_leases",source_id:"lease:post-request",operation:"insert"},
+        {source_table:"agent_task_leases",source_id:"lease:post-request",operation:"update"},
         {source_table:"agent_tasks",source_id:"task:post-request",operation:"insert"},
         {source_table:"agent_tasks",source_id:"task:post-request",operation:"update"},
       ]);
