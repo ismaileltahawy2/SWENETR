@@ -294,6 +294,24 @@ export async function commitVerifiedAgentEffect(
                AND verifier.status='active'
                AND verifier.verification_mode='authoritative_read_only'
                AND verifier.implementation_sha256=?
+               AND verifier.independence_domain<>(
+                 SELECT agent.domain_key FROM agent_effect_execution_attempts execution
+                 JOIN agent_workload_identities workload ON workload.workload_id=execution.workload_id
+                 JOIN agent_registry agent ON agent.agent_id=workload.agent_id
+                 WHERE execution.attempt_id=evidence.attempt_id
+               )
+               AND grant_record.verifier_id=evidence.verifier_id
+               AND grant_record.verifier_version=evidence.verifier_version
+               AND grant_record.source_system=evidence.source_system
+               AND grant_record.tenant_id=(
+                 SELECT task.tenant_id FROM agent_effect_intents effect
+                 JOIN agent_tasks task ON task.task_id=effect.task_id
+                 WHERE effect.effect_id=evidence.effect_id
+               )
+               AND grant_record.resource_type=(SELECT resource_type FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.resource_id=(SELECT resource_id FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.operation=(SELECT operation FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.effect_type=(SELECT effect_type FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
                AND grant_record.status='active'
                AND grant_record.not_before_epoch_seconds<=evidence.observed_at_epoch_seconds
                AND grant_record.expires_at_epoch_seconds>=evidence.created_at_epoch_seconds
@@ -366,6 +384,24 @@ export async function commitVerifiedAgentEffect(
                AND verifier.status='active'
                AND verifier.verification_mode='authoritative_read_only'
                AND verifier.implementation_sha256=?
+               AND verifier.independence_domain<>(
+                 SELECT agent.domain_key FROM agent_effect_execution_attempts execution
+                 JOIN agent_workload_identities workload ON workload.workload_id=execution.workload_id
+                 JOIN agent_registry agent ON agent.agent_id=workload.agent_id
+                 WHERE execution.attempt_id=evidence.attempt_id
+               )
+               AND grant_record.verifier_id=evidence.verifier_id
+               AND grant_record.verifier_version=evidence.verifier_version
+               AND grant_record.source_system=evidence.source_system
+               AND grant_record.tenant_id=(
+                 SELECT task.tenant_id FROM agent_effect_intents effect
+                 JOIN agent_tasks task ON task.task_id=effect.task_id
+                 WHERE effect.effect_id=evidence.effect_id
+               )
+               AND grant_record.resource_type=(SELECT resource_type FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.resource_id=(SELECT resource_id FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.operation=(SELECT operation FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
+               AND grant_record.effect_type=(SELECT effect_type FROM agent_effect_intents WHERE effect_id=evidence.effect_id)
                AND grant_record.status='active'
                AND grant_record.expires_at_epoch_seconds>?
            )`,
