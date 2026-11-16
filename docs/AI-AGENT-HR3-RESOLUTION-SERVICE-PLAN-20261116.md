@@ -158,7 +158,8 @@ Implemented:
 
 Verification:
 - Service commit `0f585101c462a32c641bd1e3096ffa66e9b629fe`: CircleCI `ci/circleci: verify` succeeded.
-- Integration test commit `7498a79ef9d1e013a7dde3f9e461d2c9c78e5770`: CircleCI status was pending at documentation time. The test covers independent exact-scope approval, append-only decision event, no mission-state mutation, idempotent replay, and rejection after task evidence changes. Do not mark this test verified until the exact commit reports success.
+- Integration test commit `7498a79ef9d1e013a7dde3f9e461d2c9c78e5770`: CircleCI `ci/circleci: verify` succeeded. The test covers independent exact-scope approval, append-only decision event, no mission-state mutation, idempotent replay, and rejection after task evidence changes.
+- A further combined negative test for self-review and expired grants was attempted at `1dc568ed2ace39c5f0c7b9a2c11f0b26e363b938` and CircleCI failed. The failure cause was not available from the exposed status/log access. Its unverified test addition was isolated and reverted at `2ae7ed20212c044a5cdab669e24e8c4a4f2828bc`; do not count that negative test as covered by the service integration suite.
 
 Remaining:
 - Verify all HR3g invalidation-source assertions on exact-head CI.
