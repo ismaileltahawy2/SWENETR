@@ -6032,5 +6032,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Added `tests/agent-cancellation-trigger-cleanup-migration.test.ts` to seed all eleven legacy trigger names removed by migration 0222, apply the migration, and assert every named trigger is gone.
 - [x] The test also asserts an unrelated retained guard survives and that reapplying the cleanup migration is a no-op.
-- [ ] Exact-head CircleCI verification is pending; this is coded, not yet marked tested or accepted.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `0616c48a6c9b9542960eda0bdca380fad4f451e6`: https://app.circleci.com/workflow/53653860-2f4b-42e1-b556-3aa12f10d7d7/job/7e7e66f1-617a-42cb-9f7a-a3ce0d0c19b4. The migration test is CI-tested on that exact SHA; this does not establish hosted/production D1 behavior.
 - [ ] The test uses an isolated in-memory SQLite fixture. Full migration-chain/D1 behavior remains governed by the separate local D1 harness; no local Bun/Wrangler execution was performed in this review.
