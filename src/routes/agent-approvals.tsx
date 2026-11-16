@@ -51,7 +51,12 @@ function HumanAgentApprovalsPage() {
     ]);
     setItems(result.items);
     setNotifications(inbox.notifications);
-    setTaskReviews(taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : []);
+    const nextTaskReviews = taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : [];
+    setTaskReviews(nextTaskReviews);
+    if (selectedTaskReviewId && !nextTaskReviews.some((item) => item.task_id === selectedTaskReviewId)) {
+      setSelectedTaskReviewId(null);
+      setTaskReviewDetail(null);
+    }
     if (selectedId && !result.items.some((item) => item.effect_id === selectedId)) {
       setSelectedId(null);
       setDetail(null);
