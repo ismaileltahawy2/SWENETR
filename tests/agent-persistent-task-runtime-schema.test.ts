@@ -2417,6 +2417,13 @@ describe("HR3 persisted-snapshot resolution service", () => {
       reconciliationCaseId:snapshot.caseId,reconciliationEvidenceVersion:snapshot.evidenceVersion,
       reconciliationEvidenceSha256:snapshot.evidenceSha256,idempotencyKey:"review:hr3c:secure:idem",
     };
+    const unsupportedCancellation=await resolveAgentTaskReviewFromSnapshot(
+      makeD1Adapter(db),reviewer,{...input,resolution:"cancelled" as never},
+    );
+    expect(unsupportedCancellation.status).toBe("invalid_request");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"needs_human_review"});
+
     const result=await resolveAgentTaskReviewFromSnapshot(makeD1Adapter(db),reviewer,input);
     expect(result.status).toBe("resolved");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({status:"failed"});
