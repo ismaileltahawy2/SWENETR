@@ -78,6 +78,37 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("owner-mediated workload credential provisioning primitive", () => {
+
+  test("reads an envelope with its retiring root key during staged key rotation", async () => {
+    const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
+      .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const oldStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "root-old-v1",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const reference = "swenetr/agent-workloads/rotation-test/v1";
+    const secret = crypto.getRandomValues(new Uint8Array(32));
+    await oldStore.put({
+      reference,
+      secret,
+      workloadId: "workload:rotation-test",
+      agentId: "agent:provision-test",
+      credentialVersion: 1,
+    });
+    const rotatedStore = new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "root-new-v2",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "root-old-v1": encode(oldKey) },
+    });
+    expect(await rotatedStore.resolve({
+      workloadId: "workload:rotation-test",
+      credentialReference: reference,
+      credentialVersion: 1,
+    })).toEqual(secret);
+  });
+
   test("stores only authenticated ciphertext and resolves the exact workload credential", async () => {
     const rootKey = crypto.getRandomValues(new Uint8Array(32));
     const binary = String.fromCharCode(...rootKey);
