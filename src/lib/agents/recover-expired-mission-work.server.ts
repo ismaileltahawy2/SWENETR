@@ -19,11 +19,11 @@ export interface RecoverExpiredMissionWorkInput {
 }
 
 export interface MissionRecoverySummary {
-  readonly examined: number;
-  readonly dispatchesExpired: number;
-  readonly leasesExpired: number;
-  readonly tasksQuarantinedForReview: number;
-  readonly conflicts: number;
+examined: number;
+  dispatchesExpired: number;
+  leasesExpired: number;
+  tasksQuarantinedForReview: number;
+  conflicts: number;
 }
 
 export type RecoverExpiredMissionWorkResult =
@@ -70,7 +70,7 @@ export async function recoverExpiredMissionWork(
        AND lease.expires_at_epoch_seconds<=?
      ORDER BY lease.expires_at_epoch_seconds,lease.lease_id
      LIMIT ?`,
-  ).bind(principal.tenantId,now,remaining).all<{task_id:string;lease_id:string;status:string}>():{results:[]};
+  ).bind(principal.tenantId,now,remaining).all<{task_id:string;lease_id:string;status:string}>():null;
 
   const summary:MissionRecoverySummary={
     examined:(dispatchRows.results??[]).length+(leaseRows.results??[]).length,
@@ -86,7 +86,7 @@ export async function recoverExpiredMissionWork(
     else summary.conflicts+=1;
   }
 
-  for(const row of leaseRows.results??[]) {
+  for(const row of leaseRows?.results??[]) {
     const result=await recoverExpiredAgentTask(db,{
       taskId:row.task_id,leaseId:row.lease_id,
       idempotencyKey:"mission-recovery:lease:"+row.lease_id,
