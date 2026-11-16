@@ -104,6 +104,8 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("overview.workloads.map");
     expect(page).toContain("revokeAgentWorkloadCredential");
     expect(page).toContain("إلغاء الاعتماد");
+    expect(page).toContain("window.confirm");
+    expect(page).toContain("سيؤدي هذا الإجراء إلى إبطال اعتماد هوية التشغيل فوراً");
     expect(page).toContain("overview.recentGrants.map");
     expect(page).toContain("revokeAgentCapabilityGrant");
     expect(page).toContain("مسودة فقط");
