@@ -33,3 +33,20 @@ Therefore this is a coded provisioning primitive, not an operational credential-
 ## Revocation implementation update
 
 Added `src/lib/agents/revoke-agent-workload-credential.server.ts`. It transitions an active or suspended workload identity to revoked, records an append-only audit event in the same D1 batch, then deletes its per-workload secret through an injected secret-store revoker. Repeated revocation is idempotently reported as already inactive. If secret deletion fails after D1 revocation, the function reports that the reference must be quarantined; the D1 revocation remains effective and the verifier rejects the identity before resolving a secret. Isolated tests cover successful revocation, secret deletion, post-revocation token rejection and repeat revocation. This remains a server-only primitive; no owner API/UI or production secret adapter is wired.
+
+
+## Concurrency and partial-write hardening — 2026-11-16
+
+Migration `0223_agent_workload_credential_version_allocator.sql` adds an append-only, per-agent monotonic version counter. The provisioning service now reserves a unique version through one atomic SQLite/D1 `INSERT … ON CONFLICT … RETURNING` operation rather than reading `MAX(credential_version)` and incrementing in application memory. Concurrent provisioning requests therefore receive distinct versions; failed provisioning may consume a version, which is an intentional safe gap rather than reusing an identity version.
+
+Secret cleanup now begins whenever a store write is attempted, not only after `put` resolves. The `AgentWorkloadSecretStore.delete` contract is explicitly idempotent for absent references. This covers a provider that commits the secret but loses its acknowledgement. If cleanup cannot be confirmed, the service fails with an explicit quarantine warning and does not create a D1 workload identity.
+
+Regression tests cover:
+- two concurrent provisioning requests receiving versions 1 and 2;
+- partial secret write followed by successful cleanup;
+- partial secret write followed by cleanup failure and explicit quarantine warning;
+- existing atomic D1 failure cleanup, token verification, rotation, revocation and replay/idempotency behavior.
+
+CircleCI `ci/circleci: verify` passed for allocator migration `b2846806a3e077c803576d5071d533bc0e372d93`, service hardening `8df1c52faf47966142c92e51f576a132b4de7a73`, concurrency/partial-write tests `671b28fef587888cdb34aa5d58fe1d861be5a1d8`, and cleanup-failure regression `1d385613248f9c025ce3bffa86299dc0839a56c1`.
+
+These changes improve the server-only primitive but do not configure a production secret store, add issuance/revocation routes, or create a secure one-time delivery channel. No production D1 migration or deployment has occurred.
