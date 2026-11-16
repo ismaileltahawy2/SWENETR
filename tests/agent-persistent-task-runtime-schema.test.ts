@@ -319,6 +319,17 @@ describe("persistent agent task runtime migration 0186", () => {
     const releasedAt = Math.floor(Date.now()/1000);
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='test_release' WHERE lease_id=?")
       .run(releasedAt,claimed.leaseId);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test' AND status='running'")
+      .run(releasedAt);
+    const fencedSnapshot=await readAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test",releasedAt,
+    );
+    expect(fencedSnapshot.status).toBe("available");
+    if(fencedSnapshot.status==="available") {
+      expect(fencedSnapshot.snapshot.aggregateClassification).toBe("no_effect_proven");
+      expect(fencedSnapshot.snapshot.effects.find(effect=>effect.effectId===prepared.effectId)?.assessment)
+        .toBe("not_started_fenced");
+    }
     expect(() => db.query("UPDATE agent_effect_intents SET status='authorized' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     expect(() => db.query("UPDATE agent_effect_intents SET status='executing' WHERE effect_id=?").run(prepared.effectId)).toThrow();
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId)).toEqual({ status: "prepared" });
