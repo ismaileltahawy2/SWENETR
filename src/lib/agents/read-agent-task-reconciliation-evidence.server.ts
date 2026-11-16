@@ -166,24 +166,18 @@ export async function readAgentTaskReconciliationEvidence(
     return { status: "invalid_request" };
   }
 
-  const task = await db.prepare(
-    `SELECT t.task_id,t.mission_id,t.tenant_id,m.tenant_id AS mission_tenant_id,
-        t.status,t.input_sha256,t.updated_at_epoch_seconds,
-        t.execution_started_at_epoch_seconds,t.policy_version
-     FROM agent_tasks t
-     JOIN agent_missions m ON m.mission_id=t.mission_id
-     WHERE t.task_id=? LIMIT 1`,
-  ).bind(taskId).first<TaskRow>();
-
-  if (!task) return { status: "not_found" };
-  if (task.status !== "needs_human_review") return { status: "not_quarantined" };
-  if (task.tenant_id !== task.mission_tenant_id || !isSha256(task.input_sha256) ||
-      !Number.isSafeInteger(task.updated_at_epoch_seconds) ||
-      !task.policy_version.trim()) {
-    return { status: "integrity_error" };
-  }
-
-  const [effectResult, leaseResult, dispatchResult] = await Promise.all([
+  // D1 batch executes the four reads as one atomic unit. A Promise.all over
+  // independent queries could combine task state from before a transition with
+  // leases/effects from after it and produce a misleading evidence digest.
+  const results = await db.batch([
+    db.prepare(
+      `SELECT t.task_id,t.mission_id,t.tenant_id,m.tenant_id AS mission_tenant_id,
+          t.status,t.input_sha256,t.updated_at_epoch_seconds,
+          t.execution_started_at_epoch_seconds,t.policy_version
+       FROM agent_tasks t
+       JOIN agent_missions m ON m.mission_id=t.mission_id
+       WHERE t.task_id=? LIMIT 1`,
+    ).bind(taskId),
     db.prepare(
       `SELECT e.effect_id,e.effect_type,e.resource_type,e.resource_id,e.operation,
           e.policy_version,e.status,e.effect_sha256,e.payload_sha256,e.idempotency_key,
@@ -202,20 +196,35 @@ export async function readAgentTaskReconciliationEvidence(
        LEFT JOIN agent_effect_verification_evidence v ON v.attempt_id=a.attempt_id
        WHERE e.task_id=?
        ORDER BY e.created_at_epoch_seconds,e.effect_id,a.started_at_epoch_seconds,v.created_at_epoch_seconds,v.verification_id`,
-    ).bind(taskId).all<EffectRow>(),
+    ).bind(taskId),
     db.prepare(
       `SELECT lease_id,lease_generation,released_at_epoch_seconds,expires_at_epoch_seconds
        FROM agent_task_leases WHERE task_id=?
        ORDER BY lease_generation,lease_id`,
-    ).bind(taskId).all<LeaseRow>(),
+    ).bind(taskId),
     db.prepare(
       `SELECT dispatch_id,dispatch_sequence,status,expires_at_epoch_seconds
        FROM agent_task_dispatches WHERE task_id=?
        ORDER BY dispatch_sequence,dispatch_id`,
-    ).bind(taskId).all<DispatchRow>(),
-  ]);
+    ).bind(taskId),
+  ]) as unknown as [
+    { success: boolean; results?: TaskRow[] },
+    { success: boolean; results?: EffectRow[] },
+    { success: boolean; results?: LeaseRow[] },
+    { success: boolean; results?: DispatchRow[] },
+  ];
 
-  if (effectResult.success !== true || leaseResult.success !== true || dispatchResult.success !== true) {
+  const [taskResult,effectResult,leaseResult,dispatchResult] = results;
+  if (taskResult.success !== true || effectResult.success !== true ||
+      leaseResult.success !== true || dispatchResult.success !== true) {
+    return { status: "integrity_error" };
+  }
+  const task = taskResult.results?.[0] ?? null;
+  if (!task) return { status: "not_found" };
+  if (task.status !== "needs_human_review") return { status: "not_quarantined" };
+  if (task.tenant_id !== task.mission_tenant_id || !isSha256(task.input_sha256) ||
+      !Number.isSafeInteger(task.updated_at_epoch_seconds) ||
+      !task.policy_version.trim()) {
     return { status: "integrity_error" };
   }
 
