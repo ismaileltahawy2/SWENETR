@@ -89,7 +89,7 @@ describe("credential envelope root-key rewrap race safety", () => {
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE credential_reference=?")
       .get(reference)).toEqual({ count: 0 });
   });
-});
+
   test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
     const oldKey = crypto.getRandomValues(new Uint8Array(32));
     const newKey = crypto.getRandomValues(new Uint8Array(32));
@@ -203,4 +203,4 @@ describe("credential envelope root-key rewrap race safety", () => {
       effectId: "effect:cross-family",
     }) ?? [])).toEqual(Array.from(verifierSecret));
   });
-
+});
