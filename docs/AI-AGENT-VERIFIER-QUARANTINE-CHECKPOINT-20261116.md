@@ -32,6 +32,6 @@ CircleCI verify passed for:
 
 ## Still gated
 
-- The additional provisioning-cleanup regression `3f30c882341326384b010045476a5bab69c93da0` is awaiting CI.
+- `3f30c882341326384b010045476a5bab69c93da0` adds a regression for partial secret-store writes followed by deletion failure; CircleCI verify passed.
 - No production D1 migrations, Cloudflare root-key secrets, live external verifier registration, or deployment were performed.
 - Production alerting, runbook and scheduled quarantine sweeps remain future work.
