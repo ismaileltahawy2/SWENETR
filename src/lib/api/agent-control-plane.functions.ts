@@ -5,6 +5,8 @@ import { bindings } from "../bindings.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
 import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
 import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-task-reconciliation-review-detail.server";
+import { revokeAgentWorkloadCredential as revokeWorkloadCredential } from "../agents/revoke-agent-workload-credential.server";
+import { D1AgentWorkloadSecretEnvelopeDeleter } from "../agents/d1-agent-workload-secret-envelope-store.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1162,4 +1164,25 @@ export const readMyAgentTaskReviewDetail = createServerFn({ method: "GET" })
       authenticated: true,
       userId: reviewerId,
     }, data.taskId);
+  });
+
+
+const revokeWorkloadCredentialInput = z.object({
+  workloadId: z.string().trim().min(8).max(160),
+  reasonCode: z.string().trim().regex(/^[a-z][a-z0-9._-]{2,79}$/),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/** Owner-only revocation. Actor identity comes from the live owner session, never request data. */
+export const revokeAgentWorkloadCredential = createServerFn({ method: "POST" })
+  .validator(revokeWorkloadCredentialInput)
+  .handler(async ({ data }) => {
+    const actorUserId = await requireConfiguredOwner();
+    const db = requireDatabase();
+    return revokeWorkloadCredential(db, new D1AgentWorkloadSecretEnvelopeDeleter(db), {
+      workloadId: data.workloadId,
+      actorUserId,
+      reasonCode: data.reasonCode,
+      idempotencyKey: data.idempotencyKey,
+    });
   });
