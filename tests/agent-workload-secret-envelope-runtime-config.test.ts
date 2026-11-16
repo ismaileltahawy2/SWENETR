@@ -176,4 +176,14 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
     expect(await readAgentEnvelopeRetiringRootKeyIds({})).toEqual([]);
   });
 
+
+  test("rejects the active root-key ID even if it appears in the retiring map", async () => {
+    await expect(readAgentEnvelopeRetiringRootKeyIds({
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "active-root",
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding(JSON.stringify({
+        "active-root": encode(crypto.getRandomValues(new Uint8Array(32))),
+      })),
+    })).rejects.toThrow("active root-key ID cannot be inspected");
+  });
+
 });
