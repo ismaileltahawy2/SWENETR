@@ -82,6 +82,13 @@ export async function provisionAgentWorkloadCredential(
   ).bind(input.agentId).first<{ agent_id: string }>();
   if (!agent) throw new Error("An active registered agent is required.");
 
+  const priorUse = await db.prepare(
+    "SELECT event_id FROM agent_audit_events WHERE idempotency_key=? LIMIT 1",
+  ).bind(input.idempotencyKey).first<{event_id:string}>();
+  if (priorUse) {
+    throw new Error("Workload credential provisioning idempotency key has already been used; the one-time bearer token cannot be reissued.");
+  }
+
   const allocation = await db.prepare(
     `INSERT INTO agent_workload_credential_version_counters
        (agent_id,next_version,updated_at_epoch_seconds)
@@ -167,7 +174,7 @@ export async function provisionAgentWorkloadCredential(
       try {
         await secretStore.delete({ reference: credentialReference });
       } catch {
-        throw new Error("Credential provisioning failed and secret cleanup is unconfirmed; quarantine the secret reference.");
+        throw new Error("Credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
       }
     }
     throw error;
