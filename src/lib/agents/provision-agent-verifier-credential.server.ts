@@ -9,7 +9,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentVerifierSecretStore {
+  /** Must consume/copy or encrypt the caller-owned bytes before resolving. */
   put(input: { reference: string; secret: Uint8Array }): Promise<void>;
+  /** Must be idempotent and remove partial writes even when put rejected. */
   delete(input: { reference: string }): Promise<void>;
 }
 
@@ -245,10 +247,10 @@ export async function provisionAgentVerifierCredential(
     secretMaterialPersisted:false,
   });
   const payloadHash=await sha256Hex(auditDetails);
-  let secretStored=false;
+  let secretWriteAttempted=false;
   try {
+    secretWriteAttempted=true;
     await secretStore.put({reference:credentialReference,secret});
-    secretStored=true;
     const results=await db.batch([
       db.prepare(
         `INSERT INTO agent_verifier_credentials
@@ -277,10 +279,10 @@ export async function provisionAgentVerifierCredential(
       throw new Error("Verifier credential was not inserted; registry or grant state changed.");
     }
   } catch(error) {
-    if(secretStored) {
+    if(secretWriteAttempted) {
       try { await secretStore.delete({reference:credentialReference}); }
       catch {
-        throw new Error("Verifier credential provisioning failed and secret cleanup is unconfirmed; quarantine the secret reference.");
+        throw new Error("Verifier credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
       }
     }
     throw error;
