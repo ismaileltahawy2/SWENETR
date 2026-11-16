@@ -41,6 +41,7 @@ export interface ProvisionedAgentVerifierCredential {
   bearerToken: string;
   notBeforeEpochSeconds: number;
   expiresAtEpochSeconds: number;
+  bearerExpiresAtEpochSeconds: number;
   attemptId: string;
   effectId: string;
 }
@@ -333,6 +334,7 @@ export async function provisionAgentVerifierCredential(
     bearerToken,
     notBeforeEpochSeconds:now,
     expiresAtEpochSeconds:credentialExpiresAt,
+    bearerExpiresAtEpochSeconds:bearerExpiresAt,
     attemptId:input.attemptId,
     effectId:input.effectId,
   };
