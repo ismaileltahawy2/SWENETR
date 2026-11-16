@@ -3795,9 +3795,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
         const result = await base.batch(statements);
         // Simulate a committed source mutation after the canonical read batch
         // but before the request INSERT is issued.
-        const raceNow=Math.floor(Date.now()/1000);
-        db.query("INSERT INTO agent_task_events (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds) VALUES ('cancel-source-race:event','task:test','queued','queued','source_revision_race','system','system:test',?,'{}','cancel-source-race:event:idem',?)")
-          .run("c".repeat(64),raceNow);
+        db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:test'").run();
         return result;
       },
     } as unknown as D1Database;
