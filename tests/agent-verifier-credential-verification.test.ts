@@ -658,6 +658,42 @@ describe("independent verifier bearer authentication", () => {
     expect(principal).toBeNull();
   });
 
+  test("durably quarantines a partially written verifier secret when provisioning cleanup fails", async () => {
+    const timestamp = now();
+    let attemptedReference = "";
+    const failingStore = {
+      async put(input: { reference:string; secret:Uint8Array }) {
+        attemptedReference = input.reference;
+        throw new Error("simulated partial secret-store write");
+      },
+      async delete(input: { reference:string }) {
+        expect(input.reference).toBe(attemptedReference);
+        throw new Error("simulated secret-store delete outage");
+      },
+    };
+    await expect(provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite), failingStore, {
+        verifierId: "verifier:provider-readback",
+        verifierVersion: "1.0.0",
+        verifierGrantId: "verifier-grant:exact",
+        attemptId: "attempt:exact",
+        effectId: "effect:exact",
+        issuer: "swenetr-verifier-issuer",
+        audience: "swenetr-effect-verification",
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-quarantine-provision-0001",
+        nowEpochSeconds: timestamp,
+      },
+    )).rejects.toThrow("durably quarantined");
+    expect(sqlite.query(
+      "SELECT reason_code,status,cleanup_attempts FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(attemptedReference)).toEqual({
+      reason_code: "provision_cleanup_failed",
+      status: "pending",
+      cleanup_attempts: 1,
+    });
+  });
+
   test("records failed revocation cleanup and audits successful quarantine recovery", async () => {
     const timestamp = now();
     const reference = "swenetr/agent-verifiers/quarantine-test/v1";
