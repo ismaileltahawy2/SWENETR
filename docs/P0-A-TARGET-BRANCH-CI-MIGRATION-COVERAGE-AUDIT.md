@@ -210,3 +210,10 @@ The branch migration tail now includes `0231_agent_workload_credential_counter_i
 A new populated SQLite regression covers legacy credential versions 2 and 5 (backfilled counter 6), a new agent's first counter value 2, and rejection of a forged initial counter value 99. The existing workload provisioning fixture now applies 0231.
 
 The exact recursive inventory and CI state are pending refresh after this change. No hosted D1 database was migrated.
+
+
+## 2026-11-16 follow-up — paired allocator initialization guards through 0232
+
+Migration 0231 constrains the initial workload credential counter to the next version after the agent's existing identity history. Migration 0232 applies the corresponding invariant to verifier credential allocators: initial `last_version` must equal one plus the maximum persisted credential version, or 1 for a verifier with no credential history. Both guards are installed after their respective historical backfills.
+
+Regression coverage now includes populated legacy verifier versions 1 and 3, new verifier initialization at version 1, rejection of forged initial values, legacy workload versions 2 and 5, and new workload initialization at version 2. These are in-memory SQLite fixtures; hosted D1 historical-upgrade and recovery remain untested.
