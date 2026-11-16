@@ -39,16 +39,16 @@ The missing concurrency-safe version allocator and partial-secret-write cleanup 
 - [x] Revocation remains effective in D1 even when secret deletion fails; the warning identifies the retained secret reference, and bearer verification denies the revoked identity before resolving any secret.
 - [x] CircleCI `ci/circleci: verify` passed for `9d2a31901523bb3bbb32b17f0c5f202df6c161bc`.
 - Platform review found Cloudflare Secrets Store is currently open beta, has a 100-secret account limit, and is consumed through statically configured Worker bindings. It can host a root key but is not directly a dynamic per-workload secret store. No secret or binding was created.
-- A versioned envelope-encryption design (root key in Secrets Store; authenticated ciphertext in an existing store) is documented as a candidate only. It changes the storage contract and requires an explicit architecture decision before implementation or production wiring.
+- The provider-neutral versioned envelope-encryption design was explicitly approved on 2026-11-16 and implemented behind the server-only secret-store abstraction. Cloudflare Secrets Store remains only a candidate root-key provider; no provider account or binding has been configured.
 - [x] Revocation retries secret deletion when D1 already records the identity as revoked; failed cleanup no longer becomes a permanent no-op. The retry path preserves one revocation audit event and remains fail-closed for bearer verification. CircleCI passed for `38c46f0eac81b6ab472111335c4d511244fb4289`.
 
 ## Architecture decision approved — 2026-11-16
 
 - [x] Approved provider-neutral envelope encryption: AES-256-GCM per credential secret; D1 stores authenticated ciphertext and non-secret envelope metadata only; root key remains outside D1.
 - [x] Recorded key versioning, AAD binding, fail-closed behavior, rotation, recovery and verification gates in `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYPTION-ADR-20261116.md`.
-- [ ] Implement and test the D1 ciphertext repository and envelope-encryption adapter behind the existing server-only secret-store abstraction.
+- [x] Implemented and tested migration 0224 plus the D1 AES-256-GCM envelope adapter behind the server-only secret-store abstraction.
 - [ ] Validate root-key provider availability/pricing and runtime binding; Cloudflare Secrets Store remains a candidate only because it is open beta and uses static bindings with current account limits.
-- [ ] Prove key recovery/rotation and Worker/D1 integration before production use.
+- [x] Implemented bounded root-key DEK rewrapping and staged old/new key reads with race-safe conditional replacement; production key recovery and Worker/D1 integration still require validation before use.
 
 The approval authorizes implementation of the architecture, not production resource creation, production migration/deployment, owner issuance routes, or live credential provisioning.
 
@@ -62,3 +62,11 @@ The approval authorizes implementation of the architecture, not production resou
 - [ ] Actual Cloudflare Worker/D1 binding, provider account validation, tested key recovery, and bounded rewrap/retirement workflow remain open.
 
 No production D1 migration, account secret, binding, deployment, owner issuance route or live credential issuance has occurred.
+
+## Envelope security review closure — 2026-11-16
+
+- [x] Corrected purpose-specific AAD dispatch in envelope decryption; DEK unwrap binds the root-key ID, while credential-secret AAD remains stable across root-key rewrap.
+- [x] Made rewrap replacement conditional on the immediately preceding delete affecting one row, preventing a stale rewrap batch from resurrecting an envelope deleted concurrently.
+- [x] Added a dedicated race regression for deletion between envelope selection and the rewrap batch.
+- [x] CircleCI verify passed for implementation commit `19800d58a4ea2869e9a949c119559fdf7a43bafc`, race-test commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`, and the initial security-review documentation commit `821e600e8f3f3d07853c701e9b4893e5d315d1ea`.
+- [ ] Production root-key binding, recovery drill, owner-authenticated issuance/revocation API, one-time delivery channel, production migration and deployment remain open.
