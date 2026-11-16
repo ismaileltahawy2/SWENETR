@@ -2941,7 +2941,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
     const activeQuiescence=await readAgentMissionCancellationQuiescence(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canReadCancellationQuiescence:true,
     },{missionId:"mission:test",decisionId:decision.decisionId});
     expect(activeQuiescence.status).toBe("available");
     if(activeQuiescence.status!=="available") return;
@@ -3028,7 +3028,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
     const before=db.query("SELECT status,updated_at_epoch_seconds FROM agent_missions WHERE mission_id='mission:test'").get();
     const snapshot=await readAgentMissionCancellationQuiescence(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canReadCancellationQuiescence:true,
     },{missionId:"mission:test",decisionId:decision.decisionId});
     expect(snapshot.status).toBe("available");
     if(snapshot.status!=="available") return;
@@ -3081,7 +3081,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(decision.status).toBe("decided");
     if(decision.status!=="decided") return;
 
-    const writer={authenticated:true as const,tenantId:"tenant:test"};
+    const writer={authenticated:true as const,tenantId:"tenant:test",canPersistCancellationQuiescence:true as const};
     const first=await persistAgentMissionCancellationQuiescence(makeD1Adapter(db),writer,{
       missionId:"mission:test",decisionId:decision.decisionId,
       idempotencyKey:"cancel-quiescence-persist:snapshot:one",
@@ -3235,7 +3235,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     if(persisted.status!=="persisted") return;
     db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE task_id='task:test'").run();
     const result=await finalizeAgentMissionCancellation(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canFinalizeMissionCancellation:true,
     },{
       caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-finalization-stale:finalize",
@@ -3298,7 +3298,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(persisted.status).toBe("persisted");
     if(persisted.status!=="persisted") return;
     const result=await finalizeAgentMissionCancellation(makeD1Adapter(db),{
-      authenticated:true,tenantId:"tenant:test",
+      authenticated:true,tenantId:"tenant:test",canFinalizeMissionCancellation:true,
     },{
       caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
       snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-preserve-terminal:finalize",
