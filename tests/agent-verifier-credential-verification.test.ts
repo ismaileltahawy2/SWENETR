@@ -27,6 +27,10 @@ const quarantineMigration = readFileSync(
   join(import.meta.dir, "../migrations/0226_agent_verifier_secret_quarantine.sql"),
   "utf8",
 );
+const versionAllocatorMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0227_agent_verifier_credential_version_allocator.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -188,6 +192,7 @@ function seed() {
   sqlite.exec(rotationMigration);
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
+  sqlite.exec(versionAllocatorMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
@@ -733,6 +738,42 @@ describe("independent verifier bearer authentication", () => {
     expect(sqlite.query(
       "SELECT event_type FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantine_recovered'",
     ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
+  });
+
+  test("allocates distinct monotonic verifier credential versions under concurrent provisioning", async () => {
+    const db = makeD1Adapter(sqlite);
+    const writtenReferences: string[] = [];
+    const store = {
+      async put(input: { reference:string }) { writtenReferences.push(input.reference); },
+      async delete() {},
+    };
+    const baseInput = {
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      issuer: "swenetr-verifier-issuer",
+      audience: "swenetr-effect-verification",
+      actorUserId: "owner:test",
+      nowEpochSeconds: now(),
+      lifetimeSeconds: 90,
+    };
+    const results = await Promise.all([
+      provisionAgentVerifierCredential(db, store, {
+        ...baseInput, idempotencyKey: "verifier-concurrent-provision-0001",
+      }),
+      provisionAgentVerifierCredential(db, store, {
+        ...baseInput, idempotencyKey: "verifier-concurrent-provision-0002",
+      }),
+    ]);
+    expect(results.map(item => item.credentialVersion).sort((a,b) => a-b)).toEqual([2,3]);
+    expect(new Set(writtenReferences).size).toBe(2);
+    expect(sqlite.query(
+      "SELECT credential_version FROM agent_verifier_credentials WHERE verifier_id=? AND verifier_version=? ORDER BY credential_version",
+    ).all("verifier:provider-readback","1.0.0")).toEqual([
+      {credential_version:1},{credential_version:2},{credential_version:3},
+    ]);
   });
 
   test("supports monotonic credential rotation for the same verifier implementation", () => {
