@@ -168,12 +168,11 @@ The batch must fail as a whole if task identity, mission identity, tenant, reque
 One D1 batch must create:
 1. Child `ai_task_runs` row in `queued`, version 0.
 2. Its initial queued state event.
-3. Immutable `ai_agent_delegations` row. At this point the parent membership exists; the child task row exists; the grant trigger checks the child envelope's parentTaskId and context but does not require child membership yet.
-4. The grant's `AFTER INSERT` trigger automatically appends its deterministic `granted` event.
-5. Child mission membership, whose insert guard now verifies the matching persisted grant.
-6. All declared cross-task dependency edges for the child, after both endpoint memberships exist.
+3. Immutable `ai_agent_delegations` row. At this point the parent membership exists and the child task row exists.
+4. The grant's `AFTER INSERT` trigger automatically appends its deterministic `granted` event AND creates the deterministic `delegated_child` mission membership. The membership guard verifies the matching persisted grant and exact tenant/mission/task tuple.
+5. All declared cross-task dependency edges for the child, after both endpoint memberships exist.
 
-Order statements so each insert's trigger prerequisites already exist. A failure at any point must roll back the complete admission. D1 `batch()` is the intended transaction boundary; do not emulate a transaction with separate awaited writes.
+The writer MUST NOT separately insert the child membership or granted event. Order statements so each trigger prerequisite already exists. A failure at any point must roll back the complete admission. D1 `batch()` is the intended transaction boundary; do not emulate a transaction with separate awaited writes.
 
 A duplicate task ID, nonce, grant ID, event ID, membership or edge must reject the complete batch. Lost-ack recovery must read back exact persisted rows by stable idempotency identity; it must not blindly mint a new grant or child.
 
