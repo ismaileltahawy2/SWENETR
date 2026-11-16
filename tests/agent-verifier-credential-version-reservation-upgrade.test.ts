@@ -54,16 +54,6 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
     `).get()).toEqual({ last_version: 3 });
-    expect(() => db?.query(`
-      UPDATE agent_verifier_credential_version_allocators
-      SET verifier_version='2.0.0'
-      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
-    `).run()).toThrow(/identity is immutable/);
-    expect(() => db?.query(`
-      UPDATE agent_verifier_credential_version_allocators
-      SET verifier_id='verifier:renamed'
-      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
-    `).run()).toThrow(/identity is immutable/);
     expect(db.query(`
       SELECT credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
@@ -80,6 +70,16 @@ describe("verifier credential reservation historical upgrade", () => {
     db.exec(allocatorRetentionMigration);
     db.exec(allocatorSingleStepMigration);
     db.exec(allocatorIdentityImmutableMigration);
+    expect(() => db?.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_version='2.0.0'
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
+    expect(() => db?.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_id='verifier:renamed'
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
     db.exec(reservationNoReplaceMigration);
     db.exec(allocatorNoReplaceMigration);
     expect(db.query(`
