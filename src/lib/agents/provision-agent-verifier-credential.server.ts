@@ -193,6 +193,13 @@ export async function provisionAgentVerifierCredential(
     ))
   ) throw new Error("An active independent verifier grant for the exact live attempt is required.");
 
+  const priorIdempotencyKey = await db.prepare(
+    "SELECT 1 AS found FROM agent_verifier_credentials WHERE idempotency_key=? LIMIT 1",
+  ).bind(input.idempotencyKey).first<{found:number}>();
+  if (priorIdempotencyKey) {
+    throw new Error("Verifier credential provisioning idempotency key has already been used.");
+  }
+
   const allocation = await db.prepare(
     `INSERT INTO agent_verifier_credential_version_allocators
       (verifier_id,verifier_version,last_version)
