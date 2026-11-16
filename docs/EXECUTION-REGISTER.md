@@ -1070,3 +1070,14 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Task envelopes reject duplicate capability IDs; delegation current-time validation requires offset-aware ISO timestamps.
 - Existing parent-child persistence gap remains open: task parent identity is only in immutable JSON envelope in the inspected migration; relational parent linkage and persisted grant/revocation evidence remain D3 work.
 - CI success applies to this exact HEAD and configured repository workflow; it does not prove production D1, scheduler runtime, specialist dispatch, or domain command execution.
+
+
+## Mission DAG D0 migration-sequence audit — 2026-11-16
+
+- Added `docs/SWENETR-MISSION-DAG-D0-MIGRATION-SEQUENCE-AUDIT-20261116.md` after inspecting the checked-in AI task, result, approval, execution-plan and action-manifest migrations 0185–0206.
+- Confirmed `ai_task_runs` + `ai_task_state_events` remain the task-state authority; `ai_task_execution_plans` already stores the bounded per-task step DAG. A mission layer should not duplicate those step nodes/dependencies.
+- Confirmed the missing cross-task boundaries: no relational parent-task FK/tenant-consistency guard, no persisted delegation grant/nonce/revocation ledger, and no mission membership/cross-task dependency ledger in the inspected AI migration family.
+- Inventory contains 213 checked-in migration files and nine duplicate numeric prefixes: 0116, 0117, 0118, 0119, 0122, 0123, 0180, 0201 and 0202. This is a filename-level collision finding, not proof of migration failure. Runner ordering semantics, environment-applied names and hosted D1 state are unverified. Historical files must not be renamed/renumbered speculatively.
+- Recommended D3 boundary: minimal mission membership + immutable delegation grant/event evidence + cross-task dependency edges; atomic child-task/queued-event/grant/event/edge admission; mission status derived from existing task/result/event authorities.
+- No migration, runtime source, database, financial logic or dispatch behavior changed. No tests run by this audit.
+- Exact previous CI checkpoint before this documentation commit: commit `9a2ba64eae6144b8b8ec46059a3403cea417ad31`, `ci/circleci: verify = success`. New documentation commit requires its own exact-head status check.
