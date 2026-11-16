@@ -57,7 +57,15 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 
 - [x] Found that the mission transition contract requires explicit cancellation-request evidence, while no persisted request record is currently available to the task resolver. Until that evidence model exists, the snapshot resolver accepts only `failed`; both service validation and migration 0210 reject `cancelled`. CircleCI passed for service, migration and regression coverage at `53f2bcd9e035ece888bd9cc7d75c05bb12963af6`, `4a86a4503039bc21c22134c23f6baf7a5f24c9c5`, `e8667f0aed7c0438be28fd084bfd7c9cb8b01d82` and `d05178685a6ca5dfca3cbc5e7c9bd60b5e9637e1`.
 
-### HR3e — Durable mission cancellation request (design only)
+### HR3e — Durable mission cancellation request
+
+- [x] Added repository migration `0211_agent_mission_cancellation_requests.sql` with immutable request, independent decision, and append-only event tables.
+- [x] Database guards bind requests to the exact mission requester, tenant, and plan digest; decisions require an independent active human reviewer grant scoped to the exact mission, tenant, operation, and policy version.
+- [x] Added stale-evidence fencing: task state events, task timestamps, dispatch issuance, lease acquisition/heartbeat/release, and effect-attempt start/finish at or after request time prevent a later decision from using the old request snapshot.
+- [x] Added integration coverage for no state mutation on request/decision, requester self-approval rejection, exact-scope reviewer approval, append-only records, and post-request task activity rejection.
+- [ ] Still not implemented: authenticated request/decision services, canonical atomic task/effect quiescence snapshot, finalization CAS and mission lifecycle event, concurrency/revocation race coverage, API/UI. Keep `cancelled` disabled in the HR3 resolver.
+
+
 
 - [x] Inspected the pure mission state machine, persisted mission/task schema, lifecycle-event migration, and existing cancellation tests.
 - [x] Recorded the missing durable cancellation-request/decision evidence contract in [`docs/AI-AGENT-HR3D-MISSION-CANCELLATION-EVIDENCE-CONTRACT-20261116.md`](./AI-AGENT-HR3D-MISSION-CANCELLATION-EVIDENCE-CONTRACT-20261116.md).
