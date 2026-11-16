@@ -1163,6 +1163,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027';"]);
   const persistedRouteId = persistedRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!persistedRouteId) throw new Error("Could not recover the persisted route ID for routed checkout: " + persistedRouteIdOutput);
+  const fourHopStartKey = "10000000-0000-4000-8000-000000000051";
+  const fourHopStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: fourHopStartKey,
+  });
+  if (fourHopStart.response.status >= 500 || !(fourHopStart.okValue?.t === 2 && fourHopStart.okValue?.s === 2)) {
+    throw new Error("Could not start the isolated four-hop journey from the available A-to-B edge: HTTP " + fourHopStart.response.status + " " + fourHopStart.body.slice(0, 900));
+  }
+  const fourHopJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + fourHopStartKey + "';"]);
+  const fourHopJourneyId = fourHopJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopJourneyId) throw new Error("Could not recover the isolated four-hop journey ID: " + fourHopJourneyOutput);
+  const fourHopInitialState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index) FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "';"]);
+  if (!fourHopInitialState.includes("1|1|1")) throw new Error("Four-hop journey did not begin with exactly one persisted starting hop: " + fourHopInitialState);
   const routedCheckoutPayload = {
     productId: "rpc-product-stockout-receiver",
     stockoutRouteId: persistedRouteId,
