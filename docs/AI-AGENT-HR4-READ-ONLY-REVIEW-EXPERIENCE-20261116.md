@@ -1,6 +1,6 @@
 # HR4 — Read-only human-review experience
 
-**Status:** Architecture and implementation sequence. HR4 introduces no task decision controls, no retry/resume path, and no production deployment authorization.
+**Status:** HR4a–HR4c implemented on the repository branch; final exact-head CI verification is pending. HR4 introduces no task decision controls, no retry/resume path, and no production deployment authorization.
 
 ## 1. Current UI baseline
 
@@ -52,10 +52,10 @@ Add a read-only detail view for one quarantined task, opened from its inbox row.
 
 ## 5. Ordered implementation slices
 
-1. **HR4a — Read-only detail service:** exact reviewer authorization, one atomic D1 read, allowlisted metadata DTO, bounded event history.
-2. **HR4b — Server function:** derive reviewer identity from session; validate task ID; expose only the HR4a DTO.
-3. **HR4c — UI:** add details control and a read-only detail panel to the existing task-review section; do not alter external-effect approval controls.
-4. **HR4d — Tests:** exact-scope grant, cross-tenant denial, requester self-review denial, revoked/expired grant, active lease denial, absent case, blocked case, ready case, payload/secret exclusion, and no writes.
+1. **HR4a — Read-only detail service:** [x] implemented with exact reviewer authorization, task/mission tenant consistency, one joined D1 read, allowlisted metadata DTO and bounded 20-event history.
+2. **HR4b — Server function:** [x] implemented; reviewer identity is derived from the authenticated session, task ID is schema-validated, and only the HR4a DTO is returned.
+3. **HR4c — UI:** [x] implemented with a task-row details control, read-only evidence summary and bounded event history; external-effect approval controls remain separate.
+4. **HR4d — Tests:** targeted allowlist/authorization test passed in CircleCI `verify` at `e3fbc8b9ad5abbad5c01b6f71f6fab49b6aca5f2`. Additional exact-head verification is pending after tenant-consistency and stale-client-state hardening. Remaining tests: no-case, blocked-case and active-lease display/denial.
 5. Run targeted tests and CircleCI `verify`; no production D1 migration is expected for this read-only feature.
 
 ## 6. Acceptance criteria
