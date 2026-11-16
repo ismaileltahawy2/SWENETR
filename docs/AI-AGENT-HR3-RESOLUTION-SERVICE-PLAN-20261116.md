@@ -38,8 +38,11 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Added repository migration `migrations/0210_agent_task_review_requires_persisted_reconciliation.sql` to bind resolution records to the current case, evidence version/hash and exact active human reviewer grant; it also prevents a case from entering `resolved` without the matching immutable resolution record.
 - [x] Added `src/lib/agents/resolve-agent-task-review-from-snapshot.server.ts`. It obtains reviewer identity from the server-supplied authenticated context, rejects the mission requester, checks exact live grant scope, verifies the persisted snapshot through HR3b, and batches the resolution record, task terminal transition, task event, case resolution pointer/status and case event.
 - [x] Positive-path SQLite test passed in CircleCI `verify` at commit `9da6817c258d8a7679b2495abe2e2063588c0120`; migration guard tests passed at `be54e3cd2e330908dbce767140d689c02c5e5929`.
+- [x] Idempotent replay of the same exact resolution returns `already_resolved` without creating a second review record; CircleCI passed at `72cf5c1b887d701c17d07edf6ae788b1230502e3`.
+- [x] Mission-requester self-review and revoked reviewer-grant attempts are rejected without changing the quarantined task; CircleCI passed at `62f722c46030ac8e3293a3ace19a4cb73e29e60c`.
 - [ ] The legacy callback-based `resolve-agent-task-review.server.ts` remains in the repository for compatibility and is not to be exposed by a route after migration 0210. Route/call-site cutover and removal of the arbitrary Boolean verifier remain pending.
-- [ ] Expand tests for revoked grants, self-review, stale snapshots, active leases, conflicting idempotency payloads and concurrent reviewers before declaring HR3c complete.
+- [x] Tests now cover revoked grants and requester self-review; HR3b covers stale source invalidation and wrong snapshot hash. Migration guards reject a resolution while a live lease exists.
+- [ ] Still required before HR3c closure: conflicting idempotency payload, concurrent reviewer race, direct verification that every failure path leaves no partial resolution record, and production route/call-site cutover. Keep the new resolver unexposed until these pass.
 - [x] Keeps mission aggregate synchronization status distinct from task resolution.
 
 ### HR3d — Restricted decision set
