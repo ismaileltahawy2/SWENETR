@@ -261,3 +261,12 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] Worker/D1 regression adds extra positive-stock listings for the same canonical product under the intermediate and independent origin merchants, then verifies public recommendations suppress both stale paths.
 - [x] CircleCI `ci/circleci: verify` passed for exact implementation commit [`a0bce8d`](https://github.com/ismaileltahawy2/SWENETR/commit/a0bce8d6e4b4007a03f36f81110c567ad0cefccf): [CircleCI job](https://app.circleci.com/workflow/c3b233cd-f356-4c2e-97e3-41d363c95653/job/7fd366a8-bcdf-4631-9360-9dc50098177b).
 - [x] The corresponding Worker/D1 test checkpoint passed at [`4fb713e`](https://github.com/ismaileltahawy2/SWENETR/commit/4fb713ef0f3c03116a28a1c4ad8c79a5d1d7a3df): [CircleCI job](https://app.circleci.com/workflow/bae619a7-78a6-456f-8c7c-a9315f0dd3e4/job/a1c3da04-61cf-49e1-97e9-548e218e0e80).
+
+
+## Stockout route creation concurrency, notification rollback and terminal attempt — 2026-11-16
+
+- [x] Two concurrent authenticated route-creation RPCs for the same origin and next attempt produce exactly one committed attempt 2, one losing request, and exactly two durable recipient notifications; CircleCI passed at [`ade877a`](https://github.com/ismaileltahawy2/SWENETR/commit/ade877aeb6d1e05828272cffff61b418ccf02b3a).
+- [x] A foreign merchant replaying another merchant's completed idempotency key receives a denial without the existing route ID; route and notification evidence remains unchanged. CircleCI passed at [`db493a0`](https://github.com/ismaileltahawy2/SWENETR/commit/db493a036a9f0401ff2f73a342bdb135df9c8b0d).
+- [x] An injected failure on the receiving merchant's notification during attempt 3 rolls back the route and the origin notification as one batch; persisted route/notification counts remain at their pre-attempt values. CircleCI passed at [`5c21fc0`](https://github.com/ismaileltahawy2/SWENETR/commit/5c21fc00d131c6fc2c5e1dc9dfff777648c4b832).
+- [x] A successful third attempt writes both notifications, hides/pauses the origin listing, and exact replay returns the existing terminal route without duplicate route/notification rows. CircleCI passed at [`9502882`](https://github.com/ismaileltahawy2/SWENETR/commit/9502882c14cc51296c574510ff009c5300987984).
+- [ ] Horizontal reward settlement remains separate from route evidence; no reward release, payout, remote D1, or production deployment is authorized by these tests.
