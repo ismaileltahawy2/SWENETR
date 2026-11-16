@@ -6086,7 +6086,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0231_agent_workload_credential_counter_initialization_guard.sql`: a new counter must equal one plus the agent's highest existing credential version, defaulting to version 2 for an agent with no credentials. Existing legacy rows are backfilled by 0223 before this guard is installed.
 - [x] Added a populated SQLite migration regression covering legacy versions 2 and 5 (counter backfills to 6), a new agent (first counter value 2), and rejection of a forged initial value 99.
 - [x] Updated the workload credential provisioning fixture to apply migration 0231.
-- [ ] Exact-head CircleCI verification is pending. Hosted D1 historical-upgrade/recovery remains untested.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-audit commit `f9afb1b4cb7421bd72190499ec1e60e545760645`: https://app.circleci.com/workflow/1283299e-240b-427f-8466-8157f6ca5211/job/e2147a75-a87f-455f-8689-5addba5d525d. Hosted D1 historical-upgrade/recovery remains untested.
 
 
 ### Verifier credential allocator initialization hardening — 2026-11-16
