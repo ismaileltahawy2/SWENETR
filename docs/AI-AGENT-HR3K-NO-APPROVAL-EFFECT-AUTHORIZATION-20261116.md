@@ -87,9 +87,9 @@ Implement repository code and tests first. Production D1 migration, API/UI expos
 - Added `src/lib/agents/authorize-no-approval-agent-effect.server.ts`. It authenticates the server-verified workload principal, checks the lease token hash, revalidates the live authority tuple, verifies payload/effect digests, supports idempotent replay, and performs no external execution.
 - Extended `read-authorized-agent-effect.server.ts` to return a no-approval payload only when the exact immutable authorization record exists and all live authority checks still pass. Human/owner approval checks remain separate and unchanged.
 - Added regression coverage for direct SQL bypass rejection, authorization without approval metadata, immutable authorization evidence, matching audit atomicity, replay, wrong lease token, read-gate validation, one-shot execution attempt, and rejection of the no-approval path for a human-review effect.
-- Exact-head CircleCI `ci/circleci: verify` passed for final regression commit `37cbfa1c694ddf680a9bad97d4173f1f53c3da60`.
+- Exact-head CircleCI `ci/circleci: verify` passed for final regression commit `b31186eeb33ed3d1ed3545ab54c95b0bf8664021`.
 
-Remaining test expansion: isolated negative cases for each stale/revoked authority dimension and direct-SQL attempts to forge a mismatched authorization/audit pair. Concurrent same-key authorization and audit-insert failure rollback are now covered by the regression suite.
+Remaining test expansion: isolated negative cases for each stale/revoked authority dimension beyond capability deprecation, plus direct-SQL attempts to forge a mismatched authorization/audit pair. Wrong workload, wrong lease token, and deprecated capability rejection are covered. Concurrent same-key authorization and audit-insert failure rollback are also covered.
 
 Production D1 migration, public API/UI exposure, provider adapter execution, commerce writes, wallet/commission settlement and deployment remain unperformed and unauthorized.
 
