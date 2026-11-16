@@ -3779,6 +3779,20 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
 
 
+  test("quarantines historical v1 cancellation requests when source revisions are introduced", () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_mission_cancellation_requests (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,request_sha256,schema_version,idempotency_key,created_at_epoch_seconds) SELECT 'cancel:legacy-v1','mission:test',tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,?,'owner_requested','{}',?,'v1','cancel:legacy-v1:idem',? FROM agent_missions WHERE mission_id='mission:test'")
+      .run("d".repeat(64),"e".repeat(64),now);
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
+    expect(db.query("SELECT request_id,source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id='cancel:legacy-v1'").get())
+      .toEqual({request_id:"cancel:legacy-v1",source_table:"agent_missions",source_id:"mission:test",operation:"update"});
+    expect(db.query("SELECT schema_version,source_revision FROM agent_mission_cancellation_requests WHERE request_id='cancel:legacy-v1'").get())
+      .toEqual({schema_version:"v1",source_revision:0});
+  });
+
   test("cancellation request source revisions reject a stale snapshot captured before a source mutation", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
