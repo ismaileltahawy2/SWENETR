@@ -5900,3 +5900,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Repeated failure and approval queue age over one hour degrade health; unknown effect outcomes and human-review tasks remain attention-required.
 - [x] Owner `/agents` panel now displays these counters and queue ages in minutes. Added a regression test for repeated-failure detection and baseline zero-age signals.
 - [x] CircleCI `ci/circleci: verify` passed for the complete extension (service, UI, tests and documentation) at `1d8b3f81ffaa0fae9bfe265f2674920c43e4c027`. Detection only: no auto-retry, restart, suspension or outbound reviewer alert.
+
+## Quarantined task-review inbox — 2026-11-16
+
+- [x] Added a bounded read-only task inbox for `needs_human_review`, with exact live reviewer-grant matching across reviewer, tenant, capability, resource type/ID, operation and policy version.
+- [x] Excluded expired/revoked grants, self-review of the mission requester, inactive/non-human capabilities and tasks retaining an unreleased lease. Results contain metadata only; task input, result data, effect payloads, tokens and credentials are not returned.
+- [x] Exposed the inbox through a GET server function deriving the reviewer from the authenticated session; no client-supplied identity or grant is accepted.
+- [x] Added a distinct read-only section to the human reviewer page, separate from effect approvals. No resolution or resume action is exposed.
+- [x] Added SQLite regression coverage for exact scope, wrong-resource exclusion, metadata minimization and bounded limit validation, plus API/UI boundary assertions.
+- [ ] Trusted reconciliation-evidence adapter and terminal-resolution endpoint remain blocked/not implemented. The existing fail/cancel service is not wired to this page. No automatic retry, resume, external effect, production migration or cron activation is authorized.
+- [ ] CircleCI for the complete UI checkpoint is pending; update only after checking the exact commit status.
