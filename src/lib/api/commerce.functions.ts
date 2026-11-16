@@ -4069,10 +4069,14 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
            AND c.verification_status='verified'
          WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
-           AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
                        WHERE episode.merchant_id=r.original_merchant_id
                          AND episode.canonical_product_id=r.canonical_product_id
-                         AND episode.status='open')
+                         AND episode.status='open')=1
+           AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+                WHERE inventory.owner_id=r.original_merchant_id
+                  AND inventory.canonical_product_id=r.canonical_product_id
+                  AND inventory.deleted_at IS NULL)=0
            AND (r.route_status='listing_hidden'
              OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
                AND origin.deleted_at IS NULL AND origin.stock=0))
@@ -4092,13 +4096,18 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
           AND source.owner_id=next.original_merchant_id
           AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL
           AND source.canonical_product_id=next.canonical_product_id
-          AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+          AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
             WHERE episode.merchant_id=next.original_merchant_id
               AND episode.canonical_product_id=next.canonical_product_id
-              AND episode.status='open')
+              AND episode.status='open')=1
+          AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+               WHERE inventory.owner_id=source.owner_id
+                 AND inventory.canonical_product_id=source.canonical_product_id
+                 AND inventory.deleted_at IS NULL)=0
          JOIN canonical_product_identities identity
            ON identity.id=source.canonical_product_id
           AND identity.verification_status='verified'
+          AND json_extract(identity.canonical_key,'$[2]')=next.manufacturing_year
          JOIN products receiving
            ON receiving.id=next.receiving_product_id
           AND receiving.owner_id=next.receiving_merchant_id
@@ -4183,6 +4192,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
            AND origin.status='active' AND origin.deleted_at IS NULL
            AND origin.canonical_product_id=r.canonical_product_id
            AND (r.route_status='listing_hidden' OR origin.stock=0)
+           AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+                WHERE inventory.owner_id=origin.owner_id
+                  AND inventory.canonical_product_id=origin.canonical_product_id
+                  AND inventory.deleted_at IS NULL)=0
          JOIN users origin_owner ON origin_owner.id=r.original_merchant_id AND origin_owner.role='merchant'
          JOIN products receiving ON receiving.id=r.receiving_product_id
            AND receiving.owner_id=r.receiving_merchant_id AND receiving.status='active'
@@ -4190,12 +4203,13 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN users receiving_owner ON receiving_owner.id=r.receiving_merchant_id AND receiving_owner.role='merchant'
          JOIN canonical_product_identities identity ON identity.id=r.canonical_product_id
            AND identity.verification_status='verified'
+           AND json_extract(identity.canonical_key,'$[2]')=r.manufacturing_year
          WHERE r.id=? AND r.route_status=?
            AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=origin.owner_id
              AND eligible.status='fulfilled' AND eligible.canonical_product_id=origin.canonical_product_id)>=3
-           AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+           AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
              WHERE episode.merchant_id=r.original_merchant_id
-               AND episode.canonical_product_id=r.canonical_product_id AND episode.status='open')
+               AND episode.canonical_product_id=r.canonical_product_id AND episode.status='open')=1
            ${terminalStockGuard}`,
       ).bind(hopIds[index],journeyId,index+1,priorHopId,route.original_product_id,route.original_merchant_id,route.receiving_product_id,route.receiving_merchant_id,route.canonical_product_id,route.manufacturing_year,appendKey,journeyId,route.id,route.route_status));
     }
