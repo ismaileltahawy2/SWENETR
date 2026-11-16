@@ -206,3 +206,12 @@ The test calls the actual `updateOrderStatus` RPC for an accepted order whose cu
 **Exact-head evidence:** CircleCI `ci/circleci: verify` passed on `3058d73964f7b33984c94cec9e5f50177634e006`, including the local Worker RPC suite. This proves the opt-in branch against the built local Worker and local D1 emulator. It does not prove hosted D1 transaction isolation/concurrency, production binding configuration, or live activation. V3 remains opt-in and unconfigured outside this test harness.
 
 The V3 local Worker scenario also uses a deterministic pre-read barrier to force two fulfillment RPC requests to observe the same accepted order before either can proceed. Exactly one request succeeds; the other is rejected without duplicate or partial allocation/enrollment/evidence/reserve/component/audit writes. The fixture verifies original 5/5 source pools and the held reserve after the race. CircleCI passed on `81ac31577f4a9d2388e6f55d0186e16c92ab9f0a`. This is local D1-emulator concurrency evidence only; hosted D1 isolation remains a separate gate.
+
+
+## Atomic append eligibility parity hardening — 2026-11-16
+
+- [x] The atomic D1 INSERT for a journey-hop append now rechecks aggregate stock across every non-deleted listing owned by the intermediate merchant for the exact canonical product; a zero-stock source listing alone is no longer sufficient.
+- [x] The same INSERT now requires exactly one open stockout episode for the intermediate merchant/product pair and binds the verified canonical identity's manufacturing-year key to the persisted predecessor hop year.
+- [x] These guards are repeated inside the write statement, rather than relying only on the earlier application preflight reads, so a concurrent restock, duplicate open episode, or identity/year mismatch fails closed at the persistence boundary.
+- [x] CircleCI `ci/circleci: verify` passed for the implementation at [`a4b9379`](https://github.com/ismaileltahawy2/SWENETR/commit/a4b9379a3d2fe261044915c51ce44640f443a9a8) and [`8d4ddf2`](https://github.com/ismaileltahawy2/SWENETR/commit/8d4ddf2cfd274c2a453b2a20982e0379f6409ce6).
+- [ ] The required four-persisted-hop acceptance path, fifth-hop rejection, idempotency boundary checks and full persisted-state assertions through Worker RPC remain open under issue [#73](https://github.com/ismaileltahawy2/SWENETR/issues/73). The passing CI above does not close that integration-test gap.
