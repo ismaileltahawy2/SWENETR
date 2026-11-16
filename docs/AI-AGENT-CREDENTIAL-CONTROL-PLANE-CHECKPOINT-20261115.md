@@ -219,3 +219,14 @@ The verifier credential path previously had only an injected secret-store interf
 
 Additional end-to-end coverage:
 - [x] `41acd17365b19d6b506883faed4f76084805e80b` exercises real verifier issuance into the encrypted D1 envelope adapter followed by bearer authentication through the same adapter; CircleCI verify passed.
+
+
+## One-time owner issuance and delivery — 2026-11-16
+
+- [x] Added a POST server function for verifier credential issuance. It enforces same-origin and derives the actor exclusively from the live configured-owner session.
+- [x] Server constructs the D1 AES-GCM verifier envelope store from protected Worker bindings; request data cannot supply issuer, audience, secret, key, or actor identity.
+- [x] The API returns only the short-lived bearer once in the authenticated issuance response. The bearer is not included in the owner overview, D1 metadata, or audit details.
+- [x] Owner console now collects the exact verifier/version, grant, attempt, effect and 30–180 second lifetime; it requires explicit confirmation and clears the token from page state after copy or dismissal.
+- [x] The endpoint and UI are covered by contract assertions. Implementation commits: `8ae8d70df8cc906c41209ec7687efd74df8ac03a` and `b432f8cc9edbd8a7c6e51c348d80cddf1270700a` — CircleCI verify passed.
+- [ ] Contract regression `d5888051464c745def6a07ef36ed302c1240dcc4` — CI pending at checkpoint.
+- [ ] No production root key or Cloudflare binding is configured, no production D1 migration is applied, and no external verifier has received a live credential.
