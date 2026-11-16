@@ -62,3 +62,10 @@ The official Cloudflare documentation currently describes Secrets Store as an op
 This binding model is suitable for a small number of platform root keys, but it is not by itself a dynamic per-workload `put/resolve/delete` store matching the current interface. No account secret, binding, API token or deployment was created.
 
 A candidate free-first integration to evaluate is one root encryption key bound to the Worker through Secrets Store, with per-workload random secrets encrypted using AES-256-GCM and stored only as authenticated ciphertext in an existing data store. The root key must never enter D1, source control, request data or logs; ciphertext must bind the exact credential reference and version as additional authenticated data; key-versioned rotation and failure cleanup must be designed before use. This would change the current 'no secret material in D1' wording to 'no plaintext secret material in D1'; it is not implemented or approved as a production storage contract yet. Confirm actual account pricing/availability and select the ciphertext store before wiring the adapter.
+## Revocation cleanup retry hardening — 2026-11-16
+
+A revocation can commit in D1 while deletion from the external secret store fails. Previously, a subsequent revoke call saw the identity as already revoked and returned without retrying deletion. The service now loads the retained identity reference regardless of status; if status is already revoked, it retries the idempotent secret deletion and returns `already_inactive` only after cleanup succeeds. If a concurrent request wins the D1 status transition, the losing request also attempts idempotent cleanup rather than skipping it.
+
+The quarantine error includes the non-secret reference. A regression proves that the first delete failure leaves the D1 identity revoked and bearer authentication denied, while a second call successfully deletes the secret without creating a second revocation audit event. CircleCI `ci/circleci: verify` passed for `38c46f0eac81b6ab472111335c4d511244fb4289`.
+
+No production secret store is configured or invoked.
