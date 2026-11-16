@@ -244,6 +244,28 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(audit.details_json).not.toContain(result.bearerToken);
   });
 
+  test("zeroes the generated HMAC secret buffer after provisioning completes", async () => {
+    let issuedSecret: Uint8Array | null = null;
+    const capturingStore: AgentWorkloadSecretStore = {
+      async put({ reference, secret }) {
+        issuedSecret = secret;
+        secrets.set(reference, secret.slice());
+      },
+      async delete({ reference }) { secrets.delete(reference); },
+    };
+    const result = await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), capturingStore, {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      idempotencyKey: "provision-secret-zeroize-0001",
+    });
+    expect(result.bearerToken.length).toBeGreaterThan(0);
+    expect(issuedSecret).not.toBeNull();
+    expect(issuedSecret!.every((byte) => byte === 0)).toBe(true);
+    expect(secrets.get(result.credentialReference)?.some((byte) => byte !== 0)).toBe(true);
+  });
+
   test("uses a new immutable workload identity and increments the credential version", async () => {
     const input = {
       agentId: "agent:provision-test",
