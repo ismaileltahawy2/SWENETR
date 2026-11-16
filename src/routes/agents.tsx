@@ -37,7 +37,7 @@ function AgentControlPlanePage() {
         if (active) setError("تعذر التحقق من صلاحية المالك أو تحميل سجل الوكلاء والتفويضات.");
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) { setLoading(false); setHealthLoading(false); }
       });
     return () => {
       active = false;
@@ -45,7 +45,7 @@ function AgentControlPlanePage() {
   }, []);
 
   async function refreshOverview() {
-    const [result, grantResult] = await Promise.all([
+    const [result, grantResult, healthResult] = await Promise.all([
       getAgentControlPlaneOverview(),
       listAgentHumanReviewerGrants(),
       getAgentRuntimeHealth(),
