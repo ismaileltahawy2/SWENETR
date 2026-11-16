@@ -1160,6 +1160,11 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(pending.status).toBe("approval_pending");
     if(pending.status!=="approval_pending") return;
+    const noApprovalBypass=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"human-effect:no-approval-bypass",
+    });
+    expect(noApprovalBypass.status).toBe("not_authorized");
     const now=Math.floor(Date.now()/1000);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
