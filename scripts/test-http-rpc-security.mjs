@@ -1361,6 +1361,23 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (competingRouteSuccesses !== 1 || competingRouteFailures !== 1 || !competingRouteState.includes("2|1|2|2|2|1")) {
     throw new Error("Concurrent route creation for one origin did not commit exactly one contiguous attempt with one paired notification set: successes=" + competingRouteSuccesses + " failures=" + competingRouteFailures + " state=" + competingRouteState);
   }
+  const thirdAttemptReceiver = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'PRODUCT_ID='||p.id||'=END' FROM products p WHERE p.id IN ('rpc-product-stockout-receiver-h','rpc-product-stockout-receiver-i') AND NOT EXISTS (SELECT 1 FROM stockout_referral_routes r WHERE r.original_product_id='rpc-product-stockout-receiver' AND r.receiving_product_id=p.id) LIMIT 1;"]).match(/PRODUCT_ID=([A-Za-z0-9_-]+)=END/)?.[1];
+  if (!thirdAttemptReceiver) throw new Error("Could not find the unused receiver for the notification rollback route test.");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_fail_stockout_receiver_notification BEFORE INSERT ON user_notifications WHEN NEW.kind='stockout_referral' AND NEW.user_id IN ('rpc-merchant-h','rpc-merchant-i') AND NEW.route_id IN (SELECT id FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-receiver' AND attempt_no=3) BEGIN SELECT RAISE(ABORT,'injected stockout receiver notification failure'); END;"]);
+  const notificationFailureRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-receiver",
+    receivingProductId: thirdAttemptReceiver,
+    idempotencyKey: "10000000-0000-4000-8000-000000000063",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (notificationFailureRoute.response.status >= 500 || notificationFailureRoute.okValue?.s !== 3) {
+    throw new Error("Injected receiver-notification failure was not returned as a safe route-creation rejection: HTTP " + notificationFailureRoute.response.status + " " + notificationFailureRoute.body.slice(0, 900));
+  }
+  const notificationFailureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000063')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-receiver' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL);"]);
+  if (!notificationFailureState.includes("2|0|4")) throw new Error("Receiver-notification failure did not roll back the route and both notification writes: " + notificationFailureState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_stockout_receiver_notification;"]);
 
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
   const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
