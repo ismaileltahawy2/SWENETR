@@ -17,11 +17,22 @@ const encoder = new TextEncoder();
 const SCHEMA_VERSION = 1;
 const ALGORITHM = "AES-256-GCM";
 
+function encodeBase64Url(value: Uint8Array): string {
+  let binary = "";
+  for (const byte of value) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
 function decodeBase64Url(value: string): Uint8Array {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid root encryption key encoding.");
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw new Error("Invalid root encryption key encoding.");
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/") + "=";
   const binary = atob(base64);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const decoded = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  if (decoded.byteLength !== 32 || encodeBase64Url(decoded) !== value) {
+    decoded.fill(0);
+    throw new Error("Root encryption key must use canonical 256-bit base64url encoding.");
+  }
+  return decoded;
 }
 
 function versionFromReference(reference: string): number {
