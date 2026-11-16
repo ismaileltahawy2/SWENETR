@@ -5940,3 +5940,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Verified fifth-hop rejection as merchant E with unchanged hop rows, append-idempotency rows, events, route states, notifications, order count and stock. Exact replay succeeded idempotently; mismatched replay was rejected without mutation.
 - [x] CircleCI `ci/circleci: verify` passed on exact commit `d2e15b26c32a285a760d703cc22df2e836ec2979`: https://app.circleci.com/workflow/0cf450f9-cf97-4d79-8844-b1d6dbf62ea8/job/e79a90d2-9d65-4438-873c-17a2b376278c.
 - [x] Local-only verification. No remote database, deploy, production activation or financial action.
+
+
+### Immutable order snapshot remains isolated from later route creation — 2026-11-16
+
+- [x] Worker/D1 integration now reads the earlier fulfilled A→B order after B→C is created and verifies its original one-hop snapshot hash, JSON length, journey hop count and route ID remain unchanged.
+- [x] CircleCI `ci/circleci: verify` passed at `f4c969428af00c6922362ad9b01983ba82e89ef3`: https://app.circleci.com/workflow/e8442ad4-8a64-4c0f-a93a-0d68510d13e8/job/b3a38aab-e77a-4092-af85-b91f54e31ebd.
+- [ ] Issue #61 remains open for separate-chain isolation and complete manual/system-recommended parity evidence.
