@@ -4,6 +4,7 @@ import {
   decideHumanAgentEffectApproval,
   listHumanAgentApprovalQueue,
   listMyAgentReviewNotifications,
+  listMyAgentTaskReviewInbox,
   markMyAgentReviewNotificationRead,
   readHumanAgentApprovalDetail,
 } from "@/lib/api/agent-control-plane.functions";
@@ -17,6 +18,8 @@ type QueueItem = QueueResult["items"][number];
 type DetailResult = Awaited<ReturnType<typeof readHumanAgentApprovalDetail>>;
 type InboxResult = Awaited<ReturnType<typeof listMyAgentReviewNotifications>>;
 type InboxItem = InboxResult["notifications"][number];
+type TaskReviewResult = Awaited<ReturnType<typeof listMyAgentTaskReviewInbox>>;
+type TaskReviewItem = Extract<TaskReviewResult, { status: "available" }>["items"][number];
 
 function formatTime(epochSeconds: number) {
   return new Intl.DateTimeFormat("ar-EG", {
@@ -28,6 +31,7 @@ function formatTime(epochSeconds: number) {
 function HumanAgentApprovalsPage() {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [notifications, setNotifications] = useState<InboxItem[]>([]);
+  const [taskReviews, setTaskReviews] = useState<TaskReviewItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<DetailResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,12 +40,14 @@ function HumanAgentApprovalsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   async function refreshQueue() {
-    const [result, inbox] = await Promise.all([
+    const [result, inbox, taskReviewInbox] = await Promise.all([
       listHumanAgentApprovalQueue(),
       listMyAgentReviewNotifications(),
+      listMyAgentTaskReviewInbox(),
     ]);
     setItems(result.items);
     setNotifications(inbox.notifications);
+    setTaskReviews(taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : []);
     if (selectedId && !result.items.some((item) => item.effect_id === selectedId)) {
       setSelectedId(null);
       setDetail(null);
@@ -63,11 +69,12 @@ function HumanAgentApprovalsPage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([listHumanAgentApprovalQueue(), listMyAgentReviewNotifications()])
-      .then(([result, inbox]) => {
+    void Promise.all([listHumanAgentApprovalQueue(), listMyAgentReviewNotifications(), listMyAgentTaskReviewInbox()])
+      .then(([result, inbox, taskReviewInbox]) => {
         if (active) {
           setItems(result.items);
           setNotifications(inbox.notifications);
+          setTaskReviews(taskReviewInbox.status === "available" ? [...taskReviewInbox.items] : []);
         }
       })
       .catch(() => {
@@ -183,6 +190,34 @@ function HumanAgentApprovalsPage() {
                           .catch(() => setError("تعذر تحديث الإشعار أو فتح المقترح."));
                       }}>فتح المقترح</button>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="sw-dashboard-state">
+        <h2>المهام المعزولة للمراجعة البشرية ({taskReviews.length})</h2>
+        <p>هذه قائمة مستقلة عن موافقات التأثيرات الخارجية. تعرض بيانات وصفية محدودة للمهام التي توقفت وتحتاج مراجعة بشرية، وفق التفويض الدقيق والساري لحسابك.</p>
+        <p><strong>هذه المرحلة للقراءة فقط.</strong> لا يمكن إنهاء المهمة أو إعادة تشغيلها من هذه الصفحة؛ يلزم أولاً ربط مسار إثبات مستقل لمصالحة الآثار المحتملة.</p>
+        {taskReviews.length === 0 ? (
+          <p>لا توجد مهام معزولة متاحة ضمن نطاق تفويضاتك الحالية.</p>
+        ) : (
+          <div className="sw-table-wrap">
+            <table className="sw-data-table">
+              <thead><tr><th>المهمة</th><th>الوكيل</th><th>القدرة</th><th>المورد</th><th>العملية</th><th>عمر الانتظار</th><th>آخر تحديث</th></tr></thead>
+              <tbody>
+                {taskReviews.map((task) => (
+                  <tr key={task.task_id}>
+                    <td>{task.task_key}</td>
+                    <td>{task.agent_name}</td>
+                    <td>{task.capability_key}</td>
+                    <td>{task.resource_type} / {task.resource_id}</td>
+                    <td>{task.operation}</td>
+                    <td>{Math.ceil(task.age_seconds / 60)} دقيقة</td>
+                    <td>{formatTime(task.updated_at_epoch_seconds)}</td>
                   </tr>
                 ))}
               </tbody>
