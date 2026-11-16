@@ -830,6 +830,46 @@ async function createFractionalHorizontalPayload() {
   });
 }
 
+test("V3 writer conserves mixed vertical no-attribution and horizontal fractional-remainder surplus", async () => {
+  const sqlite = createDatabase({
+    horizontalPresent: true,
+    verticalMinor: 100,
+    horizontalMinor: 199,
+    verticalTahawy: "500",
+    horizontalTahawy: "2001",
+  });
+  try {
+    const payload = await createFractionalHorizontalPayload();
+    payload.minorPools.vertical = 100;
+    payload.minorPlan.totalInputMinor = 299;
+    payload.minorPlan.totalAccountedMinor = 299;
+    payload.minorPlan.lines.unshift({
+      mechanism: "vertical", subpath: null, recipientId: null,
+      disposition: "budget_surplus", dispositionReason: "verified_absent",
+      amountMinor: 100, depthFromRoot: null,
+    });
+    payload.tahawyPools.vertical = 500n;
+    payload.tahawyPlan.totalInputTahawy = "2501";
+    payload.tahawyPlan.totalAccountedTahawy = "2501";
+    payload.tahawyPlan.lines.unshift({
+      mechanism: "vertical", subpath: null, recipientId: null,
+      disposition: "budget_surplus", dispositionReason: "verified_absent",
+      amountTahawy: "500", depthFromRoot: null,
+    });
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 0 });
+    expect(sqlite.query("SELECT source_mechanism_minor,disposition_reason,amount_minor,amount_tahawy FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' ORDER BY source_mechanism_minor").all())
+      .toEqual([
+        { source_mechanism_minor: "horizontal", disposition_reason: "fractional_remainder", amount_minor: 1, amount_tahawy: "1" },
+        { source_mechanism_minor: "vertical", disposition_reason: "verified_absent", amount_minor: 100, amount_tahawy: "500" },
+      ]);
+    expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved", amount_minor: 299 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("V3 database permits only evidence-backed horizontal fractional remainder surplus", async () => {
   const sqlite = createDatabase({
     horizontalPresent: true,
