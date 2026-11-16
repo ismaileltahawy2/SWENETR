@@ -3,6 +3,17 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers.server";
+import { runScheduledMissionRecovery } from "./lib/agents/run-scheduled-mission-recovery.server";
+import type { D1Database } from "@cloudflare/workers-types";
+
+type ScheduledEnv = {
+  DB?: D1Database;
+  SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED?: string;
+};
+
+type ScheduledContext = {
+  waitUntil(promise: Promise<unknown>): void;
+};
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -53,5 +64,17 @@ export default {
         }),
       );
     }
+  },
+
+  scheduled(_controller: unknown, rawEnv: unknown, ctx: ScheduledContext) {
+    const env = rawEnv as ScheduledEnv;
+    // Fail closed until the platform explicitly enables the scheduled recovery
+    // flag and injects the D1 binding. This handler never handles HTTP requests.
+    if (env.SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED !== "true" || !env.DB) return;
+    ctx.waitUntil(
+      runScheduledMissionRecovery(env.DB,25)
+        .then(summary => console.info("SWENETR scheduled mission recovery completed",summary))
+        .catch(error => console.error("SWENETR scheduled mission recovery failed",error)),
+    );
   },
 };
