@@ -30,6 +30,17 @@ function AgentControlPlanePage() {
   const [verifierTokenExpiry, setVerifierTokenExpiry] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!oneTimeVerifierToken || verifierTokenExpiry === null) return;
+    const remainingMs = Math.max(0, verifierTokenExpiry * 1000 - Date.now());
+    const timeoutId = window.setTimeout(() => {
+      setOneTimeVerifierToken(null);
+      setVerifierTokenExpiry(null);
+      setActionMessage("انتهت صلاحية رمز الاعتماد وتم إخفاؤه من الصفحة.");
+    }, remainingMs);
+    return () => window.clearTimeout(timeoutId);
+  }, [oneTimeVerifierToken, verifierTokenExpiry]);
+
+  useEffect(() => {
     let active = true;
     void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants(), getAgentRuntimeHealth(), listAgentVerifierSecretQuarantine()])
       .then(([result, grantResult, healthResult, quarantineResult]) => {
