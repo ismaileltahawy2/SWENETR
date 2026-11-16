@@ -55,6 +55,7 @@ interface AuthorizedEffectRow {
   effect_sha256: string;
   approval_id: string | null;
   expires_at_epoch_seconds: number;
+  created_at_epoch_seconds: number;
   lease_token_sha256: string;
   lease_generation: number;
   lease_released_at: number | null;
@@ -125,7 +126,7 @@ export async function readAuthorizedAgentEffect(
     `SELECT e.effect_id,e.task_id,e.dispatch_id,e.lease_id,e.workload_id,e.grant_id,
         e.policy_decision_id,e.effect_type,e.resource_type,e.resource_id,e.operation,
         e.policy_version,e.approval_class,e.status,e.payload_json,e.payload_sha256,
-        e.effect_sha256,e.approval_id,e.expires_at_epoch_seconds,
+        e.effect_sha256,e.approval_id,e.expires_at_epoch_seconds,e.created_at_epoch_seconds,
         l.lease_token_sha256,l.lease_generation,l.released_at_epoch_seconds AS lease_released_at,
         l.expires_at_epoch_seconds AS lease_expires_at,
         t.status AS task_status,t.current_lease_id,
