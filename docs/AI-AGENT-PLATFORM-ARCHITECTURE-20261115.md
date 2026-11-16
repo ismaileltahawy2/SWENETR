@@ -229,3 +229,10 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 
 - [x] Hardened mission aggregate persistence against stale concurrent reads: the atomic compare-and-set now verifies the complete task snapshot and dependency-edge snapshot inside the update transaction before changing the mission state or appending its event. The guard uses JSON snapshot comparison rather than per-edge bind expansion, remaining bounded by the validated 100-task mission limit without approaching SQLite's bind-variable ceiling.
+
+
+### Expired dispatch recovery aggregate sync — 2026-11-16
+
+- [x] Added parent mission synchronization after an unclaimed dispatch expires. The task/dispatch/event recovery batch remains the authoritative state transition; aggregate sync is a subsequent read-model reconciliation and reports `updated`, `unchanged`, or `pending` explicitly.
+- [x] Added regression assertions for a single-task mission: expired dispatch closes the task as `expired`, advances the parent mission to `failed`, and appends exactly the matching mission lifecycle event.
+- [ ] CircleCI for this recovery integration pending. Local Bun and production D1 remain unverified.
