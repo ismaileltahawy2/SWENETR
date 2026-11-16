@@ -39,6 +39,7 @@ This contract is grounded in the official Cloudflare documentation:
 - Runtime accessors are asynchronous. The owner verifier-issuance API awaits store construction after same-origin and owner authorization.
 - Resolved values are obtained per invocation; there is no module/global cache of key material.
 - Tests cover missing configuration, rejected lookup, malformed/oversized retiring-key JSON, active/retiring key use, fresh binding reads, malformed key encodings and duplicate IDs.
+- Rotation regression coverage includes bounded batch limits, unavailable retiring-key fail-closed behavior, preservation of envelopes on failure, and a concurrent deletion race proving that rewrap does not resurrect a deleted workload or verifier envelope.
 
 Deployment remains blocked by infrastructure configuration, not by the application-level resolver. The repository's `app.manifest.json` currently declares D1 only. The checked-in `wrangler.jsonc` explicitly says it is a local build/dev placeholder and that deploy CI generates an authoritative configuration from marketplace metadata, ignoring this file. No Secrets Store binding, account store ID, or secret name has been provisioned or declared in that authoritative deployment path. Do not add a guessed store ID or modify production deployment metadata without the actual platform configuration and owner approval.
 
