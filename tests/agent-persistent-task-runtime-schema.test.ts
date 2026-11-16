@@ -3910,6 +3910,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
     const sourceRevision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
     let lastSourceRevision=sourceRevision();
+    expect(lastSourceRevision).toBe(2); // Two task INSERTs occurred after the revision ledger was installed.
     const expectSourceRevisionAdvance=()=>{
       const current=sourceRevision();
       expect(current).toBeGreaterThan(lastSourceRevision);
