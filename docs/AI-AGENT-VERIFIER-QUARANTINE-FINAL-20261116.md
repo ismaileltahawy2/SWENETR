@@ -47,6 +47,15 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - `90167a070363afd2054508dbe5cdfa7eb4c382c5` — fixture now seeds legacy credentials before allocator/reservation migrations, validating migration backfill; CircleCI verify passed.
 - `1209580a4461d17421e8305f2b505de2bbf6dcf8` — root-key operations runbook.
 
+## Verifier provisioning idempotency hardening — 2026-11-16
+
+- The provisioning service now checks whether an idempotency key has already been used before reserving a credential version or writing secret material. Sequential retries are rejected before secret-store interaction.
+- The D1 unique constraint remains the final concurrency backstop. If two concurrent requests pass the preflight check, only one credential insert can commit; the losing request cleans up its newly written secret.
+- Regression tests cover sequential replay without another secret write and concurrent duplicate requests leaving one durable credential and cleaning up the losing secret.
+- Implementation commit: `7fd4450b269eac157ad2f16c4f63886420926fc0`; CircleCI verify passed.
+- Sequential replay test commit: `1afcd74af43730a093a79b0c3dfecc1d418a0eb2`; CircleCI verify passed.
+- Concurrent collision regression commit: `c574bdd1b98dabe4d3744e3b65f6cce6614e8952`; CircleCI verify passed.
+
 ## Explicitly not performed
 
 - No production D1 migration was applied.
