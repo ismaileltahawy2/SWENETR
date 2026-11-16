@@ -5873,3 +5873,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Tests cover persisted tenant discovery, bounded processing and invalid limits.
 - [ ] Production cron is not activated: deployment generates Wrangler config independently and ignores local Wrangler trigger settings. Requires platform-level scheduled-trigger support and explicit enablement.
 - [ ] CI pending for this checkpoint. No production migration, binding or trigger was changed.
+
+- [x] CircleCI `ci/circleci: verify` passed for the scheduled Worker handler/coordinator at `1d7c1bd7a514374bf8f7a1c5d2a42f23ad69a1dd`, and for the documentation-inclusive checkpoint `1502a60cd17e5c1a87eaf3c0c5182047a81de653`.
