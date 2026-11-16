@@ -443,3 +443,11 @@ This addendum supersedes only the dated implementation-status descriptions above
 - All listed implementation and CI evidence is repository/SQLite/CircleCI evidence only.
 - No production D1 migration, public deployment, queue binding, provider execution, commerce write, wallet/commission settlement, or public publication has been performed.
 - Do not describe the eight-component platform as complete. Completion still requires platform-bound runtime verification, full concurrency/revocation coverage, adapter/domain acceptance tests, operational controls and explicit production rollout authorization.
+
+### Workload credential storage decision — 2026-11-16
+
+The owner approved provider-neutral envelope encryption for workload credentials. The target contract is AES-256-GCM with a fresh per-secret DEK and 96-bit nonce, AAD bound to immutable credential reference/workload/agent/version/schema, and a versioned root key held outside D1. D1 may persist authenticated ciphertext, wrapped DEKs, nonces, key IDs and non-secret metadata only; plaintext credentials and plaintext DEKs must never be persisted or logged. Reads fail closed on malformed envelopes, AAD mismatch, unknown key/schema, authentication failure, revoked identity or unavailable root key. Rotation and independently tested recovery are mandatory gates before production.
+
+Cloudflare Secrets Store remains an optional candidate root-key source, not a hard dependency: official documentation currently identifies it as open beta, with a 100-secret account limit, one store per account, and static Worker bindings. No account secret, binding, API token, production D1 migration or deployment has been created. The ADR is `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYPTION-ADR-20261116.md`.
+
+Status: decision recorded; implementation and verification remain open. This does not authorize public rollout or live credential issuance.
