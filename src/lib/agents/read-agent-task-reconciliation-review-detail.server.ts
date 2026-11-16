@@ -129,8 +129,7 @@ export async function readAgentTaskReconciliationReviewDetail(
   if (!row) return { status: "not_available" };
   if (row.task_status !== "needs_human_review" ||
       (row.case_status !== null &&
-        !["open","evidence_pending","ready_for_review","blocked","resolved"].includes(row.case_status)) ||
-      (row.evidence_version !== null && row.evidence_version < 1)) {
+        !["open","evidence_pending","ready_for_review","blocked","resolved"].includes(row.case_status))) {
     return { status: "not_available" };
   }
 
