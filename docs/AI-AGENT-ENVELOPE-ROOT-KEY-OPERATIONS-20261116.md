@@ -149,3 +149,5 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - The endpoint derives owner identity from the live session and protected owner binding. No key material is accepted or returned.
 - The result is advisory only: zero references in both tables is necessary but not sufficient. Active-key read-back and independent environment/database identity checks remain mandatory.
 - No retirement, deletion, rewrap, key configuration, production access, or deployment action is exposed by this surface.
+
+- Additional fail-closed guard: the owner endpoint accepts only IDs present in the configured retiring-key Secrets Store map. An arbitrary or active key ID cannot be presented as an empty/eligible retiring key. The resolver returns identifiers only; it does not return key values to the API or browser.
