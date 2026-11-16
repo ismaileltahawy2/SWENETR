@@ -10,6 +10,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 export interface VerifiedCancellationQuiescenceReader {
   readonly authenticated: true;
   readonly tenantId: string;
+  readonly canReadCancellationQuiescence: true;
 }
 export interface ReadAgentMissionCancellationQuiescenceInput {
   readonly missionId: string;
@@ -62,7 +63,7 @@ export async function readAgentMissionCancellationQuiescence(
   reader:VerifiedCancellationQuiescenceReader,
   input:ReadAgentMissionCancellationQuiescenceInput,
 ):Promise<ReadAgentMissionCancellationQuiescenceResult>{
-  if(!reader||reader.authenticated!==true||!identifier(reader.tenantId))
+  if(!reader||reader.authenticated!==true||reader.canReadCancellationQuiescence!==true||!identifier(reader.tenantId))
     return {status:"not_authorized"};
   if(!input||!identifier(input.missionId)||!identifier(input.decisionId))
     return {status:"invalid_request"};
