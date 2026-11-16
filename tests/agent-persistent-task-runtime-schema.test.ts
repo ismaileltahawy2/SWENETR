@@ -2680,6 +2680,23 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .run("a".repeat(64),now);
     expect(db.query("SELECT source_table,source_id FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
       .all(result.requestId)).toEqual([{source_table:"agent_task_events",source_id:"cancel-invalidate:event"}]);
+
+    db.query(`INSERT INTO agent_tasks
+      (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,
+       resource_type,resource_id,operation,policy_version,input_json,input_sha256,
+       output_schema_version,not_before_epoch_seconds,idempotency_key,
+       created_at_epoch_seconds,updated_at_epoch_seconds)
+      SELECT 'task:post-request','mission_id','read-two',assigned_agent_id,
+       required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,
+       input_json,input_sha256,output_schema_version,not_before_epoch_seconds,
+       'task:post-request:idem',created_at_epoch_seconds,updated_at_epoch_seconds
+      FROM agent_tasks WHERE task_id='task:test'`)
+      .run();
+    expect(db.query("SELECT source_table,source_id,operation FROM agent_mission_cancellation_request_invalidations WHERE request_id=? ORDER BY source_table")
+      .all(result.requestId)).toEqual([
+        {source_table:"agent_task_events",source_id:"cancel-invalidate:event",operation:"insert"},
+        {source_table:"agent_tasks",source_id:"task:post-request",operation:"insert"},
+      ]);
     expect(() => db.query("DELETE FROM agent_mission_cancellation_request_invalidations WHERE request_id=?")
       .run(result.requestId)).toThrow();
   });
