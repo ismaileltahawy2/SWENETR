@@ -560,6 +560,9 @@ describe("independent verifier bearer authentication", () => {
       "SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE idempotency_key=?",
     ).get(input.idempotencyKey)).toEqual({ count: 1 });
     expect(sqlite.query(
+      "SELECT last_version FROM agent_verifier_credential_version_allocators WHERE verifier_id=? AND verifier_version=?",
+    ).get(input.verifierId,input.verifierVersion)).toEqual({ last_version: issued.credentialVersion });
+    expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
     ).get(issued.credentialReference)).toEqual({ count: 1 });
   });
