@@ -5864,3 +5864,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a bounded tenant-scoped mission recovery sweep (max 25 records per run) for expired dispatches and expired leases. Requires authenticated scheduler authority; never retries or redispatches; running tasks with uncertain outcomes go to human review.
 - [x] Added regression tests for tenant isolation, request bounds, expired dispatch closure and running-lease quarantine with parent mission sync.
 - [ ] CI pending. Not connected to a production cron/Worker trigger; no local Bun or production D1 verification claimed.
+
+
+- [x] CircleCI `ci/circleci: verify` passed for the recovery sweep implementation and regression tests at `c737b919a14f05f05388e76a0267e90eee52eec4`; it also passed on the documentation-inclusive checkpoint `84fbf38f77eb4e6987fb555d1181d41143ba27b4`. Production scheduler/Worker trigger remains intentionally unwired.
