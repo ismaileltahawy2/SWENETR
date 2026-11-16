@@ -527,6 +527,43 @@ describe("independent verifier bearer authentication", () => {
     ).get(issued.credentialReference)).toEqual({ count: 1 });
   });
 
+  test("rejects a reused provisioning idempotency key before allocating or writing another secret", async () => {
+    const timestamp = now();
+    const db = makeD1Adapter(sqlite);
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    const store = new D1AgentVerifierSecretEnvelopeStore(db, {
+      rootKeyId: "verifier-idempotency-root",
+      rootKeyBase64Url: Buffer.from(key).toString("base64url"),
+    }, () => timestamp);
+    const input = {
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      issuer: "swenetr-verifier-issuer",
+      audience: "swenetr-effect-verification",
+      actorUserId: "owner:test",
+      idempotencyKey: "verifier-provision-idempotency-0001",
+      nowEpochSeconds: timestamp,
+    };
+    const issued = await provisionAgentVerifierCredential(db, store, input);
+    let secondSecretWriteAttempted = false;
+    const duplicateStore = {
+      async put() { secondSecretWriteAttempted = true; },
+      async delete() {},
+    };
+    await expect(provisionAgentVerifierCredential(db, duplicateStore, input))
+      .rejects.toThrow("idempotency key has already been used");
+    expect(secondSecretWriteAttempted).toBe(false);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE idempotency_key=?",
+    ).get(input.idempotencyKey)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(issued.credentialReference)).toEqual({ count: 1 });
+  });
+
   test("provisions a short-lived credential only for the exact live attempt and grant", async () => {
     const timestamp = now();
     let storedReference = "";
