@@ -1588,7 +1588,15 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const independentJourneyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MIN(h.hop_index)||'|'||MAX(h.hop_index)||'|'||COUNT(DISTINCT h.route_id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops other JOIN stockout_route_chain_sessions os ON os.id=other.journey_id WHERE os.starting_route_id='" + persistedRouteId + "' AND other.route_id='" + independentRouteId + "') FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id WHERE s.idempotency_key='stockout-journey-start:" + independentStartKey + "';"]);
   if (!independentJourneyState.includes("1|1|1|1|0")) throw new Error("Independent same-canonical journey did not remain a single isolated F-to-G hop: " + independentJourneyState);
-  console.log("[http-rpc-security] four-hop journey accepted; fifth hop rejected without side effects; exact/mismatched replay verified; independent same-canonical chain could not mix route graphs.");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-b','rpc-merchant-b','RPC extra B inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout'); INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES ('rpc-product-stockout-extra-f','rpc-merchant-f','RPC extra F inventory guard fixture',1000,'EGP',1,'active','rpc-canonical-stockout');"]);
+  const staleRouteRecommendations = await getServerFunction(publicRouteOptionsId);
+  if (staleRouteRecommendations.response.status >= 500
+    || staleRouteRecommendations.body.includes(persistedRouteId)
+    || staleRouteRecommendations.body.includes(independentRouteId)) {
+    throw new Error("Public route recommendations exposed paths after an intermediate/origin merchant regained aggregate canonical-product stock: HTTP " + staleRouteRecommendations.response.status + " " + staleRouteRecommendations.body.slice(0, 1200));
+  }
+  console.log("[http-rpc-security] four-hop journey accepted; fifth hop rejected; independent same-canonical chains isolated; public recommendations suppress routes after aggregate stock returns.");
   const firstMultiHopEntitlements = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + multiHopOrderId + "' ORDER BY merchant_id;"]);
   if (!firstMultiHopEntitlements.includes("rpc-merchant-a|3|1|2|1|eligible_within_post_stockout_allowance")
