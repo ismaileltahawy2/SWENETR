@@ -210,23 +210,22 @@ The full checked-in AI migration family 0185–0206 was re-read before finalizin
 
 ### Required insert order and non-circular guards
 
-The original high-level contract needs a precise insertion order. A child membership trigger cannot require a grant row while the grant trigger simultaneously requires the child membership row. D3 resolves this without deferred constraints:
+The admission sequence is trigger-owned for derived records. Do not combine manual membership/event inserts with the triggers, because doing so creates duplicate writes and can invalidate the atomic admission.
 
 **Root admission order**
 1. Insert root `ai_task_runs` row (queued/version 0).
 2. Insert root `ai_task_state_events` row (version 0, NULL → queued).
-3. Insert `ai_missions` row after verifying root task tenant, policy, requester snapshot, correlation and validity window.
-4. Insert root `ai_mission_task_memberships` row; guard verifies it matches `root_task_id`.
+3. Insert `ai_missions` row after verifying root task tenant, policy, authenticated requester snapshot, correlation, envelope/column parity and validity window.
+4. The mission `AFTER INSERT` trigger creates the deterministic root `ai_mission_task_memberships` row in the same statement transaction. The writer MUST NOT insert this membership separately.
 
 **Delegated child admission order**
 1. Insert child `ai_task_runs` row (queued/version 0).
 2. Insert its initial queued state event.
-3. Insert `ai_agent_delegations` row. The grant guard verifies: mission exists; parent is already a member; child task exists and is not already a member; both tasks and grant share tenant/policy/correlation/requester context; parent is an agent in an active read/prepare state; parent version matches; parent has no result; parent is unexpired and, if delegated, its own grant is active; child envelope `parentTaskId` equals the proposed parent; child principal equals delegate; resource/capability/mode/risk/time scopes do not expand.
-4. The grant's `AFTER INSERT` trigger automatically inserts the sole `granted` event with deterministic ID `grant:<grant_id>`, actor = delegating agent, reason = `delegation_granted`, and occurred_at = issued_at. This removes the possibility of a grant row being committed without its creation event.
-5. Insert child membership. Its guard now verifies the matching grant's mission, tenant, parent and child tuple. A partial unique index permits exactly one `root` member per mission; task_id primary key prevents multiple memberships.
-6. Insert cross-task edges only after both endpoint memberships exist. The recursive cycle guard evaluates all previously committed edges plus each earlier edge in the same ordered D1 batch.
+3. Insert `ai_agent_delegations` row. The grant guard verifies: mission exists; parent is already a member; child task exists and is not already a member; both tasks and grant share tenant/policy/correlation/requester context; parent and child envelope columns/JSON have exact parity; parent is an agent in an active read/prepare state; parent version matches; parent has no result; parent is unexpired and, if delegated, its own grant chain is active; child envelope `parentTaskId` equals the proposed parent; child principal equals delegate; resource/capability/mode/risk/time scopes do not expand.
+4. The grant `AFTER INSERT` trigger automatically inserts the sole `granted` event with deterministic ID `grant:<grant_id>`, actor = delegating agent, reason = `delegation_granted`, occurred_at = issued_at; the same trigger creates the deterministic `delegated_child` membership. The writer MUST NOT insert either derived row separately.
+5. Insert cross-task edges only after both endpoint memberships exist. The recursive cycle guard evaluates all previously committed edges plus each earlier edge in the ordered D1 batch.
 
-All statements run in one D1 `batch()`; any trigger or uniqueness failure rolls back the entire admission. No deferred FK behavior is assumed.
+All explicit statements run in one D1 `batch()`; trigger-generated rows execute within their owning statement transaction. Any trigger or uniqueness failure must roll back the complete batch. No deferred FK behavior is assumed.
 
 ### Revocation event enforcement
 
