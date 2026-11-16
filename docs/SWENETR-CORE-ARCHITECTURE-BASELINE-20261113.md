@@ -386,3 +386,8 @@ D3 admission triggers must not rely on `json_valid(envelope_json)` alone. They m
 ### D3c trigger-owned admission smoke test
 
 The canonical D3 sequence is reconciled: mission insertion owns root membership creation; grant insertion owns both the granted event and delegated-child membership. A minimal in-memory SQLite 3.46.1 model passed valid admission and demonstrated rollback when either trigger-generated event or membership insertion was forced to fail. This is not a D1 compatibility result; the pinned local D1 harness remains mandatory before migration 0207.
+
+
+### D3 policy release and idempotent admission contract
+
+D3 `policy_version` is an immutable policy-release identifier pinning the exact capability-registry content/version. Delegated memberships must bind to their grant using `(grant_id, mission_id, tenant_id)` and exact child-task linkage. Grant event IDs are deterministic (`grant:<grant_id>`); membership identity reuses `task_id`. Lost-ack retries preserve all original identities and verify the full immutable tuple before treating readback as success. These are design constraints only; the D1 harness and fixed cross-runtime V2 digest vectors remain outstanding.
