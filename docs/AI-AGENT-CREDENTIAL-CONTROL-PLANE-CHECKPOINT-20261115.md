@@ -41,3 +41,13 @@ The missing concurrency-safe version allocator and partial-secret-write cleanup 
 - Platform review found Cloudflare Secrets Store is currently open beta, has a 100-secret account limit, and is consumed through statically configured Worker bindings. It can host a root key but is not directly a dynamic per-workload secret store. No secret or binding was created.
 - A versioned envelope-encryption design (root key in Secrets Store; authenticated ciphertext in an existing store) is documented as a candidate only. It changes the storage contract and requires an explicit architecture decision before implementation or production wiring.
 - [x] Revocation retries secret deletion when D1 already records the identity as revoked; failed cleanup no longer becomes a permanent no-op. The retry path preserves one revocation audit event and remains fail-closed for bearer verification. CircleCI passed for `38c46f0eac81b6ab472111335c4d511244fb4289`.
+
+## Architecture decision approved — 2026-11-16
+
+- [x] Approved provider-neutral envelope encryption: AES-256-GCM per credential secret; D1 stores authenticated ciphertext and non-secret envelope metadata only; root key remains outside D1.
+- [x] Recorded key versioning, AAD binding, fail-closed behavior, rotation, recovery and verification gates in `docs/AI-AGENT-WORKLOAD-SECRET-ENVELOPE-ENCRYPTION-ADR-20261116.md`.
+- [ ] Implement and test the D1 ciphertext repository and envelope-encryption adapter behind the existing server-only secret-store abstraction.
+- [ ] Validate root-key provider availability/pricing and runtime binding; Cloudflare Secrets Store remains a candidate only because it is open beta and uses static bindings with current account limits.
+- [ ] Prove key recovery/rotation and Worker/D1 integration before production use.
+
+The approval authorizes implementation of the architecture, not production resource creation, production migration/deployment, owner issuance routes, or live credential provisioning.
