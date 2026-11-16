@@ -145,10 +145,26 @@ describe("persistent agent task runtime migration 0186", () => {
       status:"healthy",activeAgents:1,activeWorkloads:1,queuedTasks:1,activeTasks:0,
       staleRunningLeases:0,expiredDispatches:0,expiredLeases:0,
       tasksNeedingHumanReview:0,approvalPendingEffects:0,unknownEffectOutcomes:0,failedMissions:0,
-      staleHeartbeatThresholdSeconds:120,
+      staleHeartbeatThresholdSeconds:120,repeatedFailureAgents:0,
+      oldestHumanReviewAgeSeconds:0,oldestPendingApprovalAgeSeconds:0,
     });
     expect(JSON.stringify(result)).not.toContain("task:test");
     expect(JSON.stringify(result)).not.toContain("workload:test");
+  });
+
+  test("runtime health flags an agent with repeated failures in the rolling hour", async () => {
+    const now=Math.floor(Date.now()/1000);
+    for(let index=0;index<3;index+=1) {
+      db.query("INSERT INTO agent_task_events (event_id,task_id,from_status,to_status,reason_code,actor_principal_type,actor_principal_id,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds) VALUES (?,?, 'running','failed','test_failure','system','test',?,'{}',?,?)")
+        .run("event:health:"+index,"task:test","f".repeat(64),"event:health:idem:"+index,now-index);
+    }
+    const result=await readAgentRuntimeHealth(makeD1Adapter(db),{
+      authenticated:true,principalId:"user:owner",canReadAgentRuntimeHealth:true,
+    });
+    expect(result.status).toBe("ok");
+    if(result.status!=="ok") return;
+    expect(result.snapshot.repeatedFailureAgents).toBe(1);
+    expect(result.snapshot.status).toBe("degraded");
   });
 
   test("runtime health read rejects unauthorized readers and unsafe thresholds", async () => {
