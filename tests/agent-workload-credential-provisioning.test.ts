@@ -5,7 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentWorkloadBearerCredential } from "../src/lib/agents/authenticate-agent-workload.server";
 import { revokeAgentWorkloadCredential } from "../src/lib/agents/revoke-agent-workload-credential.server";
-import { D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+import { D1AgentWorkloadSecretEnvelopeDeleter, D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 import {
   provisionAgentWorkloadCredential,
   type AgentWorkloadSecretStore,
@@ -83,6 +83,25 @@ afterEach(() => sqlite.close());
 
 describe("owner-mediated workload credential provisioning primitive", () => {
 
+
+  test("deletes revoked envelope rows without requiring root-key configuration", async () => {
+    sqlite.query(
+      `INSERT INTO agent_workload_secret_envelopes
+       (credential_reference,credential_version,schema_version,algorithm,root_key_id,
+        wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,
+        created_at_epoch_seconds,workload_id,agent_id)
+       VALUES (?,1,1,'AES-256-GCM','root-not-loaded',?,?,?,?,?,? ,?)`,
+    ).run(
+      "swenetr/agent-workloads/revoke-without-key/v1",
+      new Uint8Array(12), new Uint8Array(48), new Uint8Array(12), new Uint8Array(48),
+      Math.floor(Date.now() / 1000), "workload:revoke-without-key", "agent:provision-test",
+    );
+    const deleter = new D1AgentWorkloadSecretEnvelopeDeleter(makeD1Adapter(sqlite));
+    await deleter.delete({ reference: "swenetr/agent-workloads/revoke-without-key/v1" });
+    await deleter.delete({ reference: "swenetr/agent-workloads/revoke-without-key/v1" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes").get())
+      .toEqual({ count: 0 });
+  });
 
   test("rejects malformed root keys and prevents envelope mutation", async () => {
     expect(() => new D1AgentWorkloadSecretEnvelopeStore(makeD1Adapter(sqlite), {
