@@ -92,7 +92,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }
   }
 
-  async resolve(input: { workloadId: string; credentialReference: string; credentialVersion: number }): Promise<Uint8Array | null> {
+  async resolve(input: { workloadId: string; agentId: string; credentialReference: string; credentialVersion: number }): Promise<Uint8Array | null> {
     const version = versionFromReference(input.credentialReference);
     const row = await this.db.prepare(
       `SELECT credential_version,workload_id,agent_id,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext
@@ -102,7 +102,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       wrapped_dek_nonce: ArrayBuffer; wrapped_dek_ciphertext: ArrayBuffer; secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer;
     }>();
     if (!row) return null;
-    if (row.credential_version !== version || row.credential_version !== input.credentialVersion || row.workload_id !== input.workloadId || !row.agent_id || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
+    if (row.credential_version !== version || row.credential_version !== input.credentialVersion || row.workload_id !== input.workloadId || row.agent_id !== input.agentId || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
       throw new Error("Workload secret envelope metadata does not match the configured key or credential reference.");
     }
     const rootKey = await this.rootKeys.get(row.root_key_id)!;
