@@ -75,6 +75,7 @@ beforeEach(() => {
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0223_agent_workload_credential_version_allocator.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0231_agent_workload_credential_counter_initialization_guard.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0235_agent_workload_counter_upsert_initialization_compatibility.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
@@ -252,6 +253,39 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       workloadId: "workload:aad-test", agentId: "agent:provision-test", credentialVersion: 1,
     })).rejects.toThrow("AAD delimiter");
   });
+  test("continues sequential workload credential provisioning after the counter exists", async () => {
+    const issue = (idempotencyKey: string) => provisionAgentWorkloadCredential(
+      makeD1Adapter(sqlite), store, {
+        agentId: "agent:provision-test",
+        issuer: "swenetr-agent-issuer",
+        audience: "swenetr-agent-runtime",
+        actorUserId: "owner:test",
+        idempotencyKey,
+        nowEpochSeconds: Math.floor(Date.now() / 1000),
+      },
+    );
+
+    const first = await issue("provision-sequence-idempotency-0001");
+    const second = await issue("provision-sequence-idempotency-0002");
+    const third = await issue("provision-sequence-idempotency-0003");
+
+    expect([first.credentialVersion, second.credentialVersion, third.credentialVersion])
+      .toEqual([1, 2, 3]);
+    expect(sqlite.query(`
+      SELECT credential_version FROM agent_workload_identities
+      WHERE agent_id='agent:provision-test'
+      ORDER BY credential_version
+    `).all()).toEqual([
+      { credential_version: 1 },
+      { credential_version: 2 },
+      { credential_version: 3 },
+    ]);
+    expect(sqlite.query(`
+      SELECT next_version FROM agent_workload_credential_version_counters
+      WHERE agent_id='agent:provision-test'
+    `).get()).toEqual({ next_version: 4 });
+  });
+
   test("stores a unique per-workload secret and returns a verifiable short-lived token once", async () => {
     const result = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
