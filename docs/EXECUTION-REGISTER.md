@@ -5892,3 +5892,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] CircleCI `ci/circleci: verify` passed for the owner API/UI integration and refresh-state correction at `517d7bbfe5b578aaf9443bb6e23f19d449935a6d`.
 
 - [x] Final owner control-center integration checkpoint: `517d7bbfe5b578aaf9443bb6e23f19d449935a6d` — CircleCI `ci/circleci: verify` success. No production cron activation or production D1 change.
+
+- [x] Added API-boundary regression coverage proving the runtime health server function invokes the configured-owner session check before reading health, and the private owner page exposes manual refresh with the correct limitation notice. CircleCI `ci/circleci: verify` passed at `ed4bbf47c626cff566ea7daef8d7dcd453b58ddc`.
