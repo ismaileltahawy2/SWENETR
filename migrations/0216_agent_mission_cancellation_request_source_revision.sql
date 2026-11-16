@@ -153,6 +153,17 @@ BEGIN
   );
 END;
 
+-- Historical v1 requests predate source-revision binding. Preserve their
+-- immutable records but quarantine them so they cannot be approved as fresh.
+INSERT OR IGNORE INTO agent_mission_cancellation_request_invalidations
+  (invalidation_id,request_id,mission_id,source_table,source_id,operation,
+   observed_at_epoch_seconds,evidence_sha256)
+SELECT 'cancel-request-v1-revision-required:'||r.request_id,r.request_id,r.mission_id,
+  'agent_missions',r.mission_id,'update',CAST(strftime('%s','now') AS INTEGER),
+  lower(hex(randomblob(32)))
+FROM agent_mission_cancellation_requests r
+WHERE r.schema_version='v1';
+
 CREATE TRIGGER trg_cancel_request_revision_insert_guard
 BEFORE INSERT ON agent_mission_cancellation_requests
 WHEN NEW.schema_version<>'v2'
