@@ -2686,7 +2686,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        resource_type,resource_id,operation,policy_version,input_json,input_sha256,
        output_schema_version,not_before_epoch_seconds,idempotency_key,
        created_at_epoch_seconds,updated_at_epoch_seconds)
-      SELECT 'task:post-request','mission_id','read-two',assigned_agent_id,
+      SELECT 'task:post-request',mission_id,'read-two',assigned_agent_id,
        required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,
        input_json,input_sha256,output_schema_version,not_before_epoch_seconds,
        'task:post-request:idem',created_at_epoch_seconds,updated_at_epoch_seconds
