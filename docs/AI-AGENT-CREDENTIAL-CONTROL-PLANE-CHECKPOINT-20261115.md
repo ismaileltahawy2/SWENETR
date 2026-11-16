@@ -58,7 +58,7 @@ The approval authorizes implementation of the architecture, not production resou
 - [x] Added server-only D1 envelope adapter with per-secret DEK, independent nonces, AAD identity binding, fail-closed resolution, idempotent deletion, and active/retiring root-key read support.
 - [x] Provisioning now passes workload ID, agent ID and credential version to the storage adapter.
 - [x] Added round-trip, ciphertext-at-rest, wrong-workload and staged-key-rotation regression coverage.
-- [ ] Exact-head CircleCI verification is pending; no success claim until the latest commit reports green.
+- [x] CircleCI `ci/circleci: verify` passed for adapter/key-rotation commit `f982038a022e928f7f8f3bfe4b75c3f674894216` and exact test commit `dd29ca5f1fd555d4ee21d8981ff52effbc7b19fb`.
 - [ ] Actual Cloudflare Worker/D1 binding, provider account validation, tested key recovery, and bounded rewrap/retirement workflow remain open.
 
 No production D1 migration, account secret, binding, deployment, owner issuance route or live credential issuance has occurred.
