@@ -226,4 +226,25 @@ describe("agent control-plane API boundary", () => {
     expect(taskReviewService).toContain("c.approval_class='human'");
   });
 
+
+  test("exposes cross-family root-key inspection only to the configured owner", () => {
+    const start = api.indexOf("export const inspectAgentEnvelopeRootKeyRetirementStatus");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain('createServerFn({ method: "GET" })');
+    expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler).toContain("readAgentEnvelopeRetiringRootKeyIds(env)");
+    expect(handler).toContain("configuredIdSet.has(id)");
+    expect(handler).toContain("inspectAgentEnvelopeRootKeyRetirement(db, data.retiringRootKeyIds)");
+    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain("allEligibleForRetirement");
+    expect(handler).toContain('"read_only_inspection"');
+    expect(handler).not.toMatch(/DELETE FROM|UPDATE .*root_key|rewrapBatch|retireRootKey/i);
+    expect(page).toContain("inspectAgentEnvelopeRootKeyRetirementStatus");
+    expect(page).toContain("فحص المراجع في الجدولين");
+    expect(page).toContain("workloadEnvelopeCount");
+    expect(page).toContain("verifierEnvelopeCount");
+    expect(page).toContain("لا يغني عن اختبار القراءة بالمفتاح النشط");
+  });
+
 });
