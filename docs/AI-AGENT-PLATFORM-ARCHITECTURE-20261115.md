@@ -203,3 +203,14 @@ See `docs/AI-AGENT-SOURCE-INVENTORY-20261115.md`. The inspected branch's root so
 ## Existing commerce command integration constraint — 2026-11-15
 
 The source inventory maps the current `src/lib/api/commerce.functions.ts` server-function families and their observed user/merchant/owner boundaries. These are application entrypoints, not automatically safe internal agent APIs. Before agent execution, extract or define a server-only internal command/service layer that reuses existing validation and domain logic and accepts server-derived principal/capability context. Never fabricate a browser session, inject caller-selected handlers, or duplicate order/commission/referral/TAHAWY SQL in an agent adapter. Customer checkout and owner-reserved financial/policy actions remain outside autonomous agent authority.
+
+
+### Mission aggregate persistence — 2026-11-16
+
+- [x] Added migration `0206_agent_mission_lifecycle_events.sql`: append-only mission lifecycle event ledger, immutable event rows, and guarded aggregate-status transitions.
+- [x] Added `sync-agent-mission-aggregate.server.ts`: derives mission state from persisted task/dependency rows, hashes the exact task snapshot, and compare-and-set updates mission status with its event in one D1 batch.
+- [x] Integrated aggregate synchronization after dependency-aware mission scheduling. Scheduler now returns conflict if the aggregate cannot be persisted; dispatching remains bounded and policy-gated.
+- [x] Added regression assertions that successful scheduling advances mission `queued -> running` exactly once and a scheduler replay does not duplicate dispatch or mission events.
+- [ ] CI for this migration/service/scheduler/test checkpoint is pending. Local Bun execution and production D1 migration are not yet verified.
+
+The aggregate synchronizer is server-only and does not dispatch, retry, execute, or resolve tasks. Human-review and terminal task outcomes remain subject to their existing task-level evidence gates.
