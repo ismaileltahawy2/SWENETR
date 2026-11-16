@@ -1769,6 +1769,47 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .toEqual({count:0});
   });
 
+  test("proves no effect after a prepared intent is fenced by lease release", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:no-effect-proof:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:no-effect-proof:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:no-effect-proof:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"prepared but never executed"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:no-effect-proof:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now,claimed.leaseId);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'")
+      .run(now);
+    const result=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    expect(result.status).toBe("available");
+    if(result.status!=="available") return;
+    expect(result.snapshot.aggregateClassification).toBe("no_effect_proven");
+    expect(result.snapshot.effects).toMatchObject([{status:"prepared",assessment:"not_started_fenced",attempts:[]}]);
+    expect(result.snapshot.attemptCount).toBe(0);
+  });
+
   test("accepts schema-valid revoked dispatch evidence without treating it as live", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
