@@ -77,36 +77,9 @@ BEGIN
   JOIN agent_tasks t ON t.task_id=e.task_id WHERE r.mission_id=t.mission_id;
 END;
 
-CREATE TRIGGER trg_cancel_request_revision_verification_update
-AFTER UPDATE ON agent_effect_verification_evidence
-BEGIN
-  UPDATE agent_mission_cancellation_request_source_revisions
-  SET source_revision=source_revision+1
-  WHERE mission_id=(SELECT t.mission_id FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id JOIN agent_effect_execution_attempts a ON a.effect_id=e.effect_id WHERE a.attempt_id=NEW.attempt_id AND e.effect_id=NEW.effect_id);
-  INSERT OR IGNORE INTO agent_mission_cancellation_request_invalidations
-    (invalidation_id,request_id,mission_id,source_table,source_id,operation,observed_at_epoch_seconds,evidence_sha256)
-  SELECT lower(hex(randomblob(16))),r.request_id,r.mission_id,'agent_effect_verification_evidence',NEW.verification_id,'update',
-    CAST(strftime('%s','now') AS INTEGER),lower(hex(randomblob(32)))
-  FROM agent_mission_cancellation_requests r
-  JOIN agent_effect_intents e ON e.effect_id=NEW.effect_id
-  JOIN agent_tasks t ON t.task_id=e.task_id WHERE r.mission_id=t.mission_id;
-END;
-
-CREATE TRIGGER trg_cancel_request_revision_verification_move_old
-AFTER UPDATE OF effect_id,attempt_id ON agent_effect_verification_evidence
-WHEN OLD.effect_id IS NOT NEW.effect_id OR OLD.attempt_id IS NOT NEW.attempt_id
-BEGIN
-  UPDATE agent_mission_cancellation_request_source_revisions
-  SET source_revision=source_revision+1
-  WHERE mission_id=(SELECT t.mission_id FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id JOIN agent_effect_execution_attempts a ON a.effect_id=e.effect_id WHERE a.attempt_id=OLD.attempt_id AND e.effect_id=OLD.effect_id);
-  INSERT OR IGNORE INTO agent_mission_cancellation_request_invalidations
-    (invalidation_id,request_id,mission_id,source_table,source_id,operation,observed_at_epoch_seconds,evidence_sha256)
-  SELECT lower(hex(randomblob(16))),r.request_id,r.mission_id,'agent_effect_verification_evidence',OLD.verification_id,'update',
-    CAST(strftime('%s','now') AS INTEGER),lower(hex(randomblob(32)))
-  FROM agent_mission_cancellation_requests r
-  JOIN agent_effect_intents e ON e.effect_id=OLD.effect_id
-  JOIN agent_tasks t ON t.task_id=e.task_id WHERE r.mission_id=t.mission_id;
-END;
+-- Verification evidence is already append-only in its owning migration:
+-- UPDATE and DELETE are rejected before any AFTER trigger can run. Its INSERT
+-- path remains revision-bound by migration 0216 and invalidated by HR3g.
 
 CREATE TRIGGER trg_cancel_request_revision_task_delete
 BEFORE DELETE ON agent_tasks
