@@ -26,7 +26,8 @@ function makeD1Adapter(database: Database): D1Database {
         return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
       },
       async all<T>() {
-        return { results: database.query(sql).all(...(values as never[]) as T[]) };
+        const results = database.query(sql).all(...(values as never[]));
+        return { results: results as T[] };
       },
       async run() {
         const result = database.query(sql).run(...(values as never[]));
