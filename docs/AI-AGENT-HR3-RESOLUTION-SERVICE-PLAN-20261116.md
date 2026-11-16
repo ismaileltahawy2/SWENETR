@@ -48,6 +48,10 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Marked the legacy Boolean-callback resolver deprecated; it remains referenced only by historical tests. The new persisted-snapshot resolver is not exposed by a route. HR3c service/database implementation and required regression coverage are complete; production route exposure remains a separate approval gate, not an implicit part of HR3.
 - [x] Keeps mission aggregate synchronization status distinct from task resolution.
 
+- [x] Added a database-level guard rejecting future-dated human review records, so a caller cannot satisfy a grant's not-before/expiry window by supplying a fabricated future creation timestamp; migration guard passed CircleCI at `f38c998ce1dd22e8f5e3ac88a3f6d12dc92ecf22`.
+- [x] Added integration coverage proving a direct resolution INSERT is rejected both when its creation timestamp is in the future and after the exact reviewer grant has been revoked; the test passed CircleCI at `6545d1757d345f54497264fd204db06a2221b525`.
+- [x] Added a service-level stale-snapshot regression: task input mutation blocks the reconciliation case and the old snapshot cannot create a terminal review record; CircleCI passed at `aa7d9e3b44d93d45e64714e1147374ffb22f016c`.
+
 ### HR3d — Restricted decision set
 Initially support only decisions already permitted by the current task state machine and schema:
 - confirm failure after no-effect proof;
