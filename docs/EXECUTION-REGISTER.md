@@ -6112,4 +6112,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0234_agent_verifier_credential_allocator_single_step.sql`.
 - [x] Extended the verifier integration regression to reject a 2→4 jump, accept 2→3, reject rollback to 1, and verify reservations 1, 2, and 3 remain present.
 - [x] Applied the new guard in the historical reservation-upgrade fixture.
-- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live verifier credential was changed.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-audit commit `5fcade76f18eec9d22c3a1086573d8c5b7865553`: https://app.circleci.com/workflow/13f81bab-72ac-48f7-ab24-a12b429404a7/job/83fbaed6-2df5-4368-8c0e-937afae89c31. No hosted D1 database or live verifier credential was changed.
