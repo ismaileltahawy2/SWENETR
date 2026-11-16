@@ -11,6 +11,7 @@ const allocatorBindingMigration = readMigration("0230_agent_verifier_credential_
 const allocatorInitializationMigration = readMigration("0232_agent_verifier_credential_allocator_initialization_guard.sql");
 const allocatorRetentionMigration = readMigration("0233_agent_verifier_credential_allocator_no_delete.sql");
 const allocatorSingleStepMigration = readMigration("0234_agent_verifier_credential_allocator_single_step.sql");
+const allocatorIdentityImmutableMigration = readMigration("0236_agent_verifier_credential_allocator_identity_immutable.sql");
 
 describe("verifier credential reservation historical upgrade", () => {
   let db: Database | undefined;
@@ -51,6 +52,16 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
     `).get()).toEqual({ last_version: 3 });
+    expect(() => db?.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_version='2.0.0'
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
+    expect(() => db?.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET verifier_id='verifier:renamed'
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/identity is immutable/);
     expect(db.query(`
       SELECT credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
@@ -66,6 +77,7 @@ describe("verifier credential reservation historical upgrade", () => {
     db.exec(allocatorInitializationMigration);
     db.exec(allocatorRetentionMigration);
     db.exec(allocatorSingleStepMigration);
+    db.exec(allocatorIdentityImmutableMigration);
     expect(db.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
