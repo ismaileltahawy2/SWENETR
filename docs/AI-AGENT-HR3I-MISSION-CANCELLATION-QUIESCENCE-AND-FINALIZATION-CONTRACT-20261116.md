@@ -249,3 +249,21 @@ Important constraints found during source inspection:
 - The test must use the existing real verifier authentication/authorization fixture and actual effect services. It must not insert a forged `committed` intent or attempt row to simulate a provider outcome.
 
 Status: plan only. The E2E test has not yet been implemented or run. No production migration, API/UI exposure or deployment is authorized by this test plan.
+
+
+
+### 16.1 Existing effect-runtime fixture audit
+
+The current effect-runtime regression named `requires an exact tenant reviewer grant for human approval and rechecks it at execution` is not itself reusable as the cancellation-preservation E2E fixture:
+- It deliberately releases the lease as `worker_lost`, moves the task to `needs_human_review`, and reconciles the attempt to `outcome_unknown`.
+- It then inserts an independent authoritative read-back verification and commits the quarantined attempt. This proves recovery/reconciliation and commit-after-independent-verification, but it does not prove a normally completed task can coexist with a still-nonterminal parent mission during cancellation.
+- Its human-review approval path is intentionally more involved than needed for a minimal no-human-approval effect type.
+
+Implementation direction for the dedicated test:
+- Reuse the exact verifier registry/grant/evidence construction and `commitVerifiedAgentEffect` contract from that test, but create a fresh live task and keep its lease unreleased until the effect has been committed.
+- Prefer an effect type whose registry policy has `approval_class='none'` so the test does not need to create an unrelated human approval workflow. Confirm the actual seeded effect-type policy before selecting it; do not assume the annotation effect has no approval.
+- After independent verification and commit, call `completeAgentTask` with the same live lease and a schema-valid result. Confirm its lease release and terminal task status through the service result and persisted rows.
+- Keep a second task queued in the same mission. Verify mission aggregation remains nonterminal before requesting cancellation; if aggregation becomes terminal, the fixture is invalid and must be redesigned rather than bypassing the aggregate state machine.
+- Snapshot the committed effect, attempt, verification evidence and audit rows before cancellation, then compare exact persisted values afterward.
+
+This audit narrows the outstanding implementation work. It does not mark the E2E test as implemented or tested.
