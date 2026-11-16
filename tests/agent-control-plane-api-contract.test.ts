@@ -54,6 +54,23 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("لا تمثل فحصاً حياً");
   });
 
+  test("keeps runtime health strictly aggregate, owner-gated, and read-only", () => {
+    const health = readFileSync(
+      join(import.meta.dir, "../src/lib/agents/read-agent-runtime-health.server.ts"),
+      "utf8",
+    );
+    expect(health).toContain("reader.authenticated !== true");
+    expect(health).toContain("reader.canReadAgentRuntimeHealth !== true");
+    expect(health).toContain("SELECT COUNT(*)");
+    expect(health).toContain("repeated_failure_agents");
+    expect(health).not.toMatch(/INSERT INTO|UPDATE agent_|DELETE FROM|db\.batch\(/i);
+    expect(health).not.toContain("task_id:");
+    expect(health).not.toContain("tenant_id:");
+    expect(health).not.toContain("credential_reference");
+    expect(health).not.toContain("bearer_token");
+    expect(health).not.toContain("private_key");
+  });
+
   test("keeps credentials out of the owner overview and UI", () => {
     expect(api).toContain("Never returns credential references or secret material");
     expect(api).not.toContain("credential_reference");
