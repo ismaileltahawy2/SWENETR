@@ -43,6 +43,8 @@ This checkpoint supersedes the earlier draft for branch `fix/commission-reserve-
 - `bd72e3b565211137a861679dd8f62abb0e79e2c4` — reservation ledger and concurrency-safe insert guard.
 - `0e05965931b68e0f3fc18481e9732103561372af` — reservation migration fixture.
 - `32626d197ced284d9a25caecbbc9cd88777fe87a` — out-of-order concurrent provisioning regression.
+- `a9cb51ded2460ff83dbd11f2b57c1dff3ba6df38` — failed issuance retains its allocated version reservation; CircleCI verify passed.
+- `90167a070363afd2054508dbe5cdfa7eb4c382c5` — fixture now seeds legacy credentials before allocator/reservation migrations, validating migration backfill; CircleCI verify passed.
 - `1209580a4461d17421e8305f2b505de2bbf6dcf8` — root-key operations runbook.
 
 ## Explicitly not performed
