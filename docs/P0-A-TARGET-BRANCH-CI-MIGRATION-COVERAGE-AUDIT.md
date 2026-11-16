@@ -217,3 +217,10 @@ Exact recursive inventory: 220 numbered migration files, 213 unique prefixes, ma
 Migration 0231 constrains the initial workload credential counter to the next version after the agent's existing identity history. Migration 0232 applies the corresponding invariant to verifier credential allocators: initial `last_version` must equal one plus the maximum persisted credential version, or 1 for a verifier with no credential history. Both guards are installed after their respective historical backfills.
 
 Regression coverage now includes populated legacy verifier versions 1 and 3, new verifier initialization at version 1, rejection of forged initial values, legacy workload versions 2 and 5, and new workload initialization at version 2. These are in-memory SQLite fixtures; hosted D1 historical-upgrade and recovery remain untested.
+
+
+## 2026-11-16 follow-up — verifier allocator retention through 0233
+
+Migration 0233 adds a permanent DELETE guard to `agent_verifier_credential_version_allocators`. This closes a lifecycle gap: without retaining the allocator row, a reserved version whose credential write later failed could potentially be allocated again after allocator deletion/recreation. The reservation ledger remains append-only under 0229, and allocator rows are now retained like the workload counter rows.
+
+The populated historical-upgrade fixture asserts allocator deletion fails and the allocator value remains unchanged. Exact-head CI is pending; hosted D1 recovery remains untested.
