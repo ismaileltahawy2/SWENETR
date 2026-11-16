@@ -15,7 +15,11 @@ describe("agent control-plane API boundary", () => {
     const start = api.indexOf("export const revokeAgentWorkloadCredential");
     const handler = api.slice(start);
     expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
+    expect(api).toContain('getRequestHeader("origin")');
+    expect(api).toContain('getRequestHeader("host")');
+    expect(api).toContain("originHost !== host.toLowerCase()");
     expect(handler).toContain("new D1AgentWorkloadSecretEnvelopeDeleter(db)");
     expect(handler).toContain("actorUserId,");
     expect(handler).not.toContain("data.actorUserId");
