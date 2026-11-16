@@ -82,3 +82,12 @@ The pure state machine describes a possible review-to-dispatch path, while the r
 ## 6. Explicit non-actions
 
 No new migration, production D1 change, cron activation, provider credential, external adapter execution, retry, redispatch, resume, task resolution, financial mutation, public route exposure, merge, or deployment was performed by this audit.
+
+
+## 7. Follow-up to the regression-test CI failure
+
+The first regression-test commit `a8c30293bce5ba670aacf9911170810e730618fa` added an unnecessary reviewer-grant fixture to prove a requester bypass. The test was simplified to isolate the actual historical defect: the mission requester previously bypassed the grant check entirely. The simplified regression still asserts that the resolver returns `not_authorized`, does not invoke the evidence verifier, and leaves the task in `needs_human_review`.
+
+Replacement test commit: `fc2bbca059898f63c003af307feda0080da1e639`.
+
+At the time of this audit update, GitHub returned no status entries yet for the replacement commit. Therefore its CI result is **pending/unreported**, not passed. The failed status on the superseded test commit remains recorded as historical evidence; the cause of that failure has not been established.
