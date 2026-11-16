@@ -785,6 +785,8 @@ describe("independent verifier bearer authentication", () => {
       }),
     ]);
     expect(results.map(item => item.credentialVersion).sort((a,b) => a-b)).toEqual([2,3]);
+    expect(results.every(item => item.bearerExpiresAtEpochSeconds === baseInput.nowEpochSeconds + 90)).toBe(true);
+    expect(results.every(item => item.expiresAtEpochSeconds > item.bearerExpiresAtEpochSeconds)).toBe(true);
     expect(new Set(writtenReferences).size).toBe(2);
     expect(sqlite.query(
       "SELECT credential_version FROM agent_verifier_credentials WHERE verifier_id=? AND verifier_version=? ORDER BY credential_version",
