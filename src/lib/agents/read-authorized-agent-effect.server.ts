@@ -252,7 +252,7 @@ export async function readAuthorizedAgentEffect(
       effectId: row.effect_id, taskId: row.task_id, effectType: row.effect_type,
       resourceType: row.resource_type, resourceId: row.resource_id, operation: row.operation,
       policyVersion: row.policy_version, approvalClass: row.approval_class,
-      approvalId: row.approval_id as string, payload, payloadSha256: row.payload_sha256,
+      approvalId: row.approval_id, payload, payloadSha256: row.payload_sha256,
       effectSha256: row.effect_sha256, expiresAtEpochSeconds: row.expires_at_epoch_seconds,
     },
   };
