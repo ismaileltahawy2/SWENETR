@@ -116,7 +116,7 @@ Implemented and separately tracked:
 - HR3h independent reviewer decision service and passing positive/stale-evidence integration test.
 
 Not implemented:
-- post-fence quiescence aggregator/snapshot;
+- persisted quiescence snapshot/version and freshness guards;
 - cancellation finalization service;
 - task cancellation event transition;
 - API/UI wiring;
@@ -144,3 +144,25 @@ Remaining:
 - HR3i-c persisted quiescence snapshot/version and freshness guards.
 - HR3i-d atomic cancellation finalization and task/mission lifecycle events.
 - No route/UI, production D1 migration, or deployment.
+
+
+## 11. HR3i-b — read-only post-fence quiescence assessment (2026-11-16)
+
+Implemented `src/lib/agents/read-agent-mission-cancellation-quiescence.server.ts`:
+- Requires the exact approved decision and its immutable mission-scoped execution fence.
+- Reads mission, decision, fence, tasks, dispatches, leases, effect intents, execution attempts and verifier evidence in one D1 batch.
+- Produces a deterministic canonical snapshot and SHA-256 digest without writing or calling providers.
+- Separates already-terminal tasks from queued/policy-checked/dispatched tasks eligible for atomic cancellation at a later finalization step.
+- Blocks running/claimed tasks, every unreleased lease, human-review tasks, unknown task/effect states, unresolved attempts, committed effects without consistent independent applied verification, and inconsistent source bindings.
+- Preserves committed verified effects as completed; it does not reverse them.
+- Treats issued dispatches as fenced only because the database execution-fence guards reject claims and new lease insertion.
+
+Verification:
+- Aggregator commit `76f3e79f9263f362011613c6ff97ab1de753172e`: CircleCI `verify` succeeded.
+- Cross-binding hardening commits `7508916bf4a5c51f02b72f62cdd4542d9c13f9cd` and `21d2d8b74b148ae54ae0388a971a1cc61dcbe86c`: CircleCI `verify` succeeded.
+- Integration test commit `27175cbfb1981519e5b686622995d2afb3afa822`: CircleCI `verify` succeeded. It proves an active lease blocks quiescence and an untouched queued task is identified as eligible without changing mission/task state.
+
+Remaining:
+- Persist quiescence snapshots with source-revision compare-and-set and invalidation triggers.
+- Finalization CAS, task cancellation events and mission lifecycle event.
+- No API/UI, production D1 migration or deployment.
