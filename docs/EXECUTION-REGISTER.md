@@ -1170,3 +1170,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - The GitHub status endpoint exposes the failed state and job URL only. The CircleCI page is not accessible through the available authenticated/public read paths in this session; failure cause is unknown. Do not attribute it to the documentation changes or claim a code defect without logs.
 - The exact diff from prior checked HEAD `eb86deed47003099b170f2924aae12a41f53ce2c` contains only three documentation files: the D3c review, execution register and core architecture baseline. No runtime source, tests, migration or workflow files changed in this slice.
 - No retry was initiated; no code changes were made in response to an unobserved failure. PR #76 remains open and unmerged. The failure remains an unresolved verification item.
+
+
+### D3c consolidation into canonical schema design — 2026-11-16
+
+- Reconciled the canonical D3 cross-task schema design with the D3c findings. The new consolidated section explicitly supersedes earlier manual root/child membership insert steps where they conflict: mission insertion owns root membership creation; grant insertion owns both the granted event and delegated-child membership.
+- Consolidated tenant-aware composite FK, JSON set/shape, requester-vs-principal, policy-release binding, recursive CTE cycle detection and locale-independent digest-vector gates into the canonical D3 document.
+- Latest checked commit before this documentation-only consolidation: `a52008e36943e4aa01608f8c065376f2e66ca8f3` had no combined status records at lookup time; the immediately preceding exact checked HEAD `88db2fcd62b2d56ae1194a6b539182bdc03c4fa4` had CircleCI failure with inaccessible job logs, recorded above. No claim is made for the new HEAD until its own status is available.
+- No migration 0207, runtime source, tests, D1 harness execution, database mutation, scheduler, dispatch, financial/commerce behavior, merge or deployment occurred.
