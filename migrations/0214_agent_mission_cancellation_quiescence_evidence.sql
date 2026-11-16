@@ -146,7 +146,6 @@ WHEN NEW.case_id IS NOT OLD.case_id OR NEW.fence_id IS NOT OLD.fence_id
     NEW.current_evidence_version<>OLD.current_evidence_version
     OR NEW.current_evidence_sha256 IS NOT OLD.current_evidence_sha256
   ))
-  OR (OLD.status='ready_for_finalization' AND NEW.status='ready_for_finalization')
   OR (NEW.status='ready_for_finalization' AND NOT EXISTS (
     SELECT 1 FROM agent_mission_cancellation_quiescence_snapshots s
     JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=s.mission_id
