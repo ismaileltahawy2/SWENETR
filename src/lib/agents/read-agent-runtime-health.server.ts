@@ -101,6 +101,7 @@ export async function readAgentRuntimeHealth(
         FROM agent_task_events event
         JOIN agent_tasks task ON task.task_id=event.task_id
         WHERE event.to_status='failed' AND event.created_at_epoch_seconds>=?
+          AND task.assigned_agent_id IS NOT NULL
         GROUP BY task.assigned_agent_id
         HAVING COUNT(*)>=3
       )) AS repeated_failure_agents,
