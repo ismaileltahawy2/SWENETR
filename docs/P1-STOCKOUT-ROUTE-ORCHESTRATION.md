@@ -1,6 +1,6 @@
 # P1 Stockout Route Orchestration — Design Gate
 
-**Status:** Database contracts and a server-side create/list/notification workflow exist; integration and runtime verification remain incomplete.  
+**Status (2026-11-16):** Sequential route orchestration, immutable order snapshots, fulfillment evidence, recommendation parity, route-selection parity, concurrency, notification rollback and terminal-attempt Worker/D1 acceptance are implemented and verified on the active branch. Issues #61 and #73 are closed. Financial reward settlement remains a separate gate.  
 **Scope:** Out-of-stock rerouting, exact identity, three-attempt limit, in-app notifications, and hiding the original listing after the third notified attempt.  
 **Non-goal:** This design does not grant commission or Association rewards and does not publish the site.
 
@@ -15,7 +15,7 @@
 - `stockout-referral-eligibility.ts` supplies pure exact-specification and eligibility checks only. It does not persist routes, send notifications, or mutate inventory.
 - `createStockoutReferral` already authenticates merchant actors, derives the attempt from persisted route history, validates trusted product/identity/sales data, batches route + two notifications + status transitions, and uses an idempotency key. Candidate listing, route history, and personal notifications also exist.
 
-## Server operation — implemented, acceptance still open
+## Server operation — implemented and Worker/D1 acceptance verified
 
 `createStockoutReferral` is present in `src/lib/api/commerce.functions.ts`. It authenticates merchant actors, reads authoritative identity/sales/stock facts from the database, derives the attempt from route history, batches route creation with both notifications and terminal-state changes, and uses an idempotency key. The requirements below are the acceptance contract for that implementation; they are not a claim that runtime/API tests have passed. The client must not choose authoritative sales counts, verified identity, route attempt number, or current stock as trusted facts.
 
@@ -58,7 +58,7 @@
 
 ## Evidence boundary
 
-This document records source review, not runtime proof. The current branch has route tables/triggers, the pure eligibility helper, and the `createStockoutReferral` server handler. Migration-level regression cases exist, but automated API-level coverage and end-to-end runtime acceptance remain open. No local runtime test execution is claimed here.
+This paragraph is the historical 2026-10-27 evidence boundary and is superseded by the 2026-11-16 Worker/D1 acceptance reconciliation below.
 
 
 ## Source review update — 2026-10-27
@@ -198,3 +198,14 @@ Migration 0162 adds:
 The application adds a merchant-owned restock API and records positive initial stock for newly created listings. Cancellation stock restoration does not close an episode. The migration and D1 smoke checks passed at branch head 96354329eed255292e2742fcea3e6ab59bb4efe6.
 
 This migration is inventory/episode infrastructure only. It does not create the horizontal entitlement counter or V3 financial reward lines.
+
+
+## 2026-11-16 Worker/D1 acceptance reconciliation
+
+- [x] Four persisted hops A→B→C→D→E are accepted through journey-start plus authenticated append RPCs; the fifth append is rejected with no hop, idempotency, event, route, notification, order or stock mutation. Exact CI commit: `d2e15b26c32a285a760d703cc22df2e836ec2979`.
+- [x] An earlier fulfilled A→B order retains its one-hop snapshot after B→C is appended; separate same-canonical/year route graphs cannot mix.
+- [x] Manual and public system-recommended selection share the same journey writer and matching immutable first-hop evidence. Exact CI commit: `ae371f5f97801163f8507a298f675535b54c2b1c`.
+- [x] Public recommendations apply the same aggregate-stock, open-episode, ownership, canonical identity and manufacturing-year guards as journey resolution.
+- [x] Concurrent route creation commits one attempt; foreign-owner idempotency replay is denied without identity disclosure; injected notification failure rolls back the route batch; attempt 3 hides/pauses the origin listing and exact replay does not duplicate effects.
+- [x] CircleCI `ci/circleci: verify` passed for the exact code/test commits cited in `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md` and `docs/EXECUTION-REGISTER.md`.
+- [ ] Financial reward settlement, reserve release, payout and production activation remain separate, unapproved gates. Route existence alone is not a financial entitlement.
