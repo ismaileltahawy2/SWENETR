@@ -323,3 +323,15 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Documented the contract in `docs/AI-AGENT-HR1-TASK-RECONCILIATION-EVIDENCE-CONTRACT-20261116.md`.
 - [x] CircleCI passed for the self-review regression test commit `fc2bbca059898f63c003af307feda0080da1e639`.
 - [ ] HR1 is a design artifact only; no schema, snapshot query, adapter, resolver rewrite or decision UI has been implemented. HR2a–HR4 remain open.
+
+
+### HR2a — immutable reconciliation persistence foundation — 2026-11-16
+
+- [x] Added migration `0208_agent_task_reconciliation_evidence.sql` with task-scoped reconciliation cases, immutable/versioned evidence snapshots, append-only case events, exact quarantined-task/tenant/mission binding, monotonic evidence versions, and fail-closed case status advancement.
+- [x] Only `no_effect_proven` and `no_effects_prepared` snapshots advance a case to `ready_for_review`; applied, partial, unknown and integrity-error classifications remain blocked.
+- [x] Added SQLite coverage for exact quarantined task binding, cross-tenant rejection, non-quarantined rejection, immutable snapshots/events, version sequencing, stale task version and changed input hash rejection, and blocked unknown/partial evidence.
+- [x] CircleCI `verify` passed for commit `0bb86cff3dc61077f9465625aabcb6a82258d59f`.
+- [ ] HR2b read-only aggregation implementation was attempted in commits `c929244cb214198a2bb071159bc7c25a17931e49` and `74d59b47ccd892c8476bd9b59aa04dba3db3c623`, but CircleCI `verify` failed. CircleCI job logs require an authenticated session and the failure cause could not be established from available repository status data.
+- [x] To avoid leaving unverified runtime code on the working branch, the unverified reader and its tests were reverted in commit `947fcaed9f2283d267602cc63f617c1fc061999d`. The migration and its passing SQLite tests remain.
+- [ ] HR2b remains open. Reintroduce the read-only builder only after the exact failed job can be diagnosed and its targeted test/typecheck can be run reliably.
+- [ ] No reconciliation decision route, task retry/resume, provider call, production D1 migration or public deployment was enabled.
