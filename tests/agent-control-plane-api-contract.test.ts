@@ -56,6 +56,9 @@ describe("agent control-plane API boundary", () => {
     expect(start).toBeGreaterThanOrEqual(0);
     expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
+    expect(handler.indexOf("requireSameOriginRequest()")).toBeLessThan(handler.indexOf("await requireConfiguredOwner()"));
+    expect(handler.indexOf("await requireConfiguredOwner()")).toBeLessThan(handler.indexOf("bindings()"));
+    expect(handler.indexOf("await requireConfiguredOwner()")).toBeLessThan(handler.indexOf("await createAgentVerifierSecretEnvelopeStore(db, env)"));
     expect(handler).toContain("await createAgentVerifierSecretEnvelopeStore(db, env)");
     expect(handler).toContain("provisionVerifierCredential(db, secretStore");
     expect(handler).toContain('issuer: "swenetr-agent-verifier-issuer"');
