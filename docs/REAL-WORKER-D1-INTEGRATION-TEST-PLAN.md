@@ -270,3 +270,10 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] An injected failure on the receiving merchant's notification during attempt 3 rolls back the route and the origin notification as one batch; persisted route/notification counts remain at their pre-attempt values. CircleCI passed at [`5c21fc0`](https://github.com/ismaileltahawy2/SWENETR/commit/5c21fc00d131c6fc2c5e1dc9dfff777648c4b832).
 - [x] A successful third attempt writes both notifications, hides/pauses the origin listing, and exact replay returns the existing terminal route without duplicate route/notification rows. CircleCI passed at [`9502882`](https://github.com/ismaileltahawy2/SWENETR/commit/9502882c14cc51296c574510ff009c5300987984).
 - [ ] Horizontal reward settlement remains separate from route evidence; no reward release, payout, remote D1, or production deployment is authorized by these tests.
+
+
+## Manual versus public-recommended route selection parity — 2026-11-16
+
+- [x] The Worker suite verifies that the public recommendation resolver exposes the exact A→B and B→C route pair, then starts the recommended journey through the same `startStockoutRouteJourney` server writer used by a manually selected route.
+- [x] Persisted first-hop evidence from the manually selected one-edge journey and the public-recommended multi-hop journey is compared across route ID, source/destination product and merchant, canonical identity, manufacturing year and route-status snapshot; the shared facts must match exactly.
+- [x] CircleCI `ci/circleci: verify` passed for exact commit [`ae371f5`](https://github.com/ismaileltahawy2/SWENETR/commit/ae371f5f97801163f8507a298f675535b54c2b1c): [CircleCI job](https://app.circleci.com/workflow/88de556c-76a2-4233-b851-381ab024e013/job/fdfff2f1-ea8e-4116-a21d-923ec6667d33).
