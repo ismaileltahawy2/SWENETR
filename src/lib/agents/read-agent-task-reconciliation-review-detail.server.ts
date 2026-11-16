@@ -119,6 +119,7 @@ export async function readAgentTaskReconciliationReviewDetail(
      LEFT JOIN agent_task_reconciliation_evidence_snapshots snapshot
        ON snapshot.case_id=c.case_id AND snapshot.evidence_version=c.current_evidence_version
      WHERE t.task_id=? AND t.status='needs_human_review'
+       AND t.tenant_id=m.tenant_id
        AND capability.status='active' AND capability.approval_class='human'
        AND NOT (m.requester_principal_type='user' AND m.requester_principal_id=?)
        AND NOT EXISTS (SELECT 1 FROM agent_task_leases lease
