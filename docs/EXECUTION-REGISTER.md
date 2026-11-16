@@ -5987,3 +5987,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] This is a SQLite transaction-boundary fault-injection test, not independent-client hosted D1 contention or Worker binding fault injection. Rewards/reserves remain held; no payout or deployment.
 
 - [x] Added the matching TAHAWY-only settlement failure case: an injected failure on its final `preparing → committed` transition leaves no settlement header or destination lines, while the independently committed TAHAWY source hold remains `held`. CircleCI passed on exact test commit `5bbad638ce6f768a9ca8332d50f424fb43bdd284`: https://app.circleci.com/workflow/e163dfd9-c178-47df-8abe-7512cc30442b/job/dc615d37-9d7b-4b75-b742-6351b265085c.
+
+
+### V3 final-commit failure and same-allocation Worker retry — 2026-11-16
+
+- [x] Extended the opt-in disposable local Worker/D1 RPC harness with a second accepted order. Its fulfillment commits first; a D1 trigger then injects failure at the final V3 settlement `preparing → committed` transition.
+- [x] Verified the owner settlement RPC fails closed while the order remains `fulfilled`, the original referral reserve remains `reserved`, no V3 settlement/transfer/line/TAHAWY hold is partially persisted, and the independent immutable evidence snapshot remains available.
+- [x] Removed only the test trigger and retried the same allocation through the same owner RPC/idempotency identity. The settlement then commits with held destination lines and a held TAHAWY source hold; the referral reserve remains reserved.
+- [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test commit `f2bec77600da1f2b11ad5ef124efaed8523693c1`: https://app.circleci.com/workflow/843c21e6-6291-4de0-a5a4-5b099705ea99/job/44e09448-ef0b-4f79-b5fb-690a08832416.
+- [ ] This proves the configured local Worker/D1 binding path only; it does not establish hosted independent-client D1 contention or authorize financial activation, reserve release, payout or deployment.
