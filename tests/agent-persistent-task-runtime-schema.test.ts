@@ -1138,6 +1138,15 @@ describe("persistent agent task runtime migration 0186", () => {
       idempotencyKey:"effect:commit:same-domain:idem",
     });
     expect(sameDomainFinalization.status).toBe("conflict");
+    db.query("UPDATE agent_verifier_registry SET status='suspended',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='v1'")
+      .run(Math.floor(Date.now()/1000));
+    const suspendedVerifierFinalization = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:suspended-verifier:idem",
+    });
+    expect(suspendedVerifierFinalization.status).toBe("conflict");
+    db.query("UPDATE agent_verifier_registry SET status='active',updated_at_epoch_seconds=? WHERE verifier_id='verifier:test' AND verifier_version='v1'")
+      .run(Math.floor(Date.now()/1000));
     const finalized = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
       verificationId:"verification:valid",
       idempotencyKey:"effect:commit:verified:idem",
