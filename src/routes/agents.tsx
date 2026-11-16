@@ -277,8 +277,8 @@ function AgentControlPlanePage() {
               <div className="sw-owner-module"><dt>نتائج تأثيرات غير محسومة</dt><dd>{runtimeHealth.snapshot.unknownEffectOutcomes}</dd></div>
               <div className="sw-owner-module"><dt>مهام رئيسية فاشلة</dt><dd>{runtimeHealth.snapshot.failedMissions}</dd></div>
               <div className="sw-owner-module"><dt>وكلاء بتكرار الفشل خلال ساعة</dt><dd>{runtimeHealth.snapshot.repeatedFailureAgents}</dd></div>
-              <div className="sw-owner-module"><dt>عمر أقدم مراجعة بشرية (ثانية)</dt><dd>{runtimeHealth.snapshot.oldestHumanReviewAgeSeconds}</dd></div>
-              <div className="sw-owner-module"><dt>عمر أقدم موافقة معلقة (ثانية)</dt><dd>{runtimeHealth.snapshot.oldestPendingApprovalAgeSeconds}</dd></div>
+              <div className="sw-owner-module"><dt>عمر أقدم مراجعة بشرية (دقيقة)</dt><dd>{Math.floor(runtimeHealth.snapshot.oldestHumanReviewAgeSeconds / 60)}</dd></div>
+              <div className="sw-owner-module"><dt>عمر أقدم موافقة معلقة (دقيقة)</dt><dd>{Math.floor(runtimeHealth.snapshot.oldestPendingApprovalAgeSeconds / 60)}</dd></div>
             </dl>
             <p>هذه مؤشرات قاعدة البيانات وسجل التشغيل؛ ولا تمثل فحصاً حياً لمزودي الخدمات أو اتصالاً خارجياً.</p>
           </>
