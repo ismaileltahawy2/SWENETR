@@ -116,7 +116,6 @@ Implemented and separately tracked:
 - HR3h independent reviewer decision service and passing positive/stale-evidence integration test.
 
 Not implemented:
-- execution fence;
 - post-fence quiescence aggregator/snapshot;
 - cancellation finalization service;
 - task cancellation event transition;
@@ -124,3 +123,24 @@ Not implemented:
 - production D1 migration or deployment.
 
 **Cancellation remains inactive.**
+
+
+## 10. HR3i-a — execution fence implementation (2026-11-16)
+
+Implemented migration 0213, `migrations/0213_agent_mission_cancellation_execution_fence.sql`:
+- An approved cancellation decision creates exactly one immutable mission-scoped execution fence in the same database statement/transaction. If the exact fence cannot be inserted, the approval insert fails.
+- The fence binds the approved decision, request, mission, tenant, request digest, plan digest and original task snapshot digest.
+- Database guards reject new task rows, dispatch issuance, dispatch claims, lease acquisition, and task transitions into claimed/running after the fence.
+- Existing leases remain mutable for heartbeat and owner/worker release; existing running work is not forcibly terminated.
+- Fence rows are immutable and cannot be deleted. A fence remains active until the separately reviewed finalization protocol is implemented; no un-fence or automatic resume path exists.
+
+Verification:
+- Migration commit `1281d9b112bfa9a593f0a06662d2ecd2dfc5d355`: CircleCI `ci/circleci: verify` succeeded.
+- Integration test commit `4d51690cae76dc7df7d0cb8855cc9e7cf939ea9b`: CircleCI `ci/circleci: verify` succeeded. It proves an approved decision creates the exact fence, an existing lease can heartbeat, and new dispatch/lease/task-start writes are rejected.
+- Contract commit `fd0ba3b7b1dc8783fc53069ffb227c3489a41930`: CircleCI `ci/circleci: verify` succeeded.
+
+Remaining:
+- HR3i-b read-only post-fence quiescence aggregation and canonical snapshot.
+- HR3i-c persisted quiescence snapshot/version and freshness guards.
+- HR3i-d atomic cancellation finalization and task/mission lifecycle events.
+- No route/UI, production D1 migration, or deployment.
