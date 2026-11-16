@@ -245,3 +245,8 @@ The verifier reservation upgrade fixture's allocator-delete assertion was also m
 ## 2026-11-16 follow-up — verifier allocator identity immutability through 0236
 
 Migration 0236 prevents changing `verifier_id` or `verifier_version` on an existing credential allocator. The allocator identity defines the namespace for immutable reservation evidence; re-keying the counter without moving or rewriting its reservation history could detach the two. The verifier integration and populated historical-upgrade fixtures now assert that both identity-column updates fail. Exact-head CI is pending; no hosted D1 database was changed.
+
+
+## 2026-11-16 follow-up — append-only reservation protection through 0237
+
+Migration 0237 adds a BEFORE INSERT duplicate-key guard to the verifier reservation ledger. This closes a SQLite-specific gap: REPLACE conflict resolution can delete and reinsert an existing row without ordinary DELETE triggers firing when recursive triggers are disabled. The new guard rejects an existing (verifier_id, verifier_version, credential_version) key before conflict handling. Integration and populated historical-upgrade fixtures now assert that a same-key REPLACE with a changed allocation timestamp fails. Exact-head CI is pending; no hosted D1 database was changed.
