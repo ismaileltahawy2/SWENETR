@@ -143,3 +143,25 @@ Verification:
 Remaining:
 - The independent reviewer decision service and full end-to-end coverage for every invalidation source are still pending.
 - Quiescence proof, safe cancellation finalization, API/UI wiring, and production migration/deployment are not implemented.
+
+
+## HR3h — independent mission-cancellation reviewer decision service (2026-11-16)
+
+Implemented:
+- Added `src/lib/agents/decide-agent-mission-cancellation.server.ts`.
+- Accepts only an authenticated reviewer principal, request id/hash, approve/reject decision, reason code and idempotency key; it never accepts a caller-supplied grant id or snapshot.
+- Reads the persisted request, current mission and all task/dispatch/lease/effect/attempt/verifier evidence in one D1 batch. Reconstructs the request service's canonical snapshot projection and compares its SHA-256 to the immutable request snapshot.
+- Requires the exact tenant, unchanged mission owner/plan identity, non-terminal mission, no durable invalidation record, and a live active human reviewer grant for the exact mission and `approve_cancellation` operation.
+- Rejects requester self-review, expired/revoked/mismatched grants, changed snapshots and idempotency-key conflicts.
+- Persists exactly one immutable approval/rejection decision. Migration 0211 rechecks the live grant and exact request hashes at insertion; migration 0212 rejects a request with any post-request invalidation. The database event trigger appends the reviewer decision event.
+- Approval remains an intent record only: no task cancellation, lease release, dispatch revocation, provider call, external-effect rollback, mission transition or finalization is performed.
+
+Verification:
+- Service commit `0f585101c462a32c641bd1e3096ffa66e9b629fe`: CircleCI `ci/circleci: verify` succeeded.
+- Integration test commit `7498a79ef9d1e013a7dde3f9e461d2c9c78e5770`: CircleCI status was pending at documentation time. The test covers independent exact-scope approval, append-only decision event, no mission-state mutation, idempotent replay, and rejection after task evidence changes. Do not mark this test verified until the exact commit reports success.
+
+Remaining:
+- Verify all HR3g invalidation-source assertions on exact-head CI.
+- Add explicit negative tests for requester self-review, revoked/expired grant, altered request hash, and invalidated request through the new service (the database migration has separate grant and stale-request guards).
+- Implement a safe quiescence proof over fresh task/dispatch/lease/effect/attempt/verifier state, then a separate guarded finalization service and mission lifecycle event.
+- Keep cancellation inactive: no route/UI exposure, no production migration, and no deployment.
