@@ -197,6 +197,7 @@ export async function provisionAgentVerifierCredential(
   const credentialReference = "swenetr/agent-verifiers/" +
     base64url(crypto.getRandomValues(new Uint8Array(18))) + "/v" + credentialVersion;
   const secret=crypto.getRandomValues(new Uint8Array(32));
+  try {
   const credentialExpiresAt=Math.min(now+MAX_CREDENTIAL_LIFETIME_SECONDS,scope.grant_expires_at);
   const bearerExpiresAt=Math.min(now+bearerLifetime,credentialExpiresAt);
   if(credentialExpiresAt<=now||bearerExpiresAt<=now) {
@@ -296,4 +297,7 @@ export async function provisionAgentVerifierCredential(
     attemptId:input.attemptId,
     effectId:input.effectId,
   };
+  } finally {
+    secret.fill(0);
+  }
 }
