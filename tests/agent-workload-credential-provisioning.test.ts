@@ -106,6 +106,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       workloadId: "workload:rotation-test",
       credentialReference: reference,
       credentialVersion: 1,
+      agentId: "agent:provision-test",
     })).toEqual(secret);
   });
 
@@ -140,12 +141,14 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       workloadId: "workload:wrong",
       credentialReference: reference,
       credentialVersion: 1,
+      agentId: "agent:provision-test",
     })).rejects.toThrow();
     await envelopeStore.delete({ reference });
     expect(await envelopeStore.resolve({
       workloadId: "workload:test-envelope",
       credentialReference: reference,
       credentialVersion: 1,
+      agentId: "agent:provision-test",
     })).toBeNull();
   });
 
