@@ -319,8 +319,8 @@ Do not route no-approval capabilities through owner/human approval as a workarou
 - [x] Added `authorize-no-approval-agent-effect.server.ts`; extended the read gate for approval class `none` without weakening human/owner approval validation.
 - [x] Added no-approval lifecycle integration test: bypass rejection, correct authorization, replay, immutable evidence, read gate, and exactly one execution attempt.
 - [x] Human-review effects are rejected by the no-approval authorization service.
-- [x] CircleCI `ci/circleci: verify` passed for final regression commit `de33ac332aea4aae00b375e854b92bbec16941dd`.
+- [x] CircleCI `ci/circleci: verify` passed for final regression commit `f26d43a3bf4a72868a1fe3f0b82df420a555ce02`.
 - [x] Concurrent same-key authorization returns one `authorized` and one `already_authorized` result; audit insertion failure rolls back both authorization evidence and effect status.
-- [x] Wrong workload, wrong lease token, deprecated-capability, empty authorization identifier, forged audit-actor, and mismatched grant/policy-decision checks fail closed.
-- [ ] Remaining stale/revoked-authority dimensions beyond the deprecated-capability case remain.
+- [x] Wrong workload, wrong lease token, deprecated capability, revoked grant, released lease, empty authorization identifier, forged audit actor, and mismatched grant/policy-decision checks fail closed.
+- [ ] Remaining stale/revoked-authority dimensions beyond the capability/grant/lease cases remain.
 - [ ] Production D1 migration, public API/UI, provider execution and deployment remain unperformed and unauthorized.
