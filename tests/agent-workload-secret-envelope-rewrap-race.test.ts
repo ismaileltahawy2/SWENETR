@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+import { D1AgentVerifierSecretEnvelopeStore, D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
 let sqlite: Database;
 
@@ -48,6 +48,7 @@ const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
 beforeEach(() => {
   sqlite = new Database(":memory:");
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0225_agent_verifier_secret_envelopes.sql"), "utf8"));
 });
 
 afterEach(() => sqlite.close());
@@ -88,3 +89,41 @@ describe("credential envelope root-key rewrap race safety", () => {
       .get(reference)).toEqual({ count: 0 });
   });
 });
+  test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldStore = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "verifier-root-race-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const reference = "swenetr/agent-verifiers/race-case/v1";
+    await oldStore.put({
+      reference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:race-case",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:race-case",
+      attemptId: "attempt:race-case",
+      effectId: "effect:race-case",
+      credentialVersion: 1,
+    });
+
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: Parameters<D1Database["batch"]>[0]) {
+        sqlite.query("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?").run(reference);
+        return base.batch(statements as never);
+      },
+    } as unknown as D1Database;
+
+    const racingStore = new D1AgentVerifierSecretEnvelopeStore(racingDb, {
+      rootKeyId: "verifier-root-race-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "verifier-root-race-old": encode(oldKey) },
+    });
+    expect(await racingStore.rewrapBatch(10)).toEqual({ migrated: 0, remaining: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+      .get(reference)).toEqual({ count: 0 });
+  });
+
