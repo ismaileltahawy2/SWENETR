@@ -91,6 +91,19 @@ function verifierDekAad(
   ].join("|"));
 }
 
+/** Key-independent deletion adapter so verifier revocation can run during key outages. */
+export class D1AgentVerifierSecretEnvelopeDeleter {
+  constructor(private readonly db: D1Database) {}
+
+  async delete(input: { reference: string }): Promise<void> {
+    if (typeof input.reference !== "string" || input.reference.length === 0 || input.reference.length > 300) {
+      throw new Error("Invalid verifier secret reference for deletion.");
+    }
+    await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+      .bind(input.reference).run();
+  }
+}
+
 /** D1 encrypted envelope adapter for independent verifier credentials. */
 export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretStore, AgentVerifierCredentialSecretResolver {
   private readonly rootKeys: Map<string, Promise<CryptoKey>>;
