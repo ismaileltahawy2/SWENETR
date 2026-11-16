@@ -344,11 +344,15 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] The aggregate is fail-closed: `confirmed_not_applied` is not treated as retry authorization or proof of no effect; a committed effect requires matching attempt outcome, external reference and `confirmed_applied` evidence; unknown and conflicting states remain blocked.
 - [x] The returned evidence document is canonicalized and SHA-256 digested. The module performs no writes and does not invoke providers.
 - [x] Added tests for deterministic empty-effect quarantine snapshots, request validation, and the absence of snapshot/case writes from the read path.
-- [ ] CircleCI verification for commit `b9d61f900d54b41e8f999d76ba9c5ffa1f9892ac` was pending at the latest check; do not count HR2b as CI-verified until the exact commit reports success.
-- [ ] Local Bun test/typecheck was not run in this environment.
+- [x] CircleCI `verify` passed for implementation-and-test commit `b9d61f900d54b41e8f999d76ba9c5ffa1f9892ac`.
+- [ ] Local Bun test/typecheck was not run in this environment; CI is the verification evidence for this commit.
 
 #### Evidence-model constraint discovered during HR2b
 
 - The current migration `0200_agent_effect_execution_attempts.sql` declares `effect_id TEXT NOT NULL UNIQUE`; therefore the persisted model currently allows at most one execution-attempt row per effect intent.
 - HR1's canonical contract speaks about collecting every attempt, but the present schema cannot represent multiple attempts for one effect. The reader currently preserves all persisted rows it receives, while the data model itself remains one-attempt-per-effect.
 - Before permitting any retry or multi-attempt execution design, a separate architecture decision and migration must define attempt numbering, lease-generation binding, idempotency, and the no-blind-retry invariant. No such permission is introduced by HR2b.
+
+
+- [x] Follow-up architecture documentation commit `d81adea612482c8415713955eaf4eb932add249e` also passed CircleCI `verify`.
+- [ ] HR2c remains: add integration fixtures covering actual persisted effect-intent → execution-attempt → verifier-evidence rows and assert aggregate classifications for confirmed-applied, outcome-unknown, integrity-error and fenced-no-effect cases. Keep the current reader read-only.
