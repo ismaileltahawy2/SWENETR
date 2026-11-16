@@ -87,6 +87,29 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
     expect(reads).toBe(2);
   });
 
+  test("rejects non-canonical active and retiring root-key encodings", async () => {
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding("A".repeat(43)),
+    })).rejects.toThrow("canonical 256-bit base64url encoding");
+
+    const active = encode(crypto.getRandomValues(new Uint8Array(32)));
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v2",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(active),
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding(JSON.stringify({ "root-v1": "not-a-key" })),
+    })).rejects.toThrow("Invalid root encryption key encoding");
+  });
+
+  test("rejects a retiring-key map that reuses the active key identifier", async () => {
+    const active = encode(crypto.getRandomValues(new Uint8Array(32)));
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(active),
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding(JSON.stringify({ "root-v1": active })),
+    })).rejects.toThrow("Invalid or duplicate root key identifier");
+  });
+
   test("constructs verifier envelope storage from asynchronous Secrets Store bindings", async () => {
     let activeReads = 0;
     let previousReads = 0;
