@@ -6156,3 +6156,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Integration coverage now asserts sequential versions 1, 2, 3; concurrent provisioning; and rejection of a REPLACE attempt that would reset next_version.
 - [x] Historical migration fixture checks that a populated counter cannot be reset.
 - [ ] Exact-head CircleCI verification is pending. Hosted D1 concurrency behavior remains untested.
+
+
+### Migration inventory refresh through 0238 — 2026-11-16
+
+- [x] Recursive tree inventory: 226 numbered SQL files, 219 unique prefixes, highest prefix 0238.
+- [x] Preserved the six historical duplicate-prefix groups and nineteen missing numeric prefixes as inventory facts; no renumbering or inferred schema changes.
+- [ ] Exact-head CI verification is pending. No hosted D1 migration was executed.
