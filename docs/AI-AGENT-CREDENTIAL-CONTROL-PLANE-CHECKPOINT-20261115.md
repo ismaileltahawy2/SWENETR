@@ -85,3 +85,11 @@ Verified implementation commits:
 - `cd867e767ecaea3f2a5c866ac0054a9562de29ff` — resolver ownership contract; CI status to be checked.
 
 This reduces avoidable in-memory exposure; it does not guarantee immediate physical erasure of all runtime copies managed internally by the JavaScript engine or Web Crypto.
+
+
+## Provisioning-secret lifetime minimization — 2026-11-16
+
+The workload credential issuer now zeroes its generated raw HMAC secret buffer in an outer `finally` block on every exit path, including signing, secret-store and D1 failures. The secret-store implementation must persist/copy the bytes synchronously before its `put` promise resolves; the issuer then clears its transient buffer. A regression test captures the supplied buffer and verifies it is zeroed while the persisted test-store copy remains independently usable.
+
+- Implementation: `6a2c9982e8f635c25e0bcc1ea4ed6e555041f30e` — CircleCI verify passed.
+- Regression test: `1afc225d47251bc3ebcee5013c28eba2bf1de181` — CircleCI status pending at the time this note was drafted.
