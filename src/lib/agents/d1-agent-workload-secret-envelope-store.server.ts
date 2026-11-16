@@ -31,8 +31,12 @@ function versionFromReference(reference: string): number {
   return version;
 }
 
-function aad(reference: string, workloadId: string, agentId: string, version: number, purpose: "secret" | "dek", rootKeyId: string): Uint8Array {
-  return encoder.encode(["SWENETR", "agent-workload-secret", "v1", purpose, reference, workloadId, agentId, String(version), rootKeyId].join("|"));
+function secretAad(reference: string, workloadId: string, agentId: string, version: number): Uint8Array {
+  return encoder.encode(["SWENETR", "agent-workload-secret", "v1", "secret", reference, workloadId, agentId, String(version)].join("|"));
+}
+
+function dekAad(reference: string, workloadId: string, agentId: string, version: number, rootKeyId: string): Uint8Array {
+  return encoder.encode(["SWENETR", "agent-workload-secret", "v1", "dek", reference, workloadId, agentId, String(version), rootKeyId].join("|"));
 }
 
 async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<CryptoKey> {
@@ -74,11 +78,11 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     const secretNonce = crypto.getRandomValues(new Uint8Array(12));
     try {
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: aad(input.reference, input.workloadId, input.agentId, version, "dek", this.keySource.rootKeyId), tagLength: 128 },
+        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: dekAad(input.reference, input.workloadId, input.agentId, version, this.keySource.rootKeyId), tagLength: 128 },
         rootKey, dekRaw,
       ));
       const secretCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: secretNonce, additionalData: aad(input.reference, input.workloadId, input.agentId, version, "secret", this.keySource.rootKeyId), tagLength: 128 },
+        { name: "AES-GCM", iv: secretNonce, additionalData: secretAad(input.reference, input.workloadId, input.agentId, version), tagLength: 128 },
         dek, input.secret,
       ));
       const result = await this.db.prepare(
@@ -119,6 +123,70 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     } finally {
       rawDek.fill(0);
     }
+  }
+
+
+  /**
+   * Re-wraps data-encryption keys in a bounded batch. Secret ciphertext is
+   * unchanged because its AAD is independent of the root-key wrapping ID.
+   * Old root keys must remain configured until every batch is verified.
+   */
+  async rewrapBatch(limit = 25): Promise<{ migrated: number; remaining: number }> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("Envelope rewrap batch size must be between 1 and 100.");
+    }
+    const rows = await this.db.prepare(
+      `SELECT credential_reference,credential_version,workload_id,agent_id,root_key_id,
+              wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,
+              schema_version,algorithm,created_at_epoch_seconds
+       FROM agent_workload_secret_envelopes
+       WHERE root_key_id<>? ORDER BY created_at_epoch_seconds,credential_reference LIMIT ?`,
+    ).bind(this.keySource.rootKeyId, limit).all<{
+      credential_reference: string; credential_version: number; workload_id: string; agent_id: string;
+      root_key_id: string; wrapped_dek_nonce: ArrayBuffer; wrapped_dek_ciphertext: ArrayBuffer;
+      secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer; schema_version: number;
+      algorithm: string; created_at_epoch_seconds: number;
+    }>();
+    const selected = rows.results ?? [];
+    if (selected.length === 0) return { migrated: 0, remaining: 0 };
+    const activeRootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
+    const statements = [];
+    for (const row of selected) {
+      if (row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
+        throw new Error("Cannot rewrap an envelope with unsupported metadata or unavailable retiring key.");
+      }
+      const version = row.credential_version;
+      const reference = row.credential_reference;
+      const oldRootKey = await this.rootKeys.get(row.root_key_id)!;
+      const rawDek = bytes(await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: dekAad(reference, row.workload_id, row.agent_id, version, row.root_key_id), tagLength: 128 },
+        oldRootKey, row.wrapped_dek_ciphertext,
+      ));
+      try {
+        const nextNonce = crypto.getRandomValues(new Uint8Array(12));
+        const nextWrappedDek = bytes(await crypto.subtle.encrypt(
+          { name: "AES-GCM", iv: nextNonce, additionalData: dekAad(reference, row.workload_id, row.agent_id, version, this.keySource.rootKeyId), tagLength: 128 },
+          activeRootKey, rawDek,
+        ));
+        statements.push(this.db.prepare(
+          "DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=? AND root_key_id=?",
+        ).bind(reference, row.root_key_id));
+        statements.push(this.db.prepare(
+          `INSERT INTO agent_workload_secret_envelopes
+           (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,workload_id,agent_id)
+           VALUES (?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,?)`,
+        ).bind(reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, nextNonce, nextWrappedDek,
+          row.secret_nonce, row.secret_ciphertext, row.created_at_epoch_seconds, row.workload_id, row.agent_id));
+      } finally {
+        rawDek.fill(0);
+      }
+    }
+    const results = await this.db.batch(statements);
+    const migrated = Math.floor(results.length / 2);
+    const remainingRow = await this.db.prepare(
+      "SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE root_key_id<>?",
+    ).bind(this.keySource.rootKeyId).first<{ count: number }>();
+    return { migrated, remaining: Number(remainingRow?.count ?? 0) };
   }
 
   async delete(input: { reference: string }): Promise<void> {
