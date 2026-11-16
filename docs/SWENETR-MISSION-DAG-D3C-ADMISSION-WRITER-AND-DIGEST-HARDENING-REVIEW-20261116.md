@@ -83,3 +83,50 @@ Add these cases to the existing D3 test matrix before authoring migration 0207:
 - No migration 0207 is authored or approved by this review.
 - The local-only D1 harness remains unexecuted and is still a prerequisite before D3c.
 - No financial, commerce, wallet, TAHAWY, FX, payout, deployment, merge or publication behavior was changed.
+
+
+## 7. Finding D3C-03 — mission rows can be committed without root membership
+
+The logical model requires every mission to have exactly one root task and a corresponding `root` membership. The proposed root admission sequence inserts `ai_missions` and then inserts the root membership as a separate statement in the D1 batch. A batch writer can make those statements atomic, but the current table/trigger contract does not itself prevent another permitted SQL writer from inserting a mission row and omitting the membership statement.
+
+SQLite has no general deferred commit trigger that can assert the reverse relationship at transaction commit. A partial unique index can enforce *at most one* root membership, not *at least one*.
+
+**Preferred D3c enforcement:** an `AFTER INSERT ON ai_missions` trigger inserts the deterministic root membership. The membership guard validates that the new row's task ID equals `root_task_id`, and append-only guards prevent removal. The root admission batch then needs only task row, queued event and mission row; the trigger creates the membership in the same statement/transaction. If this design is rejected, explicitly classify mission-root completeness as a trusted-writer-only invariant rather than a database-enforced invariant.
+
+## 8. Finding D3C-04 — a grant can be committed without child membership
+
+The proposed child sequence inserts the grant (whose trigger creates the `granted` event) and then inserts the child membership. The grant guard checks that the parent is a member and that the child task exists, but the current contract does not require the child membership to be created by the grant statement itself. A caller that inserts only the grant can therefore leave a grant/event pair whose child is not a mission member.
+
+**Preferred D3c enforcement:** extend the grant `AFTER INSERT` trigger to create both (a) the deterministic `granted` event and (b) the exact `delegated_child` membership. The membership guard then validates the already-inserted grant tuple. The grant insert fails atomically if either derived row cannot be inserted. The child admission batch becomes child task, queued event, grant; cross-task edges follow after all endpoint memberships exist. This removes the optional intermediate state and makes grant-to-membership completeness a database invariant.
+
+If trigger responsibilities are kept separate, document the converse invariant as trusted-writer-only and add a database reconciliation query/test that detects grants without matching memberships. Do not claim the database enforces one complete child admission unless this gap is closed.
+
+## 9. Revised atomic admission sequence
+
+Subject to D3b approval of trigger-generated membership rows:
+
+**Root**
+1. Insert root task (`queued`, version 0).
+2. Insert the version-zero queued state event.
+3. Insert the mission row.
+4. The mission `AFTER INSERT` trigger inserts the sole root membership; its guard verifies mission ID, tenant, root task, requester/policy/correlation context.
+
+**Delegated child**
+1. Insert child task (`queued`, version 0).
+2. Insert the version-zero queued state event.
+3. Insert the immutable delegation grant.
+4. The grant `AFTER INSERT` trigger inserts exactly one deterministic `granted` event and exactly one matching delegated-child membership.
+5. Insert cross-task edges only after both endpoint memberships exist.
+
+The complete operation remains one D1 `batch()`. Every trigger-generated row participates in statement/batch rollback. The writer must not also insert duplicate membership or grant-event rows manually.
+
+## 10. Additional D3c acceptance criteria
+
+- Direct mission insertion cannot leave a mission without its root membership.
+- Direct grant insertion cannot leave a grant without its creation event and matching child membership.
+- Trigger-generated root/child memberships have deterministic identity and exact tenant/mission/task role binding.
+- A failure in either membership trigger rolls back the parent mission/grant insert and every preceding statement in the D1 batch.
+- Direct attempts to duplicate or manually forge trigger-owned membership/event rows fail.
+- Append-only guards prevent removal of the only root or delegated-child membership.
+- Reconciliation queries return zero orphan mission rows, orphan grants, or mismatched memberships after every accepted batch.
+
