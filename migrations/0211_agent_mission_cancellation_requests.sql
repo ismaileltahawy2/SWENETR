@@ -92,6 +92,33 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
      AND m.tenant_id=r.tenant_id
      AND m.plan_sha256=r.plan_sha256
      AND m.status NOT IN ('succeeded','failed','cancelled','abstained')
+     -- Any task/dispatch/lease/effect-attempt mutation after request creation
+     -- makes the reviewed task snapshot stale. Same-second writes fail closed.
+     AND NOT EXISTS (
+       SELECT 1 FROM agent_tasks t
+       WHERE t.mission_id=r.mission_id
+         AND (t.created_at_epoch_seconds>=r.created_at_epoch_seconds
+           OR t.updated_at_epoch_seconds>=r.created_at_epoch_seconds)
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM agent_task_dispatches d
+       JOIN agent_tasks t ON t.task_id=d.task_id
+       WHERE t.mission_id=r.mission_id
+         AND d.issued_at_epoch_seconds>=r.created_at_epoch_seconds
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM agent_task_leases l
+       JOIN agent_tasks t ON t.task_id=l.task_id
+       WHERE t.mission_id=r.mission_id
+         AND l.acquired_at_epoch_seconds>=r.created_at_epoch_seconds
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM agent_effect_execution_attempts a
+       JOIN agent_effect_intents e ON e.effect_id=a.effect_id
+       JOIN agent_tasks t ON t.task_id=e.task_id
+       WHERE t.mission_id=r.mission_id
+         AND a.created_at_epoch_seconds>=r.created_at_epoch_seconds
+     )
      AND NOT (r.requester_principal_type='user'
        AND r.requester_principal_id=NEW.reviewer_user_id)
      AND g.reviewer_user_id=NEW.reviewer_user_id
