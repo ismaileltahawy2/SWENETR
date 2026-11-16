@@ -94,7 +94,7 @@ export async function readAgentMissionCancellationQuiescence(
       l.released_at_epoch_seconds,l.terminal_reason
       FROM agent_task_leases l JOIN agent_tasks t ON t.task_id=l.task_id
       WHERE t.mission_id=? ORDER BY l.task_id,l.lease_generation`).bind(input.missionId),
-    db.prepare(`SELECT e.effect_id,e.task_id,e.effect_type,e.resource_type,e.resource_id,
+    db.prepare(`SELECT e.effect_id,e.task_id,e.dispatch_id,e.lease_id,e.effect_type,e.resource_type,e.resource_id,
       e.operation,e.policy_version,e.status,e.effect_sha256,e.payload_sha256,
       e.committed_external_reference,e.outcome_sha256
       FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id
@@ -140,6 +140,28 @@ export async function readAgentMissionCancellationQuiescence(
   const snapshotSha256=await sha256(canonical(snapshot));
   const blockedReasons:string[]=[];
   const eligibleTaskIds:string[]=[];
+  if(tasks.some(task=>task.tenant_id!==mission.tenant_id))
+    blockedReasons.push("unknown_task_tenant_scope");
+  const taskIds=new Set(tasks.map(task=>String(task.task_id)));
+  const dispatchIds=new Set(dispatches.map(dispatch=>String(dispatch.dispatch_id)));
+  const leaseIds=new Set(leases.map(lease=>String(lease.lease_id)));
+  for(const task of tasks){
+    if(task.current_dispatch_id!==null&&task.current_dispatch_id!==undefined&&
+       !dispatches.some(dispatch=>dispatch.dispatch_id===task.current_dispatch_id&&dispatch.task_id===task.task_id))
+      blockedReasons.push("unknown_task_dispatch_pointer:"+String(task.task_id));
+    if(task.current_lease_id!==null&&task.current_lease_id!==undefined&&
+       !leases.some(lease=>lease.lease_id===task.current_lease_id&&lease.task_id===task.task_id))
+      blockedReasons.push("unknown_task_lease_pointer:"+String(task.task_id));
+  }
+  for(const dispatch of dispatches){
+    if(!taskIds.has(String(dispatch.task_id))) blockedReasons.push("orphan_dispatch:"+String(dispatch.dispatch_id));
+    if(dispatch.status==="claimed"&&!leases.some(lease=>lease.dispatch_id===dispatch.dispatch_id))
+      blockedReasons.push("claimed_dispatch_without_lease:"+String(dispatch.dispatch_id));
+  }
+  for(const lease of leases){
+    if(!taskIds.has(String(lease.task_id))||!dispatchIds.has(String(lease.dispatch_id)))
+      blockedReasons.push("orphan_lease:"+String(lease.lease_id));
+  }
   if(tasks.length===0) blockedReasons.push("mission_has_no_tasks");
   const terminal=new Set(["succeeded","failed","denied","expired","cancelled","abstained"]);
   const cancelable=new Set(["queued","policy_checked","dispatched"]);
@@ -176,6 +198,7 @@ export async function readAgentMissionCancellationQuiescence(
     }
     if(status==="committed"){
       if(!attempt||attempt.status!=="committed"||
+         attempt.lease_id!==effect.lease_id||attempt.lease_generation!==effect.lease_generation||
          attempt.effect_sha256!==effect.effect_sha256||
          attempt.payload_sha256!==effect.payload_sha256||
          attempt.committed_external_reference!==effect.committed_external_reference||
@@ -183,10 +206,10 @@ export async function readAgentMissionCancellationQuiescence(
         blockedReasons.push("committed_effect_integrity_mismatch:"+effectId);continue;
       }
       const evidence=verificationByAttempt.get(String(attempt.attempt_id))??[];
-      const applied=evidence.filter(v=>v.verdict==="confirmed_applied"&&
+      const applied=evidence.filter(v=>v.verdict==="confirmed_applied"&&v.effect_id===effectId&&
         v.effect_sha256===effect.effect_sha256&&v.payload_sha256===effect.payload_sha256&&
         v.external_reference===effect.committed_external_reference);
-      const contradictory=evidence.some(v=>v.verdict!=="confirmed_applied"||
+      const contradictory=evidence.some(v=>v.verdict!=="confirmed_applied"||v.effect_id!==effectId||
         v.effect_sha256!==effect.effect_sha256||v.payload_sha256!==effect.payload_sha256||
         v.external_reference!==effect.committed_external_reference);
       if(applied.length===0||contradictory)
@@ -208,7 +231,8 @@ export async function readAgentMissionCancellationQuiescence(
 
   const integrity=blockedReasons.some(reason=>reason.startsWith("unknown_")||
     reason.startsWith("multiple_")||reason.startsWith("committed_effect_integrity")||
-    reason.startsWith("orphan_")||reason.startsWith("effect_attempt_without"));
+    reason.startsWith("orphan_")||reason.startsWith("claimed_dispatch_without")||
+    reason.startsWith("effect_attempt_without"));
   const active=blockedReasons.some(reason=>reason.startsWith("task_still_active")||
     reason==="unreleased_task_lease"||reason.startsWith("effect_attempt_still_started"));
   const review=blockedReasons.some(reason=>reason.startsWith("task_requires_human_review"));
