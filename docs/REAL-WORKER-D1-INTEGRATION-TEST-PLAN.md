@@ -215,3 +215,12 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] These guards are repeated inside the write statement, rather than relying only on the earlier application preflight reads, so a concurrent restock, duplicate open episode, or identity/year mismatch fails closed at the persistence boundary.
 - [x] CircleCI `ci/circleci: verify` passed for the implementation at [`a4b9379`](https://github.com/ismaileltahawy2/SWENETR/commit/a4b9379a3d2fe261044915c51ce44640f443a9a8) and [`8d4ddf2`](https://github.com/ismaileltahawy2/SWENETR/commit/8d4ddf2cfd274c2a453b2a20982e0379f6409ce6).
 - [ ] The required four-persisted-hop acceptance path, fifth-hop rejection, idempotency boundary checks and full persisted-state assertions through Worker RPC remain open under issue [#73](https://github.com/ismaileltahawy2/SWENETR/issues/73). The passing CI above does not close that integration-test gap.
+
+
+## Journey-resolution stockout and identity revalidation — 2026-11-16
+
+- [x] Journey path discovery now rejects an intermediate merchant when aggregate stock across that merchant's non-deleted listings for the canonical product is nonzero, even if the particular predecessor listing has zero stock.
+- [x] Journey path discovery and the atomic hop/session writes require exactly one open stockout episode for each applicable origin merchant/product pair.
+- [x] Recursive and initial path edges bind the verified canonical identity's manufacturing-year component to the persisted route year; initial receiver listings must also match the route's canonical product identity.
+- [x] CircleCI `ci/circleci: verify` passed at [`c69de79`](https://github.com/ismaileltahawy2/SWENETR/commit/c69de79019e3678c53dfb08da4106af4f0efc118) and [`7cf5ea2`](https://github.com/ismaileltahawy2/SWENETR/commit/7cf5ea2da2cad7984a055045775ae903f0d791d8).
+- [ ] These are source/persistence guard improvements, not the missing four-hop Worker RPC acceptance test. Issue #73 remains open until the maximum-depth and fifth-hop no-mutation assertions run against local D1.
