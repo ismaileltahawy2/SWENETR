@@ -218,3 +218,11 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 - [x] Extended parent mission aggregate reconciliation to task lifecycle completion, evidence-reconciled failure, expired-lease recovery and human-review resolution. Each task transition commits first under its existing task/lease/evidence guards; the server then reconciles the parent mission and exposes `missionAggregateSync` as updated/unchanged/pending rather than misreporting task success if aggregate persistence is unavailable.
 - [x] Added regression assertions for a completed task advancing its mission to `succeeded`, a pre-execution expired task advancing the mission to `failed`, and human review resolution advancing/retaining the correct aggregate state.
+
+
+### Deferred-work mission transition correction — 2026-11-16
+
+- [x] Added migration `0207_agent_mission_deferred_work_transition.sql` to permit `running -> ready` when the active batch has ended but queued/deferred tasks remain.
+- [x] Added a regression test that starts with a persisted `running` mission and queued task, reconciles it to `ready`, and verifies the exact append-only lifecycle event.
+- [x] Kept `needs_human_review` resume semantics unchanged: no automatic transition to `ready`; any resume remains explicit and separately authorized.
+- [ ] CI for this correction pending. No local Bun run or production migration is claimed.
