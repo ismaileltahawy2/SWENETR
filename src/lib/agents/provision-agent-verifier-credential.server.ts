@@ -295,6 +295,7 @@ export async function provisionAgentVerifierCredential(
           await recordAgentVerifierSecretQuarantine(db, {
             credentialReference, verifierId: input.verifierId,
             verifierVersion: input.verifierVersion, credentialVersion,
+            actorUserId: input.actorUserId,
             reasonCode: "provision_cleanup_failed", nowEpochSeconds: now,
           });
         } catch {
