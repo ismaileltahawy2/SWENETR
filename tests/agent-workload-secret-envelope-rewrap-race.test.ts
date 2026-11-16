@@ -1,0 +1,95 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { D1Database } from "@cloudflare/workers-types";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+
+let sqlite: Database;
+
+function makeD1Adapter(database: Database): D1Database {
+  const prepare = (sql: string) => {
+    let values: unknown[] = [];
+    const statement = {
+      bind(...next: unknown[]) { values = next; return statement; },
+      async first<T>() {
+        return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
+      },
+      async all<T>() {
+        return { results: database.query(sql).all(...(values as never[]) as never[]) as T[] };
+      },
+      async run() {
+        const result = database.query(sql).run(...(values as never[]));
+        return { success: true, meta: { changes: result.changes } };
+      },
+    };
+    return statement;
+  };
+  return {
+    prepare,
+    async batch(statements: Array<ReturnType<typeof prepare>>) {
+      database.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        database.exec("COMMIT");
+        return results;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  } as unknown as D1Database;
+}
+
+const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
+  .replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+
+beforeEach(() => {
+  sqlite = new Database(":memory:");
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0224_agent_workload_secret_envelopes.sql"), "utf8"));
+});
+
+afterEach(() => sqlite.close());
+
+describe("credential envelope root-key rewrap race safety", () => {
+  test("does not recreate an envelope deleted after selection but before the rewrap batch", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldStore = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "root-race-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const reference = "swenetr/agent-workloads/race-case/v1";
+    await oldStore.put({
+      reference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:race-case",
+      agentId: "agent:race-case",
+      credentialVersion: 1,
+    });
+
+    const rotatedStore = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "root-race-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "root-race-old": encode(oldKey) },
+    });
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: Parameters<D1Database["batch"]>[0]) {
+        sqlite.query("DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?").run(reference);
+        return base.batch(statements as never);
+      },
+    } as unknown as D1Database;
+
+    const racingStore = new D1AgentWorkloadSecretEnvelopeStore(racingDb, {
+      rootKeyId: "root-race-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "root-race-old": encode(oldKey) },
+    });
+    expect(await racingStore.rewrapBatch(10)).toEqual({ migrated: 0, remaining: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE credential_reference=?")
+      .get(reference)).toEqual({ count: 0 });
+  });
+});
