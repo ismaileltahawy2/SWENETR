@@ -5,6 +5,7 @@
  * possible effects have been reconciled. It never resumes or redispatches.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { syncAgentMissionAggregateForTask } from "./sync-agent-mission-aggregate.server";
 
 export interface VerifiedTaskReviewer {
   readonly authenticated: true;
@@ -37,7 +38,7 @@ export interface ResolveAgentTaskReviewInput {
 }
 
 export type ResolveAgentTaskReviewResult =
-  | { readonly status: "resolved" | "already_resolved"; readonly reviewId: string; readonly resolution: "failed" | "cancelled" }
+  | { readonly status: "resolved" | "already_resolved"; readonly reviewId: string; readonly resolution: "failed" | "cancelled"; readonly missionAggregateSync?: "updated" | "unchanged" | "pending" }
   | { readonly status: "rejected" | "not_authorized" | "invalid_request" | "conflict" };
 
 interface ReviewTaskRow {
@@ -168,5 +169,6 @@ export async function resolveAgentTaskReview(
   }
   if (batch.some(result=>result.success!==true) ||
       batch.some(result=>(result.meta?.changes??0)!==1)) return { status: "conflict" };
-  return { status: "resolved", reviewId, resolution: input.resolution };
+  const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
+  return { status: "resolved", reviewId, resolution: input.resolution, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
 }
