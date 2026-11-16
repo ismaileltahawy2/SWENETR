@@ -25,8 +25,8 @@ export type ReadAuthorizedAgentEffectResult =
         readonly resourceId: string;
         readonly operation: string;
         readonly policyVersion: string;
-        readonly approvalClass: "owner" | "human";
-        readonly approvalId: string;
+        readonly approvalClass: "none" | "owner" | "human";
+        readonly approvalId: string | null;
         readonly payload: unknown;
         readonly payloadSha256: string;
         readonly effectSha256: string;
@@ -48,7 +48,7 @@ interface AuthorizedEffectRow {
   resource_id: string;
   operation: string;
   policy_version: string;
-  approval_class: "owner" | "human";
+  approval_class: "none" | "owner" | "human";
   status: string;
   payload_json: string;
   payload_sha256: string;
@@ -87,6 +87,14 @@ interface AuthorizedEffectRow {
   approval_reviewer_grant_id: string | null;
   reviewer_status: string | null;
   reviewer_expires_at: number | null;
+  no_approval_authorization_id: string | null;
+  no_approval_authorization_workload_id: string | null;
+  no_approval_authorization_agent_id: string | null;
+  no_approval_authorization_lease_id: string | null;
+  no_approval_authorization_lease_generation: number | null;
+  no_approval_authorization_effect_sha256: string | null;
+  no_approval_authorization_payload_sha256: string | null;
+  no_approval_authorization_created_at: number | null;
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -137,7 +145,15 @@ export async function readAuthorizedAgentEffect(
         approval.expires_at_epoch_seconds AS approval_expires_at,
         approval.reviewer_grant_id AS approval_reviewer_grant_id,
         reviewer.status AS reviewer_status,
-        reviewer.expires_at_epoch_seconds AS reviewer_expires_at
+        reviewer.expires_at_epoch_seconds AS reviewer_expires_at,
+        no_approval.authorization_id AS no_approval_authorization_id,
+        no_approval.workload_id AS no_approval_authorization_workload_id,
+        no_approval.agent_id AS no_approval_authorization_agent_id,
+        no_approval.lease_id AS no_approval_authorization_lease_id,
+        no_approval.lease_generation AS no_approval_authorization_lease_generation,
+        no_approval.effect_sha256 AS no_approval_authorization_effect_sha256,
+        no_approval.payload_sha256 AS no_approval_authorization_payload_sha256,
+        no_approval.created_at_epoch_seconds AS no_approval_authorization_created_at
      FROM agent_effect_intents e
      JOIN agent_tasks t ON t.task_id=e.task_id
      JOIN agent_missions m ON m.mission_id=t.mission_id
@@ -150,6 +166,7 @@ export async function readAuthorizedAgentEffect(
      JOIN agent_policy_decisions p ON p.decision_id=e.policy_decision_id
      LEFT JOIN agent_approval_records approval ON approval.approval_id=e.approval_id
      LEFT JOIN agent_reviewer_grants reviewer ON reviewer.grant_id=approval.reviewer_grant_id
+     LEFT JOIN agent_effect_no_approval_authorizations no_approval ON no_approval.effect_id=e.effect_id
      WHERE e.effect_id=? AND e.lease_id=? AND e.workload_id=?
        AND l.lease_generation=? AND w.agent_id=? AND t.assigned_agent_id=?
        AND t.tenant_id=m.tenant_id
@@ -158,7 +175,7 @@ export async function readAuthorizedAgentEffect(
     .first<AuthorizedEffectRow>();
 
   if (!row) return { status: "not_found" };
-  if (row.status !== "authorized" || row.approval_class === "none" ||
+  if (row.status !== "authorized" ||
       row.lease_token_sha256 !== tokenHash || row.lease_released_at !== null ||
       row.lease_expires_at <= now || row.lease_expires_at < row.expires_at_epoch_seconds ||
       row.task_status !== "running" || row.current_lease_id !== row.lease_id ||
@@ -174,12 +191,25 @@ export async function readAuthorizedAgentEffect(
       row.capability_status !== "active" || row.capability_approval_class !== row.approval_class ||
       row.policy_decision !== "allow" || row.policy_created_at > now ||
       (row.policy_expires_at !== null && row.policy_expires_at < row.expires_at_epoch_seconds) ||
-      row.approval_decision !== "approved" ||
-      row.approval_effect_sha256 !== row.effect_sha256 ||
-      row.approval_policy_version !== row.policy_version ||
-      row.approval_authority_class !== row.approval_class ||
-      row.approval_expires_at === null || row.approval_expires_at <= now ||
-      row.approval_expires_at < row.expires_at_epoch_seconds) {
+      (row.approval_class === "none" &&
+        (row.approval_id !== null || row.approval_decision !== null ||
+         row.no_approval_authorization_id === null ||
+         row.no_approval_authorization_workload_id !== row.workload_id ||
+         row.no_approval_authorization_agent_id !== principal.agentId ||
+         row.no_approval_authorization_lease_id !== row.lease_id ||
+         row.no_approval_authorization_lease_generation !== row.lease_generation ||
+         row.no_approval_authorization_effect_sha256 !== row.effect_sha256 ||
+         row.no_approval_authorization_payload_sha256 !== row.payload_sha256 ||
+         row.no_approval_authorization_created_at === null ||
+         row.no_approval_authorization_created_at > now ||
+         row.no_approval_authorization_created_at < row.created_at_epoch_seconds)) ||
+      (row.approval_class !== "none" &&
+        (row.approval_decision !== "approved" ||
+         row.approval_effect_sha256 !== row.effect_sha256 ||
+         row.approval_policy_version !== row.policy_version ||
+         row.approval_authority_class !== row.approval_class ||
+         row.approval_expires_at === null || row.approval_expires_at <= now ||
+         row.approval_expires_at < row.expires_at_epoch_seconds))) {
     return { status: "not_authorized" };
   }
 
@@ -189,7 +219,7 @@ export async function readAuthorizedAgentEffect(
         row.reviewer_expires_at < row.expires_at_epoch_seconds) {
       return { status: "not_authorized" };
     }
-  } else if (row.approval_reviewer_grant_id !== null) {
+  } else if (row.approval_class === "owner" && row.approval_reviewer_grant_id !== null) {
     return { status: "not_authorized" };
   }
 
