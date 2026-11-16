@@ -271,4 +271,9 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("معرّف المفتاح النشط غير مهيأ");
   });
 
+  test("labels retirement inspection as a point-in-time observation rather than a lock", () => {
+    expect(page).toContain("فحص رصدي لحظي وليس قفلاً ذرياً على عمليات الكتابة");
+    expect(page).toContain("قد تتغير المراجع بعد ظهوره");
+  });
+
 });
