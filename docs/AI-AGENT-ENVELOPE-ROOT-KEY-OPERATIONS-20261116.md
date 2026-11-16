@@ -130,3 +130,13 @@ WHERE root_key_id = ?;
 ```
 
 Retirement is permitted only when **both** counts are exactly zero for **every** retiring key ID, the active-key read-back checks succeed, and the operator records the database/environment identity and non-secret key ID. If either query fails, returns an unexpected result, or cannot be run against the intended database, treat retirement as blocked. Do not infer completion from `rewrapBatch().remaining` alone: that value is scoped to one store/table and is not an independent cross-family verification. These queries do not remove keys, modify rows, or authorize production changes.
+
+
+## 5C. Application-level read-only retirement inspection
+
+- Added `inspectAgentEnvelopeRootKeyRetirement(db, retiringRootKeyIds)` in `src/lib/agents/inspect-agent-envelope-root-key-retirement.server.ts`.
+- The helper checks both workload and verifier envelope tables for every supplied key ID and returns separate counts plus a derived eligibility boolean.
+- It rejects empty, duplicate, malformed, or excessive key-ID lists; invalid count responses and any D1 query failure throw, so callers cannot interpret an incomplete inspection as eligible.
+- The helper is read-only: it does not rewrap, delete, retire, or mutate credentials, keys, or database rows.
+- Automated regression coverage includes zero references, workload-only references, verifier-only references, references in both families, multiple key IDs, query failure, and invalid inputs.
+- This helper is not yet wired to an owner UI, API, scheduled job, or deployment workflow. It does not replace the independent active-key read-back requirement in section 5.
