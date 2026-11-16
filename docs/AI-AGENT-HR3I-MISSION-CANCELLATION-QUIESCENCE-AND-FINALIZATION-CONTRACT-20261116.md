@@ -116,7 +116,7 @@ Implemented and separately tracked:
 - HR3h independent reviewer decision service and passing positive/stale-evidence integration test.
 
 Not implemented:
-- persisted quiescence snapshot/version and freshness guards;
+- atomic cancellation finalization and task/mission lifecycle events;
 - cancellation finalization service;
 - task cancellation event transition;
 - API/UI wiring;
@@ -166,3 +166,27 @@ Remaining:
 - Persist quiescence snapshots with source-revision compare-and-set and invalidation triggers.
 - Finalization CAS, task cancellation events and mission lifecycle event.
 - No API/UI, production D1 migration or deployment.
+
+
+## 12. HR3i-c — persisted quiescence snapshots and freshness (2026-11-16)
+
+Implemented:
+- Migration `0214_agent_mission_cancellation_quiescence_evidence.sql` adds mission-scoped monotonic source revisions, immutable quiescence snapshots, a versioned quiescence case, and append-only case events.
+- Every post-fence change to mission, task, dispatch, lease, task event, effect intent, execution attempt, or verifier evidence advances the source revision. A ready quiescence case is atomically blocked and an invalidation event is appended.
+- Snapshot insertion is guarded by the expected next evidence version and exact current source revision. A source change between the read-only aggregation and persistence makes the insert fail closed.
+- A new snapshot can re-establish readiness only against the latest source revision. Prior snapshots and invalidation events remain immutable.
+- The persistence service `src/lib/agents/persist-agent-mission-cancellation-quiescence.server.ts` stores only a server-derived quiescent snapshot; blocked assessments are not persisted as finalization-ready evidence.
+- The read-only aggregator includes the source revision in its canonical snapshot digest.
+
+Verification:
+- Migration commits `cc96114bdc73db4b0064e6ee83ac186aba1a38ed`, `b8737f059f0e83e235f909f543a5a35716403283`, and `de4807cd023134c4fad194229b1eefebc60465cc`: CircleCI `verify` succeeded.
+- Aggregator source-revision binding commit `5c008e5e63266e129aa682436ed0df6232ccdba9`: CircleCI `verify` succeeded.
+- Persistence service commit `f1446eff30d9aec43955de88fc65a80233477963`: CircleCI `verify` succeeded.
+- Integration test commit `f7437d4d611c1796890be5ab530bfa830014a603`: CircleCI `verify` succeeded. It proves snapshot version 1 readiness, task-source invalidation and revision advancement, retention of the prior snapshot, version 2 revalidation, and idempotent replay.
+
+Remaining:
+- Atomic finalization service bound to the current ready quiescence case/snapshot.
+- Database guards and immutable finalization record.
+- Atomic task cancellation events and mission cancelled lifecycle event.
+- Concurrency, stale-snapshot, no-live-lease, effect-preservation and idempotency tests.
+- No API/UI, production migration or deployment.
