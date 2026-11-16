@@ -52,6 +52,9 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Added integration coverage proving a direct resolution INSERT is rejected both when its creation timestamp is in the future and after the exact reviewer grant has been revoked; the test passed CircleCI at `6545d1757d345f54497264fd204db06a2221b525`.
 - [x] Added a service-level stale-snapshot regression: task input mutation blocks the reconciliation case and the old snapshot cannot create a terminal review record; CircleCI passed at `aa7d9e3b44d93d45e64714e1147374ffb22f016c`.
 
+- [x] Added a direct database-boundary test proving a case cannot be moved to `resolved` without its matching immutable review record; CircleCI passed at `e9d4ec1148fc0d415b28c6d0f18ee1827befe290`.
+- [x] Added update/delete rejection assertions for persisted-snapshot resolution records; CircleCI passed at `78a9c36c9002523cedfb8db762488dba0e3a89fe`.
+
 ### HR3d — Restricted decision set
 Initially support only decisions already permitted by the current task state machine and schema:
 - confirm failure after no-effect proof;
