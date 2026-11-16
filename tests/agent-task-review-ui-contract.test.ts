@@ -16,6 +16,13 @@ const resolutionServiceSource=readFileSync(
   join(import.meta.dir,"../src/lib/agents/resolve-agent-task-review-from-snapshot.server.ts"),"utf8",
 );
 
+const reconciliationInvalidationMigration=readFileSync(
+  join(import.meta.dir,"../migrations/0209_agent_reconciliation_evidence_invalidation.sql"),"utf8",
+);
+const reviewResolutionMigration=readFileSync(
+  join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8",
+);
+
 describe("read-only quarantined task review UI contract", () => {
   test("enforces task-to-mission tenant consistency in both reviewer read paths", () => {
     expect(inboxServiceSource).toContain("AND t.tenant_id=m.tenant_id");
@@ -28,6 +35,20 @@ describe("read-only quarantined task review UI contract", () => {
     expect(resolutionServiceSource).toContain("t.tenant_id,m.tenant_id AS mission_tenant_id");
     expect(resolutionServiceSource).toContain("task.tenant_id !== task.mission_tenant_id");
     expect(resolutionServiceSource).toContain("task.tenant_id !== reviewer.tenantId");
+  });
+
+  test("preserves the ready-to-review, invalidated, then resolved transition sequence", () => {
+    const insertResolution=resolutionServiceSource.indexOf("INSERT INTO agent_task_review_resolutions");
+    const terminalTaskUpdate=resolutionServiceSource.indexOf("UPDATE agent_tasks SET status=?");
+    const resolveCase=resolutionServiceSource.indexOf("UPDATE agent_task_reconciliation_cases");
+    expect(insertResolution).toBeGreaterThanOrEqual(0);
+    expect(terminalTaskUpdate).toBeGreaterThan(insertResolution);
+    expect(resolveCase).toBeGreaterThan(terminalTaskUpdate);
+    expect(reviewResolutionMigration).toContain("c.status='ready_for_review'");
+    expect(reconciliationInvalidationMigration).toContain("AFTER UPDATE OF status,input_sha256,updated_at_epoch_seconds,policy_version ON agent_tasks");
+    expect(reconciliationInvalidationMigration).toContain("SET status='blocked'");
+    expect(resolutionServiceSource).toContain("AND status='blocked'");
+    expect(reviewResolutionMigration).toContain("NEW.status='resolved'");
   });
 
   test("uses only the authenticated read-only detail server function", () => {
