@@ -41,6 +41,16 @@ function AgentControlPlanePage() {
   }, [oneTimeVerifierToken, verifierTokenExpiry]);
 
   useEffect(() => {
+    if (!oneTimeVerifierToken) return;
+    const clearOneTimeToken = () => {
+      setOneTimeVerifierToken(null);
+      setVerifierTokenExpiry(null);
+    };
+    window.addEventListener("pagehide", clearOneTimeToken);
+    return () => window.removeEventListener("pagehide", clearOneTimeToken);
+  }, [oneTimeVerifierToken]);
+
+  useEffect(() => {
     let active = true;
     void Promise.all([getAgentControlPlaneOverview(), listAgentHumanReviewerGrants(), getAgentRuntimeHealth(), listAgentVerifierSecretQuarantine()])
       .then(([result, grantResult, healthResult, quarantineResult]) => {
