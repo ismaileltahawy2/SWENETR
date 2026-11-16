@@ -298,3 +298,15 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - Non-requester terminal review additionally requires an exact active reviewer grant and an active human-review capability; a boolean permission flag alone is insufficient.
 - Resolution controls are intentionally absent. The terminal-resolution service still requires trusted reconciliation evidence and is not exposed through a production route. No task is failed, cancelled, resumed or redispatched by this inbox.
 - No migration, production D1 change, scheduler activation or external effect was introduced.
+
+
+### HR0 task-review source audit — 2026-11-16
+
+- [x] Inspected the task-review inbox, task resolver, expired-lease recovery, effect-attempt recovery, effect readback orchestration, mission aggregate synchronizer, task state machine, relevant migrations and persistent-runtime regression suite.
+- [x] Corrected a self-review authorization defect: the mission requester can no longer resolve their own quarantined task, even if an exact reviewer grant exists; every resolver must pass an independent live exact-scope reviewer grant before evidence verification.
+- [x] Added a regression case asserting self-review is rejected before the evidence verifier runs and the task remains quarantined.
+- [x] Recorded the bounded findings and remaining gates in `docs/AI-AGENT-HR0-SOURCE-AUDIT-20261116.md`.
+- [x] CircleCI passed for service-only correction `80acdf03d7467b84f2ef164d529b974eaec2e727`.
+- [ ] CircleCI failed for follow-up regression-test commit `a8c30293bce5ba670aacf9911170810e730618fa`; failure cause is not yet established and the test is not counted as passed.
+- [ ] Task-level evidence aggregation across every effect attempt is not implemented. The existing boolean evidence-verifier callback remains an internal trust boundary and must not be exposed to request data.
+- [ ] No resolution UI/API route, resume workflow, external adapter execution, production migration or cron activation is enabled.
