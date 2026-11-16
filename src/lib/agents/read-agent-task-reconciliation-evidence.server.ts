@@ -37,6 +37,8 @@ type EffectEvidenceRow = {
   attempt_status: string | null;
   attempt_lease_id: string | null;
   lease_generation: number | null;
+  joined_lease_id: string | null;
+  joined_lease_generation: number | null;
   attempt_effect_sha256: string | null;
   attempt_payload_sha256: string | null;
   attempt_committed_external_reference: string | null;
@@ -175,7 +177,9 @@ export async function readAgentTaskReconciliationEvidence(
          e.status,e.effect_sha256,e.payload_sha256,e.idempotency_key,
          e.committed_external_reference,e.outcome_sha256,
          a.attempt_id,a.status AS attempt_status,a.lease_id AS attempt_lease_id,
-         a.lease_generation,a.effect_sha256 AS attempt_effect_sha256,
+         a.lease_generation,l.lease_id AS joined_lease_id,
+         l.lease_generation AS joined_lease_generation,
+         a.effect_sha256 AS attempt_effect_sha256,
          a.payload_sha256 AS attempt_payload_sha256,
          a.committed_external_reference AS attempt_committed_external_reference,
          a.outcome_sha256 AS attempt_outcome_sha256,
@@ -186,6 +190,7 @@ export async function readAgentTaskReconciliationEvidence(
          v.observed_at_epoch_seconds
        FROM agent_effect_intents e
        LEFT JOIN agent_effect_execution_attempts a ON a.effect_id=e.effect_id
+       LEFT JOIN agent_task_leases l ON l.lease_id=a.lease_id AND l.task_id=e.task_id
        LEFT JOIN agent_effect_verification_evidence v ON v.attempt_id=a.attempt_id
        WHERE e.task_id=?
        ORDER BY e.created_at_epoch_seconds,e.effect_id,v.created_at_epoch_seconds,v.verification_id`,
@@ -213,7 +218,7 @@ export async function readAgentTaskReconciliationEvidence(
 
   const grouped = new Map<string, {
     effect: EffectEvidenceRow;
-    attempts: Map<string, NonNullable<EffectEvidenceRow["attempt_id"]> extends never ? never : {
+    attempts: Map<string, {
       attemptId: string; status: string; leaseId: string; leaseGeneration: number;
       committedExternalReference: string | null; outcomeSha256: string | null;
     }>;
@@ -237,6 +242,8 @@ export async function readAgentTaskReconciliationEvidence(
 
     if (row.attempt_id) {
       if (!row.attempt_status || !row.attempt_lease_id || !row.lease_generation ||
+          row.joined_lease_id !== row.attempt_lease_id ||
+          row.joined_lease_generation !== row.lease_generation ||
           row.attempt_effect_sha256 !== row.effect_sha256 ||
           row.attempt_payload_sha256 !== row.payload_sha256) {
         item.invalid = true;
@@ -302,6 +309,10 @@ export async function readAgentTaskReconciliationEvidence(
         v.evidenceSha256 === attempts[0].outcomeSha256)) {
       assessment = "confirmed_applied";
       hasApplied = true;
+    } else if (attempts.length === 1 && attempts[0].status === "committed" &&
+      effect.status === "committed") {
+      assessment = "partial_or_conflicting";
+      hasIntegrityError = true;
     } else if (attempts.length > 1 ||
       (effect.status === "committed" && attempts[0]?.status !== "committed") ||
       (attempts[0]?.status === "committed" && effect.status !== "committed") ||
