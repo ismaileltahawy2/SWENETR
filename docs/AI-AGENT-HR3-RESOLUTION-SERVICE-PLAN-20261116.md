@@ -290,7 +290,7 @@ Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remai
 The HR3f pre-INSERT snapshot race is closed at repository level by a revision compare-and-set and an independent database guard. HR3g post-INSERT invalidation remains active.
 ### HR3j follow-up hardening — source re-parenting and deletes
 
-- [x] Added migration `0217_agent_mission_cancellation_source_reparenting_and_deletes.sql` to advance the old mission revision and invalidate requests when source rows are re-parented; cover verifier-evidence updates; and advance/invalidate before deletion of task, dispatch, lease, effect, attempt, and verification rows.
+- [x] Added migration `0217_agent_mission_cancellation_source_reparenting_and_deletes.sql` to advance the old mission revision and invalidate requests when task, dispatch, lease, effect-intent or execution-attempt rows are re-parented, and before those mutable source rows are deleted. Verification evidence remains append-only: UPDATE/DELETE are rejected by migration 0201; INSERT is covered by 0216/HR3g.
 - [x] Applied migration 0217 in all 12 cancellation test setup paths after migration 0216.
 - [x] CircleCI `ci/circleci: verify` passed for `6dc613718a46990774294bb3915aa92f2a7a92e3`.
 - [ ] Dedicated assertions for each individual re-parent/delete trigger remain a follow-up test gap. Migration execution and the existing integration suite pass; do not claim exhaustive branch-level coverage.
@@ -306,8 +306,8 @@ The HR3f pre-INSERT snapshot race is closed at repository level by a revision co
 
 - [x] Source inspection confirms `prepareAgentEffect` stores `approval_class='none'` as `prepared` and returns `approvalRequired=false`, while `readAuthorizedAgentEffect` rejects `approval_class='none'` and requires `authorized`; `beginAgentEffectExecution` depends on that read gate.
 - [x] Added design contract: `docs/AI-AGENT-HR3K-NO-APPROVAL-EFFECT-AUTHORIZATION-20261116.md`.
-- [ ] Authorization service, read-gate extension, database guards and regression tests remain unimplemented.
-- [ ] No API/UI exposure, provider adapter execution, production D1 migration or deployment.
+- [x] Authorization service, read-gate extension, database guards and regression tests are implemented in the closeout section below.
+- [ ] No API/UI exposure, provider adapter execution, production D1 migration or deployment. These rollout gates remain closed.
 
 Do not route no-approval capabilities through owner/human approval as a workaround. Implement only an exact live-authority CAS with an immutable authorization/audit record and database-level guard.
 ### HR3k — no-approval effect authorization implementation
