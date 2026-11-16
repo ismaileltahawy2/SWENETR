@@ -1,0 +1,276 @@
+# SWENETR Mission DAG D3 Cross-Task Persistence Schema Design
+
+**Date:** 2026-11-16  
+**Status:** Design proposal only — not an executable migration  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Prerequisites:** D0 source audit, D1 readiness evidence, D2 delegation contract V2  
+**Execution boundary:** read/prepare only; no scheduler, dispatch, business command or payout authority
+
+## 1. Decision summary
+
+D3 should add a narrow cross-task persistence layer around the existing AI task authorities. It must not create a second task state machine or copy the existing per-task execution-plan DAG.
+
+The proposed layer consists of five tables:
+
+1. `ai_missions` — immutable mission identity and root-task context; no mutable status.
+2. `ai_mission_task_memberships` — the set of tasks belonging to one mission, with one root and delegated children.
+3. `ai_agent_delegations` — immutable V2 parent-to-child grant facts, including nonce, exact scope, policy/version and digest.
+4. `ai_agent_delegation_events` — append-only grant/revocation evidence; lifecycle state is derived from grant facts, expiry and events.
+5. `ai_mission_dependency_edges` — immutable task-to-task dependencies across mission members; no per-task plan-step duplication.
+
+The existing authorities remain unchanged:
+
+- `ai_task_runs` + `ai_task_state_events`: authoritative task state and transition history.
+- `ai_task_results`: immutable task result evidence.
+- `ai_task_execution_plans`: the one bounded step DAG for each task.
+- Existing approval and action-manifest ledgers: approval and prepared-action evidence only; neither is a delegation grant.
+
+No `ai_mission_steps` table is proposed. Mission membership references whole task IDs. Per-task step dependencies stay in `ai_task_execution_plans.plan_json`.
+
+## 2. Source facts this design must preserve
+
+- Migration 0186 stores the immutable task envelope in `ai_task_runs`; its `parentTaskId` is JSON only, not a relational parent FK.
+- Migration 0187 enforces optimistic version increments, legal task transitions, matching state events and no task deletion.
+- Migration 0189 stores one immutable result per task. Result statuses are exactly `completed`, `needs_input`, `blocked`, and `failed`.
+- Migration 0192 stores one immutable plan per task, with 1–30 steps and internal `dependsOn` references.
+- Migrations 0195–0197 add plan mode, resource-version, unique-step, capability/resource-type, timestamp and SQL-shape guards.
+- Migration 0205 requires new task rows to begin at `queued`, version zero; migration 0206 restricts post-result task transitions.
+- Delegation V2 is a pure validator. Its digest is a deterministic SHA-256 integrity checksum, not a signature or proof of issuer identity. It does not authenticate agents, persist nonce uniqueness, check persisted revocation, create tasks or dispatch work.
+- V1 remains unchanged and must not be reinterpreted as V2.
+
+## 3. Proposed table contracts
+
+The following is a logical schema contract, not SQL to apply. Exact column types, indexes, trigger syntax and migration implementation remain subject to D3b review.
+
+### 3.1 `ai_missions`
+
+Immutable mission root/context record:
+
+- `mission_id` — primary key; UUID.
+- `tenant_id` — required tenant boundary.
+- `root_task_id` — required FK to `ai_task_runs.task_id`; unique across missions.
+- `requester_kind`, `requester_id` — immutable requester snapshot.
+- `policy_version`, `correlation_id` — exact mission context.
+- `mission_digest` — canonical `sha256:` digest over immutable mission identity.
+- `created_at`, `expires_at` — offset-aware timestamps; expiry cannot exceed root task expiry.
+
+Required guards:
+- Root task exists and matches tenant, policy version and correlation ID.
+- Requester snapshot is the same identity bound into the root mission admission.
+- Mission expiry is later than creation and no later than root task expiry.
+- Mission identity and context cannot be updated or deleted.
+- No `status`, `state`, `completed_at` or mutable progress field. Mission status/progress is a read projection derived from member task states, result evidence, dependencies and delegation events.
+
+### 3.2 `ai_mission_task_memberships`
+
+One row per task admitted to a mission:
+
+- `task_id` — primary key and FK to `ai_task_runs.task_id`; enforces one mission per task in the first schema version.
+- `mission_id` — FK to `ai_missions.mission_id`.
+- `tenant_id` — duplicated only to support indexed tenant-scoped reads and database guards.
+- `member_kind` — `root` or `delegated_child`.
+- `admitted_at` — immutable timestamp.
+
+Required guards:
+- The `root` membership must match `ai_missions.root_task_id`; exactly one root membership per mission.
+- A `delegated_child` membership must match one persisted delegation row for the same mission, tenant and child task.
+- Task tenant, mission tenant, task policy version and mission policy version must agree.
+- Membership is append-only; no moving a task between missions.
+- A task cannot be admitted to a second mission.
+
+No plan-step records are stored here. The immutable plan remains discoverable through its existing one-to-one task relation.
+
+### 3.3 `ai_agent_delegations`
+
+One immutable V2 grant per parent-child admission:
+
+- `grant_id` — primary key; UUID.
+- `schema_version` — fixed at 2.
+- `mission_id`, `tenant_id`.
+- `parent_task_id`, `child_task_id` — FKs to existing task rows; child task ID unique so a child has at most one parent.
+- `delegated_by_agent_id`, `delegate_agent_id`.
+- `requester_kind`, `requester_id` — immutable requester snapshot.
+- `resources_json`, `capability_ids_json` — canonical bounded V2 grant scope; exact resource tuple includes type, ID, tenant and nullable expected version.
+- `mode_ceiling` — `read` or `prepare`; never `execute`.
+- `risk_ceiling` — `low` or `material`; critical is rejected by V2.
+- `policy_version`, `parent_task_version`, `correlation_id`.
+- `nonce` — unique with tenant (or globally unique if D3b selects the stricter form).
+- `issued_at`, `expires_at`, `revocation_ref`.
+- `grant_digest` — canonical V2 digest.
+
+Required guards:
+- Parent and child are distinct members of the same mission and tenant.
+- Parent task is an agent task; child principal is the named delegate agent.
+- Child envelope `parentTaskId` equals the relational parent task ID.
+- Parent and child policy/correlation values equal the mission context.
+- Parent version equals the persisted current version at admission.
+- Parent is not terminal and has no persisted result at the instant of admission.
+- Grant window is inside both parent and child task windows; child lifetime is inside grant lifetime.
+- Grant resource tuples are an exact subset of parent resource tuples, including resource type, tenant and expected version; child resources are a subset of the grant.
+- Grant capabilities are a subset of parent capabilities; child capabilities are a subset of grant capabilities.
+- Mode/risk ceilings cannot exceed parent or registered capability constraints. TypeScript V2 validation remains required; SQL independently enforces all facts representable from persisted task/grant rows.
+- `UNIQUE(tenant_id, nonce)`; `UNIQUE(child_task_id)`; no update/delete.
+- SQL cannot recompute SHA-256 using the current D1 schema contract. Trusted server code must verify the digest before admission; SQL preserves the immutable digest and source fields. The digest is not a cryptographic issuer signature.
+
+### 3.4 `ai_agent_delegation_events`
+
+Append-only evidence for the grant lifecycle:
+
+- `event_id` — primary key.
+- `grant_id` — FK to `ai_agent_delegations`.
+- `event_type` — first version supports `granted` and `revoked` only.
+- `actor_kind`, `actor_id`, `reason_code`, `occurred_at`.
+- `idempotency_key`, `event_digest`.
+
+Required guards:
+- Exactly one `granted` event for each persisted grant; inserted in the same atomic batch as the grant.
+- At most one `revoked` event for each grant; its event ID must match `revocation_ref`.
+- Revocation timestamp cannot precede grant issue time.
+- Event rows cannot be updated or deleted.
+- No mutable `revoked` flag or grant status column. Effective grant state is derived: grant exists, current time is before expiry, and no revocation event exists.
+- An expired event is not required to make expiry effective; expiry is a timestamp predicate. If a future audit requirement needs explicit expiry observations, add a separately versioned event contract rather than treating a mutable status as authority.
+- Denied admission attempts are not inserted as grants. Security-denial telemetry is a separate concern and must not weaken the successful-admission ledger.
+
+### 3.5 `ai_mission_dependency_edges`
+
+Immutable cross-task DAG edges:
+
+- `edge_id` — primary key.
+- `mission_id`, `tenant_id`.
+- `predecessor_task_id`, `successor_task_id`.
+- `required_outcome` — first version supports only `succeeded`.
+- `edge_digest`, `created_at`.
+- Unique edge identity on mission + predecessor + successor.
+
+Required guards:
+- Both endpoints are members of the same mission and tenant.
+- Predecessor and successor differ.
+- Duplicate edges are rejected.
+- A recursive reachability guard rejects any edge that would create a cycle.
+- Edges are append-only and cannot be updated/deleted.
+- A dependent task is ready only when every required predecessor has an authoritative successful terminal state. A result row alone, a plan-step status, a human approval record, or a model claim is not sufficient.
+- A failed, rejected, timed-out, cancelled, blocked or policy-skipped prerequisite blocks required descendants. The existing readiness semantics remain authoritative for per-task plans; mission-level readiness applies the same fail-closed principle to cross-task edges.
+- No optional-edge semantics are introduced in this version. Optional dependencies require an explicit future contract.
+
+## 4. Atomic admission boundaries
+
+### 4.1 Root mission admission
+
+One D1 batch must create:
+1. Root `ai_task_runs` row in `queued`, version 0.
+2. Its initial `ai_task_state_events` row (version 0, from_state NULL, to_state queued).
+3. `ai_missions` root/context row.
+4. Root `ai_mission_task_memberships` row.
+
+The batch must fail as a whole if task identity, mission identity, tenant, requester, policy, correlation, timestamp or membership guards fail.
+
+### 4.2 Delegated child admission
+
+One D1 batch must create:
+1. Child `ai_task_runs` row in `queued`, version 0.
+2. Its initial queued state event.
+3. Immutable `ai_agent_delegations` row.
+4. The single `granted` delegation event.
+5. Child mission membership.
+6. All declared cross-task dependency edges for the child.
+
+Order statements so each insert's trigger prerequisites already exist. A failure at any point must roll back the complete admission. D1 `batch()` is the intended transaction boundary; do not emulate a transaction with separate awaited writes.
+
+A duplicate task ID, nonce, grant ID, event ID, membership or edge must reject the complete batch. Lost-ack recovery must read back exact persisted rows by stable idempotency identity; it must not blindly mint a new grant or child.
+
+### 4.3 Revocation
+
+Revocation appends one event; it never mutates the grant or task envelope. The authoritative database check must prevent new descendants from being admitted under a revoked grant or a parent that is terminal/expired. The future scheduler must re-check grant validity before starting a not-yet-started child and before admitting any grandchild.
+
+Safe initial policy:
+- Revocation closes future admission and further delegation.
+- A not-yet-started child must not begin work after revocation.
+- In-flight read/prepare work must not schedule additional steps after observing revocation.
+- Already persisted immutable results remain evidence and are not erased.
+- Any task cancellation/state transition must use the existing task-state transition writer and ledger; revocation does not silently rewrite task state.
+
+The exact race policy for an already-running read/prepare operation remains a D4 scheduler decision, not a D3 persistence assumption.
+
+## 5. Integrity and concurrency invariants
+
+The schema and server admission writer must prove all of the following:
+
+1. One mission has exactly one root task.
+2. One task belongs to at most one mission.
+3. One child has at most one parent grant.
+4. One tenant-scoped nonce can be consumed only once.
+5. Grant, child, parent and mission tenant identities agree.
+6. Parent version is current at the database write boundary.
+7. No grant is admitted after parent terminal state, parent expiry, persisted result or revocation.
+8. Resource, capability, mode and risk scope never expand down the delegation chain.
+9. Grant expiry never exceeds parent expiry; child expiry never exceeds grant expiry.
+10. Every persisted grant has exactly one creation event.
+11. Revocation is append-only and unique per grant.
+12. Cross-task dependency endpoints belong to the same mission.
+13. The cross-task graph remains acyclic.
+14. Task state is never copied into mission state.
+15. Per-task plan steps/dependencies are never copied into mission membership or cross-task edges.
+16. No execute-mode grant, scheduler, dispatch or business command is enabled by D3.
+
+## 6. Required test matrix before a migration is accepted
+
+Focused SQLite/D1-adapter tests must cover:
+
+- Valid root mission and valid child admission.
+- Atomic rollback when each statement position in root/child admission fails.
+- Duplicate task, mission, grant, nonce, event, membership and edge identities.
+- Cross-tenant parent, child, resource, mission and requester substitutions.
+- Parent/child policy or correlation mismatch.
+- Stale parent task version and concurrent competing child admission.
+- Parent terminal, expired or result-persisted admission rejection.
+- Child envelope parentTaskId mismatch.
+- Resource type/ID/tenant/version escalation.
+- Capability expansion, unknown capability, unsupported risk and mode escalation.
+- Execute-mode parent/child rejection.
+- Not-yet-issued, expired and overlong grant/child windows.
+- Altered digest rejection before persistence.
+- Missing/duplicate grant-created event rejection.
+- Revocation event identity, timestamp, uniqueness and append-only guards.
+- Revoked grant rejection for future child/grandchild admission.
+- Membership cannot be moved or duplicated across missions.
+- Cross-mission, cross-tenant, self-loop and duplicate dependency rejection.
+- Multi-edge cycle rejection, including a cycle that would close through several existing edges.
+- Required predecessor success gating; failure, rejection, timeout, cancellation, blocked result and policy skip all block dependents.
+- Existing V1 records and validators remain byte/behavior compatible.
+- Mission read model derives status and cannot write authoritative status.
+- No test can dispatch an agent or execute a business/financial command.
+
+The local harness must run twice against its isolated test database and prove every exact migration filename appears in `d1_migrations`. Then run focused AI contract/ledger tests and the configured CI workflow on the exact commit. Passing these checks proves only the tested local/CI surface, not preview or production migration state.
+
+## 7. Migration sequencing and current runner evidence
+
+- `package.json` pins Wrangler `4.151.1`; `bun.lock` resolves Wrangler `4.151.1`.
+- Upstream workers-sdk issue #13568 documented filesystem-order migration application in an older Wrangler line and a maintainer comment states the ordering fix was included from 4.80.0. This makes the current pinned version newer than the cited fix, but the project's local harness has not yet been executed; empirical local order and exact migration-ledger behavior remain an acceptance gate.
+- The local harness is explicitly test-only, uses the all-zero placeholder database ID and `--local` on every D1 command. It applies migrations twice and verifies exact filenames against `d1_migrations`.
+- The standard `verify.yml` CI workflow does not invoke `test:d1:local`.
+- Candidate filename after all gates: `0207_ai_mission_delegation_graph.sql`. This is a reserved proposal, not a created file or approved migration. Do not rename, reorder or rewrite historical migration files.
+- No preview/production migration, remote D1 query or migration-history assumption is authorized.
+
+References:
+- Cloudflare D1 migrations: https://developers.cloudflare.com/d1/reference/migrations/
+- Cloudflare D1 batch transaction semantics: https://developers.cloudflare.com/d1/worker-api/d1-database/
+- Wrangler migration ordering issue and resolution discussion: https://github.com/cloudflare/workers-sdk/issues/13568
+
+## 8. Explicit non-goals and release gates
+
+D3 does not:
+- Implement a scheduler or agent runtime.
+- Enable execute mode, dispatch, external tool use or business commands.
+- Add commerce, order, inventory, referral, commission, TAHAWY, FX, payout or owner-policy writes.
+- Change V1 delegation semantics or existing task-state transitions.
+- Apply a migration to any database.
+- Claim that CI or local D1 tests passed when they have not run.
+
+Ordered gates:
+- **D3a — migration runner:** run the exact-head local-only D1 harness; record Wrangler version, ordered application output, second-run no-op, and exact ledger equality.
+- **D3b — schema review:** approve the five-table logical model, constraints, trigger ordering, event semantics, indexes and cycle guard.
+- **D3c — implementation:** only after D3a/D3b, author the uniquely numbered migration and focused tests on this branch.
+- **D3d — verification:** run local D1 harness, focused AI tests and exact-head CI; document all failures and all untested surfaces.
+- **D4 — scheduler:** separate architecture and authorization review; remains disabled until persistence, concurrency, revocation and recovery are proven.
+
+**Current disposition:** D3 logical design is documented. Migration implementation, local D1 execution, scheduler, dispatch and production changes remain not performed.
