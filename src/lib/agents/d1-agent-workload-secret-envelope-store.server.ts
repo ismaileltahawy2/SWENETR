@@ -248,7 +248,6 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
       throw new Error("Verifier envelope rewrap selection returned an invalid result set.");
     }
     const selected = rows.results;
-    if (selected.length === 0) return { migrated:0, remaining:0 };
     const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const statements = [];
     for (const row of selected) {
@@ -288,7 +287,7 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
         rawDek.fill(0);
       }
     }
-    const results = await this.db.batch(statements);
+    const results = statements.length > 0 ? await this.db.batch(statements) : [];
     if (!Array.isArray(results) || results.length !== statements.length) {
       throw new Error("Verifier envelope rewrap batch returned an invalid result set.");
     }
@@ -432,7 +431,6 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       throw new Error("Workload envelope rewrap selection returned an invalid result set.");
     }
     const selected = rows.results;
-    if (selected.length === 0) return { migrated: 0, remaining: 0 };
     const activeRootKey = await this.rootKeys.get(this.activeRootKeyId)!;
     const statements = [];
     for (const row of selected) {
