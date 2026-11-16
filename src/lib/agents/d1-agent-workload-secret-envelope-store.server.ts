@@ -39,6 +39,12 @@ function dekAad(reference: string, workloadId: string, agentId: string, version:
   return encoder.encode(["SWENETR", "agent-workload-secret", "v1", "dek", reference, workloadId, agentId, String(version), rootKeyId].join("|"));
 }
 
+function aad(reference: string, workloadId: string, agentId: string, version: number, purpose: "dek" | "secret", rootKeyId?: string): Uint8Array {
+  return purpose === "dek"
+    ? dekAad(reference, workloadId, agentId, version, rootKeyId ?? "")
+    : secretAad(reference, workloadId, agentId, version);
+}
+
 async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<CryptoKey> {
   if (raw.byteLength !== 32) throw new Error("Root encryption key must be exactly 256 bits.");
   return crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, usages);
@@ -174,7 +180,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
         statements.push(this.db.prepare(
           `INSERT INTO agent_workload_secret_envelopes
            (credential_reference,credential_version,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,created_at_epoch_seconds,workload_id,agent_id)
-           VALUES (?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,?)`,
+           SELECT ?,?,?,'AES-256-GCM',?,?,?,?,?,?,?,? WHERE changes()=1`,
         ).bind(reference, version, SCHEMA_VERSION, this.keySource.rootKeyId, nextNonce, nextWrappedDek,
           row.secret_nonce, row.secret_ciphertext, row.created_at_epoch_seconds, row.workload_id, row.agent_id));
       } finally {
@@ -182,7 +188,15 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       }
     }
     const results = await this.db.batch(statements);
-    const migrated = Math.floor(results.length / 2);
+    let migrated = 0;
+    for (let index = 0; index < results.length; index += 2) {
+      const deleted = results[index]?.meta?.changes ?? 0;
+      const inserted = results[index + 1]?.meta?.changes ?? 0;
+      if (deleted !== inserted || (deleted !== 0 && deleted !== 1)) {
+        throw new Error("Envelope rewrap batch returned an inconsistent row replacement result.");
+      }
+      migrated += inserted;
+    }
     const remainingRow = await this.db.prepare(
       "SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes WHERE root_key_id<>?",
     ).bind(this.keySource.rootKeyId).first<{ count: number }>();
