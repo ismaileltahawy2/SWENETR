@@ -1279,6 +1279,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000033';"]);
   const downstreamRouteId = downstreamRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!downstreamRouteId) throw new Error("Could not recover downstream B-to-C route ID: " + downstreamRouteIdOutput);
+  const earlierOrderSnapshotAfterLaterRoute = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*) FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028' AND s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND json_array_length(i.path_snapshot_json)=1 AND (SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)=1 AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.hop_index=1 AND h.route_id='" + persistedRouteId + "');"]);
+  if (!earlierOrderSnapshotAfterLaterRoute.includes("1")) {
+    throw new Error("Appending the later B-to-C reusable route changed or invalidated the earlier fulfilled A-to-B order's immutable one-hop snapshot: " + earlierOrderSnapshotAfterLaterRoute);
+  }
   const fourHopFirstPredecessor = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!fourHopFirstPredecessor) throw new Error("Could not recover four-hop starting predecessor.");
