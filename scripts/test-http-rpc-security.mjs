@@ -1279,6 +1279,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000033';"]);
   const downstreamRouteId = downstreamRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!downstreamRouteId) throw new Error("Could not recover downstream B-to-C route ID: " + downstreamRouteIdOutput);
+  const fourHopFirstPredecessor = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + fourHopJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!fourHopFirstPredecessor) throw new Error("Could not recover four-hop starting predecessor.");
+  const fourHopAppendB = await postServerFunction(findRpcId("appendStockoutRouteJourneyHop"), {
+    journeyId: fourHopJourneyId,
+    predecessorHopId: fourHopFirstPredecessor,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000052",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (fourHopAppendB.response.status >= 500 || !(fourHopAppendB.okValue?.t === 2 && fourHopAppendB.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant B could not append the second four-hop edge through Worker RPC: HTTP " + fourHopAppendB.response.status + " " + fourHopAppendB.body.slice(0, 900));
+  }
 
   const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
   const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
