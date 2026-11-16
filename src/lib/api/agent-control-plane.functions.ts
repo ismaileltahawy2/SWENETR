@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1122,3 +1123,14 @@ export const markMyAgentReviewNotificationRead=createServerFn({method:"POST"})
     ).bind(data.notificationId,reviewerId).first<{read_at_epoch_seconds:number|null}>();
     return existing ? {status:"already_read" as const} : {status:"not_found" as const};
   });
+
+
+/** Owner-only aggregate runtime health. No task payloads or identifiers are returned. */
+export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(async () => {
+  const ownerId = await requireConfiguredOwner();
+  return readAgentRuntimeHealth(requireDatabase(), {
+    authenticated: true,
+    principalId: ownerId,
+    canReadAgentRuntimeHealth: true,
+  });
+});
