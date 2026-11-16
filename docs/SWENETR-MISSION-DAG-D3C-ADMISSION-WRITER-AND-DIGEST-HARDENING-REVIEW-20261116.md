@@ -255,3 +255,24 @@ The canonical D3 document's earlier Sections 3.4 and 4.1–4.2 have been reconci
 - Grant insertion creates both the deterministic `granted` event and delegated-child membership; the writer must not insert either separately.
 
 The consolidated Section 5 remains the complete D3c reference. No runtime code or executable migration was changed.
+
+
+## 15. Finding D3C-05 — persisted task columns and envelope JSON need explicit parity guards
+
+Migration 0186 defines both relational task columns (`task_id`, `tenant_id`, `principal_kind`, `principal_id`, `mode`, `idempotency_key`, `approval_ref`, timestamps) and an immutable `envelope_json` constrained by `json_valid`. The inspected migration does not, by itself, establish full equality between every relational identity column and its corresponding envelope field. Other migrations add guards for specific plan/result operations, but D3 admission must not assume every task row is a fully validated envelope merely because JSON parses.
+
+**Required D3 trigger checks for every task participating in a mission/grant:**
+
+- `json_extract(envelope_json,'$.taskId') = task_id`.
+- `json_extract(envelope_json,'$.tenantId') = tenant_id`.
+- `json_extract(envelope_json,'$.principal.kind') = principal_kind` and `principal.id = principal_id`.
+- `json_extract(envelope_json,'$.mode') = mode`, with mode restricted to `read` or `prepare`.
+- `policyVersion` and `correlationId` must be present as bounded text and equal the mission/grant context.
+- `createdAt` and `expiresAt` must be valid timestamps, with expiry strictly later than creation; row `created_at` must represent the same creation instant.
+- For the root task, require `json_type(envelope_json,'$.parentTaskId') = 'null'`; do not treat a missing key as equivalent to the required explicit JSON null.
+- For a delegated child, require `json_type(envelope_json,'$.parentTaskId') = 'text'` and exact equality to the relational grant parent task ID.
+- Optional `idempotencyKey` and `approvalRef` must be checked against their relational columns where those columns are used; missing optional fields must not become a source of conflicting identity.
+
+The trusted server still runs the strict Zod envelope schema. These SQL checks are necessary because the durable table currently guarantees valid JSON and immutable identity, not the entire Zod schema or all column/JSON parity. A D3 membership/grant trigger must independently validate every field it relies on.
+
+This is a design finding; no existing migration was altered.
