@@ -876,6 +876,45 @@ describe("independent verifier bearer authentication", () => {
     ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
   });
 
+  test("keeps concurrent requests with the same idempotency key to one durable credential", async () => {
+    const db = makeD1Adapter(sqlite);
+    const writes: string[] = [];
+    const deletions: string[] = [];
+    const store = {
+      async put(input: { reference: string }) { writes.push(input.reference); },
+      async delete(input: { reference: string }) { deletions.push(input.reference); },
+    };
+    const input = {
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      issuer: "swenetr-verifier-issuer",
+      audience: "swenetr-effect-verification",
+      actorUserId: "owner:test",
+      idempotencyKey: "verifier-concurrent-idempotency-0001",
+      nowEpochSeconds: now(),
+    };
+    const results = await Promise.allSettled([
+      provisionAgentVerifierCredential(db, store, input),
+      provisionAgentVerifierCredential(db, store, input),
+    ]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_credentials WHERE idempotency_key=?",
+    ).get(input.idempotencyKey)).toEqual({ count: 1 });
+    expect(writes).toHaveLength(2);
+    expect(deletions).toHaveLength(1);
+    expect(deletions[0]).not.toBe(writes.find(reference =>
+      !deletions.includes(reference),
+    ));
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes",
+    ).get()).toEqual({ count: 0 });
+  });
+
   test("allocates distinct monotonic verifier credential versions under concurrent provisioning", async () => {
     const db = makeD1Adapter(sqlite);
     const writtenReferences: string[] = [];
