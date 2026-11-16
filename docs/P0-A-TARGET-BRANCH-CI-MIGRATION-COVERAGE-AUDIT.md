@@ -231,3 +231,12 @@ The populated historical-upgrade fixture asserts allocator deletion fails and th
 Migration 0233 retains verifier allocator rows permanently so a reserved-but-uncommitted version cannot be recycled by deleting and recreating its allocator. Migration 0234 requires every allocator update to advance exactly one version; failed provisioning may consume a version, but a single allocator operation cannot skip arbitrary versions. These controls complement 0229's append-only reservation ledger and 0232's constrained initial allocator value.
 
 The verifier integration and historical-upgrade fixtures now cover allocator deletion rejection, exact single-step advancement, jump rejection, rollback rejection, and reservation retention. Exact recursive inventory: 222 numbered migration files, maximum prefix 0234; the six historical duplicate-prefix groups and nineteen numeric gaps remain unchanged. CircleCI `ci/circleci: verify` passed on exact commit `5fcade76f18eec9d22c3a1086573d8c5b7865553`: https://app.circleci.com/workflow/13f81bab-72ac-48f7-ab24-a12b429404a7/job/83fbaed6-2df5-4368-8c0e-937afae89c31. No hosted D1 database was changed.
+
+
+## 2026-11-16 follow-up — workload counter UPSERT compatibility through 0235
+
+The first version of the 0231 initialization guard did not account for SQLite firing `BEFORE INSERT` triggers on `INSERT ... ON CONFLICT` statements. The workload credential provisioner proposes `next_version=2` on every call and relies on the conflict-update branch for later credentials. A strict initialization check without an existing-row exemption would reject subsequent provisioning once the identity history advanced beyond version 1.
+
+Migration 0235 replaces that guard with an existence-aware initialization check: it validates only a genuinely new counter row; the existing 0223 UPDATE guard continues to require an exact one-step increment. The workload provisioning integration fixture applies 0235 and now tests three sequential issues, expecting credential versions 1, 2, 3 and counter value 4.
+
+The verifier reservation upgrade fixture's allocator-delete assertion was also moved after 0233 installs the DELETE guard; the earlier assertion order was not a valid test of that trigger. Exact-head CI is pending. No hosted D1 database was changed.
