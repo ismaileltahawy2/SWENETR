@@ -286,3 +286,10 @@ The V3 local Worker scenario also uses a deterministic pre-read barrier to force
 - [x] RPC fails closed; persisted-state assertion confirms the fulfilled order and reserved referral reserve remain unchanged, no settlement header/transfer/destination line/TAHAWY hold is committed, and the evidence snapshot remains: `fulfilled|1|reserved|0|0|0|0|1`.
 - [x] CircleCI verify passed on exact commit `b30785d0c88f4431cc12bbdd6250fb3a1309ddd7`.
 - [ ] This local Worker/D1 failure injection is not a substitute for hosted independent-client D1 contention. No reserve release, payout or deployment is authorized.
+
+
+## Additional V3 settlement retry and mixed-surplus coverage — 2026-11-16
+
+- [x] After a Worker/D1 injected final settlement commit failure, remove the injected fault and retry the same allocation through the owner RPC; it commits one held settlement. A further exact replay returns `repeated=true` and creates no duplicate header, destination lines or TAHAWY hold. CircleCI verify passed on `c37067755886db69ba3caeae7fca9896f4945ec2`.
+- [x] Mixed V3 surplus test verifies the vertical component's full pool is diverted only for verified absence while the horizontal component retains its verified reward recipients and diverts only its fractional remainder; exact cash and TAHAWY conservation is asserted and the reserve stays reserved. CircleCI verify passed on `b0a53c5b6fa029b3ae25613feb761dfea69e3dff`.
+- [ ] Hosted D1 multi-client contention and independent finance/legal review remain open. No reserve release, payout, merge or deployment is authorized.
