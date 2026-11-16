@@ -22,6 +22,7 @@ import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-p
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
+import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
 import { decideOwnerAgentEffectApproval } from "../src/lib/api/agent-control-plane.functions";
 
 const identityMigration = readFileSync(
@@ -88,6 +89,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0204_agent_verification_independence_domain_guard.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0205_agent_verifier_credential_rotation.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0206_agent_mission_lifecycle_events.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0207_agent_mission_deferred_work_transition.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -273,6 +275,18 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId)).toEqual({ status: "prepared" });
   });
 
+
+  test("reconciles a running mission back to ready when queued work remains", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_missions SET status='running',updated_at_epoch_seconds=? WHERE mission_id='mission:test'").run(now);
+    const result=await syncAgentMissionAggregate(makeD1Adapter(db),"tenant:test","mission:test");
+    expect(result.status).toBe("updated");
+    expect(result).toMatchObject({aggregateStatus:"ready"});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"ready"});
+    expect(db.query("SELECT from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").get())
+      .toEqual({from_status:"running",to_status:"ready",reason_code:"task_aggregate_reconciled"});
+  });
 
   test("mission scheduler dispatches only ready DAG nodes through verified workloads", async () => {
     db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:dependent-scheduler','mission:test','dependent-scheduler','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:dependent-scheduler:idem',150,150)").run("f".repeat(64));
