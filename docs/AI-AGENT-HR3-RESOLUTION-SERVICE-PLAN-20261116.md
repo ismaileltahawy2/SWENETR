@@ -189,3 +189,14 @@ The HR3i contract is recorded in `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESC
 - [ ] HR3i-d: atomic finalization, task events and mission lifecycle event.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
+
+
+## HR3i-c — persisted quiescence snapshot and source freshness (2026-11-16)
+
+- [x] Added migration `0214_agent_mission_cancellation_quiescence_evidence.sql`: monotonic source revision, immutable versioned snapshots, readiness case and append-only invalidation events.
+- [x] Added source-revision CAS: a snapshot can persist only at the current source revision and next evidence version; subsequent mission/task/dispatch/lease/event/effect/attempt/verifier changes block readiness.
+- [x] Added `src/lib/agents/persist-agent-mission-cancellation-quiescence.server.ts`; it persists only a quiescent server-derived snapshot and supports exact idempotent replay.
+- [x] CircleCI passed for migration hardening commits `cc96114bdc73db4b0064e6ee83ac186aba1a38ed`, `b8737f059f0e83e235f909f543a5a35716403283`, `de4807cd023134c4fad194229b1eefebc60465cc`; aggregator binding `5c008e5e63266e129aa682436ed0df6232ccdba9`; service `f1446eff30d9aec43955de88fc65a80233477963`; and integration test `f7437d4d611c1796890be5ab530bfa830014a603`.
+- [ ] HR3i-d: guarded atomic finalization with immutable finalization record, task cancellation events, mission lifecycle event and concurrent-finalizer protection.
+
+See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production D1 migration or deployment.
