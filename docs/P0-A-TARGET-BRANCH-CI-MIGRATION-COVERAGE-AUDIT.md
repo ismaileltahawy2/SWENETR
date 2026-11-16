@@ -250,3 +250,8 @@ Migration 0236 prevents changing `verifier_id` or `verifier_version` on an exist
 ## 2026-11-16 follow-up — append-only reservation protection through 0237
 
 Migration 0237 adds a BEFORE INSERT duplicate-key guard to the verifier reservation ledger. This closes a SQLite-specific gap: REPLACE conflict resolution can delete and reinsert an existing row without ordinary DELETE triggers firing when recursive triggers are disabled. The new guard rejects an existing (verifier_id, verifier_version, credential_version) key before conflict handling. Integration and populated historical-upgrade fixtures now assert that a same-key REPLACE with a changed allocation timestamp fails. Exact-head CI is pending; no hosted D1 database was changed.
+
+
+## 2026-11-16 follow-up — workload counter REPLACE hardening through 0238
+
+The workload counter previously relied on a DELETE trigger to prevent removal, but SQLite REPLACE may bypass ordinary DELETE triggers when recursive triggers are disabled. Migration 0238 rejects duplicate counter-key inserts. To preserve normal issuance, the workload provisioner now updates an existing counter first; it inserts only when no counter exists, and retries as an update if a concurrent first insert wins. The existing exact-one-step update trigger remains the monotonicity control. Integration coverage exercises sequential issuance, concurrent issuance, and attempted REPLACE reset. Exact-head CI is pending; hosted D1 behavior remains untested.
