@@ -213,3 +213,12 @@ See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRAC
 - [ ] Remaining: terminal-task/effect preservation tests, concurrent finalizer tests, and exact-head CI.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No API/UI, production migration or deployment.
+
+
+## HR3i-d verification closeout update (2026-11-16)
+
+- [x] Stale-source finalization regression passed CircleCI at `9e88c6220ceaa3cae89abe70163694f2d40dc45b`; later source changes block finalization and preserve mission/task state.
+- [x] Terminal-task preservation test passed CircleCI at `7746dd7cbdec83a8228acdeffb75e95eea0226a7`; an already-succeeded task remains succeeded and receives no cancellation event.
+- [x] Added explicit server capability gates to quiescence read, snapshot persistence and finalization services. CircleCI passed at `668ecf8fc11b18c227d9baf425a947d2cf668451`, `8ecb089c6485cb9bf376714dc9f8516824e042c9`, `89da016f3a6d6c8ef1fd46ace4e9ad6800358c42`, and test update `21e0b0fe9cc384b1eb5ecc0de345e60aaee3d3cf`.
+
+Still pending: committed-effect preservation test, concurrent finalizer race test, final exact-head CI, and any route/UI approval. No production migration or deployment.
