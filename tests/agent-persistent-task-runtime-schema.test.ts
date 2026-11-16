@@ -1840,6 +1840,48 @@ describe("read-only task reconciliation evidence aggregation", () => {
       .toEqual({count:0});
   });
 
+  test("classifies a legacy effect policy mismatch as integrity_error", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:integrity-fixture:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:integrity-fixture:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:integrity-fixture:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"legacy integrity mismatch"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:integrity-fixture:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now,claimed.leaseId);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    // Simulate a malformed legacy row that predates the immutable-intent guard.
+    db.query("DROP TRIGGER trg_agent_effect_intent_update_guard").run();
+    db.query("UPDATE agent_effect_intents SET policy_version='legacy-policy-v0' WHERE effect_id=?").run(prepared.effectId);
+    const result=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    expect(result.status).toBe("available");
+    if(result.status!=="available") return;
+    expect(result.snapshot.aggregateClassification).toBe("integrity_error");
+    expect(result.snapshot.effects).toMatchObject([{assessment:"partial_or_conflicting"}]);
+  });
+
   test("proves no effect after a prepared intent is fenced by lease release", async () => {
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
