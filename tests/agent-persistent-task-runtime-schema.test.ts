@@ -1091,6 +1091,9 @@ describe("persistent agent task runtime migration 0186", () => {
        'verifier-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId);
+    const verifierDigests = db.query(
+      "SELECT effect_sha256,payload_sha256 FROM agent_effect_intents WHERE effect_id=?",
+    ).get(secondPending.effectId) as {effect_sha256:string;payload_sha256:string};
     const verifierPrincipal = {
       authenticated:true as const,
       identity:"verifier:test@v1",
@@ -1101,9 +1104,8 @@ describe("persistent agent task runtime migration 0186", () => {
       verifierGrantId:"verifier-grant:exact",
       attemptId:execution.attemptId,
       effectId:secondPending.effectId,
-      effectSha256:secondPending.effectSha256,
-      payloadSha256:db.query("SELECT payload_sha256 FROM agent_effect_intents WHERE effect_id=?")
-        .get(secondPending.effectId) as {payload_sha256:string} extends infer R ? R extends {payload_sha256:string} ? R["payload_sha256"] : never : never,
+      effectSha256:verifierDigests.effect_sha256,
+      payloadSha256:verifierDigests.payload_sha256,
       independenceDomain:"provider-readback",
     };
     const finalized = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
