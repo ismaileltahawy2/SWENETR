@@ -2926,6 +2926,49 @@ INSERT INTO orders (
     throw new Error("Committed V3 settlement replay duplicated or lost a settlement destination/TAHAWY hold: " + committedV3ReplayState);
   }
 
+  // Race two independent authenticated Worker RPC requests against the same
+  // newly fulfilled allocation before either settlement has been prepared.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", `
+    INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+    VALUES ('rpc-product-v3-settlement-race','rpc-merchant-a','RPC V3 settlement race fixture',1000,'EGP',4,'active');
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+      customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (
+      'rpc-order-v3-settlement-race','rpc-product-v3-settlement-race','rpc-merchant-a',
+      'RPC V3 settlement race customer','01000000082','Local test only',1,1000,1000,1000,'EGP',
+      'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+    );
+  `]);
+  const raceFulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-v3-settlement-race", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (raceFulfillment.response.status >= 500
+    || !(raceFulfillment.okValue?.t === 2 && raceFulfillment.okValue?.s === 2)) {
+    throw new Error("V3 settlement-race fixture did not fulfill before concurrent preparation: HTTP " + raceFulfillment.response.status + " " + raceFulfillment.body.slice(0, 1200));
+  }
+  const concurrentV3SettlementResults = await Promise.all([
+    postServerFunction(prepareV3SettlementId, { orderId: "rpc-order-v3-settlement-race" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+    postServerFunction(prepareV3SettlementId, { orderId: "rpc-order-v3-settlement-race" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+  ]);
+  if (concurrentV3SettlementResults.some(result => result.response.status >= 500 || result.okValue?.s !== 2)) {
+    throw new Error("Concurrent same-allocation V3 settlement RPCs did not converge successfully: "
+      + JSON.stringify(concurrentV3SettlementResults.map(result => ({ status: result.response.status, body: result.body.slice(0, 1000), ok: result.okValue }))));
+  }
+  const concurrentV3SettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-settlement-race')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id='rpc-order-v3-settlement-race')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-settlement-race')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds WHERE order_id='rpc-order-v3-settlement-race')||'|'||(SELECT status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-v3-settlement-race' AND r.bucket_key='referral' LIMIT 1);"]);
+  if (!/1\|[0-9]+\|[1-9][0-9]*\|1\|reserved/.test(concurrentV3SettlementState)) {
+    throw new Error("Concurrent V3 settlement RPCs duplicated/partially wrote destinations or released the reserve: " + concurrentV3SettlementState);
+  }
+
 
   // Two owner RPCs race to prepare the same already-fulfilled allocation.
   // The unique allocation identity and exact readback must converge to one
