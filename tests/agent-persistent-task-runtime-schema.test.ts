@@ -25,6 +25,7 @@ import { persistAgentTaskReconciliationEvidence } from "../src/lib/agents/persis
 import { verifyAgentTaskReconciliationSnapshot } from "../src/lib/agents/verify-agent-task-reconciliation-snapshot.server";
 import { resolveAgentTaskReviewFromSnapshot } from "../src/lib/agents/resolve-agent-task-review-from-snapshot.server";
 import { readAgentTaskReconciliationReviewDetail } from "../src/lib/agents/read-agent-task-reconciliation-review-detail.server";
+import { requestAgentMissionCancellation } from "../src/lib/agents/request-agent-mission-cancellation.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -2646,6 +2647,27 @@ describe("read-only task reconciliation evidence aggregation", () => {
     expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",100))
       .toEqual({status:"not_quarantined"});
   });
+  test("derives and persists an idempotent mission cancellation request without changing runtime state", async () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    const requester={authenticated:true as const,principalType:"user" as const,
+      principalId:"user:owner",tenantId:"tenant:test"};
+    const input={missionId:"mission:test",reasonCode:"owner_requested",
+      reasonDetails:{source:"test"},idempotencyKey:"cancel-service:test:idem"};
+    const result=await requestAgentMissionCancellation(makeD1Adapter(db),requester,input);
+    expect(result.status).toBe("requested");
+    if(result.status!=="requested") return;
+    expect(result.taskSnapshotSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"queued"});
+    expect(db.query("SELECT event_type,actor_principal_id FROM agent_mission_cancellation_events")
+      .all()).toEqual([{event_type:"requested",actor_principal_id:"user:owner"}]);
+    const replay=await requestAgentMissionCancellation(makeD1Adapter(db),requester,input);
+    expect(replay).toEqual({...result,status:"already_requested"});
+    expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_requests").get())
+      .toEqual({count:1});
+  });
+
   test("persists mission cancellation intent and requires an independent exact-scope reviewer", () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
