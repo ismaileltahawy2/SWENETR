@@ -4063,11 +4063,13 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN products origin ON origin.id=r.original_product_id
          JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
            AND initial_receiving.owner_id=r.receiving_merchant_id
+           AND initial_receiving.canonical_product_id=r.canonical_product_id
            AND initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL
          JOIN users initial_owner ON initial_owner.id=r.original_merchant_id
            AND initial_owner.role='merchant'
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
            AND c.verification_status='verified'
+           AND json_extract(c.canonical_key,'$[2]')=r.manufacturing_year
          WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
            AND (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
                        WHERE episode.merchant_id=r.original_merchant_id
