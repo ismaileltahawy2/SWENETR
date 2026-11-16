@@ -35,14 +35,12 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Rechecks task source version, policy version, tenant binding, active lease fencing, immutable JSON digest and re-derived evidence at the original observation boundary. A stale or uncertain read fails closed.
 
 ### HR3c — Resolution compare-and-set
-- Preserve server-session reviewer identity and exact, currently active reviewer-grant scope.
-- Reject the mission requester and any initiating actor barred by separation policy.
-- Bind each decision to the exact case and evidence version/hash.
-- Recheck reviewer grant, task/mission version, case pointer, lease/dispatch fencing and effect/attempt state at commit time.
-- Use one atomic database batch for resolution record, guarded task transition, case resolution pointer/status and append-only audit events.
-- Use explicit allowed predecessor states only. No direct row edits from UI.
-- On race or uncertain commit outcome, perform readback and return conflict/unknown; never blindly retry the mutation.
-- Keep mission aggregate synchronization status distinct from task resolution.
+- [x] Added repository migration `migrations/0210_agent_task_review_requires_persisted_reconciliation.sql` to bind resolution records to the current case, evidence version/hash and exact active human reviewer grant; it also prevents a case from entering `resolved` without the matching immutable resolution record.
+- [x] Added `src/lib/agents/resolve-agent-task-review-from-snapshot.server.ts`. It obtains reviewer identity from the server-supplied authenticated context, rejects the mission requester, checks exact live grant scope, verifies the persisted snapshot through HR3b, and batches the resolution record, task terminal transition, task event, case resolution pointer/status and case event.
+- [x] Positive-path SQLite test passed in CircleCI `verify` at commit `9da6817c258d8a7679b2495abe2e2063588c0120`; migration guard tests passed at `be54e3cd2e330908dbce767140d689c02c5e5929`.
+- [ ] The legacy callback-based `resolve-agent-task-review.server.ts` remains in the repository for compatibility and is not to be exposed by a route after migration 0210. Route/call-site cutover and removal of the arbitrary Boolean verifier remain pending.
+- [ ] Expand tests for revoked grants, self-review, stale snapshots, active leases, conflicting idempotency payloads and concurrent reviewers before declaring HR3c complete.
+- [x] Keeps mission aggregate synchronization status distinct from task resolution.
 
 ### HR3d — Restricted decision set
 Initially support only decisions already permitted by the current task state machine and schema:
@@ -70,8 +68,8 @@ Do not add resume, retry, redispatch, rollback, or new terminal states in HR3. A
 
 1. Implement HR3a snapshot persistence and its SQLite tests; do not expose a route.
 2. Implement HR3b snapshot verification against persisted current-version evidence.
-3. Refactor HR3c resolver to consume the server-owned verifier and exact case/version identity.
-4. Add CAS, concurrency, idempotency and terminal-transition tests.
+3. Cut route/call sites over to the new HR3c persisted-snapshot resolver; keep the legacy callback resolver unavailable.
+4. Complete HR3c CAS, concurrency, idempotency, reviewer-revocation and terminal-transition tests.
 5. Run targeted tests and exact-head CircleCI `verify`; separately report local Bun status, production D1 migration status and deployment status.
 6. Only after all gates pass, prepare HR4 read-only detail/decision UI design. Production route exposure remains a separate explicit approval.
 
