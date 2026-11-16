@@ -56,8 +56,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     for (const [keyId, encodedKey] of entries) {
       if (!/^[A-Za-z0-9._-]{1,120}$/.test(keyId) || this.rootKeys.has(keyId)) throw new Error("Invalid or duplicate root key identifier.");
       const raw = decodeBase64Url(encodedKey);
-      const imported = importAesKey(raw, ["encrypt", "decrypt"]);
-      raw.fill(0);
+      const imported = importAesKey(raw, ["encrypt", "decrypt"]).finally(() => raw.fill(0));
       this.rootKeys.set(keyId, imported);
     }
   }
@@ -66,7 +65,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     if (!input.reference || input.reference.length > 300 || !(input.secret instanceof Uint8Array) || input.secret.byteLength < 32) {
       throw new Error("Invalid workload secret envelope input.");
     }
-    const version = versionFromReference(input.credentialReference);
+    const version = versionFromReference(input.reference);
     if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
     const rootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
@@ -94,7 +93,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
   }
 
   async resolve(input: { workloadId: string; credentialReference: string; credentialVersion: number }): Promise<Uint8Array | null> {
-    const version = versionFromReference(input.reference);
+    const version = versionFromReference(input.credentialReference);
     const row = await this.db.prepare(
       `SELECT credential_version,workload_id,agent_id,schema_version,algorithm,root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext
        FROM agent_workload_secret_envelopes WHERE credential_reference=? LIMIT 1`,
