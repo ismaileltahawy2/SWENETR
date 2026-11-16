@@ -13,14 +13,20 @@
 - Relevant source: `src/lib/api/agent-control-plane.functions.ts`, `src/routes/agents.tsx`.
 - Relevant test: `tests/agent-control-plane-api-contract.test.ts`.
 - Earlier exact-head CI pass: `39964415073fc2707f1ace804ccfb36251d9faca`, which included provisioning and revocation but predates this visibility change.
-- Current visibility change: CI status must be checked on the new head; do not infer a pass from the earlier run.
+- Credential allocator and provisioning hardening CI: `1d385613248f9c025ce3bffa86299dc0839a56c1` passed `ci/circleci: verify`.
 
 ## Remaining security gates
 
 - Configure a supported platform secret store and bind its access server-side only.
 - Implement owner-authenticated issuance/revocation routes with a one-time secure token delivery mechanism.
-- Add concurrency-safe credential-version allocation and idempotency semantics.
+- [x] Added atomic per-agent credential-version allocation in migration 0223; concurrent issue requests reserve distinct versions.
+- [x] Strengthened idempotency and partial-secret-write cleanup behavior; cleanup failure explicitly quarantines the reference.
 - Verify the Worker/D1 runtime and exact-head CI.
 - Keep mission dispatch and external effects disabled until these gates and the capability-grant lifecycle are proven.
 
 No production migration, deployment, merge, or external/financial action was performed.
+
+
+## Follow-up execution — 2026-11-16
+
+The missing concurrency-safe version allocator and partial-secret-write cleanup tests have now been implemented and passed CircleCI. Remaining gates are unchanged: select and configure a supported platform secret store, bind it server-side only, derive owner identity from the authenticated session, and design a one-time token delivery path that never exposes secrets to browser logs or persistent client storage. The current implementation remains a server-only primitive; issuance/revocation API and UI routes remain unimplemented and no live workload credential has been provisioned.
