@@ -27,6 +27,9 @@ export interface AgentRuntimeHealthSnapshot {
   readonly approvalPendingEffects: number;
   readonly unknownEffectOutcomes: number;
   readonly failedMissions: number;
+  readonly repeatedFailureAgents: number;
+  readonly oldestHumanReviewAgeSeconds: number;
+  readonly oldestPendingApprovalAgeSeconds: number;
 }
 
 export type ReadAgentRuntimeHealthResult =
@@ -45,6 +48,9 @@ interface HealthCounts {
   approval_pending_effects: number;
   unknown_effect_outcomes: number;
   failed_missions: number;
+  repeated_failure_agents: number;
+  oldest_human_review_age_seconds: number;
+  oldest_pending_approval_age_seconds: number;
 }
 
 export async function readAgentRuntimeHealth(
@@ -89,13 +95,26 @@ export async function readAgentRuntimeHealth(
       (SELECT COUNT(*) FROM agent_tasks WHERE status='needs_human_review') AS tasks_needing_human_review,
       (SELECT COUNT(*) FROM agent_effect_intents WHERE status='approval_pending') AS approval_pending_effects,
       (SELECT COUNT(*) FROM agent_effect_intents WHERE status='outcome_unknown') AS unknown_effect_outcomes,
-      (SELECT COUNT(*) FROM agent_missions WHERE status='failed') AS failed_missions`,
-  ).bind(now,now,now,staleBefore,now,now).first<HealthCounts>();
+      (SELECT COUNT(*) FROM agent_missions WHERE status='failed') AS failed_missions,
+      (SELECT COUNT(*) FROM (
+        SELECT task.assigned_agent_id
+        FROM agent_task_events event
+        JOIN agent_tasks task ON task.task_id=event.task_id
+        WHERE event.to_status='failed' AND event.created_at_epoch_seconds>=?
+        GROUP BY task.assigned_agent_id
+        HAVING COUNT(*)>=3
+      )) AS repeated_failure_agents,
+      COALESCE((SELECT MAX(?-updated_at_epoch_seconds) FROM agent_tasks
+        WHERE status='needs_human_review'),0) AS oldest_human_review_age_seconds,
+      COALESCE((SELECT MAX(?-created_at_epoch_seconds) FROM agent_effect_intents
+        WHERE status='approval_pending'),0) AS oldest_pending_approval_age_seconds`,
+  ).bind(now,now,now,staleBefore,now,now,now-3600,now,now).first<HealthCounts>();
 
   if (!counts) return {status:"invalid_request"};
   const attention=counts.tasks_needing_human_review>0 || counts.unknown_effect_outcomes>0;
   const degraded=counts.stale_running_leases>0 || counts.expired_dispatches>0 ||
-    counts.expired_leases>0 || counts.failed_missions>0;
+    counts.expired_leases>0 || counts.failed_missions>0 ||
+    counts.repeated_failure_agents>0 || counts.oldest_pending_approval_age_seconds>3600;
   return {
     status:"ok",
     snapshot:{
@@ -113,6 +132,9 @@ export async function readAgentRuntimeHealth(
       approvalPendingEffects:counts.approval_pending_effects,
       unknownEffectOutcomes:counts.unknown_effect_outcomes,
       failedMissions:counts.failed_missions,
+      repeatedFailureAgents:counts.repeated_failure_agents,
+      oldestHumanReviewAgeSeconds:counts.oldest_human_review_age_seconds,
+      oldestPendingApprovalAgeSeconds:counts.oldest_pending_approval_age_seconds,
     },
   };
 }
