@@ -28,6 +28,11 @@ type AppEnv = {
   SWENETR_ADMIN_USER_ID?: string;
   // Dedicated owner-only identity for sensitive Budget Surplus inspection; fail closed when unset.
   SWENETR_OWNER_USER_ID?: string;
+  // Protected Worker secrets for server-side workload credential envelope encryption.
+  SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID?: string;
+  SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL?: string;
+  // Optional JSON object mapping retiring root-key IDs to base64url key material during rotation.
+  SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON?: string;
   // Explicit opt-in for the V3 atomic fulfillment writer; absent/false keeps V2 live.
   SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED?: string;
 };
