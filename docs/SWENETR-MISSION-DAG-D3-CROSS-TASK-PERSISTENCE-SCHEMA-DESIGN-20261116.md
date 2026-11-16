@@ -55,7 +55,7 @@ Immutable mission root/context record:
 - `created_at`, `expires_at` — offset-aware timestamps; expiry cannot exceed root task expiry.
 
 Required guards:
-- Root task exists and matches tenant, policy version and correlation ID.
+- Root task exists, has `parentTaskId = null`, is read/prepare-only, and matches tenant, policy version and correlation ID.
 - Requester snapshot is the same identity bound into the root mission admission.
 - Mission expiry is later than creation and no later than root task expiry.
 - Mission identity and context cannot be updated or deleted.
@@ -108,7 +108,7 @@ Required guards:
 - Grant window is inside both parent and child task windows; child lifetime is inside grant lifetime.
 - Grant resource tuples are an exact subset of parent resource tuples, including resource type, tenant and expected version; child resources are a subset of the grant.
 - Grant capabilities are a subset of parent capabilities; child capabilities are a subset of grant capabilities.
-- Mode/risk ceilings cannot exceed parent or registered capability constraints. TypeScript V2 validation remains required; SQL independently enforces all facts representable from persisted task/grant rows.
+- The mode ceiling cannot exceed the parent task mode; child mode cannot exceed the grant ceiling. Risk ceiling must cover each registered capability's risk, and `critical` is rejected. The task envelope has no independent risk field, so do not invent a parent-risk comparison. TypeScript V2 validation remains required; SQL independently enforces all facts representable from persisted task/grant rows.
 - `UNIQUE(tenant_id, nonce)`; `UNIQUE(child_task_id)`; no update/delete.
 - SQL cannot recompute SHA-256 using the current D1 schema contract. Trusted server code must verify the digest before admission; SQL preserves the immutable digest and source fields. The digest is not a cryptographic issuer signature.
 
@@ -148,7 +148,7 @@ Required guards:
 - Duplicate edges are rejected.
 - A recursive reachability guard rejects any edge that would create a cycle.
 - Edges are append-only and cannot be updated/deleted.
-- A dependent task is ready only when every required predecessor has an authoritative successful terminal state. A result row alone, a plan-step status, a human approval record, or a model claim is not sufficient.
+- A dependent task is ready only when every required predecessor has `ai_task_runs.state='succeeded'` and its mode-matching immutable result: `read` requires result status `completed`; `prepare` requires `needs_input`. Existing migration 0204 enforces this state/result coupling. A result row alone, a plan-step status, a human approval record, or a model claim is not sufficient.
 - A failed, rejected, timed-out, cancelled, blocked or policy-skipped prerequisite blocks required descendants. The existing readiness semantics remain authoritative for per-task plans; mission-level readiness applies the same fail-closed principle to cross-task edges.
 - No optional-edge semantics are introduced in this version. Optional dependencies require an explicit future contract.
 
@@ -252,6 +252,27 @@ All statements run in one D1 `batch()`; any trigger or uniqueness failure rolls 
 8. All parent state/result/expiry checks are made at the database write boundary, not only in a stale TypeScript object.
 9. Existing 0185–0206 triggers and state semantics are not replaced or weakened.
 10. Mission status remains a derived projection, never a second task-state authority.
+
+
+## 4.5 V2 contract-to-storage parity
+
+The checked-in `agent-delegation-contract-v2.ts` and `task-contract.ts` were compared with the proposed storage fields. D3c must preserve these exact constraints:
+
+- UUID fields: `grantId`, `missionId`, `parentTaskId`, `childTaskId`, and `correlationId`.
+- `schemaVersion` is exactly 2.
+- `delegatedByAgentId`, `delegateAgentId`, `tenantId`, `policyVersion`, and `revocationRef` are trimmed bounded IDs (1–128 characters).
+- `requester` is the strict `taskPrincipalSchema` tuple (`kind`: human/system/agent, `id` bounded).
+- `resources` has 1–50 strict task-resource tuples; each includes `type`, `id`, `tenantId`, and optional `expectedVersion` (1–128 characters). Canonical digest serialization writes absent expectedVersion as null.
+- `capabilityIds` has 1–30 unique bounded IDs.
+- `modeCeiling` is read/prepare only. Parent and child task envelopes themselves still allow execute at schema level, but V2 validation rejects execute-mode parent/child.
+- `riskCeiling` schema accepts low/material/critical, but V2 validation rejects critical and checks each registered capability's risk against the ceiling. There is no risk field on `AiTaskEnvelope`; SQL must not pretend there is a persisted parent risk value.
+- `parentTaskVersion` is a nonnegative safe integer and must equal the persisted current parent version at the write boundary.
+- `nonce` is 16–160 characters and unique within tenant.
+- `issuedAt` and `expiresAt` are offset-aware ISO timestamps; expiry must follow issue time.
+- Grant resources must be a strict subset of parent resources and child resources a subset of the grant, comparing resource type, ID, tenant and nullable expected version. Grant capabilities are a subset of parent capabilities; child capabilities are a subset of the grant.
+- `grantDigest` is `sha256:` plus 64 lowercase hexadecimal characters. Server code must derive and compare it before insert; it is an integrity digest, not an issuer signature.
+
+The task envelope's `parentTaskId` is nullable and immutable in `envelope_json`; root mission admission requires NULL, and delegated child admission requires an exact match to the relational grant's `parent_task_id`. The task resource schema already requires every resource tenant to equal its task tenant. D3 SQL must preserve these constraints and keep V1's bare `resourceIds` semantics separate.
 
 ## 5. Integrity and concurrency invariants
 
