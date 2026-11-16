@@ -5855,3 +5855,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Mission aggregate writes now compare the full persisted task and dependency snapshots inside the atomic update, rejecting stale reconciliation attempts rather than committing a mission state derived from outdated task rows.
+
+
+- [x] Expired unclaimed dispatch recovery now synchronizes the parent mission after the atomic task/dispatch/event transition; regression coverage checks task expiry, mission failure and lifecycle event.
+- [ ] CI for this recovery integration pending. No local Bun run or production migration.
