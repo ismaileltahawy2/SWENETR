@@ -159,3 +159,5 @@ Retirement is permitted only when **both** counts are exactly zero for **every**
 - The owner console can load this list directly, avoiding manual transcription of key IDs before inspection.
 - Missing configuration returns an empty list; binding lookup or parsing failures fail closed. The endpoint never returns key values.
 - Automated contract coverage verifies owner authorization, no-store headers, the identifier-only resolver and the UI entry point.
+
+- The owner inventory API separately reports whether the active key ID and retiring-key map bindings are configured. A missing retiring-key binding is not presented as an empty, successfully inspected map; the UI explicitly marks it as unconfigured and blocks interpretation of an empty list as proof that no retiring keys exist.
