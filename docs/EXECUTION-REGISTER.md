@@ -5832,3 +5832,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added server-only `reconcileAgentEffect` to compose read-only evidence capture, second authentication, and evidence-backed finalization; non-confirmed outcomes remain recorded but uncommitted.
 - [ ] CI for orchestration commit `dfcd30710c0eb81bf55559a1eb3548f2ba6de96f` pending.
 - [ ] Production adapter, secret store, route and external execution remain disabled.
+
+
+### Mission lifecycle aggregate — 2026-11-16
+
+- [x] Added migration 0206 for append-only mission state events and guarded mission status transitions.
+- [x] Added server-only aggregate synchronizer that derives state from task/dependency records and atomically persists the mission state plus an event.
+- [x] Wired scheduler completion to synchronize mission state; added test assertions for queued-to-running and replay idempotency.
+- [ ] CircleCI for this checkpoint pending. Local Bun and production D1 remain unverified; migration not applied to production.
