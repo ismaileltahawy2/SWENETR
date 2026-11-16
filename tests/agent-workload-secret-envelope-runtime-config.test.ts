@@ -1,6 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { describe, expect, test } from "bun:test";
-import { createAgentVerifierSecretEnvelopeStore, createAgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/create-agent-workload-secret-envelope-store.server";
+import { createAgentVerifierSecretEnvelopeStore, createAgentWorkloadSecretEnvelopeStore, readAgentEnvelopeRetiringRootKeyIds } from "../src/lib/agents/create-agent-workload-secret-envelope-store.server";
 import { D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
 const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
