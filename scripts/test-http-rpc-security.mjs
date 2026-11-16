@@ -2927,6 +2927,50 @@ INSERT INTO orders (
   }
 
 
+  // Two owner RPCs race to prepare the same already-fulfilled allocation.
+  // The unique allocation identity and exact readback must converge to one
+  // committed settlement and one set of held destinations.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", `
+    INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+    VALUES ('rpc-product-v3-concurrent-settlement','rpc-merchant-a','RPC V3 concurrent settlement fixture',1000,'EGP',4,'active');
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+      customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (
+      'rpc-order-v3-concurrent-settlement','rpc-product-v3-concurrent-settlement','rpc-merchant-a',
+      'RPC V3 concurrent settlement customer','01000000082','Local test only',1,1000,1000,1000,'EGP',
+      'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+    );
+  `]);
+  const concurrentSettlementFulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-v3-concurrent-settlement", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (concurrentSettlementFulfillment.response.status >= 500
+    || !(concurrentSettlementFulfillment.okValue?.t === 2 && concurrentSettlementFulfillment.okValue?.s === 2)) {
+    throw new Error("Concurrent V3 settlement fixture did not fulfill: HTTP " + concurrentSettlementFulfillment.response.status + " " + concurrentSettlementFulfillment.body.slice(0, 1200));
+  }
+  const concurrentSettlementResults = await Promise.all([
+    postServerFunction(prepareV3SettlementId, { orderId: "rpc-order-v3-concurrent-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+    postServerFunction(prepareV3SettlementId, { orderId: "rpc-order-v3-concurrent-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+  ]);
+  if (concurrentSettlementResults.some((result) => result.response.status >= 500 || result.okValue?.s !== 2)) {
+    throw new Error("Concurrent owner V3 settlement preparation did not converge to successful exact settlement responses: "
+      + JSON.stringify(concurrentSettlementResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 900), ok: result.okValue }))));
+  }
+  const concurrentSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-concurrent-settlement')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-concurrent-settlement')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id='rpc-order-v3-concurrent-settlement')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds WHERE order_id='rpc-order-v3-concurrent-settlement')||'|'||(SELECT status FROM commission_reserves WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-v3-concurrent-settlement') AND bucket_key='referral');"]);
+  if (!/^1\\|[1-9][0-9]*\\|[0-9]+\\|1\\|reserved/.test(concurrentSettlementState)) {
+    throw new Error("Concurrent owner settlement RPCs created duplicate or partial V3 destinations or changed the held reserve: " + concurrentSettlementState);
+  }
+
   const v3LineLookup = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", v3ConfigPath, "--command",
