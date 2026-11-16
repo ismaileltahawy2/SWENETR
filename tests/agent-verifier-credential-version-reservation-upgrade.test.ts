@@ -9,6 +9,7 @@ const reservationMigration = readMigration("0228_agent_verifier_credential_versi
 const appendOnlyMigration = readMigration("0229_agent_verifier_credential_version_reservations_append_only.sql");
 const allocatorBindingMigration = readMigration("0230_agent_verifier_credential_version_reservations_allocator_binding.sql");
 const allocatorInitializationMigration = readMigration("0232_agent_verifier_credential_allocator_initialization_guard.sql");
+const allocatorRetentionMigration = readMigration("0233_agent_verifier_credential_allocator_no_delete.sql");
 
 describe("verifier credential reservation historical upgrade", () => {
   let db: Database | undefined;
@@ -49,6 +50,14 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
     `).get()).toEqual({ last_version: 3 });
+    expect(() => db?.query(`
+      DELETE FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/are retained/);
+    expect(db.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 3 });
     expect(db.query(`
       SELECT credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
@@ -62,6 +71,7 @@ describe("verifier credential reservation historical upgrade", () => {
     db.exec(appendOnlyMigration);
     db.exec(allocatorBindingMigration);
     db.exec(allocatorInitializationMigration);
+    db.exec(allocatorRetentionMigration);
     expect(db.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
