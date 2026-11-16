@@ -287,6 +287,18 @@ function HumanAgentApprovalsPage() {
               ) : (
                 <p role="alert">القضية ليست جاهزة للمراجعة النهائية؛ لا يمكن اتخاذ قرار من هذه الشاشة.</p>
               )}
+              <h3>سجل القضية</h3>
+              {taskReviewDetail.reconciliation.events.length === 0 ? (
+                <p>لا توجد أحداث مسجلة.</p>
+              ) : (
+                <ul>
+                  {taskReviewDetail.reconciliation.events.map((event, index) => (
+                    <li key={event.eventType + ":" + event.createdAtEpochSeconds + ":" + index}>
+                      {event.eventType} — {event.reasonCode} — {event.actorType} — {formatTime(event.createdAtEpochSeconds)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </section>
