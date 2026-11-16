@@ -96,6 +96,7 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0206_agent_mission_lifecycle_events.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0207_agent_mission_deferred_work_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0208_agent_task_reconciliation_evidence.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0209_agent_reconciliation_evidence_invalidation.sql"), "utf8"));
   db.query("INSERT INTO agent_registry (agent_id,agent_key,display_name,domain_key,purpose,agent_version,input_schema_version,output_schema_version,risk_ceiling) VALUES ('agent:test','test','Test Agent','catalog','Read test resources','1.0.0','v1','v1',2)").run();
   db.query("UPDATE agent_registry SET lifecycle_state='active',activated_at='2026-11-15T00:00:00Z' WHERE agent_id='agent:test'").run();
   db.query("INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) VALUES ('workload:test','agent:test','issuer','audience','secret-ref:test',1,'active',100,4102444800)").run();
@@ -1616,6 +1617,38 @@ describe("agent task reconciliation evidence migration 0208", () => {
     expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
       .toEqual({status:"blocked"});
     expect(()=>insertSnapshot(now,{version:2,classification:"partial_effects"})).toThrow();
+  });
+
+  test("invalidates ready review when the quarantined task source version changes", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status,evidence_version FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"task_source_changed",from_status:"ready_for_review",to_status:"blocked",evidence_version:1});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:1});
+  });
+
+  test("invalidates ready review when a new dispatch changes execution evidence", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:invalidate','task:test','workload:test','grant:test','decision:test',1,?,?,?)`)
+      .run(now,now+120,"dispatch:invalidate:idem");
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_task_dispatches_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:1});
   });
 
   test("rejects snapshots bound to stale task versions or altered input hashes", () => {
