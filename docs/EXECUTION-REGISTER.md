@@ -5859,3 +5859,8 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Expired unclaimed dispatch recovery now synchronizes the parent mission after the atomic task/dispatch/event transition; regression coverage checks task expiry, mission failure and lifecycle event.
 - [ ] CI for this recovery integration pending. No local Bun run or production migration.
+
+
+- [x] Added a bounded tenant-scoped mission recovery sweep (max 25 records per run) for expired dispatches and expired leases. Requires authenticated scheduler authority; never retries or redispatches; running tasks with uncertain outcomes go to human review.
+- [x] Added regression tests for tenant isolation, request bounds, expired dispatch closure and running-lease quarantine with parent mission sync.
+- [ ] CI pending. Not connected to a production cron/Worker trigger; no local Bun or production D1 verification claimed.
