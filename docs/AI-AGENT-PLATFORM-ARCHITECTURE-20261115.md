@@ -355,4 +355,10 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 
 - [x] Follow-up architecture documentation commit `d81adea612482c8415713955eaf4eb932add249e` also passed CircleCI `verify`.
-- [ ] HR2c remains: add integration fixtures covering actual persisted effect-intent → execution-attempt → verifier-evidence rows and assert aggregate classifications for confirmed-applied, outcome-unknown, integrity-error and fenced-no-effect cases. Keep the current reader read-only.
+- [x] Added integration assertions to the existing persisted execution lifecycle fixture: an abandoned attempt remains `outcome_unknown`; after a valid independent `confirmed_applied` verifier observation, the effect is assessed as applied while the task aggregate remains `partial_effects` because another prepared effect has not been applied. CircleCI passed for the coverage commit `66ca6dd69c06df08a1acc234fe96f0d0546379e0`.
+- [ ] HR2c remains: add explicit persisted fixtures for `no_effect_proven` and `integrity_error`, and verify stale evidence snapshots are rejected after task/lease/dispatch changes. Keep the current reader read-only.
+
+
+- [x] Corrected two aggregation semantics: a claimed dispatch is not counted as an unclaimed live dispatch; a persisted independent `confirmed_applied` observation on an `outcome_unknown` attempt is recognized as applied evidence pending finalization, rather than misclassified as an integrity error. Correction commit `13ddd4512c77366dea69a638c29f323dab67e821` passed CircleCI.
+- [x] Integration test commit `66ca6dd69c06df08a1acc234fe96f0d0546379e0` passed CircleCI `verify`.
+- [x] Architecture documentation commit `62138024db123f2436e01c0526167089f8513720` passed CircleCI `verify` on the latest status check.
