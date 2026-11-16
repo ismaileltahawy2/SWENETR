@@ -200,3 +200,16 @@ See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRAC
 - [ ] HR3i-d: guarded atomic finalization with immutable finalization record, task cancellation events, mission lifecycle event and concurrent-finalizer protection.
 
 See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production D1 migration or deployment.
+
+
+## HR3i-d — guarded atomic cancellation finalization (2026-11-16)
+
+- [x] Added immutable finalization record and database guard in `0215_agent_mission_cancellation_finalization.sql`.
+- [x] Database trigger atomically cancels eligible never-started tasks, preserves existing terminal task states, transitions mission to cancelled, finalizes the quiescence case and appends task/mission lifecycle events.
+- [x] Added `src/lib/agents/finalize-agent-mission-cancellation.server.ts`; it re-derives the live quiescence snapshot and requires exact case/version/hash before inserting the finalization record.
+- [x] Migration CircleCI passed at `028f60486101f0ca2548821cfc08217ca790d2c6` and `cfe48d4246722d5a07de0cddb635e7df5fc8d141`; service passed at `42e00b6c056dbc029a111ec0890a46378d9ea707` and `7fcbf7ad2bc9f2a62ba4fa95ddbfa8ebf79751ea`.
+- [x] Positive finalization integration test passed CircleCI at `26762181da262863629c07f4e6c21d19c8b0eafc`.
+- [ ] Stale-snapshot finalization test `9e88c6220ceaa3cae89abe70163694f2d40dc45b` was pending at documentation time.
+- [ ] Remaining: terminal-task/effect preservation tests, concurrent finalizer tests, and exact-head CI.
+
+See `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No API/UI, production migration or deployment.
