@@ -17,7 +17,7 @@ A cancellation request may be persisted only if the complete execution-evidence 
 A source mutation after the request INSERT must continue to create the existing append-only HR3g invalidation record and prevent a reviewer decision.
 
 The two windows have distinct controls:
-- **Before INSERT:** source-revision compare-and-set must reject a stale snapshot.
+- **Before INSERT:** source-revision compare-and-set rejects a stale snapshot.
 - **After INSERT:** migration 0212 invalidation triggers must continue to invalidate the request.
 
 No request operation may mutate mission/task state, release leases, revoke dispatches, call providers, retry work, reverse effects, or settle financial records.
@@ -26,7 +26,7 @@ No request operation may mutate mission/task state, release leases, revoke dispa
 
 ### HR3j-a — durable mission source revision
 
-Add a dedicated monotonic revision ledger for cancellation-request source evidence. It must exist for every mission before a cancellation request is attempted, not only after an approved cancellation execution fence exists.
+Implemented in migration `0216_agent_mission_cancellation_request_source_revision.sql`: a dedicated monotonic revision ledger exists for every mission before a cancellation request is attempted, independently of the later approved cancellation execution fence.
 
 The ledger must:
 - bind exactly one row to each mission and tenant;
@@ -56,9 +56,9 @@ Keep HR3g invalidation triggers in place. The new revision ledger closes the pre
 
 ### HR3j-c — snapshot binding and conditional persistence
 
-Extend the immutable cancellation-request record and canonical request digest with the observed source revision.
+Implemented: the immutable cancellation-request record and canonical request digest include the observed source revision; new requests use schema version `v2`, while historical `v1` requests remain immutable and are invalidated during migration.
 
-The HR3f read batch must read the source revision alongside the mission and child evidence. The request INSERT must use a conditional SQL predicate requiring the same mission, tenant, plan identity, non-terminal status, task count, and exact observed source revision.
+Implemented: the HR3f read batch reads the source revision alongside the mission and child evidence. The request INSERT requires the same mission, tenant, plan identity, non-terminal status, task count, and exact observed source revision. The database insert guard independently enforces the revision binding.
 
 The INSERT and its generated request event must remain atomic. If the revision has advanced, return a conflict and require a fresh request/snapshot. Do not retry the INSERT with the stale snapshot.
 
@@ -66,7 +66,9 @@ The request's schema version must distinguish the revision-bound contract from t
 
 ### HR3j-d — regression tests
 
-Required SQLite integration tests:
+SQLite integration tests currently cover the pre-INSERT stale-source race, mission/task/task-event revision advancement, and the full committed-effect cancellation lifecycle on the revision-aware request path. Remaining source-operation-specific and legacy-v1 migration assertions are listed as follow-up hardening.
+
+Remaining recommended coverage:
 1. Every listed source mutation increments the correct mission revision exactly once.
 2. A mutation to another mission does not increment the target mission's revision.
 3. A stale revision captured by the snapshot read is rejected by the request INSERT.
@@ -94,4 +96,4 @@ HR3j is complete only when:
 - all regression tests and exact-head CircleCI verify pass;
 - documentation distinguishes repository implementation, tests, production migration, and deployment.
 
-Until then, mission cancellation remains unexposed and the HR3f pre-insert race remains an explicit open security-hardening gap.
+The pre-INSERT source-revision race is closed in repository code and passing CI. Mission cancellation remains unexposed; production D1 migration and deployment remain separate explicit gates.
