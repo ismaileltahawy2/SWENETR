@@ -6162,4 +6162,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Recursive tree inventory: 226 numbered SQL files, 219 unique prefixes, highest prefix 0238.
 - [x] Preserved the six historical duplicate-prefix groups and nineteen missing numeric prefixes as inventory facts; no renumbering or inferred schema changes.
-- [ ] Exact-head CI verification is pending. No hosted D1 migration was executed.
+- [x] CircleCI `ci/circleci: verify` passed on exact inventory commit `084ecbd223a87a75a3fa142cf08baf6ef431a5ee`: https://app.circleci.com/workflow/826872bd-c166-48a2-a386-05864c3a8c74/job/77a2cdef-9a6d-4299-b79d-5f727441c70f. No hosted D1 migration was executed.
