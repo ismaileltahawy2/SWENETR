@@ -178,6 +178,7 @@ export async function validateAgentDelegationV2(
   }
   if (Date.parse(child.createdAt) < Date.parse(grant.issuedAt)
     || Date.parse(child.createdAt) > now
+    || now >= Date.parse(child.expiresAt)
     || Date.parse(child.expiresAt) > Date.parse(grant.expiresAt)
     || Date.parse(child.expiresAt) <= Date.parse(child.createdAt)) {
     return { accepted: false, reason: "child_outside_grant_window" };
