@@ -6070,3 +6070,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The allocator may advance but cannot move backwards.
 - [x] Extended verifier integration tests for forged-reservation rejection, allocator monotonicity, and the corresponding automatically-created reservation.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-inventory commit `32d29004c91f0c236343d6b79371d8f5244211dc`: https://app.circleci.com/workflow/802a6667-fe57-4b88-aa0e-7c49860f0668/job/998530ec-045b-4d19-9122-a584b78793fd. The migrations remain unapplied to hosted D1; no verifier credentials or secrets were changed.
+
+
+### Historical verifier reservation backfill regression — 2026-11-16
+
+- [x] Added `tests/agent-verifier-credential-version-reservation-upgrade.test.ts` with a populated pre-0227 verifier fixture containing credential versions 1 and 3.
+- [x] The fixture applies 0227–0230 in order and verifies that 0228 backfills both historical reservations while setting the allocator to version 3; later append-only and allocator-binding guards do not invalidate the lower historical reservation.
+- [x] The fixture advances the allocator to version 4 and verifies the new reservation is added without rewriting historical records.
+- [ ] Exact-head CI verification is pending. This is an in-memory SQLite migration fixture; hosted D1 upgrade/recovery remains untested.
