@@ -1160,3 +1160,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Replaced delimiter-based recursive path guidance with a cycle-check contract using a recursive CTE over reached task IDs and `UNION` deduplication. An edge predecessor→successor is rejected when successor can already reach predecessor. D1 batch ordering means later edge triggers see earlier edge inserts; exact behavior still requires the pinned D1/SQLite test.
 - Added time-window, revocation-race, generated-ID, idempotent lost-ack recovery and D1 acceptance gates.
 - This remains design documentation only. No migration 0207, runtime writer, test execution, D1 database operation, scheduler, dispatch, financial/commerce change, merge or deployment occurred.
+
+
+## D3c exact-head CI observation — 2026-11-16
+
+- Exact checked PR HEAD: `88db2fcd62b2d56ae1194a6b539182bdc03c4fa4`.
+- GitHub combined status: `ci/circleci: verify = failure`.
+- CircleCI job URL: https://app.circleci.com/workflow/598a3f8e-0f36-48b7-858c-8148ee84f613/job/e4f26229-98cf-4a78-ae39-ef3e99d61fa5
+- The GitHub status endpoint exposes the failed state and job URL only. The CircleCI page is not accessible through the available authenticated/public read paths in this session; failure cause is unknown. Do not attribute it to the documentation changes or claim a code defect without logs.
+- The exact diff from prior checked HEAD `eb86deed47003099b170f2924aae12a41f53ce2c` contains only three documentation files: the D3c review, execution register and core architecture baseline. No runtime source, tests, migration or workflow files changed in this slice.
+- No retry was initiated; no code changes were made in response to an unobserved failure. PR #76 remains open and unmerged. The failure remains an unresolved verification item.
