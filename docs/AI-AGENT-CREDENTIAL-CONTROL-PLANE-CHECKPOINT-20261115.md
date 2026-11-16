@@ -215,3 +215,7 @@ The verifier credential path previously had only an injected secret-store interf
 - [x] API, UI and secret-deletion wiring commits passed CircleCI: `bf25e62b5fae4556ddf3ab216d601f7fa0bc4777` and `ae7878ae06f2c6f020686e443685cf90589dbf10`.
 - [ ] Contract regression `0a6b9ac2bea91d172b67934b577b1af158044696` — CI pending at checkpoint.
 - [ ] No verifier issuance endpoint or one-time bearer delivery is exposed. No production migration, protected secret configuration or deployment has been performed.
+
+
+Additional end-to-end coverage:
+- [x] `41acd17365b19d6b506883faed4f76084805e80b` exercises real verifier issuance into the encrypted D1 envelope adapter followed by bearer authentication through the same adapter; CI pending at the time of this note.
