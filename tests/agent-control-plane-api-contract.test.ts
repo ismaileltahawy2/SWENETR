@@ -11,6 +11,14 @@ const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-app
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("automatically clears an expired one-time verifier bearer from the owner page", () => {
+    expect(page).toContain("verifierTokenExpiry * 1000 - Date.now()");
+    expect(page).toContain("window.setTimeout");
+    expect(page).toContain("window.clearTimeout(timeoutId)");
+    expect(page).toContain("setOneTimeVerifierToken(null)");
+    expect(page).toContain("setVerifierTokenExpiry(null)");
+  });
+
   test("refreshes verifier quarantine state with the other owner overview data", () => {
     const start = page.indexOf("async function refreshOverview()");
     const end = page.indexOf("\n  }", start);
