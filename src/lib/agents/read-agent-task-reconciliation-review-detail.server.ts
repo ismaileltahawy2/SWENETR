@@ -39,6 +39,7 @@ export interface AgentTaskReconciliationReviewDetail {
     readonly observedFromEpochSeconds: number | null;
     readonly observedThroughEpochSeconds: number | null;
     readonly snapshotCreatedAtEpochSeconds: number | null;
+    readonly events: readonly { readonly eventType: string; readonly reasonCode: string; readonly actorType: string; readonly createdAtEpochSeconds: number }[];
   };
 }
 
@@ -71,6 +72,7 @@ interface DetailRow {
   observed_from_epoch_seconds: number | null;
   observed_through_epoch_seconds: number | null;
   snapshot_created_at_epoch_seconds: number | null;
+  case_events_json: string;
 }
 
 export async function readAgentTaskReconciliationReviewDetail(
@@ -98,7 +100,16 @@ export async function readAgentTaskReconciliationReviewDetail(
         snapshot.aggregate_classification,snapshot.effect_count,snapshot.attempt_count,
         snapshot.verification_count,snapshot.observed_from_epoch_seconds,
         snapshot.observed_through_epoch_seconds,
-        snapshot.created_at_epoch_seconds AS snapshot_created_at_epoch_seconds
+        snapshot.created_at_epoch_seconds AS snapshot_created_at_epoch_seconds,
+        COALESCE((SELECT json_group_array(json_object(
+          'eventType',event_type,'reasonCode',reason_code,'actorType',actor_principal_type,
+          'createdAtEpochSeconds',created_at_epoch_seconds
+        )) FROM (
+          SELECT event_type,reason_code,actor_principal_type,created_at_epoch_seconds
+          FROM agent_task_reconciliation_case_events
+          WHERE case_id=c.case_id
+          ORDER BY created_at_epoch_seconds DESC,event_id DESC LIMIT 20
+        )), '[]') AS case_events_json
      FROM agent_tasks t
      JOIN agent_missions m ON m.mission_id=t.mission_id
      JOIN agent_registry a ON a.agent_id=t.assigned_agent_id
@@ -132,6 +143,17 @@ export async function readAgentTaskReconciliationReviewDetail(
         !["open","evidence_pending","ready_for_review","blocked","resolved"].includes(row.case_status))) {
     return { status: "not_available" };
   }
+  let events: {eventType:string;reasonCode:string;actorType:string;createdAtEpochSeconds:number}[];
+  try {
+    const parsed = JSON.parse(row.case_events_json) as unknown;
+    if (!Array.isArray(parsed) || parsed.some(event =>
+      !event || typeof event.eventType!=="string" || typeof event.reasonCode!=="string" ||
+      typeof event.actorType!=="string" || !Number.isSafeInteger(event.createdAtEpochSeconds)
+    )) return {status:"not_available"};
+    events = parsed as typeof events;
+  } catch {
+    return {status:"not_available"};
+  }
 
   return {
     status: "available",
@@ -163,6 +185,7 @@ export async function readAgentTaskReconciliationReviewDetail(
         observedFromEpochSeconds: row.observed_from_epoch_seconds,
         observedThroughEpochSeconds: row.observed_through_epoch_seconds,
         snapshotCreatedAtEpochSeconds: row.snapshot_created_at_epoch_seconds,
+        events,
       },
     },
   };
