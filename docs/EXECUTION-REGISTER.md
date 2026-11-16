@@ -6041,3 +6041,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Strengthened the targeted cleanup regression to retain a guard whose name shares the `trg_cancel_request_revision_` prefix, proving the migration removes only its exact eleven-name allowlist rather than broadly deleting the namespace.
 - [x] The test now proves removed guards no longer block updates, the neighboring guard remains behaviorally active, and a second migration application leaves the trigger set unchanged.
 - [ ] CI for exact test commit `bf5d7a8a208e9c0f12d8d072be62c5a6d9f3ebd2` is pending; this strengthening is not yet marked verified.
+
+
+- [x] Added an exact migration/source parity assertion: the test extracts every `DROP TRIGGER IF EXISTS` target from migration 0222 and requires it to equal the reviewed eleven-name allowlist. This prevents the regression fixture from silently overlooking a newly added or removed drop statement.
+- [ ] CI verification for the strengthened test and its execution-register update is pending.
