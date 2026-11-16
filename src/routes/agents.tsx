@@ -90,7 +90,7 @@ function AgentControlPlanePage() {
   }
 
   async function inspectRetiringKeys() {
-    const retiringRootKeyIds = retiringKeyIdsInput.split(/[\\s,;]+/).map((id) => id.trim()).filter(Boolean);
+    const retiringRootKeyIds = retiringKeyIdsInput.split(/[\s,;]+/).map((id) => id.trim()).filter(Boolean);
     setInspectingRetirement(true);
     setRetirementInspection(null);
     setRetirementInspectionError(null);
