@@ -219,6 +219,44 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("encrypted verifier credential secret envelopes", () => {
+  test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
+    const oldRoot = crypto.getRandomValues(new Uint8Array(32));
+    const newRoot = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldStore = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "verifier-race-old",
+      rootKeyBase64Url: Buffer.from(oldRoot).toString("base64url"),
+    }, () => now());
+    const reference = "swenetr/agent-verifiers/rewrap-race-test/v3";
+    await oldStore.put({
+      reference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      credentialVersion: 3,
+    });
+    const racingDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: Parameters<D1Database["batch"]>[0]) {
+        sqlite.query("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+          .run(reference);
+        return base.batch(statements as never);
+      },
+    } as unknown as D1Database;
+    const racingStore = new D1AgentVerifierSecretEnvelopeStore(racingDb, {
+      rootKeyId: "verifier-race-new",
+      rootKeyBase64Url: Buffer.from(newRoot).toString("base64url"),
+      previousRootKeys: { "verifier-race-old": Buffer.from(oldRoot).toString("base64url") },
+    }, () => now());
+    expect(await racingStore.rewrapBatch(10)).toEqual({ migrated: 0, remaining: 0 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(reference)).toEqual({ count: 0 });
+  });
+
   test("rewraps verifier data keys to the active root key in bounded batches", async () => {
     const oldRoot = crypto.getRandomValues(new Uint8Array(32));
     const newRoot = crypto.getRandomValues(new Uint8Array(32));
