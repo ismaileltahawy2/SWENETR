@@ -6034,3 +6034,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The test also asserts an unrelated retained guard survives and that reapplying the cleanup migration is a no-op.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `0616c48a6c9b9542960eda0bdca380fad4f451e6`: https://app.circleci.com/workflow/53653860-2f4b-42e1-b556-3aa12f10d7d7/job/7e7e66f1-617a-42cb-9f7a-a3ce0d0c19b4. The migration test is CI-tested on that exact SHA; this does not establish hosted/production D1 behavior.
 - [ ] The test uses an isolated in-memory SQLite fixture. Full migration-chain/D1 behavior remains governed by the separate local D1 harness; no local Bun/Wrangler execution was performed in this review.
+
+
+### Migration 0222 neighboring-trigger preservation hardening — 2026-11-16
+
+- [x] Strengthened the targeted cleanup regression to retain a guard whose name shares the `trg_cancel_request_revision_` prefix, proving the migration removes only its exact eleven-name allowlist rather than broadly deleting the namespace.
+- [x] The test now proves removed guards no longer block updates, the neighboring guard remains behaviorally active, and a second migration application leaves the trigger set unchanged.
+- [ ] CI for exact test commit `bf5d7a8a208e9c0f12d8d072be62c5a6d9f3ebd2` is pending; this strengthening is not yet marked verified.
