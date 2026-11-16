@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
+import { retryAgentVerifierSecretQuarantineCleanup } from "./retry-agent-verifier-secret-quarantine-cleanup.server";
 
 export interface AgentVerifierSecretRevoker {
   delete(input: { reference: string }): Promise<void>;
@@ -56,7 +57,19 @@ export async function revokeAgentVerifierCredential(
   }
   if(row.status==="revoked") {
     try {
-      await secretStore.delete({reference:row.credential_reference});
+      const quarantine = await db.prepare(
+        "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
+      ).bind(row.credential_reference).first<{status:string}>();
+      if (quarantine?.status === "pending") {
+        await retryAgentVerifierSecretQuarantineCleanup(db, secretStore, {
+          credentialReference: row.credential_reference,
+          actorUserId: input.actorUserId,
+          idempotencyKey: input.idempotencyKey + ":cleanup",
+          nowEpochSeconds: now,
+        });
+      } else {
+        await secretStore.delete({reference:row.credential_reference});
+      }
     } catch {
       try {
         await recordAgentVerifierSecretQuarantine(db, {
