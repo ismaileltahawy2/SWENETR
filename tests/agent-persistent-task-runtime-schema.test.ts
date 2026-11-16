@@ -1811,6 +1811,40 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
   });
 
+  test("invalidates ready review when a legacy effect intent is inserted", () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       status,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:legacy-effect','task:test','workload:test','grant:test','decision:test',1,
+       'revoked',?,?,?)`).run(now-2,now+120,"dispatch:legacy-effect:idem");
+    db.query(`INSERT INTO agent_task_leases
+      (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
+       acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds,
+       released_at_epoch_seconds,terminal_reason)
+      VALUES ('lease:legacy-effect','task:test','dispatch:legacy-effect','workload:test',1,?,
+       ?,?,?,?,'operator_fenced')`)
+      .run("f".repeat(64),now-2,now-2,now+60,now-1);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    // Simulate a legacy writer that bypassed the normal running-task insert guard.
+    db.query("DROP TRIGGER trg_agent_effect_intent_insert_guard").run();
+    db.query(`INSERT INTO agent_effect_intents
+      (effect_id,task_id,dispatch_id,lease_id,workload_id,grant_id,policy_decision_id,
+       effect_type,resource_type,resource_id,operation,policy_version,approval_class,status,
+       payload_json,payload_sha256,effect_sha256,idempotency_key,created_at_epoch_seconds,
+       expires_at_epoch_seconds)
+      VALUES ('effect:legacy-insert','task:test','dispatch:legacy-effect','lease:legacy-effect',
+       'workload:test','grant:test','decision:test','record.annotation.prepare','record','record:1',
+       'read','policy-v1','none','prepared','{}',?,?,'effect:legacy-insert:idem',?,?)`)
+      .run("a".repeat(64),"b".repeat(64),now,now+30);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_effect_intents_changed",from_status:"ready_for_review",to_status:"blocked"});
+  });
+
   test("invalidates ready review when the quarantined task source version changes", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
