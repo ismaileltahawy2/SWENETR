@@ -51,14 +51,6 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
     `).get()).toEqual({ last_version: 3 });
-    expect(() => db?.query(`
-      DELETE FROM agent_verifier_credential_version_allocators
-      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
-    `).run()).toThrow(/are retained/);
-    expect(db.query(`
-      SELECT last_version FROM agent_verifier_credential_version_allocators
-      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
-    `).get()).toEqual({ last_version: 3 });
     expect(db.query(`
       SELECT credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
@@ -78,6 +70,15 @@ describe("verifier credential reservation historical upgrade", () => {
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
     `).all()).toEqual([{ credential_version: 1 }, { credential_version: 3 }]);
+
+    expect(() => db?.query(`
+      DELETE FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).run()).toThrow(/are retained/);
+    expect(db.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:legacy' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 3 });
 
     expect(() => db?.query(`
       INSERT INTO agent_verifier_credential_version_allocators
