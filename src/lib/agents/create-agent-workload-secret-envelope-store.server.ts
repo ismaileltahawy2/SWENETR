@@ -44,6 +44,25 @@ function parsePreviousKeys(value: string | undefined): Record<string, string> {
   return Object.fromEntries(entries as [string, string][]);
 }
 
+/** Return only configured retiring key IDs; never expose key values to callers. */
+export async function readAgentEnvelopeRetiringRootKeyIds(
+  config: AgentWorkloadEnvelopeRuntimeConfig,
+): Promise<string[]> {
+  const binding = config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS;
+  if (!binding || typeof binding.get !== "function") return [];
+  let serialized: string;
+  try {
+    serialized = await binding.get();
+  } catch {
+    throw new Error("Retiring root-key Secrets Store lookup failed.");
+  }
+  if (typeof serialized !== "string") {
+    throw new Error("Retiring root-key Secrets Store value must be text.");
+  }
+  const retiringKeys = parsePreviousKeys(serialized);
+  return Object.keys(retiringKeys);
+}
+
 /** Resolve and validate protected key material for this invocation only. */
 export async function readAgentEnvelopeKeySource(
   config: AgentWorkloadEnvelopeRuntimeConfig,
