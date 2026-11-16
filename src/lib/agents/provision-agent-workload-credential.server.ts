@@ -8,7 +8,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentWorkloadSecretStore {
-  put(input: { reference: string; secret: Uint8Array }): Promise<void>;
+  put(input: { reference: string; secret: Uint8Array; workloadId: string; agentId: string; credentialVersion: number }): Promise<void>;
   /** Delete must be idempotent, including when put failed after a partial write. */
   delete(input: { reference: string }): Promise<void>;
 }
@@ -151,7 +151,7 @@ export async function provisionAgentWorkloadCredential(
 
   try {
     secretWriteAttempted = true;
-    await secretStore.put({ reference: credentialReference, secret });
+    await secretStore.put({ reference: credentialReference, secret, workloadId, agentId: input.agentId, credentialVersion });
     const results = await db.batch([
       db.prepare(
         "INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) SELECT ?,?,?,?, ?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')",
