@@ -137,3 +137,8 @@ The workload credential issuer now zeroes its generated raw HMAC secret buffer i
 ## Root-key configuration lifetime minimization — 2026-11-16
 
 The D1 envelope-store instance no longer retains the configuration object containing base64url root-key material. It copies only the active non-secret key ID and retains imported non-extractable Web Crypto key handles; encoded active/retiring key strings remain constructor-local rather than becoming long-lived instance properties. Decoded raw key buffers continue to be cleared after import resolves. This reduces avoidable in-memory copies but does not claim physical erasure of immutable JavaScript strings or engine-managed memory.
+
+
+## AAD tuple canonicalization guard — 2026-11-16
+
+The envelope AAD uses a delimiter-separated tuple. To prevent delimiter injection from making distinct identity tuples encode to the same byte sequence, the adapter now rejects the delimiter in credential references, workload IDs and agent IDs before encryption or resolution. The root-key ID already uses a strict character allowlist that excludes the delimiter. Regression coverage was added for each identity field. Implementation commit `2aaafc26f8ca5e522ce91aa610bca523791ae719` passed CircleCI verify; the focused delimiter regression `fc867df1b6b72d9f56368e06ced3782cd12b7a00` was pending at the time this note was drafted.
