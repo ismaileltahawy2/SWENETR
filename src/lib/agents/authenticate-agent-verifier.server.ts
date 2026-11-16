@@ -15,6 +15,9 @@ export interface AgentVerifierCredentialSecretResolver {
     verifierVersion: string;
     credentialReference: string;
     credentialVersion: number;
+    verifierGrantId: string;
+    attemptId: string;
+    effectId: string;
   }): Promise<Uint8Array | null>;
 }
 
@@ -293,6 +296,9 @@ export async function verifyAgentVerifierBearerCredential(
       verifierVersion: row.verifier_version,
       credentialReference: row.credential_reference,
       credentialVersion: row.credential_version,
+      verifierGrantId: claims.grant_id,
+      attemptId: claims.attempt_id,
+      effectId: claims.effect_id,
     });
   } catch {
     return null;
