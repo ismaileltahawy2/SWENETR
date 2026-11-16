@@ -8,6 +8,8 @@ import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-ta
 import { revokeAgentWorkloadCredential as revokeWorkloadCredential } from "../agents/revoke-agent-workload-credential.server";
 import { D1AgentWorkloadSecretEnvelopeDeleter, D1AgentVerifierSecretEnvelopeDeleter } from "../agents/d1-agent-workload-secret-envelope-store.server";
 import { revokeAgentVerifierCredential as revokeVerifierCredential } from "../agents/revoke-agent-verifier-credential.server";
+import { provisionAgentVerifierCredential as provisionVerifierCredential } from "../agents/provision-agent-verifier-credential.server";
+import { createAgentVerifierSecretEnvelopeStore } from "../agents/create-agent-workload-secret-envelope-store.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1232,4 +1234,53 @@ export const revokeAgentVerifierCredential = createServerFn({ method: "POST" })
       reasonCode: data.reasonCode,
       idempotencyKey: data.idempotencyKey,
     });
+  });
+
+
+const provisionVerifierCredentialInput = z.object({
+  verifierId: z.string().trim().min(3).max(160),
+  verifierVersion: z.string().trim().min(1).max(80),
+  verifierGrantId: z.string().trim().min(3).max(160),
+  attemptId: z.string().trim().min(3).max(160),
+  effectId: z.string().trim().min(3).max(160),
+  lifetimeSeconds: z.number().int().min(30).max(180).default(120),
+  idempotencyKey: z.string().trim().min(12).max(160),
+});
+
+/**
+ * Owner-only, one-time verifier bearer issuance.
+ * The bearer is returned only in this authenticated POST response and is never
+ * written to D1, audit records, logs, or the owner overview.
+ */
+export const provisionAgentVerifierCredential = createServerFn({ method: "POST" })
+  .validator(provisionVerifierCredentialInput)
+  .handler(async ({ data }) => {
+    requireSameOriginRequest();
+    const actorUserId = await requireConfiguredOwner();
+    const env = bindings();
+    const db = requireDatabase();
+    const secretStore = createAgentVerifierSecretEnvelopeStore(db, env);
+    const issued = await provisionVerifierCredential(db, secretStore, {
+      verifierId: data.verifierId,
+      verifierVersion: data.verifierVersion,
+      verifierGrantId: data.verifierGrantId,
+      attemptId: data.attemptId,
+      effectId: data.effectId,
+      issuer: "swenetr-agent-verifier-issuer",
+      audience: "swenetr-agent-effect-verification",
+      actorUserId,
+      idempotencyKey: data.idempotencyKey,
+      lifetimeSeconds: data.lifetimeSeconds,
+    });
+    return {
+      verifierId: issued.verifierId,
+      verifierVersion: issued.verifierVersion,
+      credentialVersion: issued.credentialVersion,
+      bearerToken: issued.bearerToken,
+      notBeforeEpochSeconds: issued.notBeforeEpochSeconds,
+      expiresAtEpochSeconds: issued.expiresAtEpochSeconds,
+      attemptId: issued.attemptId,
+      effectId: issued.effectId,
+      delivery: "one_time_owner_response" as const,
+    };
   });
