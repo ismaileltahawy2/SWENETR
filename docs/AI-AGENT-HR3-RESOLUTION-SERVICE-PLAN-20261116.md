@@ -40,9 +40,11 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Positive-path SQLite test passed in CircleCI `verify` at commit `9da6817c258d8a7679b2495abe2e2063588c0120`; migration guard tests passed at `be54e3cd2e330908dbce767140d689c02c5e5929`.
 - [x] Idempotent replay of the same exact resolution returns `already_resolved` without creating a second review record; CircleCI passed at `72cf5c1b887d701c17d07edf6ae788b1230502e3`.
 - [x] Mission-requester self-review and revoked reviewer-grant attempts are rejected without changing the quarantined task; CircleCI passed at `62f722c46030ac8e3293a3ace19a4cb73e29e60c`.
+- [x] Reusing the same idempotency key with altered decision details returns `conflict`; only one immutable resolution remains. CircleCI passed at `56a546dd7d10c4c7940e64d7486874e31ff894e8`.
+- [x] Competing resolution requests produce exactly one terminal review record and a single failed task/case outcome; CircleCI passed at `f025f4cb9de98c52342af0c9862bab14ff812555`.
 - [ ] The legacy callback-based `resolve-agent-task-review.server.ts` remains in the repository for compatibility and is not to be exposed by a route after migration 0210. Route/call-site cutover and removal of the arbitrary Boolean verifier remain pending.
 - [x] Tests now cover revoked grants and requester self-review; HR3b covers stale source invalidation and wrong snapshot hash. Migration guards reject a resolution while a live lease exists.
-- [ ] Still required before HR3c closure: conflicting idempotency payload, concurrent reviewer race, direct verification that every failure path leaves no partial resolution record, and production route/call-site cutover. Keep the new resolver unexposed until these pass.
+- [ ] Still required before HR3c closure: route/call-site cutover and an explicit repository-wide check that no production path can reach the legacy callback resolver. Keep the new resolver unexposed until that gate passes.
 - [x] Keeps mission aggregate synchronization status distinct from task resolution.
 
 ### HR3d — Restricted decision set
