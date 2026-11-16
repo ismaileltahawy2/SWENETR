@@ -6016,3 +6016,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Both RPC requests converged successfully; persisted-state assertion confirms exactly one settlement header, one held TAHAWY hold, one or more destination lines, and the source referral reserve remains `reserved`.
 - [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test commit `8ec742ddcb7b5e153489eb4b20c2533103c12fc2`: https://app.circleci.com/workflow/46fba292-a4d6-4dc3-905d-09ded0e537ac/job/29c431de-b499-4707-9cf7-c2724430f1e6.
 - [ ] This is concurrent local Worker/D1 RPC execution, not hosted multi-client D1 contention. Reserve release, payout, merge and deployment remain unapproved.
+
+
+### P0 migration inventory refresh — 2026-11-16
+
+- [x] Re-read the exact working-branch head `d75fc2b026dcff0d878b2df56b80e902f9f8c93b` and its combined status; `ci/circleci: verify` reported success for that SHA.
+- [x] Refreshed the recursive migration inventory: 216 numbered SQL files through prefix 0228, 209 unique numeric prefixes, and the six historical duplicate-prefix groups (0116, 0117, 0118, 0119, 0122, 0123).
+- [x] Recorded the missing numeric filename prefixes as historical gaps, not assumed migration failures, and marked the previous 0181 inventory as a historical snapshot.
+- [x] Updated `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md` in documentation commit `1a0b5bc524c577fa7ae95b15802c7845d2bd6542`.
+- [ ] Exact-head CircleCI verification for the documentation update is pending. The inventory refresh itself was read-only; no Wrangler/D1 command was executed in this review.
+- [ ] Populated historical-upgrade, full trigger/FK inventory, hosted-D1 concurrency/isolation, and recovery rehearsal remain distinct P0 gates. No remote migration, deployment, merge, payout, reserve release, or financial movement occurred.
