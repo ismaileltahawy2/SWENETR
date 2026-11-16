@@ -8,6 +8,7 @@ const allocatorMigration = readMigration("0227_agent_verifier_credential_version
 const reservationMigration = readMigration("0228_agent_verifier_credential_version_reservations.sql");
 const appendOnlyMigration = readMigration("0229_agent_verifier_credential_version_reservations_append_only.sql");
 const allocatorBindingMigration = readMigration("0230_agent_verifier_credential_version_reservations_allocator_binding.sql");
+const allocatorInitializationMigration = readMigration("0232_agent_verifier_credential_allocator_initialization_guard.sql");
 
 describe("verifier credential reservation historical upgrade", () => {
   let db: Database | undefined;
@@ -35,7 +36,7 @@ describe("verifier credential reservation historical upgrade", () => {
         FOREIGN KEY(verifier_id,verifier_version)
           REFERENCES agent_verifier_registry(verifier_id,verifier_version)
       );
-      INSERT INTO agent_verifier_registry VALUES ('verifier:legacy','1.0.0');
+      INSERT INTO agent_verifier_registry VALUES ('verifier:legacy','1.0.0'),('verifier:new','1.0.0');
       INSERT INTO agent_verifier_credentials VALUES
         ('verifier:legacy','1.0.0',1,100),
         ('verifier:legacy','1.0.0',3,300);
@@ -60,10 +61,26 @@ describe("verifier credential reservation historical upgrade", () => {
     // The later reservation guard must not invalidate historical lower-version backfill.
     db.exec(appendOnlyMigration);
     db.exec(allocatorBindingMigration);
+    db.exec(allocatorInitializationMigration);
     expect(db.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
     `).all()).toEqual([{ credential_version: 1 }, { credential_version: 3 }]);
+
+    expect(() => db?.query(`
+      INSERT INTO agent_verifier_credential_version_allocators
+        (verifier_id,verifier_version,last_version)
+      VALUES ('verifier:new','1.0.0',99)
+    `).run()).toThrow(/continue the credential history/);
+    db.query(`
+      INSERT INTO agent_verifier_credential_version_allocators
+        (verifier_id,verifier_version,last_version)
+      VALUES ('verifier:new','1.0.0',1)
+    `).run();
+    expect(db.query(`
+      SELECT credential_version FROM agent_verifier_credential_version_reservations
+      WHERE verifier_id='verifier:new' AND verifier_version='1.0.0'
+    `).all()).toEqual([{ credential_version: 1 }]);
 
     // New allocations still create a reservation at the allocator's current version.
     db.query(`
