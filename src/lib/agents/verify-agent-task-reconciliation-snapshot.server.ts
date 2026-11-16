@@ -148,6 +148,7 @@ export async function verifyAgentTaskReconciliationSnapshot(
       rebuilt.snapshot.effectCount !== row.effect_count ||
       rebuilt.snapshot.attemptCount !== row.attempt_count ||
       rebuilt.snapshot.verificationCount !== row.verification_count ||
+      row.evidence_count !== row.effect_count + row.attempt_count + row.verification_count ||
       rebuilt.snapshot.task.inputSha256 !== row.task_input_sha256 ||
       rebuilt.snapshot.task.updatedAtEpochSeconds !== row.task_updated_at_epoch_seconds ||
       rebuilt.snapshot.task.policyVersion !== row.task_policy_version) {
