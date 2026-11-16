@@ -1142,6 +1142,15 @@ describe("persistent agent task runtime migration 0186", () => {
       attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
     });
     expect(recovered).toEqual({status:"reconciled_unknown",attemptId:execution.attemptId,effectId:secondPending.effectId});
+    const unknownSnapshot=await readAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:human",Math.floor(Date.now()/1000),
+    );
+    expect(unknownSnapshot.status).toBe("available");
+    if(unknownSnapshot.status==="available") {
+      expect(unknownSnapshot.snapshot.aggregateClassification).toBe("outcome_unknown");
+      expect(unknownSnapshot.snapshot.effects.find(effect=>effect.effectId===secondPending.effectId)?.assessment)
+        .toBe("unknown");
+    }
     expect(db.query("SELECT status,outcome_sha256 FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId))
       .toMatchObject({status:"outcome_unknown"});
     expect(db.query("SELECT status,outcome_sha256 FROM agent_effect_intents WHERE effect_id=?").get(secondPending.effectId))
@@ -1244,6 +1253,16 @@ describe("persistent agent task runtime migration 0186", () => {
        'verifier-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId);
+    const appliedSnapshot=await readAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:human",verifiedAt,
+    );
+    expect(appliedSnapshot.status).toBe("available");
+    if(appliedSnapshot.status==="available") {
+      expect(appliedSnapshot.snapshot.aggregateClassification).toBe("partial_effects");
+      expect(appliedSnapshot.snapshot.effects.find(effect=>effect.effectId===secondPending.effectId)?.assessment)
+        .toBe("confirmed_applied");
+      expect(appliedSnapshot.snapshot.verificationCount).toBe(1);
+    }
     const verifierDigests = db.query(
       "SELECT effect_sha256,payload_sha256 FROM agent_effect_intents WHERE effect_id=?",
     ).get(secondPending.effectId) as {effect_sha256:string;payload_sha256:string};
