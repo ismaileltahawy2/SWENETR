@@ -43,7 +43,7 @@ CREATE TABLE agent_mission_cancellation_quiescence_cases (
   request_id TEXT NOT NULL,
   mission_id TEXT NOT NULL,
   tenant_id TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('blocked','ready_for_finalization')),
+  status TEXT NOT NULL CHECK(status IN ('blocked','ready_for_finalization','finalized')),
   current_evidence_version INTEGER NOT NULL DEFAULT 0 CHECK(current_evidence_version>=0),
   current_evidence_sha256 TEXT CHECK(current_evidence_sha256 IS NULL OR
     (length(current_evidence_sha256)=64 AND current_evidence_sha256 NOT GLOB '*[^0-9a-f]*')),
@@ -141,7 +141,7 @@ WHEN NEW.case_id IS NOT OLD.case_id OR NEW.fence_id IS NOT OLD.fence_id
   OR NEW.current_evidence_version<OLD.current_evidence_version
   OR NEW.current_source_revision<OLD.current_source_revision
   OR NEW.updated_at_epoch_seconds<OLD.updated_at_epoch_seconds
-  OR NEW.status NOT IN ('blocked','ready_for_finalization')
+  OR NEW.status NOT IN ('blocked','ready_for_finalization','finalized')
   OR (NEW.status='blocked' AND (
     NEW.current_evidence_version<>OLD.current_evidence_version
     OR NEW.current_evidence_sha256 IS NOT OLD.current_evidence_sha256
@@ -206,7 +206,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=NEW.mission_id AND c.status='blocked'
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:mission:'||NEW.mission_id||':'||r.source_revision);
 END;
@@ -279,7 +279,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_task_dispatches:'||NEW.dispatch_id||':insert:'||r.source_revision);
 END;
@@ -304,7 +304,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_task_dispatches:'||NEW.dispatch_id||':update:'||r.source_revision);
 END;
@@ -329,7 +329,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_task_leases:'||NEW.lease_id||':insert:'||r.source_revision);
 END;
@@ -354,7 +354,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_task_leases:'||NEW.lease_id||':update:'||r.source_revision);
 END;
@@ -379,7 +379,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_task_events:'||NEW.event_id||':insert:'||r.source_revision);
 END;
@@ -404,7 +404,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_effect_intents:'||NEW.effect_id||':insert:'||r.source_revision);
 END;
@@ -429,7 +429,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT mission_id FROM agent_tasks WHERE task_id=NEW.task_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_effect_intents:'||NEW.effect_id||':update:'||r.source_revision);
 END;
@@ -454,7 +454,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT t.mission_id FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id WHERE e.effect_id=NEW.effect_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_effect_execution_attempts:'||NEW.attempt_id||':insert:'||r.source_revision);
 END;
@@ -479,7 +479,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT t.mission_id FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id WHERE e.effect_id=NEW.effect_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_effect_execution_attempts:'||NEW.attempt_id||':update:'||r.source_revision);
 END;
@@ -504,7 +504,7 @@ BEGIN
   FROM agent_mission_cancellation_quiescence_cases c
   JOIN agent_mission_cancellation_source_revisions r ON r.mission_id=c.mission_id
   WHERE c.mission_id=(SELECT t.mission_id FROM agent_effect_intents e JOIN agent_tasks t ON t.task_id=e.task_id WHERE e.effect_id=NEW.effect_id)
-    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision
+    AND c.current_evidence_sha256 IS NOT NULL AND c.current_source_revision<r.source_revision AND c.status<>'finalized'
     AND NOT EXISTS (SELECT 1 FROM agent_mission_cancellation_quiescence_events e
       WHERE e.case_id=c.case_id AND e.idempotency_key='quiescence-invalidate:agent_effect_verification_evidence:'||NEW.verification_id||':insert:'||r.source_revision);
 END;
