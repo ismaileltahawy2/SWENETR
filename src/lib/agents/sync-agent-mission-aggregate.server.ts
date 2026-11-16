@@ -139,11 +139,15 @@ export async function syncAgentMissionAggregateForTask(
   taskId: string,
 ): Promise<SyncAgentMissionAggregateResult> {
   if(typeof taskId!=="string" || taskId.trim()==="") return {status:"invalid_request"};
-  const parent=await db.prepare(
-    `SELECT mission.mission_id,mission.tenant_id
-     FROM agent_tasks task JOIN agent_missions mission ON mission.mission_id=task.mission_id
-     WHERE task.task_id=? LIMIT 1`,
-  ).bind(taskId).first<{mission_id:string;tenant_id:string}>();
-  if(!parent) return {status:"not_found"};
-  return syncAgentMissionAggregate(db,parent.tenant_id,parent.mission_id);
+  try {
+    const parent=await db.prepare(
+      `SELECT mission.mission_id,mission.tenant_id
+       FROM agent_tasks task JOIN agent_missions mission ON mission.mission_id=task.mission_id
+       WHERE task.task_id=? LIMIT 1`,
+    ).bind(taskId).first<{mission_id:string;tenant_id:string}>();
+    if(!parent) return {status:"not_found"};
+    return await syncAgentMissionAggregate(db,parent.tenant_id,parent.mission_id);
+  } catch {
+    return {status:"conflict"};
+  }
 }
