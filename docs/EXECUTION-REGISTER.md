@@ -5820,3 +5820,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended persistent runtime regression coverage for wrong grant, trust-domain mismatch, exact commit and idempotent replay.
 - [ ] CI for the latest implementation/test checkpoint is pending; do not mark the tests as passed until the exact branch-head commit is green.
 - [ ] Local Bun execution, production D1 behavior, provider adapter and production secret-store integration remain unverified and disabled.
+
+
+- [x] CircleCI recheck returned success for the implementation/test checkpoints `7806139afe8df070b117ea4c7876d70ef7651337` and `0725a0d856e850813dfe76bc8436a81a92bba7d0`, and documentation checkpoint `e729de812f5802b129416d00895776e50701e1cc`.
