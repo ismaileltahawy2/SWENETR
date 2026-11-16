@@ -9,6 +9,7 @@ import { readAgentMissionCancellationQuiescence } from "./read-agent-mission-can
 export interface VerifiedMissionCancellationFinalizer {
   readonly authenticated: true;
   readonly tenantId: string;
+  readonly canFinalizeMissionCancellation: true;
 }
 export interface FinalizeAgentMissionCancellationInput {
   readonly caseId: string;
@@ -46,7 +47,7 @@ export async function finalizeAgentMissionCancellation(
   finalizer:VerifiedMissionCancellationFinalizer,
   input:FinalizeAgentMissionCancellationInput,
 ):Promise<FinalizeAgentMissionCancellationResult>{
-  if(!finalizer||finalizer.authenticated!==true||!identifier(finalizer.tenantId))
+  if(!finalizer||finalizer.authenticated!==true||finalizer.canFinalizeMissionCancellation!==true||!identifier(finalizer.tenantId))
     return {status:"not_authorized"};
   if(!input||!identifier(input.caseId)||!Number.isSafeInteger(input.evidenceVersion)||
      input.evidenceVersion<1||!validHash(input.snapshotSha256)||
@@ -90,7 +91,7 @@ export async function finalizeAgentMissionCancellation(
      caseRow.source_revision!==caseRow.current_source_revision||
      caseRow.classification!=="quiescent") return {status:"stale_evidence"};
 
-  const assessment=await readAgentMissionCancellationQuiescence(db,finalizer,{
+  const assessment=await readAgentMissionCancellationQuiescence(db,{\n    authenticated:true,tenantId:finalizer.tenantId,canReadCancellationQuiescence:true,\n  },{
     missionId:caseRow.mission_id,decisionId:caseRow.decision_id,
   });
   if(assessment.status!=="available") return {status:assessment.status};
