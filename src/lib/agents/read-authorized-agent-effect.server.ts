@@ -92,6 +92,8 @@ interface AuthorizedEffectRow {
   no_approval_authorization_workload_id: string | null;
   no_approval_authorization_agent_id: string | null;
   no_approval_authorization_lease_id: string | null;
+  no_approval_authorization_grant_id: string | null;
+  no_approval_authorization_policy_decision_id: string | null;
   no_approval_authorization_lease_generation: number | null;
   no_approval_authorization_effect_sha256: string | null;
   no_approval_authorization_payload_sha256: string | null;
@@ -151,6 +153,8 @@ export async function readAuthorizedAgentEffect(
         no_approval.workload_id AS no_approval_authorization_workload_id,
         no_approval.agent_id AS no_approval_authorization_agent_id,
         no_approval.lease_id AS no_approval_authorization_lease_id,
+        no_approval.grant_id AS no_approval_authorization_grant_id,
+        no_approval.policy_decision_id AS no_approval_authorization_policy_decision_id,
         no_approval.lease_generation AS no_approval_authorization_lease_generation,
         no_approval.effect_sha256 AS no_approval_authorization_effect_sha256,
         no_approval.payload_sha256 AS no_approval_authorization_payload_sha256,
@@ -198,6 +202,8 @@ export async function readAuthorizedAgentEffect(
          row.no_approval_authorization_workload_id !== row.workload_id ||
          row.no_approval_authorization_agent_id !== principal.agentId ||
          row.no_approval_authorization_lease_id !== row.lease_id ||
+         row.no_approval_authorization_grant_id !== row.grant_id ||
+         row.no_approval_authorization_policy_decision_id !== row.policy_decision_id ||
          row.no_approval_authorization_lease_generation !== row.lease_generation ||
          row.no_approval_authorization_effect_sha256 !== row.effect_sha256 ||
          row.no_approval_authorization_payload_sha256 !== row.payload_sha256 ||
