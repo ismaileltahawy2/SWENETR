@@ -175,6 +175,26 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       .toEqual({count:0});
   });
 
+  test("surfaces an explicit quarantine warning when partial secret cleanup fails", async () => {
+    const partialStore:AgentWorkloadSecretStore={
+      async put({reference,secret}) {
+        secrets.set(reference,secret.slice());
+        throw new Error("store acknowledgement lost after write");
+      },
+      async delete() { throw new Error("secret store unavailable"); },
+    };
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite),partialStore,{
+      agentId:"agent:provision-test",
+      issuer:"swenetr-agent-issuer",
+      audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",
+      idempotencyKey:"provision-partial-cleanup-failure-0001",
+    })).rejects.toThrow("secret cleanup is unconfirmed; quarantine the secret reference");
+    expect(secrets.size).toBe(1);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
+      .toEqual({count:0});
+  });
+
   test("does not provision for an inactive or unknown agent", async () => {
     await expect(provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
