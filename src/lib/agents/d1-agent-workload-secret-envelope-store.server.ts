@@ -8,6 +8,7 @@ import type { AgentWorkloadSecretStore } from "./provision-agent-workload-creden
 export interface AgentWorkloadEnvelopeKeySource {
   rootKeyId: string;
   rootKeyBase64Url: string;
+  previousRootKeys?: Record<string, string>;
 }
 
 const encoder = new TextEncoder();
@@ -42,7 +43,7 @@ async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<Crypto
 function bytes(value: ArrayBuffer): Uint8Array { return new Uint8Array(value); }
 
 export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretStore {
-  private readonly rootKeyPromise: Promise<CryptoKey>;
+  private readonly rootKeys: Map<string, Promise<CryptoKey>>;
 
   constructor(
     private readonly db: D1Database,
@@ -50,7 +51,15 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     private readonly now: () => number = () => Math.floor(Date.now() / 1000),
   ) {
     if (!/^[A-Za-z0-9._-]{1,120}$/.test(keySource.rootKeyId)) throw new Error("Invalid root key identifier.");
-    this.rootKeyPromise = importAesKey(decodeBase64Url(keySource.rootKeyBase64Url), ["encrypt", "decrypt"]);
+    this.rootKeys = new Map();
+    const entries = [[keySource.rootKeyId, keySource.rootKeyBase64Url] as const, ...Object.entries(keySource.previousRootKeys ?? {})];
+    for (const [keyId, encodedKey] of entries) {
+      if (!/^[A-Za-z0-9._-]{1,120}$/.test(keyId) || this.rootKeys.has(keyId)) throw new Error("Invalid or duplicate root key identifier.");
+      const raw = decodeBase64Url(encodedKey);
+      const imported = importAesKey(raw, ["encrypt", "decrypt"]);
+      raw.fill(0);
+      this.rootKeys.set(keyId, imported);
+    }
   }
 
   async put(input: { reference: string; secret: Uint8Array; workloadId: string; agentId: string; credentialVersion: number }): Promise<void> {
@@ -59,7 +68,7 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }
     const version = versionFromReference(input.credentialReference);
     if (!input.workloadId || input.workloadId.length > 160 || !input.agentId || input.agentId.length > 160 || input.credentialVersion !== version) throw new Error("Workload secret identity binding is invalid.");
-    const rootKey = await this.rootKeyPromise;
+    const rootKey = await this.rootKeys.get(this.keySource.rootKeyId)!;
     const dekRaw = crypto.getRandomValues(new Uint8Array(32));
     const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
     const wrappedDekNonce = crypto.getRandomValues(new Uint8Array(12));
@@ -94,10 +103,10 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       wrapped_dek_nonce: ArrayBuffer; wrapped_dek_ciphertext: ArrayBuffer; secret_nonce: ArrayBuffer; secret_ciphertext: ArrayBuffer;
     }>();
     if (!row) return null;
-    if (row.credential_version !== version || row.credential_version !== input.credentialVersion || row.workload_id !== input.workloadId || !row.agent_id || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || row.root_key_id !== this.keySource.rootKeyId) {
+    if (row.credential_version !== version || row.credential_version !== input.credentialVersion || row.workload_id !== input.workloadId || !row.agent_id || row.schema_version !== SCHEMA_VERSION || row.algorithm !== ALGORITHM || !this.rootKeys.has(row.root_key_id)) {
       throw new Error("Workload secret envelope metadata does not match the configured key or credential reference.");
     }
-    const rootKey = await this.rootKeyPromise;
+    const rootKey = await this.rootKeys.get(row.root_key_id)!;
     const rawDek = bytes(await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: aad(input.credentialReference, input.workloadId, row.agent_id, version, "dek", row.root_key_id), tagLength: 128 },
       rootKey, row.wrapped_dek_ciphertext,
