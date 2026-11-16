@@ -426,7 +426,8 @@ export async function commitVerifiedAgentEffect(
            WHERE attempt.attempt_id=? AND effect.effect_id=?
              AND attempt.status='committed' AND effect.status='committed'
              AND attempt.outcome_sha256=? AND effect.outcome_sha256=?
-         )`,
+         )
+           AND changes()=1`,
       ).bind(
         crypto.randomUUID(), principal.identity, row.attempt_id,
         auditDetails, auditDigest, input.idempotencyKey, now,
