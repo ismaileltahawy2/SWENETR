@@ -288,20 +288,20 @@ Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remai
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 The HR3f pre-INSERT snapshot race is closed at repository level by a revision compare-and-set and an independent database guard. HR3g post-INSERT invalidation remains active.
-### HR3j follow-up hardening — source re-parenting and deletes
+### HR3j follow-up hardening — unreachable trigger cleanup
 
-- [x] Added migration `0217_agent_mission_cancellation_source_reparenting_and_deletes.sql` to advance the old mission revision and invalidate requests when task, dispatch, lease, effect-intent or execution-attempt rows are re-parented, and before those mutable source rows are deleted. Verification evidence remains append-only: UPDATE/DELETE are rejected by migration 0201; INSERT is covered by 0216/HR3g.
-- [x] Applied migration 0217 in all 12 cancellation test setup paths after migration 0216.
-- [x] CircleCI `ci/circleci: verify` passed for `6dc613718a46990774294bb3915aa92f2a7a92e3`.
-- [ ] Dedicated assertions for each individual re-parent/delete trigger remain a follow-up test gap. Migration execution and the existing integration suite pass; do not claim exhaustive branch-level coverage.
+- [x] Source audit confirmed task, dispatch, lease, effect-intent, execution-attempt and verification-evidence schemas already reject re-parenting and/or deletion; the additional 0217 triggers could not commit those forbidden mutations.
+- [x] Added migration `0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql` to drop all 11 unreachable re-parent/delete triggers introduced by 0217. Allowed source INSERT/UPDATE revision tracking remains in 0216; owning immutable/retention guards continue to reject re-parenting/deletion.
+- [x] Applied 0222 after 0217 in all 12 cancellation test setup paths.
+- [x] Added regression asserting all 11 unreachable triggers are absent after cleanup while task re-parenting and deletion remain blocked.
+- [x] CircleCI `ci/circleci: verify` passed for `82698f74d0d3b1013fe0fd9ca9fa03d77985b267`.
+- [ ] Granular per-operation revision assertions and dedicated legacy-v1 migration regression remain recommended follow-up coverage.
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
 
 ### HR3j correction — verifier evidence is append-only
 
-- Verifier evidence UPDATE/DELETE are already rejected by its owning schema. The attempted update assertion in commit `8cc545855c3a46446040c36db544f37ae28de80a` failed CI and was reverted; corrected test commit `069d234f43c75dfc5eb91297e9a414663294b420` passed.
-- Migration 0217 no longer adds redundant verifier UPDATE/DELETE triggers. Verifier INSERT remains covered by the 0216 source revision and HR3g invalidation triggers.
-- Do not count verifier UPDATE/DELETE as supported mutations or claim they have dedicated revision triggers; they are blocked by the existing immutable evidence contract.
-
+- Verifier evidence UPDATE/DELETE are rejected by migration 0201; INSERT remains covered by 0216/HR3g.
+- Migration 0222 also removes the unreachable 0217 verifier-delete trigger. Do not claim verifier evidence deletion can occur or that it is handled through cancellation invalidation.
 ## HR3k — no-approval effect authorization gap (2026-11-16)
 
 - [x] Source inspection confirms `prepareAgentEffect` stores `approval_class='none'` as `prepared` and returns `approvalRequired=false`, while `readAuthorizedAgentEffect` rejects `approval_class='none'` and requires `authorized`; `beginAgentEffectExecution` depends on that read gate.
