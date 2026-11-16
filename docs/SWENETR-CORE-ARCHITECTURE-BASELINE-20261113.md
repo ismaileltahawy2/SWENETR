@@ -376,3 +376,8 @@ These are architecture and SQL-contract refinements only. No migration 0207, run
 ### D3c follow-through — trigger sequence and cycle guard evidence (2026-11-16)
 
 The canonical D3 schema's earlier admission steps are reconciled: mission insertion owns root membership creation; grant insertion owns the granted event and delegated-child membership. The proposed cross-task recursive CTE cycle guard passed an isolated SQLite 3.46.1 smoke test for valid chains, cycle rejection, transaction rollback and mission scoping. This is not a D1 compatibility result. The pinned local D1 harness remains a prerequisite before migration 0207; no executable migration or runtime writer has been created.
+
+
+### D3c task-envelope parity guard
+
+D3 admission triggers must not rely on `json_valid(envelope_json)` alone. They must compare persisted task identity columns to the corresponding JSON fields, validate mode/policy/correlation/timestamp parity, and distinguish an explicit root `parentTaskId: null` from a missing key. Delegated child parentTaskId must equal the grant's relational parent ID. This closes a direct-SQL consistency gap in the D3 write boundary; no existing task migration or runtime behavior was changed.
