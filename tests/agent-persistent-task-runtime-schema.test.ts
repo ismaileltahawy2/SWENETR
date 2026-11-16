@@ -2432,6 +2432,10 @@ describe("HR3 persisted-snapshot resolution service", () => {
     expect(altered.status).toBe("conflict");
     expect(db.query("SELECT count(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
       .toEqual({count:1});
+    expect(() => db.query("UPDATE agent_task_review_resolutions SET reason_code='rewritten' WHERE task_id='task:test'").run())
+      .toThrow();
+    expect(() => db.query("DELETE FROM agent_task_review_resolutions WHERE task_id='task:test'").run())
+      .toThrow();
   });
 
   test("rejects a snapshot after task source mutation invalidates review readiness", async () => {
