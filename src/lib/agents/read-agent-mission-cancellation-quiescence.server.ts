@@ -27,6 +27,7 @@ export interface MissionCancellationQuiescenceSnapshot {
   readonly mission: Record<string,unknown>;
   readonly decision: Record<string,unknown>;
   readonly fence: Record<string,unknown>;
+  readonly sourceRevision: number;
   readonly tasks: readonly Record<string,unknown>[];
   readonly dispatches: readonly Record<string,unknown>[];
   readonly leases: readonly Record<string,unknown>[];
@@ -115,12 +116,16 @@ export async function readAgentMissionCancellationQuiescence(
       JOIN agent_tasks t ON t.task_id=e.task_id
       WHERE t.mission_id=? ORDER BY v.attempt_id,v.created_at_epoch_seconds,v.verification_id`)
       .bind(input.missionId),
+    db.prepare("SELECT source_revision FROM agent_mission_cancellation_source_revisions WHERE mission_id=? AND tenant_id=? LIMIT 1")
+      .bind(input.missionId,reader.tenantId),
   ]);
   if(reads.some(r=>r.success!==true)) return {status:"conflict"};
   const decision=(reads[0].results?.[0]??null) as Row|null;
   const fence=(reads[1].results?.[0]??null) as Row|null;
   const mission=(reads[2].results?.[0]??null) as Row|null;
+  const revision=(reads[9].results?.[0]??null) as Row|null;
   if(!decision||!fence||!mission) return {status:"not_found"};
+  if(!revision) return {status:"conflict"};
   if(decision.decision!=="approved"||decision.mission_id!==input.missionId||
      decision.tenant_id!==reader.tenantId||fence.decision_id!==decision.decision_id||
      fence.request_id!==decision.request_id||fence.request_sha256!==decision.request_sha256||
@@ -135,7 +140,7 @@ export async function readAgentMissionCancellationQuiescence(
     attempts=asRows(reads[7].results),verifications=asRows(reads[8].results);
   const snapshot:MissionCancellationQuiescenceSnapshot={
     schemaVersion:"mission-cancellation-quiescence.v1",mission,decision,fence,
-    tasks,dispatches,leases,effects,attempts,verifications,
+    sourceRevision:Number(revision.source_revision),tasks,dispatches,leases,effects,attempts,verifications,
   };
   const snapshotSha256=await sha256(canonical(snapshot));
   const blockedReasons:string[]=[];
