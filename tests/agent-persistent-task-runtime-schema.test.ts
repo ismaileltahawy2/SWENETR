@@ -1510,3 +1510,101 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 });
+
+
+describe("agent task reconciliation evidence migration 0208", () => {
+  function quarantineTask(now: number) {
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+  }
+
+  function insertCase(now: number, caseId = "case:test", tenantId = "tenant:test") {
+    db.query(`INSERT INTO agent_task_reconciliation_cases
+      (case_id,task_id,mission_id,tenant_id,opened_reason,opened_by_principal_type,
+       opened_by_principal_id,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES (?, 'task:test','mission:test',?,'ambiguous_effect_outcome','system','system:reconciler',?,?)`)
+      .run(caseId,tenantId,now,now);
+  }
+
+  function insertSnapshot(now: number, options: {
+    version?: number; classification?: string; snapshotId?: string;
+    taskUpdatedAt?: number; taskInputHash?: string; tenantId?: string;
+  } = {}) {
+    const version=options.version ?? 1;
+    db.query(`INSERT INTO agent_task_reconciliation_evidence_snapshots
+      (snapshot_id,case_id,task_id,mission_id,tenant_id,evidence_version,aggregate_classification,
+       task_input_sha256,task_updated_at_epoch_seconds,policy_version,effect_count,attempt_count,
+       verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
+       observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
+      VALUES (?, 'case:test','task:test','mission:test',?,?,?, ?,?,'policy-v1',0,0,0,0,?,?,?, ?,?,?)`)
+      .run(
+        options.snapshotId ?? `snapshot:test:${version}`,
+        options.tenantId ?? "tenant:test",
+        version,
+        options.classification ?? "no_effects_prepared",
+        options.taskInputHash ?? "d".repeat(64),
+        options.taskUpdatedAt ?? now,
+        JSON.stringify({effects:[],attempts:[],verifications:[]}),
+        "e".repeat(64),
+        now-1,now,now,
+        `snapshot:test:${version}:idem`,
+      );
+  }
+
+  test("creates exact quarantined-task case and advances immutable evidence version", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+
+    expect(db.query(`SELECT status,current_evidence_version,current_evidence_sha256
+      FROM agent_task_reconciliation_cases WHERE case_id='case:test'`).get()).toEqual({
+      status:"ready_for_review",current_evidence_version:1,current_evidence_sha256:"e".repeat(64),
+    });
+    expect(db.query("SELECT aggregate_classification,evidence_version FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:test:1'").get())
+      .toEqual({aggregate_classification:"no_effects_prepared",evidence_version:1});
+
+    expect(()=>db.query("UPDATE agent_task_reconciliation_evidence_snapshots SET evidence_json='{}' WHERE snapshot_id='snapshot:test:1'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:test:1'").run()).toThrow();
+    expect(()=>insertSnapshot(now,{version:3})).toThrow();
+
+    db.query(`INSERT INTO agent_task_reconciliation_case_events
+      (event_id,case_id,from_status,to_status,event_type,actor_principal_type,actor_principal_id,
+       reason_code,evidence_version,evidence_sha256,details_json,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:case:test:ready','case:test','open','ready_for_review','ready_for_review',
+       'system','system:reconciler','no_effect_proven',1,?,'{}','event:case:test:ready:idem',?)`)
+      .run("e".repeat(64),now);
+    expect(()=>db.query("UPDATE agent_task_reconciliation_case_events SET reason_code='rewritten' WHERE event_id='event:case:test:ready'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_task_reconciliation_case_events WHERE event_id='event:case:test:ready'").run()).toThrow();
+  });
+
+  test("rejects cross-tenant and non-quarantined case creation", () => {
+    const now=Math.floor(Date.now()/1000);
+    expect(()=>insertCase(now,"case:wrong-tenant","tenant:other")).toThrow();
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_cases").get()).toEqual({count:0});
+    expect(()=>db.query(`INSERT INTO agent_task_reconciliation_cases
+      (case_id,task_id,mission_id,tenant_id,opened_reason,opened_by_principal_type,
+       opened_by_principal_id,created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('case:not-quarantined','task:test','mission:test','tenant:test','test','system','system:test',?,?)`)
+      .run(now,now)).toThrow();
+  });
+
+  test("keeps unknown and partial effect snapshots blocked", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now,{classification:"outcome_unknown"});
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(()=>insertSnapshot(now,{version:2,classification:"partial_effects"})).toThrow();
+  });
+
+  test("rejects snapshots bound to stale task versions or altered input hashes", () => {
+    const now=Math.floor(Date.now()/1000);
+    quarantineTask(now);
+    insertCase(now);
+    expect(()=>insertSnapshot(now,{taskUpdatedAt:now-1})).toThrow();
+    expect(()=>insertSnapshot(now,{taskInputHash:"a".repeat(64)})).toThrow();
+    expect(db.query("SELECT current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({current_evidence_version:0});
+  });
+});
