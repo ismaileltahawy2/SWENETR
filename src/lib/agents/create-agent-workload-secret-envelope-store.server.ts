@@ -7,6 +7,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   D1AgentWorkloadSecretEnvelopeStore,
+  D1AgentVerifierSecretEnvelopeStore,
   type AgentWorkloadEnvelopeKeySource,
 } from "./d1-agent-workload-secret-envelope-store.server";
 
@@ -39,24 +40,37 @@ function parsePreviousKeys(value: string | undefined): Record<string, string> {
   return Object.fromEntries(entries as [string, string][]);
 }
 
+/** Validated key source shared by the workload and verifier envelope adapters. */
+export function readAgentEnvelopeKeySource(
+  config: AgentWorkloadEnvelopeRuntimeConfig,
+): AgentWorkloadEnvelopeKeySource {
+  const rootKeyId = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID;
+  const rootKeyBase64Url = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL;
+  if (!rootKeyId || !/^[A-Za-z0-9._-]{1,120}$/.test(rootKeyId)) {
+    throw new Error("The active agent envelope root-key ID is not configured.");
+  }
+  if (!rootKeyBase64Url || rootKeyBase64Url.length > 128) {
+    throw new Error("The active agent envelope root key is not configured.");
+  }
+  return {
+    rootKeyId,
+    rootKeyBase64Url,
+    previousRootKeys: parsePreviousKeys(config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON),
+  };
+}
+
 /** Pure configuration boundary, separately testable without a Worker runtime. */
 export function createAgentWorkloadSecretEnvelopeStore(
   db: D1Database,
   config: AgentWorkloadEnvelopeRuntimeConfig,
 ): D1AgentWorkloadSecretEnvelopeStore {
-  const rootKeyId = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID;
-  const rootKeyBase64Url = config.SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL;
-  if (!rootKeyId || !/^[A-Za-z0-9._-]{1,120}$/.test(rootKeyId)) {
-    throw new Error("The active workload envelope root-key ID is not configured.");
-  }
-  if (!rootKeyBase64Url || rootKeyBase64Url.length > 128) {
-    throw new Error("The active workload envelope root key is not configured.");
-  }
-  const keySource: AgentWorkloadEnvelopeKeySource = {
-    rootKeyId,
-    rootKeyBase64Url,
-    previousRootKeys: parsePreviousKeys(config.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON),
-  };
-  return new D1AgentWorkloadSecretEnvelopeStore(db, keySource);
+  return new D1AgentWorkloadSecretEnvelopeStore(db, readAgentEnvelopeKeySource(config));
+}
+
+export function createAgentVerifierSecretEnvelopeStore(
+  db: D1Database,
+  config: AgentWorkloadEnvelopeRuntimeConfig,
+): D1AgentVerifierSecretEnvelopeStore {
+  return new D1AgentVerifierSecretEnvelopeStore(db, readAgentEnvelopeKeySource(config));
 }
 
