@@ -1108,6 +1108,20 @@ describe("persistent agent task runtime migration 0186", () => {
       payloadSha256:verifierDigests.payload_sha256,
       independenceDomain:"provider-readback",
     };
+    const wrongGrantFinalization = await commitVerifiedAgentEffect(makeD1Adapter(db),{
+      ...verifierPrincipal,verifierGrantId:"verifier-grant:wrong",
+    },{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:wrong-grant:idem",
+    });
+    expect(wrongGrantFinalization.status).toBe("conflict");
+    const sameDomainFinalization = await commitVerifiedAgentEffect(makeD1Adapter(db),{
+      ...verifierPrincipal,independenceDomain:"catalog",
+    },{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:same-domain:idem",
+    });
+    expect(sameDomainFinalization.status).toBe("conflict");
     const finalized = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
       verificationId:"verification:valid",
       idempotencyKey:"effect:commit:verified:idem",
