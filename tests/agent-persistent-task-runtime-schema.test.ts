@@ -23,6 +23,8 @@ import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-rev
 import { readAgentTaskReconciliationEvidence } from "../src/lib/agents/read-agent-task-reconciliation-evidence.server";
 import { persistAgentTaskReconciliationEvidence } from "../src/lib/agents/persist-agent-task-reconciliation-evidence.server";
 import { verifyAgentTaskReconciliationSnapshot } from "../src/lib/agents/verify-agent-task-reconciliation-snapshot.server";
+import { resolveAgentTaskReviewFromSnapshot } from "../src/lib/agents/resolve-agent-task-review-from-snapshot.server";
+import { readAgentTaskReconciliationReviewDetail } from "../src/lib/agents/read-agent-task-reconciliation-review-detail.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -2118,6 +2120,52 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 
+
+describe("HR4 read-only reconciliation review detail", () => {
+  test("returns only allowlisted task and evidence metadata to an exact reviewer", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('review-grant:detail','user:reviewer','tenant:test','cap:review','record','record:1',
+       'read','policy-v1','active',?,?, 'user:owner',?,'review-grant:detail:idem')`).run(now,now+3600,now);
+    const persisted=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr4:detail:snapshot:idem",now,
+    );
+    expect(persisted.status).toBe("persisted");
+    const result=await readAgentTaskReconciliationReviewDetail(
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now,
+    );
+    expect(result.status).toBe("available");
+    if(result.status!=="available") return;
+    expect(result.detail.task).toMatchObject({
+      taskId:"task:test",taskKey:"read-one",missionId:"mission:test",
+      capabilityKey:"task.review",status:"needs_human_review",
+    });
+    expect(result.detail.reconciliation).toMatchObject({
+      caseStatus:"ready_for_review",evidenceVersion:1,
+      aggregateClassification:"no_effects_prepared",effectCount:0,attemptCount:0,verificationCount:0,
+    });
+    expect(Object.keys(result.detail.task).sort()).toEqual([
+      "agentKey","agentName","capabilityKey","createdAtEpochSeconds","missionId",
+      "operation","policyVersion","resourceId","resourceType","status","taskId",
+      "taskKey","updatedAtEpochSeconds",
+    ].sort());
+    expect(JSON.stringify(result)).not.toContain("evidence_json");
+    expect(JSON.stringify(result)).not.toContain("payload");
+    const unauthorized=await readAgentTaskReconciliationReviewDetail(
+      makeD1Adapter(db),{authenticated:true,userId:"user:outsider"},"task:test",now,
+    );
+    expect(unauthorized.status).toBe("not_available");
+  });
+});
 
 describe("HR3 persisted-snapshot resolution service", () => {
   test("serializes competing snapshot-bound reviewers to one terminal record", async () => {
