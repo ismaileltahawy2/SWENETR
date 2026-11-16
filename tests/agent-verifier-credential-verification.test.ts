@@ -261,6 +261,49 @@ describe("encrypted verifier credential secret envelopes", () => {
     resolved?.fill(0);
   });
 
+  test("rejects unsafe rewrap batch sizes without touching stored envelopes", async () => {
+    const root = crypto.getRandomValues(new Uint8Array(32));
+    const encoded = Buffer.from(root).toString("base64url");
+    const store = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-v1", rootKeyBase64Url: encoded,
+    }, () => now());
+    await expect(store.rewrapBatch(0)).rejects.toThrow("between 1 and 100");
+    await expect(store.rewrapBatch(101)).rejects.toThrow("between 1 and 100");
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("fails closed when a retiring root key is unavailable and preserves the envelope", async () => {
+    const oldRoot = crypto.getRandomValues(new Uint8Array(32));
+    const oldEncoded = Buffer.from(oldRoot).toString("base64url");
+    const oldStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-old", rootKeyBase64Url: oldEncoded,
+    }, () => now());
+    const input = {
+      reference: "swenetr/agent-verifiers/missing-retiring-key/v4",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:provider-readback",
+      verifierVersion: "1.0.0",
+      verifierGrantId: "verifier-grant:exact",
+      attemptId: "attempt:exact",
+      effectId: "effect:exact",
+      credentialVersion: 4,
+    };
+    await oldStore.put(input);
+    const before = sqlite.query(
+      "SELECT root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference);
+    const newStore = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-root-new",
+      rootKeyBase64Url: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"),
+    }, () => now());
+    await expect(newStore.rewrapBatch(1)).rejects.toThrow("unavailable retiring key");
+    const after = sqlite.query(
+      "SELECT root_key_id,wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(input.reference);
+    expect(after).toEqual(before);
+  });
+
   test("stores only authenticated ciphertext and resolves only the exact verifier grant and attempt", async () => {
     const rootKey = crypto.getRandomValues(new Uint8Array(32));
     const rootKeyBase64Url = Buffer.from(rootKey).toString("base64url");
