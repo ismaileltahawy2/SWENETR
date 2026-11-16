@@ -1619,6 +1619,47 @@ describe("agent task reconciliation evidence migration 0208", () => {
     expect(()=>insertSnapshot(now,{version:2,classification:"partial_effects"})).toThrow();
   });
 
+  test("invalidates ready review when an existing effect intent changes", async () => {
+    const now=Math.floor(Date.now()/1000);
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:reconciliation-effect:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:reconciliation-effect:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:reconciliation-effect:idem",
+    });
+    expect(started.status).toBe("started");
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"reconciliation invalidation"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:reconciliation-invalidation:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    db.query("UPDATE agent_effect_intents SET status='rejected' WHERE effect_id=?").run(prepared.effectId);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_effect_intents_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:1});
+  });
+
   test("invalidates ready review when the quarantined task source version changes", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
