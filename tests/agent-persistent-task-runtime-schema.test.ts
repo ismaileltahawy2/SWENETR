@@ -2423,6 +2423,16 @@ describe("HR3 persisted-snapshot resolution service", () => {
     expect(unsupportedCancellation.status).toBe("invalid_request");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
       .toEqual({status:"needs_human_review"});
+    expect(() => db.query(`INSERT INTO agent_task_review_resolutions
+      (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
+       reconciliation_evidence_id,reconciliation_evidence_sha256,idempotency_key,
+       created_at_epoch_seconds,reconciliation_case_id,reconciliation_evidence_version,
+       reviewer_grant_id)
+      VALUES ('review:cancel-not-authorized','task:test','mission:test','user:reviewer',
+       'cancelled','cancellation_requested',?,?, 'review:cancel-not-authorized:idem',?,?,?,
+       'review-grant:test')`)
+      .run(snapshot.snapshotId,snapshot.evidenceSha256,now,snapshot.caseId,
+        snapshot.evidenceVersion)).toThrow();
 
     const result=await resolveAgentTaskReviewFromSnapshot(makeD1Adapter(db),reviewer,input);
     expect(result.status).toBe("resolved");
