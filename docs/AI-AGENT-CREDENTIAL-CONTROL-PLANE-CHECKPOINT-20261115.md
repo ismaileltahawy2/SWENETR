@@ -93,3 +93,13 @@ The workload credential issuer now zeroes its generated raw HMAC secret buffer i
 
 - Implementation: `6a2c9982e8f635c25e0bcc1ea4ed6e555041f30e` — CircleCI verify passed.
 - Regression test: `1afc225d47251bc3ebcee5013c28eba2bf1de181` — CircleCI status pending at the time this note was drafted.
+
+
+## Follow-on in-memory and AAD hardening — 2026-11-16
+
+- [x] Verifier-resolved HMAC secret byte buffers are cleared immediately after Web Crypto key import; undersized resolver buffers are cleared before rejection. Resolver contract now requires a caller-owned copy.
+- [x] Provisioning clears the generated raw HMAC secret buffer in an outer `finally` on success and failure.
+- [x] Envelope-store instances retain only the active non-secret key ID and imported CryptoKey handles, not the encoded key-source configuration object.
+- [x] Delimiter-bearing credential references, workload IDs and agent IDs are rejected so the delimiter-separated AAD tuple cannot be ambiguously encoded.
+- [x] Exact-head CircleCI verify passed for implementation/test commits `a520ab46e49142a40abc0e187e533a455c8cedd6`, `84ea1b83b347d545c9e889bd5013cb9184b72692`, `ceb0408688b7d1434ae7c48d8a848bf166f29093`, `873f13784ae05fd95ec1a68b411a02da5ddc7b51`, `35e3e3a583c92ed7f68b24f68e9feb3187f09c80`, `cd867e767ecaea3f2a5c866ac0054a9562de29ff`, `6a2c9982e8f635c25e0bcc1ea4ed6e555041f30e`, `1afc225d47251bc3ebcee5013c28eba2bf1de181`, `ced0a3ded3c263365b9cb41188ccb57fa3c33c86`, `2aaafc26f8ca5e522ce91aa610bca523791ae719`, `fc867df1b6b72d9f56368e06ced3782cd12b7a00`, and this checkpoint update.
+- [ ] Production root-key binding/provider validation, independently tested key recovery, owner issuance/revocation API and one-time delivery, actual Worker/D1 integration and production migration remain open.
