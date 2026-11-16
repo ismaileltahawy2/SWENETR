@@ -1260,7 +1260,7 @@ export const provisionAgentVerifierCredential = createServerFn({ method: "POST" 
     const actorUserId = await requireConfiguredOwner();
     const env = bindings();
     const db = requireDatabase();
-    const secretStore = createAgentVerifierSecretEnvelopeStore(db, env);
+    const secretStore = await createAgentVerifierSecretEnvelopeStore(db, env);
     const issued = await provisionVerifierCredential(db, secretStore, {
       verifierId: data.verifierId,
       verifierVersion: data.verifierVersion,
