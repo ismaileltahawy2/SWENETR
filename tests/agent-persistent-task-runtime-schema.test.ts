@@ -382,6 +382,13 @@ describe("persistent agent task runtime migration 0186", () => {
       leaseToken:"not-the-lease-token",idempotencyKey:"no-approval:authorize:idem",
     });
     expect(wrongToken.status).toBe("not_authorized");
+    const wrongPrincipal=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),{
+      authenticated:true as const,workloadId:"workload:other",agentId:"agent:test",
+    },{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:wrong-principal",
+    });
+    expect(wrongPrincipal.status).toBe("not_found");
 
     const rollbackNow=Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('audit:no-approval:collision','system','test','test.preexisting','test','test','{}',?,'no-approval:rollback:idem:audit',?)")
@@ -457,6 +464,27 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:1});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.effect.authorized_without_approval' AND entity_id=?").get(prepared.effectId))
       .toEqual({count:1});
+
+    const stalePrepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"capability will be deprecated"},
+      expiresAtEpochSeconds:Math.floor(Date.now()/1000)+60,
+      idempotencyKey:"effect:no-approval:stale-capability",
+    });
+    expect(stalePrepared.status).toBe("prepared");
+    if(stalePrepared.status!=="prepared") return;
+    db.query("UPDATE agent_capability_definitions SET status='deprecated' WHERE capability_id='cap:test'").run();
+    const staleCapability=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:stalePrepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:stale-capability:authorize",
+    });
+    expect(staleCapability.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(stalePrepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(stalePrepared.effectId))
+      .toEqual({count:0});
   });
 
   test("reconciles a running mission back to ready when queued work remains", async () => {
