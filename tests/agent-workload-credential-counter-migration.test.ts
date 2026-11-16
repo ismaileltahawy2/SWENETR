@@ -31,6 +31,8 @@ describe("workload credential counter initialization guard", () => {
 
     db.exec(migration("0223_agent_workload_credential_version_allocator.sql"));
     db.exec(migration("0231_agent_workload_credential_counter_initialization_guard.sql"));
+    db.exec(migration("0235_agent_workload_counter_upsert_initialization_compatibility.sql"));
+    db.exec(migration("0238_agent_workload_counter_reject_replace.sql"));
 
     expect(db.query(`
       SELECT next_version FROM agent_workload_credential_version_counters
@@ -60,5 +62,14 @@ describe("workload credential counter initialization guard", () => {
       { agent_id: "agent:legacy", next_version: 6 },
       { agent_id: "agent:new", next_version: 2 },
     ]);
+    expect(() => db?.query(`
+      INSERT OR REPLACE INTO agent_workload_credential_version_counters
+        (agent_id,next_version,updated_at_epoch_seconds)
+      VALUES ('agent:legacy',2,101)
+    `).run()).toThrow(/counters are retained/);
+    expect(db.query(`
+      SELECT next_version FROM agent_workload_credential_version_counters
+      WHERE agent_id='agent:legacy'
+    `).get()).toEqual({ next_version: 6 });
   });
 });
