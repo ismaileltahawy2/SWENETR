@@ -38,11 +38,7 @@ describe("agent control-plane API boundary", () => {
     const start = api.indexOf("export const revokeAgentWorkloadCredential");
     const handler = api.slice(start);
     expect(start).toBeGreaterThanOrEqual(0);
-    expect(api).toContain('import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server"');
     expect(handler).toContain("requireSameOriginRequest()");
-    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
-    expect(handler).toContain('setResponseHeader("Pragma", "no-cache")');
-    expect(handler.indexOf('setResponseHeader("Cache-Control", "private, no-store")')).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(api).toContain('getRequestHeader("origin")');
     expect(api).toContain('getRequestHeader("host")');
@@ -58,6 +54,10 @@ describe("agent control-plane API boundary", () => {
     const start = api.indexOf("export const provisionAgentVerifierCredential");
     const handler = api.slice(start);
     expect(start).toBeGreaterThanOrEqual(0);
+    expect(api).toContain('import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server"');
+    expect(handler).toContain('setResponseHeader("Cache-Control", "private, no-store")');
+    expect(handler).toContain('setResponseHeader("Pragma", "no-cache")');
+    expect(handler.indexOf('setResponseHeader("Cache-Control", "private, no-store")')).toBeLessThan(handler.indexOf("await provisionVerifierCredential("));
     expect(handler).toContain("requireSameOriginRequest()");
     expect(handler).toContain("await requireConfiguredOwner()");
     expect(handler.indexOf("requireSameOriginRequest()")).toBeLessThan(handler.indexOf("await requireConfiguredOwner()"));
