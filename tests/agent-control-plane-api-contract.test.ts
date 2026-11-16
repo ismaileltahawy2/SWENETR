@@ -261,4 +261,14 @@ describe("agent control-plane API boundary", () => {
     expect(page).toContain("تحميل معرّفات المفاتيح القديمة المهيأة");
   });
 
+
+  test("distinguishes a missing retiring-key binding from an empty configured map", () => {
+    const start = api.indexOf("export const listConfiguredAgentEnvelopeRetiringRootKeyIds");
+    const handler = api.slice(start);
+    expect(handler).toContain("retiringKeyMapConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS)");
+    expect(handler).toContain("activeRootKeyIdConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID)");
+    expect(page).toContain("خريطة المفاتيح القديمة غير مهيأة");
+    expect(page).toContain("معرّف المفتاح النشط غير مهيأ");
+  });
+
 });
