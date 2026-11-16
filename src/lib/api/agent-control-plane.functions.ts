@@ -3,6 +3,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
+import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1134,3 +1135,14 @@ export const getAgentRuntimeHealth = createServerFn({ method: "GET" }).handler(a
     canReadAgentRuntimeHealth: true,
   });
 });
+
+
+/** Read-only quarantined-task inbox; authority is derived from the live session and exact reviewer grants. */
+export const listMyAgentTaskReviewInbox = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const reviewerId = await requireAuthenticatedAgentReviewer();
+    return readAgentTaskReviewInbox(requireDatabase(), {
+      authenticated: true,
+      userId: reviewerId,
+    }, { limit: 50 });
+  });
