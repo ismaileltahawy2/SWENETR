@@ -59,6 +59,10 @@ const versionAllocatorIdentityImmutableMigration = readFileSync(
   join(import.meta.dir, "../migrations/0236_agent_verifier_credential_allocator_identity_immutable.sql"),
   "utf8",
 );
+const versionReservationNoReplaceMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0237_agent_verifier_credential_reservations_reject_replace.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -239,6 +243,7 @@ function seed() {
   sqlite.exec(versionAllocatorRetentionMigration);
   sqlite.exec(versionAllocatorSingleStepMigration);
   sqlite.exec(versionAllocatorIdentityImmutableMigration);
+  sqlite.exec(versionReservationNoReplaceMigration);
 }
 
 beforeEach(() => {
@@ -269,6 +274,11 @@ describe("encrypted verifier credential secret envelopes", () => {
         AND verifier_version='1.0.0'
         AND credential_version=1
     `).run()).toThrow(/immutable/);
+    expect(() => sqlite.query(`
+      INSERT OR REPLACE INTO agent_verifier_credential_version_reservations
+        (verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds)
+      VALUES ('verifier:provider-readback','1.0.0',1,?)
+    `).run(now() + 1)).toThrow(/immutable/);
     expect(sqlite.query(`
       SELECT verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds
       FROM agent_verifier_credential_version_reservations
