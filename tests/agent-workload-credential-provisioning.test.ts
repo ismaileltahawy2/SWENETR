@@ -428,6 +428,16 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(secrets.size).toBe(0);
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
       .toEqual({count:0});
+    expect(sqlite.query("SELECT next_version FROM agent_workload_credential_version_counters WHERE agent_id='agent:provision-test'").get())
+      .toEqual({ next_version: 2 });
+    const recovered = await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      idempotencyKey: "provision-after-partial-failure-0001",
+    });
+    expect(recovered.credentialVersion).toBe(2);
   });
 
   test("surfaces an explicit quarantine warning when partial secret cleanup fails", async () => {
@@ -501,6 +511,16 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(secrets.size).toBe(0);
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
       .toEqual({count:0});
+    expect(sqlite.query("SELECT next_version FROM agent_workload_credential_version_counters WHERE agent_id='agent:provision-test'").get())
+      .toEqual({ next_version: 2 });
+    const recovered = await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      idempotencyKey: "provision-after-batch-failure-0001",
+    });
+    expect(recovered.credentialVersion).toBe(2);
   });
 
   test("rejects credential lifetimes outside the short-lived policy", async () => {
