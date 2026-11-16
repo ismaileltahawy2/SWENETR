@@ -389,6 +389,40 @@ describe("independent verifier bearer authentication", () => {
     expect(resolved).toBe(false);
   });
 
+  test("provisions and authenticates a verifier credential through the encrypted D1 adapter", async () => {
+    const timestamp = now();
+    const rootKey = crypto.getRandomValues(new Uint8Array(32));
+    const store = new D1AgentVerifierSecretEnvelopeStore(makeD1Adapter(sqlite), {
+      rootKeyId: "verifier-integration-root",
+      rootKeyBase64Url: Buffer.from(rootKey).toString("base64url"),
+    }, () => timestamp);
+    const issued = await provisionAgentVerifierCredential(
+      makeD1Adapter(sqlite), store, {
+        verifierId: "verifier:provider-readback",
+        verifierVersion: "1.0.0",
+        verifierGrantId: "verifier-grant:exact",
+        attemptId: "attempt:exact",
+        effectId: "effect:exact",
+        issuer: "swenetr-verifier-issuer",
+        audience: "swenetr-effect-verification",
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-envelope-integration-0001",
+        nowEpochSeconds: timestamp,
+      },
+    );
+    const principal = await verifyAgentVerifierBearerCredential(
+      makeD1Adapter(sqlite), "Bearer " + issued.bearerToken, store,
+      "swenetr-verifier-issuer", "swenetr-effect-verification",
+    );
+    expect(principal?.verifierId).toBe("verifier:provider-readback");
+    expect(principal?.verifierGrantId).toBe("verifier-grant:exact");
+    expect(principal?.attemptId).toBe("attempt:exact");
+    expect(principal?.effectId).toBe("effect:exact");
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes WHERE credential_reference=?",
+    ).get(issued.credentialReference)).toEqual({ count: 1 });
+  });
+
   test("provisions a short-lived credential only for the exact live attempt and grant", async () => {
     const timestamp = now();
     let storedReference = "";
