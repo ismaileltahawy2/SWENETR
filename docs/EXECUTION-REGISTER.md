@@ -5810,3 +5810,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Hardened evidence replay: the attempt-plus-canonical-evidence digest idempotency key returns the existing immutable evidence record on an exact replay.
 - [x] Hardened revocation recovery: if D1 revocation succeeds but secret-store deletion fails, a later call retries deletion for the already-revoked credential; D1 authority remains revoked during the outage.
 - [ ] CircleCI for the latest idempotency and cleanup-retry regression commit `098af0a1375372dfe068612856c836867c4cbe78` is pending.
+
+
+### Atomic effect finalization — 2026-11-16
+
+- [x] Added `src/lib/agents/commit-verified-agent-effect.server.ts` to finalize an exact external effect only from an authenticated verifier principal and immutable `confirmed_applied` evidence.
+- [x] Rechecks active verifier/grant, exact scope, implementation digest, trust-domain separation, task/lease state and immutable effect/payload digests; commits attempt, effect and audit event in one D1 batch.
+- [x] Allows live execution finalization or read-only reconciliation from `outcome_unknown` while the task is in `needs_human_review`; no task resume and no external retry.
+- [x] Extended persistent runtime regression coverage for wrong grant, trust-domain mismatch, exact commit and idempotent replay.
+- [ ] CI for the latest implementation/test checkpoint is pending; do not mark the tests as passed until the exact branch-head commit is green.
+- [ ] Local Bun execution, production D1 behavior, provider adapter and production secret-store integration remain unverified and disabled.
