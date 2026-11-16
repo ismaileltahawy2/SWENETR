@@ -51,6 +51,10 @@ const versionAllocatorRetentionMigration = readFileSync(
   join(import.meta.dir, "../migrations/0233_agent_verifier_credential_allocator_no_delete.sql"),
   "utf8",
 );
+const versionAllocatorSingleStepMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0234_agent_verifier_credential_allocator_single_step.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -229,6 +233,7 @@ function seed() {
   sqlite.exec(versionReservationAllocatorBindingMigration);
   sqlite.exec(versionAllocatorInitializationMigration);
   sqlite.exec(versionAllocatorRetentionMigration);
+  sqlite.exec(versionAllocatorSingleStepMigration);
 }
 
 beforeEach(() => {
@@ -290,6 +295,24 @@ describe("encrypted verifier credential secret envelopes", () => {
     `).get()).toEqual({ last_version: 2 });
     expect(() => sqlite.query(`
       UPDATE agent_verifier_credential_version_allocators
+      SET last_version=4
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).run()).toThrow(/advance exactly one version/);
+    expect(sqlite.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 2 });
+    sqlite.query(`
+      UPDATE agent_verifier_credential_version_allocators
+      SET last_version=3
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).run();
+    expect(sqlite.query(`
+      SELECT last_version FROM agent_verifier_credential_version_allocators
+      WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
+    `).get()).toEqual({ last_version: 3 });
+    expect(() => sqlite.query(`
+      UPDATE agent_verifier_credential_version_allocators
       SET last_version=1
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
     `).run()).toThrow(/cannot decrease/);
@@ -300,7 +323,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     expect(sqlite.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
-    `).all()).toEqual([{ credential_version: 1 }, { credential_version: 2 }]);
+    `).all()).toEqual([{ credential_version: 1 }, { credential_version: 2 }, { credential_version: 3 }]);
   });
 
   test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
