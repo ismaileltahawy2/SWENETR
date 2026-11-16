@@ -319,7 +319,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     expect(sqlite.query(`
       SELECT last_version FROM agent_verifier_credential_version_allocators
       WHERE verifier_id='verifier:provider-readback' AND verifier_version='1.0.0'
-    `).get()).toEqual({ last_version: 2 });
+    `).get()).toEqual({ last_version: 3 });
     expect(sqlite.query(`
       SELECT credential_version FROM agent_verifier_credential_version_reservations
       ORDER BY credential_version
