@@ -17,13 +17,14 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 ## 3. Ordered implementation slices
 
 ### HR3a — Snapshot persistence service
-- Accept only the task identifier and server time; resolve mission and tenant from the database.
-- Call the read-only HR2b aggregator and persist its canonical snapshot in one guarded write path.
-- Create or reuse the exact reconciliation case under a unique task binding.
-- Persist snapshot JSON, digest, classification, counts, observation interval and source-version fields.
-- Rely on the existing database guards for next-version sequencing, unchanged quarantined task binding, and ready/blocked classification.
-- Treat stale task versions, duplicate idempotency keys, concurrent refreshes and source invalidation as explicit conflict outcomes.
-- Never accept a caller-supplied classification, digest, tenant, mission, effect list, or reviewer identity.
+- [x] Implemented in `src/lib/agents/persist-agent-task-reconciliation-evidence.server.ts`; CircleCI `verify` passed for commit `73a3b1b5e0615c65ecc6471f216db6f736306d2c`.
+- [x] Accepts only task identifier, idempotency key and server time; mission and tenant are resolved from the database.
+- [x] Calls the read-only HR2b aggregator and persists its canonical snapshot in one guarded D1 batch.
+- [x] Creates or reuses the exact reconciliation case under its unique task binding.
+- [x] Persists snapshot JSON, digest, classification, counts, observation interval and source-version fields.
+- [x] Relies on existing database guards for next-version sequencing, unchanged quarantined task binding, and ready/blocked classification.
+- [x] Treats duplicate idempotency keys as deterministic replay/conflict and stale/concurrent writes as fail-closed conflicts; source invalidation remains enforced by HR2c triggers.
+- [x] Never accepts caller-supplied classification, digest, tenant, mission, effect list, or reviewer identity.
 
 ### HR3b — Server-owned snapshot verifier
 - Replace the boolean callback with a database-backed verifier.
