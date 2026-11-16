@@ -1,7 +1,7 @@
 # HR3d — Durable Mission Cancellation Request and Evidence Contract
 Date: 2026-11-16
 Branch: `fix/commission-reserve-terminal-states`
-Status: Architecture contract proposal; not implemented; no migration or route exposure authorized.
+Status: Initial SQLite persistence schema implemented and CI-tested; request/decision APIs, live quiescence verification, and finalization are not implemented or exposed.
 
 ## 1. Problem and scope
 
@@ -134,7 +134,29 @@ evidence and expose the precise blocked reason to authorized reviewers.
 9. Keep cancellation disabled in the HR3 resolver until every preceding gate
    passes and migration 0210 is updated with equivalent database-level guards.
 
-## 7. Current operational boundary
+## 7. Implemented persistence slice (repository only)
+
+Migration `0211_agent_mission_cancellation_requests.sql` adds immutable request,
+decision, and event records. Request creation is constrained to the exact
+persisted mission requester, tenant, and current plan digest. A decision is
+constrained to a separate human reviewer grant bound to the exact mission,
+tenant, `approve_cancellation` operation, and mission policy version; the
+requester cannot approve their own request. Request/decision/event records
+reject update and delete. The decision trigger also rejects a request when
+task, dispatch, lease, task-event, or execution-attempt evidence shows activity
+at or after request creation.
+
+The integration test proves request persistence does not change mission state,
+self-approval is rejected, an independent exact-scope reviewer can record a
+decision, records remain immutable, and post-request task activity blocks a
+decision. This is an initial stale-evidence fence, not a substitute for a
+canonical atomic quiescence snapshot across all provider/effect state.
+
+The schema deliberately does not finalize cancellation, cancel tasks, revoke
+leases, stop workers, or reverse external effects. The current HR3 resolver
+continues to reject `cancelled`.
+
+## 8. Current operational boundary
 
 Migration 0210 continues to reject `cancelled` review records. The current
 snapshot resolver remains failure-only. This document does not authorize
