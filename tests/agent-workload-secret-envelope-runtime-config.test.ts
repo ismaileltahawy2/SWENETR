@@ -4,6 +4,7 @@ import { createAgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/create
 
 const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value))
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+const binding = (value: string) => ({ get: async () => value });
 
 function makeDb(capture: { sql?: string; values?: unknown[] }): D1Database {
   return {
@@ -18,42 +19,49 @@ function makeDb(capture: { sql?: string; values?: unknown[] }): D1Database {
   } as unknown as D1Database;
 }
 
-describe("Worker envelope root-key configuration", () => {
-  test("fails closed when active root-key configuration is missing", () => {
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {}))
-      .toThrow("root-key ID is not configured");
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+describe("Cloudflare Secrets Store envelope root-key configuration", () => {
+  test("fails closed when the active key ID or binding is missing", async () => {
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {}))
+      .rejects.toThrow("root-key ID is not configured");
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
-    })).toThrow("root key is not configured");
+    })).rejects.toThrow("Secrets Store binding is not configured");
   });
 
-  test("rejects malformed, oversized and non-object retiring-key configuration", () => {
+  test("fails closed when Secrets Store lookup rejects", async () => {
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: { get: async () => { throw new Error("private provider detail"); } },
+    })).rejects.toThrow("Secrets Store lookup failed");
+  });
+
+  test("rejects malformed, oversized and non-object retiring-key configuration", async () => {
     const base = {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v2",
-      SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL: encode(crypto.getRandomValues(new Uint8Array(32))),
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(encode(crypto.getRandomValues(new Uint8Array(32)))),
     };
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
-      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON: "{broken",
-    })).toThrow("valid JSON");
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
-      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON: "[]",
-    })).toThrow("JSON object");
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
-      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON: JSON.stringify({ "bad|id": encode(new Uint8Array(32)) }),
-    })).toThrow("invalid entry");
-    expect(() => createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
-      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON: "x".repeat(16_385),
-    })).toThrow("exceeds the supported size");
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding("{broken"),
+    })).rejects.toThrow("valid JSON");
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding("[]"),
+    })).rejects.toThrow("JSON object");
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding(JSON.stringify({ "bad|id": encode(new Uint8Array(32)) })),
+    })).rejects.toThrow("invalid entry");
+    await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+      ...base, SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding("x".repeat(16_385)),
+    })).rejects.toThrow("exceeds the supported size");
   });
 
-  test("uses the active protected Worker key and accepts bounded retiring keys", async () => {
+  test("uses active and bounded retiring keys resolved from Secrets Store", async () => {
     const capture: { sql?: string; values?: unknown[] } = {};
     const active = encode(crypto.getRandomValues(new Uint8Array(32)));
     const retiring = encode(crypto.getRandomValues(new Uint8Array(32)));
-    const store = createAgentWorkloadSecretEnvelopeStore(makeDb(capture), {
+    const store = await createAgentWorkloadSecretEnvelopeStore(makeDb(capture), {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v2",
-      SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL: active,
-      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON: JSON.stringify({ "root-v1": retiring }),
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(active),
+      SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS: binding(JSON.stringify({ "root-v1": retiring })),
     });
     await store.put({
       reference: "swenetr/agent-workloads/runtime-config/v1",
@@ -66,10 +74,22 @@ describe("Worker envelope root-key configuration", () => {
     expect(capture.values?.[3]).toBe("root-v2");
   });
 
+  test("does not retain a resolved key binding between factory invocations", async () => {
+    let reads = 0;
+    const key = encode(crypto.getRandomValues(new Uint8Array(32)));
+    const config = {
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: { get: async () => { reads += 1; return key; } },
+    };
+    await createAgentWorkloadSecretEnvelopeStore(makeDb({}), config);
+    await createAgentWorkloadSecretEnvelopeStore(makeDb({}), config);
+    expect(reads).toBe(2);
+  });
+
   test("rejects a configured root key that is not exactly 256 bits", async () => {
-    const store = createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
+    const store = await createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-invalid",
-      SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL: encode(new Uint8Array(16)),
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding(encode(new Uint8Array(16))),
     });
     await expect(store.put({
       reference: "swenetr/agent-workloads/invalid-root/v1",
