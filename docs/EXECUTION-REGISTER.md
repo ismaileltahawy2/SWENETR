@@ -5961,3 +5961,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Public recommendations now match journey-resolution guards for aggregate zero stock, exactly one open episode, merchant ownership, canonical identity and verified manufacturing year on initial and recursive route edges.
 - [x] Local Worker/D1 regression verifies routes disappear from public recommendations after an intermediate or independent merchant regains positive aggregate inventory.
 - [x] CircleCI verify passed at implementation commit `a0bce8d6e4b4007a03f36f81110c567ad0cefccf` and test commit `4fb713ef0f3c03116a28a1c4ad8c79a5d1d7a3df`.
+
+
+### Stockout route creation atomicity and terminal attempt Worker RPC evidence — 2026-11-16
+
+- [x] Concurrent same-origin route creation commits one contiguous attempt and one paired notification set; CircleCI passed at `ade877aeb6d1e05828272cffff61b418ccf02b3a`.
+- [x] Foreign-merchant replay of an existing route idempotency key is denied without route identity disclosure or ledger mutation; CircleCI passed at `db493a036a9f0401ff2f73a342bdb135df9c8b0d`.
+- [x] Injected receiver-notification failure rolls back route creation and both notification writes; CircleCI passed at `5c21fc00d131c6fc2c5e1dc9dfff777648c4b832`.
+- [x] Third route attempt writes both notifications, hides the origin listing, and exact terminal replay does not duplicate effects; CircleCI passed at `9502882c14cc51296c574510ff009c5300987984`.
+- [ ] Financial reward settlement/release remains a separate gate; these route tests perform no payout or production activation.
