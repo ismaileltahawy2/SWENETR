@@ -7,6 +7,7 @@ const api = readFileSync(
   "utf8",
 );
 const page = readFileSync(join(import.meta.dir, "../src/routes/agents.tsx"), "utf8");
+const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-approvals.tsx"), "utf8");
 
 describe("agent control-plane API boundary", () => {
   test("derives owner authority from a live server-side session and protected owner binding", () => {
@@ -84,6 +85,10 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("userId: reviewerId");
     expect(handler).toContain("{ limit: 50 }");
     expect(handler).not.toContain("resolveAgentTaskReview");
+    expect(reviewerPage).toContain("listMyAgentTaskReviewInbox");
+    expect(reviewerPage).toContain("المهام المعزولة للمراجعة البشرية");
+    expect(reviewerPage).toContain("هذه المرحلة للقراءة فقط");
+    expect(reviewerPage).not.toContain("resolveAgentTaskReview");
   });
 
 });
