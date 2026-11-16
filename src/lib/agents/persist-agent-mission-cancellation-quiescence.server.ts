@@ -51,7 +51,9 @@ export async function persistAgentMissionCancellationQuiescence(
       evidenceVersion:prior.evidence_version,snapshotSha256:prior.snapshot_sha256};
   }
 
-  const assessment=await readAgentMissionCancellationQuiescence(db,{\n    authenticated:true,tenantId:writer.tenantId,canReadCancellationQuiescence:true,\n  },{
+  const assessment=await readAgentMissionCancellationQuiescence(db,{
+    authenticated:true,tenantId:writer.tenantId,canReadCancellationQuiescence:true,
+  },{
     missionId:input.missionId,decisionId:input.decisionId,
   });
   if(assessment.status!=="available") return {status:assessment.status};
