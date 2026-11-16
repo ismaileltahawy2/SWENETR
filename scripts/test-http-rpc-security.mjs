@@ -1197,6 +1197,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027';"]);
   const persistedRouteId = persistedRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!persistedRouteId) throw new Error("Could not recover the persisted route ID for routed checkout: " + persistedRouteIdOutput);
+  const foreignMerchantReplay = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000027",
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (foreignMerchantReplay.response.status >= 500 || foreignMerchantReplay.okValue?.s !== 3
+    || foreignMerchantReplay.body.includes(persistedRouteId)) {
+    throw new Error("A different merchant learned the existing route identity or received a successful replay: HTTP " + foreignMerchantReplay.response.status + " " + foreignMerchantReplay.body.slice(0, 900));
+  }
+  const foreignMerchantReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027')||'|'||(SELECT COUNT(*) FROM user_notifications WHERE route_id='" + persistedRouteId + "' AND kind='stockout_referral' AND user_id IS NOT NULL);"]);
+  if (!foreignMerchantReplayState.includes("1|2")) throw new Error("Foreign-merchant idempotency replay changed the existing route or notification evidence: " + foreignMerchantReplayState);
   const fourHopStartKey = "10000000-0000-4000-8000-000000000051";
   const fourHopStart = await postServerFunction(findRpcId("startStockoutRouteJourney"), {
     routeId: persistedRouteId,
