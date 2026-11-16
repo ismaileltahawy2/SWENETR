@@ -87,8 +87,10 @@ Implement repository code and tests first. Production D1 migration, API/UI expos
 - Added `src/lib/agents/authorize-no-approval-agent-effect.server.ts`. It authenticates the server-verified workload principal, checks the lease token hash, revalidates the live authority tuple, verifies payload/effect digests, supports idempotent replay, and performs no external execution.
 - Extended `read-authorized-agent-effect.server.ts` to return a no-approval payload only when the exact immutable authorization record exists and all live authority checks still pass. Human/owner approval checks remain separate and unchanged.
 - Added regression coverage for direct SQL bypass rejection, authorization without approval metadata, immutable authorization evidence, matching audit atomicity, replay, wrong lease token, read-gate validation, one-shot execution attempt, and rejection of the no-approval path for a human-review effect.
-- Exact-head CircleCI `ci/circleci: verify` passed for test commit `efc7e0e6bc6ea1ae8abddb8347c819b1c98e2580`.
+- Exact-head CircleCI `ci/circleci: verify` passed for final regression commit `37cbfa1c694ddf680a9bad97d4173f1f53c3da60`.
 
-Remaining test expansion: isolated negative cases for each stale/revoked authority dimension, concurrent authorization races, audit-insert failure rollback, and direct-SQL attempts to forge a mismatched authorization/audit pair. Do not claim those individual cases are covered yet.
+Remaining test expansion: isolated negative cases for each stale/revoked authority dimension and direct-SQL attempts to forge a mismatched authorization/audit pair. Concurrent same-key authorization and audit-insert failure rollback are now covered by the regression suite.
 
 Production D1 migration, public API/UI exposure, provider adapter execution, commerce writes, wallet/commission settlement and deployment remain unperformed and unauthorized.
+
+The concurrency test runs two same-key authorization calls together and requires one `authorized` plus one `already_authorized` result, with one immutable authorization row and one execution attempt. The rollback test preoccupies the derived audit idempotency key, forces the audit insert to fail, and verifies that the D1 transaction leaves the effect `prepared` with no authorization row.
