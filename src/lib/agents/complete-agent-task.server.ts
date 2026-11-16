@@ -6,6 +6,7 @@
  * it does not execute effects or infer that an external outcome is safe.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { syncAgentMissionAggregateForTask } from "./sync-agent-mission-aggregate.server";
 
 export interface CompleteAgentTaskInput {
   readonly taskId: string;
@@ -21,7 +22,7 @@ export interface CompleteAgentTaskInput {
 }
 
 export type CompleteAgentTaskResult =
-  | { readonly status: "succeeded"; readonly resultSha256: string }
+  | { readonly status: "succeeded"; readonly resultSha256: string; readonly missionAggregateSync: "updated" | "unchanged" | "pending" }
   | { readonly status: "rejected" | "invalid_request" };
 
 interface CompletionRow {
@@ -223,5 +224,6 @@ export async function completeAgentTask(
       batch.some(result => (result.meta?.changes ?? 0) !== 1)) {
     return { status: "rejected" };
   }
-  return { status: "succeeded", resultSha256 };
+  const aggregate = await syncAgentMissionAggregateForTask(db,input.taskId);
+  return { status: "succeeded", resultSha256, missionAggregateSync: aggregate.status==="updated" || aggregate.status==="unchanged" ? aggregate.status : "pending" };
 }
