@@ -384,6 +384,7 @@ describe("persistent agent task runtime migration 0186", () => {
       event:"agent.effect.authorized_without_approval",authorizationId:"manual:bad-audit",
       effectId:prepared.effectId,workloadId:"workload:test",agentId:"agent:test",
       leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      grantId:"grant:test",policyDecisionId:"decision:test",
       effectSha256:prepared.effectSha256,payloadSha256:prepared.payloadSha256,
       approvalClass:"none",adapterInvoked:false,
     });
