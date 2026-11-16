@@ -362,15 +362,6 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(result.summary.dispatched).toHaveLength(1);
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:dependent-scheduler'").get())
       .toEqual({status:"queued"});
-    expect(db.query("SELECT mission_id,decision_id FROM agent_mission_cancellation_execution_fences").all())
-      .toEqual([{mission_id:"mission:test",decision_id:decision.decisionId}]);
-    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=heartbeat_at_epoch_seconds+1,expires_at_epoch_seconds=expires_at_epoch_seconds+1 WHERE lease_id=?")
-      .run(claimed.leaseId);
-    expect(() => db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,status,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("dispatch:after-fence","task:test","workload:test","grant:test","decision:test",2,"issued",now,now+120,"dispatch:after-fence:idem")).toThrow();
-    expect(() => db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("lease:after-fence","task:test",dispatched.dispatchId,"workload:test",2,"f".repeat(64),now,now,now+120)).toThrow();
-    expect(() => db.query("UPDATE agent_tasks SET status=? WHERE task_id=?").run("running","task:test")).toThrow();
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"running"});
     expect(db.query("SELECT from_status,to_status,reason_code FROM agent_mission_events WHERE mission_id='mission:test'").get())
@@ -2954,6 +2945,15 @@ describe("read-only task reconciliation evidence aggregation", () => {
       ]);
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"queued"});
+    expect(db.query("SELECT mission_id,decision_id FROM agent_mission_cancellation_execution_fences").all())
+      .toEqual([{mission_id:"mission:test",decision_id:decision.decisionId}]);
+    db.query("UPDATE agent_task_leases SET heartbeat_at_epoch_seconds=heartbeat_at_epoch_seconds+1,expires_at_epoch_seconds=expires_at_epoch_seconds+1 WHERE lease_id=?")
+      .run(claimed.leaseId);
+    expect(() => db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,status,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("dispatch:after-fence","task:test","workload:test","grant:test","decision:test",2,"issued",now,now+120,"dispatch:after-fence:idem")).toThrow();
+    expect(() => db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("lease:after-fence","task:test",dispatched.dispatchId,"workload:test",2,"f".repeat(64),now,now,now+120)).toThrow();
+    expect(() => db.query("UPDATE agent_tasks SET status=? WHERE task_id=?").run("running","task:test")).toThrow();
     expect(await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },input)).toEqual({...decision,status:"already_decided"});
