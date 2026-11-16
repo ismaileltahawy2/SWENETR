@@ -299,3 +299,26 @@ A direct source inspection found that the apparent `approval_class='none'` route
 Accordingly, the dedicated cancellation-preservation E2E must not use `cap:test` as originally suggested in §16.2. Use a real, explicitly approved human/owner effect path with the live scoped approval record, while keeping the task's execution lease live through independent verification and commit. Do not work around this gate with direct SQL status changes.
 
 This is a separate runtime design gap to resolve before enabling no-approval effects. It is not necessary to weaken the gate or expand this cancellation test to cover that feature. The E2E can remain on the currently supported approval path.
+
+
+### 16.4 Dedicated committed-effect cancellation E2E — implemented and CI-verified
+
+Test added to `tests/agent-persistent-task-runtime-schema.test.ts`:
+`mission cancellation preserves a committed independently verified effect on a succeeded task`.
+
+The integration sequence uses real runtime services:
+1. Creates a task with exact tenant/resource capability and a live dispatch/lease.
+2. Prepares a human-approved effect, persists the exact approval fixture, and begins execution under the live lease.
+3. Adds an independent authoritative read-back observation bound to the exact attempt/effect/payload hashes and verifier grant.
+4. Commits through `commitVerifiedAgentEffect`, then completes the task through `completeAgentTask`.
+5. Keeps another task queued so mission aggregation remains `ready` rather than terminal.
+6. Requests mission cancellation, obtains a separate reviewer decision, persists fresh quiescence evidence and finalizes through the cancellation services.
+7. Asserts the committed task remains `succeeded`, the queued task becomes `cancelled`, the mission becomes `cancelled`, and the committed effect intent, attempt, verification evidence and commit audit record are unchanged. It also asserts exactly one attempt exists for the effect.
+
+<badge>CircleCI verify passed</badge> Commit: `398e6c02caf076f176a8cb5d19bc9092037d2f20`.
+
+The test does not call a real external provider; the provider read-back is a schema-constrained immutable test fixture, while effect commitment and task completion are exercised through their production service implementations. This distinction is deliberate and must remain explicit.
+
+The earlier §16.2 suggestion to use `cap:test` is superseded by §16.3: current `readAuthorizedAgentEffect` rejects `approval_class='none'`, so the E2E correctly uses the currently supported human-approved path. The no-approval execution path remains a separate runtime design gap.
+
+No API/UI wiring, production D1 migration or deployment is included.
