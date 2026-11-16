@@ -27,11 +27,12 @@ HR3 must remove the arbitrary boolean trust boundary. A route or caller must nev
 - [x] Never accepts caller-supplied classification, digest, tenant, mission, effect list, or reviewer identity.
 
 ### HR3b — Server-owned snapshot verifier
-- Replace the boolean callback with a database-backed verifier.
-- Require exact `case_id`, `task_id`, `mission_id`, `tenant_id`, `evidence_version` and `evidence_snapshot_hash`.
-- Verify that the case is currently `ready_for_review`, the task remains `needs_human_review`, and the case pointer still matches the requested version and hash.
-- Require the persisted classification to be `no_effect_proven` or `no_effects_prepared`; applied, partial, unknown and integrity-error evidence must never authorize terminal resolution.
-- Recheck task source version, policy version, tenant binding, lease fencing and live dispatch facts. A stale or uncertain read returns conflict/unknown.
+- [x] Implemented as `src/lib/agents/verify-agent-task-reconciliation-snapshot.server.ts`; CircleCI `verify` passed for commit `d749ee9d07d758af542cb00082936393bf763e1a` (restored known-good source also passed at `f89cf2e755dc576b61bead2b8395b79a4705c5a7`).
+- [x] Provides a database-backed verifier independent of caller-supplied Boolean callbacks.
+- [x] Requires exact `case_id`, `task_id`, `mission_id`, `tenant_id`, `evidence_version` and `evidence_snapshot_hash`.
+- [x] Verifies that the case is currently `ready_for_review`, the task remains `needs_human_review`, and the case pointer still matches the requested version and hash.
+- [x] Allows only persisted `no_effect_proven` or `no_effects_prepared`; applied, partial, unknown and integrity-error evidence never authorize terminal resolution.
+- [x] Rechecks task source version, policy version, tenant binding, active lease fencing, immutable JSON digest and re-derived evidence at the original observation boundary. A stale or uncertain read fails closed.
 
 ### HR3c — Resolution compare-and-set
 - Preserve server-session reviewer identity and exact, currently active reviewer-grant scope.
