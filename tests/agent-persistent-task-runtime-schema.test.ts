@@ -20,6 +20,7 @@ import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
 import { resolveAgentTaskReview } from "../src/lib/agents/resolve-agent-task-review.server";
+import { readAgentTaskReconciliationEvidence } from "../src/lib/agents/read-agent-task-reconciliation-evidence.server";
 import { readAgentTaskResult } from "../src/lib/agents/read-agent-task-result.server";
 import { dispatchReadyMissionTasks } from "../src/lib/agents/dispatch-ready-mission-tasks.server";
 import { syncAgentMissionAggregate } from "../src/lib/agents/sync-agent-mission-aggregate.server";
@@ -1610,3 +1611,44 @@ describe("agent task reconciliation evidence migration 0208", () => {
 });
 
 
+
+
+describe("read-only task reconciliation evidence aggregation", () => {
+  test("returns a deterministic no-effects-prepared snapshot without writing evidence", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+
+    const first=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    expect(first.status).toBe("available");
+    if(first.status!=="available") return;
+    expect(first.snapshot).toMatchObject({
+      schemaVersion:"hr1.v1",
+      task:{
+        taskId:"task:test",missionId:"mission:test",tenantId:"tenant:test",
+        status:"needs_human_review",inputSha256:"d".repeat(64),
+        updatedAtEpochSeconds:now,executionStartedAtEpochSeconds:null,policyVersion:"policy-v1",
+      },
+      aggregateClassification:"no_effects_prepared",
+      effects:[],leases:[],dispatches:[],
+      effectCount:0,attemptCount:0,verificationCount:0,
+      observedFromEpochSeconds:now,observedThroughEpochSeconds:now,
+    });
+    expect(first.snapshot.evidenceSha256).toMatch(/^[a-f0-9]{64}$/);
+
+    const replay=await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",now);
+    expect(replay).toEqual(first);
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_cases").get())
+      .toEqual({count:0});
+  });
+
+  test("rejects invalid, missing and non-quarantined task requests", async () => {
+    expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"",100))
+      .toEqual({status:"invalid_request"});
+    expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:missing",100))
+      .toEqual({status:"not_found"});
+    expect(await readAgentTaskReconciliationEvidence(makeD1Adapter(db),"task:test",100))
+      .toEqual({status:"not_quarantined"});
+  });
+});
