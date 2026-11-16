@@ -1,0 +1,126 @@
+# HR3i — Mission cancellation quiescence and finalization contract
+
+**Date:** 2026-11-16  
+**Status:** Architecture contract only; implementation is not authorized by this document.  
+**Scope:** Repository-level design and tests only. No production migration, deployment, route exposure, worker activation, provider call, or runtime cancellation.
+
+## 1. Purpose and boundary
+
+HR3f persists a cancellation request. HR3g invalidates that request when execution evidence changes. HR3h records an independent human approval or rejection against the exact request snapshot.
+
+An approved decision is authorization to proceed to a separately verified cancellation protocol. It is not proof that work has stopped, that external effects are absent, or that the mission may be marked cancelled.
+
+Cancellation finalization must be a separate server-owned operation with its own immutable quiescence snapshot, compare-and-set, and append-only lifecycle event.
+
+## 2. Non-negotiable invariants
+
+1. Request, reviewer decision, execution fence, quiescence proof, and finalization are distinct durable facts.
+2. The mission requester cannot approve their own request. Approval requires an active exact-scope human reviewer grant at persistence time.
+3. No task, dispatch, lease, effect intent, execution attempt, verification evidence, or mission state is mutated by request creation or reviewer decision.
+4. No provider is called, no external effect is retried, and no completed external effect is rolled back.
+5. A live lease, live dispatch, running task, unresolved execution attempt, or unknown/conflicting external outcome blocks finalization.
+6. A committed external effect remains committed. A verified applied effect is not undone merely because the mission is cancelled.
+7. A prepared effect can be classified as no-effect only when its execution authority is durably fenced and there is no execution attempt. A confirmed_not_applied verdict by itself is not retry or cancellation proof.
+8. Every finalization binds the exact mission, tenant, approved decision, plan digest, quiescence evidence version/hash, and finalization idempotency key.
+9. All finalization writes are atomic: any task terminal transitions, task events, mission aggregate transition, mission lifecycle event, and finalization record either all persist or none persist.
+10. Unknown, partial, stale, conflicting, cross-tenant, or unverifiable evidence fails closed.
+
+## 3. Required execution fence
+
+A reviewer's approval cannot itself be treated as a fence. The next implementation slice must establish a durable, mission-scoped execution fence before any quiescence claim.
+
+The fence must:
+- be created only from a current approved decision and exact request binding;
+- prevent new dispatch issuance and new task claims/starts for that mission;
+- leave already-running workers able to finish safely and release their own leases;
+- not forcibly release an active lease, terminate a process, or claim that a worker stopped;
+- be immutable and auditable, with a single active fence per mission;
+- be checked by every dispatch/claim/start write path and by database guards, not merely by route-level code.
+
+A rejected decision creates no fence. A stale or invalidated request cannot create a fence.
+
+## 4. Quiescence snapshot
+
+After the fence is persisted, a read-only aggregator must capture one atomic D1 batch containing:
+
+- mission identity, tenant, current plan digest, status and source revision;
+- every task and its current status, attempt number, current dispatch and lease pointers;
+- all dispatches, including issuance, expiry, claim/revoke state and sequence;
+- all leases, including generation, heartbeat, expiry and release state;
+- every effect intent and immutable payload/effect digest;
+- every execution attempt, start/finish state, lease generation, external reference and outcome digest;
+- all independent verifier observations and their exact attempt/effect/payload bindings;
+- the active execution fence and the approved decision binding.
+
+The snapshot must be deterministically ordered, canonicalized, versioned and SHA-256 hashed. The aggregator must be read-only and must not contact providers.
+
+## 5. Quiescence acceptance matrix
+
+| Evidence | Finalization |
+|---|---|
+| Any task is running or has an active lease | Block |
+| Any issued dispatch remains claimable/live | Block |
+| Any attempt is started or outcome_unknown | Block |
+| Any effect is executing or outcome_unknown | Block |
+| Any evidence is unknown, partial, conflicting or integrity-invalid | Block |
+| Effect is committed with matching independent verification | Preserve as completed; never reverse |
+| Effect is rejected with no attempt | May be accepted as no new effect, subject to exact digest/authority checks |
+| Prepared intent has no attempt and its execution authority is fenced | May be accepted as no effect |
+| Task is already succeeded or failed with consistent terminal evidence | Preserve its terminal result |
+| Task is queued/ready and has no live dispatch, lease or effect | May be transitioned to cancelled only in the atomic finalization batch, with a task event |
+| Any source changes after quiescence snapshot | Reject stale snapshot; recompute from a new snapshot |
+
+The implementation must not infer no effect from absence of a row when the source query failed, the schema version is unknown, or the relevant execution authority was not fenced.
+
+## 6. Finalization transaction
+
+The finalization service must:
+1. authenticate a server principal and require the exact approved decision;
+2. verify the execution fence is active and bound to that decision;
+3. re-read the canonical quiescence evidence at the persistence boundary;
+4. reject if any task/dispatch/lease/effect/attempt/verifier source differs from the reviewed quiescence version/hash;
+5. ensure every task is already terminal or is an eligible never-started queued/ready task that can be atomically marked cancelled;
+6. preserve succeeded/failed tasks and completed external effects without rewriting their historical results;
+7. append immutable task events for any task transitioned to cancelled;
+8. transition the mission to cancelled only when every task is terminal and the aggregate summary is exact;
+9. append the mission lifecycle event and immutable finalization record in the same guarded D1 batch;
+10. return idempotent replay only for the exact same finalization payload.
+
+No post-commit aggregate repair is permitted as a substitute for an atomic finalization transaction.
+
+## 7. Freshness and invalidation issue to resolve before implementation
+
+Migration 0212 currently invalidates a cancellation request on every post-request mission/task/dispatch/lease/effect/attempt/verifier source change. This is conservative and safe for HR3h review, but it creates an intentional protocol boundary:
+
+- A request cannot be approved after its evidence changes.
+- Once approval is recorded, normal lease heartbeats, worker completion, release events, or verifier observations may still change execution evidence.
+- Those changes currently invalidate the original request. Therefore the approved request snapshot cannot be reused as the quiescence snapshot.
+
+The finalization design must not weaken HR3g. Instead, it must define a second, post-fence quiescence evidence version that is explicitly authorized by the approved decision and independently verified. The finalization proof must bind both the immutable approval and the newer quiescence snapshot. Any new dispatch/claim/start after the fence must be rejected at the database boundary.
+
+This distinction must be implemented and tested before cancellation can be enabled.
+
+## 8. Ordered implementation slices
+
+- **HR3i-a:** durable mission execution-fence schema and guards for dispatch/claim/start; tests prove no new work can enter after fence while existing leases may heartbeat/release.
+- **HR3i-b:** read-only atomic quiescence aggregator and canonical digest; tests cover live dispatch, active lease, queued task, completed effect, unknown outcome, missing verifier, and cross-tenant evidence.
+- **HR3i-c:** persisted quiescence snapshot/version with invalidation on every relevant source mutation.
+- **HR3i-d:** finalization compare-and-set service and database guards; atomic task/mission lifecycle events; idempotency and concurrent-finalizer tests.
+- **HR3i-e:** full regression suite and exact-head CI. Only then prepare read-only UI/API design for explicit review.
+
+## 9. Current status
+
+Implemented and separately tracked:
+- HR3f durable cancellation request service.
+- HR3g cancellation-request invalidation migration and all 11 source-operation integration assertions.
+- HR3h independent reviewer decision service and passing positive/stale-evidence integration test.
+
+Not implemented:
+- execution fence;
+- post-fence quiescence aggregator/snapshot;
+- cancellation finalization service;
+- task cancellation event transition;
+- API/UI wiring;
+- production D1 migration or deployment.
+
+**Cancellation remains inactive.**
