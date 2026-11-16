@@ -31,6 +31,10 @@ const versionAllocatorMigration = readFileSync(
   join(import.meta.dir, "../migrations/0227_agent_verifier_credential_version_allocator.sql"),
   "utf8",
 );
+const versionReservationMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0228_agent_verifier_credential_version_reservations.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -193,6 +197,7 @@ function seed() {
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
   sqlite.exec(versionAllocatorMigration);
+  sqlite.exec(versionReservationMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
