@@ -1150,3 +1150,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Proposed database-owned completion: an `AFTER INSERT ON ai_missions` trigger creates the deterministic root membership; the grant `AFTER INSERT` trigger creates both the deterministic `granted` event and the matching delegated-child membership. Membership guards validate exact mission/task/tenant/role/grant linkage. This removes the manual membership statements from root/child admission and makes completeness part of the inserting statement's transaction.
 - Added rollback, direct-SQL, duplicate-forgery, append-only and orphan-reconciliation acceptance criteria. These are proposed D3c design refinements, not implemented SQL.
 - No runtime source, migration, database, test execution, scheduler, dispatch, commerce/financial behavior, deployment, merge or publication occurred.
+
+
+### D3c SQL integrity and cross-task DAG guard contract — 2026-11-16
+
+- Expanded the D3c review with concrete SQL-level requirements for tenant-safe composite foreign keys, JSON shape/count/uniqueness checks, resource/capability set comparisons, trigger-owned root and child membership, and append-only grant events.
+- Clarified that V2 `requester` is the authenticated requester and is not necessarily the task envelope `principal`; root mission requester must come from authenticated server context and must not be inferred from the root task principal.
+- Identified a policy-versioning gate: task/grant `policyVersion` must identify an immutable release that pins the capability registry interpretation, or the V2 schema/digest must be separately versioned to include a registry version/digest. The current local registry's `version: 1` does not by itself prove that free-form `policyVersion` changes when capability attributes change.
+- Replaced delimiter-based recursive path guidance with a cycle-check contract using a recursive CTE over reached task IDs and `UNION` deduplication. An edge predecessor→successor is rejected when successor can already reach predecessor. D1 batch ordering means later edge triggers see earlier edge inserts; exact behavior still requires the pinned D1/SQLite test.
+- Added time-window, revocation-race, generated-ID, idempotent lost-ack recovery and D1 acceptance gates.
+- This remains design documentation only. No migration 0207, runtime writer, test execution, D1 database operation, scheduler, dispatch, financial/commerce change, merge or deployment occurred.
