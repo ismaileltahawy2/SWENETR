@@ -1141,3 +1141,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Rechecked migrations 0186/0187/0189/0190/0199/0200/0204/0205/0206 against the admission boundary. Existing task state/result/expiry guards support the D3 model but do not provide mission membership, grants, nonce uniqueness, revocation or cross-task edges.
 - No runtime source, test, migration 0207, database, scheduler, dispatch, business/financial logic or operational behavior changed. No tests or local D1 harness were run.
 - Exact prior HEAD before this documentation slice: `eb86deed47003099b170f2924aae12a41f53ce2c`; CircleCI `ci/circleci: verify` was success on that exact HEAD. New documentation commits require a fresh exact-head status check.
+
+
+### D3c relational completeness follow-through — 2026-11-16
+
+- Extended the D3c review after checking the proposed cross-table insert sequence against SQLite trigger/transaction boundaries.
+- Identified two completeness gaps in the initial logical sequence: a mission row could be inserted without its required root membership, and a grant/event pair could be inserted without the matching child membership. A D1 batch protects the intended writer sequence but does not, by itself, make omitted statements impossible for another SQL writer.
+- Proposed database-owned completion: an `AFTER INSERT ON ai_missions` trigger creates the deterministic root membership; the grant `AFTER INSERT` trigger creates both the deterministic `granted` event and the matching delegated-child membership. Membership guards validate exact mission/task/tenant/role/grant linkage. This removes the manual membership statements from root/child admission and makes completeness part of the inserting statement's transaction.
+- Added rollback, direct-SQL, duplicate-forgery, append-only and orphan-reconciliation acceptance criteria. These are proposed D3c design refinements, not implemented SQL.
+- No runtime source, migration, database, test execution, scheduler, dispatch, commerce/financial behavior, deployment, merge or publication occurred.
