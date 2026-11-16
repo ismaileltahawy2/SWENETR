@@ -232,3 +232,26 @@ Reject the insert when this expression is true. Also reject self-edges and endpo
 7. Complete the D1 test matrix for foreign-key enforcement, malformed JSON, subset equality, trigger rollback, revocation races, graph cycles and exact digest vectors.
 
 No D3 table count change is proposed. These are contract clarifications and acceptance gates, not an executable SQL migration.
+
+
+## 13. Local SQLite cycle-guard syntax/behavior smoke test — 2026-11-16
+
+The proposed recursive CTE trigger predicate was executed in an isolated in-memory SQLite database using SQLite `3.46.1` (Python sqlite3). The test used the same reached-task-ID CTE shape with `UNION` deduplication and mission/tenant scoping.
+
+Observed outcomes:
+
+- A valid forward chain A→B→C→D was accepted.
+- An attempted C→A edge was rejected as a cycle.
+- A three-edge transaction A→B, B→C, C→A aborted on the third edge; after rollback, zero rows from that transaction remained.
+- An edge in a separate mission was not treated as part of the first mission's reachability graph.
+
+This is a local SQLite syntax/logic smoke test only. It does NOT establish compatibility with the repository's pinned Cloudflare D1 SQLite runtime, D1 `batch()` behavior, trigger execution order under D1, or migration readiness. The exact-head `scripts/test-d1-local.sh` remains unexecuted and mandatory before migration 0207.
+
+## 14. Canonical schema sequence reconciliation
+
+The canonical D3 document's earlier Sections 3.4 and 4.1–4.2 have been reconciled with the D3c trigger-owned completion rule:
+
+- Mission insertion creates root membership automatically; the writer must not insert it separately.
+- Grant insertion creates both the deterministic `granted` event and delegated-child membership; the writer must not insert either separately.
+
+The consolidated Section 5 remains the complete D3c reference. No runtime code or executable migration was changed.
