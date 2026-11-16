@@ -3250,5 +3250,68 @@ describe("read-only task reconciliation evidence aggregation", () => {
   });
 
 
+  test("finalization preserves a task that was already terminal before cancellation", async () => {
+    db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    const now=Math.floor(Date.now()/1000);
+    db.query("UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
+    const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",
+    },{
+      missionId:"mission:test",reasonCode:"owner_requested",
+      idempotencyKey:"cancel-preserve-terminal:request",
+    });
+    expect(request.status).toBe("requested");
+    if(request.status!=="requested") return;
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:cancel-preserve-terminal','mission.cancel.approve','mission','approve_cancellation',
+       'internal',1,'human','policy-v1','active')`).run();
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('grant:cancel-preserve-terminal','user:reviewer','tenant:test',
+       'cap:cancel-preserve-terminal','mission','mission:test','approve_cancellation',
+       'policy-v1','active',?,?, 'user:owner',?,'grant:cancel-preserve-terminal:idem')`)
+      .run(now-1,now+3600,now);
+    const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
+    },{
+      requestId:request.requestId,requestSha256:request.requestSha256,
+      decision:"approved",reasonCode:"independent_review",
+      idempotencyKey:"cancel-preserve-terminal:approval",
+    });
+    expect(decision.status).toBe("decided");
+    if(decision.status!=="decided") return;
+    const persisted=await persistAgentMissionCancellationQuiescence(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",
+    },{
+      missionId:"mission:test",decisionId:decision.decisionId,
+      idempotencyKey:"cancel-preserve-terminal:quiescence",
+    });
+    expect(persisted.status).toBe("persisted");
+    if(persisted.status!=="persisted") return;
+    const result=await finalizeAgentMissionCancellation(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",
+    },{
+      caseId:persisted.caseId,evidenceVersion:persisted.evidenceVersion,
+      snapshotSha256:persisted.snapshotSha256,idempotencyKey:"cancel-preserve-terminal:finalize",
+    });
+    expect(result.status).toBe("finalized");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"succeeded"});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_events WHERE task_id='task:test'").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"cancelled"});
+  });
+
+
 
 });
