@@ -137,3 +137,14 @@ No actual Worker secret, account binding, production D1 migration, one-time deli
 - [ ] Owner UI for revocation and an owner issuance workflow with secure one-time bearer-token delivery remain open. No issuance API currently returns bearer material to a browser.
 - [ ] Protected Worker secrets must still be configured explicitly in the deployment environment; this work only adds the validated code path and binding declarations.
 - [ ] Production migration/deployment and independent key recovery drill remain unperformed.
+
+
+## Owner workload revocation console — 2026-11-16
+
+- [x] Added a metadata-only workload identity table to the owner control-plane page, including agent, workload ID, credential version, lifecycle state and expiry. It does not display bearer tokens, credential references or key material.
+- [x] Added an explicit confirmation step before revocation.
+- [x] The UI calls the owner-authenticated server function; actor identity is derived from the live configured-owner session.
+- [x] The deletion adapter is independent of root-key availability, so owner revocation can still invalidate the D1 identity and remove the envelope when encryption configuration is unavailable.
+- [x] CircleCI verify passed for owner revocation API and UI commits `b3b42915de55618001f178df3018ef7756369188`, `5921bb5704fef633465c9d688e9273e6b12dc5fd`, `d9a5ef5e5e087ac0bcc907bb132dbb589e6e67d6`, `2d5d9d52dcb3f94ee25deb0e607ed9b9d161ebd0`, and `c93b28378f603951a41857a764b9a9a6784f6b0e`.
+- [ ] The final UI confirmation refinement commit `3c132a313a7bab8aa55ab901e59f3abeb8512883` was pending at the time of this note.
+- [ ] Credential issuance remains intentionally unavailable through browser APIs until the one-time token delivery boundary and CSRF/origin protections are explicitly implemented and reviewed.
