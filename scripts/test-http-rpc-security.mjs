@@ -2899,6 +2899,18 @@ INSERT INTO orders (
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
     "DROP TRIGGER rpc_fail_v3_final_settlement_commit;"]);
+  const retriedV3SettlementPreparation = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-commit-fault" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (retriedV3SettlementPreparation.response.status >= 500 || retriedV3SettlementPreparation.okValue?.s !== 2) {
+    throw new Error("Removing the injected fault did not allow the same allocation-scoped V3 settlement retry to commit: HTTP " + retriedV3SettlementPreparation.response.status + " " + retriedV3SettlementPreparation.body.slice(0, 1200));
+  }
+  const retriedV3SettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT o.status||'|'||(SELECT status FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral')||'|'||(SELECT status FROM commission_referral_v3_settlements s WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id=o.id)||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds h WHERE h.order_id=o.id) FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-v3-commit-fault';"]);
+  if (!/fulfilled\\|reserved\\|committed\\|[1-9][0-9]*\\|held/.test(retriedV3SettlementState)) {
+    throw new Error("Same allocation retry after injected failure did not create one committed held settlement while preserving reserve and TAHAWY hold: " + retriedV3SettlementState);
+  }
 
 
   const v3LineLookup = runWrangler([
