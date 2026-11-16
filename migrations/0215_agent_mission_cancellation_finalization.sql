@@ -50,6 +50,11 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
     AND c.current_source_revision=NEW.source_revision
     AND s.snapshot_id=NEW.snapshot_id AND s.snapshot_sha256=NEW.snapshot_sha256
     AND s.source_revision=NEW.source_revision AND s.classification='quiescent'
+    AND json_extract(s.snapshot_json,'$.schemaVersion')='mission-cancellation-quiescence.v1'
+    AND json_extract(s.snapshot_json,'$.sourceRevision')=NEW.source_revision
+    AND json_extract(s.snapshot_json,'$.mission.mission_id')=NEW.mission_id
+    AND json_extract(s.snapshot_json,'$.decision.decision_id')=NEW.decision_id
+    AND json_extract(s.snapshot_json,'$.fence.fence_id')=NEW.fence_id
     AND rev.source_revision=NEW.source_revision
     AND f.fence_id=NEW.fence_id AND f.decision_id=NEW.decision_id
     AND f.request_id=NEW.request_id AND f.mission_id=NEW.mission_id
@@ -106,6 +111,16 @@ WHEN NEW.created_at_epoch_seconds>CAST(strftime('%s','now') AS INTEGER)
       JOIN agent_tasks t ON t.task_id=e.task_id
       WHERE t.mission_id=m.mission_id
         AND (e.status<>'committed' OR a.status<>'committed')
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM agent_effect_verification_evidence v
+      JOIN agent_effect_execution_attempts a ON a.attempt_id=v.attempt_id
+      JOIN agent_effect_intents e ON e.effect_id=a.effect_id
+      JOIN agent_tasks t ON t.task_id=e.task_id
+      WHERE t.mission_id=m.mission_id
+        AND (v.effect_id<>e.effect_id OR v.effect_sha256<>e.effect_sha256
+          OR v.payload_sha256<>e.payload_sha256 OR v.verdict<>'confirmed_applied'
+          OR v.external_reference<>e.committed_external_reference)
     )
  )
 BEGIN
