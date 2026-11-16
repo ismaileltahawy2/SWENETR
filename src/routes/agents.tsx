@@ -4,6 +4,7 @@ import {
   changeAgentLifecycle, changeCapabilityStatus, createAgentDraft, createCapabilityDraft,
   getAgentControlPlaneOverview, revokeAgentCapabilityGrant, grantAgentHumanReviewer,
   listAgentHumanReviewerGrants, revokeAgentHumanReviewerGrant, getAgentRuntimeHealth,
+  revokeAgentWorkloadCredential,
 } from "@/lib/api/agent-control-plane.functions";
 
 export const Route = createFileRoute("/agents")({ component: AgentControlPlanePage });
@@ -115,6 +116,28 @@ function AgentControlPlanePage() {
         : "لم يتم إلغاء التفويض. تحقق من حالته الحالية.");
     } catch {
       setActionMessage("تعذر إلغاء تفويض المراجع. لم يتم تأكيد أي تغيير.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function revokeWorkloadCredential(workloadId: string) {
+    setBusyId(workloadId);
+    setActionMessage(null);
+    try {
+      const result = await revokeAgentWorkloadCredential({
+        data: {
+          workloadId,
+          reasonCode: "owner_revoked",
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      await refreshOverview();
+      setActionMessage(result.status === "revoked" || result.status === "already_inactive"
+        ? "تم إلغاء اعتماد هوية التشغيل؛ وسيُرفض أي رمز تابع لها."
+        : "لم يتم تغيير حالة هوية التشغيل.");
+    } catch {
+      setActionMessage("تعذر إلغاء اعتماد هوية التشغيل. تحقق من الاتصال وحالة السجل.");
     } finally {
       setBusyId(null);
     }
@@ -286,6 +309,41 @@ function AgentControlPlanePage() {
         {runtimeHealth?.status === "not_authorized" && <p role="alert">لا تتوفر صلاحية قراءة مؤشرات التشغيل.</p>}
         {runtimeHealth?.status === "invalid_request" && <p role="alert">تعذر تكوين قراءة مؤشرات التشغيل.</p>}
       </section>
+
+      {overview && (
+        <section className="sw-dashboard-state">
+          <h2>هويات تشغيل الوكلاء</h2>
+          <p>هذه بيانات وصفية فقط. لا تُعرض الرموز أو مراجع الأسرار أو مفاتيح التشفير هنا.</p>
+          {overview.workloads.length === 0 ? (
+            <p>لا توجد هويات تشغيل مسجلة.</p>
+          ) : (
+            <div className="sw-table-wrap">
+              <table className="sw-data-table">
+                <thead><tr><th>الوكيل</th><th>معرف التشغيل</th><th>إصدار الاعتماد</th><th>الحالة</th><th>انتهاء الصلاحية</th><th>الإجراء</th></tr></thead>
+                <tbody>
+                  {overview.workloads.map((workload) => (
+                    <tr key={String(workload.workload_id)}>
+                      <td>{String(workload.display_name)} ({String(workload.agent_key)})</td>
+                      <td>{String(workload.workload_id)}</td>
+                      <td>{String(workload.credential_version)}</td>
+                      <td>{String(workload.status)}</td>
+                      <td>{new Date(Number(workload.expires_at_epoch_seconds) * 1000).toLocaleString("ar-EG")}</td>
+                      <td>
+                        {workload.status !== "revoked" && (
+                          <button type="button" disabled={busyId === String(workload.workload_id)}
+                            onClick={() => void revokeWorkloadCredential(String(workload.workload_id))}>
+                            {busyId === String(workload.workload_id) ? "جارٍ الإلغاء..." : "إلغاء الاعتماد"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {actionMessage && <section className="sw-dashboard-state" role="status"><p>{actionMessage}</p></section>}
 
