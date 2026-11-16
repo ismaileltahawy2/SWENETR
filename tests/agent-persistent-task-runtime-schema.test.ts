@@ -383,6 +383,19 @@ describe("persistent agent task runtime migration 0186", () => {
     });
     expect(wrongToken.status).toBe("not_authorized");
 
+    const rollbackNow=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('audit:no-approval:collision','system','test','test.preexisting','test','test','{}',?,'no-approval:rollback:idem:audit',?)")
+      .run("f".repeat(64),rollbackNow);
+    const auditFailure=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:rollback:idem",
+    });
+    expect(auditFailure.status).toBe("conflict");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:0});
+
     const concurrentAuthorizations=await Promise.all([
       authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
         effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
