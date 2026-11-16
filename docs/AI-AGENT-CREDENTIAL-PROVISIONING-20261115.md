@@ -10,7 +10,8 @@ The server-only primitive:
 - issues an HS256 bearer token with a maximum lifetime of 300 seconds;
 - provisions the secret through an injected `AgentWorkloadSecretStore` interface, never through request data or D1;
 - inserts a new immutable workload identity and its audit event in one D1 batch;
-- deletes the newly provisioned secret if the D1 batch fails; if cleanup itself fails, raises an explicit quarantine warning;
+- rejects a previously used audit idempotency key before allocating a version or writing a secret; a one-time bearer token is never reissued on replay;
+- deletes the newly provisioned secret if the D1 batch fails; if cleanup itself fails, raises an explicit quarantine warning containing the non-secret reference for quarantine;
 - allocates the next per-agent credential version without mutating prior workload identities.
 
 The returned bearer token is a one-time output. Callers must deliver it through an approved secure channel and must never log it, persist it in D1, include it in audit details, or expose it to browser code.
@@ -45,8 +46,19 @@ Regression tests cover:
 - two concurrent provisioning requests receiving versions 1 and 2;
 - partial secret write followed by successful cleanup;
 - partial secret write followed by cleanup failure and explicit quarantine warning;
-- existing atomic D1 failure cleanup, token verification, rotation, revocation and replay/idempotency behavior.
+- D1 batch failure cleanup, token verification, rotation, revocation, idempotency replay rejection without version consumption, partial-write cleanup and explicit reference-bearing quarantine warnings on cleanup failure.
 
 CircleCI `ci/circleci: verify` passed for allocator migration `b2846806a3e077c803576d5071d533bc0e372d93`, service hardening `8df1c52faf47966142c92e51f576a132b4de7a73`, concurrency/partial-write tests `671b28fef587888cdb34aa5d58fe1d861be5a1d8`, and cleanup-failure regression `1d385613248f9c025ce3bffa86299dc0839a56c1`.
 
 These changes improve the server-only primitive but do not configure a production secret store, add issuance/revocation routes, or create a secure one-time delivery channel. No production D1 migration or deployment has occurred.
+
+## Platform secret-store compatibility research — 2026-11-16
+
+The official Cloudflare documentation currently describes Secrets Store as an open-beta account-level secret service with a 100-secret account limit. A Worker consumes a secret through a statically configured binding that names the store and secret; runtime code calls the binding's asynchronous `get()`. Once a secret is stored, its value is not available again through the dashboard or API. References:
+- https://developers.cloudflare.com/secrets-store/
+- https://developers.cloudflare.com/secrets-store/integrations/workers/
+- https://developers.cloudflare.com/secrets-store/manage-secrets/
+
+This binding model is suitable for a small number of platform root keys, but it is not by itself a dynamic per-workload `put/resolve/delete` store matching the current interface. No account secret, binding, API token or deployment was created.
+
+A candidate free-first integration to evaluate is one root encryption key bound to the Worker through Secrets Store, with per-workload random secrets encrypted using AES-256-GCM and stored only as authenticated ciphertext in an existing data store. The root key must never enter D1, source control, request data or logs; ciphertext must bind the exact credential reference and version as additional authenticated data; key-versioned rotation and failure cleanup must be designed before use. This would change the current 'no secret material in D1' wording to 'no plaintext secret material in D1'; it is not implemented or approved as a production storage contract yet. Confirm actual account pricing/availability and select the ciphertext store before wiring the adapter.
