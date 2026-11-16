@@ -2540,6 +2540,14 @@ describe("HR4 read-only reconciliation review detail", () => {
       makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now+3601,
     );
     expect(expired.status).toBe("not_available");
+    db.query(`INSERT INTO agent_reviewer_grant_events
+      (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
+      VALUES ('event:hr4-detail-revoke','review-grant:detail','revoked','user:owner',
+       'reviewer_access_removed','event:hr4-detail-revoke:idem',?)`).run(now+1);
+    const revoked=await readAgentTaskReconciliationReviewDetail(
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now+1,
+    );
+    expect(revoked.status).toBe("not_available");
   });
 });
 
