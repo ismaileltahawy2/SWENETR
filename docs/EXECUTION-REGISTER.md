@@ -5931,3 +5931,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Journey path discovery and atomic hop persistence now revalidate aggregate canonical-product stock, exactly one open stockout episode, verified identity/year consistency, and initial receiver canonical identity.
 - [x] CircleCI `ci/circleci: verify` passed at `c69de79019e3678c53dfb08da4106af4f0efc118` and `7cf5ea2da2cad7984a055045775ae903f0d791d8`.
 - [ ] Four-hop Worker RPC acceptance and fifth-hop no-mutation proof remain pending under issue #73.
+
+
+### Four-hop stockout journey Worker RPC acceptance — 2026-11-16
+
+- [x] Added disposable local fixtures for merchants D/E and completed-sale eligibility; created the four-edge A→B→C→D→E journey through one journey-start RPC plus three authenticated append RPCs.
+- [x] Verified four contiguous persisted hops, exact predecessor/product/merchant handoffs, canonical identity/year, route IDs and immutable route-status snapshots.
+- [x] Verified fifth-hop rejection as merchant E with unchanged hop rows, append-idempotency rows, events, route states, notifications, order count and stock. Exact replay succeeded idempotently; mismatched replay was rejected without mutation.
+- [x] CircleCI `ci/circleci: verify` passed on exact commit `d2e15b26c32a285a760d703cc22df2e836ec2979`: https://app.circleci.com/workflow/0cf450f9-cf97-4d79-8844-b1d6dbf62ea8/job/e79a90d2-9d65-4438-873c-17a2b376278c.
+- [x] Local-only verification. No remote database, deploy, production activation or financial action.
