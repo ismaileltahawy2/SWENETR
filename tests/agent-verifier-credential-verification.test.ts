@@ -713,6 +713,12 @@ describe("independent verifier bearer authentication", () => {
       event_type: "agent.verifier_secret_quarantined",
       entity_id: attemptedReference,
     });
+    expect(sqlite.query(
+      "SELECT last_version FROM agent_verifier_credential_version_allocators WHERE verifier_id=? AND verifier_version=?",
+    ).get("verifier:provider-readback","1.0.0")).toEqual({last_version:2});
+    expect(sqlite.query(
+      "SELECT credential_version FROM agent_verifier_credential_version_reservations WHERE verifier_id=? AND verifier_version=? AND credential_version=2",
+    ).get("verifier:provider-readback","1.0.0")).toEqual({credential_version:2});
   });
 
   test("records failed revocation cleanup and audits successful quarantine recovery", async () => {
