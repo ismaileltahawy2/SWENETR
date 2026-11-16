@@ -35,6 +35,10 @@ const versionReservationMigration = readFileSync(
   join(import.meta.dir, "../migrations/0228_agent_verifier_credential_version_reservations.sql"),
   "utf8",
 );
+const versionReservationImmutabilityMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0229_agent_verifier_credential_version_reservations_append_only.sql"),
+  "utf8",
+);
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
 const now = () => Math.floor(Date.now() / 1000);
 const effectDigest = "a".repeat(64);
@@ -209,6 +213,7 @@ function seed() {
   );
   sqlite.exec(versionAllocatorMigration);
   sqlite.exec(versionReservationMigration);
+  sqlite.exec(versionReservationImmutabilityMigration);
 }
 
 beforeEach(() => {
@@ -219,6 +224,33 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("encrypted verifier credential secret envelopes", () => {
+  test("keeps verifier credential version reservations immutable", () => {
+    const before = sqlite.query(`
+      SELECT verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds
+      FROM agent_verifier_credential_version_reservations
+      ORDER BY verifier_id,verifier_version,credential_version
+    `).all();
+    expect(before).toHaveLength(1);
+    expect(() => sqlite.query(`
+      UPDATE agent_verifier_credential_version_reservations
+      SET allocated_at_epoch_seconds=allocated_at_epoch_seconds+1
+      WHERE verifier_id='verifier:provider-readback'
+        AND verifier_version='1.0.0'
+        AND credential_version=1
+    `).run()).toThrow(/immutable/);
+    expect(() => sqlite.query(`
+      DELETE FROM agent_verifier_credential_version_reservations
+      WHERE verifier_id='verifier:provider-readback'
+        AND verifier_version='1.0.0'
+        AND credential_version=1
+    `).run()).toThrow(/immutable/);
+    expect(sqlite.query(`
+      SELECT verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds
+      FROM agent_verifier_credential_version_reservations
+      ORDER BY verifier_id,verifier_version,credential_version
+    `).all()).toEqual(before);
+  });
+
   test("does not recreate a verifier envelope deleted after selection but before the rewrap batch", async () => {
     const oldRoot = crypto.getRandomValues(new Uint8Array(32));
     const newRoot = crypto.getRandomValues(new Uint8Array(32));
