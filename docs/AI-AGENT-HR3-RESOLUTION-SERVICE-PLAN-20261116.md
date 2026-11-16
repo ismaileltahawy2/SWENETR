@@ -166,3 +166,15 @@ Remaining:
 - Add explicit negative tests for requester self-review, revoked/expired grant, altered request hash, and invalidated request through the new service (the database migration has separate grant and stale-request guards).
 - Implement a safe quiescence proof over fresh task/dispatch/lease/effect/attempt/verifier state, then a separate guarded finalization service and mission lifecycle event.
 - Keep cancellation inactive: no route/UI exposure, no production migration, and no deployment.
+
+
+## HR3i-a — approved-decision execution fence (2026-11-16)
+
+- [x] Added migration `0213_agent_mission_cancellation_execution_fence.sql`; CircleCI `verify` passed at `1281d9b112bfa9a593f0a06662d2ecd2dfc5d355`.
+- [x] An approved decision atomically creates one immutable fence bound to its exact request, decision, mission, tenant and digests.
+- [x] Database guards block new task insertion, dispatch insertion/claim, lease insertion, and task transitions into claimed/running after approval.
+- [x] Existing leases may heartbeat/release; existing work is not forcibly stopped. Fence remains active pending safe finalization; no automatic un-fence/resume path exists.
+- [x] Integration test proves fence creation, allowed existing-lease heartbeat and rejection of new dispatch, new lease and task start. CircleCI passed at `4d51690cae76dc7df7d0cb8855cc9e7cf939ea9b`.
+- [ ] Remaining HR3i-b/c/d: read-only post-fence quiescence snapshot, persisted freshness binding, atomic finalization and task/mission events.
+
+The HR3i contract is recorded in `docs/AI-AGENT-HR3I-MISSION-CANCELLATION-QUIESCENCE-AND-FINALIZATION-CONTRACT-20261116.md`. No production migration or deployment.
