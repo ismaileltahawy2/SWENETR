@@ -6104,3 +6104,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0233_agent_verifier_credential_allocator_no_delete.sql` to retain verifier allocator rows permanently.
 - [x] Extended the historical reservation upgrade fixture to prove deletion is rejected and the allocator value remains unchanged; updated the verifier integration fixture to apply 0233.
 - [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live credential was changed.
+
+
+### Verifier allocator single-step enforcement — 2026-11-16
+
+- [x] Tightened the allocator transition contract: one successful allocation update must advance `last_version` by exactly one. Failed provisioning can consume a version and create a gap in committed credentials, but a single update cannot arbitrarily jump over versions.
+- [x] Added forward-only migration `0234_agent_verifier_credential_allocator_single_step.sql`.
+- [x] Extended the verifier integration regression to reject a 2→4 jump, accept 2→3, reject rollback to 1, and verify reservations 1, 2, and 3 remain present.
+- [x] Applied the new guard in the historical reservation-upgrade fixture.
+- [ ] Exact-head CircleCI verification is pending. No hosted D1 database or live verifier credential was changed.
