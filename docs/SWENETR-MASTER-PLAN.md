@@ -444,3 +444,13 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 
 **Next-step hosting assessment:** [SAFE-HOSTING-NEXT-STEP.md](./SAFE-HOSTING-NEXT-STEP.md) records the evidence-based alternative path after the repeated public 401, including why a direct deployment from the Higgsfield-generated Wrangler config is unsafe, why a separate D1 database is mandatory, and the release/rollback gates. This is preparation only; the current production URL and database remain unchanged.
+
+
+## 17. Database backup and recovery preparation — 2026-11-16
+
+- Added [DATABASE-BACKUP-AND-RESTORE-RUNBOOK.md](./DATABASE-BACKUP-AND-RESTORE-RUNBOOK.md) with a controlled D1 export, isolated restore rehearsal, integrity/row-count validation, migration rehearsal, rollback, and evidence acceptance process.
+- Repository inspection confirms `app.manifest.json` declares D1 and `wrangler.jsonc` warns that preview and production share one database. The checked-in Wrangler identifiers are placeholders, not production identity evidence.
+- The `main` branch currently exposes migration files `0001`–`0004`; these are schema definitions, not production data.
+- No Cloudflare account credentials, verified production D1 database ID, or export artifact were available in this workflow. No remote export, query, migration, restore, or production mutation was attempted.
+- **Status: BACKUP NOT VERIFIED.** The next execution gate is owner-authorized account access plus independent confirmation of the exact production database and a separate encrypted backup destination. Only then may the runbook's export step proceed.
+- This update is documentation-only. It does not claim a completed backup, successful restore, production fix, or deployment.
