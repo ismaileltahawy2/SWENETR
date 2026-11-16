@@ -103,3 +103,23 @@ The workload credential issuer now zeroes its generated raw HMAC secret buffer i
 - [x] Delimiter-bearing credential references, workload IDs and agent IDs are rejected so the delimiter-separated AAD tuple cannot be ambiguously encoded.
 - [x] Exact-head CircleCI verify passed for implementation/test commits `a520ab46e49142a40abc0e187e533a455c8cedd6`, `84ea1b83b347d545c9e889bd5013cb9184b72692`, `ceb0408688b7d1434ae7c48d8a848bf166f29093`, `873f13784ae05fd95ec1a68b411a02da5ddc7b51`, `35e3e3a583c92ed7f68b24f68e9feb3187f09c80`, `cd867e767ecaea3f2a5c866ac0054a9562de29ff`, `6a2c9982e8f635c25e0bcc1ea4ed6e555041f30e`, `1afc225d47251bc3ebcee5013c28eba2bf1de181`, `ced0a3ded3c263365b9cb41188ccb57fa3c33c86`, `2aaafc26f8ca5e522ce91aa610bca523791ae719`, `fc867df1b6b72d9f56368e06ced3782cd12b7a00`, and this checkpoint update.
 - [ ] Production root-key binding/provider validation, independently tested key recovery, owner issuance/revocation API and one-time delivery, actual Worker/D1 integration and production migration remain open.
+
+
+## Protected Worker root-key runtime factory — 2026-11-16
+
+A server-only construction path now connects the provider-neutral D1 envelope adapter to protected Worker environment secrets without accepting key material from request data:
+
+- `SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID`: active non-secret key identifier.
+- `SWENETR_AGENT_ENVELOPE_ROOT_KEY_BASE64URL`: active 256-bit root key, to be configured as a protected Worker secret.
+- `SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS_JSON`: optional bounded JSON map of retiring key IDs to protected base64url key values during staged rotation.
+
+The pure configuration factory validates required fields, JSON shape, key-ID syntax, entry count and input size; the runtime accessor obtains D1 and values only from server-side `bindings()`. The factory does not create or configure Worker secrets, does not provide a plaintext fallback, and does not itself issue credentials. The retiring-key map is intended for a controlled rotation window and must be removed after a verified rewrap and recovery drill.
+
+Implementation:
+- `c8933f82af230232eda8d24d0fe6c5d125f47484` — pure configuration factory; CircleCI verify passed.
+- `7dc2f32d5dfb23ca1a4e05decced1afb44d40b97` — protected Worker binding declarations; CircleCI verify passed.
+- `897548022b35e878f3b7f654e94b8be9c9899534` — separated pure config from Worker runtime import; CircleCI verify passed.
+- `4c773bb3509762c7da8e91af880f7ad7b035a48b` — server-only runtime accessor; CircleCI verify passed.
+- `47ea6cf08e341d2e033ca4cd893da82e6b79f606` — configuration tests; CI pending at documentation time.
+
+No actual Worker secret, account binding, production D1 migration, one-time delivery route, or deployment was created. The key variables remain unconfigured until the user explicitly authorizes environment provisioning.
