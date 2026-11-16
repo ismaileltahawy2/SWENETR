@@ -290,4 +290,49 @@ describe("credential envelope root-key rewrap race safety", () => {
     await expect(verifierStore.rewrapBatch(10)).rejects.toThrow("remaining count is invalid");
   });
 
+  test("rejects incomplete D1 batch result arrays for workload and verifier rewraps", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldWorkload = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "batch-shape-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifier = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "batch-shape-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkload.put({
+      reference: "swenetr/agent-workloads/batch-shape/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:batch-shape",
+      agentId: "agent:batch-shape",
+      credentialVersion: 1,
+    });
+    await oldVerifier.put({
+      reference: "swenetr/agent-verifiers/batch-shape/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:batch-shape",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:batch-shape",
+      attemptId: "attempt:batch-shape",
+      effectId: "effect:batch-shape",
+      credentialVersion: 1,
+    });
+
+    const malformedDb = {
+      prepare: base.prepare.bind(base),
+      async batch() { return []; },
+    } as unknown as D1Database;
+    const keySource = {
+      rootKeyId: "batch-shape-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "batch-shape-old": encode(oldKey) },
+    };
+    await expect(new D1AgentWorkloadSecretEnvelopeStore(malformedDb, keySource).rewrapBatch(10))
+      .rejects.toThrow("Workload envelope rewrap batch returned an invalid result set");
+    await expect(new D1AgentVerifierSecretEnvelopeStore(malformedDb, keySource).rewrapBatch(10))
+      .rejects.toThrow("Verifier envelope rewrap batch returned an invalid result set");
+  });
+
 });
