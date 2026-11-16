@@ -51,7 +51,6 @@ Immutable mission root/context record:
 - `root_task_id` — required FK to `ai_task_runs.task_id`; unique across missions.
 - `requester_kind`, `requester_id` — immutable requester snapshot.
 - `policy_version`, `correlation_id` — exact mission context.
-- `mission_digest` — canonical `sha256:` digest over immutable mission identity.
 - `created_at`, `expires_at` — offset-aware timestamps; expiry cannot exceed root task expiry.
 
 Required guards:
@@ -139,7 +138,7 @@ Immutable cross-task DAG edges:
 - `mission_id`, `tenant_id`.
 - `predecessor_task_id`, `successor_task_id`.
 - `required_outcome` — first version supports only `succeeded`.
-- `edge_digest`, `created_at`.
+- `created_at`.
 - Unique edge identity on mission + predecessor + successor.
 
 Required guards:
@@ -273,6 +272,11 @@ The checked-in `agent-delegation-contract-v2.ts` and `task-contract.ts` were com
 - `grantDigest` is `sha256:` plus 64 lowercase hexadecimal characters. Server code must derive and compare it before insert; it is an integrity digest, not an issuer signature.
 
 The task envelope's `parentTaskId` is nullable and immutable in `envelope_json`; root mission admission requires NULL, and delegated child admission requires an exact match to the relational grant's `parent_task_id`. The task resource schema already requires every resource tenant to equal its task tenant. D3 SQL must preserve these constraints and keep V1's bare `resourceIds` semantics separate.
+
+
+### Digest scope decision
+
+The D3b review removes proposed `mission_digest` and `edge_digest` columns from the first schema version. Their canonical byte representation and validation contracts do not exist in the current source, and immutable primary keys, tenant-bound foreign keys, unique edge identity and append-only triggers already provide the required database integrity. Do not add unverified digest columns merely for symmetry. The V2 `grant_digest` remains mandatory because its canonicalization algorithm and schema are already defined and validated in source. A future mission/edge digest requires a separately specified canonical contract and test vectors before schema inclusion.
 
 ## 5. Integrity and concurrency invariants
 
