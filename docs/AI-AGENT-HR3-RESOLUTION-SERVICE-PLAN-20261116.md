@@ -251,3 +251,16 @@ The feature must not be described as fully complete until the committed-effect p
 ## HR4 read-only reviewer UI boundary
 
 The separate HR4 implementation is documented in `docs/AI-AGENT-HR4-READ-ONLY-REVIEW-EXPERIENCE-20261116.md`. Its `/agent-approvals` task detail is strictly read-only: it may display allowlisted reconciliation metadata and bounded case history, but it does not invoke the HR3 task resolver, approve/reject/cancel a task or mission, refresh evidence, retry execution, or finalize cancellation. External-effect approvals remain a separate workflow. This UI does not expose the HR3 mission-cancellation services.
+
+
+## HR3i-d committed-effect cancellation preservation closeout (2026-11-16)
+
+- [x] Added dedicated end-to-end regression: `mission cancellation preserves a committed independently verified effect on a succeeded task`.
+- [x] The test creates an exact-scope human-approved effect, begins execution under a live lease, persists a separate authoritative read-back observation, commits through `commitVerifiedAgentEffect`, then completes the task through `completeAgentTask`.
+- [x] A second queued task keeps the parent mission nonterminal. The test requests cancellation, obtains an independent exact-scope reviewer decision, persists quiescence evidence, and finalizes through the real cancellation services.
+- [x] After finalization, the already-succeeded task remains succeeded; the queued task becomes cancelled; mission becomes cancelled; effect intent, execution attempt, independent verification evidence and commit audit record remain unchanged; no duplicate execution attempt is created.
+- [x] CircleCI `ci/circleci: verify` passed at `398e6c02caf076f176a8cb5d19bc9092037d2f20`.
+- [ ] This is backend integration coverage only. It does not authorize API/UI exposure, production D1 migration or deployment.
+- [ ] A separate runtime limitation remains: no-approval effects are prepared but the current authorized-read gate rejects `approval_class='none'`; do not bypass this gate. See contract §16.3.
+
+This supersedes the earlier pending committed-effect preservation checkbox. HR3 cancellation backend's dedicated effect-preservation verification gap is closed; API/UI and production rollout remain intentionally out of scope.
