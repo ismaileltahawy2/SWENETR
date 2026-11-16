@@ -69,7 +69,7 @@ function samePrincipal(left: z.infer<typeof taskPrincipalSchema>, right: z.infer
   return left.kind === right.kind && left.id === right.id;
 }
 
-function resourceKey(resource: z.infer<typeof taskResourceSchema>): string {
+function resourceKey(resource: { type: string; id: string; tenantId: string }): string {
   return JSON.stringify([resource.type, resource.id, resource.tenantId]);
 }
 
