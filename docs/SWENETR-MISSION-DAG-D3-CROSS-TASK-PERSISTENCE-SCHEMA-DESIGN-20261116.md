@@ -99,12 +99,12 @@ One immutable V2 grant per parent-child admission:
 - `grant_digest` — canonical V2 digest.
 
 Required guards:
-- Parent and child are distinct members of the same mission and tenant.
+- Parent and child are distinct tasks in the same tenant. At grant-insert time the parent must already be a mission member; the child task row must exist but its membership is inserted only after the grant. This intentional order avoids a circular FK/trigger dependency between child membership and its grant.
 - Parent task is an agent task; child principal is the named delegate agent.
 - Child envelope `parentTaskId` equals the relational parent task ID.
 - Parent and child policy/correlation values equal the mission context.
 - Parent version equals the persisted current version at admission.
-- Parent is not terminal and has no persisted result at the instant of admission.
+- Parent is in an admissible active read/prepare state (`policy_checked` or `dispatched`), is not terminal/expired, and has no persisted result at the instant of admission. A delegated parent must itself have an unexpired, unrevoked grant.
 - Grant window is inside both parent and child task windows; child lifetime is inside grant lifetime.
 - Grant resource tuples are an exact subset of parent resource tuples, including resource type, tenant and expected version; child resources are a subset of the grant.
 - Grant capabilities are a subset of parent capabilities; child capabilities are a subset of grant capabilities.
@@ -120,11 +120,11 @@ Append-only evidence for the grant lifecycle:
 - `grant_id` — FK to `ai_agent_delegations`.
 - `event_type` — first version supports `granted` and `revoked` only.
 - `actor_kind`, `actor_id`, `reason_code`, `occurred_at`.
-- `idempotency_key`, `event_digest`.
+- `idempotency_key` (revocation idempotency only). V1 does not duplicate a second digest: the grant digest binds the immutable grant, while event identity and append-only storage bind lifecycle evidence.
 
 Required guards:
-- Exactly one `granted` event for each persisted grant; inserted in the same atomic batch as the grant.
-- At most one `revoked` event for each grant; its event ID must match `revocation_ref`.
+- Exactly one `granted` event for each persisted grant. A database `AFTER INSERT` trigger on `ai_agent_delegations` creates this event in the same SQLite statement/transaction using a deterministic event ID derived from `grant_id`; callers cannot create a grant without its event.
+- At most one `revoked` event for each grant; its event ID must match the immutable `revocation_ref`, with a unique partial index on `(grant_id)` for `event_type='revoked'`.
 - Revocation timestamp cannot precede grant issue time.
 - Event rows cannot be updated or deleted.
 - No mutable `revoked` flag or grant status column. Effective grant state is derived: grant exists, current time is before expiry, and no revocation event exists.
@@ -169,10 +169,10 @@ The batch must fail as a whole if task identity, mission identity, tenant, reque
 One D1 batch must create:
 1. Child `ai_task_runs` row in `queued`, version 0.
 2. Its initial queued state event.
-3. Immutable `ai_agent_delegations` row.
-4. The single `granted` delegation event.
-5. Child mission membership.
-6. All declared cross-task dependency edges for the child.
+3. Immutable `ai_agent_delegations` row. At this point the parent membership exists; the child task row exists; the grant trigger checks the child envelope's parentTaskId and context but does not require child membership yet.
+4. The grant's `AFTER INSERT` trigger automatically appends its deterministic `granted` event.
+5. Child mission membership, whose insert guard now verifies the matching persisted grant.
+6. All declared cross-task dependency edges for the child, after both endpoint memberships exist.
 
 Order statements so each insert's trigger prerequisites already exist. A failure at any point must roll back the complete admission. D1 `batch()` is the intended transaction boundary; do not emulate a transaction with separate awaited writes.
 
@@ -190,6 +190,68 @@ Safe initial policy:
 - Any task cancellation/state transition must use the existing task-state transition writer and ledger; revocation does not silently rewrite task state.
 
 The exact race policy for an already-running read/prepare operation remains a D4 scheduler decision, not a D3 persistence assumption.
+
+
+## 4.4 D3b trigger-order and authority review — 2026-11-16
+
+The full checked-in AI migration family 0185–0206 was re-read before finalizing the table contract. The following interactions are mandatory:
+
+| Existing boundary | D3 consequence |
+|---|---|
+| 0186 task identity/envelope immutable; task events append-only | Do not add or mutate task-envelope parent links. Relational parentage belongs in the new grant table. |
+| 0187 state/version transition guard and event/state matching | Child admission must insert the queued task first, then its version-0 queued event, before mission/grant records. |
+| 0188 approval consumption advances execute task | Mission delegation must not reuse approval consumption or cause an execute transition. |
+| 0189–0190 result ledger and immutable validity-window guards | A parent with any persisted result cannot delegate further work. |
+| 0191 approval evidence immutable and bound to waiting execute task | Approval evidence remains separate from agent delegation. |
+| 0192–0197 immutable read/prepare plan and SQL shape/resource/capability guards | Keep per-task step DAG and its resource/capability validation in the existing plan ledger; do not mirror it in mission tables. |
+| 0198–0200 expiry/result-vs-timeout serialization | Parent expiry and result checks must occur in the same D1 write transaction as grant admission. |
+| 0201 action manifest and approval binding | Do not treat an action manifest, approval or action digest as a delegation grant. |
+| 0201–0204 completed-read output/evidence and success/result coupling | Cross-task readiness requires authoritative task success plus its valid persisted result; no model-supplied status can satisfy an edge. |
+| 0205 queued/version-zero insertion | Every child task starts queued at version 0 and receives its initial event before grant admission. |
+| 0206 completion-only transitions after successful result | A result-persisted parent cannot gain new children; existing task completion semantics remain untouched. |
+
+### Required insert order and non-circular guards
+
+The original high-level contract needs a precise insertion order. A child membership trigger cannot require a grant row while the grant trigger simultaneously requires the child membership row. D3 resolves this without deferred constraints:
+
+**Root admission order**
+1. Insert root `ai_task_runs` row (queued/version 0).
+2. Insert root `ai_task_state_events` row (version 0, NULL → queued).
+3. Insert `ai_missions` row after verifying root task tenant, policy, requester snapshot, correlation and validity window.
+4. Insert root `ai_mission_task_memberships` row; guard verifies it matches `root_task_id`.
+
+**Delegated child admission order**
+1. Insert child `ai_task_runs` row (queued/version 0).
+2. Insert its initial queued state event.
+3. Insert `ai_agent_delegations` row. The grant guard verifies: mission exists; parent is already a member; child task exists and is not already a member; both tasks and grant share tenant/policy/correlation/requester context; parent is an agent in an active read/prepare state; parent version matches; parent has no result; parent is unexpired and, if delegated, its own grant is active; child envelope `parentTaskId` equals the proposed parent; child principal equals delegate; resource/capability/mode/risk/time scopes do not expand.
+4. The grant's `AFTER INSERT` trigger automatically inserts the sole `granted` event with deterministic ID `grant:<grant_id>`, actor = delegating agent, reason = `delegation_granted`, and occurred_at = issued_at. This removes the possibility of a grant row being committed without its creation event.
+5. Insert child membership. Its guard now verifies the matching grant's mission, tenant, parent and child tuple. A partial unique index permits exactly one `root` member per mission; task_id primary key prevents multiple memberships.
+6. Insert cross-task edges only after both endpoint memberships exist. The recursive cycle guard evaluates all previously committed edges plus each earlier edge in the same ordered D1 batch.
+
+All statements run in one D1 `batch()`; any trigger or uniqueness failure rolls back the entire admission. No deferred FK behavior is assumed.
+
+### Revocation event enforcement
+
+- Grant creation event is database-generated; callers may not create a second grant event.
+- Revocation is a caller-inserted event with `event_id = revocation_ref`; a `BEFORE INSERT` trigger checks the grant exists, event type is `revoked`, event ID matches the immutable reference, occurred_at is not earlier than issued_at, and no revocation already exists.
+- A unique partial index on `grant_id WHERE event_type='revoked'` is the concurrency boundary.
+- Event table update/delete triggers reject mutation.
+- The grant table is immutable; no `revoked_at`, `is_revoked` or mutable grant status is introduced.
+- Revocation actor authentication is not supplied by SQL. The trusted server boundary must derive actor identity from authenticated context and enforce who may revoke. SQL checks event shape, grant binding, timestamp and uniqueness.
+- Child/grandchild admission checks the parent's grant chain for expiry/revocation in the same D1 batch. Scheduler-side rechecks remain mandatory before starting work.
+
+### D3b explicit acceptance criteria
+
+1. No circular trigger prerequisite exists in root or child admission.
+2. A grant insert necessarily creates exactly one grant event.
+3. A child cannot become a mission member without its matching grant.
+4. A grant cannot be created unless its parent is already a member and the child task's immutable envelope binds to that parent.
+5. No child/grandchild can be admitted under a revoked/expired ancestor grant.
+6. No dependency edge can reference a task outside its mission.
+7. A dependency edge that closes a multi-hop cycle is rejected.
+8. All parent state/result/expiry checks are made at the database write boundary, not only in a stale TypeScript object.
+9. Existing 0185–0206 triggers and state semantics are not replaced or weakened.
+10. Mission status remains a derived projection, never a second task-state authority.
 
 ## 5. Integrity and concurrency invariants
 
@@ -229,8 +291,8 @@ Focused SQLite/D1-adapter tests must cover:
 - Execute-mode parent/child rejection.
 - Not-yet-issued, expired and overlong grant/child windows.
 - Altered digest rejection before persistence.
-- Missing/duplicate grant-created event rejection.
-- Revocation event identity, timestamp, uniqueness and append-only guards.
+- Automatic grant-created event insertion, deterministic event ID, duplicate event rejection, and rollback if the event trigger fails.
+- Revocation event identity, timestamp, authorization boundary, uniqueness and append-only guards.
 - Revoked grant rejection for future child/grandchild admission.
 - Membership cannot be moved or duplicated across missions.
 - Cross-mission, cross-tenant, self-loop and duplicate dependency rejection.
