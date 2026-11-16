@@ -1361,3 +1361,15 @@ export const inspectAgentEnvelopeRootKeyRetirementStatus = createServerFn({ meth
       actionTaken: "read_only_inspection" as const,
     };
   });
+
+
+/** Owner-only inventory of retiring key identifiers; returns no secret material. */
+export const listConfiguredAgentEnvelopeRetiringRootKeyIds = createServerFn({ method: "GET" })
+  .handler(async () => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    setResponseHeader("Pragma", "no-cache");
+    await requireConfiguredOwner();
+    const ids = await readAgentEnvelopeRetiringRootKeyIds(bindings());
+    return { retiringRootKeyIds: ids, actionTaken: "read_only_listing" as const };
+  });
+
