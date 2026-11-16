@@ -412,3 +412,34 @@ Follow-up hardening binds execution replay to the registered agent identity and 
 
 
 Recovery time is now derived only from the server clock; callers cannot inject a timestamp to force expiry or future-date outcome evidence. CircleCI passed for exact hardening commit `5499bd9d821740e18391054bcd154d64855c9eb2`.
+
+
+---
+
+## Current implementation reconciliation — 2026-11-16
+
+This addendum supersedes only the dated implementation-status descriptions above where newer repository evidence exists. It does not change the eight component contracts or completion criteria. All statuses below refer to the SWENETR Trade source on `fix/commission-reserve-terminal-states`; none implies production deployment.
+
+| Component | Verified repository state as of 2026-11-16 | Still open |
+|---|---|---|
+| 1. Identity & capability registry | Persistent registry/grant/policy schema; exact-scope `authorizeAgentCapability`; workload bearer verification primitive; credential provision/revoke services; owner control-plane source and tests. | Platform secret-store binding, secure credential delivery and runtime integration must be verified against the actual Worker deployment. |
+| 2. Mission orchestrator | Persistent mission/task records, dependency graph, draft creation, dispatch-ready selection, progress aggregation, recovery coordinator, cancellation request/decision/quiescence/finalization services. | Full autonomous planning/orchestration, bounded cost/budget controls, scheduler/queue wiring and authoritative production runtime are not complete. |
+| 3. Task dispatch & execution runtime | Persistent dispatch/claim/lease/start/heartbeat/expiry-recovery paths, immutable task result storage, one-shot effect attempts and outcome reconciliation. | No configured queue/worker execution adapter is evidenced; no external provider execution is enabled. |
+| 4. Permission & approval engine | Capability policy persistence and revalidation; human/owner approval records and revocation; immutable effect intents; independent verifier evidence; HR3 cancellation controls; HR3k no-approval authorization with exact grant/policy binding and atomic audit. | Provider adapter execution, runtime integration and per-dimension exhaustive stale-authority tests remain open. HR3k final regression commit `f26d43a3bf4a72868a1fe3f0b82df420a555ce02` passed CircleCI `verify`. |
+| 5. Shared memory & knowledge | Existing project documentation and evidence references only. | No governed agent-memory subsystem or source-promotion workflow is evidenced. |
+| 6. Independent audit agent | Trusted verifier registry, independent verification evidence, reconciliation snapshots, immutable audit records and cancellation evidence exist as control-plane primitives. | No separate autonomous audit-agent runtime is evidenced; independent provider read-back remains a fixture in the committed-effect cancellation test. |
+| 7. Domain agent integration | Domain-safe read/review services and bounded internal primitives exist. | No production commerce/domain adapter for agent-originated writes is enabled. Orders, commission, referral, Association, wallet, TAHAWY and settlement boundaries remain reserved. |
+| 8. Executive control center | Owner-authenticated agent/capability/workload control-plane UI and separate effect-approval workflow exist. HR4 adds a read-only quarantined-task detail view. | No task-decision controls, cancellation UI, autonomous emergency-stop orchestration or public release is authorized by this status. |
+
+### HR3/HR4 verification boundary
+
+- HR3i cancellation finalization preserves a committed, independently verified effect in a backend integration test; the test verifier is a schema-constrained fixture, not a live external provider call.
+- HR3j source-revision ledger and request compare-and-set close the pre-insert cancellation snapshot race at repository level; granular per-operation and legacy-v1 migration assertions remain follow-up coverage.
+- HR3k adds migrations 0218–0221, `authorize-no-approval-agent-effect.server.ts`, and a read gate that accepts `approval_class='none'` only with immutable authorization and audit evidence bound to the exact workload, agent, lease generation, grant, policy decision and effect digests. Tests cover replay/concurrency, audit rollback, wrong principal/token, revoked grant, released lease, deprecated capability, forged audit actor, and human-effect rejection.
+- HR4 `/agent-approvals` task detail is read-only. It does not resolve tasks, refresh evidence, retry execution, cancel missions or invoke provider adapters.
+
+### Global rollout status
+
+- All listed implementation and CI evidence is repository/SQLite/CircleCI evidence only.
+- No production D1 migration, public deployment, queue binding, provider execution, commerce write, wallet/commission settlement, or public publication has been performed.
+- Do not describe the eight-component platform as complete. Completion still requires platform-bound runtime verification, full concurrency/revocation coverage, adapter/domain acceptance tests, operational controls and explicit production rollout authorization.
