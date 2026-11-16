@@ -233,6 +233,21 @@ export async function authorizeNoApprovalAgentEffect(
       ).bind(authorizationId,row.effect_id,row.workload_id,principal.agentId,row.lease_id,
         row.lease_generation,row.effect_sha256,row.payload_sha256,input.idempotencyKey,now),
       db.prepare(
+        `INSERT INTO agent_audit_events
+         (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+          details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+         SELECT ?,'agent',?,'agent.effect.authorized_without_approval','agent_effect_intent',?,
+           ?,?,?,?
+         WHERE EXISTS (
+           SELECT 1 FROM agent_effect_no_approval_authorizations authorization
+           JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
+           WHERE authorization.authorization_id=? AND effect.status='prepared'
+             AND authorization.effect_sha256=effect.effect_sha256
+             AND authorization.payload_sha256=effect.payload_sha256
+         )`,
+      ).bind(crypto.randomUUID(),principal.workloadId,row.effect_id,details,detailsHash,
+        input.idempotencyKey + ":audit",now,authorizationId),
+      db.prepare(
         `UPDATE agent_effect_intents SET status='authorized'
          WHERE effect_id=? AND status='prepared' AND approval_class='none' AND approval_id IS NULL
            AND effect_sha256=? AND payload_sha256=? AND workload_id=? AND lease_id=?
@@ -244,21 +259,6 @@ export async function authorizeNoApprovalAgentEffect(
            )`,
       ).bind(row.effect_id,row.effect_sha256,row.payload_sha256,row.workload_id,row.lease_id,
         now,authorizationId,input.idempotencyKey),
-      db.prepare(
-        `INSERT INTO agent_audit_events
-         (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
-          details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,'agent',?,'agent.effect.authorized_without_approval','agent_effect_intent',?,
-           ?,?,?,?
-         WHERE EXISTS (
-           SELECT 1 FROM agent_effect_no_approval_authorizations authorization
-           JOIN agent_effect_intents effect ON effect.effect_id=authorization.effect_id
-           WHERE authorization.authorization_id=? AND effect.status='authorized'
-             AND authorization.effect_sha256=effect.effect_sha256
-             AND authorization.payload_sha256=effect.payload_sha256
-         )`,
-      ).bind(crypto.randomUUID(),principal.workloadId,row.effect_id,details,detailsHash,
-        input.idempotencyKey + ":audit",now,authorizationId),
     ]);
     if (results.some(result => result.success !== true) ||
         results.some(result => (result.meta?.changes ?? 0) !== 1)) {
