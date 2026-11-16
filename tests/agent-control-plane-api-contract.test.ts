@@ -268,7 +268,7 @@ describe("agent control-plane API boundary", () => {
     expect(handler).toContain("retiringKeyMapConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS)");
     expect(handler).toContain("activeRootKeyIdConfigured: Boolean(env.SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID)");
     expect(page).toContain("خريطة المفاتيح القديمة غير مهيأة");
-    expect(page).toContain("معرّف المفتاح النشط غير مهيأ");
+    expect(page).toContain("إعداد المفتاح النشط غير مكتمل");
   });
 
   test("labels retirement inspection as a point-in-time observation rather than a lock", () => {
