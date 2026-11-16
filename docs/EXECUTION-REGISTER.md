@@ -1186,3 +1186,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Executed the proposed recursive CTE cycle guard in isolated in-memory SQLite 3.46.1. Valid A→B→C→D chain accepted; C→A cycle rejected; a three-edge transaction that closed a cycle rolled back all its rows; an edge in a separate mission did not cause a false cycle.
 - This is a SQLite 3.46.1 syntax/logic smoke test only, not a Cloudflare D1 compatibility test. The pinned local D1 harness remains unexecuted and required before migration 0207.
 - No runtime source, tests in the repository, migration, D1/remote database, scheduler, dispatch, business/financial behavior, merge or deployment changed.
+
+
+### D3c task-envelope parity and exact-head CI recovery — 2026-11-16
+
+- Added D3C-05: migration 0186 guarantees valid JSON and immutable task identity columns, but the reviewed task table does not itself prove full equality between relational task identity fields and every corresponding envelope JSON field. D3 mission/grant triggers must explicitly verify taskId, tenantId, principal kind/id, mode, policyVersion, correlationId, timestamps and explicit parentTaskId shape (root JSON null; child JSON text equal to grant parent).
+- Added the parity contract to the canonical D3 schema design. The strict server-side Zod validation remains required; SQL parity checks defend against direct SQL rows with valid JSON but mismatched relational/envelope identities.
+- Exact checked HEAD `4a49659befcabaaef539b8a5467f7facac02112c` reported `ci/circleci: verify = success`. This resolves the previously recorded failure state for the earlier D3c documentation slice; it does not yet certify later commits.
+- No runtime source, tests, migrations, D1 harness, database, scheduler, dispatch, financial/commerce behavior, merge or deployment changed.
