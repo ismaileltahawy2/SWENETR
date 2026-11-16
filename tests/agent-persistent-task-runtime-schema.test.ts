@@ -379,6 +379,13 @@ describe("persistent agent task runtime migration 0186", () => {
     })()).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
       .toEqual({count:0});
+    db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:other','workload:test','cap:test','tenant:test','record','record:other','read','policy-v1',100,4102444800,'user:owner','grant:other:idem')").run();
+    db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:other','agent','agent:test','workload:test','grant:other','tenant:test','cap:test','record','record:other','read','policy-v1','allow','grant_allowed',?,150,'decision:other:idem')").run("9".repeat(64));
+    expect(()=>db.query("INSERT INTO agent_effect_no_approval_authorizations (authorization_id,effect_id,workload_id,agent_id,lease_id,lease_generation,grant_id,policy_decision_id,effect_sha256,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('manual:wrong-authority',?,?,?,?,?,?,?,?,?,?,?)")
+      .run(prepared.effectId,"workload:test","agent:test",claimed.leaseId,claimed.leaseGeneration,
+        "grant:other","decision:other",prepared.effectSha256,prepared.payloadSha256,"manual:wrong-authority:idem",Math.floor(Date.now()/1000))).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:0});
     const forgedAuthorizationTime=Math.floor(Date.now()/1000);
     const forgedDetails=JSON.stringify({
       event:"agent.effect.authorized_without_approval",authorizationId:"manual:bad-audit",
