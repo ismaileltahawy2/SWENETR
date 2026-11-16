@@ -205,7 +205,7 @@ function AgentControlPlanePage() {
       });
       formElement.reset();
       setOneTimeVerifierToken(result.bearerToken);
-      setVerifierTokenExpiry(result.expiresAtEpochSeconds);
+      setVerifierTokenExpiry(result.bearerExpiresAtEpochSeconds);
       await refreshOverview();
       setActionMessage("تم إصدار الاعتماد. انسخ الرمز الآن؛ لن يُعرض مرة أخرى بعد إغلاق هذه الرسالة.");
     } catch {
