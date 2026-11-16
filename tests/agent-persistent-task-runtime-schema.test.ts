@@ -2710,6 +2710,30 @@ describe("read-only task reconciliation evidence aggregation", () => {
       ]);
     expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
       .toEqual({status:"queued"});
+
+    const staleRequestId="cancel-request:stale";
+    const staleRequestSha256="f".repeat(64);
+    db.query(`INSERT INTO agent_mission_cancellation_requests
+      (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,
+       plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,
+       request_sha256,schema_version,idempotency_key,created_at_epoch_seconds)
+      VALUES (?,? ,?,'user','user:owner','plan-v1',?,?, 'owner_requested','{}',?,
+       'v1','cancel-request:stale:idem',?)`)
+      .run(staleRequestId,request.missionId,request.tenantId,request.planSha256,
+        request.taskSnapshotSha256,staleRequestSha256,now);
+    db.query("UPDATE agent_tasks SET updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now+1);
+    expect(() => db.query(`INSERT INTO agent_mission_cancellation_decisions
+      (decision_id,request_id,mission_id,tenant_id,reviewer_user_id,reviewer_grant_id,
+       decision,reason_code,request_sha256,plan_sha256,task_snapshot_sha256,idempotency_key,
+       created_at_epoch_seconds)
+      VALUES ('cancel-decision:stale',?,?,?,?,?,'approved','stale_snapshot',?,?,?,
+       'cancel-decision:stale:idem',?)`)
+      .run(staleRequestId,request.missionId,request.tenantId,"user:reviewer",
+        "grant:cancel-reviewer",staleRequestSha256,request.planSha256,
+        request.taskSnapshotSha256,now)).toThrow();
+    expect(db.query("SELECT count(*) AS count FROM agent_mission_cancellation_decisions WHERE request_id=?")
+      .get(staleRequestId)).toEqual({count:0});
+
     expect(() => db.query("UPDATE agent_mission_cancellation_requests SET reason_code='rewritten' WHERE request_id=?")
       .run(request.requestId)).toThrow();
     expect(() => db.query("DELETE FROM agent_mission_cancellation_decisions WHERE request_id=?")
