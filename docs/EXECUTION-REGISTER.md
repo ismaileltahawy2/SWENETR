@@ -1178,3 +1178,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Consolidated tenant-aware composite FK, JSON set/shape, requester-vs-principal, policy-release binding, recursive CTE cycle detection and locale-independent digest-vector gates into the canonical D3 document.
 - Latest checked commit before this documentation-only consolidation: `a52008e36943e4aa01608f8c065376f2e66ca8f3` had no combined status records at lookup time; the immediately preceding exact checked HEAD `88db2fcd62b2d56ae1194a6b539182bdc03c4fa4` had CircleCI failure with inaccessible job logs, recorded above. No claim is made for the new HEAD until its own status is available.
 - No migration 0207, runtime source, tests, D1 harness execution, database mutation, scheduler, dispatch, financial/commerce behavior, merge or deployment occurred.
+
+
+### D3c canonical sequence reconciliation and SQLite CTE smoke test — 2026-11-16
+
+- Reconciled the canonical D3 schema's earlier Sections 3.4 and 4.1–4.2 with the later trigger-owned membership contract. Root membership is created by the mission AFTER INSERT trigger; the grant AFTER INSERT trigger creates both the granted event and delegated-child membership. Writers must not issue duplicate manual inserts.
+- Executed the proposed recursive CTE cycle guard in isolated in-memory SQLite 3.46.1. Valid A→B→C→D chain accepted; C→A cycle rejected; a three-edge transaction that closed a cycle rolled back all its rows; an edge in a separate mission did not cause a false cycle.
+- This is a SQLite 3.46.1 syntax/logic smoke test only, not a Cloudflare D1 compatibility test. The pinned local D1 harness remains unexecuted and required before migration 0207.
+- No runtime source, tests in the repository, migration, D1/remote database, scheduler, dispatch, business/financial behavior, merge or deployment changed.
