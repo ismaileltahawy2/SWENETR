@@ -2122,6 +2122,36 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 describe("HR4 read-only reconciliation review detail", () => {
+  test("hides task-review detail while an unreleased lease exists", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('review-grant:lease','user:reviewer','tenant:test','cap:review','record','record:1',
+       'read','policy-v1','active',?,?, 'user:owner',?,'review-grant:lease:idem')`).run(now,now+3600,now);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:review-detail','task:test','workload:test','grant:test','decision:test',
+       1,?,?, 'dispatch:review-detail:idem')`).run(now,now+120);
+    db.query(`INSERT INTO agent_task_leases
+      (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
+       acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
+      VALUES ('lease:review-detail','task:test','dispatch:review-detail','workload:test',
+       1,?,?,?,?)`).run("a".repeat(64),now,now,now+120);
+    const result=await readAgentTaskReconciliationReviewDetail(
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now,
+    );
+    expect(result.status).toBe("not_available");
+  });
+
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
