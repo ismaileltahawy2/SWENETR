@@ -5909,4 +5909,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a distinct read-only section to the human reviewer page, separate from effect approvals. No resolution or resume action is exposed.
 - [x] Added SQLite regression coverage for exact scope, wrong-resource exclusion, metadata minimization and bounded limit validation, plus API/UI boundary assertions.
 - [ ] Trusted reconciliation-evidence adapter and terminal-resolution endpoint remain blocked/not implemented. The existing fail/cancel service is not wired to this page. No automatic retry, resume, external effect, production migration or cron activation is authorized.
-- [ ] CircleCI for the complete UI checkpoint is pending; update only after checking the exact commit status.
+- [x] CircleCI `ci/circleci: verify` passed for the complete UI checkpoint `4e547e7e9bd3349501151126ddb73d06e52627c1`.
+
+### Task-review exact-scope resolution hardening — 2026-11-16
+
+- [x] Hardened the existing terminal-resolution service: a non-requester reviewer must hold an exact, currently active tenant reviewer grant and an active human-review capability. A boolean permission flag alone no longer grants tenant-wide resolution authority.
+- [x] Added regression coverage proving a wrong-resource grant cannot resolve the task and an exact active grant can proceed only with the injected reconciliation verifier confirming evidence.
+- [x] CircleCI `ci/circleci: verify` passed for the complete code/test checkpoint `30532b70ca5b92faa9ff0be3b5df7f5783fda7d8`.
+- [ ] Trusted production reconciliation verifier and server endpoint remain unimplemented; no UI terminal decision action is exposed.
