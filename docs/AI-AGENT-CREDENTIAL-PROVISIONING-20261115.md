@@ -100,3 +100,12 @@ The follow-up test commit is 2134df96a558b6e6ea43e865d5b851a448de30b6; its exact
 Added `rewrapBatch(limit)` to the D1 envelope adapter. It selects a bounded set of envelopes using retiring root-key IDs, authenticates and unwraps each DEK with its old key, wraps the same DEK under the active root key with a fresh nonce, then atomically replaces the immutable envelope row using a D1 batch (delete + insert). Credential ciphertext remains unchanged; its AAD binds the immutable credential/workload/agent/version identity but is intentionally independent of the root wrapping-key ID. DEK-wrapping AAD includes the root-key ID, preventing cross-key substitution. The old root key must remain configured until all rows are rewrapped and counts are verified.
 
 Tests cover a one-row rewrap, updated root-key ID, and successful resolution by a new runtime configured with only the new root key. CI verify passed for the implementation commit 0a2fdd36bdf807b23201b76b2a1e90f8d7af34c3 and rotation regression commit 5acec1304564d4756bb11250c8a16ff0101be84c; the latest test-fixture typing correction 6c8f6910a3b00715fdca5eeeceac763ce81529c6 is pending exact-head verification.
+
+
+## Rewrap correctness and race hardening — 2026-11-16
+
+A post-implementation review corrected the envelope resolver's AAD dispatch so decryption uses the same purpose-specific AAD contract as encryption: DEK unwrap includes the root-key ID, while credential-secret decryption binds the credential/workload/agent/version identity without the wrapping-key ID. This preserves successful staged rotation while preventing cross-purpose or cross-key substitution.
+
+The bounded rewrap batch now makes replacement conditional on the immediately preceding delete having affected exactly one row. This prevents a stale selection from recreating an envelope that was concurrently deleted (for example, during credential revocation). The batch result is also checked pair-by-pair rather than estimating migrated rows from statement count. A dedicated race regression simulates deletion between selection and batch execution and asserts that the row remains absent.
+
+Implementation commit: `19800d58a4ea2869e9a949c119559fdf7a43bafc` — CircleCI verify passed. Race-test commits: `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`; CI status is being checked on the branch head. This remains isolated code/test coverage: no production key binding, production D1 migration, owner route, or deployment has occurred.
