@@ -5,7 +5,6 @@
  * request data or D1. No secret binding is configured by this module itself.
  */
 import type { D1Database } from "@cloudflare/workers-types";
-import { bindings } from "../bindings.server";
 import {
   D1AgentWorkloadSecretEnvelopeStore,
   type AgentWorkloadEnvelopeKeySource,
@@ -61,9 +60,3 @@ export function createAgentWorkloadSecretEnvelopeStore(
   return new D1AgentWorkloadSecretEnvelopeStore(db, keySource);
 }
 
-/** Runtime factory. Call only from server-side code after owner/session checks. */
-export function getAgentWorkloadSecretEnvelopeStore(): D1AgentWorkloadSecretEnvelopeStore {
-  const env = bindings();
-  if (!env.DB) throw new Error("Agent workload secret D1 binding is unavailable.");
-  return createAgentWorkloadSecretEnvelopeStore(env.DB, env);
-}
