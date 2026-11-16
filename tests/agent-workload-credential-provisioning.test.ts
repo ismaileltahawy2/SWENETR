@@ -104,6 +104,7 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     });
     expect(await rotatedStore.resolve({
       workloadId: "workload:rotation-test",
+      agentId: "agent:provision-test",
       credentialReference: reference,
       credentialVersion: 1,
       agentId: "agent:provision-test",
@@ -133,15 +134,32 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(row.wrapped_dek_ciphertext).not.toEqual(secret);
     const resolved = await envelopeStore.resolve({
       workloadId: "workload:test-envelope",
+      agentId: "agent:provision-test",
       credentialReference: reference,
       credentialVersion: 1,
     });
     expect(resolved).toEqual(secret);
     await expect(envelopeStore.resolve({
       workloadId: "workload:wrong",
+      agentId: "agent:provision-test",
       credentialReference: reference,
       credentialVersion: 1,
       agentId: "agent:provision-test",
+    })).rejects.toThrow();
+
+    await expect(envelopeStore.resolve({
+      workloadId: "workload:test-envelope",
+      agentId: "agent:other",
+      credentialReference: reference,
+      credentialVersion: 1,
+    })).rejects.toThrow();
+    sqlite.query("UPDATE agent_workload_secret_envelopes SET secret_ciphertext=? WHERE credential_reference=?")
+      .run(new Uint8Array(64), reference);
+    await expect(envelopeStore.resolve({
+      workloadId: "workload:test-envelope",
+      agentId: "agent:provision-test",
+      credentialReference: reference,
+      credentialVersion: 1,
     })).rejects.toThrow();
     await envelopeStore.delete({ reference });
     expect(await envelopeStore.resolve({
