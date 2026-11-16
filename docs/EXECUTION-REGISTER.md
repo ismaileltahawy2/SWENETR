@@ -6026,3 +6026,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Updated `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md` in documentation commit `1a0b5bc524c577fa7ae95b15802c7845d2bd6542`.
 - [ ] Exact-head CircleCI verification for the documentation update is pending. The inventory refresh itself was read-only; no Wrangler/D1 command was executed in this review.
 - [ ] Populated historical-upgrade, full trigger/FK inventory, hosted-D1 concurrency/isolation, and recovery rehearsal remain distinct P0 gates. No remote migration, deployment, merge, payout, reserve release, or financial movement occurred.
+
+
+### Migration 0222 targeted cleanup regression — 2026-11-16
+
+- [x] Added `tests/agent-cancellation-trigger-cleanup-migration.test.ts` to seed all eleven legacy trigger names removed by migration 0222, apply the migration, and assert every named trigger is gone.
+- [x] The test also asserts an unrelated retained guard survives and that reapplying the cleanup migration is a no-op.
+- [ ] Exact-head CircleCI verification is pending; this is coded, not yet marked tested or accepted.
+- [ ] The test uses an isolated in-memory SQLite fixture. Full migration-chain/D1 behavior remains governed by the separate local D1 harness; no local Bun/Wrangler execution was performed in this review.
