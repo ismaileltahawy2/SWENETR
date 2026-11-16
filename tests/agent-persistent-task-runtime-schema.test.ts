@@ -1740,6 +1740,53 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
   });
 
+  test("invalidates ready review when a legacy execution attempt is inserted", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:legacy-attempt:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:legacy-attempt:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:legacy-attempt:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"legacy attempt insert"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:legacy-attempt:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    insertCase(now);
+    insertSnapshot(now,{classification:"outcome_unknown"});
+    db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
+    db.query(`INSERT INTO agent_effect_execution_attempts
+      (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
+       payload_sha256,idempotency_key,status,started_at_epoch_seconds)
+      SELECT 'attempt:legacy-insert',effect.effect_id,effect.workload_id,effect.lease_id,lease.lease_generation,
+       effect.effect_sha256,effect.payload_sha256,'attempt:legacy-insert:idem','started',?
+      FROM agent_effect_intents effect
+      JOIN agent_task_leases lease ON lease.lease_id=effect.lease_id
+      WHERE effect.effect_id=?`).run(now,prepared.effectId);
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({reason_code:"agent_effect_execution_attempts_changed",from_status:"ready_for_review",to_status:"blocked"});
+  });
+
   test("invalidates ready review when an execution attempt outcome changes", async () => {
     db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:attempt-review','test.attempt.review','record','read','internal',1,'owner','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:attempt-review','workload:test','cap:attempt-review','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:attempt-review:idem')").run();
