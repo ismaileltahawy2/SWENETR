@@ -274,7 +274,7 @@ export async function provisionAgentVerifierCredential(
     issuer:input.issuer,
     audience:input.audience,
     expiresAtEpochSeconds:credentialExpiresAt,
-    secretMaterialPersisted:false,
+    plaintextSecretMaterialPersisted:false,
   });
   const payloadHash=await sha256Hex(auditDetails);
   let secretWriteAttempted=false;
