@@ -176,11 +176,13 @@ describe("per-workload bearer credential verification", () => {
       { async resolve() { return null; } },
       "swenetr-agent-issuer", "swenetr-agent-runtime",
     );
+    const weakSecretBytes = new Uint8Array(16).fill(7);
     const weakSecret = await verifyAgentWorkloadBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + token,
-      { async resolve() { return new Uint8Array(16); } },
+      { async resolve() { return weakSecretBytes; } },
       "swenetr-agent-issuer", "swenetr-agent-runtime",
     );
+    expect(weakSecretBytes.every((byte) => byte === 0)).toBe(true);
     expect(unavailable).toBeNull();
     expect(weakSecret).toBeNull();
     const resolverFailure = await verifyAgentWorkloadBearerCredential(
