@@ -113,79 +113,84 @@ export async function provisionAgentWorkloadCredential(
     base64url(crypto.getRandomValues(new Uint8Array(18))) +
     "/v" + credentialVersion;
   const secret = crypto.getRandomValues(new Uint8Array(32));
-  const notBeforeEpochSeconds = now;
-  const expiresAtEpochSeconds = now + lifetime;
-  const claims = {
-    iss: input.issuer,
-    aud: input.audience,
-    sub: workloadId,
-    agent_id: input.agentId,
-    credential_version: credentialVersion,
-    iat: now,
-    nbf: now,
-    exp: expiresAtEpochSeconds,
-    jti: base64url(crypto.getRandomValues(new Uint8Array(24))),
-  };
-  const headerPart = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
-  const claimsPart = base64url(encoder.encode(JSON.stringify(claims)));
-  const signingInput = headerPart + "." + claimsPart;
-  const key = await crypto.subtle.importKey(
-    "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const signature = new Uint8Array(await crypto.subtle.sign(
-    "HMAC", key, encoder.encode(signingInput),
-  ));
-  const bearerToken = signingInput + "." + base64url(signature);
-  const auditDetails = JSON.stringify({
-    workloadId,
-    agentId: input.agentId,
-    credentialVersion,
-    issuer: input.issuer,
-    audience: input.audience,
-    expiresAtEpochSeconds,
-    credentialReference,
-    secretMaterialPersisted: false,
-  });
-  const payloadHash = await sha256Hex(auditDetails);
-  let secretWriteAttempted = false;
-
   try {
-    secretWriteAttempted = true;
-    await secretStore.put({ reference: credentialReference, secret, workloadId, agentId: input.agentId, credentialVersion });
-    const results = await db.batch([
-      db.prepare(
-        "INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) SELECT ?,?,?,?, ?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')",
-      ).bind(
-        workloadId, input.agentId, input.issuer, input.audience,
-        credentialReference, credentialVersion, notBeforeEpochSeconds,
-        expiresAtEpochSeconds, input.agentId,
-      ),
-      db.prepare(
-        "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) SELECT ?,'user',?,'agent.workload_credential_provisioned','agent_workload_identity',?,?,?,?,? WHERE changes()=1",
-      ).bind(
-        crypto.randomUUID(), input.actorUserId, workloadId, auditDetails,
-        payloadHash, input.idempotencyKey, now,
-      ),
-    ]);
-    const inserted = results[0]?.meta?.changes ?? 0;
-    if (inserted !== 1) throw new Error("Workload identity was not inserted; the agent may no longer be active.");
-  } catch (error) {
-    if (secretWriteAttempted) {
-      try {
-        await secretStore.delete({ reference: credentialReference });
-      } catch {
-        throw new Error("Credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
-      }
-    }
-    throw error;
-  }
+    const notBeforeEpochSeconds = now;
+    const expiresAtEpochSeconds = now + lifetime;
+    const claims = {
+      iss: input.issuer,
+      aud: input.audience,
+      sub: workloadId,
+      agent_id: input.agentId,
+      credential_version: credentialVersion,
+      iat: now,
+      nbf: now,
+      exp: expiresAtEpochSeconds,
+      jti: base64url(crypto.getRandomValues(new Uint8Array(24))),
+    };
+    const headerPart = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+    const claimsPart = base64url(encoder.encode(JSON.stringify(claims)));
+    const signingInput = headerPart + "." + claimsPart;
+    const key = await crypto.subtle.importKey(
+      "raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+    );
+    const signature = new Uint8Array(await crypto.subtle.sign(
+      "HMAC", key, encoder.encode(signingInput),
+    ));
+    const bearerToken = signingInput + "." + base64url(signature);
+    const auditDetails = JSON.stringify({
+      workloadId,
+      agentId: input.agentId,
+      credentialVersion,
+      issuer: input.issuer,
+      audience: input.audience,
+      expiresAtEpochSeconds,
+      credentialReference,
+      secretMaterialPersisted: false,
+    });
+    const payloadHash = await sha256Hex(auditDetails);
+    let secretWriteAttempted = false;
 
-  return {
-    workloadId,
-    credentialVersion,
-    credentialReference,
-    bearerToken,
-    notBeforeEpochSeconds,
-    expiresAtEpochSeconds,
-  };
+    try {
+      secretWriteAttempted = true;
+      await secretStore.put({ reference: credentialReference, secret, workloadId, agentId: input.agentId, credentialVersion });
+      const results = await db.batch([
+        db.prepare(
+          "INSERT INTO agent_workload_identities (workload_id,agent_id,issuer,audience,credential_reference,credential_version,status,not_before_epoch_seconds,expires_at_epoch_seconds) SELECT ?,?,?,?, ?,?,'active',?,? WHERE EXISTS (SELECT 1 FROM agent_registry WHERE agent_id=? AND lifecycle_state='active')",
+        ).bind(
+          workloadId, input.agentId, input.issuer, input.audience,
+          credentialReference, credentialVersion, notBeforeEpochSeconds,
+          expiresAtEpochSeconds, input.agentId,
+        ),
+        db.prepare(
+          "INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) SELECT ?,'user',?,'agent.workload_credential_provisioned','agent_workload_identity',?,?,?,?,? WHERE changes()=1",
+        ).bind(
+          crypto.randomUUID(), input.actorUserId, workloadId, auditDetails,
+          payloadHash, input.idempotencyKey, now,
+        ),
+      ]);
+      const inserted = results[0]?.meta?.changes ?? 0;
+      if (inserted !== 1) throw new Error("Workload identity was not inserted; the agent may no longer be active.");
+    } catch (error) {
+      if (secretWriteAttempted) {
+        try {
+          await secretStore.delete({ reference: credentialReference });
+        } catch {
+          throw new Error("Credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
+        }
+      }
+      throw error;
+    }
+
+    return {
+      workloadId,
+      credentialVersion,
+      credentialReference,
+      bearerToken,
+      notBeforeEpochSeconds,
+      expiresAtEpochSeconds,
+
+  } finally {
+    // The HMAC CryptoKey and persisted envelope are the only retained forms.
+    secret.fill(0);
+  }
 }
