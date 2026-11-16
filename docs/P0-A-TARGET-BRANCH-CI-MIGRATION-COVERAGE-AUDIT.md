@@ -201,3 +201,12 @@ The latest recursive branch tree now contains **218** numbered SQL migration fil
 Migration 0230 complements 0229 with two additional controls: a reservation insert must match the allocator's current version, and the allocator cannot move backwards. The verifier credential test fixture now covers forged future-reservation rejection and allocator rollback rejection, alongside the append-only update/delete assertions. This closes the source-level bypass in which a direct reservation insert could otherwise authorize a credential version that the allocator had not issued.
 
 CircleCI `ci/circleci: verify` passed on exact implementation-and-inventory commit `32d29004c91f0c236343d6b79371d8f5244211dc`: https://app.circleci.com/workflow/802a6667-fe57-4b88-aa0e-7c49860f0668/job/998530ec-045b-4d19-9122-a584b78793fd. The local SQLite test fixtures and configured CI are not a substitute for applying the migrations to a hosted D1 database; no hosted database was changed.
+
+
+## 2026-11-16 follow-up — workload credential counter guard through 0231
+
+The branch migration tail now includes `0231_agent_workload_credential_counter_initialization_guard.sql`. Migration 0231 constrains initial workload credential counter creation to the next version after the agent's existing credential history (or version 2 for a new agent). Migration 0223's historical backfill runs before this guard is installed, preserving legacy counters.
+
+A new populated SQLite regression covers legacy credential versions 2 and 5 (backfilled counter 6), a new agent's first counter value 2, and rejection of a forged initial counter value 99. The existing workload provisioning fixture now applies 0231.
+
+The exact recursive inventory and CI state are pending refresh after this change. No hosted D1 database was migrated.
