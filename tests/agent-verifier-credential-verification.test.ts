@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentVerifierBearerCredential } from "../src/lib/agents/authenticate-agent-verifier.server";
 import { provisionAgentVerifierCredential } from "../src/lib/agents/provision-agent-verifier-credential.server";
 import { revokeAgentVerifierCredential } from "../src/lib/agents/revoke-agent-verifier-credential.server";
+import { retryAgentVerifierSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import { recordAgentEffectVerificationEvidence } from "../src/lib/agents/record-agent-effect-verification-evidence.server";
 import { D1AgentVerifierSecretEnvelopeDeleter, D1AgentVerifierSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 
@@ -20,6 +21,10 @@ const rotationMigration = readFileSync(
 );
 const envelopeMigration = readFileSync(
   join(import.meta.dir, "../migrations/0225_agent_verifier_secret_envelopes.sql"),
+  "utf8",
+);
+const quarantineMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0226_agent_verifier_secret_quarantine.sql"),
   "utf8",
 );
 const secret = new TextEncoder().encode("test-only-verifier-secret-material-at-least-32-bytes");
@@ -182,6 +187,7 @@ function seed() {
   sqlite.exec(migration);
   sqlite.exec(rotationMigration);
   sqlite.exec(envelopeMigration);
+  sqlite.exec(quarantineMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
@@ -635,7 +641,7 @@ describe("independent verifier bearer authentication", () => {
     };
     await expect(revokeAgentVerifierCredential(
       makeD1Adapter(sqlite),secretStore,revokeInput,
-    )).rejects.toThrow("secret deletion is unconfirmed");
+    )).rejects.toThrow("durably quarantined");
     expect(sqlite.query(
       "SELECT status FROM agent_verifier_credentials WHERE credential_version=?",
     ).get(issued.credentialVersion)).toEqual({status:"revoked"});
@@ -650,6 +656,36 @@ describe("independent verifier bearer authentication", () => {
       "swenetr-verifier-issuer","swenetr-effect-verification",
     );
     expect(principal).toBeNull();
+  });
+
+  test("records failed revocation cleanup and audits successful quarantine recovery", async () => {
+    const timestamp = now();
+    const reference = "swenetr/agent-verifiers/quarantine-test/v1";
+    sqlite.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
+       status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES (?,?,?,1,'revocation_cleanup_failed','pending',1,?,?,'secret_store_delete_failed')
+    `).run(reference,"verifier:provider-readback","1.0.0",timestamp,timestamp);
+    let deleteCount = 0;
+    const result = await retryAgentVerifierSecretQuarantineCleanup(
+      makeD1Adapter(sqlite),
+      { async delete(input) { expect(input.reference).toBe(reference); deleteCount++; } },
+      {
+        credentialReference: reference,
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-quarantine-recovery-0001",
+        nowEpochSeconds: timestamp + 1,
+      },
+    );
+    expect(result.status).toBe("recovered");
+    expect(deleteCount).toBe(1);
+    expect(sqlite.query(
+      "SELECT status,recovered_at_epoch_seconds FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(reference)).toEqual({status:"recovered",recovered_at_epoch_seconds:timestamp+1});
+    expect(sqlite.query(
+      "SELECT event_type FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantine_recovered'",
+    ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
   });
 
   test("supports monotonic credential rotation for the same verifier implementation", () => {
