@@ -585,6 +585,25 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({status:"failed"});
   });
 
+  test("recovery sweep quarantines an expired running lease and updates its mission", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:sweep-running','task:test','workload:test','grant:test','decision:test',1,100,4102444800,'dispatch:sweep-running:idem')").run();
+    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:sweep-running','task:test','dispatch:sweep-running','workload:test',1,?,100,100,?)").run("a".repeat(64),now-1);
+    db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:sweep-running'").run();
+    db.query("UPDATE agent_tasks SET status='claimed',current_dispatch_id='dispatch:sweep-running',current_lease_id='lease:sweep-running',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now-100);
+    db.query("UPDATE agent_tasks SET status='running',execution_started_at_epoch_seconds=?,updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now-100,now-100);
+    const result=await recoverExpiredMissionWork(makeD1Adapter(db),{
+      authenticated:true,tenantId:"tenant:test",canRecoverTenantMissions:true,
+    },{maxRecoveries:5});
+    expect(result).toMatchObject({status:"recovered",summary:{
+      examined:1,dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:1,conflicts:0,
+    }});
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
+      .toEqual({status:"needs_human_review"});
+    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
+      .toEqual({status:"needs_human_review"});
+  });
+
   test("recovery sweep requires an authenticated tenant-scoped scheduler", async () => {
     const denied=await recoverExpiredMissionWork(makeD1Adapter(db),{
       authenticated:true,tenantId:"tenant:test",canRecoverTenantMissions:false,
