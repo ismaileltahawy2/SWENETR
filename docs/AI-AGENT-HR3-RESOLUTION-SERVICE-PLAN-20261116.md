@@ -295,3 +295,9 @@ The HR3f pre-INSERT snapshot race is closed at repository level by a revision co
 - [x] CircleCI `ci/circleci: verify` passed for `6dc613718a46990774294bb3915aa92f2a7a92e3`.
 - [ ] Dedicated assertions for each individual re-parent/delete trigger remain a follow-up test gap. Migration execution and the existing integration suite pass; do not claim exhaustive branch-level coverage.
 - [ ] Production D1 migration, public API/UI exposure and deployment remain unperformed and unauthorized.
+
+### HR3j correction — verifier evidence is append-only
+
+- Verifier evidence UPDATE/DELETE are already rejected by its owning schema. The attempted update assertion in commit `8cc545855c3a46446040c36db544f37ae28de80a` failed CI and was reverted; corrected test commit `069d234f43c75dfc5eb91297e9a414663294b420` passed.
+- Migration 0217 no longer adds redundant verifier UPDATE/DELETE triggers. Verifier INSERT remains covered by the 0216 source revision and HR3g invalidation triggers.
+- Do not count verifier UPDATE/DELETE as supported mutations or claim they have dedicated revision triggers; they are blocked by the existing immutable evidence contract.
