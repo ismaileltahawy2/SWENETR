@@ -11,6 +11,12 @@ const reviewerPage = readFileSync(join(import.meta.dir, "../src/routes/agent-app
 const taskReviewService = readFileSync(join(import.meta.dir, "../src/lib/agents/resolve-agent-task-review.server.ts"), "utf8");
 
 describe("agent control-plane API boundary", () => {
+  test("uses the short-lived bearer expiry rather than the long-lived credential expiry", () => {
+    expect(api).toContain("bearerExpiresAtEpochSeconds: issued.bearerExpiresAtEpochSeconds");
+    expect(page).toContain("setVerifierTokenExpiry(result.bearerExpiresAtEpochSeconds)");
+    expect(page).not.toContain("setVerifierTokenExpiry(result.expiresAtEpochSeconds)");
+  });
+
   test("automatically clears an expired one-time verifier bearer from the owner page", () => {
     expect(page).toContain("verifierTokenExpiry * 1000 - Date.now()");
     expect(page).toContain("window.setTimeout");
