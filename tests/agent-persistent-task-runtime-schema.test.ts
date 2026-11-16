@@ -2122,6 +2122,39 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 describe("HR4 read-only reconciliation review detail", () => {
+  test("shows missing and blocked evidence without granting a resolution path", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    db.query(`INSERT INTO agent_capability_definitions
+      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
+       approval_class,policy_version,status)
+      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
+    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_reviewer_grants
+      (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
+       policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
+       created_at_epoch_seconds,idempotency_key)
+      VALUES ('review-grant:detail','user:reviewer','tenant:test','cap:review','record','record:1',
+       'read','policy-v1','active',?,?, 'user:owner',?,'review-grant:detail:idem')`).run(now,now+3600,now);
+    const reviewer={authenticated:true as const,userId:"user:reviewer"};
+    const before=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:test",now);
+    expect(before.status).toBe("available");
+    if(before.status!=="available") return;
+    expect(before.detail.reconciliation).toBeNull();
+
+    db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=? WHERE task_id='task:test'").run(now-10);
+    const persisted=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr4:detail:blocked:idem",now,
+    );
+    expect(persisted.status).toBe("persisted");
+    const after=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:test",now);
+    expect(after.status).toBe("available");
+    if(after.status!=="available" || after.detail.reconciliation===null) return;
+    expect(after.detail.reconciliation).toMatchObject({
+      caseStatus:"blocked",aggregateClassification:"outcome_unknown",evidenceVersion:1,
+    });
+  });
+
   test("returns only allowlisted task and evidence metadata to an exact reviewer", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
