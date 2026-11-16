@@ -166,3 +166,12 @@ Final CI confirmation for the owner-console revocation refinement and architectu
 
 Owner-console confirmation assertion:
 - [x] `1c12544f4cc8a19243a1ca335aa2e2262e314e28` — CircleCI verify passed; the contract suite now asserts the explicit browser confirmation before owner credential revocation.
+
+
+## Independent verifier credential memory hygiene — 2026-11-16
+
+A review of the separate verifier credential issuer found that its generated 256-bit HMAC secret remained in the provisioning function's byte buffer after signing and secret-store persistence. The issuer now encloses the complete post-generation lifetime in `try/finally` and zeroizes that buffer on every exit path, including signing, storage, and D1 failures. The secret-store contract must consume/copy or encrypt the supplied bytes before its `put` promise resolves; it must not retain the caller-owned buffer as its only stored copy.
+
+- [x] Implementation: `6747668ab9114b3aaec7b705d4f955957af64898` — CircleCI verify passed.
+- [ ] Regression coverage: `eb474eb941726efdc871a05829af808e190943f7` — CI pending at checkpoint.
+- [ ] The verifier secret store remains an injected interface; a concrete encrypted-at-rest Worker/D1 adapter and owner issuance/delivery route are not yet implemented. The workload envelope adapter is not automatically interchangeable with verifier credentials because verifier identities and lifecycles have a different binding contract.
