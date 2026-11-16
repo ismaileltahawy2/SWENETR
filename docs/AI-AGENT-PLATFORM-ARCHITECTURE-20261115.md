@@ -278,3 +278,13 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 - [x] Added the operational health panel to `/agents`, including manual refresh, timestamp, status classification and bounded aggregate counters.
 - [x] The UI explicitly states that these are database/runtime-ledger indicators, not live external-provider connectivity checks. No polling, scheduler activation or external effects are enabled.
 - [ ] CI for the control-center integration pending.
+
+
+### Failure-pattern and queue-aging signals — 2026-11-16
+
+- [x] Extended the owner health snapshot with the count of agents having at least three failed-task events in the rolling hour. The signal is derived from append-only task events grouped by assigned agent; it is a detection signal, not an automated accusation or agent suspension.
+- [x] Added oldest human-review task age and oldest pending approval age, both computed from persisted timestamps and clamped to nonnegative values.
+- [x] Repeated failures and approvals pending longer than one hour mark the aggregate health as degraded. Existing human-review and unknown-effect outcomes continue to require attention.
+- [x] Exposed the new aggregate signals in the owner `/agents` panel, with queue ages displayed in minutes.
+- [x] Regression coverage added for the rolling-hour repeated-failure threshold and healthy zero-value queue metrics.
+- [ ] CI pending for this extension. No automatic restart, retry, suspension, reviewer notification, effect execution or financial mutation was introduced.
