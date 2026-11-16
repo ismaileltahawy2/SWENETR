@@ -4,6 +4,7 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { readAgentRuntimeHealth } from "../agents/read-agent-runtime-health.server";
 import { readAgentTaskReviewInbox } from "../agents/read-agent-task-review-inbox.server";
+import { readAgentTaskReconciliationReviewDetail } from "../agents/read-agent-task-reconciliation-review-detail.server";
 
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1145,4 +1146,20 @@ export const listMyAgentTaskReviewInbox = createServerFn({ method: "GET" })
       authenticated: true,
       userId: reviewerId,
     }, { limit: 50 });
+  });
+
+
+const taskReviewDetailInput = z.object({
+  taskId: z.string().trim().min(1).max(200),
+});
+
+/** Read-only quarantined-task detail; reviewer identity is derived from the authenticated session. */
+export const readMyAgentTaskReviewDetail = createServerFn({ method: "GET" })
+  .validator(taskReviewDetailInput)
+  .handler(async ({ data }) => {
+    const reviewerId = await requireAuthenticatedAgentReviewer();
+    return readAgentTaskReconciliationReviewDetail(requireDatabase(), {
+      authenticated: true,
+      userId: reviewerId,
+    }, data.taskId);
   });
