@@ -12,18 +12,18 @@ Status: operational design only — no production binding, secret, migration or 
 
 ## 2. Verified Cloudflare Secrets Store integration contract
 
-The Cloudflare Workers integration documentation (last updated 2026-10-12) confirms that a Secrets Store binding is **not** an ordinary string environment variable. It is an asynchronous binding object; application code retrieves the value with `await env.<BINDING>.get()`. The returned value is the secret text.
+The Cloudflare Workers integration documentation (last updated 2026-10-12) confirms that a Secrets Store binding is not an ordinary string environment variable. It is an asynchronous binding object; application code retrieves the value with `await env.<BINDING>.get()`.
 
-Accordingly, the existing synchronous factory/accessors are not yet wired to Secrets Store. Do not pass a binding object into `readAgentEnvelopeKeySource` as though it were a string, and do not call `.get()` at module initialization.
+The application-level integration now uses asynchronous factories and runtime accessors. Do not pass a binding object into `readAgentEnvelopeKeySource` as though it were a string, and do not call `.get()` at module initialization.
 
-Recommended mapping for the next code change:
+Runtime mapping:
 
 - `SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID` — ordinary non-secret Worker variable.
 - `SWENETR_AGENT_ENVELOPE_ROOT_KEY` — Secrets Store binding object; resolve with `await binding.get()`.
 - `SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS` — optional Secrets Store binding object containing the JSON map of retiring key IDs to base64url key values; resolve with `await binding.get()`.
-- Keep the resulting root-key strings in request-scoped local variables only. Do not cache resolved values in module/global scope.
-- Change the runtime store accessors and all callers to an explicit asynchronous contract. Preserve the deletion-only revocation adapter so cleanup remains possible without reading any key.
-- Validate returned values as text, parse the previous-key JSON strictly, and fail closed when the active binding is absent or malformed.
+- Keep resolved root-key strings in request-scoped local variables only. Do not cache resolved values in module/global scope.
+- The active and retiring keys must use canonical unpadded base64url encoding of exactly 32 cryptographically random bytes. Invalid alphabet, wrong length, non-canonical encoding and duplicate key IDs fail closed.
+- Preserve the deletion-only revocation adapter so cleanup remains possible without reading any key.
 - Declare each Secrets Store binding in Wrangler using `[[secrets_store_secrets]]` with `binding`, `store_id`, and `secret_name`; the secret must include the `workers` scope. The binding `get()` call is asynchronous.
 - Local development cannot read production secrets. Use separately created local Secrets Store secrets without `--remote`; never copy production key values into local files or test fixtures.
 
@@ -34,13 +34,11 @@ This contract is grounded in the official Cloudflare documentation:
 
 ## 3. Current repository integration state
 
-The application code now resolves the active and optional retiring root-key values through the documented asynchronous Secrets Store binding contract:
-
 - `AgentEnvelopeSecretBinding.get(): Promise<string>` is the narrow runtime interface.
-- `readAgentEnvelopeKeySource`, `createAgentWorkloadSecretEnvelopeStore`, and `createAgentVerifierSecretEnvelopeStore` are asynchronous and fail closed on missing bindings, lookup failures, malformed retiring-key JSON, or invalid values.
+- `readAgentEnvelopeKeySource`, `createAgentWorkloadSecretEnvelopeStore`, and `createAgentVerifierSecretEnvelopeStore` are asynchronous and fail closed on missing bindings, lookup failures, malformed retiring-key JSON, and invalid values.
 - Runtime accessors are asynchronous. The owner verifier-issuance API awaits store construction after same-origin and owner authorization.
 - Resolved values are obtained per invocation; there is no module/global cache of key material.
-- Regression tests cover missing configuration, rejected lookup, malformed/oversized retiring-key JSON, active/retiring key use, and fresh binding reads on repeated factory calls.
+- Tests cover missing configuration, rejected lookup, malformed/oversized retiring-key JSON, active/retiring key use, fresh binding reads, malformed key encodings and duplicate IDs.
 
 Deployment remains blocked by infrastructure configuration, not by the application-level resolver. The repository's `app.manifest.json` currently declares D1 only. The checked-in `wrangler.jsonc` explicitly says it is a local build/dev placeholder and that deploy CI generates an authoritative configuration from marketplace metadata, ignoring this file. No Secrets Store binding, account store ID, or secret name has been provisioned or declared in that authoritative deployment path. Do not add a guessed store ID or modify production deployment metadata without the actual platform configuration and owner approval.
 
