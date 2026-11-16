@@ -111,14 +111,32 @@ export async function syncAgentMissionAggregate(
       db.prepare(
         `UPDATE agent_missions SET status=?,updated_at_epoch_seconds=?
          WHERE mission_id=? AND tenant_id=? AND status=?
-           AND (SELECT COUNT(*) FROM agent_tasks WHERE mission_id=?)=?
-           ${tasks.map(() => "AND EXISTS (SELECT 1 FROM agent_tasks WHERE mission_id=? AND task_id=? AND task_key=? AND status=? AND not_before_epoch_seconds=? AND deadline_epoch_seconds IS ?)").join("\n           ")}
-           AND (SELECT COUNT(*) FROM agent_task_dependencies WHERE mission_id=?)=? 
-           ${dependencyRows.map(() => "AND EXISTS (SELECT 1 FROM agent_task_dependencies WHERE mission_id=? AND task_id=? AND depends_on_task_id=? AND dependency_order=?)").join("\n           ")}`,
-      ).bind(nextStatus,now,missionId,tenantId,mission.status,missionId,tasks.length,
-        ...tasks.flatMap(task=>[missionId,task.task_id,task.task_key,task.status,task.not_before_epoch_seconds,task.deadline_epoch_seconds]),
-        missionId,dependencyRows.length,
-        ...dependencyRows.flatMap(edge=>[missionId,edge.task_id,edge.depends_on_task_id,edge.dependency_order])),
+           AND (SELECT COUNT(*) FROM agent_tasks WHERE mission_id=?)=json_array_length(?)
+           AND NOT EXISTS (
+             SELECT 1 FROM json_each(?) expected
+             LEFT JOIN agent_tasks actual ON actual.task_id=json_extract(expected.value,'$.taskId')
+             WHERE actual.task_id IS NULL OR actual.mission_id<>?
+               OR actual.task_key<>json_extract(expected.value,'$.taskKey')
+               OR actual.status<>json_extract(expected.value,'$.status')
+               OR actual.not_before_epoch_seconds<>json_extract(expected.value,'$.notBefore')
+               OR actual.deadline_epoch_seconds IS NOT json_extract(expected.value,'$.deadline')
+           )
+           AND (SELECT COUNT(*) FROM agent_task_dependencies WHERE mission_id=?)=json_array_length(?)
+           AND NOT EXISTS (
+             SELECT 1 FROM json_each(?) expected
+             LEFT JOIN agent_task_dependencies actual
+               ON actual.mission_id=? AND actual.task_id=json_extract(expected.value,'$.taskId')
+               AND actual.depends_on_task_id=json_extract(expected.value,'$.dependsOnTaskId')
+             WHERE actual.task_id IS NULL
+               OR actual.dependency_order<>json_extract(expected.value,'$.order')
+           )`,
+      ).bind(nextStatus,now,missionId,tenantId,mission.status,
+        missionId,JSON.stringify(tasks.map(task=>({taskId:task.task_id,taskKey:task.task_key,status:task.status,
+          notBefore:task.not_before_epoch_seconds,deadline:task.deadline_epoch_seconds}))),
+        JSON.stringify(tasks.map(task=>({taskId:task.task_id,taskKey:task.task_key,status:task.status,
+          notBefore:task.not_before_epoch_seconds,deadline:task.deadline_epoch_seconds}))),missionId,
+        missionId,JSON.stringify(dependencyRows.map(edge=>({taskId:edge.task_id,dependsOnTaskId:edge.depends_on_task_id,order:edge.dependency_order}))),
+        JSON.stringify(dependencyRows.map(edge=>({taskId:edge.task_id,dependsOnTaskId:edge.depends_on_task_id,order:edge.dependency_order}))),missionId),
       db.prepare(
         `INSERT INTO agent_mission_events
          (event_id,mission_id,from_status,to_status,reason_code,actor_principal_type,
