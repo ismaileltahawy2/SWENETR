@@ -335,4 +335,51 @@ describe("credential envelope root-key rewrap race safety", () => {
       .rejects.toThrow("Verifier envelope rewrap batch returned an invalid result set");
   });
 
+  test("rejects D1 batch rows without explicit change counts for both envelope stores", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const base = makeD1Adapter(sqlite);
+    const oldWorkload = new D1AgentWorkloadSecretEnvelopeStore(base, {
+      rootKeyId: "batch-meta-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifier = new D1AgentVerifierSecretEnvelopeStore(base, {
+      rootKeyId: "batch-meta-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkload.put({
+      reference: "swenetr/agent-workloads/batch-meta/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:batch-meta",
+      agentId: "agent:batch-meta",
+      credentialVersion: 1,
+    });
+    await oldVerifier.put({
+      reference: "swenetr/agent-verifiers/batch-meta/v1",
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:batch-meta",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:batch-meta",
+      attemptId: "attempt:batch-meta",
+      effectId: "effect:batch-meta",
+      credentialVersion: 1,
+    });
+
+    const malformedDb = {
+      prepare: base.prepare.bind(base),
+      async batch(statements: Parameters<D1Database["batch"]>[0]) {
+        return statements.map(() => ({ success: true }));
+      },
+    } as unknown as D1Database;
+    const keySource = {
+      rootKeyId: "batch-meta-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "batch-meta-old": encode(oldKey) },
+    };
+    await expect(new D1AgentWorkloadSecretEnvelopeStore(malformedDb, keySource).rewrapBatch(10))
+      .rejects.toThrow("Workload envelope rewrap batch returned an inconsistent row replacement result");
+    await expect(new D1AgentVerifierSecretEnvelopeStore(malformedDb, keySource).rewrapBatch(10))
+      .rejects.toThrow("Verifier envelope rewrap batch returned an inconsistent row replacement result");
+  });
+
 });
