@@ -9,6 +9,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 
 export interface AgentVerifierCredentialSecretResolver {
+  /** Return a fresh caller-owned buffer; the verifier zeroizes it after key import. */
   resolve(input: {
     verifierId: string;
     verifierVersion: string;
@@ -296,19 +297,26 @@ export async function verifyAgentVerifierBearerCredential(
   } catch {
     return null;
   }
-  if (!(secretBytes instanceof Uint8Array) || secretBytes.byteLength < 32) return null;
+  if (!(secretBytes instanceof Uint8Array)) return null;
+  if (secretBytes.byteLength < 32) {
+    secretBytes.fill(0);
+    return null;
+  }
 
+  let valid = false;
   try {
     const key = await crypto.subtle.importKey(
       "raw", secretBytes, { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
     );
-    const valid = await crypto.subtle.verify(
+    valid = await crypto.subtle.verify(
       "HMAC", key, signature, encoder.encode(parts[0] + "." + parts[1]),
     );
-    if (!valid) return null;
   } catch {
     return null;
+  } finally {
+    secretBytes.fill(0);
   }
+  if (!valid) return null;
 
   return {
     authenticated: true,
