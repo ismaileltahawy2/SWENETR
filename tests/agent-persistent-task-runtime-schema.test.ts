@@ -15,6 +15,7 @@ import { prepareAgentEffect } from "../src/lib/agents/prepare-agent-effect.serve
 import { readAuthorizedAgentEffect } from "../src/lib/agents/read-authorized-agent-effect.server";
 import { beginAgentEffectExecution } from "../src/lib/agents/begin-agent-effect-execution.server";
 import { recoverAgentEffectExecutionAttempt } from "../src/lib/agents/recover-agent-effect-execution.server";
+import { commitVerifiedAgentEffect } from "../src/lib/agents/commit-verified-agent-effect.server";
 import { readFileSync as readMigrationFile } from "node:fs";
 import { recoverExpiredAgentDispatch } from "../src/lib/agents/recover-expired-agent-dispatch.server";
 import { readAgentMissionProgress } from "../src/lib/agents/read-agent-mission-progress.server";
@@ -982,6 +983,8 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(beforeExpiry.status).toBe("not_expired");
     db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='worker_lost' WHERE lease_id=?")
       .run(Math.floor(Date.now()/1000),claimed.leaseId);
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:human' AND status='running'")
+      .run(Math.floor(Date.now()/1000));
     const recovered = await recoverAgentEffectExecutionAttempt(makeD1Adapter(db),recoveryAuthority,{
       attemptId:execution.attemptId,idempotencyKey:"effect:execution:recovery:idem",
     });
@@ -1088,12 +1091,34 @@ describe("persistent agent task runtime migration 0186", () => {
        'verifier-grant:exact'
       FROM agent_effect_intents WHERE effect_id=?`)
       .run(execution.attemptId,externalReference,verifiedAt,verifiedOutcomeHash,verifiedAt,secondPending.effectId);
-    db.query(`UPDATE agent_effect_execution_attempts
-      SET status='committed',finished_at_epoch_seconds=?,committed_external_reference=?,outcome_sha256=?
-      WHERE attempt_id=?`).run(verifiedAt,externalReference,verifiedOutcomeHash,execution.attemptId);
-    db.query(`UPDATE agent_effect_intents
-      SET status='committed',committed_external_reference=?,outcome_sha256=?
-      WHERE effect_id=?`).run(externalReference,verifiedOutcomeHash,secondPending.effectId);
+    const verifierPrincipal = {
+      authenticated:true as const,
+      identity:"verifier:test@v1",
+      verifierId:"verifier:test",
+      verifierVersion:"v1",
+      sourceSystem:"provider",
+      implementationSha256:"9".repeat(64),
+      verifierGrantId:"verifier-grant:exact",
+      attemptId:execution.attemptId,
+      effectId:secondPending.effectId,
+      effectSha256:secondPending.effectSha256,
+      payloadSha256:db.query("SELECT payload_sha256 FROM agent_effect_intents WHERE effect_id=?")
+        .get(secondPending.effectId) as {payload_sha256:string} extends infer R ? R extends {payload_sha256:string} ? R["payload_sha256"] : never : never,
+      independenceDomain:"provider-readback",
+    };
+    const finalized = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:verified:idem",
+    });
+    expect(finalized).toMatchObject({
+      status:"committed",attemptId:execution.attemptId,effectId:secondPending.effectId,
+      externalReference,outcomeSha256:verifiedOutcomeHash,
+    });
+    const finalizeReplay = await commitVerifiedAgentEffect(makeD1Adapter(db),verifierPrincipal,{
+      verificationId:"verification:valid",
+      idempotencyKey:"effect:commit:verified:idem",
+    });
+    expect(finalizeReplay).toMatchObject({status:"already_committed"});
     expect(db.query("SELECT status FROM agent_effect_execution_attempts WHERE attempt_id=?").get(execution.attemptId))
       .toEqual({status:"committed"});
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(secondPending.effectId))
