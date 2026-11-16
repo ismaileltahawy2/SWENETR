@@ -154,6 +154,10 @@ VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-c','RPC Test Merchant C','rpc-merchant-c@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-d','RPC Test Merchant D','rpc-merchant-d@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-e','RPC Test Merchant E','rpc-merchant-e@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
@@ -288,6 +292,10 @@ VALUES ('rpc-session-merchant-b','rpc-merchant-b',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-c','rpc-merchant-c',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-d','rpc-merchant-d',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-e','rpc-merchant-e',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
@@ -395,8 +403,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout final receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-d','rpc-merchant-d','RPC stockout fourth-hop receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-e','rpc-merchant-e','RPC stockout fifth-point terminal fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-stockout-sale-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 1','01000000011','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
   ('rpc-stockout-sale-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Stockout B customer 2','01000000012','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES
+('rpc-stockout-sale-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 1','01000000021','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
+('rpc-stockout-sale-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Stockout C customer 2','01000000022','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
+('rpc-stockout-sale-d-1','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 1','01000000031','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
+('rpc-stockout-sale-d-2','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 2','01000000032','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000),
+('rpc-stockout-sale-d-3','rpc-product-stockout-receiver-d','rpc-merchant-d','Stockout D customer 3','01000000033','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
