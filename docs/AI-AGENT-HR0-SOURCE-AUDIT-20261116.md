@@ -91,3 +91,8 @@ The first regression-test commit `a8c30293bce5ba670aacf9911170810e730618fa` adde
 Replacement test commit: `fc2bbca059898f63c003af307feda0080da1e639`.
 
 At the time of this audit update, GitHub returned no status entries yet for the replacement commit. Therefore its CI result is **pending/unreported**, not passed. The failed status on the superseded test commit remains recorded as historical evidence; the cause of that failure has not been established.
+
+
+## 8. Replacement regression verification
+
+CircleCI `ci/circleci: verify` subsequently passed for replacement regression-test commit `fc2bbca059898f63c003af307feda0080da1e639`. The self-review regression is therefore covered by exact-commit CI evidence on that commit. The earlier failure on the superseded test commit remains historical and its specific cause is not established.
