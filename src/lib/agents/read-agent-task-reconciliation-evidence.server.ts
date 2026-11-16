@@ -230,6 +230,17 @@ export async function readAgentTaskReconciliationEvidence(
 
   const leases = leaseResult.results ?? [];
   const dispatches = dispatchResult.results ?? [];
+  if (leases.some(lease =>
+        !lease.lease_id || !Number.isSafeInteger(lease.lease_generation) ||
+        lease.lease_generation < 1 || !Number.isSafeInteger(lease.expires_at_epoch_seconds) ||
+        (lease.released_at_epoch_seconds !== null &&
+          !Number.isSafeInteger(lease.released_at_epoch_seconds))) ||
+      dispatches.some(dispatch =>
+        !dispatch.dispatch_id || !Number.isSafeInteger(dispatch.dispatch_sequence) ||
+        dispatch.dispatch_sequence < 1 || !Number.isSafeInteger(dispatch.expires_at_epoch_seconds) ||
+        !["issued","claimed","expired","cancelled"].includes(dispatch.status))) {
+    return { status: "integrity_error" };
+  }
   const leaseById = new Map(leases.map(lease => [lease.lease_id, lease]));
   const grouped = new Map<string, {
     row: EffectRow;
@@ -279,7 +290,8 @@ export async function readAgentTaskReconciliationEvidence(
           !row.evidence_sha256 || !isSha256(row.evidence_sha256) ||
           row.verification_effect_sha256 !== row.effect_sha256 ||
           row.verification_payload_sha256 !== row.payload_sha256 ||
-          !Number.isSafeInteger(row.observed_at_epoch_seconds)) {
+          !Number.isSafeInteger(row.observed_at_epoch_seconds) ||
+          (row.observed_at_epoch_seconds as number) > nowEpochSeconds) {
         item.invalid = true;
       } else {
         item.verifications.set(row.verification_id, {
@@ -393,10 +405,9 @@ export async function readAgentTaskReconciliationEvidence(
     aggregateClassification = "outcome_unknown";
   }
 
+  // Expiry deadlines are not observations; never include future deadlines in the observation interval.
   const observedTimes = [
     task.updated_at_epoch_seconds,
-    ...leases.map(lease => lease.expires_at_epoch_seconds),
-    ...dispatches.map(dispatch => dispatch.expires_at_epoch_seconds),
     ...effects.flatMap(effect => effect.verifications.map(verification => verification.observedAtEpochSeconds)),
   ];
   const canonical = {
