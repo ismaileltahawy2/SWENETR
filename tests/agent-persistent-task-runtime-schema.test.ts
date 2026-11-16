@@ -2930,6 +2930,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const requester={authenticated:true as const,principalType:"user" as const,
       principalId:"user:owner",tenantId:"tenant:test"};
     const input={missionId:"mission:test",reasonCode:"owner_requested",
@@ -3103,6 +3104,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatched=await dispatchAgentTask(makeD1Adapter(db),principal,{
@@ -3210,6 +3212,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3348,6 +3351,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3404,6 +3408,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
@@ -3481,6 +3486,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3551,6 +3557,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3629,6 +3636,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3696,6 +3704,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
@@ -3764,6 +3773,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const before = db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number};
     expect(before.source_revision).toBe(0);
     const base = makeD1Adapter(db);
@@ -3798,6 +3808,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const revision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
     expect(revision()).toBe(0);
     db.query("UPDATE agent_missions SET updated_at_epoch_seconds=updated_at_epoch_seconds+1 WHERE mission_id='mission:test'").run();
@@ -3822,6 +3833,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0213_agent_mission_cancellation_execution_fence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0215_agent_mission_cancellation_finalization.sql"),"utf8"));
