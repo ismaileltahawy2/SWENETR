@@ -1123,3 +1123,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Corrected a potential overclaim: task envelopes have no independent risk field. The grant risk ceiling is checked against registered capability risks; critical remains rejected. Do not add or infer a parent risk column.
 - Root mission admission now requires a read/prepare task with null parentTaskId; child admission requires the immutable envelope parentTaskId to match the relational grant parent. Cross-task success requires succeeded task state plus mode-matching immutable result (read=completed, prepare=needs_input).
 - No runtime or migration changes; this is a contract-parity documentation refinement only.
+
+
+
+## Mission DAG D3 digest-scope refinement — 2026-11-16
+
+- Removed proposed `mission_digest` and `edge_digest` columns from D3 v1 because no canonicalization/verification contract exists for them in source. Immutable identities, tenant-bound references, uniqueness and append-only triggers are the defined integrity controls.
+- Retained `grant_digest` only because delegation V2 already defines exact canonical serialization and SHA-256 validation. Future mission/edge digests require canonical test vectors before schema inclusion.
+- Documentation-only; no migration or runtime change.
