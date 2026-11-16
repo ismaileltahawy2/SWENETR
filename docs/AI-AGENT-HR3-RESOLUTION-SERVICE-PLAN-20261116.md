@@ -264,3 +264,14 @@ The separate HR4 implementation is documented in `docs/AI-AGENT-HR4-READ-ONLY-RE
 - [ ] A separate runtime limitation remains: no-approval effects are prepared but the current authorized-read gate rejects `approval_class='none'`; do not bypass this gate. See contract §16.3.
 
 This supersedes the earlier pending committed-effect preservation checkbox. HR3 cancellation backend's dedicated effect-preservation verification gap is closed; API/UI and production rollout remain intentionally out of scope.
+
+
+## HR3j — cancellation-request snapshot race (2026-11-16)
+
+- [x] Source inspection identified a pre-insert race in HR3f: the canonical execution-evidence read and immutable request INSERT are separate D1 operations. The INSERT rechecks mission ownership/plan/status and task count, while HR3g invalidation triggers only see mutations after the request row exists. These checks do not form a complete compare-and-set over effect-intent and verifier-evidence changes in the gap.
+- [x] Added ordered design specification: `docs/AI-AGENT-HR3J-CANCELLATION-REQUEST-SNAPSHOT-RACE-20261116.md`.
+- [ ] Implementation remains pending: add a mission source-revision ledger available before cancellation approval, advance it transactionally for every HR3f snapshot source, bind the observed revision into the immutable request hash, and require exact revision match at INSERT.
+- [ ] Required pre-insert race tests, cross-mission isolation tests, source-coverage tests and post-insert HR3g invalidation tests remain pending.
+- [ ] No migration, service change, API/UI exposure, production D1 migration or deployment has been performed for HR3j.
+
+Until HR3j implementation and exact-head CI pass, the HR3f pre-insert race remains an explicit open hardening gap. The existing HR3g post-insert invalidation and HR3i post-approval quiescence revision mechanisms remain unchanged.
