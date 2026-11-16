@@ -603,6 +603,18 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:0});
   });
 
+  test("removes unreachable cancellation source triggers while immutable source guards remain active", () => {
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0216_agent_mission_cancellation_request_source_revision.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"),"utf8"));
+    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
+    const unreachable=db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_cancel_request_revision_task_move_old','trg_cancel_request_revision_dispatch_move_old','trg_cancel_request_revision_lease_move_old','trg_cancel_request_revision_effect_move_old','trg_cancel_request_revision_attempt_move_old','trg_cancel_request_revision_task_delete','trg_cancel_request_revision_dispatch_delete','trg_cancel_request_revision_lease_delete','trg_cancel_request_revision_effect_delete','trg_cancel_request_revision_attempt_delete','trg_cancel_request_revision_verification_delete')").all();
+    expect(unreachable).toEqual([]);
+    expect(()=>db.query("UPDATE agent_tasks SET mission_id='mission:other' WHERE task_id='task:test'").run()).toThrow();
+    expect(()=>db.query("DELETE FROM agent_tasks WHERE task_id='task:test'").run()).toThrow();
+  });
+
   test("reconciles a running mission back to ready when queued work remains", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_missions SET status='running',updated_at_epoch_seconds=? WHERE mission_id='mission:test'").run(now);
