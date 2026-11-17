@@ -329,6 +329,15 @@ describe("agent secret quarantine cleanup leases", () => {
     await expect(claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"verifier",credentialReference:"secret:invalid",nowEpochSeconds:Number.MAX_SAFE_INTEGER,
     })).rejects.toThrow(/Invalid agent secret quarantine cleanup lease input/);
+    await expect(claimAgentSecretQuarantineCleanupLease(adapter, {
+      secretKind:"verifier",credentialReference:"   ",nowEpochSeconds:10,
+    })).rejects.toThrow(/Invalid agent secret quarantine cleanup lease input/);
+    await expect(releaseAgentSecretQuarantineCleanupLease(adapter, {
+      secretKind:"verifier",credentialReference:"secret:invalid",leaseToken:"   ",
+    })).rejects.toThrow(/Invalid agent secret quarantine cleanup lease release input/);
+    await expect(releaseAgentSecretQuarantineCleanupLease(adapter, {
+      secretKind:"other" as "verifier",credentialReference:"secret:invalid",leaseToken:"lease-token-that-is-long-enough",
+    })).rejects.toThrow(/Invalid agent secret quarantine cleanup lease release input/);
   });
 });
 
