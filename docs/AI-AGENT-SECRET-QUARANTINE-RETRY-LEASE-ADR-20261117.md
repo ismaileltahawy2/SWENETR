@@ -243,3 +243,6 @@ If the conditional update changes zero rows, the worker re-reads quarantine stat
 The overlap regression now verifies that after worker two replaces worker one's expired lease, worker one cannot commit recovery even if its external delete finishes first. Worker two is the only worker allowed to transition the row and append the recovery audit. External deletion may still overlap after expiry; secret-store deletion therefore remains required to be idempotent. No heartbeat/renewal or operation timeout has been introduced, and production scheduling remains disabled pending runtime/D1 verification.
 
 **Verification status:** regression updated; not executed locally in this environment. CircleCI status must be checked against the resulting branch head before treating it as passed.
+
+
+The expiry predicate uses a recovery timestamp captured after the external delete returns, not the timestamp captured when the lease was claimed. Production revocation and scheduled-cleanup callers no longer pass a stale start timestamp into the retry helper, so a delete that runs beyond the lease duration cannot commit recovery merely because the original claim time was still within the lease. Regression coverage now includes both replacement-token fencing and expiry-before-commit without a replacement claimant, for workload and verifier families.
