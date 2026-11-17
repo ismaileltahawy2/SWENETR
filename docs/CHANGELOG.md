@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — D1 harness hardening after trigger review
+
+- Updated `scripts/test-d1-local.sh` to assert zero post-migration foreign-key violations and inspect effective SQL for the reserve terminal-state and stockout notification identity guards.
+- Added evidence notes and explicitly marked the harness as unrun; Wrangler output parsing and D1 `pragma_foreign_key_check` support remain to be verified by execution.
+- This changes test tooling only. No production source, migration, database or financial state was changed.
+
 ## 2026-11-17 — High-risk trigger lineage review
 
 - Added `SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md` documenting three duplicate-name `IF NOT EXISTS` no-op cases, intentional trigger replacement chains and their final-state/test dependencies.
