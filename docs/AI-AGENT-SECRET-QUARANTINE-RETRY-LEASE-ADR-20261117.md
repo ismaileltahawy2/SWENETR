@@ -12,10 +12,10 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 
 1. Use one shared D1 lease table, `agent_secret_quarantine_cleanup_leases`, keyed by `secret_kind + credential_reference`.
 2. Claims use a conditional SQLite/D1 upsert. A live lease cannot be overwritten; an expired lease can be reclaimed.
-3. Each claim receives a cryptographically random token. Release is fenced by that token, so a stale worker cannot release a newer worker's lease.
+3. Each claim receives a cryptographically random token; only its SHA-256 digest is stored in D1. Release hashes the presented token and is fenced by that digest, so a stale worker cannot release a newer worker's lease.
 4. Lease duration defaults to 120 seconds. An abandoned lease becomes retryable after expiry.
 5. Both workload and verifier retry services claim before calling the secret store and release in `finally`. A competing invocation returns `in_progress`.
-6. The scheduled coordinator reads only pending references from D1, orders them by oldest failure, and processes a maximum of 25 per pass across both families. It isolates per-record failures and returns aggregate counts.
+6. The scheduled coordinator first prunes expired lease rows, excludes records with live leases from candidate selection, orders remaining pending references by oldest failure, and processes a maximum of 25 per pass across both families. It isolates per-record failures and returns aggregate counts.
 7. The Worker scheduled handler invokes this coordinator only when `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1 and a trusted `SWENETR_OWNER_USER_ID` are present, and the envelope-key bindings resolve. It does not expose an HTTP route.
 8. Secret-store deletion must be idempotent. A process can crash after an external delete but before D1 recovery/audit commits; the next pass may repeat deletion after lease expiry.
 
@@ -29,10 +29,11 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 
 ## Verification
 
-- Lease tests cover competing claims, expiry, stale-token release fencing, valid release, and invalid input.
+- Lease tests cover competing claims, expiry, stale-token release fencing, valid release, invalid input, and proof that only a SHA-256 token digest is stored.
+- Scheduled coordinator tests prove live leases do not starve other pending records and expired lease rows are pruned.
 - Workload and verifier integration tests each hold the first delete call open and prove a second invocation returns `in_progress` without a second delete.
 - Scheduled coordinator test covers both quarantine families, bounded ordering, successful recovery, and per-record failure isolation.
-- Exact-head CircleCI `ci/circleci: verify` passed for commit `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`.
+- CircleCI passed for the initial concurrency integration at `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`. The latest additions (active-lease fairness, stale-lease pruning, overflow rejection, and hashed-at-rest tokens) are on `230e09a1046b3dc9b4c450f67c269dec80d3858f`; its CircleCI check is still pending. The lease SQL/upsert behavior was separately exercised with SQLite semantics, not as a substitute for the pending full CI run.
 
 ## Remaining work
 
