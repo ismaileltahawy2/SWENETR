@@ -192,3 +192,27 @@ Agent control plane must orchestrate domain commands; it must not become a secon
 7. Consolidate knowledge, IP, brand timeline and roadmap references without inventing missing history.
 
 **No production migration, deployment, public exposure, scheduled activation, external side effect, payout or financial movement was performed or authorized by this baseline.**
+
+
+## 10. Critical policy conflicts discovered during A1 review
+
+These conflicts are deliberately recorded as **OPEN OWNER DECISION GATES**. No code or financial data has been changed to resolve them.
+
+### 10.1 Registration-tree weighting
+
+- `COMMISSION-ENTITLEMENT-CORE.md` retains root-to-leaf 1:2:4, with each lower level receiving twice its parent.
+- `REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md` records a later owner-approved v2 root-to-leaf 2:1 / 4:2:1 rule and documents versioned v1/v2 implementation.
+- The latest prior owner direction available in this work context says root-to-leaf 1:2:4 and rejects the inverse rule.
+
+The persisted versioning is the correct historical-compatibility mechanism, but the controlling rule for **new orders** is unresolved across the current evidence. Do not change the v2 default or reinterpret any historical order until the owner confirms the active new-order rule and the policy documents are reconciled.
+
+### 10.2 Referral pool/subpath model
+
+- The fixed split documents 20% vertical registration referral plus 20% horizontal transaction referral (40% total referral component), alongside 50% project and 10% Association.
+- The 2026-11-05 clarification defines merchant/customer 10% subpaths inside each mechanism.
+- The 2026-11-06 clarification removes the horizontal customer subpath, leaving horizontal merchant-only.
+- The latest prior owner shorthand available to this work context describes a 20% referral pool split 10% merchant / 10% customer.
+
+The policy vocabulary does not currently provide one reconciled statement of the total referral pool and its independent paths. Preserve existing immutable 50/20/20/10 order snapshots and ledger identities. Do not move value between vertical and horizontal mechanisms or create a new referral writer until the owner confirms the controlling pool/subpath model.
+
+**These two conflicts block new referral-policy implementation and settlement changes, but do not block non-financial architecture inventory, domain ownership mapping, user-journey mapping or documentation reconciliation.**
