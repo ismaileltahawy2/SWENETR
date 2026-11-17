@@ -1,5 +1,7 @@
 # SWENETR — Project Changelog
 
+- Added a P1 status-command replay finding: acceptance/cancellation lack client idempotency keys and endpoint-level retry verification, although the SQL effects are guarded against duplicate stock restoration/events. Existing tests cover the DB effect, not lost-response API semantics.
+
 - Clarified from V3 source that `vertical_customer` registration ancestry is a separate path from horizontal merchant-only stockout attribution. The code's existence does not approve customer-side entitlement or define its qualifying event; the policy gate remains closed.
 
 ## 2026-11-17 — Order lifecycle transaction boundary review
