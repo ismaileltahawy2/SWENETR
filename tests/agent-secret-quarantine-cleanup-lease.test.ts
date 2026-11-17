@@ -438,4 +438,127 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:26}))
       .rejects.toThrow(/between 1 and 25/);
   });
+  test("overlapping deletes after lease expiry commit one recovery and one audit in either completion order", async () => {
+    db = new Database(":memory:");
+    const read = (name: string) => readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
+    db.exec(read("0240_agent_workload_secret_quarantine.sql"));
+    db.exec(read("0226_agent_verifier_secret_quarantine.sql"));
+    db.exec(read("0242_agent_verifier_secret_quarantine_guards.sql"));
+    db.exec(read("0243_agent_secret_quarantine_recovery_time_guard.sql"));
+    db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
+    db.exec(`
+      CREATE TABLE agent_audit_events (
+        event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
+        event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
+        payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+      );
+    `);
+    const adapter = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const statement = {
+          bind(...next: unknown[]) { values = next; return statement; },
+          async first<T>() {
+            return (db!.query(sql).get(...(values as never[])) as T | null) ?? null;
+          },
+          async run() {
+            const result = db!.query(sql).run(...(values as never[]));
+            return { success: true, meta: { changes: result.changes } };
+          },
+        };
+        return statement;
+      },
+      async batch(statements: Array<{ run(): Promise<{ success: boolean; meta: { changes: number } }> }>) {
+        db!.exec("BEGIN");
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          db!.exec("COMMIT");
+          return results;
+        } catch (error) {
+          db!.exec("ROLLBACK");
+          throw error;
+        }
+      },
+    } as unknown as D1Database;
+
+    for (const family of ["workload", "verifier"] as const) {
+      for (const completionOrder of ["first-worker-first", "second-worker-first"] as const) {
+        const reference = `${family}:lease-expiry-overlap:${completionOrder}`;
+        if (family === "workload") {
+          db!.query(`
+            INSERT INTO agent_workload_secret_quarantine
+            (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+             cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+            VALUES (?, 'workload:overlap', 'agent:overlap', 1, 'revocation_cleanup_failed',
+             'pending', 1, 900, 900, 'secret_store_delete_failed')
+          `).run(reference);
+        } else {
+          db!.query(`
+            INSERT INTO agent_verifier_secret_quarantine
+            (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+             cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+            VALUES (?, 'verifier:overlap', '1.0.0', 1, 'revocation_cleanup_failed',
+             'pending', 1, 900, 900, 'secret_store_delete_failed')
+          `).run(reference);
+        }
+
+        const makeGate = () => {
+          let release!: () => void;
+          let entered!: () => void;
+          const started = new Promise<void>(resolve => { entered = resolve; });
+          const wait = new Promise<void>(resolve => { release = resolve; });
+          return { started, release: () => release(), delete: async () => { entered(); await wait; } };
+        };
+        const firstGate = makeGate();
+        const secondGate = makeGate();
+        let deleteCount = 0;
+        const firstStore = { async delete() { deleteCount += 1; await firstGate.delete(); } };
+        const secondStore = { async delete() { deleteCount += 1; await secondGate.delete(); } };
+        const retry = (store: { delete(input: { reference: string }): Promise<void> }, now: number, key: string) =>
+          family === "workload"
+            ? retryAgentWorkloadSecretQuarantineCleanup(adapter, store, {
+                credentialReference: reference, actorUserId: "owner:test",
+                idempotencyKey: key, nowEpochSeconds: now,
+              })
+            : retryAgentVerifierSecretQuarantineCleanup(adapter, store, {
+                credentialReference: reference, actorUserId: "owner:test",
+                idempotencyKey: key, nowEpochSeconds: now,
+              });
+
+        const first = retry(firstStore, 1000, `${family}-overlap-first-0001`);
+        await firstGate.started;
+        const second = retry(secondStore, 1121, `${family}-overlap-second-0001`);
+        await secondGate.started;
+        expect(deleteCount).toBe(2);
+
+        if (completionOrder === "first-worker-first") {
+          firstGate.release();
+          expect((await first).status).toBe("recovered");
+          secondGate.release();
+          expect((await second).status).toBe("already_recovered");
+        } else {
+          secondGate.release();
+          expect((await second).status).toBe("recovered");
+          firstGate.release();
+          expect((await first).status).toBe("already_recovered");
+        }
+
+        const quarantineTable = family === "workload"
+          ? "agent_workload_secret_quarantine"
+          : "agent_verifier_secret_quarantine";
+        const auditType = family === "workload"
+          ? "agent.workload_secret_quarantine_recovered"
+          : "agent.verifier_secret_quarantine_recovered";
+        expect(db!.query(`SELECT status FROM ${quarantineTable} WHERE credential_reference=?`)
+          .get(reference)).toEqual({ status: "recovered" });
+        expect(db!.query(`SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type=?`)
+          .get(reference, auditType)).toEqual({ count: 1 });
+        expect(db!.query(
+          "SELECT COUNT(*) AS count FROM agent_secret_quarantine_cleanup_leases WHERE secret_kind=? AND credential_reference=?",
+        ).get(family, reference)).toEqual({ count: 0 });
+      }
+    }
+  });
+
 });
