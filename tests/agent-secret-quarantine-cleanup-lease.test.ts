@@ -198,6 +198,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
       .toEqual({count:2});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.workload_secret_quarantined' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
+      .toEqual({count:1});
   });
 
   test("requires a trusted actor and enforces the scheduled batch ceiling", async () => {
