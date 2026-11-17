@@ -215,3 +215,17 @@ The script does **not** independently assert a canonical migration execution ord
 - Keep full migration filenames immutable once applied.
 - Add a deterministic clean-install and upgrade fixture that asserts the resulting D1 schema and critical trigger definitions, and records the applied full filenames.
 - If future migrations are added, allocate a unique, monotonically increasing prefix and verify the repository's migration naming policy before commit.
+
+## 13. Test inventory and D1 harness presence
+
+A directory-level inventory found **150 test files on the architecture branch** and **8 on `main`** at the compared refs. The architecture branch includes broad AI/task-control-plane coverage (approval, capability registry, execution plan, result lifecycle/readback/recovery/replay, authorization, D1 smoke contract and supplier workspace), plus financial ledger, stockout routing, migration and RPC/security tests. The eight main tests include the newer agent-verifier credential verification and credential-version reservation upgrade tests, which remain a distinct contribution to preserve.
+
+The following architecture-branch D1 acceptance artifacts are absent from `main`:
+
+- `wrangler.d1-test.jsonc` — isolated local-only D1 test configuration.
+- `scripts/test-d1-local.sh` — local migration apply/reapply, migration-ledger and schema/trigger smoke harness.
+- `migrations/0207_ai_execution_plan_capability_registry_parity.sql` — current AI execution-plan capability/resource registry parity guard.
+
+The architecture branch's test directory contains `ai-d1-smoke-contract.test.ts`, `ai-execution-plan.test.ts`, `ai-capability-registry.test.ts`, and related AI task lifecycle/result/authorization tests. There is no exact test file named `ai-execution-plan-capability-registry-parity.test.ts`; the D1 harness and related AI tests are the actual evidence sources to inspect. The main branch's 8-test inventory does not include these architecture-branch D1/AI contracts.
+
+This count is an inventory, not a quality score: a larger test count does not prove correctness, and the two branches' tests target different contracts. Reconciliation must preserve main's verifier credential coverage while retaining the architecture branch's broader business, ledger, migration, and AI-control-plane coverage. The proposed selective integration map must list tests independently from production source changes.
