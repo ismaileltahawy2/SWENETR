@@ -1169,6 +1169,9 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 
 ## A0 source identity and parity evidence — 2026-11-17
 
+The primary-source capability matrix is [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md). It confirms Trade is a basic commerce storefront with partial identity/product/inventory/order functionality; commission allocation, referral tree/route, Association, TAHAWY, Budget Surplus, customer account history, notifications, supplier onboarding and agent runtime are not present in its inspected source/migration set. Do not describe GitHub-only functionality as live Trade capability.
+
+
 **Expanded A0 evidence:**
 
 **Semantic migration/runtime finding:** Trade's `0002` differs only by three demo-product seed inserts; GitHub removes those IDs in migration `0007` under reference guards. GitHub's `0005_merchant_association_pool.sql` is a separate migration that bootstraps historical 1% / 50-40-10 commission allocation structures, not Trade's `0005_integrity_guards.sql` and not current policy. GitHub also adds scheduled mission/secret-cleanup handlers and protected owner/admin/root-key bindings. These are target-branch capabilities, not Trade runtime features. Full semantic review of the 15 changed shared files remains OPEN.
