@@ -27,6 +27,10 @@ const quarantineMigration = readFileSync(
   join(import.meta.dir, "../migrations/0226_agent_verifier_secret_quarantine.sql"),
   "utf8",
 );
+const quarantineGuardsMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0242_agent_verifier_secret_quarantine_guards.sql"),
+  "utf8",
+);
 const versionAllocatorMigration = readFileSync(
   join(import.meta.dir, "../migrations/0227_agent_verifier_credential_version_allocator.sql"),
   "utf8",
@@ -228,6 +232,7 @@ function seed() {
   sqlite.exec(rotationMigration);
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
+  sqlite.exec(quarantineGuardsMigration);
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
