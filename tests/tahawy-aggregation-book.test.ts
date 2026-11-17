@@ -573,7 +573,7 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => insertEntry(claim({
       id: "missing-source-minor-amount",
       source_entitlement_id: "source-missing-minor-amount",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:source-missing-minor-amount",
     }))).toThrow(/must preserve its exact source minor amount and currency/);
 
@@ -680,7 +680,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "reversed-association-source",
       amount_tahawy: "1000",
       source_currency: "EGP",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:reversed-association-source",
     }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
 
@@ -699,7 +699,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "claimed-association-source",
       amount_tahawy: "1000",
       source_currency: "EGP",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:claimed-association-source",
     }), false);
 
@@ -729,7 +729,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: sourceId,
       amount_tahawy: "1000",
       source_currency: "EGP",
-      source_amount_minor: null,
+      source_amount_minor: "1000",
       idempotency_key: "aggregate:compensated-association-source",
     });
     insertEntry(original, false);
