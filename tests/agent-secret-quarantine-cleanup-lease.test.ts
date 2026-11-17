@@ -635,6 +635,66 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
         ).get(family, reference)).toEqual({ count: 0 });
       }
     }
+
+    // A worker that finishes after its own lease expires cannot commit recovery
+    // even when no replacement worker has claimed the row yet.
+    for (const family of ["workload", "verifier"] as const) {
+      const reference = `${family}:lease-expired-before-commit`;
+      if (family === "workload") {
+        db!.query(`
+          INSERT INTO agent_workload_secret_quarantine
+          (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'workload:expired', 'agent:expired', 1, 'revocation_cleanup_failed',
+           'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      } else {
+        db!.query(`
+          INSERT INTO agent_verifier_secret_quarantine
+          (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'verifier:expired', '1.0.0', 1, 'revocation_cleanup_failed',
+           'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      }
+
+      let releaseDelete!: () => void;
+      let enteredDelete!: () => void;
+      const started = new Promise<void>(resolve => { enteredDelete = resolve; });
+      const wait = new Promise<void>(resolve => { releaseDelete = resolve; });
+      const originalDateNow = Date.now;
+      let clockSeconds = 1000;
+      Date.now = () => clockSeconds * 1000;
+      try {
+        const store = { async delete() { enteredDelete(); await wait; } };
+        const retry = family === "workload"
+          ? retryAgentWorkloadSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: `${family}-expiry-before-commit-0001`,
+            })
+          : retryAgentVerifierSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: `${family}-expiry-before-commit-0001`,
+            });
+        await started;
+        clockSeconds = 1121;
+        releaseDelete();
+        await expect(retry).rejects.toThrow(/lease expired or ownership was lost/);
+      } finally {
+        Date.now = originalDateNow;
+      }
+
+      const quarantineTable = family === "workload"
+        ? "agent_workload_secret_quarantine"
+        : "agent_verifier_secret_quarantine";
+      const auditType = family === "workload"
+        ? "agent.workload_secret_quarantine_recovered"
+        : "agent.verifier_secret_quarantine_recovered";
+      expect(db!.query(`SELECT status FROM ${quarantineTable} WHERE credential_reference=?`)
+        .get(reference)).toEqual({ status: "pending" });
+      expect(db!.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type=?")
+        .get(reference, auditType)).toEqual({ count: 0 });
+    }
   });
 
   test("rejects quarantine batches whose D1 result is not explicitly successful", async () => {
