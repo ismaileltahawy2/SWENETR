@@ -12,7 +12,7 @@ GitHub compare reports the two refs as **diverged**:
 - Architecture/documentation branch head at comparison time: `0f7618f49cdfc852785db56d22a6097e8b1feef3`.
 - Common merge base: `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
 - `main` has 60 commits that are not present on the architecture branch.
-- The architecture branch has 7,695 commits that are not present on `main` according to the compare endpoint.
+- At the comparison snapshot whose architecture HEAD was `23c5de624e638546e11f5c8c12397a28be719013`, the architecture branch had 7,695 commits not present on `main`.
 - The compare endpoint lists changes on the `main` side across CI configuration, architecture and recovery documentation, commerce referral-settlement modules, route/UI files, and verifier/settlement tests.
 
 This is a material lineage discrepancy, not a simple one-commit lag. The counts are GitHub's compare metadata and should not be interpreted as a clean fast-forward plan.
@@ -234,7 +234,7 @@ This count is an inventory, not a quality score: a larger test count does not pr
 
 The earlier 20-path inventory came from comparing the architecture branch as the base against `main` as the head; it therefore described the main-side changes only. A reverse comparison (`main` as base, architecture branch as head) now reports:
 
-- Architecture branch has **7,686 commits not present on `main`**.
+- At the same fixed comparison snapshot (`23c5de624e638546e11f5c8c12397a28be719013`), the architecture branch had **7,695 commits not present on `main`**.
 - `main` has **60 commits not present on the architecture branch**.
 - Shared merge base remains `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
 - The compare response returned 300 file entries: 222 under `docs/`, 72 under `migrations/`, and 3 CI/config paths in the returned sample.
