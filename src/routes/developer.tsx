@@ -151,8 +151,8 @@ function DeveloperBudgetSurplusPage() {
             <p>دفتر خاص بالمالك مع تحقق صلاحية الوصول على الخادم.</p>
             <span>فتح الدفتر ←</span>
           </a>
-          {ownerModules.map((module) => (
-            {module.id === "agents" ? (
+          {ownerModules.map((module) =>
+            module.id === "agents" ? (
               <a className="sw-owner-module" href="/agents" key={module.id}>
                 <span className="sw-overline">متاحة جزئيًا</span>
                 <h3>{module.title}</h3>
@@ -166,8 +166,8 @@ function DeveloperBudgetSurplusPage() {
                 <p>{module.description}</p>
                 <small>{module.status}</small>
               </article>
-            )}
-          ))}
+            ),
+          )}
         </div>
       </section>
 
