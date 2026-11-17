@@ -269,3 +269,6 @@ The application also requires exactly one of the update/insert paths, the confir
 
 
 The audit-append rollback invariant is now covered symmetrically: a verifier test and a workload test inject an audit-table trigger failure and assert that neither the quarantine row nor an audit row survives the failed batch. The recorder also rejects blank lease tokens before hashing; production retry callers supply the raw random lease token and the recorder persists only its SHA-256 digest in SQL predicates.
+
+
+A further regression test covers the expiry-only case where the old worker's delete fails after its lease expires but before any replacement worker claims the row. Both workload and verifier paths must leave the pending row's retry count and last-failure timestamp unchanged and append no quarantine audit event. This complements the replacement-token race test: expiry alone and replacement ownership loss are both rejected.
