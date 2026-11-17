@@ -118,32 +118,39 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   );
 
   for (const [index, id] of ["fulfilled-order-1", "fulfilled-order-2", "fulfilled-order-3"].entries()) {
-    db.query(
-      `INSERT INTO orders
-        (id, product_id, merchant_id, customer_name, customer_phone,
-         delivery_address, quantity, unit_price_minor, total_minor,
-         commission_basis_minor, currency, canonical_product_id,
-         idempotency_key, status, commission_snapshot_required,
-         commission_policy_version, commission_transaction_kind,
-         commission_rate_rule_version, commission_rate_basis_points,
-         commission_payer_rule_version, commission_payer,
-         commission_split_rule_version, commission_total_minor,
-         buyer_commission_minor, seller_commission_minor,
-         buyer_payable_total_minor, seller_net_minor)
-       VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
-         1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
-         'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
-         'buyer', 'commission-split-v2-50-20-20-10', 250, 250, 0, 10250, 10000)`,
-    ).run(
-      id,
-      "origin-product",
-      "merchant-a",
-      "Test Customer",
-      "01000000000",
-      "Test Address",
-      "canonical-1",
-      `test-fulfilled-idempotency-${index + 1}`,
-    );
+    const orderIdempotencyKey = `test-fulfilled-idempotency-${index + 1}`;
+    const orderValues = [
+      id, "origin-product", "merchant-a", "Test Customer", "01000000000",
+      "Test Address", "canonical-1", orderIdempotencyKey,
+    ];
+    if (maxMigration >= 153) {
+      db.query(
+        `INSERT INTO orders
+          (id, product_id, merchant_id, customer_name, customer_phone,
+           delivery_address, quantity, unit_price_minor, total_minor,
+           commission_basis_minor, currency, canonical_product_id,
+           idempotency_key, status, commission_snapshot_required,
+           commission_policy_version, commission_transaction_kind,
+           commission_rate_rule_version, commission_rate_basis_points,
+           commission_payer_rule_version, commission_payer,
+           commission_split_rule_version, commission_total_minor,
+           buyer_commission_minor, seller_commission_minor,
+           buyer_payable_total_minor, seller_net_minor)
+         VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted',
+           1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+           'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+           'buyer', 'commission-split-v2-50-20-20-10', 250, 250, 0, 10250, 10000)`,
+      ).run(...orderValues);
+    } else {
+      db.query(
+        `INSERT INTO orders
+          (id, product_id, merchant_id, customer_name, customer_phone,
+           delivery_address, quantity, unit_price_minor, total_minor,
+           commission_basis_minor, currency, canonical_product_id,
+           idempotency_key, status)
+         VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted')`,
+      ).run(...orderValues);
+    }
 
     db.query(
       `INSERT INTO commission_allocations
