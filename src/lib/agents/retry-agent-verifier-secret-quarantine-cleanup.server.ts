@@ -18,8 +18,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !input.idempotencyKey || input.idempotencyKey.length < 12 || input.idempotencyKey.length > 160
   ) throw new Error("Invalid verifier quarantine recovery input.");
-  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid verifier quarantine recovery timestamp.");
+  if (input.nowEpochSeconds !== undefined && (!Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0)) throw new Error("Invalid verifier quarantine recovery timestamp.");
   const row = await db.prepare(
     `SELECT verifier_id,verifier_version,credential_version,reason_code,status
      FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1`,
@@ -32,7 +31,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   const leaseToken = await claimAgentSecretQuarantineCleanupLease(db, {
     secretKind: "verifier",
     credentialReference: input.credentialReference,
-    nowEpochSeconds: now,
+    nowEpochSeconds: input.nowEpochSeconds,
   });
   if (!leaseToken) return { status: "in_progress" };
 
