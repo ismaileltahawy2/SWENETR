@@ -177,3 +177,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [ ] The regression and source changes are committed, but the latest CircleCI result is pending. No local Bun execution or hosted D1 verification is claimed.
 
 - [x] Follow-up review found the verifier's revoked-credential catch block could record a second quarantine failure after the retry service had already durably recorded the same failed delete. The caller now preserves the retry service's result and does not double-increment attempts or append a duplicate failure audit event.
+
+### Preserve the orphaned verifier reference when quarantine persistence fails — 2026-11-17
+
+- [x] Lifecycle review found verifier provisioning returned a generic error when both external secret deletion and D1 quarantine persistence failed. Unlike workload provisioning, the error omitted the generated credential reference, making manual reconciliation materially harder when no durable quarantine row exists.
+- [x] Verifier revocation had the same observability gap in both its initial deletion-failure and already-revoked retry paths. Failure messages now include the exact opaque credential reference; successful quarantine messages also identify it.
+- [x] Added regression coverage that forces the quarantine D1 batch to fail after a partial secret-store write and failed delete, then asserts the thrown error contains the reference and that no false durable quarantine row exists. Existing provisioning/revocation assertions now verify reference propagation.
+- [ ] These source and test changes are committed; CI has not yet been confirmed successful. No secret material is logged or returned, and no production cleanup was invoked.
