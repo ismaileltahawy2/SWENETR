@@ -123,7 +123,7 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 
 The latest owner-direction addendum (SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) supersedes older draft wording for new-policy design while preserving all historical versioned rows.
 
-- New registration-tree weighting direction is root-to-descendant **1:2:4:8...**; each next eligible descendant receives twice the preceding ancestor's weight. Use only the one verified ancestor at each level on the specific ancestry chain. **Current implementation mismatch:** new order creation persists V2 (4:2:1); the approved new rule is not implemented. Preserve historical versions and add a distinct explicit rule version before changing writers.
+- New registration-tree weighting direction is toward larger shares for descendants nearer the executor; the explicitly recorded three-position ratio is **1:2:4**. The four-ancestor example A/B/C/D does not have an unambiguously recorded numeric fourth weight, so do not assume 1:2:4:8. **Current implementation mismatch:** new order creation persists V2 (4:2:1); V1's 1:2:4 geometric implementation is not yet confirmed for the four-ancestor example. Preserve historical versions and add a distinct explicit rule version only after the complete four-ancestor schedule is confirmed.
 - Horizontal transaction referral is merchant-only. Eligible prior merchants split equally; the final executing merchant and customers are excluded.
 - Latest owner direction describes one **20% total referral pool** split into a 10% customer-side path and 10% merchant-side path, with the available path receiving 20% when the other path is absent. Customers do not earn for links/product suggestions. The qualifying basis for the customer-side 10% remains undefined. Current V3 code still accepts a `vertical_customer` beneficiary; keep this path blocked pending owner definition.
 - The older source model records 20% vertical + 20% horizontal. The complete 100% new-order component schedule is therefore not yet reconciled: the unmatched 20 percentage points must not be silently discarded or reassigned.
@@ -221,7 +221,7 @@ These are domain event contracts. A durable outbox/event bus is not assumed to e
 
 ## 9. Owner decision gates
 
-1. Confirm the registration-tree weighting algorithm for new orders: 1:2:4 or 4:2:1. Historical rows remain versioned and immutable either way.
+1. Confirm the exact numeric weighting for the four-ancestor A/B/C/D chain. The directional preference and three-position 1:2:4 order are recorded; do not assume a fourth weight. Historical rows remain versioned and immutable.
 2. Confirm the total referral pool/subpath model: 20% total (10% + 10%) or the repository's two independent 20% mechanisms (vertical + horizontal), including the horizontal merchant-only clarification.
 3. Confirm no further wallet/denomination changes before any future SWENETR issuance/settlement design. Current implementation remains disabled.
 4. Any later change to commission split, buyer payer, reserve release, payout, public exposure or production deployment requires separate explicit owner authorization.
