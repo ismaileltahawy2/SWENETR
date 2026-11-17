@@ -39,7 +39,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     `);
 
     // First attempt: allocate once, then transition the accepted order.
-    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "referral-channel-v2-full-share-to-sole-verified-path", "order-1", "merchant-1", "order-1");
+    insertAllocation.run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 25, 13, 10, 2, "order-1", "merchant-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
     updateFulfilled.run("order-1", "merchant-1", "allocation-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
