@@ -228,7 +228,10 @@ This is a third material conflict between policy text and implementation/design.
 
 ### A0 source parity result — 2026-11-17
 
-**Expanded comparison:** Trade has 165 source files, 5 tests, 5 migrations, 7 docs and 11 route files; GitHub has 310 source files, 157 tests, 234 migrations, 108 docs and 15 route files. GitHub adds account, agent approvals, agents and developer route files. Migration hashes confirm `0001`, `0003`, `0004` match, `0002_commerce_core.sql` differs, and Trade's `0005_integrity_guards.sql` has no same-name GitHub file (GitHub `0005` is `0005_merchant_association_pool.sql`). This is a P0 migration-lineage incompatibility; see the parity register for hashes and caveats.
+**Expanded comparison:**
+
+Scoped blob parity is now complete for Trade `app/src`, `app/tests`, `app/migrations`, `app/docs` against GitHub `src`, `tests`, `migrations`, `docs`: 182 Trade paths vs 809 GitHub paths; 173 shared, 158 identical blobs, 15 changed shared files, 9 Trade-only and 636 GitHub-only. The 15 changed paths and all one-sided paths are enumerated in the authoritative parity register. This closes the file-name/blob inventory portion of A0, not semantic equivalence or schema compatibility.
+ Trade has 165 source files, 5 tests, 5 migrations, 7 docs and 11 route files; GitHub has 310 source files, 157 tests, 234 migrations, 108 docs and 15 route files. GitHub adds account, agent approvals, agents and developer route files. Migration hashes confirm `0001`, `0003`, `0004` match, `0002_commerce_core.sql` differs, and Trade's `0005_integrity_guards.sql` has no same-name GitHub file (GitHub `0005` is `0005_merchant_association_pool.sql`). This is a P0 migration-lineage incompatibility; see the parity register for hashes and caveats.
 
 
 The exact source-to-target comparison is now recorded in [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md).
