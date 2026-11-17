@@ -6311,3 +6311,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Expanded retirement-inspection failure injection to both workload and verifier envelope queries; either read failure blocks retirement.
 - [x] Exact branch head `6b7679156fd0c3ef0229c995bafaecffb082945a` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/296a9e57-1493-46ec-9f7b-c2a34fc601a0/job/2857a789-73e0-452f-9194-f82e16d17f93.
 - [ ] Hosted D1 transaction semantics, production root-key recovery, provider bindings, and live retirement remain unverified and unauthorized.
+
+
+- [x] Clarified in the retirement inspection contract that zero D1 references are necessary but not sufficient for key destruction. Old Worker writers must be drained, all live writers must use a non-retiring key, and cross-family counts must be rechecked; the helper does not authorize destruction or certify fleet convergence.
