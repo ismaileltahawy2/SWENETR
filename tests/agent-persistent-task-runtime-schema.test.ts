@@ -2859,14 +2859,26 @@ describe("agent task reconciliation evidence migration 0208", () => {
 
 
 describe("HR4 read-only reconciliation review detail", () => {
-  test("hides task-review detail while an unreleased lease exists", async () => {
-    const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+  function seedReviewTask(now:number) {
     db.query(`INSERT INTO agent_capability_definitions
       (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
        approval_class,policy_version,status)
       VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
-    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    db.query(`INSERT INTO agent_tasks
+      (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,
+       resource_type,resource_id,operation,policy_version,input_json,input_sha256,
+       output_schema_version,not_before_epoch_seconds,idempotency_key,
+       created_at_epoch_seconds,updated_at_epoch_seconds)
+      VALUES ('task:review-detail','mission:test','review-detail','agent:test','cap:review',
+       'tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,
+       'task:review-detail:idem',150,?)`).run("d".repeat(64),now);
+    db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:review-detail'").run();
+  }
+
+  test("hides task-review detail while an unreleased lease exists", async () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
+    seedReviewTask(now);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
        policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
@@ -2876,15 +2888,15 @@ describe("HR4 read-only reconciliation review detail", () => {
     db.query(`INSERT INTO agent_task_dispatches
       (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
        issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      VALUES ('dispatch:review-detail','task:test','workload:test','grant:test','decision:test',
+      VALUES ('dispatch:review-detail','task:review-detail','workload:test','grant:test','decision:test',
        1,?,?, 'dispatch:review-detail:idem')`).run(now,now+120);
     db.query(`INSERT INTO agent_task_leases
       (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,
        acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds)
-      VALUES ('lease:review-detail','task:test','dispatch:review-detail','workload:test',
+      VALUES ('lease:review-detail','task:review-detail','dispatch:review-detail','workload:test',
        1,?,?,?,?)`).run("a".repeat(64),now,now,now+120);
     const result=await readAgentTaskReconciliationReviewDetail(
-      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now,
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:review-detail",now,
     );
     expect(result.status).toBe("not_available");
   });
@@ -2892,11 +2904,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("shows missing and blocked evidence without granting a resolution path", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.query(`INSERT INTO agent_capability_definitions
-      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
-       approval_class,policy_version,status)
-      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
-    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    seedReviewTask(now);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
        policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
@@ -2904,17 +2912,17 @@ describe("HR4 read-only reconciliation review detail", () => {
       VALUES ('review-grant:detail','user:reviewer','tenant:test','cap:review','record','record:1',
        'read','policy-v1','active',?,?, 'user:owner',?,'review-grant:detail:idem')`).run(now,now+3600,now);
     const reviewer={authenticated:true as const,userId:"user:reviewer"};
-    const before=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:test",now);
+    const before=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:review-detail",now);
     expect(before.status).toBe("available");
     if(before.status!=="available") return;
     expect(before.detail.reconciliation).toBeNull();
 
-    db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=? WHERE task_id='task:test'").run(now-10);
+    db.query("UPDATE agent_tasks SET execution_started_at_epoch_seconds=? WHERE task_id='task:review-detail'").run(now-10);
     const persisted=await persistAgentTaskReconciliationEvidence(
-      makeD1Adapter(db),"task:test","hr4:detail:blocked:idem",now,
+      makeD1Adapter(db),"task:review-detail","hr4:detail:blocked:idem",now,
     );
     expect(persisted.status).toBe("persisted");
-    const after=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:test",now);
+    const after=await readAgentTaskReconciliationReviewDetail(makeD1Adapter(db),reviewer,"task:review-detail",now);
     expect(after.status).toBe("available");
     if(after.status!=="available" || after.detail.reconciliation===null) return;
     expect(after.detail.reconciliation).toMatchObject({
@@ -2925,11 +2933,7 @@ describe("HR4 read-only reconciliation review detail", () => {
   test("returns only allowlisted task and evidence metadata to an exact reviewer", async () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO users (id) VALUES ('user:reviewer')").run();
-    db.query(`INSERT INTO agent_capability_definitions
-      (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,
-       approval_class,policy_version,status)
-      VALUES ('cap:review','task.review','record','read','internal',1,'human','policy-v1','active')`).run();
-    db.query("UPDATE agent_tasks SET required_capability_id='cap:review',status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
+    seedReviewTask(now);
     db.query(`INSERT INTO agent_reviewer_grants
       (grant_id,reviewer_user_id,tenant_id,capability_id,resource_type,resource_id,operation,
        policy_version,status,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_user_id,
@@ -2937,7 +2941,7 @@ describe("HR4 read-only reconciliation review detail", () => {
       VALUES ('review-grant:detail','user:reviewer','tenant:test','cap:review','record','record:1',
        'read','policy-v1','active',?,?, 'user:owner',?,'review-grant:detail:idem')`).run(now,now+3600,now);
     const persisted=await persistAgentTaskReconciliationEvidence(
-      makeD1Adapter(db),"task:test","hr4:detail:snapshot:idem",now,
+      makeD1Adapter(db),"task:review-detail","hr4:detail:snapshot:idem",now,
     );
     expect(persisted.status).toBe("persisted");
     if(persisted.status!=="persisted") return;
@@ -2948,12 +2952,12 @@ describe("HR4 read-only reconciliation review detail", () => {
        'system:test','metadata_allowlist_test',1,?,'{"providerResponse":"private-provider-response","token":"never-return"}',
        'event:hr4-safe-metadata:idem',?)`).run(persisted.caseId,persisted.evidenceSha256,now);
     const result=await readAgentTaskReconciliationReviewDetail(
-      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now,
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:review-detail",now,
     );
     expect(result.status).toBe("available");
     if(result.status!=="available") return;
     expect(result.detail.task).toMatchObject({
-      taskId:"task:test",taskKey:"read-one",missionId:"mission:test",
+      taskId:"task:review-detail",taskKey:"read-one",missionId:"mission:test",
       capabilityKey:"task.review",status:"needs_human_review",
     });
     expect(result.detail.reconciliation).toMatchObject({
@@ -2974,11 +2978,11 @@ describe("HR4 read-only reconciliation review detail", () => {
       actorType:"system",createdAtEpochSeconds:now,
     });
     const unauthorized=await readAgentTaskReconciliationReviewDetail(
-      makeD1Adapter(db),{authenticated:true,userId:"user:outsider"},"task:test",now,
+      makeD1Adapter(db),{authenticated:true,userId:"user:outsider"},"task:review-detail",now,
     );
     expect(unauthorized.status).toBe("not_available");
     const expired=await readAgentTaskReconciliationReviewDetail(
-      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now+3601,
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:review-detail",now+3601,
     );
     expect(expired.status).toBe("not_available");
     db.query(`INSERT INTO agent_reviewer_grant_events
@@ -2986,7 +2990,7 @@ describe("HR4 read-only reconciliation review detail", () => {
       VALUES ('event:hr4-detail-revoke','review-grant:detail','revoked','user:owner',
        'reviewer_access_removed','event:hr4-detail-revoke:idem',?)`).run(now+1);
     const revoked=await readAgentTaskReconciliationReviewDetail(
-      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:test",now+1,
+      makeD1Adapter(db),{authenticated:true,userId:"user:reviewer"},"task:review-detail",now+1,
     );
     expect(revoked.status).toBe("not_available");
   });
