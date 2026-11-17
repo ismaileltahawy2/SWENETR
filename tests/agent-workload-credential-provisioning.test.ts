@@ -505,6 +505,28 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       .get(reference.credential_reference)).toEqual({count:1});
   });
 
+  test("keeps workload quarantine identity immutable and prevents deletion or recovery regression", async () => {
+    const partialStore:AgentWorkloadSecretStore={
+      async put({reference,secret}) { secrets.set(reference,secret.slice()); throw new Error("lost put acknowledgement"); },
+      async delete() { throw new Error("delete unavailable"); },
+    };
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite),partialStore,{
+      agentId:"agent:provision-test",issuer:"swenetr-agent-issuer",audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",idempotencyKey:"quarantine-immutable-fixture-0001",
+    })).rejects.toThrow("durably recorded");
+    const row=sqlite.query("SELECT credential_reference FROM agent_workload_secret_quarantine LIMIT 1").get() as {credential_reference:string};
+    expect(() => sqlite.query("UPDATE agent_workload_secret_quarantine SET workload_id='workload:forged' WHERE credential_reference=?").run(row.credential_reference))
+      .toThrow("identity is immutable");
+    expect(() => sqlite.query("DELETE FROM agent_workload_secret_quarantine WHERE credential_reference=?").run(row.credential_reference))
+      .toThrow("history is retained");
+    await retryAgentWorkloadSecretQuarantineCleanup(makeD1Adapter(sqlite),store,{
+      credentialReference:row.credential_reference,actorUserId:"owner:test",
+      idempotencyKey:"quarantine-immutable-recover-0001",
+    });
+    expect(() => sqlite.query("UPDATE agent_workload_secret_quarantine SET status='pending',recovered_at_epoch_seconds=NULL WHERE credential_reference=?").run(row.credential_reference))
+      .toThrow("cannot regress");
+  });
+
   test("does not provision for an inactive or unknown agent", async () => {
     await expect(provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
