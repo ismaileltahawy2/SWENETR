@@ -1231,3 +1231,50 @@ The labels “first pass documented” and “gate register documented” mean a
 - [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) now includes the 27 agent control-plane exports and distinguishes configured-owner authentication from tenant-scoped human reviewer grants.
 
 **Finding:** the current two API modules expose 67 server functions in total. This is a source-export count, not a count of domain capabilities or fully accepted user workflows. The next required audit is exact per-export SQL write sets, state transition guards, idempotency, same-origin/CSRF and UI consumers.
+
+## P0 architecture priority refresh — 2026-11-17 (source-backed semantic review)
+
+The 15-path semantic review, 40-export writer inventory and core schema ownership anchors add the following implementation-level gates. These findings supersede any earlier wording that treated the 1:2:4 weighting or the latest 20% referral-pool model as already implemented.
+
+### P0.1 — Canonical financial allocation schedule (BLOCKED)
+- The latest owner direction describes a 20% total referral pool split 10% customer-side / 10% merchant-side, with the available path receiving 20% if the other path is authoritatively absent.
+- Existing allocation writers, four-component accrual guard and 0246 reserve-reclassification trigger still encode the legacy project / referral-tree / transaction-referral / Association component model and commission-split-v2-50-20-20-10.
+- The new full 100% component schedule leaves 20 percentage points unreconciled; the customer-side qualifying event is undefined.
+- Exit evidence: one owner-approved schedule totaling 100%, event/beneficiary definitions, versioned calculation, reserve/surplus disposition and historical snapshot policy. Until then no new allocation writer, migration, reclassification, V3 settlement or payout.
+
+### P0.2 — Registration-tree algorithm version (IMPLEMENTATION MISMATCH)
+- Owner direction for new orders is root-to-descendant 1:2:4:8....
+- Current order creation explicitly writes REGISTRATION_TREE_RULE_V2; source defines V2 as parent-double-child / root-to-leaf 4:2:1. Migrations 0161 and 0166 only allow V1/V2.
+- Do not relabel V2 or change historical rows. Add a distinct explicit algorithm version, schema support, immutable order snapshot, fulfillment/settlement support and tests only after review.
+- Exit evidence: deterministic arithmetic tests, exact ancestry cardinality, new-version snapshots and end-to-end settlement evidence; no legacy rewrite.
+
+### P0.3 — Customer-side V3 beneficiary restriction
+- V3 code and compensation evidence still accept vertical_customer.
+- Customer role is purchase-only; link sharing/product suggestion does not qualify. The 10% customer-side path's eligible event is not defined.
+- Keep the customer path blocked/held; do not materialize a customer reward or treat uncertainty as verified absence. Define the qualifying event with the owner or explicitly remove/reconcile this path.
+
+### P0.4 — Migration and schema compatibility
+- Migration 0246's reserve-reclassification guard hard-codes commission-split-v2-50-20-10; migration 0161 permits only V1/V2 tree weighting.
+- Migration 0245 rebuilds user_notifications; verify foreign-key integrity and exact migration runner order in an isolated synthetic D1 database.
+- Exit evidence: table/trigger/index/FK chronology, migration-ledger replay, foreign-key check, second-apply no-op and API writer linkage. Never test against Trade live D1.
+
+### P1.1 — Retry and role-journey continuity
+- Merchant dashboard generates a fresh random idempotency key for each stockout-referral attempt; uncertain-response retries may not reuse the original intent. Persist a stable client intent key or add server-side reconciliation.
+- Supplier registration currently redirects to the public home; customer /account is settings-only and has no order history. Keep these journeys explicitly incomplete until implemented and accepted.
+- Language catalog breadth is not full localization: only Arabic/English copy maps exist and other selections fall back to English. Add locale-completeness criteria and honest fallback labels.
+
+### P0.5 — Fulfillment orchestration ownership
+- updateOrderStatus is the highest-coupling writer, coordinating order, inventory, route evidence, commission, Association, TAHAWY, reserves and Budget Surplus.
+- Preserve the current atomicity and fail-closed guards while defining context-owned command contracts and exact write-set tests. Do not split financial writes into asynchronous best-effort operations.
+- Exit evidence: table/trigger ownership, helper-write inventory, transaction contract, rollback/retry/concurrency tests and one independent reconciliation.
+
+### Updated execution sequence
+1. Finish full migration object chronology and trigger replacement audit.
+2. Reconcile the full referral component arithmetic and customer-side qualifying event with the owner.
+3. Define the new tree-weighting rule version and migration compatibility without changing historical rows.
+4. Build isolated D1 migration replay and migration-to-writer-to-test traceability.
+5. Complete the updateOrderStatus command/write-set and atomicity contract.
+6. Fix stockout retry identity and close role journey/localization gaps.
+7. Only after the above, consider implementation changes; then run exact-SHA CI and isolated D1/browser acceptance.
+
+**Current status:** architecture and documentation updated; no code, migration, database, schedule, reserve, settlement, payout, Trade/Network source or production setting changed. Bun tests and D1 replay were not run.
