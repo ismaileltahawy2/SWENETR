@@ -6451,3 +6451,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Verify each configured deleter's timeout against the lease duration; add bounded renewal only if a supported operation can exceed its lease.
 - [ ] Hosted D1 behavior and production scheduler remain unverified/disabled.
 - Decision detail: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
+
+
+### Verifier quarantine D1 adapter contract correction — 2026-11-17
+
+- [x] Corrected `tests/agent-verifier-credential-verification.test.ts` so its SQLite-backed D1 `run()` adapter returns explicit `success: true` alongside affected-row metadata. This also supplies the required result shape to statements executed by the adapter's `batch()` implementation.
+- [ ] Exact fix commit `0deb4522d8c19f1a4e2cbbe6e8f11882ca6702f2` was still CircleCI-pending at the last status refresh.
+- [ ] Local Bun run and hosted D1 verification have not been performed.
+- Decision record: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
