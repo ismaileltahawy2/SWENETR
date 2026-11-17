@@ -650,6 +650,9 @@ describe("persistent agent task runtime migration 0186", () => {
 
   test("rejects no-approval authorization after dispatch revocation", async () => {
     const fixture=await createNoApprovalAuthorizationFixture("dispatch-revoked");
+    // Simulate a legacy/corrupt claimed-dispatch row; the current schema itself
+    // correctly forbids changing a claimed dispatch's immutable status.
+    db.query("DROP TRIGGER trg_agent_dispatch_immutable").run();
     db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(fixture.dispatch.dispatchId);
     const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
       effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
