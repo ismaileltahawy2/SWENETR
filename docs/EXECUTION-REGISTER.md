@@ -6381,3 +6381,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Added and passed the verifier-side concurrent cleanup integration test; workload and verifier retry services both prove only one in-flight delete per credential reference. Exact-head CI: `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255` (CircleCI success).
+
+
+- [x] Hardened lease-token custody: only SHA-256 digests are stored; release is token-hash fenced. Scheduler excludes live leases, prunes expired rows, and has regression coverage for both behaviors and candidate fairness.
+- [ ] Exact-head CircleCI for `230e09a1046b3dc9b4c450f67c269dec80d3858f` is pending; latest follow-up is not yet marked CI-verified.
