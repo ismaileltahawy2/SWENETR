@@ -223,3 +223,10 @@ The policy vocabulary does not currently provide one reconciled statement of the
 The current V2 channel helper can move the full referral source pool to the only available broad mechanism. The V3 design records an explicit source-attributed transfer while preserving original source pools. The 2026-11-05 owner clarification says vertical and horizontal mechanisms never transfer value to one another; reallocation is confined to subpaths within one mechanism.
 
 This is a third material conflict between policy text and implementation/design. It blocks changes to the V2/V3 channel allocator and V3 activation until the owner confirms whether broad-mechanism transfer is permitted.
+
+
+### Owner-supplied external source identity
+
+The project owner has identified **SWENETR trad** as the original Higgsfield project and **SWENETR network** as its backup. Unpublished project variants are not required for the current source migration scope.
+
+This designation is distinct from Git branches `main` and `fix/commission-reserve-terminal-states`. The current GitHub repository `ismaileltahawy2/SWENETR` still requires a direct source-parity comparison against the original SWENETR trad project at an exact source revision. Do not promote the backup SWENETR network project as the authoritative source, and do not import unpublished variants, unless a documented difference review identifies a specific missing approved asset. The parity comparison has not been completed in this snapshot.
