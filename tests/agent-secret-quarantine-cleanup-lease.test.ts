@@ -158,6 +158,24 @@ describe("agent secret quarantine cleanup leases", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes").get()).toEqual({count:0});
   });
 
+  test("does not treat an unconfirmed D1 delete result as successful for either secret family", async () => {
+    const adapter = {
+      prepare() {
+        const statement = {
+          bind() { return statement; },
+          async run() { return {success:false,meta:{changes:0}}; },
+        };
+        return statement;
+      },
+    } as unknown as D1Database;
+    const workload = new D1AgentWorkloadSecretEnvelopeDeleter(adapter);
+    const verifier = new D1AgentVerifierSecretEnvelopeDeleter(adapter);
+    await expect(workload.delete({reference:"workload:unconfirmed/v1"}))
+      .rejects.toThrow(/deletion was not confirmed by D1/);
+    await expect(verifier.delete({reference:"verifier:unconfirmed/v1"}))
+      .rejects.toThrow(/deletion was not confirmed by D1/);
+  });
+
   test("rejects invalid lease durations and timestamps", async () => {
     db = new Database(":memory:");
     db.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
