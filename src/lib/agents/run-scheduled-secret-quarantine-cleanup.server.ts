@@ -47,12 +47,12 @@ export async function runScheduledSecretQuarantineCleanup(
     verifier: AgentVerifierQuarantineSecretDeleter;
   },
   input: {
-    actorUserId: string;
+    actorPrincipalId: string;
     maxRecoveries?: number;
     nowEpochSeconds?: number;
   },
 ): Promise<ScheduledSecretQuarantineCleanupSummary> {
-  if (!input.actorUserId || input.actorUserId.length > 160) {
+  if (!input.actorPrincipalId || input.actorPrincipalId.length > 160) {
     throw new TypeError("A trusted scheduled cleanup actor is required.");
   }
   const maxRecoveries = input.maxRecoveries ?? 25;
@@ -116,7 +116,8 @@ export async function runScheduledSecretQuarantineCleanup(
       const result = candidate.secret_kind === "workload"
         ? await retryAgentWorkloadSecretQuarantineCleanup(db, stores.workload, {
             credentialReference: candidate.credential_reference,
-            actorUserId: input.actorUserId,
+            actorUserId: input.actorPrincipalId,
+            actorPrincipalType: "service",
             idempotencyKey,
             nowEpochSeconds: now,
           })
