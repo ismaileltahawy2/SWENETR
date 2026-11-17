@@ -116,3 +116,39 @@ Agent control-plane audit proves who requested/prepared/executed an effect. Doma
 7. Defer supplier/procurement, finance writes, customer communications at scale and public publishing to later owner-approved phases.
 
 **No agent was activated, no production capability grant was issued, no domain adapter or provider integration was created, and no financial state was changed by this document.**
+
+
+## 9. Agent control-plane API export and authority inventory
+
+The current `src/lib/api/agent-control-plane.functions.ts` exposes 27 server functions. The source derives owner identity through a session token joined to the protected `SWENETR_OWNER_USER_ID` binding; reviewer actions derive the authenticated session and then enforce an exact live reviewer grant. These helpers are distinct from the commerce module's `currentUser()` helper.
+
+### Owner-only exports
+
+- `getAgentControlPlaneOverview` — read-only registry, workload, grant, decision, approval and audit summary.
+- `createAgentDraft`, `createCapabilityDraft` — create inert definitions.
+- `changeAgentLifecycle`, `changeCapabilityStatus` — lifecycle changes with audit.
+- `issueAgentCapabilityGrant`, `revokeAgentCapabilityGrant` — exact workload/capability/resource/tenant grant lifecycle.
+- `decideOwnerAgentEffectApproval`, `revokeOwnerAgentEffectApproval` — owner decision and revocation for owner-class effects.
+- `grantAgentHumanReviewer`, `revokeAgentHumanReviewerGrant`, `listAgentHumanReviewerGrants` — reviewer authority administration.
+- `getAgentRuntimeHealth` — owner-only runtime health summary.
+- `revokeAgentWorkloadCredential`, `revokeAgentVerifierCredential`, `provisionAgentVerifierCredential` — credential lifecycle; sensitive mutations include same-origin request validation.
+- `listAgentVerifierSecretQuarantine`, `retryAgentVerifierSecretQuarantineCleanup` — verifier quarantine visibility/retry.
+- `inspectAgentEnvelopeRootKeyRetirementStatus`, `listConfiguredAgentEnvelopeRetiringRootKeyIds` — root-key retirement metadata/inspection only.
+
+### Reviewer-scoped exports
+
+- `decideHumanAgentEffectApproval` — decision only under exact live reviewer grant and scope.
+- `listHumanAgentApprovalQueue`, `readHumanAgentApprovalDetail` — scoped effect approval queue/detail.
+- `listMyAgentReviewNotifications`, `markMyAgentReviewNotificationRead` — own reviewer notifications.
+- `listMyAgentTaskReviewInbox`, `readMyAgentTaskReviewDetail` — scoped, read-only task reconciliation review.
+
+### Security/architecture interpretation
+
+- Owner authentication is not a client role flag: the helper joins the current session token to the configured owner user ID.
+- Reviewer authority is not a general user permission: the handler must match the active reviewer grant to the exact tenant/mission/task/effect scope.
+- The control-plane API writes agent registry, grant, approval, reviewer, notification, credential/quarantine and audit records. No commerce order, inventory, commission or beneficiary ledger writer is exposed here.
+- The 27 exports do not include a general mission creation/dispatch/execute endpoint. Internal mission/task primitives are not thereby exposed as a complete autonomous runtime.
+- The explicit same-origin helper is used by sensitive credential lifecycle operations. The complete state-changing export set still requires a framework-level CSRF/origin/session audit; this inventory does not infer either a vulnerability or complete protection from helper names alone.
+- The owner UI can manage registry/capabilities/credentials and review status; it does not authorize production provider actions, payout, public release or domain writes.
+
+**Remaining work:** for each export, record exact Zod schema, session/owner/reviewer helper, same-origin behavior, capability scope, SQL write set, D1 batch atomicity, audit correlation, failure result and test environment.
