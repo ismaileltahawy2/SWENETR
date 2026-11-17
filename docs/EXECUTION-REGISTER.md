@@ -6258,3 +6258,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Corrected the added smoke-check output format to use actual newline delimiters before validation.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation commit `3d1ede177bcb279658334eaaadf07d164a5599ea`: https://app.circleci.com/workflow/12840266-993e-4eeb-a407-1d2326d1de7e/job/be42c3e2-246c-4c28-a0e7-8d0b996c0655. This workflow includes the full Bun test suite, `test:d1:local`, Cloudflare Worker build, server transport check, currency runtime check, and HTTP RPC security suite on this branch.
 - [ ] This validates the disposable local D1 emulator and CI Worker harness only; hosted/production D1, deployment, and external provider behavior remain unverified and unchanged.
+
+
+### D1 encrypted secret-envelope and quarantine smoke coverage — 2026-11-17
+
+- [x] Extended the local D1 smoke harness to require both workload and verifier encrypted-secret envelope tables, plus the verifier secret-cleanup quarantine table.
+- [x] Added explicit checks for immutable workload/verifier envelope triggers and the persisted `AES-256-GCM` / ciphertext schema markers.
+- [x] Added quarantine schema checks for both cleanup failure classes and the recovery timestamp field.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation commit `1616e9fe740ed5b712d3bc4d21f670f06613a864`: https://app.circleci.com/workflow/23b12197-ad90-4355-aa28-05bc5b16f222/job/f33bb74e-a408-4c19-af43-42c1712a513a. The branch workflow executed the local D1 smoke harness and Worker/RPC verification in addition to the full suite.
+- [ ] These checks confirm local migration results only. No root-key access, secret decryption, hosted D1 operation, deployment, or external credential rotation was performed.
