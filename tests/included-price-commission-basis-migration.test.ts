@@ -126,8 +126,15 @@ test("merchant-listed order accepts commission only on the exact listed sale tot
     insertAcceptedOrder(db, "listed-order", 50_500);
     expect(() => insertAllocation(db, "listed-order", 50_000)).toThrow();
     insertAllocation(db, "listed-order", 50_500);
-    expect(db.query("undefined").get("listed-order"))
-      .toEqual({ gross_minor: 50_500, commission_minor: 505, project_share_minor: 253, referral_share_minor: 202, association_pool_minor: 50 });
+    const expected = currentAllocation(50_500);
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order"))
+      .toEqual({
+        gross_minor: 50_500,
+        commission_minor: expected.commissionMinor,
+        project_share_minor: expected.projectShareMinor,
+        referral_share_minor: expected.referralTreeShareMinor + expected.transactionReferralShareMinor,
+        association_pool_minor: expected.associationPoolMinor,
+      });
   } finally {
     db.close();
   }
@@ -168,8 +175,15 @@ test("merchant-listed quantity-three order preserves listed total as commission 
       .toEqual({ quantity: 3, unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 151_500 });
 
     insertAllocation(db, "listed-order-qty-three", 151_500);
+    const expected = currentAllocation(151_500);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order-qty-three"))
-      .toEqual({ gross_minor: 151_500, commission_minor: 1_515, project_share_minor: 758, referral_share_minor: 606, association_pool_minor: 151 });
+      .toEqual({
+        gross_minor: 151_500,
+        commission_minor: expected.commissionMinor,
+        project_share_minor: expected.projectShareMinor,
+        referral_share_minor: expected.referralTreeShareMinor + expected.transactionReferralShareMinor,
+        association_pool_minor: expected.associationPoolMinor,
+      });
   } finally {
     db.close();
   }
