@@ -8,7 +8,7 @@
 The 15 changed paths are materially different in user journeys, financial behavior, runtime configuration and test strategy. Several changes improve fail-closed behavior, but the branch also contains explicit policy-version conflicts that must be resolved before referral V3 or new financial allocations can be enabled.
 
 **P0 blockers found in the inspected GitHub code:**
-1. New order creation persists `REGISTRATION_TREE_RULE_V2` (the code-defined parent-double-child weighting, root-to-leaf 4:2:1), while the latest owner direction for new policy is root-to-descendant 1:2:4:8. This is a live writer default mismatch, not merely stale documentation.
+1. New order creation persists `REGISTRATION_TREE_RULE_V2` (the code-defined parent-double-child weighting, root-to-leaf 4:2:1), while the latest owner direction is descendant-nearer-to-executor receives more; the explicitly recorded three-position ratio is 1:2:4. The owner example has four eligible ancestors, but its fourth numeric weight is not confirmed. This is a live writer default mismatch and an incomplete policy specification, not merely stale documentation.
 2. V3 policy/allocation code still models vertical customer referral as a beneficiary subpath (`vertical_customer`). The latest owner direction says customers are buyers only and do not earn for links or product suggestions; the qualifying event for the customer-side 10% path remains undefined. No customer beneficiary may be paid or materialized by assumption.
 3. Existing component writers and validation still require four commission components: project, referral_tree, transaction_referral and Association. Existing policy snapshots are 50/20/20/10, whereas the latest owner clarification describes one total 20% referral pool. The unmatched 20 percentage points and new 100% arithmetic remain unresolved.
 4. Referral settlement preview/materialization validates legacy 50/20/20/10 rule versions and channel versions V1/V2. The owner-approved latest 20%-pool direction is not shown as an end-to-end, order-snapshotted allocation version. Do not infer V3 readiness from V3 table presence or feature flags.
@@ -41,7 +41,7 @@ These blockers are policy and architecture findings. No code, migration, databas
 
 The API's order-creation SQL explicitly binds `REGISTRATION_TREE_RULE_V2` into `orders.referral_tree_rule_version`. In `registration-referral-weighting.ts`, V2 is defined as parent-double-child and produces root-to-leaf 4:2:1. V1 produces root-to-leaf 1:2:4, but compatibility facade exports deliberately keep V1 for legacy callers. Settlement uses the immutable order snapshot.
 
-**Required:** introduce a new explicit rule version for 1:2:4:8 (or otherwise prove the intended version semantics), write it only to new orders after review, update validation/settlement support and tests, and retain V1/V2 historical interpretation. Do not relabel V2 or rewrite old orders. Current mismatch remains P0.
+**Required:** obtain the exact numeric rule for the four-ancestor chain, then introduce a distinct explicit version, write it only to new orders after review, update validation/settlement support and tests, and retain V1/V2 historical interpretation. Do not relabel V2 or rewrite old orders. Current mismatch remains P0.
 
 ### 3.2 Customer-side referral
 
