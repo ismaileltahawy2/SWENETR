@@ -1202,3 +1202,11 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 5. Extract domain command boundaries incrementally only after the above source map is complete.
 
 The labels “first pass documented” and “gate register documented” mean architecture artifacts exist; they do not mean the workstream is implemented, tested, legally accepted or production-ready.
+
+
+## API authority inventory — commerce and agent exports — 2026-11-17
+
+- [SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) classifies all 40 commerce server-function exports and records the current large façade/write-set concentration.
+- [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) now includes the 27 agent control-plane exports and distinguishes configured-owner authentication from tenant-scoped human reviewer grants.
+
+**Finding:** the current two API modules expose 67 server functions in total. This is a source-export count, not a count of domain capabilities or fully accepted user workflows. The next required audit is exact per-export SQL write sets, state transition guards, idempotency, same-origin/CSRF and UI consumers.
