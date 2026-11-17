@@ -6237,3 +6237,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a final acceptance assertion that the old snapshot cannot be verified after either Execution Attempt or Verifier Evidence invalidation. CircleCI `ci/circleci: verify` passed on exact test commit `3441251e4554b8a4b3040e884dc9b3b8a7b03822`: https://app.circleci.com/workflow/fb5a188e-1ac6-46e5-a301-1d15d6904e07/job/28b1a51f-0403-431f-8937-c7f9e366ec8e.
 - [x] HR2c's remaining source-invalidation and classification-persistence test gaps are closed on the tested SQLite/CI path. The old immutable snapshot remains byte-for-byte unchanged, its audit history is retained with exactly one invalidation event, and snapshot verification rejects it after invalidation. HR3 has not been started.
 - [ ] These are isolated SQLite tests under CI. No local Bun execution, hosted D1 validation, secret-store operation, provider call, external effect, or HR3 activation is claimed.
+
+
+### HR3k no-approval authorization — stale authority matrix expansion — 2026-11-17
+
+- [x] Added negative service regressions for wrong agent identity and wrong lease generation, in addition to the existing wrong workload and wrong lease-token cases.
+- [x] Added fail-closed authorization tests after workload suspension, agent suspension, task quarantine, and dispatch revocation.
+- [x] Added fail-closed tests for expired capability grants, leases, dispatches, effects, and policy decisions.
+- [x] Added database-boundary tests for grant tenant/resource/operation drift and policy-decision version drift. These cases reach the database guard and return conflict without creating authorization evidence.
+- [x] Preserved the existing tests for revoked grants, deprecated capabilities, immutable authorization/audit evidence, concurrent same-key authorization, audit-failure rollback, and one-shot execution.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `a9458d9004a013dcf0c5cbac0406a95edb5903e2`: https://app.circleci.com/workflow/b4a5c03c-21a6-433d-9280-c7833cf834b7/job/00eeff08-f144-4e20-b595-b442dad84394.
+- [x] Expiry and scope-drift cases deliberately bypass the relevant immutable-source update trigger only inside disposable SQLite fixtures to model legacy/corrupt persisted rows; the production database guards remain intact.
+- [ ] Local Bun execution, hosted D1 migration, production bindings, provider adapter execution, public API/UI exposure and deployment remain unverified or unauthorized.
