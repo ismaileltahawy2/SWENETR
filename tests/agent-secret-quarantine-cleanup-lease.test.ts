@@ -695,6 +695,63 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       expect(db!.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type=?")
         .get(reference, auditType)).toEqual({ count: 0 });
     }
+
+    // A confirmed recovery remains successful if best-effort lease release fails;
+    // the stale lease is reclaimed by expiry pruning.
+    for (const family of ["workload", "verifier"] as const) {
+      const reference = `${family}:lease-release-after-recovery-failure`;
+      if (family === "workload") {
+        db!.query(`
+          INSERT INTO agent_workload_secret_quarantine
+          (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'workload:release-failure', 'agent:release-failure', 1,
+           'revocation_cleanup_failed', 'pending', 1, 190, 190, 'secret_store_delete_failed')
+        `).run(reference);
+      } else {
+        db!.query(`
+          INSERT INTO agent_verifier_secret_quarantine
+          (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'verifier:release-failure', '1.0.0', 1,
+           'revocation_cleanup_failed', 'pending', 1, 190, 190, 'secret_store_delete_failed')
+        `).run(reference);
+      }
+
+      const releaseFailAdapter = {
+        prepare(sql: string) {
+          const statement = adapter.prepare(sql);
+          if (sql.startsWith("DELETE FROM agent_secret_quarantine_cleanup_leases")) {
+            return {
+              bind(..._values: unknown[]) {
+                return { async run() { throw new Error("simulated lease release outage"); } };
+              },
+            };
+          }
+          return statement;
+        },
+        batch: adapter.batch.bind(adapter),
+      } as unknown as D1Database;
+      const store = { async delete() {} };
+      const result = family === "workload"
+        ? await retryAgentWorkloadSecretQuarantineCleanup(releaseFailAdapter, store, {
+            credentialReference: reference, actorUserId: "owner:test",
+            idempotencyKey: `${family}-release-failure-0001`, nowEpochSeconds: 200,
+          })
+        : await retryAgentVerifierSecretQuarantineCleanup(releaseFailAdapter, store, {
+            credentialReference: reference, actorUserId: "owner:test",
+            idempotencyKey: `${family}-release-failure-0001`, nowEpochSeconds: 200,
+          });
+      expect(result).toEqual({ status: "recovered" });
+      const quarantineTable = family === "workload"
+        ? "agent_workload_secret_quarantine"
+        : "agent_verifier_secret_quarantine";
+      expect(db!.query(`SELECT status FROM ${quarantineTable} WHERE credential_reference=?`)
+        .get(reference)).toEqual({ status: "recovered" });
+      expect(db!.query(
+        "SELECT COUNT(*) AS count FROM agent_secret_quarantine_cleanup_leases WHERE secret_kind=? AND credential_reference=?",
+      ).get(family, reference)).toEqual({ count: 1 });
+    }
   });
 
   test("rejects quarantine batches whose D1 result is not explicitly successful", async () => {
