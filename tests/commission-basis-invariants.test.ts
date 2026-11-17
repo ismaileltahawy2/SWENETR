@@ -39,7 +39,7 @@ function createDatabaseWithAcceptedOrder() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name < "0133_versioned_commission_rate_rebuild.sql")
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
