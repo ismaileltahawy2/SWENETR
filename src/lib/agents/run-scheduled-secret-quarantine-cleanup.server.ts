@@ -68,8 +68,8 @@ export async function runScheduledSecretQuarantineCleanup(
   // Remove abandoned lease rows, including leases left behind by a worker
   // that completed its D1 recovery transaction but crashed before finally-release.
   const pruned = await db.prepare(
-    "DELETE FROM agent_secret_quarantine_cleanup_leases WHERE lease_expires_at_epoch_seconds<=?",
-  ).bind(now).run();
+    "DELETE FROM agent_secret_quarantine_cleanup_leases WHERE lease_expires_at_epoch_seconds<=COALESCE(?,unixepoch())",
+  ).bind(input.nowEpochSeconds ?? null).run();
   if (pruned.success !== true || !Number.isSafeInteger(pruned.meta?.changes) || pruned.meta.changes! < 0) {
     throw new Error("Expired cleanup lease pruning was not confirmed by D1.");
   }
@@ -95,7 +95,7 @@ export async function runScheduledSecretQuarantineCleanup(
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='verifier'
              AND lease.credential_reference=quarantine.credential_reference
-             AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          )
      )
      ORDER BY last_failure_epoch_seconds,secret_kind,credential_reference
