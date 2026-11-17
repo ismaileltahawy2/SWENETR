@@ -5,6 +5,12 @@
 
 ## 1. Financial architecture objective
 
+## 0A. Source applicability
+
+This implementation map is based on the GitHub working branch `fix/commission-reserve-terminal-states`, not the primary Trade checkout. The owner-designated Trade source does not yet contain this full finance/referral/TAHAWY API and migration surface. The business policy remains owner-level project policy, but implementation evidence in this document is branch-scoped. Do not port financial schema/writers to Trade until the source and migration mapping is accepted and separately tested.
+
+
+
 SWENETR must treat the sale price, buyer commission, seller proceeds, commission allocation, referral entitlements, Association, cash reserves, TAHAWY precision, Budget Surplus and future wallet/settlement concepts as distinct accounting facts.
 
 The platform must never derive an amount from a mutable current product price when an immutable order snapshot exists, combine unlike currency denominations, reuse one ledger as another instrument, or mark an entitlement payable merely because a plan/hold/approval record exists.
