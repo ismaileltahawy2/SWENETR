@@ -315,7 +315,7 @@ The V2 digest implementation and its tests now address the locale-sensitive orde
 - Tests pin four fixed SHA-256 vectors: the default single-resource grant; a two-resource/two-capability grant with reversed input order; case-distinct resource IDs (`A` versus `a`); and punctuation-distinct IDs (`item_10` versus `item-10`) with absent versus present `expectedVersion`. Each multi-resource vector is also checked with reversed input order.
 - The fixed vector values were independently recomputed from the inspected canonical preimage shape using a separate SHA-256 implementation. This is supporting vector review, not a substitute for running the repository tests.
 
-**Exact-head verification remains open:** CircleCI's `ci/circleci: verify` status for commit `c2e07f605974fea5af8e9e8fb05268fcf3f5d2b2` is currently reported as `pending`. The repository's Bun test suite, deployed Worker runtime vector check and exact-head D1 harness have not been executed in this session. Do not mark D3C-01 test-verified or unblock migration 0207 until those checks pass.
+**Verification snapshot at the time of the original Section 18 review:** CircleCI's `ci/circleci: verify` status for commit `c2e07f605974fea5af8e9e8fb05268fcf3f5d2b2` was reported as `pending`. This is a historical snapshot, not the current branch-head status; see Section 19 for the later exact-head check. The repository's Bun test suite, deployed Worker runtime vector check and exact-head D1 harness have not been executed in this session. Do not mark D3C-01 test-verified or unblock migration 0207 until those checks pass.
 
 No migration, persistence writer, policy registry, scheduler, dispatch, commerce or financial behavior was changed.
 
