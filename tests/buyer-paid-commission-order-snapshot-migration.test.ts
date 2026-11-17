@@ -66,10 +66,11 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
        association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
-       rule_version)
+       rule_version,referral_channel_rule_version)
      VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
        '20000000000','10000000000','4000000000','4000000000','2000000000',
-       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10')`,
+       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10',
+       'referral-channel-v2-full-share-to-sole-verified-path')`,
   ).run(id, orderId, "commission:" + orderId);
 }
 
