@@ -96,9 +96,9 @@ The following work remains open; this document must not be cited as if these tas
 - **UNTESTED HERE:** no migration was executed; no local or hosted D1 test was run by this document update.
 - **NOT AUTHORIZED:** no Trade/Network schema change, production D1 operation, migration replay, deployment, settlement or payout.
 
-## 8. Direct SQL inventory progress — first 90 migration files
+## 8. Direct SQL inventory progress — all 234 migration files
 
-A follow-up SQL-body pass fetched and inspected every migration file from `0001` through `0091` that exists in the branch tree: 90 files total. Prefix `0054` is absent. The scan extracted table create/alter/drop statements, trigger declarations and index declarations; it did not yet fully parse column-level changes, trigger bodies, foreign-key behavior, views, data rewrites or cross-file trigger replacement dependencies.
+A full read-only retrieval pass fetched all 234 SQL migration files in the branch tree and extracted table create/alter/drop declarations, trigger declarations and index declarations. This is a complete declaration-level inventory across the current file set, but not yet a complete semantic SQL audit: column definitions, trigger bodies, foreign-key behavior, views, data rewrites and cross-file trigger replacement dependencies still require detailed review.
 
 ### 8.1 Confirmed object families in this pass
 - **Foundation:** `users`, `sessions`, `products`, `orders`, `order_events`, `rate_limits`, `public_messages` (0002–0004; `0001_init.sql` contains an example in a comment, not an executable table definition).
@@ -114,10 +114,26 @@ A follow-up SQL-body pass fetched and inspected every migration file from `0001`
 - Migrations 0065–0067 add versioned commission split validation, referral tree foundation, payout gates and component caps.
 - Migrations 0073–0091 progressively guard FX identity, TAHAWY source ownership/terminal states, compensation prerequisites, exact safe integers and fail-closed TAHAWY settlement. These are trigger changes, not new business tables.
 
-### 8.3 Count and remaining scope
-- **DIRECT SQL FILE REVIEW:** 90 of 234 migration files (prefixes 0001–0091 where present); 0054 is absent in the tree.
-- **NOT YET REVIEWED:** 144 migration files from 0092 onward, including the stockout/referral/TAHAWY V3/agent/credential/notification families.
-- **NOT COMPLETE:** exact column chronology, trigger drop/recreate/replacement graph, index drops/rebuilds, foreign-key check, data rewrite review and D1 runner replay.
-- The regex extraction is a navigation aid only. It can see commented SQL and cannot prove execution semantics; every reported object must be checked against its SQL context before migration approval.
+### 8.3 Full-file declaration scan and remaining semantic work
+- **SOURCE RETRIEVAL:** 234 / 234 migration files fetched at the recorded branch baseline.
+- **DECLARATION EXTRACTION:** CREATE/ALTER/DROP TABLE, CREATE TRIGGER and CREATE INDEX declarations extracted across all 234 files. The extractor is a navigation aid and can match commented SQL; declarations must be verified in context before approval.
+- **GAPS OBSERVED:** 0054; 0137–0152; 0169; 0174. Duplicate prefixes 0116, 0117, 0118, 0119, 0122 and 0123 remain separate full-filename identities.
+- **TABLE REBUILD MIGRATIONS IDENTIFIED:** 0121 (Budget Surplus), 0133 (commission allocations), 0171 and 0180 (TAHAWY aggregation book), 0205 (verifier credentials), and 0245 (user notifications). These need explicit row-copy, trigger detach/recreate, index restoration and foreign-key validation review.
+- **NOT COMPLETE:** exact column chronology, all trigger drop/recreate/replacement edges, index drop/rebuild graph, foreign-key check, data rewrite review, migration runner semantics and isolated D1 replay.
+- The 234-file declaration scan does not mean every SQL body has received a semantic review. The migration chain is not certified or safe to apply based on this inventory alone.
 
 **No migration was applied.** This pass used read-only source retrieval only; no local or hosted D1 database was created or changed.
+## 9. Additional schema chronology findings from the complete declaration scan
+
+- Referral/Association conservation and immutability are enforced largely by successive trigger replacements rather than new tables from 0092–0105. Migration ownership therefore must include trigger history, not just table creation.
+- Owner policy governance is first introduced by 0106–0107 through `owner_policy_settings`, `owner_policy_audit_events` and state/audit guards.
+- Stockout route foundation begins at 0108; 0114 introduces route-linked notifications; 0120 introduces order intent/fulfilled evidence; 0136 adds ordered multi-hop journey sessions/hops/events.
+- Referral reserve reclassification appears at 0122–0123; 0130 further requires reclassification before referral reward updates. Migration 0246 later tightens the held-destination precondition while retaining the legacy split-rule version guard.
+- Commission rate restatement preview tables appear at 0134; these are preview records, not receivable/payable settlement entries.
+- Buyer-paid commission snapshot fields are added at 0153 and strengthened by 0154/0182. The order's immutable payer/economic snapshot is an upstream dependency for fulfillment and finance.
+- Registration tree weighting snapshots appear at 0161 and currently constrain schema values to V1/V2. V3 enrollment at 0166 also only accepts those versions.
+- Stockout episode/restock and horizontal eligibility facts appear at 0162–0164; they are distinct from the route edge and from the financial reward ledger.
+- Agent control plane begins at 0185; persistent missions/tasks/leases follow at 0186, effect intent at 0191, reviewer authority at 0198, execution/verification at 0200–0204, reconciliation/cancellation at 0208–0217, no-approval authority at 0218–0221, and credential custody/quarantine at 0223–0244.
+- General notification rebuild at 0245 preserves route-scoped stockout audit constraints while allowing unrelated user notifications.
+
+**Next required action:** detailed semantic review of the six table-rebuild migrations and the complete trigger replacement graph, followed by isolated D1 replay and schema/foreign-key assertions. No production or Trade database may be used for this work.
