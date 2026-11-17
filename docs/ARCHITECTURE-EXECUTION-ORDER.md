@@ -1243,7 +1243,7 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 - Exit evidence: one owner-approved schedule totaling 100%, event/beneficiary definitions, versioned calculation, reserve/surplus disposition and historical snapshot policy. Until then no new allocation writer, migration, reclassification, V3 settlement or payout.
 
 ### P0.2 — Registration-tree algorithm version (IMPLEMENTATION MISMATCH)
-- Owner direction for new orders is root-to-descendant 1:2:4:8....
+- Owner direction for new orders favors descendants nearer the executor; 1:2:4 is explicitly recorded for three positions. The exact fourth weight in the four-ancestor example remains unconfirmed; do not extrapolate 1:2:4:8.
 - Current order creation explicitly writes REGISTRATION_TREE_RULE_V2; source defines V2 as parent-double-child / root-to-leaf 4:2:1. Migrations 0161 and 0166 only allow V1/V2.
 - Do not relabel V2 or change historical rows. Add a distinct explicit algorithm version, schema support, immutable order snapshot, fulfillment/settlement support and tests only after review.
 - Exit evidence: deterministic arithmetic tests, exact ancestry cardinality, new-version snapshots and end-to-end settlement evidence; no legacy rewrite.
