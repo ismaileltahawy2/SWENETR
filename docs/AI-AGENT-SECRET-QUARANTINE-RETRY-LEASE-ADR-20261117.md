@@ -52,3 +52,10 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - [x] Refresh the cleanup timestamp immediately before each sequential secret-store attempt so later candidates cannot receive a lease expiry calculated from the beginning of a long batch.
 - [x] Extend the coordinator integration test with a controlled clock advance and assert lease expiries track each attempt (`320`, then `520` seconds) rather than reusing a stale timestamp.
 - [ ] Full CircleCI verification is pending; this test has not yet been executed locally because Bun is unavailable in the current environment.
+
+
+### Post-lease quarantine state revalidation — 2026-11-17
+
+- [x] Re-read the quarantine status after acquiring the lease and before deleting the external secret, preventing a stale pre-lease read from triggering a duplicate delete after a previous worker completed and released its lease.
+- [x] Added workload and verifier regression coverage for the stale-read/already-recovered case; both assert that the secret deleter is not called.
+- [ ] Full CircleCI verification remains pending; no local Bun execution is available in the current environment.
