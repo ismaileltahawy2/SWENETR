@@ -6440,3 +6440,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added regression coverage for the missing-audit-result case across both secret families.
 - [ ] Full CI and hosted D1 verification remain outstanding.
 - [x] Made the recovery audit insert fail the same D1 batch when the preceding state transition did not affect exactly one row, preventing a committed recovered status without its audit event.
+
+
+### Quarantine lease-expiry overlap semantics — 2026-11-17
+
+- [x] Reviewed the shared cleanup lease helper: default lease is 120 seconds, accepted range 15–900 seconds, and release is fenced by a SHA-256 token digest.
+- [x] Documented that the lease reduces concurrent work but does not guarantee exactly-once deletion; an operation that outlives its lease can overlap a later idempotent retry.
+- [x] Preserved the authoritative correctness boundary: only a conditional pending-to-recovered D1 transition and its same-batch confirmed audit append can report recovery.
+- [ ] Add an expiry-overlap regression that completes the two delete attempts in both orders and proves one recovery transition/audit plus stale-token fencing.
+- [ ] Verify each configured deleter's timeout against the lease duration; add bounded renewal only if a supported operation can exceed its lease.
+- [ ] Hosted D1 behavior and production scheduler remain unverified/disabled.
+- Decision detail: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
