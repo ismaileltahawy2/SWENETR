@@ -22,8 +22,10 @@ test("route-aware order retries must preserve the same route identity", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
 
   expect(api).toContain("stockoutRouteId: z.string().trim().min(1).max(120).optional()");
-  expect(api).toContain("prior.stockout_route_id === (data.stockoutRouteId ?? null)");
-  expect(api).toContain("concurrent.stockout_route_id === (data.stockoutRouteId ?? null)");
+  expect(api).toContain("matchesOrderPlacementRequest(prior, {");
+  expect(api).toContain("matchesOrderPlacementRequest(concurrent, {");
+  expect(api).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
+  expect(api).toContain("stockoutJourneyId: data.journeyId ?? null");
 });
 
 
