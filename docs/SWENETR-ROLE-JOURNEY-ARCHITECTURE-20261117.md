@@ -63,6 +63,9 @@ Therefore:
 
 **Observed surface:** `/`, `/login`, `/account`.
 
+**Order identity nuance:** `placeOrder` permits guest/public order submission. When a server-derived session belongs to a customer, the order may be linked to that customer; a session is not mandatory for checkout. The GitHub `/account` route currently handles account identity and display-currency preference only; it does not provide order history/detail. The primary Trade checkout also supports guest orders and has no `/account` route at all.
+
+
 **Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; explicit commission disclosure/confirmation review; traceable customer-owned referral/entitlement view if policy permits it.
 
 ### 3.2 Merchant
