@@ -16,7 +16,7 @@ describe("CLDR 49 CBE display precision", () => {
   test("covers exactly the 18 direct CBE currencies", () => {
     expect([...getCbeDisplayPrecisionCurrencyCodes()].sort()).toEqual([
       "AED", "AUD", "BHD", "CAD", "CHF", "CNY", "DKK", "EUR", "GBP",
-      "JPY", "JOD", "KWD", "NOK", "OMR", "QAR", "SAR", "SEK", "USD",
+      "JOD", "JPY", "KWD", "NOK", "OMR", "QAR", "SAR", "SEK", "USD",
     ]);
   });
 
