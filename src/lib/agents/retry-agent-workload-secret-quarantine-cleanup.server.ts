@@ -89,9 +89,9 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,CASE WHEN changes()=1 THEN ? ELSE NULL END,?,
+         SELECT ?,?,?,
           'agent.workload_secret_quarantine_recovered',
-          'agent_workload_secret_quarantine',?,?,?,?,?`,
+          'agent_workload_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
       ).bind(
         crypto.randomUUID(), input.actorPrincipalType ?? "user", input.actorUserId, input.credentialReference, details, payloadHash,
         input.idempotencyKey, now,
