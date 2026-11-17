@@ -2290,20 +2290,151 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Continue Issue #58: materialize and verify the complete settlement writer/readback boundary, then integrate the automatic post-fulfillment system step. Keep all rewards/reserves held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
 
 
-## Referral route connectivity validation — 2026-11-04
+## Automatic held-referral settlement after fulfillment — 2026-11-03
 
-- [x] Review of the automatic settlement writer found that its pure route-target helper enforced ordered sequence numbers and shared order/snapshot/chain identity, but did not independently enforce merchant continuity between adjacent hops. A numerically ordered but disconnected A→B, X→C evidence list could therefore pass the helper's local validation if supplied outside the verified database resolver.
-- [x] Hardened `validateParticipants` to require each hop's source merchant to equal the previous hop's receiving merchant and require integer safe sequence numbers.
-- [x] Added regression tests for disconnected hops and non-integer sequence numbers.
-- [x] CircleCI `ci/circleci: verify` passed on exact implementation head `45c4283dfbe5944b074a24c7e9869dfbbba1f554` and test head `3b45414c32dba83045e39bbd0eb29541abaee868`.
-- **Boundary:** this is helper-level validation and configured CI only. It does not replace database evidence guards or prove live Worker/D1 concurrency, remote migrations, payout, or production activation.
+- [x] Ported the verified allocation-scoped held-referral settlement writer from PR #67 onto the 2.5% commission branch in PR #69. The endpoint accepts only an allocation ID and derives source facts from the authenticated merchant plus first-primary D1 reads.
+- [x] Added the SQLite writer regression suite and the actual Worker/D1 RPC test cases for audit-failure rollback, lost-response retry, concurrent same-allocation calls, actor authorization, reserve conservation, and held-only state. The RPC fixture now uses the 2.5% commission amount: EGP 10.00 gross in minor units is 25 minor units commission, split 13/5/5/2 under 50/20/20/10.
+- [x] PR #69 exact head `fa488e1ba16467da4312f0ab9d4faffe71728d0e` reports CircleCI `ci/circleci: verify = success`. This verified the writer-port branch, not the later automatic-invocation changes.
+- [x] PR #70 adds post-fulfillment invocation and retry-on-replayed-fulfillment. A failed settlement leaves the order fulfilled but returns `settlementPending=true`; the referral reserve remains held and a replay retries the same allocation-scoped settlement.
+- [x] Corrected fulfillment replay conservation to sum pending reserve balance + held tree rewards + held transaction rewards + referral Budget Surplus. This avoids counting the original reserve gross a second time after reclassification.
+- [x] Extended Worker/D1 RPC scenarios to inject audit failure during automatic settlement, verify no partial settlement facts and unchanged pending reserve, remove the injected failure, retry fulfillment, and verify a committed settlement with zero pending / full consumed reserve balance.
+- [x] CircleCI `ci/circleci: verify` passed on PR #70's exact latest head `91e3af03cd7ef5969f4ffa126226dd02941654a5` (2026-11-03 20:26 UTC). This confirms the configured pipeline on that SHA; it is not a production deployment or real-money settlement test.
+- [x] Source review confirms the next-hop compatibility target is derived from the first outgoing hop, terminal receiver is `NULL`, and source/receiver roles are separately materialized for each aggregate beneficiary. Existing unit tests cover A→B, B→C, C terminal and the middle merchant's two roles.
+- [ ] Independent review of the PR stack and remaining financial invariants is still required before moving PR #70 out of Draft. No merge, production migration, deployment, reserve release, or payout is authorized.
 
 
-## Fulfillment-triggered referral settlement retry — 2026-11-04
+## Referral route continuity guard — 2026-11-03
 
-- [x] Review found that the held-referral settlement writer was exposed through a separate merchant POST action but was not called by `updateOrderStatus` after a successful fulfillment batch. This left the advertised automatic settlement flow incomplete.
-- [x] Updated the fulfilled-order path to invoke `settleHeldReferralReserve` only after the order/allocation batch has committed. The sale remains fulfilled if settlement cannot be verified; the API reports `settlementPending` and the reserve remains held.
-- [x] Updated the already-fulfilled idempotent replay path to re-read the exact allocation and retry its referral settlement, so a lost settlement attempt can be recovered by replaying the fulfillment request.
-- [x] Added a source-contract regression test covering the post-commit invocation, replay retry, and pending-state signal.
-- [ ] CircleCI status for implementation head `ca5abd44128a455794935022ee6ca230ebfc8d2a` is **success**. Test head `c1fbea87377de4f135216c556fdb01504bab1565` is **pending** at the time this entry is written; recheck before marking the test change verified.
-- **Boundary:** no payout or reserve release is triggered. This writer creates held reward/surplus destinations and commits only after exact readback; production D1 and payment-provider acceptance remain open.
+- [x] Source review found that the next-hop resolver enforced unique sequential hop numbers and shared snapshot/chain identity, but did not independently require each hop's receiving merchant to equal the next hop's original merchant.
+- [x] Added the missing continuity invariant in `transaction-referral-target.ts`: for every hop after the first, `originalMerchantId` must equal the preceding hop's `receivingMerchantId`. The shared validator is used by both next-hop target derivation and participant-role evidence materialization, so the settlement writer now fails closed on a disconnected route.
+- [x] Added pure tests for the maximum three-hop chain A→B→C→D, direct next-hop targets (A→B, B→C, C→D), terminal D→NULL, the middle/third merchant's receiver+source roles, and rejection of a numerically sequential but disconnected A→B then X→C route.
+- [x] CircleCI `ci/circleci: verify` passed on exact source/test head `047028b96a218be25602c66b6b90f9ee6c7f6dbe` (2026-11-03 20:28 UTC).
+- [ ] Confirm CI on the follow-up documentation head before treating the documentation update as verified. No local Bun run is claimed.
+
+
+## Remaining Issue #58 verification matrix — 2026-11-03
+
+- [x] The current Worker/D1 integration harness proves the no-attribution fallback is written atomically to referral Budget Surplus, with same-allocation response-loss retry, concurrent same-allocation calls, actor authorization, reserve conservation, and held-only status.
+- [x] SQLite and pure-planner coverage separately exercises customer-only registration ancestry, merchant-only ancestry, both sides, no attribution, equal horizontal merchant cohort, missing beneficiaries, and explicit surplus reasons.
+- [ ] Do not treat those separate unit/SQLite tests as substitutes for the full real Worker/D1 matrix. Still required: registration-only, transaction-route-only, both components together, mixed surplus reasons, and exact per-component/aggregate conservation on migrated D1.
+- [ ] Expand real Worker/D1 fault injection across each destination/reclassification write and immediately before final commit; prove full rollback and safe retry for every injection point.
+- [ ] Keep Issue #58 open and PR #70 Draft until the remaining D1 scenarios, independent finance review, and legal/payment-provider review are complete. All rewards remain held; no payout or reserve release is enabled.
+
+
+## Worker/D1 attribution scenarios added — 2026-11-03
+
+- [x] Extended the real local Worker/D1 RPC harness with a verified customer registration edge for the standard fulfillment fixture. The expected registration-only result is one held tree reward plus its path contribution, no transaction reward, and the transaction-side no-attribution amount in referral Budget Surplus.
+- [x] Extended the existing routed checkout/fulfillment flow to assert automatic transaction-route-only settlement: original merchant reward points to the immediate next merchant, terminal merchant target is NULL, source/receiver roles are persisted separately, tree attribution is absent, and the referral reserve is fully accounted while all destinations remain held.
+- [ ] These new Worker/D1 assertions are committed but not yet verified by CircleCI. Exact current code/test head: `5b84f35cd1e864aae8a8fed6a0fef230b1570943`; `ci/circleci: verify` is pending.
+- [ ] Still required: a single settlement with both registration and transaction attribution present, mixed surplus reasons across both components, and exhaustive failure injection after each reclassification/destination and immediately before final commit. Keep PR #70 Draft and Issue #58 open.
+
+
+## Referral settlement Worker/D1 matrix — superseding status, 2026-11-03
+
+- [x] The local Worker + D1 emulator RPC suite now covers four attribution shapes: no attribution, registration-only, one-hop transaction-route-only, and combined customer-registration + two-hop transaction-route attribution.
+- [x] The combined case verifies A→B, B→C, C→NULL targets; B's receiver+source roles; one held customer-tree reward with path evidence; three held transaction rewards; one minor-unit remainder in referral Budget Surplus; and exact full-reserve consumption with pending balance zero.
+- [x] Failure injection now covers audit insertion, tree reward destination, tree path contribution, the second component reclassification after the first component write, referral Budget Surplus destination, the second transaction reward after the first reward write, the receiving merchant's route-role row after the source-role row, and the final `preparing → committed` transition. Each case asserts full batch rollback and unchanged pending reserve before retry.
+- [x] Existing D1 RPC checks continue to cover fulfillment retry, settlement response loss/readback, same-allocation concurrency, actor authorization, exact reserve conservation, and held-only destination state.
+- [x] Corrected the three-hop stockout RPC fixture to continue the same immutable chain: A→B, then B→C using the same chain ID and merchant B as actor, then C→D. The fixture seeds prior fulfilled-sale evidence and stockout state for each current origin merchant; it no longer tries to restart a second independent route from A.
+- [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test head `2a8707d9dcbec99a19559dc1ddfd0a6d21c1516e` (2026-11-03 20:40 UTC). This pipeline includes the Worker bundle build, `test:http-rpc-security`, full Bun suite, local D1 migration smoke test, lint, and typecheck as configured on this branch.
+- [ ] Independent finance review and legal/payment-provider review remain required. Partial/full reversals, refunds/chargebacks, payout authorization, production migration/deployment, and real-money movement remain out of scope and unapproved.
+- [ ] Keep PR #70 Draft and Issue #58 open until those independent gates are completed. All reward destinations remain held and the source reserve remains reserved.
+
+## PR-stack and migration reconciliation — 2026-11-04
+
+- [x] Confirmed PR #65 and PR #66 diverge from common base `fb8c4a929937228655538a9bf0870bbc659af0b6`; PR #65 head is not an ancestor of PR #66 head. Do not infer integration from PR numbering.
+- [x] Confirmed the current PR #70 stack already contains the path-contribution ledger migration `0148_referral_tree_path_contributions.sql`, the v2 route snapshot guard `0149_referral_settlement_v2_route_snapshot_guard.sql`, and `referral-tree-path-contributions.ts`. These are present on the current stack; they are not missing work to cherry-pick from PR #65.
+- [x] The incompatible duplicate is the transaction-route participant implementation: PR #65's alternate `0150_transaction_referral_target_and_participant_evidence.sql` and `0151_referral_settlement_explicit_route_hop_identity_guard.sql` must not be layered over the canonical PR #66/#68 stack. The current stack uses `0150_transaction_referral_target_and_route_roles.sql`, which rebuilds the target column safely while preserving legacy values and validates exact snapshot/chain/hop/sequence identity in its role ledger. PR #68 then uses `0151_commission_rate_250bp_versioned.sql`; the sequence numbers therefore remain unique on this stack.
+- [x] The PR #65 alternate 0150 and current 0150 both define `transaction_referral_reward_route_participants` but with incompatible schemas. Keep the PR #66/#68 variant as the authoritative implementation for PR #70 because its materializer, route-role helper, atomic writer, and tests are integrated on that branch line. Preserve PR #65's independent path-contribution work, which is already in the current stack.
+- [x] PR #66 exact head `3c4d2b491289daf44e07a1491852879a254777b3` still reports CircleCI failure. Its CircleCI page requires login, so the failing step could not be inspected; do not guess the cause or rerun the job.
+- [x] Added a regression assertion in `tests/commerce-security.test.ts` requiring the ambiguous fulfillment-batch acknowledgement branch to prove the exact primary readback, retry the same allocation-scoped held settlement, and return `settlementPending` if settlement is unproven.
+- [ ] The regression-test commit `434c4f0dbec3d2b5cc773f031a8fe46816b2a851` has CircleCI `pending`; wait for the exact commit's final status before marking the test verified.
+- [ ] Keep PR #70 Draft and all settlement destinations held until the pending verification and independent financial/legal review are complete. No merge, production migration, reserve release, or payout is authorized.
+
+## Follow-up verification and base drift — 2026-11-04
+
+- [x] CircleCI ci/circleci: verify passed on exact regression-test commit `434c4f0dbec3d2b5cc773f031a8fe46816b2a851`.
+- [x] CircleCI ci/circleci: verify also passed on latest documentation commit `f06e4d40bdc4b224001d921327fb8ed85316f594`. The initially observed failure status was transient; subsequent exact-head status is success.
+- [x] PR #70 remains Draft and unmerged. Current head: `f06e4d40bdc4b224001d921327fb8ed85316f594`.
+- [ ] PR #70's base branch advanced from `fa488e1ba16467da4312f0ab9d4faffe71728d0e` to PR #69 head `ce2d3611926b707bb619c73e85e5b028a1e272ac` (six commits). Current PR #70 head and current PR #69 head are diverged (PR #70: 28 commits ahead, 6 behind). GitHub reports PR #70 `mergeable=false`. Do not merge until those six base commits are reconciled with PR #70 fulfillment changes; overlapping files: `commerce.functions.ts`, `transaction-referral-target.ts`, `commerce-security.test.ts`, `transaction-referral-target.test.ts`, and `EXECUTION-REGISTER.md`.
+- [ ] PR #69 current head reports CircleCI success, but this does not validate the unreconciled PR #70 merge result. A new integrated head must be tested after reconciliation.
+
+## PR #70 base integration completed — 2026-11-04
+
+- [x] Reconciled the latest PR #69 base head `ce2d3611926b707bb619c73e85e5b028a1e272ac` into the PR #70 branch using a two-parent merge commit. First parent preserves the PR #70 implementation; second parent records the exact latest PR #69 head. The resulting tree retains PR #70's stricter primary readback, held-settlement retry, and Worker/D1 coverage.
+- [x] The merge base is now the exact PR #69 head; compare reports PR #70 ahead 31 / behind 0. Raw GitHub PR metadata reports `mergeable=true`; `mergeable_state=unstable` while CI is pending.
+- [x] Added direct regression coverage for fractional and non-safe hop sequence numbers. The route validator rejects these because each hop sequence must equal its exact 1-based ordered position.
+- [ ] Integrated merge commit `47d11107f9451ee9c55a3e4dfd75ea209355daea` has CircleCI `ci/circleci: verify = pending`; do not mark the integrated stack green until this exact commit completes.
+- [ ] PR #70 remains Draft and unmerged. No production migration, reserve release, payout, or deployment.
+
+
+## Outer fulfillment batch acknowledgement recovery — runtime helper coverage — 2026-11-04
+
+- [x] Extracted the production fulfillment batch/recovery boundary into `src/lib/commerce/fulfillment-batch-recovery.ts`. The production `updateOrderStatus` path now calls this helper for the actual outer order+allocation+commission D1 batch.
+- [x] Added `tests/fulfillment-batch-recovery.test.ts` to simulate the outer D1 batch committing durable fulfillment state and then throwing its acknowledgement, followed by exact readback and allocation-scoped held-referral settlement retry.
+- [x] Added negative cases: incomplete primary evidence does not settle or claim success; primary readback failure fails closed; settlement failure returns a recovered fulfillment with `settlementPending=true`; zero referral share does not call settlement.
+- [ ] These are deterministic helper-level tests of the exact recovery orchestrator used by the production handler. They are not a full Worker/D1 binding fault-injection test of the exported RPC handler. Keep that integration-level distinction explicit.
+- [ ] Await CircleCI for the exact implementation/test head before marking verified. No local Bun run is claimed.
+- No schema/migration change, payout, reserve release, deployment, merge, or production data change.
+
+
+### Fulfillment recovery CI confirmation — 2026-11-04
+
+- [x] CircleCI `ci/circleci: verify` passed on exact PR #70 head `4d1f15a5a5ecec2989b2abc8a5b40a4ae41b8334`, including the production handler integration, extracted recovery helper, deterministic commit-then-throw tests, and execution-register update.
+- [x] The helper and test commits `44aa56420d75c3a4395af79eab5ff64a609c104d` and `1ffd40107aa8a11a4db421042e0b8887763a85eb` also report success individually.
+- [x] PR #70 remains Draft, but GitHub currently reports it mergeable against its current base `ce2d3611926b707bb619c73e85e5b028a1e272ac`. This does not waive the independent finance/legal/payment-provider gates.
+- [ ] The helper-level recovery tests do not replace a full Worker/D1 binding fault-injection test; retain that as a remaining integration verification item.
+- No payout, reserve release, migration, deployment, merge, or production data change.
+
+
+### Fulfillment recovery precision correction — 2026-11-04
+
+- [x] Extended the ambiguous-batch primary readback in `updateOrderStatus` to verify all four TAHAWY component accruals against the immutable allocation snapshot: project, referral_tree, transaction_referral, and association. A mere count of four component rows is no longer sufficient for recovery success.
+- [x] Exact implementation commit: `6339d890edbaa05fd3ea8de8ede4399e2ed2c4c5`.
+- [x] Latest combined GitHub status for that exact head reports CircleCI `ci/circleci: verify` success. GitHub had also briefly exposed an older failed CircleCI status on the same SHA; the latest combined status is success. Do not infer the failure root cause without CircleCI logs.
+- [ ] Existing deterministic tests cover the shared recovery orchestrator; a full Worker/D1 binding commit-then-throw fault injection remains open. The existing HTTP response-drop proxy only drops the response after the Worker handler has returned and is not equivalent to an internal D1 batch acknowledgement loss.
+- No migration, payout, reserve release, production data change, deployment, or merge.
+
+
+### Fulfilled-order replay TAHAWY evidence parity — 2026-11-04
+
+- [x] A follow-up source audit found that the already-fulfilled replay branch verified only that four TAHAWY component rows existed, while the ambiguous-batch recovery branch also matched each component amount to its immutable allocation snapshot. That weaker replay branch could retry held referral settlement despite a mismatched component amount.
+- [x] Added the same four exact component-key/amount checks to the already-fulfilled replay readback: project, referral_tree, transaction_referral, and association.
+- [x] Added a regression assertion requiring both readback branches to contain all four exact TAHAWY snapshot comparisons.
+- [x] Implementation commit: `26e6927f62b3a656b373a34c1b7ff07e5508d328`; regression test commit: `7c5fda7c15add29fd9a04c4b32c65af4b670df7a`.
+- [ ] CircleCI on the exact latest head `7c5fda7c15add29fd9a04c4b32c65af4b670df7a` is pending; do not claim this change is tested until that check completes.
+- [ ] The regression assertion is source-level coverage. Full Worker/D1 internal commit-then-throw fault injection for the exported fulfillment RPC remains open.
+- No migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Internal Worker/D1 commit-then-throw harness — implementation checkpoint — 2026-11-04
+
+- [x] Added a test-build-only replacement for `bindings.server.ts`: `src/lib/bindings.worker-fault-test.ts`. The normal production binding module remains the default in every build mode except the explicit `worker-fault-test` mode.
+- [x] The isolated D1 proxy forwards ordinary methods to the real local D1 binding. For a request carrying the explicit test header and the local-only Wrangler variable, its first `batch()` awaits the real D1 commit and then throws once. The fault is one-shot per Worker isolate.
+- [x] Added the Vite alias only for `worker-fault-test`; the build rejects that mode unless `SWENETR_CLOUDFLARE=1`.
+- [x] Added a dedicated local-only test variable to `wrangler.http-rpc-test.jsonc`, a build script, and HTTP RPC assertions for primary readback, exactly one allocation/event, four distinct TAHAWY components with zero snapshot mismatches, stable replay counts, and no non-held referral rewards.
+- [x] Kept the separate caller-facing response-drop scenario in the same HTTP RPC run, using the routed order fixture.
+- [ ] The harness has not yet been executed in CircleCI on this head. Static source presence is not runtime verification; do not mark Worker/D1 integration passed until the exact head's CircleCI job succeeds.
+- [ ] If the Worker build/runtime rejects the alias or D1 proxy, revise the test harness based on the actual CI logs; do not weaken the assertion or silently fall back to the in-memory helper test.
+- No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Internal Worker/D1 acknowledgement-loss verification — 2026-11-04
+
+- [x] CircleCI `ci/circleci: verify` passed on exact PR #70 head `d559666b4c2afe765f629324440d7a131ff5391e`.
+- [x] The branch's CircleCI path runs the ordinary Cloudflare Worker build and server-transport check, then `test:http-rpc-security`; that command builds the isolated `worker-fault-test` variant and runs the HTTP RPC suite with the explicit fault flag.
+- [x] The HTTP RPC test seeds a separate accepted order, sends the fault header for that order, and verifies the Worker log marker emitted only after the real D1 `batch()` resolves and before the synthetic acknowledgement error is thrown. The handler then completes through its primary readback/recovery path.
+- [x] The same run verifies one allocation, one commission event, four distinct TAHAWY component accruals, zero TAHAWY snapshot mismatches, unchanged settlement/reward row counts after replay, and zero rewards outside `held`. The separate routed-order response-drop/replay case remains in the same test run.
+- [x] This closes the previously open integration-test gap for the specific internal D1 commit-then-throw path exercised through the exported `updateOrderStatus` Worker RPC on local D1. It does not claim coverage of every possible D1 failure mode or a remote/production database.
+- [x] PR #70 remains Draft and GitHub reports it mergeable against its current base at this checkpoint. PR #71 remains Draft and non-mergeable; no branch reconciliation or merge was performed.
+- No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Explicit order-snapshot / route-hop identity guard — 2026-11-17
+
+- [x] Preserved the writer branch's existing migrations 0150 (nullable next-hop target plus append-only route-role evidence) and 0151 (versioned 100/250 bp commission-rate snapshot).
+- [x] Added forward-only migration `0152_referral_settlement_explicit_route_hop_identity_guard.sql`. For schema-v2 route participants, it requires explicit non-empty `orderSnapshotId`, `chainId`, `hopId`, and integer `sequenceNo`; checks the legacy `routeId`/`attemptNo` compatibility projections; and binds each participant to the exact persisted fulfillment evidence, order snapshot, chain, hop, source/receiver merchants, order, allocation, and contiguous snapshot position.
+- [x] Extended the full ordered SQLite migration/resolver acceptance test with negative cases for missing order snapshot identity and forged snapshot, chain, hop, and sequence identities. The valid A→B→C case remains the positive control.
+- [x] Extended `scripts/test-d1-local.sh` to require the new guard in the actual local D1 migration smoke check.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation/test/smoke-check head `f7196ef160d594bd43a3f7d11055730974878ae7`; the subsequent execution-register documentation head `d751e55e5bac274b6151d6307a1f8ed7966948d7` also reports success. Separate exact statuses were rechecked for both heads.
+- [ ] This does not prove hosted/populated D1 migration, Worker/D1 settlement writer atomicity, retry/readback, independent-client concurrency, or rollback. No remote D1 migration, reserve release, payout, merge, or deployment was performed.

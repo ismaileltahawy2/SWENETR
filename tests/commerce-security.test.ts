@@ -120,18 +120,6 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
 
-test("fulfilled-order flow attempts referral settlement after commit and retries it on replay", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
-
-  expect(handler).toContain("const settleReferralAfterFulfillment = async");
-  expect(handler).toContain("await settleHeldReferralReserve(db, user, allocationId)");
-  expect(handler).toContain("await settleReferralAfterFulfillment(allocationId, referralShareMinor)");
-  expect(handler).toContain("await settleReferralAfterFulfillment(allocation.id, allocation.referral_share_minor)");
-  expect(handler).toContain("settlementPending");
-});
-
 test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
@@ -551,4 +539,47 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain("completed.canonical_product_id = NEW.canonical_product_id");
   expect(migration).toContain(") >= 3");
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
+});
+
+test("ambiguous fulfillment batch acknowledgement retries held referral settlement only after exact primary readback", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("results = await db.batch(statements)");
+  const catchStart = handler.indexOf("} catch {", batchStart);
+  const nextGuard = handler.indexOf("if (!results[0]?.meta?.changes)", catchStart);
+  const ambiguousAckBranch = handler.slice(catchStart, nextGuard);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(catchStart).toBeGreaterThan(batchStart);
+  expect(nextGuard).toBeGreaterThan(catchStart);
+  expect(ambiguousAckBranch).toContain("SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN");
+  expect(ambiguousAckBranch).toContain("e.id=? AND e.event_type='commission_allocated'");
+  expect(ambiguousAckBranch).toContain("a.id=?");
+  expect(ambiguousAckBranch).toContain("o.status='fulfilled'");
+  expect(ambiguousAckBranch).toContain("settleHeldReferralReserve(db,user,committed.allocation_id)");
+  expect(ambiguousAckBranch).toContain("settlementPending: true as const");
+  expect(ambiguousAckBranch).toContain("settlementPending: false as const");
+  expect(ambiguousAckBranch).toContain("دون صرف");
+  expect(ambiguousAckBranch).not.toContain("releaseReferralReserve");
+  expect(ambiguousAckBranch).not.toContain("payReferralReward");
+});
+
+
+test("both fulfilled-order replay and ambiguous-batch readback require exact TAHAWY component snapshots", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+
+  for (const [component, column] of [
+    ["project", "project_share_tahawy"],
+    ["referral_tree", "referral_tree_share_tahawy"],
+    ["transaction_referral", "transaction_referral_share_tahawy"],
+    ["association", "association_share_tahawy"],
+  ]) {
+    const guard = "ca.component_key='" + component + "'\\n";
+    const equality = "ca.amount_tahawy=a." + column;
+    expect(handler.split(guard).length - 1).toBe(2);
+    expect(handler.split(equality).length - 1).toBe(2);
+  }
 });

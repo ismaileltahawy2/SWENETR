@@ -15,6 +15,7 @@ const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
+const d1BatchFaultTestEnabled = process.env.SWENETR_TEST_D1_BATCH_FAULT === "1";
 
 function runWrangler(args) {
   return execFileSync("bunx", ["wrangler", ...args], {
@@ -62,13 +63,14 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
     accept: "application/json",
   };
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
+  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = "commit-then-throw";
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -100,6 +102,10 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
 
 try {
   const config = readFileSync(configPath, "utf8");
+  if (d1BatchFaultTestEnabled &&
+      !config.includes('"SWENETR_TEST_FAULT_INJECTION": "commit-then-throw-local-only"')) {
+    throw new Error("Refusing D1 fault injection: the dedicated local-only test variable is missing.");
+  }
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
       !config.includes('"database_name": "' + expectedConfigName + '"') ||
       !config.includes('"database_id": "' + expectedDatabaseId + '"') ||
@@ -134,6 +140,8 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-d','RPC Test Merchant D','rpc-merchant-d@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-b','RPC Test Combined Customer','rpc-customer-b@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -215,6 +223,10 @@ VALUES
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
+  ('rpc-order-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Ack Loss Customer','01000000999','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
   ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
@@ -240,6 +252,14 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
 VALUES
   ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,idempotency_key)
+VALUES
+  ('rpc-history-b-1','rpc-product-stockout-receiver','rpc-merchant-b','Historical B sale 1','01000000000','Local test only',1,1000,1000,1000,'EGP','fulfilled','not_applicable','rpc-canonical-stockout','rpc-history-b-1'),
+  ('rpc-history-b-2','rpc-product-stockout-receiver','rpc-merchant-b','Historical B sale 2','01000000000','Local test only',1,1000,1000,1000,'EGP','fulfilled','not_applicable','rpc-canonical-stockout','rpc-history-b-2'),
+  ('rpc-history-c-1','rpc-product-stockout-receiver-c','rpc-merchant-c','Historical C sale 1','01000000000','Local test only',1,1000,1000,1000,'EGP','fulfilled','not_applicable','rpc-canonical-stockout','rpc-history-c-1'),
+  ('rpc-history-c-2','rpc-product-stockout-receiver-c','rpc-merchant-c','Historical C sale 2','01000000000','Local test only',1,1000,1000,1000,'EGP','fulfilled','not_applicable','rpc-canonical-stockout','rpc-history-c-2');
+
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -577,51 +597,87 @@ VALUES
     throw new Error("Order terminating at hop B could not be accepted: " + orderBAccepted.body.slice(0, 900));
   }
 
-  // Drop the caller-facing response after the Worker has committed fulfillment.
-  // The next request must verify the existing ledger and return idempotent success.
-  responseDropProxy = createServer((incoming, outgoing) => {
-    const upstream = httpRequest({
-      hostname: "127.0.0.1",
-      port: 8803,
-      path: incoming.url,
-      method: incoming.method,
-      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
-    }, (upstreamResponse) => {
-      upstreamResponse.resume();
-      upstreamResponse.on("end", () => {
-        outgoing.destroy();
-        responseDropProxy.close();
-      });
-    });
-    upstream.on("error", () => outgoing.destroy());
-    incoming.pipe(upstream);
-  });
-  const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
-  await new Promise((resolve, reject) => {
-    responseDropProxy.once("error", reject);
-    responseDropProxy.listen(0, "127.0.0.1", resolve);
-  });
-  const fulfillmentProxyAddress = responseDropProxy.address();
-  if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
-    throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
-  }
-  let fulfillmentResponseWasDropped = false;
-  try {
-    await postServerFunction(id, {
-      orderId: orderBIdForFulfillment,
+  if (d1BatchFaultTestEnabled) {
+    // This independent accepted order exercises the real fulfillment batch
+    // through the test-only binding. The route order below still exercises
+    // the existing caller-facing response-loss scenario.
+    const faultedFulfillment = await postServerFunction(id, {
+      orderId: "rpc-order-ack-loss",
       status: "fulfilled",
-    }, {
-      endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
-      cookie: "swenetr_session=rpc-session-merchant-b",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a", d1BatchFault: true });
+    if (faultedFulfillment.response.status >= 500 || faultedFulfillment.okValue?.s !== 2) {
+      throw new Error("Internal D1 commit-then-throw recovery failed: " + faultedFulfillment.body.slice(0, 1200));
+    }
+    if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW")) {
+      throw new Error("The Worker did not confirm the one-shot post-commit D1 acknowledgement fault.");
+    }
+    const integrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-ack-loss' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(DISTINCT ca.component_key) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss' AND ((ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy)))||'|'||(SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held') AS state;";
+    const readIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", integrityQuery]);
+    const extractIntegrity = (output) => output.match(/fulfilled\\|1\\|1\\|4\\|4\\|0\\|\\d+\\|\\d+\\|\\d+\\|\\d+\\|0\\|0/)?.[0];
+    const beforeReplay = extractIntegrity(readIntegrity());
+    if (!beforeReplay) {
+      throw new Error("Commit-then-throw readback did not preserve one allocation, four distinct exact TAHAWY components, and held-only rewards.");
+    }
+    const replay = await postServerFunction(id, {
+      orderId: "rpc-order-ack-loss",
+      status: "fulfilled",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (replay.response.status >= 500 || replay.okValue?.s !== 2) {
+      throw new Error("Fulfillment replay after internal D1 acknowledgement loss failed: " + replay.body.slice(0, 1000));
+    }
+    const afterReplay = extractIntegrity(readIntegrity());
+    if (afterReplay !== beforeReplay) {
+      throw new Error("Replay changed the recovered allocation, TAHAWY, referral settlement, or held reward evidence: before=" + beforeReplay + " after=" + afterReplay);
+    }
+    console.log("[http-rpc-security] real D1 batch commit-then-throw recovered and replayed without duplicate allocation or TAHAWY rows; referral rewards remain held.");
+  }
+
+    // Drop the caller-facing response after the Worker has committed fulfillment.
+    // The next request must verify the existing ledger and return idempotent success.
+    responseDropProxy = createServer((incoming, outgoing) => {
+      const upstream = httpRequest({
+        hostname: "127.0.0.1",
+        port: 8803,
+        path: incoming.url,
+        method: incoming.method,
+        headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+      }, (upstreamResponse) => {
+        upstreamResponse.resume();
+        upstreamResponse.on("end", () => {
+          outgoing.destroy();
+          responseDropProxy.close();
+        });
+      });
+      upstream.on("error", () => outgoing.destroy());
+      incoming.pipe(upstream);
     });
-  } catch {
-    fulfillmentResponseWasDropped = true;
-  }
-  if (!fulfillmentResponseWasDropped) {
-    throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
-  }
-  await fulfillmentDropProxyClosed;
-  responseDropProxy = undefined;
+    const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+    await new Promise((resolve, reject) => {
+      responseDropProxy.once("error", reject);
+      responseDropProxy.listen(0, "127.0.0.1", resolve);
+    });
+    const fulfillmentProxyAddress = responseDropProxy.address();
+    if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
+      throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
+    }
+    let fulfillmentResponseWasDropped = false;
+    try {
+      await postServerFunction(id, {
+        orderId: orderBIdForFulfillment,
+        status: "fulfilled",
+      }, {
+        endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
+        cookie: "swenetr_session=rpc-session-merchant-b",
+      });
+    } catch {
+      fulfillmentResponseWasDropped = true;
+    }
+    if (!fulfillmentResponseWasDropped) {
+      throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
+    }
+    await fulfillmentDropProxyClosed;
+    responseDropProxy = undefined;
+  
   const fulfillmentReplay = await postServerFunction(id, {
     orderId: orderBIdForFulfillment,
     status: "fulfilled",
@@ -1360,20 +1416,45 @@ VALUES
   if (routedOrderAccepted.response.status >= 500 || !(routedOrderAccepted.okValue?.t === 2 && routedOrderAccepted.okValue?.s === 2)) {
     throw new Error("Receiving merchant could not accept the routed order: HTTP " + routedOrderAccepted.response.status + " " + routedOrderAccepted.body.slice(0, 800));
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_fail_transaction_reward_insert BEFORE INSERT ON transaction_referral_rewards WHEN NEW.order_id='" + routedOrderId + "' AND NEW.beneficiary_merchant_id='rpc-merchant-b' BEGIN SELECT RAISE(ABORT,'forced second transaction reward destination failure'); END;"]);
   const routedOrderFulfilled = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedOrderFulfilled.response.status >= 500 || !(routedOrderFulfilled.okValue?.t === 2 && routedOrderFulfilled.okValue?.s === 2)) {
     throw new Error("Receiving merchant could not fulfill the routed order with its commission allocation: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
   }
+  const routeRewardFailureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + routedOrderId + "');"]);
+  if (!routeRewardFailureState.includes("0|10|0")) throw new Error("Transaction reward destination failure left partial settlement facts or consumed reserve: " + routeRewardFailureState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_fail_transaction_reward_insert; CREATE TRIGGER rpc_fail_transaction_route_role_insert BEFORE INSERT ON transaction_referral_reward_route_participants WHEN NEW.order_id='" + routedOrderId + "' AND NEW.beneficiary_merchant_id='rpc-merchant-b' AND NEW.participant_role='receiver' BEGIN SELECT RAISE(ABORT,'forced second route-role destination failure'); END;"]);
+  const routeRoleFailureRetry = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routeRoleFailureRetry.response.status >= 500 || !(routeRoleFailureRetry.okValue?.t === 2 && routeRoleFailureRetry.okValue?.s === 2)) {
+    throw new Error("Fulfillment replay after transaction reward rollback failed: " + routeRoleFailureRetry.body.slice(0, 900));
+  }
+  const routeRoleFailureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_reward_route_participants WHERE order_id='" + routedOrderId + "');"]);
+  if (!routeRoleFailureState.includes("0|10|0|0")) throw new Error("Route-role destination failure left partial settlement facts or consumed reserve: " + routeRoleFailureState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_fail_transaction_route_role_insert;"]);
+  const routedSettlementRetry = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routedSettlementRetry.response.status >= 500 || !(routedSettlementRetry.okValue?.t === 2 && routedSettlementRetry.okValue?.s === 2)) {
+    throw new Error("Fulfillment replay after route-role rollback failed: " + routedSettlementRetry.body.slice(0, 900));
+  }
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
   if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+  const routedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT consumed_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-a' AND referred_to_merchant_id='rpc-merchant-b' AND amount_minor=2 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-b' AND referred_to_merchant_id IS NULL AND amount_minor=2 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_reward_route_participants WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "') AND ((beneficiary_merchant_id='rpc-merchant-a' AND participant_role='source') OR (beneficiary_merchant_id='rpc-merchant-b' AND participant_role='receiver')))||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "') AND bucket_key='referral');"]);
+  if (!routedSettlementState.includes("committed|0|10|0|1|1|2|2")) {
+    throw new Error("Transaction-route-only Worker/D1 settlement failed immediate-next-hop, terminal-NULL, role-evidence, or conservation checks: " + routedSettlementState);
+  }
   const routedCommissionBreakdown = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT commission_basis_minor||'|'||commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND currency='EGP';"]);
-  if (!routedCommissionBreakdown.includes("1000|10|5|2|2|1")) {
-    throw new Error("Routed order commission allocation does not match the 1% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
+  if (!routedCommissionBreakdown.includes("1000|25|13|5|5|2")) {
+    throw new Error("Routed order commission allocation does not match the 2.5% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
   }
   const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (routedFulfillmentReplay.response.status >= 500 || !(routedFulfillmentReplay.okValue?.t === 2 && routedFulfillmentReplay.okValue?.s === 3)) {
+  if (routedFulfillmentReplay.response.status >= 500 || !(routedFulfillmentReplay.okValue?.t === 2 && routedFulfillmentReplay.okValue?.s === 2)) {
     throw new Error("Repeated fulfillment was not rejected safely after the terminal state: HTTP " + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
   }
   const routedFulfillmentReplayEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -1386,66 +1467,128 @@ VALUES
   // Simulate a client losing the acknowledgement after the server request returns:
   // intentionally discard the first response, verify the durable commit, then retry
   // with the exact same key and payload as a real client recovery would do.
+  const secondRouteChainIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'CHAIN_ID='||chain_id||'=END' FROM stockout_route_legacy_hop_links WHERE route_id='" + persistedRouteId + "';"]);
+  const secondRouteChainId = secondRouteChainIdOutput.match(/CHAIN_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRouteChainId) throw new Error("Could not recover the original route chain ID: " + secondRouteChainIdOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
   const intentionallyDiscardedSecondAttemptAck = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin",
+    originalProductId: "rpc-product-stockout-receiver",
     receivingProductId: "rpc-product-stockout-receiver-c",
+    routeChainId: secondRouteChainId,
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
-  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   void intentionallyDiscardedSecondAttemptAck;
   const stockoutSecondAttemptCommittedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+    "SELECT h.sequence_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id JOIN stockout_route_hops h ON h.id=l.hop_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
   if (!stockoutSecondAttemptCommittedState.includes("2|restock_notified|2|rpc-merchant-c")) {
     throw new Error("Second reroute did not commit before simulated client acknowledgement loss: " + stockoutSecondAttemptCommittedState);
   }
   const stockoutSecondAttemptRetry = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin",
+    originalProductId: "rpc-product-stockout-receiver",
     receivingProductId: "rpc-product-stockout-receiver-c",
+    routeChainId: secondRouteChainId,
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
-  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (stockoutSecondAttemptRetry.response.status >= 500 ||
       !(stockoutSecondAttemptRetry.okValue?.t === 2 && stockoutSecondAttemptRetry.okValue?.s === 2)) {
     throw new Error("Retry after discarded stockout acknowledgement did not reconcile successfully: HTTP " +
       stockoutSecondAttemptRetry.response.status + " " + stockoutSecondAttemptRetry.body.slice(0, 800));
   }
   const stockoutSecondAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT attempt_no||'|'||route_status||'|'||receiving_merchant_id FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029');"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT h.sequence_no||'|'||r.route_status||'|'||r.receiving_merchant_id FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id JOIN stockout_route_hops h ON h.id=l.hop_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029');"]);
   if (!stockoutSecondAttemptState.includes("1|2|2|restock_notified|rpc-merchant-c")) {
     throw new Error("Retry after discarded acknowledgement duplicated or changed the committed second reroute: " + stockoutSecondAttemptState);
   }
+  // Use the second hop for a combined registration + transaction-referral D1 case.
+  const secondRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  const secondRouteId = secondRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRouteId) throw new Error("Could not recover the persisted second-hop route ID: " + secondRouteIdOutput);
+  const combinedCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: secondRouteId,
+    customerName: "Combined Referral Customer",
+    phone: "01000000032",
+    address: "Local combined-attribution test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000032",
+  });
+  if (combinedCheckout.response.status >= 500 || !(combinedCheckout.okValue?.t === 2 && combinedCheckout.okValue?.s === 2)) {
+    throw new Error("Combined-attribution routed checkout failed: HTTP " + combinedCheckout.response.status + " " + combinedCheckout.body.slice(0, 900));
+  }
+  const combinedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000032';"]);
+  const combinedOrderId = combinedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!combinedOrderId) throw new Error("Could not recover combined-attribution order ID: " + combinedOrderIdOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE orders SET customer_user_id='rpc-customer-b' WHERE id='" + combinedOrderId + "'; INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,rule_version,verified_at) SELECT 'rpc-referral-edge-combined','rpc-merchant-d','rpc-customer-b',referral_code,'verified','rpc-test-combined-attribution','referral-tree-v1-parent-half-child',datetime('now') FROM user_referral_codes WHERE user_id='rpc-merchant-d';"]);
+  const combinedAccepted = await postServerFunction(id, { orderId: combinedOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (combinedAccepted.response.status >= 500 || !(combinedAccepted.okValue?.t === 2 && combinedAccepted.okValue?.s === 2)) {
+    throw new Error("Receiving merchant C could not accept combined-attribution order: HTTP " + combinedAccepted.response.status + " " + combinedAccepted.body.slice(0, 900));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_fail_referral_settlement_final_commit BEFORE UPDATE OF status ON commission_referral_settlements WHEN NEW.status='committed' AND NEW.allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') BEGIN SELECT RAISE(ABORT,'forced referral settlement final commit failure'); END;"]);
+  const combinedFulfilled = await postServerFunction(id, { orderId: combinedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (combinedFulfilled.response.status >= 500 || !(combinedFulfilled.okValue?.t === 2 && combinedFulfilled.okValue?.s === 2)) {
+    throw new Error("Receiving merchant C could not fulfill combined-attribution order: HTTP " + combinedFulfilled.response.status + " " + combinedFulfilled.body.slice(0, 900));
+  }
+  const finalCommitFailureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id='" + combinedOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + combinedOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_reward_route_participants WHERE order_id='" + combinedOrderId + "');"]);
+  if (!finalCommitFailureState.includes("0|10|0|0|0")) throw new Error("Final settlement commit failure did not roll back all destination facts and preserve the full reserve: " + finalCommitFailureState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_fail_referral_settlement_final_commit;"]);
+  const combinedSettlementRetry = await postServerFunction(id, { orderId: combinedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (combinedSettlementRetry.response.status >= 500 || !(combinedSettlementRetry.okValue?.t === 2 && combinedSettlementRetry.okValue?.s === 2)) {
+    throw new Error("Combined attribution settlement did not retry after final commit rollback: " + combinedSettlementRetry.body.slice(0, 900));
+  }
+  const combinedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT consumed_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_user_id='rpc-merchant-d' AND amount_minor=5 AND status='held')||'|'||(SELECT COUNT(*) FROM referral_tree_reward_path_contributions WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_user_id='rpc-merchant-d' AND path_kind='customer' AND amount_minor=5)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-a' AND referred_to_merchant_id='rpc-merchant-b' AND amount_minor=1 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-b' AND referred_to_merchant_id='rpc-merchant-c' AND amount_minor=1 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-c' AND referred_to_merchant_id IS NULL AND amount_minor=1 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_reward_route_participants WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND ((beneficiary_merchant_id='rpc-merchant-a' AND participant_role='source') OR (beneficiary_merchant_id='rpc-merchant-b' AND participant_role IN ('source','receiver')) OR (beneficiary_merchant_id='rpc-merchant-c' AND participant_role='receiver')))||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND bucket_key='referral' AND reason='referral_minor_unit_remainder' AND amount_minor=2);"]);
+  if (!combinedSettlementState.includes("committed|0|10|1|1|1|1|1|4|1")) {
+    throw new Error("Combined registration + transaction referral Worker/D1 settlement did not conserve both components or preserve route roles/targets: " + combinedSettlementState);
+  }
+  console.log("[http-rpc-security] combined registration and transaction referral settlement verified through real Worker/D1 checkout, fulfillment, held rewards, route roles, and minor-unit surplus.");
 
+
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver-c';"]);
   const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin",
+    originalProductId: "rpc-product-stockout-receiver-c",
     receivingProductId: "rpc-product-stockout-receiver-d",
+    routeChainId: secondRouteChainId,
     idempotencyKey: "10000000-0000-4000-8000-000000000030",
-  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
   if (stockoutThirdAttempt.response.status >= 500 ||
       !(stockoutThirdAttempt.okValue?.t === 2 && stockoutThirdAttempt.okValue?.s === 2)) {
     throw new Error("Third stockout reroute was not accepted through Worker RPC: HTTP " +
       stockoutThirdAttempt.response.status + " " + stockoutThirdAttempt.body.slice(0, 800));
   }
   const stockoutThirdAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
+    "SELECT h.sequence_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id JOIN stockout_route_hops h ON h.id=l.hop_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
   if (!stockoutThirdAttemptState.includes("3|listing_hidden|2|paused|1|0|rpc-merchant-d")) {
     throw new Error("Third reroute did not persist its terminal state, paired notifications, and hidden zero-stock origin listing: " + stockoutThirdAttemptState);
   }
   const stockoutOriginAttemptLedger = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE l.chain_id='" + secondRouteChainId + "')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE l.chain_id='" + secondRouteChainId + "' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
   if (!stockoutOriginAttemptLedger.includes("3|6|paused|1|0")) {
     throw new Error("Three-attempt terminal ledger did not reconcile to exactly three routes, six recipient notifications, and one hidden origin listing: " + stockoutOriginAttemptLedger);
   }
 
   const stockoutFourthAttempt = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin",
-    receivingProductId: "rpc-product-stockout-receiver",
+    originalProductId: "rpc-product-stockout-receiver-c",
+    receivingProductId: "rpc-product-stockout-receiver-d",
+    routeChainId: secondRouteChainId,
     idempotencyKey: "10000000-0000-4000-8000-000000000031",
-  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  }, { cookie: "swenetr_session=rpc-session-merchant-c" });
   if (stockoutFourthAttempt.response.status >= 500 ||
       !(stockoutFourthAttempt.okValue?.t === 2 && stockoutFourthAttempt.okValue?.s === 3)) {
     throw new Error("A fourth reroute was not safely rejected after the terminal third attempt: HTTP " +
       stockoutFourthAttempt.response.status + " " + stockoutFourthAttempt.body.slice(0, 800));
   }
   const stockoutFourthAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE l.chain_id='" + secondRouteChainId + "')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE l.chain_id='" + secondRouteChainId + "' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
   if (!stockoutFourthAttemptState.includes("3|6|paused|1|0")) {
     throw new Error("Rejected fourth reroute changed the terminal route, notification, or origin-listing state: " + stockoutFourthAttemptState);
   }
@@ -1551,17 +1694,23 @@ VALUES
   if (!cancelledRetryState.includes("cancelled|1|5|0")) throw new Error("Cancellation retry changed stock/events/allocation: " + cancelledRetryState);
   console.log("[http-rpc-security] cancellation restored stock once; retry was idempotently denied.");
 
+  // Give the standard fulfillment fixture a real, verified customer registration edge.
+  // This makes its automatic settlement a registration-only Worker/D1 scenario.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill'; INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,rule_version,verified_at) SELECT 'rpc-referral-edge-registration-only','rpc-merchant-c','rpc-customer-a',referral_code,'verified','rpc-test-registration-only','referral-tree-v1-parent-half-child',datetime('now') FROM user_referral_codes WHERE user_id='rpc-merchant-c';"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_force_referral_settlement_audit_failure BEFORE INSERT ON commission_referral_settlement_audit_events WHEN NEW.order_id IN ('rpc-order-fulfill','rpc-order-fulfill-concurrent','rpc-order-association-valid') BEGIN SELECT RAISE(ABORT,'forced settlement audit failure'); END;"]);
   const fulfilled = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilled.response.status >= 500 || !(fulfilled.okValue?.t === 2 && fulfilled.okValue?.s === 2)) {
     throw new Error("Owning merchant could not fulfill its accepted order through RPC: HTTP " + fulfilled.response.status + " " + fulfilled.body.slice(0, 1000));
   }
   const fulfilledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT gross_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT commission_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT project_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT referral_tree_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT transaction_referral_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT association_pool_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT currency FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-fulfill';"]);
-  if (!fulfilledState.includes("fulfilled|1|4|1|1000|10|5|2|2|1|EGP|4|1|0|4")) {
+  if (!fulfilledState.includes("fulfilled|1|4|1|1000|25|13|5|5|2|EGP|10|2|0|4")) {
     throw new Error("Fulfillment commission split/reserves/component accruals did not reconcile exactly: " + fulfilledState);
   }
   const fulfilledRetry = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (fulfilledRetry.response.status >= 500 || !(fulfilledRetry.okValue?.t === 2 && fulfilledRetry.okValue?.s === 3)) {
-    throw new Error("Repeated fulfillment was not rejected: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
+  if (fulfilledRetry.response.status >= 500 || !(fulfilledRetry.okValue?.t === 2 && fulfilledRetry.okValue?.s === 2)) {
+    throw new Error("Repeated fulfillment replay did not return the verified state: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
   }
   const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
@@ -1586,14 +1735,14 @@ VALUES
     throw new Error("Concurrent fulfillment retries failed at transport: " + JSON.stringify(concurrentFulfillmentTransportErrors));
   }
   const concurrentFulfillmentResults = concurrentFulfillmentAttempts.map((attempt) => attempt.value);
-  if (concurrentFulfillmentResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s))) || concurrentFulfillmentResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+  if (concurrentFulfillmentResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s))) || concurrentFulfillmentResults.every((result) => result.okValue?.s !== 2)) {
     throw new Error("Concurrent duplicate fulfillment did not produce exactly one winner: " + JSON.stringify(concurrentFulfillmentResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
   }
   const concurrentFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent' LIMIT 1)||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-fulfill-concurrent' AND cr.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(cr.amount_minor),0) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-fulfill-concurrent' AND cr.bucket_key='referral')||'|'||(SELECT COALESCE(MAX(cr.reason),'missing') FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-fulfill-concurrent' AND cr.bucket_key='referral') AS state FROM orders WHERE id='rpc-order-fulfill-concurrent';"]);
-  if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4|10|5|2|2|1|1|4|held_for_review")) {
+  if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4|25|13|5|5|2|1|10|held_for_review")) {
     throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation/components/reserves, or failed to preserve the exact held-for-review referral amount: " + concurrentFulfillmentState);
   }
-  console.log("[http-rpc-security] concurrent duplicate fulfillment preserved one terminal winner, one inventory decrement, and the exact 1% commission split.");
+  console.log("[http-rpc-security] concurrent duplicate fulfillment preserved one terminal allocation, one inventory decrement, and the exact 2.5% commission split.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
@@ -1621,27 +1770,61 @@ VALUES
     throw new Error("Eligible Association fulfillment failed through Worker RPC: HTTP " + associationValid.response.status + " " + associationValid.body.slice(0, 1000));
   }
   const associationValidState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT merchant_id FROM association_pool_rewards r WHERE r.order_id=o.id LIMIT 1)||'|'||(SELECT matched_product_id FROM association_pool_rewards r WHERE r.order_id=o.id LIMIT 1)||'|'||(SELECT COALESCE(SUM(cr.amount_minor),0) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id=o.id AND cr.bucket_key='association')||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id AND r.merchant_id=o.merchant_id) AS state FROM orders o WHERE o.id='rpc-order-association-valid';"]);
-  if (!associationValidState.includes("fulfilled|1|1|1|rpc-merchant-b|rpc-product-association-match|0|0")) {
+  if (!associationValidState.includes("fulfilled|1|1|2|rpc-merchant-b|rpc-product-association-match|0|0")) {
     throw new Error("Eligible Association reward failed seller exclusion/pool conservation: " + associationValidState);
   }
   console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
 
-  // Exercise the new settlement endpoint through the actual local Worker and D1 binding.
-  // First force the final audit insert to fail: the D1 batch must roll back every row.
+  // The fulfillment calls above ran with an injected final-audit failure. The
+  // order and commission remain committed, but referral settlement destinations must not.
   const associationAllocationId = allocationIdFor("rpc-order-association-valid");
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "CREATE TRIGGER rpc_force_referral_settlement_audit_failure BEFORE INSERT ON commission_referral_settlement_audit_events WHEN NEW.order_id='rpc-order-association-valid' BEGIN SELECT RAISE(ABORT,'forced settlement audit failure'); END;"]);
-  const rolledBackSettlement = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (rolledBackSettlement.response.status >= 500 || rolledBackSettlement.okValue?.s !== 3) {
-    throw new Error("Injected settlement audit failure was not rejected by the Worker RPC: HTTP " + rolledBackSettlement.response.status + " " + rolledBackSettlement.body.slice(0, 900));
-  }
-  const rollbackSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events WHERE allocation_id='" + associationAllocationId + "');"]);
-  if (!rollbackSettlementState.includes("0|0|0|0")) {
-    throw new Error("D1 settlement batch left partial facts after injected audit failure: " + rollbackSettlementState);
-  }
+  const pendingSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT status FROM commission_reserves WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + associationAllocationId + "');"]);
+  if (!pendingSettlementState.includes("0|reserved|10")) throw new Error("Failed automatic settlement did not leave the entire referral reserve held: " + pendingSettlementState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
     "--command", "DROP TRIGGER rpc_force_referral_settlement_audit_failure;"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_fail_tree_reward_destination BEFORE INSERT ON referral_tree_rewards WHEN NEW.allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' BEGIN SELECT RAISE(ABORT,'forced tree reward destination failure'); END;"]);
+  const treeRewardFailure = await postServerFunction(settleReferralReserveId, { allocationId: allocationIdFor("rpc-order-fulfill") }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (treeRewardFailure.response.status >= 500 || treeRewardFailure.okValue?.s !== 3) throw new Error("Injected tree reward destination failure was not safely rejected: " + treeRewardFailure.body.slice(0, 900));
+  const treeRewardRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "');"]);
+  if (!treeRewardRollbackState.includes("0|0|0|10")) throw new Error("Tree reward destination failure left partial facts or consumed reserve: " + treeRewardRollbackState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_fail_tree_reward_destination; CREATE TRIGGER rpc_fail_tree_path_destination BEFORE INSERT ON referral_tree_reward_path_contributions WHEN NEW.allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' BEGIN SELECT RAISE(ABORT,'forced tree path destination failure'); END;"]);
+  const treePathFailure = await postServerFunction(settleReferralReserveId, { allocationId: allocationIdFor("rpc-order-fulfill") }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (treePathFailure.response.status >= 500 || treePathFailure.okValue?.s !== 3) throw new Error("Injected tree path destination failure was not safely rejected: " + treePathFailure.body.slice(0, 900));
+  const treePathRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM referral_tree_reward_path_contributions WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "');"]);
+  if (!treePathRollbackState.includes("0|0|0|0|10")) throw new Error("Tree path destination failure left partial facts or consumed reserve: " + treePathRollbackState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_fail_tree_path_destination;"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_force_referral_reclass_failure BEFORE INSERT ON commission_reserve_reclassifications WHEN NEW.allocation_id='" + associationAllocationId + "' AND NEW.component_key='transaction_referral' BEGIN SELECT RAISE(ABORT,'forced second-component referral reclassification failure'); END;"]);
+  const reclassFailure = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (reclassFailure.response.status >= 500 || reclassFailure.okValue?.s !== 3) throw new Error("Injected referral reclassification failure was not safely rejected: " + reclassFailure.body.slice(0, 900));
+  const reclassRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT status FROM commission_reserves WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + associationAllocationId + "');"]);
+  if (!reclassRollbackState.includes("0|0|0|reserved|10")) throw new Error("Reclassification failure left partial settlement facts or changed reserve accounting: " + reclassRollbackState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_force_referral_reclass_failure; CREATE TRIGGER rpc_force_referral_surplus_failure BEFORE INSERT ON budget_surplus_entries WHEN NEW.allocation_id='" + associationAllocationId + "' AND NEW.bucket_key='referral' BEGIN SELECT RAISE(ABORT,'forced referral surplus destination failure'); END;"]);
+  const surplusFailure = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (surplusFailure.response.status >= 500 || surplusFailure.okValue?.s !== 3) throw new Error("Injected referral Budget Surplus destination failure was not safely rejected: " + surplusFailure.body.slice(0, 900));
+  const surplusRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT status FROM commission_reserves WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + associationAllocationId + "');"]);
+  if (!surplusRollbackState.includes("0|0|0|reserved|10")) throw new Error("Surplus destination failure left partial settlement facts or changed reserve accounting: " + surplusRollbackState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_force_referral_surplus_failure;"]);
+  const automaticSettlementRetry = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (automaticSettlementRetry.response.status >= 500 || !(automaticSettlementRetry.okValue?.t === 2 && automaticSettlementRetry.okValue?.s === 2)) throw new Error("Fulfillment replay did not retry the held referral settlement: " + automaticSettlementRetry.body.slice(0, 900));
+  const automaticSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT consumed_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "');"]);
+  if (!automaticSettlementState.includes("committed|0|10")) throw new Error("Automatic fulfillment replay did not settle held destinations exactly once: " + automaticSettlementState);
+  const registrationOnlySettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' AND beneficiary_user_id='rpc-merchant-c' AND amount_minor=5 AND status='held')||'|'||(SELECT COUNT(*) FROM referral_tree_reward_path_contributions WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' AND beneficiary_user_id='rpc-merchant-c' AND path_kind='customer' AND amount_minor=5)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' AND bucket_key='referral' AND reason='no_referral_attribution' AND amount_minor=5)||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "')||'|'||(SELECT consumed_minor FROM commission_referral_reserve_balances WHERE allocation_id='" + allocationIdFor("rpc-order-fulfill") + "');"]);
+  if (!registrationOnlySettlementState.includes("committed|1|1|0|1|0|10")) {
+    throw new Error("Registration-only Worker/D1 settlement failed verified ancestry, path evidence, no-route surplus, or reserve conservation checks: " + registrationOnlySettlementState);
+  }
 
   // Commit through a one-shot proxy that discards the Worker response. A direct retry
   // must resolve the already committed state from first-primary D1 readback.
@@ -1815,8 +1998,8 @@ VALUES
     throw new Error("Association remainder accounting diverged from the separate TAHAWY entitlement ledger: " + associationRemainderState);
   }
   const repeatedAssociationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (repeatedAssociationRemainder.response.status >= 500 || repeatedAssociationRemainder.okValue?.s !== 3) {
-    throw new Error("Repeated Association remainder fulfillment was not rejected as a terminal-state replay: HTTP " + repeatedAssociationRemainder.response.status + " " + repeatedAssociationRemainder.body.slice(0, 1000));
+  if (repeatedAssociationRemainder.response.status >= 500 || repeatedAssociationRemainder.okValue?.s !== 2) {
+    throw new Error("Repeated Association remainder fulfillment did not return the verified state: HTTP " + repeatedAssociationRemainder.response.status + " " + repeatedAssociationRemainder.body.slice(0, 1000));
   }
   const associationRemainderStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT idempotency_key FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-remainder';"]);
   const remainderState = (output) => output.match(/fulfilled\|1\|0\|1\|1\|fractional_minor_unit_remainder\|budget-surplus:[^|]+\|0\|2/)?.[0];
@@ -1835,8 +2018,8 @@ VALUES
     throw new Error("Association pool without eligible merchants was not transferred to Budget Surplus exactly once: " + noEligibleAssociationState);
   }
   const repeatedNoEligibleAssociation = await postServerFunction(id, { orderId: "rpc-order-association-no-eligible", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (repeatedNoEligibleAssociation.response.status >= 500 || !(repeatedNoEligibleAssociation.okValue?.t === 2 && repeatedNoEligibleAssociation.okValue?.s === 3)) {
-    throw new Error("Terminal replay of no-eligible Association order was not safely rejected: HTTP " + repeatedNoEligibleAssociation.response.status + " " + repeatedNoEligibleAssociation.body.slice(0, 1000));
+  if (repeatedNoEligibleAssociation.response.status >= 500 || !(repeatedNoEligibleAssociation.okValue?.t === 2 && repeatedNoEligibleAssociation.okValue?.s === 2)) {
+    throw new Error("Terminal replay of no-eligible Association order did not return the verified state: HTTP " + repeatedNoEligibleAssociation.response.status + " " + repeatedNoEligibleAssociation.body.slice(0, 1000));
   }
   const noEligibleAssociationStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';"]);
   if (noEligibleAssociationStateAfterRetry !== noEligibleAssociationState) {

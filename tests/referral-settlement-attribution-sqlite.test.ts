@@ -740,6 +740,70 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     };
     insertRejectedSnapshot(wrongChainSnapshot, "wrong-chain-hop");
 
+    const insertRejectedExplicitIdentitySnapshot = (candidate: unknown, suffix: string) => {
+      expect(() => db.query(
+        `INSERT INTO commission_referral_settlements
+          (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      ).run(
+        `settlement-a-b-c-explicit-rejected-${suffix}`,
+        "allocation-a-b-c",
+        "order-a-b-c",
+        "reserve-a-b-c",
+        `settlement-key-a-b-c-explicit-rejected-${suffix}`,
+        "EGP",
+        JSON.stringify(candidate),
+        "preparing",
+        null,
+      )).toThrow(/exact explicit chain, order snapshot, hop, and sequence identities/);
+    };
+
+    const missingSnapshotIdentity = structuredClone(snapshot);
+    delete (missingSnapshotIdentity.transactionReferral.routeParticipants[0] as Partial<
+      (typeof snapshot.transactionReferral.routeParticipants)[number]
+    >).orderSnapshotId;
+    insertRejectedExplicitIdentitySnapshot(missingSnapshotIdentity, "missing-order-snapshot");
+
+    const wrongSnapshotIdentity = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, orderSnapshotId: "unrelated-snapshot" } : participant),
+      },
+    };
+    insertRejectedExplicitIdentitySnapshot(wrongSnapshotIdentity, "wrong-order-snapshot");
+
+    const wrongExplicitChain = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, chainId: "unrelated-chain" } : participant),
+      },
+    };
+    insertRejectedExplicitIdentitySnapshot(wrongExplicitChain, "wrong-chain");
+
+    const wrongExplicitHop = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, hopId: "hop-b-c" } : participant),
+      },
+    };
+    insertRejectedExplicitIdentitySnapshot(wrongExplicitHop, "wrong-hop");
+
+    const wrongExplicitSequence = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, sequenceNo: 2 } : participant),
+      },
+    };
+    insertRejectedExplicitIdentitySnapshot(wrongExplicitSequence, "wrong-sequence");
+
     // A separate order whose route ends at B must be accepted as a one-hop chain.
     db.query(`
       INSERT INTO stockout_route_chains

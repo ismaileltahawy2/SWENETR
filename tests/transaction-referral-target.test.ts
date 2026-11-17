@@ -72,16 +72,50 @@ test("rejects route evidence from mixed chains, gaps, duplicate hops, and incons
 });
 
 
-test("rejects a numerically ordered but disconnected route", () => {
+test("keeps the immediate next-hop target across the maximum three-hop route and NULLs only the terminal merchant", () => {
+  const threeHopRoute: VerifiedRouteParticipantEvidence[] = [
+    ...participants,
+    {
+      ...participants[1],
+      evidenceId: "fulfillment-a-b:hop-c-d",
+      hopId: "hop-c-d",
+      sequenceNo: 3,
+      routeId: "hop-c-d",
+      originalMerchantId: "merchant-c",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 3,
+    },
+  ];
+
+  expect(resolveTransactionReferralTarget("merchant-a", threeHopRoute)).toBe("merchant-b");
+  expect(resolveTransactionReferralTarget("merchant-b", threeHopRoute)).toBe("merchant-c");
+  expect(resolveTransactionReferralTarget("merchant-c", threeHopRoute)).toBe("merchant-d");
+  expect(resolveTransactionReferralTarget("merchant-d", threeHopRoute)).toBeNull();
+
+  expect(buildTransactionReferralRouteRoleEvidence("reward-c", "merchant-c", threeHopRoute))
+    .toMatchObject([
+      { hopId: "hop-b-c", sequenceNo: 2, participantRole: "receiver" },
+      { hopId: "hop-c-d", sequenceNo: 3, participantRole: "source" },
+    ]);
+  expect(buildTransactionReferralRouteRoleEvidence("reward-d", "merchant-d", threeHopRoute))
+    .toMatchObject([{ hopId: "hop-c-d", sequenceNo: 3, participantRole: "receiver" }]);
+});
+
+
+test("rejects a numerically contiguous route whose merchant handoff is disconnected", () => {
   expect(() => resolveTransactionReferralTarget("merchant-a", [
     participants[0],
     { ...participants[1], originalMerchantId: "merchant-x" },
-  ])).toThrow(/one exact order snapshot and chain/);
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
 });
 
-test("rejects non-integer route sequence numbers", () => {
+test("rejects fractional or non-safe hop sequence numbers", () => {
   expect(() => resolveTransactionReferralTarget("merchant-a", [
     { ...participants[0], sequenceNo: 1.5, attemptNo: 1.5 },
     { ...participants[1], sequenceNo: 2.5, attemptNo: 2.5 },
-  ])).toThrow(/one exact order snapshot and chain/);
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
+
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    { ...participants[0], sequenceNo: Number.MAX_SAFE_INTEGER + 1, attemptNo: Number.MAX_SAFE_INTEGER + 1 },
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
 });

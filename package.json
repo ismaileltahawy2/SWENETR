@@ -12,6 +12,7 @@
     "build": "bun run check:ui && tsr generate && tsc --noEmit && vite build",
     "build:dev": "vite build --mode development",
     "build:cloudflare": "SWENETR_CLOUDFLARE=1 vite build",
+    "build:cloudflare:fault-test": "SWENETR_CLOUDFLARE=1 vite build --mode worker-fault-test",
     "preview": "vite preview",
     "postinstall": "node scripts/verify-install.mjs",
     "lint": "eslint .",
@@ -22,7 +23,7 @@
     "test": "bun test tests/*.test.ts",
     "test:d1:local": "bash scripts/test-d1-local.sh",
     "check:server-transport": "node scripts/verify-server-function-transport.mjs",
-    "test:http-rpc-security": "node scripts/test-http-rpc-security.mjs"
+    "test:http-rpc-security": "bun run build:cloudflare:fault-test && SWENETR_TEST_D1_BATCH_FAULT=1 node scripts/test-http-rpc-security.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
