@@ -232,3 +232,14 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Added a regression that lets a competing revoker transition the verifier credential to revoked and create its pending quarantine after this caller's initial active-row read, then makes this caller's conditional revocation batch report zero changes.
 - [x] The verifier caller now enters the same quarantine-aware cleanup path as workload revocation when its own conditional update changes zero rows. A pending row is retried under the shared lease; a busy lease fails closed; a recovered row does not trigger another external delete.
 - [ ] Regression and source change are committed but not yet executed by Bun or confirmed by CircleCI. Hosted D1 behavior remains unverified.
+
+
+## 2026-11-17 Addendum — Lease fencing at recovery commit
+
+A lease token now fences the quarantine state transition itself, not only lease release. Both workload and verifier recovery batches condition the `pending → recovered` update on an `EXISTS` check for the exact SHA-256 lease-token digest, matching secret family and credential reference, and an unexpired lease. The recovery audit insert remains conditional on the preceding update changing exactly one row.
+
+If the conditional update changes zero rows, the worker re-reads quarantine state: an already-recovered row returns `already_recovered`; a still-pending row raises an explicit lease-expired/ownership-lost error and does not append a recovery audit event. The worker's `finally` release remains token-fenced, so an expired worker cannot delete a replacement worker's lease.
+
+The overlap regression now verifies that after worker two replaces worker one's expired lease, worker one cannot commit recovery even if its external delete finishes first. Worker two is the only worker allowed to transition the row and append the recovery audit. External deletion may still overlap after expiry; secret-store deletion therefore remains required to be idempotent. No heartbeat/renewal or operation timeout has been introduced, and production scheduling remains disabled pending runtime/D1 verification.
+
+**Verification status:** regression updated; not executed locally in this environment. CircleCI status must be checked against the resulting branch head before treating it as passed.
