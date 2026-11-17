@@ -1280,3 +1280,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Inspected `.github/workflows/verify.yml`: the ordinary Verify workflow does not invoke `test:d1:local`; CI success alone would not prove D1 migration replay or upgrade compatibility.
 - Recorded D3 Section 19. The local harness and upgrade path were not executed; hosted D1 state remains unknown. No migration 0207, source/test/schema change, DB operation, merge or deployment was made.
 - Current branch head at inspection: `1a2dc44206e2e783fa0b6d1b9b9e01a4cfa91aa0`; CircleCI `ci/circleci: verify` remains pending.
+
+
+### Paired execution-plan SQL guard repair — acceptance matrix — 2026-11-17
+
+- Added D3 Section 20 with the complete nine-capability mapping for 0192 operation and 0196 resource type, derived from the current TypeScript registry.
+- Defined the forward-only repair: recreate both triggers together, preserve all existing task-membership, read/prepare, scope, dependency/cycle, digest, timestamp, expected-version, shape and immutability protections; unknown IDs and execute operations remain denied.
+- Specified registry-derived parity tests for both SQL maps, positive coverage for all nine pairs, negative mismatch/scope/execute cases, and clean + pre-0192/0196 upgrade + replay D1 verification.
+- Migration 0207 remains unallocated pending actual local D1 harness and ledger verification. No migration, runtime source, test, DB, merge or deployment changed.
