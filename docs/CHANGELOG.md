@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — P0 architecture priority refresh
+
+- Updated `ARCHITECTURE-EXECUTION-ORDER.md` with source-backed P0 gates from the semantic parity, API writer and schema ownership reviews.
+- Prioritized the full 100% commission component schedule, new registration tree rule version, customer-side V3 beneficiary restriction, migration 0245/0246 compatibility and `updateOrderStatus` atomic orchestration contract.
+- Added P1 journey follow-ups for stockout retry identity, supplier/customer journeys and localization completeness.
+- Architecture/documentation only. No runtime code, migrations, database, CI execution, payout, deployment, or Trade/Network changes.
+
 ## 2026-11-17 — Core schema object ownership anchors
 
 - Added `SWENETR-CORE-SCHEMA-OBJECT-OWNERSHIP-20261117.md`, mapping core identity, commerce, order, inventory, commission, referral, Association, TAHAWY, stockout, notification and agent table families to migration anchors and writer responsibilities.
