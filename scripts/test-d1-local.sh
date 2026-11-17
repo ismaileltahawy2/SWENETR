@@ -459,3 +459,41 @@ for TRIGGER in trg_agent_capability_grant_insert_guard trg_agent_capability_gran
     exit 1
   }
 done
+
+# Credential-version allocation smoke checks. These guards prevent counter rollback,
+# version reuse, identity re-keying, and SQLite INSERT OR REPLACE bypasses.
+for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations; do
+  CREDENTIAL_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$CREDENTIAL_TABLE_CHECK"
+  printf '%s' "$CREDENTIAL_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: credential-version table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in \
+  trg_agent_workload_credential_version_counter_insert_guard \
+  trg_agent_workload_credential_version_counter_update_guard \
+  trg_agent_workload_credential_version_counter_no_delete \
+  trg_agent_workload_credential_version_counter_initialization_guard \
+  trg_agent_workload_credential_version_counter_no_replace \
+  trg_agent_verifier_allocator_reserve_insert \
+  trg_agent_verifier_allocator_reserve_update \
+  trg_agent_verifier_credential_insert_guard \
+  trg_agent_verifier_credential_version_reservations_no_update \
+  trg_agent_verifier_credential_version_reservations_no_delete \
+  trg_agent_verifier_credential_version_reservations_require_allocator \
+  trg_agent_verifier_credential_version_allocators_no_decrease \
+  trg_agent_verifier_credential_version_allocator_initialization_guard \
+  trg_agent_verifier_credential_version_allocator_no_delete \
+  trg_agent_verifier_credential_version_allocator_single_step \
+  trg_agent_verifier_credential_version_allocator_identity_immutable \
+  trg_agent_verifier_credential_version_reservations_no_replace \
+  trg_agent_verifier_credential_version_allocator_no_replace; do
+  CREDENTIAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$CREDENTIAL_TRIGGER_CHECK"
+  printf '%s' "$CREDENTIAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: credential-version invariant $TRIGGER is missing" >&2
+    exit 1
+  }
+done
