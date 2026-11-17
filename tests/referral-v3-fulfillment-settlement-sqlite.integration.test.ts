@@ -45,6 +45,9 @@ function createDatabase() {
       referral_share_minor INTEGER NOT NULL, project_share_tahawy TEXT, referral_tree_share_tahawy TEXT,
       transaction_referral_share_tahawy TEXT, association_share_tahawy TEXT
     );
+    CREATE TABLE association_reward_tahawy (
+      id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL, currency TEXT NOT NULL
+    );
     CREATE TABLE commission_reserves (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
       bucket_key TEXT NOT NULL, amount_minor INTEGER NOT NULL, reason TEXT NOT NULL,
