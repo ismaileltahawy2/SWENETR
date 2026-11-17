@@ -1270,3 +1270,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Route-level call graph review confirmed the policy-version gap reaches active human-session read/prepare paths: `readAiCommerceResource` and `prepareAiSupplierWorkspace` call `createSessionBoundAiTask` then `authorizeAiTask` before persisting tasks. The factory writes `commerce-ai-v1`; authorization uses the current global registry without resolving that version. Current routes remain human-bound and read/prepare-only; no dispatch bypass is implied. D3 Section 5.14.2 records the active-path impact. Documentation commit: `a96c71510378813a8165207b2a56ba65120b484e`.
+
+
+### D1 migration runner ordering and verification boundary — 2026-11-17
+
+- Inspected `wrangler.d1-test.jsonc`: the only explicit migration directory found is `migrations` in a local-only D1 config with a zero placeholder database ID.
+- Inspected `scripts/test-d1-local.sh`: it enforces the test-only database/config and `--local`, applies migrations twice, lists them, checks every full migration filename against `d1_migrations`, then runs schema/trigger smoke checks.
+- Confirmed duplicate numeric prefixes 0201 and 0202 have distinct full migration filenames; the repository harness validates full migration names rather than treating the numeric prefix as a unique identity.
+- Inspected `.github/workflows/verify.yml`: the ordinary Verify workflow does not invoke `test:d1:local`; CI success alone would not prove D1 migration replay or upgrade compatibility.
+- Recorded D3 Section 19. The local harness and upgrade path were not executed; hosted D1 state remains unknown. No migration 0207, source/test/schema change, DB operation, merge or deployment was made.
+- Current branch head at inspection: `1a2dc44206e2e783fa0b6d1b9b9e01a4cfa91aa0`; CircleCI `ci/circleci: verify` remains pending.
