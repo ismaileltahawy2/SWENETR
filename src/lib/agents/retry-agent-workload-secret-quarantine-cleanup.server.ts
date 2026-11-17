@@ -124,7 +124,7 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
           'agent_workload_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
       ).bind(
         crypto.randomUUID(), input.actorPrincipalType ?? "user", input.actorUserId, input.credentialReference, details, payloadHash,
-        input.idempotencyKey, now,
+        input.idempotencyKey, recoveryNow,
       ),
     ]);
     if (!Array.isArray(results) || results.length !== 2 ||
@@ -155,8 +155,8 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
   } finally {
     try {
       await releaseAgentSecretQuarantineCleanupLease(db, {
-      secretKind: "workload",
-      credentialReference: input.credentialReference,
+        secretKind: "workload",
+        credentialReference: input.credentialReference,
         leaseToken,
       });
     } catch (error) {
