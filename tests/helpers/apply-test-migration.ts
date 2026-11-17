@@ -18,7 +18,14 @@ export function applyTestMigration(db: Database, filename: string, sql: string):
   if (!sql.replace(/--.*$/gm, "").trim()) return;
 
   if (filename !== "0133_versioned_commission_rate_rebuild.sql") {
-    db.transaction(() => db.exec(sql))();
+    try {
+      db.transaction(() => db.exec(sql))();
+    } catch (error) {
+      throw new Error(
+        `Test migration ${filename} failed: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
+    }
     return;
   }
 
