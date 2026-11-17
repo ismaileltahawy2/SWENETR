@@ -121,3 +121,11 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [ ] Assert a stale first worker cannot release or overwrite a lease acquired by the second worker (token-digest fencing).
 - [ ] Verify delete timeout/renewal behavior for every configured adapter.
 - [ ] Keep production scheduling disabled until these checks and hosted D1 transaction behavior are verified.
+
+
+### Verifier D1 test-adapter result contract — 2026-11-17
+
+- [x] Follow-up source inspection found the verifier suite's SQLite-backed D1 adapter returned `meta.changes` without the explicit `success: true` field now required by lease claim/release and recovery-batch result validation.
+- [x] Corrected the adapter to return the full success shape for each `run()`, including statements executed through the test adapter's `batch()` implementation.
+- [ ] The correction commit `0deb4522d8c19f1a4e2cbbe6e8f11882ca6702f2` has CircleCI pending at the last status check. Do not mark the regression suite green until that exact commit reports success.
+- [ ] Local Bun execution and hosted D1 verification remain outstanding.
