@@ -1592,3 +1592,13 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Independently exercised the migration and batch SQL semantics with SQLite: first insert, repeated retry, older timestamp monotonicity, REPLACE rejection, and identity-drift rejection passed.
 - Exact-head CircleCI `ci/circleci: verify` passed for `c576a531b76686910240451413446607b24f36dc`: https://app.circleci.com/workflow/2020e932-6104-439b-a5c1-cb3dc233bd5b/job/bd9abcd1-c860-414e-9752-23edc9f9801c.
 - No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
+
+
+### 2026-11-17 — verifier secret quarantine parity and retry accounting
+
+- Added migration `0242_agent_verifier_secret_quarantine_guards.sql` to make verifier quarantine identity immutable, retain history, reject deletion/replacement, and prevent retry/recovery regression.
+- Reworked verifier quarantine recording from UPSERT to an atomic identity-scoped UPDATE + conditional INSERT + audit append, matching the workload quarantine's replace-safe semantics.
+- Updated verifier cleanup retry handling: failed secret deletion now durably increments retry metadata and appends a quarantine-failure audit event; it does not emit a recovery event or mark the record recovered.
+- Added dedicated SQLite coverage for initial insert, repeated retry, monotonic timestamp behavior, replace rejection, identity immutability, no-delete retention, and terminal recovery state. Updated the verifier integration suite to apply migration 0242 and assert retry metadata/audit behavior. Extended local D1 smoke checks for all four verifier guards.
+- Exact-head CircleCI `ci/circleci: verify` passed for `17c0f388a25289bbec8a7640da9033835dbcbca8`: https://app.circleci.com/workflow/705b91c2-9ab4-4d8f-ae19-2a2f9634e68b/job/770e3c46-01d5-42de-be9a-361eeb437196.
+- Provider/production secret-store execution, hosted D1 migration, key custody recovery, and deployment remain untested and unauthorized.
