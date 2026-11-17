@@ -66,15 +66,31 @@ export async function runScheduledSecretQuarantineCleanup(
 
   const candidates = await db.prepare(
     `SELECT secret_kind,credential_reference FROM (
-       SELECT 'workload' AS secret_kind,credential_reference,last_failure_epoch_seconds
-       FROM agent_workload_secret_quarantine WHERE status='pending'
+       SELECT 'workload' AS secret_kind,quarantine.credential_reference,
+         quarantine.last_failure_epoch_seconds
+       FROM agent_workload_secret_quarantine quarantine
+       WHERE quarantine.status='pending'
+         AND NOT EXISTS (
+           SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+           WHERE lease.secret_kind='workload'
+             AND lease.credential_reference=quarantine.credential_reference
+             AND lease.lease_expires_at_epoch_seconds>?
+         )
        UNION ALL
-       SELECT 'verifier' AS secret_kind,credential_reference,last_failure_epoch_seconds
-       FROM agent_verifier_secret_quarantine WHERE status='pending'
+       SELECT 'verifier' AS secret_kind,quarantine.credential_reference,
+         quarantine.last_failure_epoch_seconds
+       FROM agent_verifier_secret_quarantine quarantine
+       WHERE quarantine.status='pending'
+         AND NOT EXISTS (
+           SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+           WHERE lease.secret_kind='verifier'
+             AND lease.credential_reference=quarantine.credential_reference
+             AND lease.lease_expires_at_epoch_seconds>?
+         )
      )
      ORDER BY last_failure_epoch_seconds,secret_kind,credential_reference
      LIMIT ?`,
-  ).bind(maxRecoveries).all<PendingSecretQuarantineCandidate>();
+  ).bind(now,now,maxRecoveries).all<PendingSecretQuarantineCandidate>();
 
   const summary: ScheduledSecretQuarantineCleanupSummary = {
     examined: (candidates.results ?? []).length,
