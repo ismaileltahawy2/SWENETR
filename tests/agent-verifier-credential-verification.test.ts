@@ -277,7 +277,7 @@ describe("encrypted verifier credential secret envelopes", () => {
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
        'swenetr-effect-verification',?,2,'active',?,?,?,NULL)
-    `).run(reference,timestamp-30,timestamp+600,timestamp-10,timestamp-1);
+    `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
     const failingD1 = {
