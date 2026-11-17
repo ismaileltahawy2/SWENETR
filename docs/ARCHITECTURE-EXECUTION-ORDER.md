@@ -1304,3 +1304,11 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 - Source review of `commerce.functions.ts` maps restock, placement, acceptance, cancellation and fulfillment around conditional writes, append-only events, failure sentinels and a single D1 batch per critical command.
 - Preserve this atomic command boundary while extracting bounded-context planners and read-only replay verification. Do not split order fulfillment and commission writes into independent asynchronous operations without an outbox/idempotency/compensation design.
 - The current fulfillment writer still persists the 50/20/20/10 split. The latest single-20% referral-pool direction remains a P0 policy/version gate. V3 fulfillment also requires a customer account ID when enabled; guest-checkout behavior needs explicit acceptance.
+
+
+### Agent control-plane lifecycle review — 2026-11-17
+
+- Preserve the effect gateway as the only external-side-effect path and keep authorization, execution attempt and independent verification as separate durable evidence boundaries.
+- Cancellation remains a fenced lifecycle: source revision → invalidation → execution fence → current quiescence snapshot → finalization. No direct deletion shortcut is permitted.
+- Add a full-chain migration regression for 0186→0216→0217→0222 to verify that dropping the eleven obsolete invalidation triggers does not remove upstream no-update/no-delete protections.
+- Keep scheduled secret cleanup disabled until hosted D1 batch semantics, secret-store operation timeout/lease behavior, and the authoritative scheduler/deployment contract are verified.
