@@ -23,4 +23,8 @@ The source-migration and production-readiness warning above remains in force unt
 
 ## Authoritative source hierarchy
 
+The primary Trade capability snapshot is [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./docs/SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md); it distinguishes the currently inspected storefront from the larger GitHub development target.
+
+
+
 The owner-designated primary Higgsfield source is **SWENETR Trade** (`swenetr-trade`); **SWENETR Network** (`swenetr-network`) is backup only. The two unpublished prototypes are outside the active scope. This GitHub repository is an advanced development line, **not a byte-identical mirror** of Trade. The current source comparison found material code, route, test and migration differences; in particular the migration histories are not interchangeable. See [the authoritative source and parity register](./docs/SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md). No source sync, migration replay or Trade deployment is authorized by this repository documentation.
