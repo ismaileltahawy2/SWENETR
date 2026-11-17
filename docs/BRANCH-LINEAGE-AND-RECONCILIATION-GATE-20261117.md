@@ -413,3 +413,15 @@ This is a test-only change. Bun is not installed in the current review environme
 ### Follow-up — include 0207 in the migration-family test inventory
 
 Commit `9613331b81d17213c6358ef7f185484a0a4eb207` extends the AI migration scan pattern from `0206` through `0207`, so the general required-trigger inventory now includes the parity migration as well as the two registry-derived exact mapping assertions. CircleCI for this exact follow-up commit is **pending**. The previous test-only commit `737e307fdfae2b75438b5f85bda86d538e83cd9a` introduced the direct file read and registry-derived mapping comparisons; `9613331` completes the migration-range inclusion. Neither has been locally executed.
+
+## 22. Correction and expanded AI migration-test coverage inventory
+
+A deeper read of `tests/ai-execution-plan.test.ts` found coverage that should be distinguished from the shell D1 harness:
+
+- It already contains a focused 0207 upgrade fixture: applies 0186/0187/0192/0195/0196/0197, confirms the legacy capability trigger bodies omit the newly registered merchant-directory capability, applies 0207, and confirms both trigger definitions are replaced.
+- It already iterates every `listAgentCapabilities()` entry and verifies the database accepts its exact registered operation/resource pair after 0207.
+- It already checks that each registry mapping appears in the migration text.
+
+Therefore, the earlier wording in section 20 that implied no test enforced the expected ID-to-operation/resource pairs was too broad. The existing execution-plan test enforced presence of every expected pair and covered the specific 0207 upgrade; it did not assert that the SQL contained **only** the registered pairs (i.e., it did not reject additional stale/unauthorized mapping entries). The new `ai-d1-smoke-contract.test.ts` assertions strengthen that boundary by extracting both CASE mapping sets and requiring exact set equality with the live TypeScript registry. The 0207 file is also now included in that test's AI migration-family scan.
+
+The remaining upgrade gap is broader: the local D1 shell harness still validates a clean full-chain install and second-apply no-op, while the existing unit fixture validates this specific 0207 trigger replacement. Neither is a comprehensive upgrade fixture for every supported pre-existing D1 baseline or proof of production migration history. This distinction supersedes any broader interpretation of the earlier section 12 note.
