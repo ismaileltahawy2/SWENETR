@@ -34,6 +34,11 @@ describe("agent secret quarantine cleanup leases", () => {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:100,
     });
     expect(typeof first).toBe("string");
+    const persistedToken = db.query(
+      "SELECT lease_token FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference='secret:lease-fixture'",
+    ).get() as {lease_token:string};
+    expect(persistedToken.lease_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(persistedToken.lease_token).not.toBe(first);
     const competing = await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:101,
     });
