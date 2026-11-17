@@ -20,3 +20,7 @@ Use the [Knowledge Base and Source-of-Truth Index](./docs/KNOWLEDGE-BASE-INDEX.m
 Current architecture snapshot: [SWENETR Architecture Baseline — 2026-11-17](./docs/SWENETR-ARCHITECTURE-BASELINE-20261117.md).
 
 The source-migration and production-readiness warning above remains in force until external source parity, platform bindings, hosted D1, end-to-end journeys and release gates are evidenced. Documentation of a subsystem does not establish deployment or production readiness.
+
+## Authoritative source hierarchy
+
+The owner-designated primary Higgsfield source is **SWENETR Trade** (`swenetr-trade`); **SWENETR Network** (`swenetr-network`) is backup only. The two unpublished prototypes are outside the active scope. This GitHub repository is an advanced development line, **not a byte-identical mirror** of Trade. The current source comparison found material code, route, test and migration differences; in particular the migration histories are not interchangeable. See [the authoritative source and parity register](./docs/SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md). No source sync, migration replay or Trade deployment is authorized by this repository documentation.
