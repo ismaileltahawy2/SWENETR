@@ -154,3 +154,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Strengthened the overlap fixture's audit actor columns to `NOT NULL`, matching the authoritative migration, and retained assertions for one recovery event in both completion orders.
 - [x] Hardened both quarantine-recording services to reject any batch containing a result without explicit `success: true` and a valid affected-row count.
 - [ ] These latest source/test commits are awaiting CircleCI; no local Bun or hosted D1 execution is claimed.
+
+
+### Audit-principal input validation — 2026-11-17
+
+- [x] Scheduler, both retry services, and both quarantine-recording services now reject actor IDs that are empty or whitespace-only before database or secret-store operations. This aligns application validation with the audit table's `length(trim(actor_principal_id))>0` constraint.
+- [x] Added a regression covering whitespace-only actors across workload/verifier retry and recording paths, plus the scheduled coordinator.
+- [ ] These validation changes and regression are committed; CircleCI status remains to be confirmed. No local Bun execution or hosted D1 verification is claimed.
