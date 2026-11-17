@@ -505,6 +505,25 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       .get(reference.credential_reference)).toEqual({count:1});
   });
 
+  test("rolls back workload quarantine when its audit event cannot be appended", async () => {
+    sqlite.exec(`CREATE TRIGGER fail_workload_quarantine_audit
+      BEFORE INSERT ON agent_audit_events
+      WHEN NEW.event_type='agent.workload_secret_quarantined'
+      BEGIN SELECT RAISE(ABORT,'injected quarantine audit failure'); END;`);
+    const partialStore:AgentWorkloadSecretStore={
+      async put({reference,secret}) { secrets.set(reference,secret.slice()); throw new Error("lost put acknowledgement"); },
+      async delete() { throw new Error("delete unavailable"); },
+    };
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite),partialStore,{
+      agentId:"agent:provision-test",issuer:"swenetr-agent-issuer",audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",idempotencyKey:"quarantine-audit-rollback-0001",
+    })).rejects.toThrow("durable quarantine are both unconfirmed");
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_secret_quarantine").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.workload_secret_quarantined'").get())
+      .toEqual({count:0});
+    expect(secrets.size).toBe(1);
+  });
+
   test("keeps workload quarantine identity immutable and prevents deletion or recovery regression", async () => {
     const partialStore:AgentWorkloadSecretStore={
       async put({reference,secret}) { secrets.set(reference,secret.slice()); throw new Error("lost put acknowledgement"); },
