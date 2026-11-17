@@ -1572,3 +1572,12 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - The integration test now fails if any of those financial ledgers changes during the preview scenarios.
 - Exact-head CircleCI passed for `730eb678fa306da83e56400cdd30465e41705ac2`: https://app.circleci.com/workflow/c39dfe5a-bb0c-42ff-96ca-fd1136cb07c9/job/d330d57d-8f3f-4b2a-a385-98be0cf63eaf.
 - Disposable local Worker/D1 only; no hosted/production writes or settlements.
+
+
+### 2026-11-17 — workload secret quarantine replacement protection
+
+- Added migration `0241_agent_workload_secret_quarantine_reject_replace.sql` with a direct `BEFORE INSERT` conflict guard. This closes SQLite `INSERT OR REPLACE` history-reset behavior without relying on DELETE-trigger recursion settings.
+- Added `tests/agent-workload-secret-quarantine-replace.test.ts`: replacement must fail while the original identity, status, cleanup-attempt count, last-failure timestamp, and error code remain unchanged; the supported monotonic retry UPDATE remains allowed.
+- Extended `scripts/test-d1-local.sh` to require the new trigger in the migrated local D1 schema.
+- Commits: migration `717b1fef7c565dc39f23cc5bf9d6f8ae713f74f0`; regression `14f190507d918b083f2e42677b2ab176402cfe97`; local D1 smoke assertion `d78dcca1830e8cd6348e01d13f3cce2c323509c1`.
+- Verification status at documentation time: **CODED; CI/local execution not yet observed**. No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
