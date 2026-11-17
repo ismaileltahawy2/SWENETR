@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Agent control-plane lifecycle review
+
+- Added `SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md` tracing identity/policy, mission runtime, effect authorization/verification, cancellation, no-approval authority and secret quarantine migration chains.
+- Identified a P1 test gap: the 0222 cleanup test validates its exact DROP allowlist and idempotence, but does not replay the real 0186→0216→0217→0222 chain to prove upstream immutability guards remain effective.
+- Reconciled the earlier quarantine CI success as historical only; current branch status must be checked at the exact latest SHA.
+- No runtime source, migration, database, deployment or secret changed; no tests were run.
+
 - Added a P1 status-command replay finding: acceptance/cancellation lack client idempotency keys and endpoint-level retry verification, although the SQL effects are guarded against duplicate stock restoration/events. Existing tests cover the DB effect, not lost-response API semantics.
 
 - Clarified from V3 source that `vertical_customer` registration ancestry is a separate path from horizontal merchant-only stockout attribution. The code's existence does not approve customer-side entitlement or define its qualifying event; the policy gate remains closed.
