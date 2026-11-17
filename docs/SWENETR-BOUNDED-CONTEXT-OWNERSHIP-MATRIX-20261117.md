@@ -110,3 +110,19 @@ The following are the required conceptual contracts. They are not claims that a 
 6. Trace public, customer, merchant, owner and reviewer routes to the exact commands/queries and UX terminal states.
 
 **No application code, schema, production configuration, external provider, payout or financial state was changed by this document.**
+
+
+### P0 decision conflict — registration-tree weighting
+
+The current repository does not have one unambiguous active statement:
+- `docs/COMMISSION-ENTITLEMENT-CORE.md` still describes the lower/newer ancestor as receiving twice the immediately higher ancestor (root-to-leaf 1:2:4).
+- `docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md` records a later owner-approved v2 algorithm of root-to-leaf 2:1 / 4:2:1 and says new orders are stamped v2 while historical rows retain v1.
+- The user's latest previously stated direction available to this work session also says root-to-leaf 1:2:4 and explicitly rejects reversing the weights.
+
+These are materially different allocation policies. The code's versioned v1/v2 design prevents historical reinterpretation, but does not resolve which policy is currently authorized for new orders. **Do not change the splitter, policy default, snapshots, tests, settlement planner or existing financial rows until the owner confirms the controlling new-order rule and the documents are reconciled.** Historical v1/v2 rows must remain version-bound.
+
+### P0 decision conflict — referral component/subpath wording
+
+The current policy file describes two independent 20% mechanisms (vertical registration referral and horizontal transaction referral), while its 2026-11-05 clarification subdivides both mechanisms into merchant/customer 10% subpaths; the 2026-11-06 clarification then removes the horizontal customer path. The user's latest remembered shorthand describes a 20% referral pool split 10% merchant/10% customer. This shorthand and the repository's 40%-total referral component model are not sufficiently aligned to authorize any new financial writer or policy migration.
+
+Until reconciled, preserve the already persisted 50/20/20/10 allocation snapshots and existing versioned ledger identities. Do not reallocate across vertical/horizontal mechanisms or infer a new customer-horizontal path. This is an owner decision gate, not a code-cleanup task.
