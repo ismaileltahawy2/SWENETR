@@ -56,3 +56,5 @@ No production data, secrets, financial balances, deployment settings or external
 ## Historical entries
 
 Add subsequent entries newest-first, with date, decision, affected bounded contexts, links to canonical documents, exact commit(s), test environment and any remaining human approval gate. Preserve earlier entries rather than rewriting history.
+
+- Added the primary Trade capability baseline: 13 commerce APIs, eight user-facing routes plus root/system routes, five migrations, basic guest checkout and merchant dashboard; advanced finance/referral/Association/TAHAWY/agent functions are not present in the inspected Trade source.
