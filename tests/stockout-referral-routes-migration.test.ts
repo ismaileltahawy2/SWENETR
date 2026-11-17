@@ -1769,23 +1769,6 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          'settlement-reclass-success-key','EGP','{"source":"verified-test-fixture"}')`,
     ).run();
     db.query(
-      `INSERT INTO commission_reserve_reclassifications
-        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
-         destination_id,amount_minor,currency,idempotency_key)
-       VALUES ('reclass-tree-success','settlement-reclass-success','allocation-reserve-reclass-success',
-         'reserve-reclass-success','referral_tree','referral_tree_reward',
-         'tree-reward-reclass-success',50,'EGP','reclass-tree-success-key')`,
-    ).run();
-    db.query(
-      `INSERT INTO commission_reserve_reclassifications
-        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
-         destination_id,amount_minor,currency,idempotency_key)
-       VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
-         'reserve-reclass-success','transaction_referral','transaction_referral_reward',
-         'transaction-reward-reclass-success',50,'EGP','reclass-transaction-success-key')`,
-    ).run();
-
-    db.query(
       `INSERT INTO referral_tree_rewards
         (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
          amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
@@ -1801,6 +1784,23 @@ test("full referral reserve can be atomically reclassified to exact held reward 
        VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
          'order-reserve-reclass-success','merchant-c','merchant-b',50,'EGP',
          'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+       VALUES ('reclass-tree-success','settlement-reclass-success','allocation-reserve-reclass-success',
+         'reserve-reclass-success','referral_tree','referral_tree_reward',
+         'tree-reward-reclass-success',50,'EGP','reclass-tree-success-key')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+       VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
+         'reserve-reclass-success','transaction_referral','transaction_referral_reward',
+         'transaction-reward-reclass-success',50,'EGP','reclass-transaction-success-key')`,
     ).run();
 
     db.query(
