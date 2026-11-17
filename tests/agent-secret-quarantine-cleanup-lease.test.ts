@@ -636,6 +636,67 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       }
     }
 
+    // A stale worker whose delete fails must not increment retry metadata
+    // or append a quarantine audit after another worker has replaced its lease.
+    for (const family of ["workload", "verifier"] as const) {
+      const reference = `${family}:stale-failure-after-replacement`;
+      if (family === "workload") {
+        db!.query(`
+          INSERT INTO agent_workload_secret_quarantine
+          (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'workload:stale-failure', 'agent:stale-failure', 1,
+           'revocation_cleanup_failed', 'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      } else {
+        db!.query(`
+          INSERT INTO agent_verifier_secret_quarantine
+          (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'verifier:stale-failure', '1.0.0', 1,
+           'revocation_cleanup_failed', 'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      }
+
+      const makeGate = () => {
+        let release!: () => void;
+        let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        const wait = new Promise<void>(resolve => { release = resolve; });
+        return { started, release: () => release(), wait: async () => { entered(); await wait; } };
+      };
+      const firstGate = makeGate();
+      const secondGate = makeGate();
+      const retry = (store: { delete(input: { reference: string }): Promise<void> }, now: number, key: string) =>
+        family === "workload"
+          ? retryAgentWorkloadSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: key, nowEpochSeconds: now,
+            })
+          : retryAgentVerifierSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: key, nowEpochSeconds: now,
+            });
+
+      const first = retry({ async delete() { await firstGate.wait(); throw new Error("stale worker delete failed"); } },
+        1000, `${family}-stale-failure-first-0001`);
+      await firstGate.started;
+      const second = retry({ async delete() { await secondGate.wait(); } },
+        1121, `${family}-stale-failure-second-0001`);
+      await secondGate.started;
+      firstGate.release();
+      await expect(first).rejects.toThrow(reference);
+      const table = family === "workload"
+        ? "agent_workload_secret_quarantine"
+        : "agent_verifier_secret_quarantine";
+      expect(db!.query(`SELECT cleanup_attempts,status FROM ${table} WHERE credential_reference=?`)
+        .get(reference)).toEqual({ cleanup_attempts: 1, status: "pending" });
+      expect(db!.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type LIKE '%secret_quarantined'")
+        .get(reference)).toEqual({ count: 0 });
+      secondGate.release();
+      expect((await second).status).toBe("recovered");
+    }
+
     // A worker that finishes after its own lease expires cannot commit recovery
     // even when no replacement worker has claimed the row yet.
     for (const family of ["workload", "verifier"] as const) {
