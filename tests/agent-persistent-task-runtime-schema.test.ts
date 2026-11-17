@@ -2932,7 +2932,7 @@ describe("HR3 persisted-snapshot resolution service", () => {
        tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,
        output_schema_version,'queued',attempt_number,max_attempts,not_before_epoch_seconds,
        deadline_epoch_seconds,NULL,NULL,'task:review:idem',created_at_epoch_seconds,?
-      FROM agent_tasks WHERE task_id='task:review'`).run(now);
+      FROM agent_tasks WHERE task_id='task:test'`).run(now);
     db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:review'").run(now);
   }
 
