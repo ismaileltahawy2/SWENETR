@@ -1143,3 +1143,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Key finding:** the repository contains a substantial agent control-plane foundation, but its current API/UI is mainly registry, grant, approval, reviewer, health and credential administration. No complete set of operational specialist agents or approved commerce/finance domain adapters is evidenced. Agent execution must not fabricate browser sessions or write domain tables directly.
 
 **A4 status:** capability-to-domain target map created. Current API export authorization/table-touch inventory, adapter implementation, production workload/grant provisioning and provider rehearsal remain OPEN.
+
+
+## A6 integration, data and deployment boundaries — first pass — 2026-11-17
+
+[SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) maps the current Worker/D1 topology, optional infrastructure declarations, connector inventory, data trust boundaries, migration/release sequence, secret/key custody and operational evidence gates.
+
+**Key findings:** D1 is declared; R2/KV/Durable Objects are not. Wrangler config is build/dev-only with placeholder identity. CBE display primitives exist but customer-facing FX quote serving is not activated. No payment, shipping, supplier or external notification delivery connector is established. Root-key recovery is documented but not rehearsed. Hosted D1, production Worker, scheduled jobs and public release remain blocked/unverified.
+
+**A6 status:** configuration/connector map created. Exact binding inventory, network-call audit, per-migration SQL ownership map, isolated staging topology and provider recovery drills remain OPEN.
