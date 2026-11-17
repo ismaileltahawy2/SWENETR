@@ -229,6 +229,48 @@ describe("AI declarative execution plan", () => {
     }
   });
 
+  test("0207 upgrades the already-installed 0192 and 0196 trigger definitions", () => {
+    const sqlite = new Database(":memory:");
+    try {
+      sqlite.exec("PRAGMA foreign_keys=ON");
+      for (const migrationPath of [
+        "migrations/0186_ai_task_state_ledger.sql",
+        "migrations/0187_ai_task_state_transition_guards.sql",
+        "migrations/0192_ai_task_execution_plan_ledger.sql",
+        "migrations/0195_ai_execution_plan_integrity_guards.sql",
+        "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+        "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
+      ]) sqlite.exec(readFileSync(migrationPath, "utf8"));
+
+      const legacyContent = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_content_guard") as { sql: string };
+      const legacyResource = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_capability_resource_guard") as { sql: string };
+      expect(legacyContent.sql).not.toContain("merchants.public.directory.read");
+      expect(legacyResource.sql).not.toContain("merchants.public.directory.read");
+
+      sqlite.exec(readFileSync(
+        "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
+        "utf8",
+      ));
+
+      const upgradedContent = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_content_guard") as { sql: string };
+      const upgradedResource = sqlite.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get("trg_ai_execution_plan_capability_resource_guard") as { sql: string };
+      expect(upgradedContent.sql).toContain("merchants.public.directory.read");
+      expect(upgradedContent.sql).toContain("orders.customer.timeline.read-own");
+      expect(upgradedResource.sql).toContain("merchants.public.directory.read");
+      expect(upgradedResource.sql).toContain("orders.merchant.timeline.read-own");
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("forward SQL operation and resource maps stay aligned with the TypeScript registry", () => {
     const migration = readFileSync(
       "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
