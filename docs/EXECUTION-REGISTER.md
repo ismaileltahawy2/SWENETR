@@ -6366,3 +6366,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Applied migration 0243 in workload/verifier service test fixtures and added both trigger names to the local D1 smoke harness.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `309a1093a54788f0981aac24d93a3702721801ba`: https://app.circleci.com/workflow/ae0ba79d-b1b8-462f-be9c-cc24ee4ef2cb/job/b54a24a4-3773-4c00-97be-586420337251.
 - [ ] Hosted D1 and production secret-store recovery remain unverified and unauthorized.
+
+
+### Scheduled secret quarantine cleanup and lease fencing — 2026-11-17
+
+- [x] Added migration 0244 for expiring workload/verifier cleanup leases keyed by secret family and credential reference.
+- [x] Implemented conditional claims, random lease tokens, expiry reclamation, token-fenced release, and `in_progress` handling in both retry services.
+- [x] Added a bounded scheduled coordinator (up to 25 oldest pending records across both families), hashed deterministic idempotency keys, and per-record failure isolation.
+- [x] Added a disabled-by-default scheduled Worker path requiring an explicit feature flag, D1, trusted owner identity, and valid envelope-key bindings.
+- [x] Added lease, concurrent retry, and scheduled coordinator regression tests; local D1 smoke verifies the lease table schema.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`: https://app.circleci.com/workflow/5f143824-1f1c-4ebd-add7-394e4c9baccf/job/4ff64e1b-4e64-456c-beaa-39dcb94361da.
+- [ ] Cron trigger configuration, hosted D1 validation, production Secrets Store rehearsal, and lease heartbeat remain unapproved/unverified.
+- Architecture decision: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
