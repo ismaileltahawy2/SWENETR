@@ -327,3 +327,10 @@ Do not route no-approval capabilities through owner/human approval as a workarou
 - [x] Wrong workload, wrong lease token, deprecated capability, revoked grant, released lease, empty authorization identifier, forged audit actor, and a valid-but-mismatched grant/policy-decision pair fail closed.
 - [ ] Remaining stale/revoked-authority dimensions beyond the capability/grant/lease cases remain.
 - [ ] Production D1 migration, public API/UI, provider execution and deployment remain unperformed and unauthorized.
+
+### HR3k stale-authority matrix follow-up — 2026-11-17
+
+- [x] Added CI-tested negative coverage for wrong agent, wrong lease generation, workload/agent suspension, task leaving `running`, dispatch revocation, expired grant/lease/dispatch/effect/policy decision, grant tenant/resource/operation drift, and policy-decision version drift.
+- [x] Exact CircleCI `verify` passed on test commit `a9458d9004a013dcf0c5cbac0406a95edb5903e2`.
+- [x] Tests that exercise expiry or impossible legacy scope mutation drop the relevant immutable-row trigger only in the disposable SQLite fixture; the actual production schema guards remain unchanged.
+- [ ] This closes the listed repository-level stale-authority test expansion, not production D1 or external-provider verification. API/UI exposure, provider execution and deployment remain disabled and require separate approval.
