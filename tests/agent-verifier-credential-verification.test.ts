@@ -1293,6 +1293,60 @@ describe("independent verifier bearer authentication", () => {
     )).toThrow();
   });
 
+  test("surfaces the verifier secret reference when quarantine persistence also fails", async () => {
+    const timestamp = now();
+    let attemptedReference = "";
+    let quarantineBatchPrepared = false;
+    const base = makeD1Adapter(sqlite);
+    const failingQuarantineDb = {
+      prepare(sql: string) {
+        if (sql.includes("agent_verifier_secret_quarantine")) quarantineBatchPrepared = true;
+        return base.prepare(sql);
+      },
+      async batch(statements: Array<{ run(): Promise<{ meta: { changes: number } }> }>) {
+        if (quarantineBatchPrepared) {
+          quarantineBatchPrepared = false;
+          throw new Error("simulated D1 quarantine persistence outage");
+        }
+        return base.batch(statements);
+      },
+    } as unknown as D1Database;
+    const failingStore = {
+      async put(input: { reference: string }) {
+        attemptedReference = input.reference;
+        throw new Error("simulated partial secret-store write");
+      },
+      async delete(input: { reference: string }) {
+        expect(input.reference).toBe(attemptedReference);
+        throw new Error("simulated secret-store delete outage");
+      },
+    };
+
+    let failure: unknown;
+    try {
+      await provisionAgentVerifierCredential(failingQuarantineDb, failingStore, {
+        verifierId: "verifier:provider-readback",
+        verifierVersion: "1.0.0",
+        verifierGrantId: "verifier-grant:exact",
+        attemptId: "attempt:exact",
+        effectId: "effect:exact",
+        issuer: "swenetr-verifier-issuer",
+        audience: "swenetr-effect-verification",
+        actorUserId: "owner:test",
+        idempotencyKey: "verifier-quarantine-db-fail-0001",
+        nowEpochSeconds: timestamp,
+      });
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain(attemptedReference);
+    expect(attemptedReference).toContain("swenetr/agent-verifiers/");
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(attemptedReference)).toEqual({ count: 0 });
+  });
+
   test("fails closed when the secret store is unavailable", async () => {
     const principal = await verifyAgentVerifierBearerCredential(
       makeD1Adapter(sqlite), "Bearer " + await makeToken(),
