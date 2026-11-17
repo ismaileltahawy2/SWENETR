@@ -4,6 +4,12 @@
 **Working branch:** `fix/commission-reserve-terminal-states`  
 **Repository:** `ismaileltahawy2/SWENETR`
 
+
+## 0. Active source authority
+
+The owner-designated primary development source is **SWENETR Trade**; **SWENETR Network** is backup only. The two unpublished prototypes are outside scope. GitHub is not presumed byte-identical to Trade. See [Authoritative Source and Parity Register](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md) before treating code, migrations or runtime configuration as interchangeable.
+
+
 ## 1. Purpose
 
 This index defines where current product, architecture, business, legal, IP, brand, implementation and verification knowledge belongs. It prevents dated audits, historical drafts and implementation logs from being mistaken for current policy.
