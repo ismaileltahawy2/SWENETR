@@ -1250,3 +1250,14 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Tree review shows migration files through 0206, including duplicate sequence numbers 0201 and 0202. 0207 is only the apparent next unused number, not an approved allocation.
 - Design evidence recorded in D3 Sections 5.12–5.13; commits: `381b74a0bce1c0af680bde93597eb55a87391efd`, `07e074618c34d61f6065aaa48939dfe10bd5a5ab`, and `f1345575b71c655d0b66fb6b2a1aebcfbd3e5f88`.
 - No migration, source, test, database, deployment, or runtime behavior was changed. CI/test execution remains unverified.
+
+
+### Policy-version consumer-path review — 2026-11-17
+
+- `createSessionBoundAiTask` writes literal `commerce-ai-v1` while reading the mutable process-global capability registry.
+- `authorizeAiTask` validates task identity/tenant/time and current-registry capability authorization but does not resolve the envelope's `policyVersion`.
+- Execution-plan and V2 delegation validators compare policy-version strings, then resolve capability IDs against the current global registry.
+- No application-source caller of `validateAgentDelegationV2` was found in the reviewed source inventory; observed references are the contract definition and tests. The V2 contract is not evidence of an active trusted delegation path.
+- Approval/action-manifest records preserve policy-version strings as equality/snapshot fields; no immutable release resolver was found in the inspected consumers.
+- D3 Section 5.14 records the required whole-path policy-release gate and compatibility questions for existing `commerce-ai-v1` and `policy-v1` values. No source, test, migration, dispatch, database or runtime behavior changed.
+- Documentation commit: `ac55c82c4470cb3c8d55cc80e01c1bf474fc2a13`.
