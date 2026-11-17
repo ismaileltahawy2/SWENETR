@@ -230,7 +230,10 @@ This is a third material conflict between policy text and implementation/design.
 
 **Expanded comparison:**
 
-Scoped blob parity is now complete for Trade `app/src`, `app/tests`, `app/migrations`, `app/docs` against GitHub `src`, `tests`, `migrations`, `docs`: 182 Trade paths vs 809 GitHub paths; 173 shared, 158 identical blobs, 15 changed shared files, 9 Trade-only and 636 GitHub-only. The 15 changed paths and all one-sided paths are enumerated in the authoritative parity register. This closes the file-name/blob inventory portion of A0, not semantic equivalence or schema compatibility.
+Scoped blob parity is now complete
+
+Semantic spot review confirmed that Trade/GitHub `0002` differs only in three demo-product seed inserts, while GitHub's `0005_merchant_association_pool.sql` is a distinct bootstrap migration with historical 1% / 50-40-10 allocation semantics. The GitHub Worker also adds separately gated scheduled agent recovery/secret cleanup and protected owner/admin/root-key bindings not evidenced in Trade. These are not safe-to-copy deltas; full semantic review remains open.
+ for Trade `app/src`, `app/tests`, `app/migrations`, `app/docs` against GitHub `src`, `tests`, `migrations`, `docs`: 182 Trade paths vs 809 GitHub paths; 173 shared, 158 identical blobs, 15 changed shared files, 9 Trade-only and 636 GitHub-only. The 15 changed paths and all one-sided paths are enumerated in the authoritative parity register. This closes the file-name/blob inventory portion of A0, not semantic equivalence or schema compatibility.
  Trade has 165 source files, 5 tests, 5 migrations, 7 docs and 11 route files; GitHub has 310 source files, 157 tests, 234 migrations, 108 docs and 15 route files. GitHub adds account, agent approvals, agents and developer route files. Migration hashes confirm `0001`, `0003`, `0004` match, `0002_commerce_core.sql` differs, and Trade's `0005_integrity_guards.sql` has no same-name GitHub file (GitHub `0005` is `0005_merchant_association_pool.sql`). This is a P0 migration-lineage incompatibility; see the parity register for hashes and caveats.
 
 
