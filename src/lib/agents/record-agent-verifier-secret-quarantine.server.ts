@@ -13,6 +13,7 @@ export async function recordAgentVerifierSecretQuarantine(
     verifierVersion: string;
     credentialVersion: number;
     actorUserId: string;
+    actorPrincipalType?: "user" | "service" | "system";
     reasonCode: AgentVerifierSecretQuarantineReason;
     nowEpochSeconds?: number;
   },
@@ -22,6 +23,7 @@ export async function recordAgentVerifierSecretQuarantine(
     !input.verifierId || input.verifierId.length > 160 ||
     !input.verifierVersion || input.verifierVersion.length > 80 ||
     !input.actorUserId || input.actorUserId.length > 160 ||
+    (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid verifier secret quarantine identity.");
   const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
@@ -67,7 +69,7 @@ export async function recordAgentVerifierSecretQuarantine(
       `INSERT INTO agent_audit_events
        (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
         details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-       SELECT ?,'user',?,'agent.verifier_secret_quarantined',
+       SELECT ?,?,?, 'agent.verifier_secret_quarantined',
         'agent_verifier_secret_quarantine',?,?,?,?,?
        WHERE EXISTS (
          SELECT 1 FROM agent_verifier_secret_quarantine
@@ -75,7 +77,7 @@ export async function recordAgentVerifierSecretQuarantine(
            AND credential_version=? AND reason_code=? AND status='pending'
        )`,
     ).bind(
-      crypto.randomUUID(),input.actorUserId,input.credentialReference,details,payloadHash,
+      crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
       crypto.randomUUID(),now,input.credentialReference,input.verifierId,input.verifierVersion,
       input.credentialVersion,input.reasonCode,
     ),
