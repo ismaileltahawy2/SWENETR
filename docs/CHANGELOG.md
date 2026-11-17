@@ -1,5 +1,13 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Semantic review of changed Trade/GitHub paths
+
+- Added `SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md` with behavior-level findings across all 15 changed shared paths.
+- Confirmed current new-order writer persists registration tree V2 (4:2:1), conflicting with latest owner direction 1:2:4:8; current V3 still models `vertical_customer`; and fulfillment/settlement retains the legacy four-component 50/20/20/10 structure.
+- Recorded P1 gaps in supplier onboarding, customer order history, localization completeness, stockout idempotent retry continuity and visual/accessibility verification.
+- Corrected owner policy addendum and cross-domain invariants to distinguish owner direction from current implementation. No runtime behavior or historical financial records changed.
+- No tests, isolated D1 replay, deployment, Trade/Network mutation, schedule activation, reserve release, settlement or payout was performed.
+
 ## 2026-11-17 — Migration ownership/dependency baseline
 
 - Added `SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md` for the 234-file GitHub migration inventory, bounded-context families, directly inspected SQL anchors, dependency constraints, duplicate prefixes and observed gaps.
