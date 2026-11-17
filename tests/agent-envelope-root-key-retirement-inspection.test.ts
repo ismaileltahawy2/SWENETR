@@ -76,9 +76,11 @@ describe("read-only agent envelope root-key retirement inspection", () => {
   });
 
   test("fails closed when either envelope-family query fails", async () => {
-    await expect(inspectAgentEnvelopeRootKeyRetirement(
-      makeD1Adapter(sqlite, "agent_verifier_secret_envelopes"), ["old-key"],
-    )).rejects.toThrow("simulated D1 read failure");
+    for (const family of ["agent_workload_secret_envelopes", "agent_verifier_secret_envelopes"]) {
+      await expect(inspectAgentEnvelopeRootKeyRetirement(
+        makeD1Adapter(sqlite, family), ["old-key"],
+      )).rejects.toThrow("simulated D1 read failure");
+    }
   });
 
   test("rejects empty, duplicate, excessive, or malformed key ID lists", async () => {
