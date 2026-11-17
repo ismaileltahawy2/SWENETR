@@ -295,7 +295,7 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
            (credential_reference,credential_version,schema_version,algorithm,root_key_id,
             wrapped_dek_nonce,wrapped_dek_ciphertext,secret_nonce,secret_ciphertext,
             created_at_epoch_seconds,verifier_id,verifier_version,verifier_grant_id,attempt_id,effect_id)
-           SELECT ?,?,1,'AES-256-GCM',?,?,?,?,?,?,?,?,?,? WHERE changes()=1`,
+           SELECT ?,?,1,'AES-256-GCM',?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1`,
         ).bind(
           row.credential_reference,row.credential_version,this.activeRootKeyId,nextNonce,nextWrappedDek,
           row.secret_nonce,row.secret_ciphertext,row.created_at_epoch_seconds,row.verifier_id,
