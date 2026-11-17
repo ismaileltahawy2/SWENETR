@@ -169,9 +169,9 @@ export async function decideAgentMissionCancellation(
       ["succeeded","failed","cancelled","abstained"].includes(String(mission.status))) {
     return {status:"stale_evidence"};
   }
-  const invalidationCount=Number((reads[10].results?.[0] as Row|undefined)?.count??0);
+  const invalidationCount=Number((reads[9].results?.[0] as Row|undefined)?.count??0);
   if (invalidationCount!==0) return {status:"stale_evidence"};
-  const grant=(reads[9].results?.[0]??null) as Row|null;
+  const grant=(reads[8].results?.[0]??null) as Row|null;
   if (!grant) return {status:"not_authorized"};
 
   const snapshot={
