@@ -16,6 +16,7 @@ export async function recordAgentVerifierSecretQuarantine(
     actorPrincipalType?: "user" | "service" | "system";
     reasonCode: AgentVerifierSecretQuarantineReason;
     nowEpochSeconds?: number;
+    cleanupLease?: { token: string; nowEpochSeconds: number };
   },
 ): Promise<void> {
   if (
@@ -26,7 +27,20 @@ export async function recordAgentVerifierSecretQuarantine(
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid verifier secret quarantine identity.");
-  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+  if (input.cleanupLease && (
+    !input.cleanupLease.token ||
+    !Number.isSafeInteger(input.cleanupLease.nowEpochSeconds) ||
+    input.cleanupLease.nowEpochSeconds < 0
+  )) throw new Error("Invalid verifier quarantine cleanup lease fence.");
+  const leaseDigest = input.cleanupLease
+    ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.cleanupLease.token))
+    : null;
+  const leaseTokenHash = leaseDigest
+    ? Array.from(new Uint8Array(leaseDigest), byte => byte.toString(16).padStart(2, "0")).join("")
+    : "";
+  const leaseGuard = input.cleanupLease ? 1 : 0;
+  const leaseNow = input.cleanupLease?.nowEpochSeconds ?? 0;
+    const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid verifier quarantine timestamp.");
   const details = JSON.stringify({
     credentialReference: input.credentialReference,
@@ -48,10 +62,15 @@ export async function recordAgentVerifierSecretQuarantine(
            last_failure_epoch_seconds=MAX(last_failure_epoch_seconds,?),
            last_error_code='secret_store_delete_failed'
        WHERE credential_reference=? AND verifier_id=? AND verifier_version=?
-         AND credential_version=? AND reason_code=? AND status='pending'`,
+         AND credential_version=? AND reason_code=? AND status='pending'
+         AND (?=0 OR EXISTS (
+           SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+           WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+         ))`,
     ).bind(
       now,input.credentialReference,input.verifierId,input.verifierVersion,
-      input.credentialVersion,input.reasonCode,
+      input.credentialVersion,input.reasonCode,leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
     db.prepare(
       `INSERT INTO agent_verifier_secret_quarantine
@@ -60,10 +79,15 @@ export async function recordAgentVerifierSecretQuarantine(
        SELECT ?,?,?,?,?,'pending',1,?,?,'secret_store_delete_failed'
        WHERE NOT EXISTS (
          SELECT 1 FROM agent_verifier_secret_quarantine WHERE credential_reference=?
-       )`,
+       ) AND (?=0 OR EXISTS (
+         SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+         WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+       ))`,
     ).bind(
       input.credentialReference,input.verifierId,input.verifierVersion,input.credentialVersion,
       input.reasonCode,now,now,input.credentialReference,
+      leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
     db.prepare(
       `INSERT INTO agent_audit_events
@@ -75,11 +99,16 @@ export async function recordAgentVerifierSecretQuarantine(
          SELECT 1 FROM agent_verifier_secret_quarantine
          WHERE credential_reference=? AND verifier_id=? AND verifier_version=?
            AND credential_version=? AND reason_code=? AND status='pending'
-       )`,
+       ) AND (?=0 OR EXISTS (
+         SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+         WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+       ))`,
     ).bind(
       crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
       crypto.randomUUID(),now,input.credentialReference,input.verifierId,input.verifierVersion,
       input.credentialVersion,input.reasonCode,
+      leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
   ]);
   if (!Array.isArray(results) || results.length !== 3 || results.some(result => {
