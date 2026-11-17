@@ -205,6 +205,24 @@ describe("AI declarative execution plan", () => {
     }
   });
 
+  test("database rejects plans missing required top-level JSON fields", async () => {
+    const { sqlite } = setup();
+    try {
+      const plan = await makePlan();
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      // Keep createdAt so the independent timestamp-consistency trigger passes;
+      // the content guard must reject the missing schema and identity fields itself.
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify({ createdAt: plan.createdAt }), plan.createdAt,
+      )).toThrow("plan content mismatch");
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("database rejects malformed step shapes and unparsable plan timestamps", async () => {
     const { sqlite } = setup();
     try {
