@@ -78,7 +78,7 @@ The first source-backed architecture artifacts exist, but several are first-pass
 
 ## 5. Open owner decision conflicts
 
-- Registration-tree weighting: owner direction for new policy is 1:2:4:8..., but current new-order writer still persists V2 (4:2:1); implementation mismatch remains P0. Preserve historical versioned rows.
+- Registration-tree weighting: owner direction is larger shares nearer the executor, with 1:2:4 explicitly recorded for three positions; the four-ancestor numeric extension is unresolved. Current new-order writer persists V2 (4:2:1); implementation mismatch remains P0. Preserve historical versioned rows.
 - Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
 - Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
 - Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
