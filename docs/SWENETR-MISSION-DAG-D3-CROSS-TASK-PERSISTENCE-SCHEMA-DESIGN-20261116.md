@@ -453,3 +453,25 @@ Do not add release contents to the grant digest or alter V2 canonical bytes as a
 ### 5.11 Stable lost-ack readback contract
 
 Root admission retries retain the original `mission_id` and `root_task_id`; child admission retries retain the original `grant_id`, `child_task_id`, `parent_task_id`, and tenant-scoped nonce. After an ambiguous acknowledgement, the writer reads back by those stable identities and compares the complete immutable tuple: tenant, mission, requester, task envelope identity, parent/child linkage, policy release, resource/capability scope, validity window, revocation reference and grant digest. An exact match is an idempotent success; a missing row or any conflicting field is a hard conflict requiring investigation. Never generate replacement IDs, rotate the nonce, or widen scope automatically on retry.
+
+
+### 5.12 Existing SQL capability/resource allowlist parity — blocking verification finding
+
+A source-to-migration comparison found that the TypeScript capability registry currently exposes nine capability IDs, while migration `0196_ai_execution_plan_capability_resource_guards.sql` contains explicit SQL mappings for only five. The following four registered capabilities have no corresponding SQL `WHEN` mapping:
+
+- `merchants.public.directory.read` → `public_merchant_summary`
+- `platform.public.stats.read` → `public_platform_stats`
+- `orders.customer.timeline.read-own` → `customer_order`
+- `orders.merchant.timeline.read-own` → `merchant_order`
+
+The trigger's `ELSE NULL` branch makes an unmapped capability fail the comparison for any non-NULL resource type. Consequently, a plan accepted by the TypeScript registry for one of these four valid capability/resource pairs will be rejected at the SQL insert boundary. This is a TypeScript/SQLite policy-parity defect, not an authorization bypass.
+
+The repository already contains a regression test in `tests/ai-execution-plan.test.ts` named `SQL capability/resource map stays aligned with the TypeScript registry`; it iterates every registered capability/resource pair and asserts that the migration contains the exact mapping. That test should fail against the reviewed source/migration pair. Its result is **not yet observed**, because exact-head Bun/CircleCI verification remains pending.
+
+Required remediation before treating the planning/persistence boundary as verified:
+1. Preserve migration 0196 as historical migration evidence; do not silently rewrite an already-applied migration.
+2. Add a forward-only migration that replaces the trigger with the complete, reviewed registry/resource allowlist, or move to a generated/shared source of truth only if the migration reproducibility and deployment model support it.
+3. Keep the parity test and add SQL insert acceptance cases for each currently missing pair, plus rejection cases for unknown IDs and mismatched resource types.
+4. Run the full Bun suite and exact D1 harness against the exact head; verify migration replay from a clean database and upgrade from a database where 0196 is already applied.
+
+Do not number or implement the corrective migration until the migration ledger/order and deployment compatibility are reviewed. No migration or database mutation is authorized by this finding.
