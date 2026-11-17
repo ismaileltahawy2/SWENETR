@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
@@ -376,7 +377,7 @@ test("fulfilled order writes one conserved 2.5% 50/20/20/10 allocation and reser
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?,'pending')")
     .run("order-ledger", "product-ledger", "merchant-ledger", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP", "UNVERIFIED-REF");
   const rateMigration = readFileSync(join(migrationDirectory, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-  db.transaction(() => db.exec(rateMigration))();
+  applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", rateMigration);
   const allocationId = "allocation-ledger";
   const allocation = calculateFixedCommissionComponents(calculateCommissionMinor(100000));
 
