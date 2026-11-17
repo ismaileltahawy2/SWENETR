@@ -152,7 +152,6 @@ export async function resolveAgentTaskReview(
   }
   if (!verified) return { status: "rejected" };
 
-  const now = Math.floor(Date.now()/1000);
   const reviewId = crypto.randomUUID();
   const details = JSON.stringify({
     reviewId, missionId:task.mission_id, resolution:input.resolution,
