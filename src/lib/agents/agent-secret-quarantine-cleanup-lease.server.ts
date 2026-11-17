@@ -13,9 +13,11 @@ export async function claimAgentSecretQuarantineCleanupLease(
 ): Promise<string | null> {
   const duration = input.leaseDurationSeconds ?? 120;
   if (
+    (input.secretKind !== "workload" && input.secretKind !== "verifier") ||
     !input.credentialReference || input.credentialReference.length > 300 ||
     !Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0 ||
-    !Number.isSafeInteger(duration) || duration < 15 || duration > 900
+    !Number.isSafeInteger(duration) || duration < 15 || duration > 900 ||
+    !Number.isSafeInteger(input.nowEpochSeconds + duration)
   ) throw new TypeError("Invalid agent secret quarantine cleanup lease input.");
 
   const token = crypto.randomUUID();
