@@ -61,8 +61,7 @@ export async function runScheduledSecretQuarantineCleanup(
   if (!Number.isSafeInteger(maxRecoveries) || maxRecoveries < 1 || maxRecoveries > 25) {
     throw new TypeError("maxRecoveries must be between 1 and 25.");
   }
-  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
-  if (!Number.isSafeInteger(now) || now < 0) {
+  if (input.nowEpochSeconds !== undefined && (!Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0)) {
     throw new TypeError("Invalid scheduled cleanup timestamp.");
   }
 
@@ -85,7 +84,7 @@ export async function runScheduledSecretQuarantineCleanup(
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='workload'
              AND lease.credential_reference=quarantine.credential_reference
-             AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          )
        UNION ALL
        SELECT 'verifier' AS secret_kind,quarantine.credential_reference,
@@ -101,7 +100,7 @@ export async function runScheduledSecretQuarantineCleanup(
      )
      ORDER BY last_failure_epoch_seconds,secret_kind,credential_reference
      LIMIT ?`,
-  ).bind(now,now,maxRecoveries).all<PendingSecretQuarantineCandidate>();
+  ).bind(input.nowEpochSeconds ?? null,input.nowEpochSeconds ?? null,maxRecoveries).all<PendingSecretQuarantineCandidate>();
   if (candidates.success !== true || !Array.isArray(candidates.results)) {
     throw new Error("Scheduled cleanup candidate selection was not confirmed by D1.");
   }
