@@ -379,3 +379,21 @@ This separates the provenance cases:
 3. The green main CI status cannot establish that these tests are valid or executed. The exact job's checkout and test discovery remain the required evidence.
 
 Do not manufacture the missing verifier subsystem by extrapolating from test names, and do not treat the separate `src/lib/ai/` task-control-plane modules as a substitute. Recover the intended design/implementation from a traceable source or explicitly retire the tests through an owner-reviewed decision after their provenance is established.
+
+## 19. Additional unresolved import inside the main referral planner
+
+A further dependency check found that `main/src/lib/commerce/referral-settlement-plan.ts` imports:
+
+```ts
+from "./referral-distribution"
+```
+
+but `main/src/lib/commerce/` contains only `referral-settlement-plan.ts` and `retroactive-descendant-family-ids.ts`. The imported `referral-distribution.ts` is absent. The corresponding test `tests/referral-settlement-plan.test.ts` imports the planner, so this is another unresolved module in the configured test graph, not merely an unused file.
+
+The architecture branch contains both the planner and `referral-distribution.ts`, along with the expanded merchant-only path model and its tests. Main's planner is the earlier/smaller single-ancestry contract and cannot be paired with the architecture writer or architecture tests without an explicit contract migration. The minimal missing-file list on main therefore includes at least:
+
+- `src/lib/commerce/referral-distribution.ts` (required by the main planner);
+- `src/lib/commerce/referral-settlement-writer.ts` (required by the main SQLite writer test);
+- six `src/lib/agents/*verifier*.server.ts` modules (required by the main verifier test).
+
+The corresponding verifier migration prerequisites are also absent. This means the main test dependency problem affects both planner and writer paths in addition to the verifier tests. Keep the CI integrity gate open until every test import/read dependency resolves on the exact checkout and the configured test command is observed running.
