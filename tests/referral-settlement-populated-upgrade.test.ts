@@ -3,10 +3,12 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-function applyMigrations(db: Database, through: number) {
+function applyMigrations(db: Database, through: number, after = 0) {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= through)
+    .filter((name) => /^\d+_.*\.sql$/.test(name)
+      && Number(name.slice(0, 4)) > after
+      && Number(name.slice(0, 4)) <= through)
     .sort();
 
   for (const file of files) {
@@ -74,7 +76,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
       "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key FROM budget_surplus_entries WHERE id='upgrade-existing-surplus'",
     ).get();
 
-    applyMigrations(db, 123);
+    applyMigrations(db, 123, 120);
 
     expect(db.query(
       "SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='upgrade-referral-reserve'",
