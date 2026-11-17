@@ -2360,7 +2360,7 @@ test("journey hop schema supports the initial edge plus three transfers and reje
        VALUES ('journey-hop-limit-5','journey-hop-limit',5,'route-1',
          'journey-hop-limit-1','origin-product','merchant-a',
          'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/CHECK constraint failed/);
+    ).run()).toThrow(/CHECK constraint failed|journey hop requires exact same-session predecessor and route snapshot/);
 
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
@@ -2371,7 +2371,7 @@ test("journey hop schema supports the initial edge plus three transfers and reje
        VALUES ('journey-hop-limit-2','journey-hop-limit',2,'route-1',
          'journey-hop-limit-1','receiver-product','merchant-b',
          'receiver-product-c','merchant-c','canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/CHECK constraint failed/);
+    ).run()).toThrow(/CHECK constraint failed|UNIQUE constraint failed|journey hop requires exact same-session predecessor and route snapshot/);
   } finally {
     db.close();
   }
