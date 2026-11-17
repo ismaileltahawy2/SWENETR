@@ -6,7 +6,7 @@
 
 ## 1. Findings
 
-- The commerce server-function module exports **40 server functions** and is approximately 4,545 lines.
+- The GitHub working-branch commerce server-function module exports **40 server functions** and is approximately 4,545 lines. All 13 export names found in the primary Trade checkout also exist in this module; 27 additional export names exist only in the GitHub branch. Shared names do not imply identical validators, authorization, persistence or behavior.
 - It combines identity, product, merchant, order/fulfillment, stockout routing, commission, owner finance, TAHAWY, public statistics, notifications and display-currency preferences.
 - The largest operational handlers are `updateOrderStatus` (526 lines) and `getMerchantDashboard` (509 lines); the order handler coordinates order state, commission allocation, Association, TAHAWY accrual, route evidence and optional V3 fulfillment.
 - The UI does not import every available API export. `restockMerchantProduct` exists as a server function but is not imported by the inspected `/dashboard` route; therefore no complete merchant-facing restock workflow is evidenced.
@@ -43,7 +43,7 @@
 
 | Export | Method | Authority | Responsibility |
 |---|---|---|---|
-| `placeOrder` | POST | Authenticated customer/session | Order creation, buyer-paid commission snapshot, stock/order idempotency |
+| `placeOrder` | POST | Public/guest request with optional session; only a session-derived customer is linked as `customer_user_id` | Order creation, buyer-paid commission snapshot, stock/order idempotency; guest ordering remains possible |
 | `getMerchantDashboard` | GET | Authenticated merchant; merchant-scoped query | Own products, orders and aggregate dashboard |
 | `updateOrderStatus` | POST | Authenticated merchant; exact order ownership and state | Order transition, commission allocation, TAHAWY accrual, Association and route/fulfillment evidence; conditional V3 path |
 
