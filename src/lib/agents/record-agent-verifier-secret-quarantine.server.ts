@@ -55,7 +55,7 @@ export async function recordAgentVerifierSecretQuarantine(
   const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
 
   // Keep retry updates separate from inserts so the database can reject REPLACE
-  // without breaking legitimate retries of an existing pending quarantine.
+  // without breaking legitimate retries. A fenced confirmation UPDATE gates audit.
   const results = await db.batch([
     db.prepare(
       `UPDATE agent_verifier_secret_quarantine
