@@ -82,7 +82,7 @@ function seedReferralEntitlement(
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
       '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?)
-  `).run(orderId, productId, sourceCurrency, orderStatus);
+  `).run(orderId, productId, sourceCurrency, "accepted");
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -92,6 +92,10 @@ function seedReferralEntitlement(
     ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
       'commission-split-v2-50-20-20-10')
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
+
+  if (orderStatus === "fulfilled") {
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+  }
 
   db.query(`
     INSERT INTO referral_tree_rewards (
