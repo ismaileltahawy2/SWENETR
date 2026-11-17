@@ -354,3 +354,11 @@ The referral settlement writer accepts only a merchant actor matching the fulfil
 The architecture branch's referral semantics are consistent with the recorded owner decisions and should be preserved as a domain unit during any future selective integration. The three referral/agent tests found on `main` are not portable evidence: the main referral-writer test references a writer absent from main, while the architecture branch has the corresponding writer and its own 25,866-byte SQLite regression test. The two main verifier tests also reference absent verifier modules/migrations on both inspected refs. Do not cherry-pick these tests alone or infer that their dependencies are implemented. Any integration must move each implementation, its full migration prerequisites, tests and CI harness together after exact-head test proof.
 
 No referral policy, reward amount, reserve state, payout state, or production database was changed during this semantic audit.
+
+### Exact-head status refresh — 2026-11-17
+
+- Architecture review commit `d6b583955aac3ba0e49df36d5f68414a5eff1097`: CircleCI `ci/circleci: verify` is **pending**, not passed.
+- Main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`: CircleCI reports **success**, but the three test/source dependency mismatches in section 16 remain unresolved and the job log/test discovery could not be inspected.
+- Latest compare snapshot: architecture branch 7,701 commits ahead of main; main 60 commits ahead; merge base unchanged at `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+
+Do not infer architecture-branch acceptance from main's green status. Do not mark the architecture review commit as tested until its own pending check completes.
