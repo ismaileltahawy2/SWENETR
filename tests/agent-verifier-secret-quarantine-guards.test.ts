@@ -107,6 +107,39 @@ describe("verifier secret quarantine durable guards", () => {
     expect(() => db?.query("UPDATE agent_verifier_secret_quarantine SET status='pending',recovered_at_epoch_seconds=NULL WHERE credential_reference=?")
       .run(input.credentialReference)).toThrow(/cannot regress/);
   });
+  test("rolls back verifier quarantine metadata when its audit append fails", async () => {
+    db = new Database(":memory:");
+    db.exec(readMigration("0240_agent_workload_secret_quarantine.sql"));
+    db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
+    db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
+    db.exec(recoveryTimeMigration);
+    db.exec(`
+      CREATE TABLE agent_audit_events (
+        event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
+        event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
+        payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+      );
+      CREATE TRIGGER fail_verifier_quarantine_audit
+      BEFORE INSERT ON agent_audit_events
+      WHEN NEW.event_type='agent.verifier_secret_quarantined'
+      BEGIN SELECT RAISE(ABORT,'injected verifier quarantine audit failure'); END;
+    `);
+    const adapter = makeD1Adapter(db);
+    await expect(recordAgentVerifierSecretQuarantine(adapter, {
+      credentialReference:"verifier-secret:audit-failure",
+      verifierId:"verifier:audit-failure",
+      verifierVersion:"1.0.0",
+      credentialVersion:1,
+      actorUserId:"owner:test",
+      reasonCode:"provision_cleanup_failed",
+      nowEpochSeconds:120,
+    })).rejects.toThrow(/injected verifier quarantine audit failure/);
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_quarantine").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events").get())
+      .toEqual({count:0});
+  });
+
   test("rejects recovery timestamps earlier than the first failure for both quarantine families", () => {
     db = new Database(":memory:");
     db.exec(readMigration("0240_agent_workload_secret_quarantine.sql"));
