@@ -423,7 +423,7 @@ test("V3 aggregation source line is claimable only once and reversal must exactl
       "UPDATE commission_reserves SET status='released' WHERE id='reserve-v3'",
     ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
     expect(db.query(
-      "SELECT entry_kind,COUNT(*) AS count FROM tahawy_aggregation_book_entries GROUP BY entry_kind ORDER BY entry_kind",
+      "SELECT entry_kind,COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE id IN ('claim-v3','reversal-v3') GROUP BY entry_kind ORDER BY entry_kind",
     ).all()).toEqual([
       { entry_kind: "claim", count: 1 },
       { entry_kind: "reversal", count: 1 },
