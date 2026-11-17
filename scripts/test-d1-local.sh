@@ -47,21 +47,21 @@ done
 EXPECTED_MIGRATIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
   MIGRATION_NAME="${MIGRATION_FILE##*/}"
-  printf '%s\\n' "${MIGRATION_NAME%.sql}"
+  printf '%s\n' "${MIGRATION_NAME%.sql}"
 done | LC_ALL=C sort)"
-ACTUAL_MIGRATIONS="$(printf '%s\\n' "$MIGRATION_LEDGER" |
+ACTUAL_MIGRATIONS="$(printf '%s\n' "$MIGRATION_LEDGER" |
   grep -Eo '[0-9]+_[A-Za-z0-9_-]+' |
   LC_ALL=C sort -u || true)"
 if [[ "$ACTUAL_MIGRATIONS" != "$EXPECTED_MIGRATIONS" ]]; then
   echo "D1 migration ledger does not exactly match checked-in migration filenames." >&2
-  diff -u <(printf '%s\\n' "$EXPECTED_MIGRATIONS") <(printf '%s\\n' "$ACTUAL_MIGRATIONS") || true
+  diff -u <(printf '%s\n' "$EXPECTED_MIGRATIONS") <(printf '%s\n' "$ACTUAL_MIGRATIONS") || true
   exit 1
 fi
 
 # PRAGMA foreign_key_check returns rows; merely placing it in a migration does not
 # make a migration runner fail when violations exist. Assert the final D1 schema.
 FOREIGN_KEY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM pragma_foreign_key_check) THEN 'FOREIGN_KEY_VIOLATIONS' ELSE 'FOREIGN_KEY_CHECK_OK' END AS result;")"
-printf '%s\\n' "$FOREIGN_KEY_CHECK"
+printf '%s\n' "$FOREIGN_KEY_CHECK"
 printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
   echo "D1 smoke check failed: migrated schema contains foreign-key violations" >&2
   exit 1
@@ -123,14 +123,14 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
 # Verify effective trigger bodies, not only trigger-name presence. This catches
 # CREATE TRIGGER IF NOT EXISTS collisions that leave an earlier body installed.
 RESERVE_TERMINAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_terminal_status_immutable';")"
-printf '%s\\n' "$RESERVE_TERMINAL_TRIGGER_SQL"
+printf '%s\n' "$RESERVE_TERMINAL_TRIGGER_SQL"
 printf '%s' "$RESERVE_TERMINAL_TRIGGER_SQL" | grep -Fq "OLD.status IN ('released', 'reversed')" || {
   echo "D1 smoke check failed: reserve terminal guard does not protect both released and reversed states" >&2
   exit 1
 }
 
 STOCKOUT_NOTIFICATION_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_identity_immutable';")"
-printf '%s\\n' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL"
+printf '%s\n' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL"
 for REQUIRED_SQL in "OLD.kind='stockout_referral'" "OLD.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
   printf '%s' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: scoped stockout notification identity guard is missing $REQUIRED_SQL" >&2
@@ -336,7 +336,7 @@ printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
 # migrations 0171-0180 and installed their production SQL objects.
 for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_referral_v3_tahawy_holds commission_referral_v3_tahawy_hold_lines commission_referral_v3_tahawy_only_settlements commission_referral_v3_tahawy_only_pool_transfers commission_referral_v3_tahawy_only_settlement_lines commission_reserves; do
   V3_TAHAWY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
-  printf '%s\\n' "$V3_TAHAWY_TABLE_CHECK"
+  printf '%s\n' "$V3_TAHAWY_TABLE_CHECK"
   printf '%s' "$V3_TAHAWY_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: V3 TAHAWY source table $TABLE is missing" >&2
     exit 1
@@ -346,7 +346,7 @@ done
 
 for COLUMN in tahawy_hold_id; do
   V3_HOLD_REFERENCE_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_referral_v3_settlements') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$V3_HOLD_REFERENCE_COLUMN_CHECK"
+  printf '%s\n' "$V3_HOLD_REFERENCE_COLUMN_CHECK"
   printf '%s' "$V3_HOLD_REFERENCE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: V3 settlement TAHAWY hold reference column $COLUMN is missing" >&2
     exit 1
@@ -355,7 +355,7 @@ done
 
 for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source_amount_minor source_currency source_minor_digits compensates_entry_id; do
   V3_TAHAWY_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('tahawy_aggregation_book_entries') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$V3_TAHAWY_COLUMN_CHECK"
+  printf '%s\n' "$V3_TAHAWY_COLUMN_CHECK"
   printf '%s' "$V3_TAHAWY_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: TAHAWY aggregation source column $COLUMN is missing" >&2
     exit 1
@@ -365,7 +365,7 @@ done
 
 for TRIGGER in trg_referral_v3_tahawy_only_settlement_commit_guard trg_referral_v3_tahawy_only_line_insert_guard trg_tahawy_v3_tahawy_only_claim_hold_guard; do
   CASHLESS_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$CASHLESS_TAHAWY_TRIGGER_CHECK"
+  printf '%s\n' "$CASHLESS_TAHAWY_TRIGGER_CHECK"
   printf '%s' "$CASHLESS_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: cashless TAHAWY V3 guard $TRIGGER is missing" >&2
     exit 1
@@ -373,7 +373,7 @@ for TRIGGER in trg_referral_v3_tahawy_only_settlement_commit_guard trg_referral_
 done
 
 CASHLESS_BOOK_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='tahawy_aggregation_book_entries';")"
-printf '%s\\n' "$CASHLESS_BOOK_SCHEMA_CHECK"
+printf '%s\n' "$CASHLESS_BOOK_SCHEMA_CHECK"
 printf '%s' "$CASHLESS_BOOK_SCHEMA_CHECK" | grep -Fq 'referral_v3_tahawy_only_settlement_line' || {
   echo "D1 smoke check failed: account aggregation book does not accept the cashless V3 source type" >&2
   exit 1
@@ -388,7 +388,7 @@ printf '%s' "$TAHAWY_REVERSAL_INDEX_CHECK" | grep -Fq 'uq_tahawy_aggregation_sin
 
 for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_aggregation_reversal_matches_claim trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete trg_referral_v3_enrollment_requires_positive_pool trg_referral_v3_tahawy_hold_insert_guard trg_referral_v3_tahawy_hold_line_insert_guard trg_referral_v3_tahawy_hold_commit_guard trg_referral_v3_tahawy_hold_facts_immutable trg_referral_v3_tahawy_hold_no_delete trg_referral_v3_tahawy_hold_line_immutable trg_referral_v3_tahawy_hold_line_no_delete trg_referral_v3_settlement_requires_tahawy_hold trg_referral_v3_settlement_tahawy_hold_reference_immutable; do
   V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
+  printf '%s\n' "$V3_TAHAWY_TRIGGER_CHECK"
   printf '%s' "$V3_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: V3 TAHAWY source/reserve guard $TRIGGER is missing" >&2
     exit 1
@@ -396,7 +396,7 @@ for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggre
 done
 
 V3_SETTLEMENT_COMMIT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_commit_guard';")"
-printf '%s\\n' "$V3_SETTLEMENT_COMMIT_GUARD_SQL"
+printf '%s\n' "$V3_SETTLEMENT_COMMIT_GUARD_SQL"
 for REQUIRED_SQL in 'source_mechanism_tahawy' 'ROW_NUMBER() OVER' 'arbitrary-precision TAHAWY source-pool conservation'; do
   printf '%s' "$V3_SETTLEMENT_COMMIT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: V3 settlement commit guard is missing $REQUIRED_SQL" >&2
@@ -406,7 +406,7 @@ done
 
 
 TAHAWY_ONLY_HOLD_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_insert_guard';")"
-printf '%s\\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
+printf '%s\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
 for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'fulfilled'; do
   printf '%s' "$TAHAWY_ONLY_HOLD_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold guard is missing $REQUIRED_SQL" >&2
@@ -416,7 +416,7 @@ done
 
 
 V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_requires_tahawy_hold';")"
-printf '%s\\n' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL"
+printf '%s\n' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL"
 for REQUIRED_SQL in 'NEW.tahawy_hold_id' "h.status='held'" 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy'; do
   printf '%s' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: mixed-unit V3 settlement hold link is missing $REQUIRED_SQL" >&2
@@ -425,7 +425,7 @@ for REQUIRED_SQL in 'NEW.tahawy_hold_id' "h.status='held'" 'vertical_source_pool
 done
 
 TAHAWY_ONLY_HOLD_COMMIT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_commit_guard';")"
-printf '%s\\n' "$TAHAWY_ONLY_HOLD_COMMIT_SQL"
+printf '%s\n' "$TAHAWY_ONLY_HOLD_COMMIT_SQL"
 for REQUIRED_SQL in 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy' 'commission_referral_v3_tahawy_hold_lines'; do
   printf '%s' "$TAHAWY_ONLY_HOLD_COMMIT_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold commit guard is missing $REQUIRED_SQL" >&2
@@ -442,7 +442,7 @@ printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at 
 
 
 V3_TAHAWY_CLAIM_HOLD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
-printf '%s\\n' "$V3_TAHAWY_CLAIM_HOLD_SQL"
+printf '%s\n' "$V3_TAHAWY_CLAIM_HOLD_SQL"
 for REQUIRED_SQL in 'commission_referral_v3_tahawy_holds' 'commission_referral_v3_tahawy_hold_lines' "h.status='held'" 'source_mechanism_tahawy'; do
   printf '%s' "$V3_TAHAWY_CLAIM_HOLD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY aggregation claim does not require its independent hold ($REQUIRED_SQL)" >&2
@@ -451,14 +451,14 @@ for REQUIRED_SQL in 'commission_referral_v3_tahawy_holds' 'commission_referral_v
 done
 
 V3_RESERVE_CONSERVATION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
-printf '%s\\n' "$V3_RESERVE_CONSERVATION_SQL"
+printf '%s\n' "$V3_RESERVE_CONSERVATION_SQL"
 printf '%s' "$V3_RESERVE_CONSERVATION_SQL" | grep -Fq 'vertical_source_pool_minor+s.horizontal_source_pool_minor' || {
   echo "D1 smoke check failed: V3 TAHAWY reserve conservation guard does not reconcile both source pools" >&2
   exit 1
 }
 
 V3_RESERVE_LOCK_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_locks_referral_reserve_update';")"
-printf '%s\\n' "$V3_RESERVE_LOCK_SQL"
+printf '%s\n' "$V3_RESERVE_LOCK_SQL"
 for LOCKED_FIELD in 'NEW.status' 'NEW.bucket_key' 'NEW.reason' 'NEW.allocation_id' 'NEW.amount_minor'; do
   printf '%s' "$V3_RESERVE_LOCK_SQL" | grep -Fq "$LOCKED_FIELD" || {
     echo "D1 smoke check failed: V3 TAHAWY reserve lock does not protect $LOCKED_FIELD" >&2
@@ -470,7 +470,7 @@ done
 # Agent control-plane schema smoke checks. These run only against the local test D1.
 for TABLE in agent_registry agent_workload_identities agent_capability_definitions agent_capability_grants agent_policy_decisions agent_approval_records agent_approval_events agent_audit_events; do
   AGENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
-  printf '%s\\n' "$AGENT_TABLE_CHECK"
+  printf '%s\n' "$AGENT_TABLE_CHECK"
   printf '%s' "$AGENT_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: agent control-plane table $TABLE is missing" >&2
     exit 1
@@ -479,7 +479,7 @@ done
 
 for TRIGGER in trg_agent_capability_grant_insert_guard trg_agent_capability_grant_update_guard trg_agent_capability_grant_revoke_descendants trg_agent_workload_status_revokes_grants trg_agent_registry_suspend_revokes_authority trg_agent_audit_events_no_update trg_agent_audit_events_no_delete; do
   AGENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$AGENT_TRIGGER_CHECK"
+  printf '%s\n' "$AGENT_TRIGGER_CHECK"
   printf '%s' "$AGENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: agent control-plane guard $TRIGGER is missing" >&2
     exit 1
