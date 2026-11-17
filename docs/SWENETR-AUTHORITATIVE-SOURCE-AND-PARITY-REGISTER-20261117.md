@@ -93,3 +93,44 @@ The original Trade API export list above has **13** functions. The GitHub workin
 - **NOT AUTHORIZED:** no source sync, deployment, database migration, production data operation or public exposure.
 
 **Current A0 conclusion:** the primary Trade source and GitHub working branch are materially different code lines. Continue with a controlled source-to-target map; do not describe them as identical or mirror them automatically.
+
+
+## 8. Expanded path, route and migration comparison — 2026-11-17
+
+A recursive GitHub tree at branch HEAD `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9` and the primary Trade checkout inventory were compared by directory and route filename.
+
+| Inventory | Trade primary checkout | GitHub working branch |
+|---|---:|---:|
+| Total tracked/blob files | 654 | 1,286 |
+| Application source files | 165 | 310 |
+| Test files | 5 | 157 |
+| SQL migrations | 5 | 234 |
+| Documentation files in app docs/docs | 7 | 108 |
+| Application route files (excluding route README) | 11 | 15 |
+
+GitHub-only route files observed: `account.tsx`, `agent-approvals.tsx`, `agents.tsx`, `developer.tsx`. These represent additional route surfaces, not proof of complete user journeys or production authorization.
+
+### Migration hash comparison
+
+The first five Trade migration filenames and their Git blob hashes were compared against same-name files in GitHub:
+
+| Migration | Trade blob SHA | GitHub same-name blob SHA | Result |
+|---|---|---|---|
+| `0001_init.sql` | `16eb903716bcccadf5656e5ff20f4d454ef3cf91` | `16eb903716bcccadf5656e5ff20f4d454ef3cf91` | Exact match |
+| `0002_commerce_core.sql` | `f1fddada2c72223355da6f8d45e7f9c13a9af04d` | `95a63b71fc0a104f79212d435bc4eb647e2c94d3` | **Different content** |
+| `0003_rate_limits.sql` | `0a17af725b014254f8f9be5791f9c5e1cc24b837` | `0a17af725b014254f8f9be5791f9c5e1cc24b837` | Exact match |
+| `0004_storefront_taxonomy_feedback.sql` | `3763d140a82fcf27e62d713f79d28021e1f67dce` | `3763d140a82fcf27e62d713f79d28021e1f67dce` | Exact match |
+| `0005_integrity_guards.sql` | `f604aae28b7d40bc3fdfb443d04fbdb60a298cba` | No same-name file | Trade-only filename |
+
+GitHub's migration `0005` is instead `0005_merchant_association_pool.sql`. Consequently, migration identity cannot be inferred from matching numeric prefixes. Three of the first four common files match byte-for-byte; `0002` differs, and the fifth migration diverges in both name and purpose.
+
+**P0 conclusion:** a migration sequence copied or replayed across these sources could silently skip or misapply schema changes because migration runners track filenames. Treat the two histories as separate lineages. The prior Trade audit says Trade live D1 recorded `0001`–`0004` applied and `0005_integrity_guards.sql` not applied at the time of that read-only observation; this is a dated operational snapshot, not a current live re-check.
+
+### A0 status refinement
+
+- Path/route/migration directory counts: **SOURCE-OBSERVED**.
+- Selected migration content identity: **HASH-VERIFIED**.
+- Full path-by-path same/changed/only-one-side report: **OPEN**.
+- Full schema-object comparison (tables, columns, indexes, triggers, constraints, FKs): **OPEN**.
+- Live Trade D1 migration ledger re-check: **NOT PERFORMED** in this pass.
+- No migration, deployment, source sync or live database operation was performed.
