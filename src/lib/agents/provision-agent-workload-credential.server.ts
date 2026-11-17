@@ -6,6 +6,7 @@
  * material. The bearer token is returned once and must be delivered securely.
  */
 import type { D1Database } from "@cloudflare/workers-types";
+import { recordAgentWorkloadSecretQuarantine } from "./record-agent-workload-secret-quarantine.server";
 
 export interface AgentWorkloadSecretStore {
   put(input: { reference: string; secret: Uint8Array; workloadId: string; agentId: string; credentialVersion: number }): Promise<void>;
@@ -201,7 +202,20 @@ export async function provisionAgentWorkloadCredential(
         try {
           await secretStore.delete({ reference: credentialReference });
         } catch {
-          throw new Error("Credential provisioning failed and secret cleanup is unconfirmed; quarantine secret reference: " + credentialReference);
+          try {
+            await recordAgentWorkloadSecretQuarantine(db, {
+              credentialReference,
+              workloadId,
+              agentId: input.agentId,
+              credentialVersion,
+              actorUserId: input.actorUserId,
+              reasonCode: "provision_cleanup_failed",
+              nowEpochSeconds: now,
+            });
+          } catch {
+            throw new Error("Credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed; reference: " + credentialReference);
+          }
+          throw new Error("Credential provisioning failed; secret cleanup is unconfirmed; quarantine the secret reference has been durably recorded: " + credentialReference);
         }
       }
       throw error;
