@@ -1134,3 +1134,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Additional P0 owner gate:** V2 broad-mechanism allocation can transfer the combined referral pool to the only available vertical/horizontal mechanism, while the 2026-11-05 policy text says vertical and horizontal pools never transfer to each other. This joins the existing tree-weighting and referral-pool wording conflicts. No referral allocator change or V3 activation until the owner confirms the controlling rule.
 
 **A3 status:** financial flow and ledger ownership are mapped at architecture level. Full SQL writer/trigger inventory, current live V2 vs opt-in V3 state diagram, compensation executor, restatement/receivable legal basis and end-to-end hosted D1 acceptance remain OPEN.
+
+
+## A4 agent-to-domain authority map — first pass — 2026-11-17
+
+[SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) maps the 14 specified agent families to allowed read/preparation scopes, owning business contexts, conceptual server-only command contracts and risk tiers R0–R5.
+
+**Key finding:** the repository contains a substantial agent control-plane foundation, but its current API/UI is mainly registry, grant, approval, reviewer, health and credential administration. No complete set of operational specialist agents or approved commerce/finance domain adapters is evidenced. Agent execution must not fabricate browser sessions or write domain tables directly.
+
+**A4 status:** capability-to-domain target map created. Current API export authorization/table-touch inventory, adapter implementation, production workload/grant provisioning and provider rehearsal remain OPEN.
