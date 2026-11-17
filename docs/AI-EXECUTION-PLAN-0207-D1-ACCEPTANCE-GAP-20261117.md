@@ -49,3 +49,11 @@ The ordinary Verify workflow runs the Bun test suite but does not invoke `bun ru
 This review identifies a verification coverage gap; it does not establish that migration 0207 is defective. No migration, runtime source, test, workflow, database, policy, scheduler, dispatch, commerce/financial behavior, merge or deployment was changed or executed as part of this review.
 
 **Next safe action:** extend the local-only D1 acceptance harness and add a Wrangler-level upgrade fixture before treating the capability/resource parity repair as verified.
+
+## 5. Local harness enhancement (2026-11-17)
+
+The local-only `scripts/test-d1-local.sh` now checks the stored SQL definitions of both 0207 AI plan triggers, not only their names. It asserts all nine registered capability identifiers appear in the content guard and all seven resource-type values appear in the capability/resource guard. These checks execute through Wrangler with `--local` and the test-only configuration.
+
+This is a test-harness change, not execution evidence. The latest observed CircleCI status for the harness change is **failure** (commit `b7b5034187c3fc12a7f3c9ed3253ea3111f89a2b`). The available GitHub integration exposes the status and CircleCI job URL but not the CircleCI job log, so the cause has not been established. Do not infer a test failure or a code failure from the status alone.
+
+The harness has not been run in this session. The next action is to inspect the CircleCI job log directly, correct the evidenced cause, then run the local D1 harness in a supported environment.
