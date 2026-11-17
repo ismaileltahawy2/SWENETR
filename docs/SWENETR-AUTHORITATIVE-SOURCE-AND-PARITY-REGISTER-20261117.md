@@ -248,3 +248,21 @@ The 13 shared export names are not proof of contract parity: the registration, o
 ### Migration filename identity and duplicate prefixes
 
 The GitHub branch has repeated numeric prefixes: `0116`, `0117`, `0118`, `0119`, `0122` and `0123`, as well as historical gaps. The migration runner's identity must be treated as the **full filename**, not its numeric prefix. Do not sort, rename or renumber these files to create a visually sequential series. A migration map must preserve the exact lexical/application order and all same-prefix files as separate schema events.
+
+
+### 10.5 UI, metadata and test deltas
+
+| File | Trade source | GitHub branch | Observed architectural impact |
+|---|---|---|---|
+| `src/routes/index.tsx` | 963 lines; imports scroll-scrub landing, language catalog/category labels, basic product/merchant/stats and guest order APIs | 1,140 lines; imports buyer-paid commission pricing, indicative CBE display, stockout route options/journey and public commerce APIs | Public landing becomes a richer commerce route; order fee disclosure, FX display and stockout route UI are branch-only |
+| `src/routes/dashboard.tsx` | 441 lines; product create/delete, merchant dashboard, logout, order status | 645 lines; adds stockout referral creation/candidate/history and notification APIs | Merchant operations expanded; restock API still has no dashboard import |
+| `src/routes/login.tsx` | 33 lines; role selection and basic register/login | 35 lines; registration submits referral code and redirects customer to `/account` | Referral ancestry registration and customer settings route are branch-only |
+| `src/routes/app.tsx` | Loads the Higgsfield `CustomTemplate` with preview mode | Redirects `/app` to `/dashboard` because generic template is not the SWENETR OS | Explicitly removes a generic app surface from the product route |
+| `src/app-meta.json` | OG/favicons under `/assets/landing/`; includes draft English tagline | OG/favicons under `/brand/`; shorter Arabic description | Asset path and metadata provenance changed; verify every referenced asset exists in the target build |
+| `src/layouts/custom.tsx` | 365 lines | 366 lines | One-line-scale structural difference; still Higgsfield generic workspace code and not proof of a completed SWENETR Store OS |
+| `src/scroll-scrub-scenes.ts` | Brand story references desktop/mobile route videos and staged posters | Uses a CSS scroll-storytelling description and revised black/gold theme; comment says no paid video generation in zero-budget first release | Cost-aware design direction changed; current homepage import path must be the source of truth for whether this data is used |
+| `src/styles.css` | 707 lines / 85,054 bytes | 749 lines / 90,189 bytes | Design system/CSS materially changed; visual QA is still required |
+| `tests/commerce-security.test.ts` | 19 lines / 972 bytes | 855 lines / 55,447 bytes | Security contract coverage substantially expanded in GitHub; not executed by this parity review |
+| `tests/landing-contract.test.ts` | 109 lines / 5,741 bytes | 102 lines / 4,930 bytes | Landing contract changed; source presence does not prove test pass |
+
+Trade `src/server.ts` is 57 lines / 1,983 bytes. GitHub's version is 107 lines and preserves the same request fetch error-normalization/security-header wrapper while adding only the gated scheduled mission-recovery and secret-quarantine jobs described above.
