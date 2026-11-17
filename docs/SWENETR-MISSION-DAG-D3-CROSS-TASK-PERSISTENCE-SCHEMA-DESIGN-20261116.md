@@ -516,3 +516,20 @@ No source or runtime behavior changed. This finding extends the open policy-rele
 #### 5.14.1 Action-manifest admission also resolves the current registry
 
 A targeted follow-up of `src/lib/ai/action-manifest-contract.ts` confirmed that `validateAiActionManifest` first checks manifest/task policy-version string equality, then looks up the capability with `Object.values(AGENT_CAPABILITIES).find(...)`. It does not resolve the manifest's policy version to a historical capability snapshot. The action-command registry is currently empty and the returned manifest decision is explicitly `dispatchable: false`; this finding does not imply an active action execution path. It does mean that any future command registration must be gated on the same immutable release-resolution contract, not only on the action manifest digest or task string equality.
+
+
+### 5.15 Migration filename sequence audit — 2026-11-17
+
+A complete filename inventory of the 213 checked-in SQL migrations on this branch found the highest numeric prefix is 0206 and the following duplicated prefixes already exist:
+
+- 0116: 2 files
+- 0117: 2 files
+- 0118: 3 files
+- 0119: 2 files
+- 0122: 2 files
+- 0123: 2 files
+- 0180: 2 files
+- 0201: 2 files
+- 0202: 2 files
+
+Missing numeric prefixes in the range 0001–0206 are 0054, 0133 and 0142. The next unused prefix is 0207, but uniqueness alone does not prove migration safety. Wrangler's actual lexical application order and the local D1 migration ledger must be checked; do not infer that the numeric prefix is a global ordering guarantee. A new migration must be tested both from a clean local D1 database and as an upgrade after the existing 0192/0196 triggers have already been applied. The checked-in local D1 harness is fail-closed to its placeholder local database, but no migration run was performed in this review.
