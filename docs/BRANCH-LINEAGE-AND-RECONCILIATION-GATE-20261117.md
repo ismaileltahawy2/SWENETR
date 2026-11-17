@@ -175,3 +175,43 @@ The architecture branch's repository-status file is more explicit that much of i
 4. Build a migration compatibility matrix: clean-install, upgrade-from-each-supported-baseline, idempotence/reapply behavior, and rollback/forward-fix strategy. SQLite DDL rollback assumptions must be verified, not presumed.
 5. Reconcile the README and repository-status readiness language with a dated, exact-commit status before any release claim.
 6. No D1 access, migration execution, restore, deploy, or branch merge was performed in this review.
+
+## 12. Migration filename collision and replay-order review
+
+A filename-level audit of the 214 architecture-branch migrations found nine duplicated numeric prefixes:
+
+- `0116`: stockout receiver guard / TAHAWY source reservation.
+- `0117`: stockout notification-status guard / TAHAWY fulfilled-order claim guard.
+- `0118`: Association TAHAWY remainder / stockout notification identity / stockout notification append-only.
+- `0119`: notification audit-scope guards / TAHAWY source-amount requirement.
+- `0122`: Association three-sale eligibility / referral reserve reclassification ledger.
+- `0123`: referral reserve conservation view and guards / stockout real-sales route guard.
+- `0180`: Association in-stock product guard / referral-tree payout disabled.
+- `0201`: AI action-manifest ledger / completed-read output guard.
+- `0202`: AI exact completed-read evidence guard / stockout route-hop three-sale guard.
+
+There are also absent numeric prefixes `0054`, `0133`, `0142`, and `0208`. A missing number is not, by itself, a broken migration: the D1 migration ledger records full migration names, not a requirement that every integer be present. Likewise, the duplicate prefixes do not prove a collision in the full migration names; all 214 filenames are distinct.
+
+### Specific same-object interaction
+
+The two `0118` stockout-notification migrations both declare `trg_stockout_notification_identity_immutable`. The append-only migration also adds a no-delete trigger. The following `0119_scope_notification_audit_guards.sql` explicitly drops and recreates both notification triggers with a narrower route-linked scope. This is a deliberate correction sequence, but it creates a dependency on the migration runner applying the full filenames in the intended deterministic order. The `0118` Association migration and the other duplicate-prefix pairs create separate objects.
+
+### Harness coverage and remaining proof
+
+The architecture branch's `scripts/test-d1-local.sh` does the following when actually run:
+
+1. applies migrations to the test-only local Wrangler D1 database;
+2. applies them a second time to check that the migration ledger prevents reruns;
+3. lists the D1 migration ledger;
+4. checks that every checked-in SQL filename is recorded in `d1_migrations`;
+5. checks selected schema columns, tables, views and triggers.
+
+The script does **not** independently assert a canonical migration execution order for duplicate numeric prefixes, nor does it include an upgrade fixture for every supported pre-existing schema baseline in the inspected section. The second apply checks no-op behavior, not upgrade correctness. The harness has not been executed in this review; CircleCI was pending for the last checked architecture-branch commit.
+
+### Decision
+
+- Do not renumber existing migrations in place: changing historical migration filenames can make already-applied databases see them as new migrations.
+- Do not add a uniqueness guard for numeric prefixes without first changing the naming convention safely; it would reject the existing history.
+- Keep full migration filenames immutable once applied.
+- Add a deterministic clean-install and upgrade fixture that asserts the resulting D1 schema and critical trigger definitions, and records the applied full filenames.
+- If future migrations are added, allocate a unique, monotonically increasing prefix and verify the repository's migration naming policy before commit.
