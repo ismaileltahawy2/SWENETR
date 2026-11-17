@@ -217,3 +217,5 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Added a regression covering an active verifier credential whose D1 revocation succeeds, whose secret-store deletion fails, and whose subsequent quarantine persistence batch also fails.
 - [x] The initial-revocation error now retains the opaque credential reference so the missing quarantine row can be reconciled manually.
 - [ ] CI execution is pending; this regression has not been run locally in Bun.
+
+- [x] The initial verifier revocation's durable-quarantine success diagnostic also includes the opaque reference, keeping both the "persistence failed" and "persistence succeeded" outcomes actionable.
