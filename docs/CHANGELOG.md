@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Core schema object ownership anchors
+
+- Added `SWENETR-CORE-SCHEMA-OBJECT-OWNERSHIP-20261117.md`, mapping core identity, commerce, order, inventory, commission, referral, Association, TAHAWY, stockout, notification and agent table families to migration anchors and writer responsibilities.
+- Recorded migration 0245's notification table rebuild as a foreign-key/order verification gate and migration 0246's hard-coded `commission-split-v2-50-20-20-10` reclassification guard as a P0 legacy-policy dependency.
+- Recorded V1/V2-only registration tree schema snapshots and the need for a distinct version before implementing owner-directed 1:2:4:8.
+- This remains a partial anchor map, not a complete audit of all 234 SQL files. No D1 replay or production mutation was performed.
+
 ## 2026-11-17 — Commerce API writer ownership inventory
 
 - Added `SWENETR-COMMERCE-API-WRITER-OWNERSHIP-MAP-20261117.md`, a static read/write reference inventory for all 40 commerce server-function exports and their bounded-context responsibilities.
