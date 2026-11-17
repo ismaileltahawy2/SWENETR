@@ -1649,3 +1649,10 @@ Implementation evidence now includes the pure parent/child delegation validator,
 The next critical gap is persistence: current task rows contain parentTaskId only in immutable envelope JSON, with no relational parent foreign key; no delegation grant/revocation evidence table was found in the inspected migration set. Before a scheduler is integrated, D3 must implement and test tenant-safe parent-child linkage and atomic grant/child persistence, or an equivalent dedicated delegation relation. Reuse existing task/plan/result/approval ledgers where sufficient; do not create duplicate scheduler or task ledgers.
 
 **Verification:** exact PR HEAD `39003fb2bf37d7e2873ceb2efea4197d4c3ad911` passed CircleCI `ci/circleci: verify`. This is repository CI evidence only, not production D1, live scheduler, agent dispatch, or command execution evidence.
+
+## Repository branch-lineage reconciliation gate — 2026-11-17
+
+GitHub's exact comparison of `docs/core-architecture-boundary-map-20261114` with `main` reports a diverged history (60 commits ahead on `main`, 7,675 behind on the architecture branch, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`). This is not a safe fast-forward assumption. Keep the branches isolated; do not merge, rebase, cherry-pick, or copy overlapping source automatically.
+
+The evidence and ordered reconciliation gate are recorded in [Branch Lineage and Reconciliation Gate](./BRANCH-LINEAGE-AND-RECONCILIATION-GATE-20261117.md). Next priority is a path-level ownership/overlap inventory, followed by a selective integration map. Canonical-branch selection and branch-topology changes require explicit owner approval. A passing CI status on `main` does not validate this architecture branch or production D1.
+
