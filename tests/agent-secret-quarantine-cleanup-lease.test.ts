@@ -526,7 +526,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
           leaseClaimTimes.push(lease.claimed);
           if (reference === "verifier:scheduled:2") throw new Error("verifier secret store unavailable");
         }},
-    },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4});
+    },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4,nowEpochSeconds:schedulerStartedAt});
 
     expect(summary).toEqual({
       examined:4,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:2,
@@ -537,7 +537,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     ]);
     expect(leaseDurations).toEqual([120,120,120,120]);
     const schedulerFinishedAt = (db.query("SELECT unixepoch() AS now").get() as {now:number}).now;
-    expect(leaseClaimTimes.every(claimedAt => claimedAt >= schedulerStartedAt && claimedAt <= schedulerFinishedAt)).toBe(true);
+    expect(leaseClaimTimes).toEqual([schedulerStartedAt,schedulerStartedAt,schedulerStartedAt,schedulerStartedAt]);
+    expect(leaseClaimTimes.every(claimedAt => claimedAt <= schedulerFinishedAt)).toBe(true);
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
