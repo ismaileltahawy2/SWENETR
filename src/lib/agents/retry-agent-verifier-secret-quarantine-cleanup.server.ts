@@ -55,15 +55,15 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     } catch {
       try {
         await recordAgentVerifierSecretQuarantine(db, {
-        credentialReference: input.credentialReference,
-      verifierId: row.verifier_id,
-        verifierVersion: row.verifier_version,
-        credentialVersion: row.credential_version,
-        actorUserId: input.actorUserId,
-        actorPrincipalType: input.actorPrincipalType,
-        reasonCode: row.reason_code,
-        nowEpochSeconds: now,
-      });
+          credentialReference: input.credentialReference,
+          verifierId: row.verifier_id,
+          verifierVersion: row.verifier_version,
+          credentialVersion: row.credential_version,
+          actorUserId: input.actorUserId,
+          actorPrincipalType: input.actorPrincipalType,
+          reasonCode: row.reason_code,
+          nowEpochSeconds: now,
+        });
       } catch {
         throw new Error(
           "Verifier secret cleanup and retry metadata persistence are unconfirmed; reference: " +
@@ -114,7 +114,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
           'agent_verifier_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
       ).bind(
         crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
-        input.idempotencyKey,now,
+        input.idempotencyKey,recoveryNow,
       ),
     ]);
     if (!Array.isArray(results) || results.length !== 2 ||
