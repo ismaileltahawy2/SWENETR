@@ -2270,6 +2270,12 @@ describe("agent task reconciliation evidence migration 0208", () => {
       VALUES ('snapshot:verifier-review','case:verifier-review','task:verifier-review','mission:test',
        'tenant:test',1,'outcome_unknown',? ,?,'policy-v1',1,1,0,1,'{}',?,?,?,?,'snapshot:verifier-review:idem')`)
       .run("2".repeat(64),now,"e".repeat(64),now,now,now);
+    const priorSnapshot=db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:verifier-review'",
+    ).get();
+    const priorEventCount=(db.query(
+      "SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'",
+    ).get() as {count:number}).count;
     db.query(`INSERT INTO agent_effect_verification_evidence
       (verification_id,attempt_id,effect_id,effect_sha256,payload_sha256,verdict,verifier_id,
        verifier_version,source_system,external_reference,observed_at_epoch_seconds,evidence_sha256,
@@ -2285,8 +2291,13 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({status:"blocked"});
     expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
       .toMatchObject({reason_code:"agent_effect_verification_evidence_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id='snapshot:verifier-review'",
+    ).get()).toEqual(priorSnapshot);
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:verifier-review'").get())
       .toEqual({count:1});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
+      .toEqual({count:priorEventCount+1});
   });
 
   test("invalidates ready review when a legacy execution attempt is inserted", async () => {
@@ -2324,6 +2335,12 @@ describe("agent task reconciliation evidence migration 0208", () => {
     insertCase(now);
     insertSnapshot(now,{classification:"no_effect_proven",effectCount:1,evidenceCount:1,
       evidenceJson:JSON.stringify({effects:[{effectId:prepared.effectId,assessment:"not_started_fenced"}],attempts:[],verifications:[]})});
+    const priorSnapshot=db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'",
+    ).get();
+    const priorEventCount=(db.query(
+      "SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'",
+    ).get() as {count:number}).count;
     // A legacy writer that predates the one-shot execution guard may append an attempt
     // after the case was marked ready. The invalidation trigger must fail closed.
     db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
@@ -2339,8 +2356,13 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({status:"blocked"});
     expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
       .toMatchObject({reason_code:"agent_effect_execution_attempts_changed",from_status:"ready_for_review",to_status:"blocked"});
+    expect(db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'",
+    ).get()).toEqual(priorSnapshot);
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'").get())
       .toEqual({count:1});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toEqual({count:priorEventCount+1});
   });
 
   test("invalidates ready review when an execution attempt outcome changes", async () => {
