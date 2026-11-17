@@ -2974,7 +2974,7 @@ INSERT INTO orders (
   }
   const lostAckV3State = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds WHERE order_id='rpc-order-v3-lost-ack')||'|'||(SELECT status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-v3-lost-ack' AND r.bucket_key='referral' LIMIT 1);"]);
-  if (!/1\\|[0-9]+\\|[1-9][0-9]*\\|1\\|reserved/.test(lostAckV3State)) {
+  if (!/1\|[0-9]+\|[1-9][0-9]*\|1\|reserved/.test(lostAckV3State)) {
     throw new Error("Lost-ack V3 settlement retry duplicated or partially wrote destinations or released the reserve: " + lostAckV3State);
   }
   console.log("[http-rpc-security] V3 settlement committed, its HTTP acknowledgement was discarded, and exact owner-RPC replay returned the existing held settlement with reserve unchanged.");
