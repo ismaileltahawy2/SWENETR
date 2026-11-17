@@ -15,7 +15,7 @@ function migratedDatabase() {
   for (const migration of migrations) {
     const sql = readFileSync(join(migrationDirectory, migration), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
-      applyTestMigration(db, name, sql);
+      applyTestMigration(db, migration, sql);
     }
   }
   return db;
