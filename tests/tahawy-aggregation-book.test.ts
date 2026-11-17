@@ -387,8 +387,8 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(db.query(
       "SELECT entry_kind, source_currency, source_minor_digits FROM tahawy_aggregation_book_entries ORDER BY id",
     ).all()).toEqual([
-      { entry_kind: "reversal", source_currency: "USD", source_minor_digits: 2 },
       { entry_kind: "claim", source_currency: "USD", source_minor_digits: 2 },
+      { entry_kind: "reversal", source_currency: "USD", source_minor_digits: 2 },
     ]);
   });
 
