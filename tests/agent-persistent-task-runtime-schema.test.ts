@@ -1921,7 +1921,6 @@ describe("persistent agent task runtime migration 0186", () => {
       .run(approvalId,now,effectExpiry,"approval:human:good:idem",pending.effectId);
     expect(db.query("SELECT status,approval_id FROM agent_effect_intents WHERE effect_id=?").get(pending.effectId))
       .toEqual({status:"authorized",approval_id:approvalId});
-    const workloadPrincipal = {authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const readable = await readAuthorizedAgentEffect(makeD1Adapter(db),workloadPrincipal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,
