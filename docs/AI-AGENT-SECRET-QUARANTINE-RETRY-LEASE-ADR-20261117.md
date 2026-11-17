@@ -129,3 +129,12 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Corrected the adapter to return the full success shape for each `run()`, including statements executed through the test adapter's `batch()` implementation.
 - [ ] The correction commit `0deb4522d8c19f1a4e2cbbe6e8f11882ca6702f2` has CircleCI pending at the last status check. Do not mark the regression suite green until that exact commit reports success.
 - [ ] Local Bun execution and hosted D1 verification remain outstanding.
+
+
+### Expired-lease overlapping delete regression — 2026-11-17
+
+- [x] Added a deterministic SQLite-backed regression in `tests/agent-secret-quarantine-cleanup-lease.test.ts` for both workload and verifier cleanup paths.
+- [x] The test holds the first external delete open beyond its 120-second lease, allows a second worker to claim the expired lease and enter a second idempotent delete, then completes the two workers in both possible orders.
+- [x] Assertions require exactly one pending-to-recovered transition, exactly one recovery audit event, both callers to distinguish `recovered` from `already_recovered`, and the final lease row to be released. Existing lease tests separately assert stale-token release fencing.
+- [ ] New regression commit `8d9d7df40b57e8ea5ecf033017113ab5fe84d6de` is CircleCI-pending at the last status check. This test is authored but not yet executed locally or confirmed by CI.
+- [ ] The test simulates overlapping idempotent delete calls; it does not replace adapter-specific timeout/renewal verification or hosted D1 transaction testing.
