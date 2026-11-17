@@ -566,7 +566,7 @@ for REQUIRED_QUARANTINE_FIELD in 'credential_reference' 'verifier_id' 'verifier_
 done
 
 CLEANUP_LEASE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='agent_secret_quarantine_cleanup_leases';")"
-printf '%s\\n' "$CLEANUP_LEASE_SCHEMA_CHECK"
+printf '%s\n' "$CLEANUP_LEASE_SCHEMA_CHECK"
 for REQUIRED_LEASE_FIELD in 'secret_kind' 'credential_reference' 'lease_token' 'lease_expires_at_epoch_seconds' 'claimed_at_epoch_seconds'; do
   printf '%s' "$CLEANUP_LEASE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_LEASE_FIELD" || {
     echo "D1 smoke check failed: quarantine cleanup lease table is missing $REQUIRED_LEASE_FIELD" >&2
