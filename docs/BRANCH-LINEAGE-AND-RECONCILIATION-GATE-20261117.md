@@ -120,3 +120,16 @@ The main-side `tests/referral-settlement-writer-sqlite.test.ts` imports `../src/
 - The path-inventory commit `f864352696e0815f36df78102ac38a2fa24b1d38` had no status entry at the time it was checked.
 
 These statuses are per-commit. No test suite was run locally in this session, and no D1 migration/restore was executed.
+
+## 9. Server-function surface comparison
+
+A static export-name inventory of `src/lib/api/commerce.functions.ts` found:
+
+- `main`: 13 exported symbols.
+- Architecture branch: 38 exported symbols.
+- All 13 main exports also exist by name on the architecture branch.
+- The architecture branch has 25 additional exports, including AI task history/events/results/audit, supplier preparation, approval queue and approval recording, admin task listing, read-only commerce-resource access, notifications, stockout route discovery/creation, merchant stock replenishment, canonical-product review, referral reserve settlement, and owner-only Budget Surplus/project-share controls.
+
+This is a **surface inventory only**. Matching export names do not prove matching schemas, authorization, transport registration, or semantics. The architecture branch's wider API surface has corresponding server-boundary and route/test work that must not be dropped by replacing the file with the smaller main version.
+
+The architecture branch is therefore not merely a documentation-only variant of main. Its commerce API, merchant workflow and agent-control-plane surfaces are materially broader, while main has a newer independent verifier-credential/quarantine test line. Reconciliation must preserve both sides' domain-specific evidence rather than selecting one branch based on recency or default-branch status.
