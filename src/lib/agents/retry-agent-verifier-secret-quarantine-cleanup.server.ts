@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
 
 export interface AgentVerifierQuarantineSecretDeleter {
   delete(input: { reference: string }): Promise<void>;
@@ -17,15 +18,29 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid verifier quarantine recovery timestamp.");
   const row = await db.prepare(
-    `SELECT verifier_id,verifier_version,credential_version,status
+    `SELECT verifier_id,verifier_version,credential_version,reason_code,status
      FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1`,
   ).bind(input.credentialReference).first<{
-    verifier_id:string; verifier_version:string; credential_version:number; status:string;
+    verifier_id:string; verifier_version:string; credential_version:number;
+    reason_code:"provision_cleanup_failed"|"revocation_cleanup_failed"; status:string;
   }>();
   if (!row) return { status: "not_found" };
   if (row.status === "recovered") return { status: "already_recovered" };
 
-  await secretStore.delete({ reference: input.credentialReference });
+  try {
+    await secretStore.delete({ reference: input.credentialReference });
+  } catch {
+    await recordAgentVerifierSecretQuarantine(db, {
+      credentialReference: input.credentialReference,
+      verifierId: row.verifier_id,
+      verifierVersion: row.verifier_version,
+      credentialVersion: row.credential_version,
+      actorUserId: input.actorUserId,
+      reasonCode: row.reason_code,
+      nowEpochSeconds: now,
+    });
+    throw new Error("Verifier secret cleanup remains unconfirmed; durable quarantine retry metadata was updated.");
+  }
   const details = JSON.stringify({
     verifierId: row.verifier_id,
     verifierVersion: row.verifier_version,
