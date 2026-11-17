@@ -232,6 +232,8 @@ function seed() {
   sqlite.exec(rotationMigration);
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0240_agent_workload_secret_quarantine.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0241_agent_workload_secret_quarantine_reject_replace.sql"), "utf8"));
   sqlite.exec(quarantineGuardsMigration);
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0243_agent_secret_quarantine_recovery_time_guard.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
