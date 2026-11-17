@@ -210,7 +210,10 @@ export async function createAgentMissionDraft(
   } catch {
     const raced = await db.prepare(
       "SELECT mission_id,tenant_id,requester_principal_type,requester_principal_id,input_sha256,plan_sha256 FROM agent_missions WHERE idempotency_key=? LIMIT 1",
-    ).bind(input.idempotencyKey).first<typeof existing>();
+    ).bind(input.idempotencyKey).first<{
+      mission_id: string; tenant_id: string; requester_principal_type: string;
+      requester_principal_id: string; input_sha256: string; plan_sha256: string;
+    }>();
     if (raced && raced.mission_id === input.missionId && raced.tenant_id === requester.tenantId &&
         raced.requester_principal_type === requester.principalType &&
         raced.requester_principal_id === requester.principalId &&
