@@ -213,6 +213,52 @@ describe("agent secret quarantine cleanup leases", () => {
     expect(call).toBe(2);
   });
 
+  test("does not report recovery when D1 omits the corresponding audit event", async () => {
+    for (const family of ["workload", "verifier"] as const) {
+      const adapter = {
+        prepare(sql: string) {
+          const statement = {
+            bind() { return statement; },
+            async first<T>() {
+              if (sql.includes("SELECT workload_id,agent_id,credential_version")) {
+                return {
+                  workload_id:"workload:audit-gap",agent_id:"agent:audit-gap",credential_version:1,
+                  reason_code:"provision_cleanup_failed",status:"pending",
+                } as T;
+              }
+              if (sql.includes("SELECT verifier_id,verifier_version,credential_version")) {
+                return {
+                  verifier_id:"verifier:audit-gap",verifier_version:"1.0.0",credential_version:1,
+                  reason_code:"provision_cleanup_failed",status:"pending",
+                } as T;
+              }
+              return {status:"recovered"} as T;
+            },
+            async run() { return {success:true,meta:{changes:1}}; },
+          };
+          return statement;
+        },
+        async batch() {
+          return [
+            {success:true,meta:{changes:1}},
+            {success:true,meta:{changes:0}},
+          ];
+        },
+      } as unknown as D1Database;
+      const deleter = {async delete(){}};
+      const retry = family === "workload"
+        ? retryAgentWorkloadSecretQuarantineCleanup(adapter,deleter,{
+            credentialReference:"workload:audit-gap",actorUserId:"service:audit-gap",
+            actorPrincipalType:"service",idempotencyKey:"audit-gap-workload-0001",nowEpochSeconds:200,
+          })
+        : retryAgentVerifierSecretQuarantineCleanup(adapter,deleter,{
+            credentialReference:"verifier:audit-gap",actorUserId:"service:audit-gap",
+            actorPrincipalType:"service",idempotencyKey:"audit-gap-verifier-0001",nowEpochSeconds:200,
+          });
+      await expect(retry).rejects.toThrow(/audit event was not confirmed by D1/);
+    }
+  });
+
   test("rejects invalid lease durations and timestamps", async () => {
     db = new Database(":memory:");
     db.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
