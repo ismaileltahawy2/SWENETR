@@ -262,3 +262,23 @@ The directory inventory also confirms that the main branch has no `wrangler.d1-t
 ### Reconciliation consequence
 
 The source-tree difference is broad and domain-structural, not limited to the 20 paths in the main-side compare sample. Preserve the architecture branch's additional domain modules/routes/scripts as the current candidate architecture baseline during review. Preserve main's distinct verifier credential/quarantine work as a candidate contribution, but port it only after its data model, authorization boundary, migration prerequisites and regression tests are reconciled with the architecture branch's agent credential model.
+
+## 16. Main verifier-test dependency closure — confirmed missing paths
+
+The main-only commit `bd7f6a834b3f740dc40969461a0b5c6925824135` adds/updates `tests/agent-verifier-credential-verification.test.ts`. Its imports and test setup directly reference:
+
+- Six implementation modules under `src/lib/agents/` (credential authentication/provision/revocation, quarantine cleanup, effect verification evidence and D1 secret-envelope store).
+- Multiple migrations, including `0203_agent_verifier_credentials.sql`, `0205_agent_verifier_credential_rotation.sql`, `0225_agent_verifier_secret_envelopes.sql`, `0226_agent_verifier_secret_quarantine.sql`, `0227`–`0230`, `0232`–`0234`, `0236`, `0237`, `0239`, and `0242`.
+
+The exact implementation and migration paths referenced by that test returned 404 on `main`. The main `src/lib/` directory has no `agents/` subdirectory, and its `migrations/` directory contains only `0001`–`0004`. The companion main-only upgrade test `tests/agent-verifier-credential-version-reservation-upgrade.test.ts` also reads migrations `0227`–`0239`, which are absent on `main`.
+
+Main `package.json` defines `test` as `bun test tests/*.test.ts`, and main `.circleci/config.yml` invokes `bun run test`. The commit `bd7f6a8` nevertheless has a reported CircleCI combined status of **success**. This is a direct static dependency-closure contradiction between the checked-out main tree and the test source, not yet a diagnosed CI failure: the CircleCI step logs could not be retrieved in this review, so it is not known whether the test step ran, whether a different checkout/config was used, or whether the status belongs to an unexpected pipeline execution.
+
+### Required action before trusting main's green status
+
+1. Inspect the exact CircleCI job for `bd7f6a8` and confirm the checkout SHA, config path, executed command, and test discovery output.
+2. Re-run the main test command in a clean checkout of the exact commit in a valid Bun environment.
+3. Either restore the missing implementation/migration dependencies to main through a reviewed integration, or remove/relocate the orphaned tests only if their intended feature is explicitly deferred and their coverage is preserved elsewhere.
+4. Do not treat the green status on `bd7f6a8` as proof of verifier implementation correctness until the dependency closure and actual executed test list are evidenced.
+
+This issue is isolated to the main verifier-test addition and does not invalidate the architecture branch's separate agent task/control-plane implementation. It is a high-priority CI integrity blocker for main.
