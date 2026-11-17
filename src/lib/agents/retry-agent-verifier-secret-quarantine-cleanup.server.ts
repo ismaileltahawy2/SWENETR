@@ -48,7 +48,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
 
     try {
       await secretStore.delete({ reference: input.credentialReference });
-    } catch (deleteError) {
+    } catch {
       try {
         await recordAgentVerifierSecretQuarantine(db, {
         credentialReference: input.credentialReference,
@@ -60,8 +60,18 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
         reasonCode: row.reason_code,
         nowEpochSeconds: now,
       });
-      throw new Error("Verifier secret cleanup remains unconfirmed; durable quarantine retry metadata was updated.");
+      } catch {
+        throw new Error(
+          "Verifier secret cleanup and retry metadata persistence are unconfirmed; reference: " +
+          input.credentialReference,
+        );
+      }
+      throw new Error(
+        "Verifier secret cleanup remains unconfirmed; durable retry metadata was updated; reference: " +
+        input.credentialReference,
+      );
     }
+
     const details = JSON.stringify({
       verifierId: row.verifier_id,
       verifierVersion: row.verifier_version,
