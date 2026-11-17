@@ -6314,3 +6314,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Clarified in the retirement inspection contract that zero D1 references are necessary but not sufficient for key destruction. Old Worker writers must be drained, all live writers must use a non-retiring key, and cross-family counts must be rechecked; the helper does not authorize destruction or certify fleet convergence.
+
+
+### Root-key custody and recovery runbook — 2026-11-17
+
+- [x] Added `docs/AI-AGENT-ROOT-KEY-RECOVERY-RUNBOOK.md` defining provider validation, non-production restore drill, key custody invariants, rotation/writer-drain sequence, emergency response, and production release gates.
+- [x] Explicitly records that provider-specific backup/restore, non-production Worker binding recovery, coordinated D1 + root-key restore, and production custody remain untested; no provider or account resources were created.
+- [ ] The runbook is a documented control plan, not evidence that any recovery drill or production integration has passed.
