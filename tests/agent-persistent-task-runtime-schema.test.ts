@@ -2029,7 +2029,7 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
-  test("requires an exact active reviewer grant before a non-requester can resolve a task", async () => {
+  test("legacy boolean-evidence resolver cannot bypass persisted reconciliation review", async () => {
     const now = Math.floor(Date.now() / 1000);
     db.query("INSERT INTO users (id) VALUES ('user:owner'),('reviewer:exact')").run();
     db.query(`INSERT INTO agent_capability_definitions
@@ -2080,9 +2080,11 @@ describe("persistent agent task runtime migration 0186", () => {
        'read','policy-v1','active',?,?, 'user:owner',?,'reviewer-grant:resolve-exact:idem')`).run(now - 10, now + 300, now - 10);
     const resolved = await resolveAgentTaskReview(makeD1Adapter(db), reviewer, input, async (evidence) =>
       evidence.reviewerUserId === "reviewer:exact" && evidence.taskId === "task:resolve-exact");
-    expect(resolved.status).toBe("resolved");
+    expect(resolved.status).toBe("conflict");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:resolve-exact'").get())
-      .toEqual({ status: "failed" });
+      .toEqual({ status: "needs_human_review" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:resolve-exact'").get())
+      .toEqual({ count: 0 });
   });
 
 
