@@ -75,3 +75,11 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - [x] Applied the same confirmation check to the key-backed envelope stores used by interactive provisioning/revocation paths.
 - [x] Added regression coverage for unconfirmed D1 results in both workload and verifier deletion adapters.
 - [ ] Full CircleCI verification remains pending; no hosted D1 execution or production activation has occurred.
+
+
+### Fail-closed D1 result handling — 2026-11-17
+
+- [x] Cleanup lease claims/releases now require an explicit successful D1 result and a valid affected-row count; ambiguous writes throw instead of being treated as contention or success.
+- [x] Scheduled cleanup now validates expired-lease pruning and candidate selection results, preventing a failed read from being reported as an empty successful batch.
+- [x] Added regression tests for failed lease mutations and failed candidate selection, and updated the D1 test adapter to return the full success shape.
+- [ ] CircleCI remains pending; no local Bun run or hosted D1 verification has been completed.
