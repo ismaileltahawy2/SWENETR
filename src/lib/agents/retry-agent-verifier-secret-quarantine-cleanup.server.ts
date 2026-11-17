@@ -3,6 +3,7 @@ import { claimAgentSecretQuarantineCleanupLease, releaseAgentSecretQuarantineCle
 import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
 
 export interface AgentVerifierQuarantineSecretDeleter {
+  /** Must be idempotent: retries may follow an ambiguous timeout or a D1 commit failure. */
   delete(input: { reference: string }): Promise<void>;
 }
 
