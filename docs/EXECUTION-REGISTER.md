@@ -1239,3 +1239,14 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Confirmed an existing test, `SQL capability/resource map stays aligned with the TypeScript registry`, already asserts every registered pair against migration text. The expected failing test result is not yet observed because Bun/CircleCI exact-head verification is pending.
 - Added D3 Section 5.12 with forward-only remediation requirements. Preserve migration 0196; any correction must be a new migration after migration-order and deployment compatibility review.
 - Documentation commit: `381b74a0bce1c0af680bde93597eb55a87391efd`. No source, migration, test, D1 database, runtime, merge or deployment changed.
+
+
+### Paired execution-plan SQL allowlists — expanded finding, 2026-11-17
+
+- Follow-up inspection of migration 0192 found a second hard-coded five-capability allowlist in `trg_ai_execution_plan_content_guard`, in addition to migration 0196's five capability/resource mappings.
+- Four later registry capabilities are rejected by both database guards: `merchants.public.directory.read`, `platform.public.stats.read`, `orders.customer.timeline.read-own`, and `orders.merchant.timeline.read-own`.
+- The existing parity test checks migration 0196 mappings only. It does not assert migration 0192 capability-to-operation parity. A forward fix must replace both triggers without losing task membership, operation, resource scope, dependency/cycle, plan digest/identity, timestamp consistency and capability/resource protections.
+- The in-memory execution-plan test setup applies migrations 0186, 0187, 0192, 0195, 0196 and 0197 directly; any forward migration must be explicitly included. D1 replay and upgrade testing remain required.
+- Tree review shows migration files through 0206, including duplicate sequence numbers 0201 and 0202. 0207 is only the apparent next unused number, not an approved allocation.
+- Design evidence recorded in D3 Sections 5.12–5.13; commits: `381b74a0bce1c0af680bde93597eb55a87391efd`, `07e074618c34d61f6065aaa48939dfe10bd5a5ab`, and `f1345575b71c655d0b66fb6b2a1aebcfbd3e5f88`.
+- No migration, source, test, database, deployment, or runtime behavior was changed. CI/test execution remains unverified.
