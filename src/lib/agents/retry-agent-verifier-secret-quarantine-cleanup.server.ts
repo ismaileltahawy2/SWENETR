@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { claimAgentSecretQuarantineCleanupLease, releaseAgentSecretQuarantineCleanupLease } from "./agent-secret-quarantine-cleanup-lease.server";
 import { recordAgentVerifierSecretQuarantine } from "./record-agent-verifier-secret-quarantine.server";
 
 export interface AgentVerifierQuarantineSecretDeleter {
@@ -9,7 +10,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   db: D1Database,
   secretStore: AgentVerifierQuarantineSecretDeleter,
   input: { credentialReference: string; actorUserId: string; idempotencyKey: string; nowEpochSeconds?: number },
-): Promise<{ status: "recovered" | "already_recovered" | "not_found" }> {
+): Promise<{ status: "recovered" | "already_recovered" | "not_found" | "in_progress" }> {
   if (
     !input.credentialReference || input.credentialReference.length > 300 ||
     !input.actorUserId || input.actorUserId.length > 160 ||
@@ -26,6 +27,14 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   }>();
   if (!row) return { status: "not_found" };
   if (row.status === "recovered") return { status: "already_recovered" };
+  const leaseToken = await claimAgentSecretQuarantineCleanupLease(db, {
+    secretKind: "verifier",
+    credentialReference: input.credentialReference,
+    nowEpochSeconds: now,
+  });
+  if (!leaseToken) return { status: "in_progress" };
+
+  try {
 
   try {
     await secretStore.delete({ reference: input.credentialReference });
@@ -70,4 +79,11 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
   ).bind(input.credentialReference).first<{status:string}>();
   return latest?.status === "recovered" ? { status: "already_recovered" } : { status: "not_found" };
+  } finally {
+    await releaseAgentSecretQuarantineCleanupLease(db, {
+      secretKind: "verifier",
+      credentialReference: input.credentialReference,
+      leaseToken,
+    });
+  }
 }
