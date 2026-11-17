@@ -6439,3 +6439,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] A recovered status update without its corresponding confirmed audit event is treated as an unconfirmed operation, not reported as successful recovery.
 - [x] Added regression coverage for the missing-audit-result case across both secret families.
 - [ ] Full CI and hosted D1 verification remain outstanding.
+- [x] Made the recovery audit insert fail the same D1 batch when the preceding state transition did not affect exactly one row, preventing a committed recovered status without its audit event.
