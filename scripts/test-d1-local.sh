@@ -285,6 +285,7 @@ done
 # Assert the actual 0207 trigger SQL contains every current capability mapping.
 # Presence-only checks above are insufficient: an older trigger body could survive
 # while retaining the same trigger name.
+AI_CAPABILITY_SQL_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_content_guard';")"
 for EXPECTED_MAPPING in \
   "catalog.public.read" \
   "merchants.public.directory.read" \
