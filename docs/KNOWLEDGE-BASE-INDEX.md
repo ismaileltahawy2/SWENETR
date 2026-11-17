@@ -18,6 +18,12 @@ The owner-designated primary development source is **SWENETR Trade**; **SWENETR 
 
 ## 1. Purpose
 
+## 0B. Primary Trade capability baseline
+
+[SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md) records the actual primary Trade routes, 13 commerce APIs, five migrations and domain capabilities/gaps. Use it to distinguish deployed-source evidence from GitHub target-branch design.
+
+
+
 This index defines where current product, architecture, business, legal, IP, brand, implementation and verification knowledge belongs. It prevents dated audits, historical drafts and implementation logs from being mistaken for current policy.
 
 ## 2. Authority and conflict precedence
