@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Commerce API writer ownership inventory
+
+- Added `SWENETR-COMMERCE-API-WRITER-OWNERSHIP-MAP-20261117.md`, a static read/write reference inventory for all 40 commerce server-function exports and their bounded-context responsibilities.
+- Identified `updateOrderStatus` as the highest-coupling orchestrator across order, inventory, stockout routing, commission, Association, TAHAWY, reserve and Budget Surplus facts. Preserve its atomic transaction while defining explicit context-owned commands and invariants before refactoring.
+- Recorded static-scan caveats, trigger/helper write gaps and the next migration-to-writer-to-test linkage work.
+- Documentation only; no application code, migration, database, tests, deployment, financial state or Trade/Network source changed.
+
 ## 2026-11-17 — Semantic review of changed Trade/GitHub paths
 
 - Added `SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md` with behavior-level findings across all 15 changed shared paths.
