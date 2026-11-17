@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Complete 234-file migration declaration scan
+
+- Retrieved all 234 SQL migration files in the GitHub branch and extracted table create/alter/drop, trigger and index declarations.
+- Updated the migration ownership map to distinguish complete source retrieval/declaration extraction from incomplete semantic SQL review. Recorded observed gaps, duplicate prefixes, and six table-rebuild migrations requiring dedicated foreign-key and trigger restoration review.
+- Added source-backed chronology anchors for owner policy, stockout routes/journeys, referral reserve reclassification, buyer-paid snapshots, referral V3, TAHAWY and agent control-plane evolution.
+- No migration was executed; no local or hosted D1 replay or database mutation was performed.
+
 ## 2026-11-17 — First 90 migration SQL bodies inspected
 
 - Extended the migration ownership map with the read-only SQL-body inventory for all existing migration files from 0001 through 0091 (90 files; 0054 absent), identifying foundation, finance, FX, referral and TAHAWY table families and guard-trigger chronology.
