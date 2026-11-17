@@ -292,7 +292,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.exec(`
       CREATE TABLE agent_audit_events (
-        event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
+        event_id TEXT PRIMARY KEY,actor_principal_type TEXT NOT NULL,actor_principal_id TEXT NOT NULL,
         event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
         payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
       );
