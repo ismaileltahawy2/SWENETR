@@ -1634,3 +1634,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 
 - Added the matching verifier integration race test. It holds the first verifier secret deletion in flight, invokes a competing retry for the same credential, and confirms the competitor receives `in_progress`, only one delete occurs, one recovery audit is committed, and the lease is released.
 - Exact-head CircleCI `ci/circleci: verify` passed for `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`: https://app.circleci.com/workflow/5c14df1f-e70d-4ac6-a0f0-e5b13c5694da/job/ceb44091-b680-42bd-885d-11fe952d110d.
+
+
+### 2026-11-17 — lease hardening and scheduler fairness follow-up
+
+- Changed cleanup lease persistence to store only the SHA-256 digest of the random lease token; release hashes the presented token and remains fenced against stale workers.
+- Scheduled selection now excludes live leases, preventing a long-running cleanup from repeatedly occupying the oldest-candidate slots. Each pass also prunes expired lease rows left by interrupted workers.
+- Added regression coverage for live-lease fairness, stale lease pruning, and token hashing at rest; SQLite SQL/upsert semantics were separately exercised. Latest exact-head CircleCI for `230e09a1046b3dc9b4c450f67c269dec80d3858f` remains pending; do not mark this latest set fully verified until it completes.
