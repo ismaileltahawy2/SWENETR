@@ -22,7 +22,7 @@ export async function recordAgentVerifierSecretQuarantine(
     !input.credentialReference || input.credentialReference.length > 300 ||
     !input.verifierId || input.verifierId.length > 160 ||
     !input.verifierVersion || input.verifierVersion.length > 80 ||
-    !input.actorUserId || input.actorUserId.length > 160 ||
+    !input.actorUserId || !input.actorUserId.trim() || input.actorUserId.length > 160 ||
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid verifier secret quarantine identity.");
