@@ -1665,3 +1665,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [ ] Full CircleCI verification remains pending; no local Bun execution is available in the current environment.
 
 - [x] Extended scheduled integration coverage to assert service-principal attribution and retry-attempt persistence for both workload and verifier delete failures.
+
+
+### Key-independent scheduled deletion adapters — 2026-11-17
+
+- [x] Scheduled cleanup uses `D1AgentWorkloadSecretEnvelopeDeleter` and `D1AgentVerifierSecretEnvelopeDeleter`; deleting envelope rows does not require root-key loading or decryption.
+- [x] The scheduled gate now requires only the independent feature flag and D1 binding. Cleanup remains possible during root-key configuration outages.
+- [x] Both retry deleter interfaces explicitly require idempotent deletion; D1 `DELETE` by credential reference is repeatable.
+- [ ] CircleCI verification remains pending; no production schedule, deployment, or hosted D1 migration was activated.
