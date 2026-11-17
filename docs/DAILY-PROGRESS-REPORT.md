@@ -1580,4 +1580,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added `tests/agent-workload-secret-quarantine-replace.test.ts`: replacement must fail while the original identity, status, cleanup-attempt count, last-failure timestamp, and error code remain unchanged; the supported monotonic retry UPDATE remains allowed.
 - Extended `scripts/test-d1-local.sh` to require the new trigger in the migrated local D1 schema.
 - Commits: migration `717b1fef7c565dc39f23cc5bf9d6f8ae713f74f0`; regression `14f190507d918b083f2e42677b2ab176402cfe97`; local D1 smoke assertion `d78dcca1830e8cd6348e01d13f3cce2c323509c1`.
-- Verification status at documentation time: **CODED; CI/local execution not yet observed**. No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
+- Exact-head CircleCI `ci/circleci: verify` passed for `0e1daa8f95987c73279d5fda92b756e87cdcf99d`: https://app.circleci.com/workflow/135f7dbe-3e16-403c-a4a0-1e9425408481/job/d8d35596-1e3c-41ca-8232-0d233c423b85. The branch workflow includes the repository's configured Bun suite and local D1 smoke harness; this is CI/local-emulator evidence, not hosted/production D1 verification.
+- No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
