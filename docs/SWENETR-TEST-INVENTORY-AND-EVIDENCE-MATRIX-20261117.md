@@ -60,9 +60,9 @@
 
 ## 6. Current CI and execution state
 
-- Latest branch HEAD checked after the documentation updates: `1f3aa0a0856fb100cb6ab4fe037ef58c36bb6656`.
-- CircleCI combined status: **pending** at the time of the check.
-- GitHub Actions workflow runs associated with that commit: none returned by the available commit workflow-run query.
+- Source inventory snapshot: `1f3aa0a0856fb100cb6ab4fe037ef58c36bb6656`.
+- CircleCI combined status on that snapshot: **pending** at the time of the check.
+- GitHub Actions workflow runs associated with that snapshot: none returned by the available commit workflow-run query. The documentation-only commits after this snapshot require their own exact-SHA status check.
 - No Bun test, lint, typecheck, build, SQLite suite, D1 replay or browser test was triggered by this inventory.
 
 ## 7. Status
