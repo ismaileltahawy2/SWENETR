@@ -183,7 +183,10 @@ export async function revokeAgentVerifierCredential(
         row.credential_reference,
       );
     }
-    throw new Error("Verifier credential is revoked; secret reference was durably quarantined for cleanup.");
+    throw new Error(
+      "Verifier credential is revoked; secret reference was durably quarantined for cleanup: " +
+      row.credential_reference,
+    );
   }
   return {
     status:"revoked",
