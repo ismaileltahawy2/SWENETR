@@ -1179,3 +1179,26 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Additional authority distinction:** canonical product identity moderation is guarded by the protected `SWENETR_ADMIN_USER_ID` binding, which is distinct from `SWENETR_OWNER_USER_ID`. Preserve separate admin, owner and reviewer principals.
 
 **Status:** export grouping/source authority first pass complete; exact SQL write-set, trigger, transaction and route-consumer audit remains OPEN.
+
+
+## Architecture programme status — 2026-11-17
+
+| Priority | Workstream | Current status | Remaining exit evidence |
+|---|---|---|---|
+| A0 / P0 | Authoritative source and repository baseline | <span>FIRST PASS DOCUMENTED</span> | Exact SWENETR trad → GitHub source-parity comparison; branch provenance/merge-base review; complete migration inventory |
+| A1 / P0 | Bounded contexts and domain ownership | FIRST PASS DOCUMENTED | Per-export auth/write-set inventory; every migration assigned to one primary context; canonical entity glossary |
+| A2 / P0 | Cross-domain invariants and state machines | FIRST PASS DOCUMENTED | Reconcile three referral policy conflicts; complete legacy/V3 reserve and compensation state diagrams; populated acceptance matrix |
+| A3 / P0 | Financial flow and ledger architecture | FIRST PASS DOCUMENTED | Confirm pool/subpath and transfer policies; complete SQL conservation map; no settlement writer until approved |
+| A4 / P1 | Agent control plane and domain adapters | TARGET MAP DOCUMENTED | Exact API export authority audit; typed server-only domain adapters; read-only adapter tests; no production agent activation |
+| A5 / P1 | Role journeys and experience architecture | FIRST PASS DOCUMENTED | Screen-to-command/permission traceability; customer order/return/dispute; supplier onboarding; unified Store OS |
+| A6 / P1 | Integration/data/deployment | FIRST PASS DOCUMENTED | All binding and network-call inventory; isolated staging topology; hosted D1 and provider recovery rehearsal |
+| A7 / P0 release gate | Legal/security/assurance | GATE REGISTER DOCUMENTED | Qualified legal/tax/accounting review; security review; root-key restore; hosted D1; end-to-end staging; explicit owner release |
+
+**Immediate architecture work sequence (no feature expansion):**
+1. Complete the migration-to-domain inventory from SQL contents, including table/trigger/index dependencies and all historical prefix collisions.
+2. Complete the exact write-set and authority audit for the 40 commerce API exports and agent control-plane exports.
+3. Trace every current route/screen action to the owning query/command, role, audit event and terminal UX.
+4. Reconcile referral policy decisions with the owner before touching referral allocation, V3 activation or settlement behavior.
+5. Extract domain command boundaries incrementally only after the above source map is complete.
+
+The labels “first pass documented” and “gate register documented” mean architecture artifacts exist; they do not mean the workstream is implemented, tested, legally accepted or production-ready.
