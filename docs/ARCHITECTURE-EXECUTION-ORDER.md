@@ -1002,3 +1002,85 @@ The V3 source-aware materializer independently projects cash and TAHAWY origins 
 ## 2026-11-09 — Compensation workflow must create reversal atomically
 
 The audited commerce API contains the beneficiary claim writer but no production reversal writer; existing reversal behavior is represented by SQL/test fixtures. The compensation design therefore cannot depend on a reversal that the application cannot create. Add a beneficiary case-request endpoint and configured-owner approval/execution endpoint. The executor must create the exact reversal from persisted claim facts and all positive line-level return legs in one atomic D1 transaction. Any failure rolls back both; an existing reversal is an audit/reconciliation case, never a second reversal.
+
+
+## Architecture-first reprioritization — 2026-11-17
+
+**Owner direction:** Prioritize the coherent SWENETR system architecture and its dependency order over isolated implementation throughput. This is an execution-priority change; it does not delete approved product concepts, relax existing financial/security invariants, authorize production actions, or claim that documented architecture is implemented.
+
+### Operating rule
+
+Until the architecture baseline below is reconciled, do not start unrelated feature expansion or add another parallel subsystem merely because an implementation task is available. Continue only work that closes a verified safety defect, preserves an existing invariant, or is explicitly required to establish the architecture baseline. Existing commits and implementation evidence remain intact.
+
+### Architecture priority queue
+
+**A0 — Authoritative product/source baseline (P0; first).**
+- Establish the authoritative application source, active branch/ref, platform bindings, migration history, and branch divergence. Keep `fix/commission-reserve-terminal-states` as the working branch; do not merge, mirror, reset, or treat `main` as equivalent without owner authorization.
+- Reconcile the master plan, architecture execution order, AI-agent platform architecture, source inventory, execution register, business rules and IP registry. Identify stale, duplicated, contradictory and superseded statements; preserve historical evidence while publishing one current decision per invariant.
+- Produce a source-to-architecture map: each existing domain, server entrypoint, database table/migration, route/UI surface, test and CI gate must be classified as implemented, partial, planned, blocked or unverified.
+- Exit evidence: one dated architecture baseline and a discrepancy register; no unsupported completion percentages.
+
+**A1 — Domain model and bounded contexts (P0).**
+Define the canonical domain boundaries and ownership of facts before expanding features:
+1. Identity, authentication, person/customer, merchant, supplier and business verification.
+2. Merchant/store, canonical product/specification, channel, inventory and stock.
+3. Customer intent, order, order lines/snapshots, fulfillment and returns.
+4. Transaction route/journey, merchant handoff, substitution and stockout recovery.
+5. Commission policy/version, attribution, eligibility, reserve, reward entitlement, reversal and settlement.
+6. Association eligibility and distribution.
+7. TAHAWY aggregation/compensation, live-currency wallet boundary and Budget Surplus.
+8. Agent identity, capability, mission/task, approval, effect execution, verification and reconciliation.
+9. Audit, disputes, legal jurisdiction, connector permissions and platform governance.
+- For each context specify its authoritative writer, read models, immutable facts, lifecycle/state machine, cross-context events/commands and forbidden direct writes.
+- Exit evidence: context map, canonical entity glossary, ownership matrix and context-interaction diagram.
+
+**A2 — Cross-domain invariants and state machines (P0).**
+- Specify order and inventory transitions; one active route per order; journey-scoped reroute caps; exact product identity; consent for material changes.
+- Specify commission snapshot and lifecycle, 2.5% gross-sale basis, buyer-paid separation from merchant price, 50/20/20/10 allocation, referral path eligibility and equal horizontal split rules.
+- Specify reserve/reward/hold/compensation conservation and terminal-state behavior; keep every financial instrument and ledger isolated.
+- Specify agent mission/task/dispatch/lease/effect/review/reconciliation transitions, tenant scope, human approval and no-blind-retry rules.
+- Exit evidence: state diagrams, invariant catalogue, transition authorization matrix and negative-path acceptance criteria.
+
+**A3 — Financial and commercial architecture (P0).**
+- Build one end-to-end funds-and-entitlements map from order snapshot through commission calculation, reserve, allocation, held entitlement, eligibility, reversal/compensation and any future settlement.
+- Explicitly distinguish gross order value, merchant proceeds, project share, referral entitlements, Association, Budget Surplus, TAHAWY units and live-currency balances.
+- Define integer precision, rounding, currency snapshots, idempotency, append-only journals, reconciliation ownership and exception handling.
+- Keep collection, custody, payouts, live-currency movement, SWENETR issuance/mining and production settlement disabled until separately authorized and legally/accountingly reviewed.
+- Exit evidence: ledger relationship diagram, conservation equations, authorization matrix and scenario matrix for success, cancellation, return, partial failure and replay.
+
+**A4 — AI operating model and control plane (P1; depends on A0–A3).**
+- Define the central orchestrator, specialist-agent responsibilities, capability registry, service identities, tenant isolation, task DAGs, dispatch/leases, approval tiers, effect adapters, independent verification, reconciliation and human escalation.
+- Map each proposed agent action to an existing domain command owned by that domain; agents may not duplicate commerce rules or bypass authenticated server/domain boundaries.
+- Separate read, recommend, prepare, request-approval and execute capabilities. Money movement, legal commitments, identity decisions, commission changes, public publishing and destructive actions require explicit policy/owner approval as applicable.
+- Exit evidence: agent-to-domain capability matrix, autonomy tiers, failure/recovery model and end-to-end control-plane sequence diagrams.
+
+**A5 — User roles, journeys and experience architecture (P1; depends on A1–A4).**
+- Define direct role-specific entry and end-to-end journeys for customer, merchant, supplier/business, owner/admin and authorized human reviewer.
+- Connect discovery → product/specification → price/commission disclosure → order → route/fulfillment → return/dispute → entitlement visibility.
+- Connect merchant onboarding → verification → store setup → one-time product entry → stock/channels → order execution → dashboard/accounting.
+- Define owner control plane separately from public/merchant/customer surfaces; preserve responsive Arabic/English foundations and the approved visual identity.
+- Exit evidence: journey maps, screen inventory, permission matrix, service/API contracts and traceability from every screen action to a domain command/query.
+
+**A6 — Integration, data and deployment architecture (P1).**
+- Create a connector capability/permission matrix (official API, partner approval, manual/import/export fallback, unavailable/prohibited).
+- Define D1/Worker boundaries, migration discipline, outbox/event needs, observability, backup/restore, key custody, staging isolation, rollback and cost controls.
+- Treat provider-specific integrations, FX display, POS/barcode, shipping, payments and government services as gated adapters, not assumptions in the core domain.
+- Exit evidence: deployment topology, data-flow/trust-boundary diagram, connector register and recovery/operational runbooks.
+
+**A7 — Legal, security, assurance and release architecture (P0 gate before real use; design in parallel).**
+- Map jurisdiction-specific privacy, consumer, tax, agency/referral, accounting, payment, retention and dispute obligations.
+- Define threat model, least privilege, secret custody, tenant isolation, audit integrity, abuse/fraud controls, incident response and independent meta-audit.
+- Define evidence-based acceptance gates for local tests, Worker/D1 integration, hosted D1, provider rehearsal, end-to-end journeys and production readiness.
+- Exit evidence: risk register with owners, legal-review checklist, security control matrix, test-evidence matrix and explicit release authorization. Public release remains blocked without the existing owner release command.
+
+### Immediate deliverables (architecture work only)
+
+1. Reconcile the documents and decisions into a single current architecture baseline without deleting historical decisions.
+2. Produce the bounded-context/domain ownership map and canonical entity glossary.
+3. Produce the cross-domain invariant and state-machine catalogue.
+4. Produce the financial/entitlement flow and conservation map.
+5. Produce the agent capability-to-domain command map.
+6. Produce role-based end-to-end journey maps and traceability.
+7. Convert all identified gaps into one dependency-ordered execution register with explicit evidence and human-approval gates.
+
+**Status at entry:** This reprioritization is documented. The deliverables above are not yet complete merely because they are listed here. Existing implementation/test evidence remains scoped to its exact commit and environment. No migration, production configuration, deployment, public exposure, payout or financial movement is authorized by this entry.
