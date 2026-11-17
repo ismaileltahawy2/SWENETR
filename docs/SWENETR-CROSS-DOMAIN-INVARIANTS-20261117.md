@@ -6,6 +6,12 @@
 
 ## 1. Invariant hierarchy
 
+## 0A. Source and runtime scope
+
+This invariant catalogue is based on the GitHub development branch and owner policy decisions. It describes the target SWENETR architecture; it does not establish that the owner-designated primary Trade source implements all listed invariants. Trade's inspected checkout has a much smaller commerce surface and a separate migration lineage. See [the authoritative source parity register](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md). Every invariant must be tagged as policy-approved, source-implemented, tested at a named environment, or still planned/unverified before it is used as release evidence.
+
+
+
 When two layers disagree, enforce the following order until the owner resolves a policy conflict:
 
 1. Direct, latest owner decision and its explicit effective scope.
