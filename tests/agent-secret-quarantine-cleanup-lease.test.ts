@@ -469,6 +469,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
 
     expect(summary).toEqual({
       examined:4,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:2,
+      failedReferences:["workload:workload:scheduled:2","verifier:verifier:scheduled:2"],
     });
     expect(deleted).toEqual([
       "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2","verifier:scheduled:2",
