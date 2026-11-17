@@ -111,6 +111,21 @@ describe("AI agent delegation V2 contract", () => {
       "sha256:da96a806a21b388bed3b80d7e289a4e4a1e5c53e3bcbf7a46e7480b67cf0ed3d";
     expect(caseSensitive.grantDigest).toBe(caseSensitiveExpected);
     expect(caseSensitiveReversed.grantDigest).toBe(caseSensitiveExpected);
+
+    const punctuationAndVersionResources = [
+      { type: "customer_order", id: "item_10", tenantId: "tenant-1", expectedVersion: "v3" },
+      { type: "customer_order", id: "item-10", tenantId: "tenant-1" },
+    ];
+    const punctuationAndVersion = await makeGrant({
+      resources: punctuationAndVersionResources,
+    });
+    const punctuationAndVersionReversed = await makeGrant({
+      resources: [...punctuationAndVersionResources].reverse(),
+    });
+    const punctuationAndVersionExpected =
+      "sha256:d052dfe2c29baa8b41e2757ef463dc78a991b7cc40c99940f89259228baba251";
+    expect(punctuationAndVersion.grantDigest).toBe(punctuationAndVersionExpected);
+    expect(punctuationAndVersionReversed.grantDigest).toBe(punctuationAndVersionExpected);
   });
 
   test("accepts a digest-bound, requester-bound strict subset without enabling dispatch", async () => {
