@@ -99,3 +99,24 @@ The same-path size differences are diagnostic only; byte size does not establish
 4. Reconcile CI only after the exact intended test inventory is agreed.
 5. Prepare a per-change transfer list with source SHA, destination path, expected behavior, test, and rollback note.
 6. Ask for owner direction only when the evidence is sufficient to choose which line is canonical; until then, no merge or cherry-pick.
+
+## 7. Financial attribution semantic comparison
+
+A direct source comparison of `src/lib/commerce/referral-settlement-plan.ts` and its tests found a material policy-contract difference:
+
+- On `main`, the vertical-tree input is `verifiedRootToLeafUserIds`: a generic user ancestry that is not typed as belonging to a specific merchant route.
+- On the architecture branch, the input is `verifiedMerchantAncestries`, each tied to a distinct `merchantId`; the planner explicitly returns zero customer-tree share/rewards, preserves separate merchant path contributions, and validates the persisted 53-position depth ceiling.
+- The architecture-branch tests explicitly cover merchant-only ancestry, multiple merchant paths, shared referrers with separate path attribution, and no customer-tree reward. The main tests cover a generic user path and do not express those same merchant-only path contracts.
+
+This is a **critical financial-policy reconciliation item**. The architecture-branch shape is the one that encodes the currently recorded restriction that customer accounts are not horizontal transaction-referral beneficiaries and that customer purchase activity must not be converted into referral-link commission. Do not replace it with the generic main input or infer that main's generic type proves customer rewards are actually paid. Trace the caller, eligibility resolver, persisted attribution snapshot, and writer before any code transfer.
+
+The main-side `tests/referral-settlement-writer-sqlite.test.ts` imports `../src/lib/commerce/referral-settlement-writer`; the exact module path could not be resolved through the repository contents endpoint on `main` during this review, although the architecture branch has that writer module. This is an unresolved tree-resolution discrepancy, not a confirmed build defect. Verify the main tree/module path and exact tested commit before relying on that test as implementation evidence.
+
+## 8. Exact-head CI status at this checkpoint
+
+- Main commit `bd7f6a834b3f740dc40969461a0b5c6925824135`: CircleCI `ci/circleci: verify` = **success**.
+- Architecture-branch commit `0f7618f49cdfc852785db56d22a6097e8b1feef3`: CircleCI = **pending** at the latest status read.
+- Architecture-branch documentation commits `11045f2` and `0b62899`: CircleCI = **pending** at the latest status read.
+- The path-inventory commit `f864352696e0815f36df78102ac38a2fa24b1d38` had no status entry at the time it was checked.
+
+These statuses are per-commit. No test suite was run locally in this session, and no D1 migration/restore was executed.
