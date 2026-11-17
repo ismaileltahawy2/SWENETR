@@ -60,7 +60,10 @@ function claim(overrides: Record<string, string | null> = {}) {
   };
 }
 
-function seedReferralEntitlement(row: ReturnType<typeof claim>) {
+function seedReferralEntitlement(
+  row: ReturnType<typeof claim>,
+  orderStatus: "accepted" | "fulfilled" = "fulfilled",
+) {
   const sourceId = row.source_entitlement_id;
   const orderId = `aggregation-order-${sourceId}`;
   const allocationId = `aggregation-allocation-${sourceId}`;
