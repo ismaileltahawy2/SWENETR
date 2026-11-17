@@ -73,7 +73,6 @@ export async function revokeAgentVerifierCredential(
           credentialReference: row.credential_reference,
           actorUserId: input.actorUserId,
           idempotencyKey: cleanupIdempotencyKey,
-          nowEpochSeconds: now,
         });
         if (cleanup.status === "in_progress") {
           throw new Error("Verifier secret cleanup is already in progress under another worker lease.");
