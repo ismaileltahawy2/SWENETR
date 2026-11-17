@@ -22,7 +22,7 @@ export async function recordAgentWorkloadSecretQuarantine(
     !input.credentialReference || input.credentialReference.length > 300 ||
     !input.workloadId || input.workloadId.length > 160 ||
     !input.agentId || input.agentId.length > 160 ||
-    !input.actorUserId || input.actorUserId.length > 160 ||
+    !input.actorUserId || !input.actorUserId.trim() || input.actorUserId.length > 160 ||
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid workload secret quarantine identity.");
