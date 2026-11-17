@@ -129,6 +129,15 @@ printf '%s' "$RESERVE_TERMINAL_TRIGGER_SQL" | grep -Fq "OLD.status IN ('released
   exit 1
 }
 
+ALLOCATION_IDENTITY_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_identity_and_financial_facts_immutable_v2';")"
+printf '%s\n' "$ALLOCATION_IDENTITY_TRIGGER_SQL"
+for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' 'NEW.created_at IS NOT OLD.created_at' 'NEW.project_share_minor IS NOT OLD.project_share_minor'; do
+  printf '%s' "$ALLOCATION_IDENTITY_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: commission allocation V2 identity guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 STOCKOUT_NOTIFICATION_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_identity_immutable';")"
 printf '%s\n' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL"
 for REQUIRED_SQL in "OLD.kind='stockout_referral'" "OLD.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
