@@ -176,6 +176,43 @@ describe("agent secret quarantine cleanup leases", () => {
       .rejects.toThrow(/deletion was not confirmed by D1/);
   });
 
+  test("fails closed when D1 does not confirm lease writes or scheduled candidate reads", async () => {
+    const failedMutationAdapter = {
+      prepare() {
+        const statement = {
+          bind() { return statement; },
+          async run() { return {success:false,meta:{changes:0}}; },
+        };
+        return statement;
+      },
+    } as unknown as D1Database;
+    await expect(claimAgentSecretQuarantineCleanupLease(failedMutationAdapter,{
+      secretKind:"workload",credentialReference:"secret:d1-failure",nowEpochSeconds:100,
+    })).rejects.toThrow(/lease claim was not confirmed by D1/);
+    await expect(releaseAgentSecretQuarantineCleanupLease(failedMutationAdapter,{
+      secretKind:"workload",credentialReference:"secret:d1-failure",leaseToken:"lease-token-that-is-long-enough",
+    })).rejects.toThrow(/lease release was not confirmed by D1/);
+
+    let call = 0;
+    const failedSelectionAdapter = {
+      prepare() {
+        const statement = {
+          bind() { return statement; },
+          async run() { return {success:true,meta:{changes:0}}; },
+          async all() { return {success:false,results:[]}; },
+        };
+        call += 1;
+        return statement;
+      },
+    } as unknown as D1Database;
+    await expect(runScheduledSecretQuarantineCleanup(
+      failedSelectionAdapter,
+      {workload:{async delete(){}},verifier:{async delete(){}}},
+      {actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup"},
+    )).rejects.toThrow(/candidate selection was not confirmed by D1/);
+    expect(call).toBe(2);
+  });
+
   test("rejects invalid lease durations and timestamps", async () => {
     db = new Database(":memory:");
     db.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
