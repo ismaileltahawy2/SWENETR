@@ -276,7 +276,7 @@ describe("encrypted verifier credential secret envelopes", () => {
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,2,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     let batchCalls = 0;
@@ -297,7 +297,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(failingD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:2,
+      credentialVersion:1,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-orphaned-revoke-0001",
@@ -313,7 +313,7 @@ describe("encrypted verifier credential secret envelopes", () => {
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,3,'active',?,?,?,NULL)
+       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10);
     const base = makeD1Adapter(sqlite);
     const unconfirmedD1 = {
@@ -330,7 +330,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     await expect(revokeAgentVerifierCredential(unconfirmedD1,store,{
       verifierId:"verifier:provider-readback",
       verifierVersion:"1.0.0",
-      credentialVersion:3,
+      credentialVersion:1,
       actorUserId:"owner:test",
       reasonCode:"security_rotation",
       idempotencyKey:"verifier-unconfirmed-revoke-0001",
@@ -338,7 +338,7 @@ describe("encrypted verifier credential secret envelopes", () => {
     })).rejects.toThrow(/revocation.*batch.*confirmed/i);
     expect(deleteCalls).toBe(0);
     expect(sqlite.query(
-      "SELECT status FROM agent_verifier_credentials WHERE credential_version=3",
+      "SELECT status FROM agent_verifier_credentials WHERE credential_version=1",
     ).get()).toEqual({status:"active"});
   });
 
