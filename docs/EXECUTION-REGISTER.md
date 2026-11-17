@@ -6293,3 +6293,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 
 - [x] Added a rollback regression proving workload quarantine metadata and its audit event are atomic: an injected audit insert failure leaves neither row persisted, while the failed secret deletion remains surfaced for manual intervention. CircleCI `ci/circleci: verify` passed on exact test commit `13e247f903cbfe3e1f578f76500293ccde761a98`: https://app.circleci.com/workflow/df8f7896-a157-4d97-94b2-6084b96f915f/job/95b5cb3f-5776-4f8c-b2e3-dc82686c3ef4.
+
+
+### V3 Worker RPC settlement lost-acknowledgement replay — 2026-11-17
+
+- [x] Added a fresh fulfilled-order fixture and invoked the owner-only V3 settlement RPC through the real local Cloudflare Worker/D1 harness.
+- [x] The test waits for the Worker response headers (after the settlement handler has completed its durable write), intentionally discards the response body, then retries the exact same owner RPC.
+- [x] The retry must return the existing settlement with `repeated=true`; D1 readback requires one settlement header, non-empty destination lines, exactly one TAHAWY hold, and the original referral reserve still `reserved`.
+- [x] CircleCI `ci/circleci: verify` passed on exact RPC test commit `6f51e9d433da97a55f59ab7b4de06f6f573fa488`: https://app.circleci.com/workflow/cbb97580-2102-470b-a36b-316c96c4421c/job/40f1d391-4d9b-4077-a9f7-6d796e919731.
+- [ ] This is disposable local Worker/D1 transport-loss evidence, not hosted multi-client D1 isolation, payout, reserve release, merge, or deployment authorization.
