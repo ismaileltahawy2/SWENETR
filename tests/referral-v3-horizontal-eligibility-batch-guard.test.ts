@@ -41,7 +41,7 @@ const snapshotJson=JSON.stringify({
 });
 function setup(){
   const sqlite=new Database(":memory:");
-  sqlite.exec("CREATE TABLE commission_allocations(id TEXT,order_id TEXT,horizontal_referral_rule_version TEXT,horizontal_referral_eligibility_snapshot TEXT,horizontal_referral_eligibility_snapshot_sha256 TEXT); CREATE TABLE horizontal_referral_eligibility_decisions(id TEXT,order_id TEXT,allocation_id TEXT,merchant_id TEXT,route_hop_id TEXT,canonical_product_id TEXT,policy_version TEXT,prior_fulfilled_sales INTEGER,stock_at_decision INTEGER,stockout_episode_id TEXT,entitlement_count_before INTEGER,entitlement_sequence INTEGER,eligible INTEGER,reason TEXT,snapshot_json TEXT,idempotency_key TEXT); CREATE TABLE order_events(id TEXT,order_id TEXT,event_type TEXT,note TEXT,actor_user_id TEXT);");
+  sqlite.exec("CREATE TABLE commission_allocations(id TEXT,order_id TEXT,horizontal_referral_rule_version TEXT,horizontal_referral_eligibility_snapshot TEXT,horizontal_referral_eligibility_snapshot_sha256 TEXT); CREATE TABLE horizontal_referral_eligibility_decisions(id TEXT,order_id TEXT,allocation_id TEXT,merchant_id TEXT,route_hop_id TEXT,canonical_product_id TEXT,policy_version TEXT,prior_fulfilled_sales INTEGER,stock_at_decision INTEGER,stockout_episode_id TEXT,entitlement_count_before INTEGER,entitlement_sequence INTEGER,eligible INTEGER,reason TEXT,snapshot_json TEXT,idempotency_key TEXT); CREATE TABLE order_events(id TEXT,order_id TEXT NOT NULL,event_type TEXT,note TEXT,actor_user_id TEXT);");
   sqlite.query("INSERT INTO commission_allocations VALUES (?,?,?,?,?)").run(
     "allocation-1","order-1",policyVersion,snapshotJson,hash,
   );
