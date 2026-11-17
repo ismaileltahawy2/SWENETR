@@ -103,3 +103,21 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 ## Latest CI reconciliation — 2026-11-17
 
 The earlier pending-CI checkpoint above is historical and has been superseded by the exact-head verification recorded in [AI-AGENT-SECRET-QUARANTINE-CI-RECONCILIATION-20261117.md](./AI-AGENT-SECRET-QUARANTINE-CI-RECONCILIATION-20261117.md). The repository's latest commit search returned `bd7f6a834b3f740dc40969461a0b5c6925824135` (`test(agents): verify verifier quarantine retry metadata`), and its exact-head CircleCI status is `ci/circleci: verify = success`. Hosted D1 behavior, current-ref movement after that SHA, and production scheduling remain unverified and blocked.
+
+
+### Lease-expiry overlap semantics — 2026-11-17
+
+The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It is a concurrency-reduction mechanism, not an exactly-once guarantee and not a proof that an external delete has stopped when its lease expires.
+
+- Secret deletion remains required to be idempotent. If an operation outlives its lease, a later worker may acquire the expired lease and issue a second delete while the first call is still in flight.
+- Correctness must therefore remain anchored in the conditional pending-to-recovered D1 transition and its same-batch audit append, not in lease exclusivity alone. Only the worker whose transition and audit are both confirmed may report recovery.
+- The current source confirms token-digest fencing on lease release, but no heartbeat/renewal mechanism was found in the shared lease helper. Do not describe the 120-second lease as an operation timeout.
+- Before enabling a production schedule, document and verify each deleter's maximum operation timeout against the lease duration. If a supported adapter can exceed the lease, add bounded lease renewal/heartbeat with token fencing, or reduce the adapter timeout. Do not weaken idempotency or conditional recovery guards.
+
+### Required regression before scheduler activation
+
+- [ ] Simulate a first delete remaining in flight beyond lease expiry; let a second worker claim the expired lease and perform the idempotent delete.
+- [ ] Complete both workers in both possible orders. Assert exactly one pending-to-recovered transition and exactly one recovery audit event; the losing worker must not report recovered.
+- [ ] Assert a stale first worker cannot release or overwrite a lease acquired by the second worker (token-digest fencing).
+- [ ] Verify delete timeout/renewal behavior for every configured adapter.
+- [ ] Keep production scheduling disabled until these checks and hosted D1 transaction behavior are verified.
