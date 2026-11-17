@@ -90,3 +90,12 @@ The inspected `scripts/test-d1-local.sh` pins `wrangler.d1-test.jsonc`, database
 
 ### CircleCI execution order
 The inspected `.circleci/config.yml` pins Bun 1.4.4 and runs frozen install, UI contract, adaptation contract, lint, typecheck, CircleCI Smarter Testing, the full `bun run test`, `bun run test:d1:local`, selected Worker diagnostics, and production build. A current `pending` status does not prove any of those steps have completed.
+
+## 9. D1 harness hardening added after trigger-lineage review
+
+The local-only `scripts/test-d1-local.sh` was updated to add two post-migration evidence checks:
+
+- Query `pragma_foreign_key_check` through a single-row CASE expression and fail unless the result is `FOREIGN_KEY_CHECK_OK`. This makes foreign-key violations a visible test-harness failure rather than relying on a bare PRAGMA result inside a migration.
+- Inspect effective `sqlite_master.sql` for the reserve terminal guard and stockout notification identity guard, asserting both released/reversed terminal protection and route-scoped stockout notification identity immutability. This catches same-name `CREATE TRIGGER IF NOT EXISTS` collisions that a trigger-name-only check would miss.
+
+The script was source-edited only. It has **not** been executed, and no local/remote D1 database was created or changed. Shell syntax, Wrangler output formatting and D1 table-valued PRAGMA behavior remain unverified until the local harness runs.
