@@ -125,13 +125,13 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
     db.query(`
       INSERT INTO orders (
         id, product_id, merchant_id, customer_name, customer_phone,
-        delivery_address, quantity, unit_price_minor, total_minor, currency,
+        delivery_address, quantity, unit_price_minor, total_minor, commission_basis_minor, currency,
         status, canonical_product_id, commission_snapshot_required,commission_policy_version,
         commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
         commission_payer_rule_version,commission_payer,commission_split_rule_version,
         commission_total_minor,buyer_commission_minor,seller_commission_minor,
         buyer_payable_total_minor,seller_net_minor
-      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000,
+      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000, 10000,
         'EGP', 'accepted', 'canonical-product',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
