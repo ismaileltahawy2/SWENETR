@@ -292,9 +292,16 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.exec(`
       CREATE TABLE agent_audit_events (
-        event_id TEXT PRIMARY KEY,actor_principal_type TEXT NOT NULL,actor_principal_id TEXT NOT NULL,
-        event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
-        payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+        event_id TEXT PRIMARY KEY,
+        actor_principal_type TEXT NOT NULL CHECK(actor_principal_type IN ('agent','service','user','system')),
+        actor_principal_id TEXT NOT NULL CHECK(length(trim(actor_principal_id))>0),
+        event_type TEXT NOT NULL CHECK(length(trim(event_type))>0),
+        entity_type TEXT NOT NULL CHECK(length(trim(entity_type))>0),
+        entity_id TEXT NOT NULL CHECK(length(trim(entity_id))>0),
+        details_json TEXT NOT NULL CHECK(json_valid(details_json)),
+        payload_sha256 TEXT NOT NULL CHECK(length(payload_sha256)=64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'),
+        idempotency_key TEXT NOT NULL UNIQUE CHECK(length(trim(idempotency_key))>0),
+        created_at_epoch_seconds INTEGER NOT NULL CHECK(created_at_epoch_seconds>=0)
       );
     `);
     const adapter = {
@@ -452,9 +459,16 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.exec(`
       CREATE TABLE agent_audit_events (
-        event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
-        event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
-        payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+        event_id TEXT PRIMARY KEY,
+        actor_principal_type TEXT NOT NULL CHECK(actor_principal_type IN ('agent','service','user','system')),
+        actor_principal_id TEXT NOT NULL CHECK(length(trim(actor_principal_id))>0),
+        event_type TEXT NOT NULL CHECK(length(trim(event_type))>0),
+        entity_type TEXT NOT NULL CHECK(length(trim(entity_type))>0),
+        entity_id TEXT NOT NULL CHECK(length(trim(entity_id))>0),
+        details_json TEXT NOT NULL CHECK(json_valid(details_json)),
+        payload_sha256 TEXT NOT NULL CHECK(length(payload_sha256)=64 AND payload_sha256 NOT GLOB '*[^0-9a-f]*'),
+        idempotency_key TEXT NOT NULL UNIQUE CHECK(length(trim(idempotency_key))>0),
+        created_at_epoch_seconds INTEGER NOT NULL CHECK(created_at_epoch_seconds>=0)
       );
     `);
     const adapter = {
