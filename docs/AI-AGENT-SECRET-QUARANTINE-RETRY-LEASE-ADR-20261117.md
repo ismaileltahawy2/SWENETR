@@ -184,3 +184,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Verifier revocation had the same observability gap in both its initial deletion-failure and already-revoked retry paths. Failure messages now include the exact opaque credential reference; successful quarantine messages also identify it.
 - [x] Added regression coverage that forces the quarantine D1 batch to fail after a partial secret-store write and failed delete, then asserts the thrown error contains the reference and that no false durable quarantine row exists. Existing provisioning/revocation assertions now verify reference propagation.
 - [ ] These source and test changes are committed; CI has not yet been confirmed successful. No secret material is logged or returned, and no production cleanup was invoked.
+
+### Preserve references when retry-attempt metadata cannot be persisted — 2026-11-17
+
+- [x] Both retry workers previously propagated the raw D1 error if secret deletion failed and the subsequent quarantine-attempt metadata batch also failed. The scheduler/caller could therefore receive no credential reference to reconcile.
+- [x] Both workers now distinguish delete failure from metadata-persistence failure, preserve the pending quarantine row, and throw a bounded diagnostic containing the opaque reference in either case. They do not claim the attempt counter/audit was updated when the D1 batch failed.
+- [x] Added a regression test for both workload and verifier workers that simulates external deletion failure followed by D1 metadata-batch failure and asserts the reference remains visible in the error.
+- [ ] CI is still required; these tests have not been executed locally in Bun.
