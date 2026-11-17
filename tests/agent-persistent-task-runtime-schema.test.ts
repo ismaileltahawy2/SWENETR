@@ -227,7 +227,7 @@ describe("persistent agent task runtime migration 0186", () => {
 
 
 
-  test("routes owner approval effects to pending and records a single atomic owner decision", async () => {
+  test("blocks owner-gated task dispatch until owner approval is available", async () => {
     db.query("INSERT INTO agent_capability_definitions (capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status) VALUES ('cap:approval','test.approval','record','read','internal',1,'owner','policy-v1','active')").run();
     db.query("INSERT INTO agent_capability_grants (grant_id,workload_id,capability_id,tenant_id,resource_type,resource_id,operation,policy_version,not_before_epoch_seconds,expires_at_epoch_seconds,issued_by_principal_id,idempotency_key) VALUES ('grant:approval','workload:test','cap:approval','tenant:test','record','record:1','read','policy-v1',100,4102444800,'user:owner','grant:approval:idem')").run();
     db.query("INSERT INTO agent_policy_decisions (decision_id,principal_type,principal_id,workload_id,grant_id,tenant_id,capability_id,resource_type,resource_id,operation,policy_version,decision,reason_code,request_sha256,created_at_epoch_seconds,idempotency_key) VALUES ('decision:approval','agent','agent:test','workload:test','grant:approval','tenant:test','cap:approval','record','record:1','read','policy-v1','allow','grant_allowed',?,150,'decision:approval:idem')").run("f".repeat(64));
@@ -236,7 +236,11 @@ describe("persistent agent task runtime migration 0186", () => {
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
       taskId: "task:approval", idempotencyKey: "dispatch:approval:idem", dispatchLifetimeSeconds: 120,
     });
-    expect(dispatch.status).toBe("dispatched");
+    expect(dispatch.status).toBe("needs_approval");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:approval'").get())
+      .toEqual({ status: "queued" });
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:approval'").get())
+      .toEqual({ count: 0 });
     if (dispatch.status !== "dispatched") return;
     const claimed = await claimAgentTask(makeD1Adapter(db),{
       taskId: "task:approval", dispatchId: dispatch.dispatchId, workloadId: "workload:test",
@@ -2612,6 +2616,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
     // A legacy writer that predates the one-shot execution guard may append an attempt
     // after the case was marked ready. The invalidation trigger must fail closed.
     db.query("DROP TRIGGER trg_agent_effect_attempt_insert_guard").run();
+    db.query("DROP TRIGGER trg_agent_effect_no_approval_attempt_authority_binding").run();
     db.query(`INSERT INTO agent_effect_execution_attempts
       (attempt_id,effect_id,workload_id,lease_id,lease_generation,effect_sha256,
        payload_sha256,idempotency_key,status,started_at_epoch_seconds)
