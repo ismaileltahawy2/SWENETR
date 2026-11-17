@@ -44,6 +44,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
 | Architecture execution order / roadmap | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) | Single dependency-ordered architecture and execution priority queue |
 | Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
+| Semantic parity review of 15 changed paths | [SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md](./SWENETR-SEMANTIC-PARITY-REVIEW-15-FILES-20261117.md) | File-by-file behavior review, P0 policy/code mismatches, P1 journey gaps and verification gates |
 | Migration ownership and dependency map | [SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md](./SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md) | 234-file GitHub migration-family classification, direct SQL anchors, dependency constraints, collisions/gaps and remaining full-audit work |
 | Commerce API export inventory | [SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) | 40 current commerce exports, authority boundaries and incremental decomposition plan |
 | Bounded contexts and ownership | [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) | Authoritative domain ownership draft, API anchors, migration anchors and cross-context boundaries |
@@ -74,7 +75,7 @@ The first source-backed architecture artifacts exist, but several are first-pass
 
 ## 5. Open owner decision conflicts
 
-- Registration-tree weighting: resolved for new-policy design by the 2026-11-17 owner addendum (1:2:4:8...); preserve historical 4:2:1 versioned rows.
+- Registration-tree weighting: owner direction for new policy is 1:2:4:8..., but current new-order writer still persists V2 (4:2:1); implementation mismatch remains P0. Preserve historical versioned rows.
 - Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
 - Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
 - Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
