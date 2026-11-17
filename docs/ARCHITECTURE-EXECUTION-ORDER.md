@@ -1084,3 +1084,22 @@ Define the canonical domain boundaries and ownership of facts before expanding f
 7. Convert all identified gaps into one dependency-ordered execution register with explicit evidence and human-approval gates.
 
 **Status at entry:** This reprioritization is documented. The deliverables above are not yet complete merely because they are listed here. Existing implementation/test evidence remains scoped to its exact commit and environment. No migration, production configuration, deployment, public exposure, payout or financial movement is authorized by this entry.
+
+
+## A0 source-to-architecture baseline — first evidence pass — 2026-11-17
+
+The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md). This is now the dated source-to-domain baseline for A0 planning; it does not supersede the Master Plan's approved product vision, the Governance document's change-intake rules, or the Execution Register's detailed implementation evidence.
+
+**Observed at snapshot commit `cf084ef6756d04b61a5241a9d024a35edee173fe`:**
+- Recursive tree: 1,407 entries, 310 `src/` files, 155 `tests/*.test.ts` files, 234 numbered SQL migration files (highest observed prefix 0246), and 95 `docs/` files. The tree response was complete and not truncated.
+- Existing commerce source: 80 helper files under `src/lib/commerce/`; the commerce server-function module contains 4,545 lines at this snapshot.
+- Existing agent-control-plane source: 61 files under `src/lib/agents/`, 27 agent-named test files, the agent control-plane server-function module, and owner/reviewer routes.
+- Current `main` tree is materially smaller (166 `src/` files, 8 test files, 4 migrations); GitHub compare reports the refs diverged. No merge, rebase, cherry-pick, mirror, reset or branch deletion is authorized by this inventory.
+- D1 is declared in `app.manifest.json`; R2/KV/Durable Object are not declared. `wrangler.jsonc` describes itself as build/dev configuration with placeholder identity/resource values.
+
+**A0 status:** first-pass repository/source map completed; authoritative external source parity, branch provenance/merge-base analysis, migration-to-domain ownership, export-level command/query classification, full schema-to-UI traceability and Knowledge/IP/brand registry reconciliation remain OPEN. README source-migration wording is not rewritten until external source parity and platform binding completeness are evidenced.
+
+**Priority correction:** The dated 2026-11-15 no-agent-runtime inventory is historical and must be read with its own post-audit implementation delta. The current working branch contains a substantial agent control-plane foundation; this does not mean every specialist agent, commerce adapter, provider effect, schedule or production route is active.
+
+**Next execution order:** (1) bounded-context ownership matrix; (2) migration-to-context dependency map; (3) commerce and agent API export classification; (4) cross-domain financial/state-machine invariants; (5) route-to-query/command journey traceability; (6) agent capability-to-domain adapter contract. Do not expand feature scope until these contracts are reconciled, except verified safety fixes.
+
