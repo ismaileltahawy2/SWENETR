@@ -1405,7 +1405,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
     db.query(
       `INSERT INTO commission_reserves
         (id,allocation_id,bucket_key,amount_minor,reason)
-       VALUES ('legacy-v1-referral-reserve','allocation-1','referral',100,'held_for_review')`,
+       VALUES ('legacy-v1-referral-reserve','allocation-1','referral',40,'held_for_review')`,
     ).run();
 
     for (const file of readdirSync(migrationDir)
