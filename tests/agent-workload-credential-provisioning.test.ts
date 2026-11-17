@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { verifyAgentWorkloadBearerCredential } from "../src/lib/agents/authenticate-agent-workload.server";
 import { revokeAgentWorkloadCredential } from "../src/lib/agents/revoke-agent-workload-credential.server";
+import { retryAgentWorkloadSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-workload-secret-quarantine-cleanup.server";
 import { D1AgentWorkloadSecretEnvelopeDeleter, D1AgentWorkloadSecretEnvelopeStore } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 import {
   provisionAgentWorkloadCredential,
@@ -77,6 +78,7 @@ beforeEach(() => {
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0231_agent_workload_credential_counter_initialization_guard.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0235_agent_workload_counter_upsert_initialization_compatibility.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0238_agent_workload_counter_reject_replace.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0240_agent_workload_secret_quarantine.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
@@ -458,6 +460,15 @@ describe("owner-mediated workload credential provisioning primitive", () => {
     expect(secrets.size).toBe(1);
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_workload_identities").get())
       .toEqual({count:0});
+    expect(sqlite.query("SELECT workload_id,agent_id,credential_version,reason_code,status,cleanup_attempts FROM agent_workload_secret_quarantine")
+      .get()).toMatchObject({
+        workload_id: expect.any(String),
+        agent_id: "agent:provision-test",
+        credential_version: 1,
+        reason_code: "provision_cleanup_failed",
+        status: "pending",
+        cleanup_attempts: 1,
+      });
   });
 
   test("does not provision for an inactive or unknown agent", async () => {
@@ -560,6 +571,14 @@ describe("workload credential revocation", () => {
     expect(sqlite.query("SELECT status FROM agent_workload_identities WHERE workload_id=?").get(issued.workloadId))
       .toEqual({status:"revoked"});
     expect(secrets.has(issued.credentialReference)).toBe(true);
+    expect(sqlite.query("SELECT workload_id,agent_id,credential_version,reason_code,status FROM agent_workload_secret_quarantine WHERE credential_reference=?")
+      .get(issued.credentialReference)).toEqual({
+        workload_id: issued.workloadId,
+        agent_id: "agent:provision-test",
+        credential_version: issued.credentialVersion,
+        reason_code: "revocation_cleanup_failed",
+        status: "pending",
+      });
     const principal=await verifyAgentWorkloadBearerCredential(
       makeD1Adapter(sqlite),"Bearer "+issued.bearerToken,
       {async resolve({credentialReference}){return secrets.get(credentialReference)?.slice()??null;}},
