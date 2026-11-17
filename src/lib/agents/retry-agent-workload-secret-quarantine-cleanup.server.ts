@@ -44,51 +44,51 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
   if (!leaseToken) return { status: "in_progress" };
 
   try {
+    try {
+      await secretStore.delete({ reference: input.credentialReference });
+    } catch {
+      await recordAgentWorkloadSecretQuarantine(db, {
+        credentialReference: input.credentialReference,
+        workloadId: row.workload_id,
+        agentId: row.agent_id,
+        credentialVersion: row.credential_version,
+        actorUserId: input.actorUserId,
+        reasonCode: row.reason_code,
+        nowEpochSeconds: now,
+      });
+      throw new Error("Workload secret cleanup remains unconfirmed; durable quarantine retry metadata was updated.");
+    }
 
-  try {
-    await secretStore.delete({ reference: input.credentialReference });
-  } catch {
-    await recordAgentWorkloadSecretQuarantine(db, {
-      credentialReference: input.credentialReference,
+    const details = JSON.stringify({
       workloadId: row.workload_id,
       agentId: row.agent_id,
       credentialVersion: row.credential_version,
-      actorUserId: input.actorUserId,
-      reasonCode: row.reason_code,
-      nowEpochSeconds: now,
+      cleanupRecoveredAtEpochSeconds: now,
     });
-    throw new Error("Workload secret cleanup remains unconfirmed; durable quarantine retry metadata was updated.");
-  }
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
+    const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    const results = await db.batch([
+      db.prepare(
+        `UPDATE agent_workload_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=?
+         WHERE credential_reference=? AND status='pending'`,
+      ).bind(now, input.credentialReference),
+      db.prepare(
+        `INSERT INTO agent_audit_events
+         (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
+          details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
+         SELECT ?,'user',?,'agent.workload_secret_quarantine_recovered',
+          'agent_workload_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
+      ).bind(
+        crypto.randomUUID(), input.actorUserId, input.credentialReference, details, payloadHash,
+        input.idempotencyKey, now,
+      ),
+    ]);
+    if ((results[0]?.meta?.changes ?? 0) === 1) return { status: "recovered" };
+    const latest = await db.prepare(
+      "SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference=? LIMIT 1",
+    ).bind(input.credentialReference).first<{ status: string }>();
+    return latest?.status === "recovered" ? { status: "already_recovered" } : { status: "not_found" };
 
-  const details = JSON.stringify({
-    workloadId: row.workload_id,
-    agentId: row.agent_id,
-    credentialVersion: row.credential_version,
-    cleanupRecoveredAtEpochSeconds: now,
-  });
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
-  const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-  const results = await db.batch([
-    db.prepare(
-      `UPDATE agent_workload_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=?
-       WHERE credential_reference=? AND status='pending'`,
-    ).bind(now, input.credentialReference),
-    db.prepare(
-      `INSERT INTO agent_audit_events
-       (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
-        details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-       SELECT ?,'user',?,'agent.workload_secret_quarantine_recovered',
-        'agent_workload_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
-    ).bind(
-      crypto.randomUUID(), input.actorUserId, input.credentialReference, details, payloadHash,
-      input.idempotencyKey, now,
-    ),
-  ]);
-  if ((results[0]?.meta?.changes ?? 0) === 1) return { status: "recovered" };
-  const latest = await db.prepare(
-    "SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference=? LIMIT 1",
-  ).bind(input.credentialReference).first<{ status: string }>();
-  return latest?.status === "recovered" ? { status: "already_recovered" } : { status: "not_found" };
   } finally {
     await releaseAgentSecretQuarantineCleanupLease(db, {
       secretKind: "workload",
