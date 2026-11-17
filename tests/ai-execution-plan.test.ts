@@ -218,6 +218,17 @@ describe("AI declarative execution plan", () => {
         plan.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify({ createdAt: plan.createdAt }), plan.createdAt,
       )).toThrow("plan content mismatch");
+
+      const { steps: _steps, ...missingSteps } = plan;
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(missingSteps), plan.createdAt,
+      )).toThrow("plan content mismatch");
+
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify({ ...plan, unexpected: true }), plan.createdAt,
+      )).toThrow("plan content mismatch");
     } finally {
       sqlite.close();
     }
