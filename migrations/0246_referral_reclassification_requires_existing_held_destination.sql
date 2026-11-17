@@ -44,13 +44,13 @@ WHEN NOT EXISTS (
       (NEW.destination_kind='referral_tree_reward' AND EXISTS (
         SELECT 1 FROM referral_tree_rewards d
         WHERE d.id=NEW.destination_id AND d.allocation_id=NEW.allocation_id
-          AND d.order_id=NEW.order_id AND d.amount_minor>=NEW.amount_minor
+          AND d.order_id=s.order_id AND d.amount_minor>=NEW.amount_minor
           AND d.currency=NEW.currency AND d.status='held'
       ))
       OR (NEW.destination_kind='transaction_referral_reward' AND EXISTS (
         SELECT 1 FROM transaction_referral_rewards d
         WHERE d.id=NEW.destination_id AND d.allocation_id=NEW.allocation_id
-          AND d.order_id=NEW.order_id AND d.amount_minor>=NEW.amount_minor
+          AND d.order_id=s.order_id AND d.amount_minor>=NEW.amount_minor
           AND d.currency=NEW.currency AND d.status='held'
       ))
       OR (NEW.destination_kind='budget_surplus' AND EXISTS (
