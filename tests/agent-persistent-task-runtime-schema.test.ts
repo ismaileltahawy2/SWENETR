@@ -340,6 +340,35 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
 
+  async function createNoApprovalAuthorizationFixture(prefix: string) {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:`dispatch:${prefix}:idem`,dispatchLifetimeSeconds:180,
+    });
+    if(dispatch.status!=="dispatched") throw new Error(`Fixture dispatch failed: ${dispatch.status}`);
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:`claim:${prefix}:idem`,leaseDurationSeconds:180,
+    });
+    if(claimed.status!=="claimed") throw new Error(`Fixture claim failed: ${claimed.status}`);
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:`start:${prefix}:idem`,
+    });
+    if(started.status!=="started") throw new Error(`Fixture start failed: ${started.status}`);
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:`no-approval authority fixture ${prefix}`},
+      expiresAtEpochSeconds:now+90,idempotencyKey:`effect:${prefix}:idem`,
+    });
+    if(prepared.status!=="prepared") throw new Error(`Fixture effect preparation failed: ${prepared.status}`);
+    return {principal,dispatch,claimed,prepared};
+  }
+
   test("authorizes and executes a no-approval effect only with immutable live authorization evidence", async () => {
     const principal = { authenticated: true as const, workloadId: "workload:test", agentId: "agent:test" };
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
@@ -419,6 +448,18 @@ describe("persistent agent task runtime migration 0186", () => {
       leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:wrong-principal",
     });
     expect(wrongPrincipal.status).toBe("not_found");
+    const wrongAgent=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),{
+      authenticated:true as const,workloadId:"workload:test",agentId:"agent:other",
+    },{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:wrong-agent",
+    });
+    expect(wrongAgent.status).toBe("not_found");
+    const wrongGeneration=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:prepared.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration+1,
+      leaseToken:claimed.leaseToken,idempotencyKey:"no-approval:wrong-generation",
+    });
+    expect(wrongGeneration.status).toBe("not_found");
 
     const rollbackNow=Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_audit_events (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,details_json,payload_sha256,idempotency_key,created_at_epoch_seconds) VALUES ('audit:no-approval:collision','system','test','test.preexisting','test','test','{}',?,'no-approval:rollback:idem:audit',?)")
@@ -558,6 +599,67 @@ describe("persistent agent task runtime migration 0186", () => {
     expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(prepared.effectId))
       .toEqual({status:"prepared"});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after workload suspension", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("workload-suspended");
+    db.query("UPDATE agent_workload_identities SET status='suspended' WHERE workload_id='workload:test'").run();
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:workload-suspended",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after agent suspension", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("agent-suspended");
+    db.query("UPDATE agent_registry SET lifecycle_state='suspended' WHERE agent_id='agent:test'").run();
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:agent-suspended",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after task leaves running state", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("task-quarantined");
+    db.query("UPDATE agent_tasks SET status='needs_human_review',updated_at_epoch_seconds=? WHERE task_id='task:test'")
+      .run(Math.floor(Date.now()/1000));
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:task-quarantined",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after dispatch revocation", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("dispatch-revoked");
+    db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id=?").run(fixture.dispatch.dispatchId);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:dispatch-revoked",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
       .toEqual({count:0});
   });
 
