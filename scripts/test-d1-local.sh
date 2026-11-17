@@ -510,15 +510,36 @@ for ENVELOPE_TABLE in agent_workload_secret_envelopes agent_verifier_secret_enve
     echo "D1 smoke check failed: $ENVELOPE_TABLE does not enforce the expected authenticated-encryption algorithm" >&2
     exit 1
   }
-  printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq 'secret_ciphertext' || {
-    echo "D1 smoke check failed: $ENVELOPE_TABLE is missing encrypted secret material" >&2
+  for REQUIRED_ENVELOPE_FIELD in 'credential_reference' 'credential_version' 'schema_version' 'algorithm' 'root_key_id' 'wrapped_dek_nonce' 'wrapped_dek_ciphertext' 'secret_nonce' 'secret_ciphertext' 'created_at_epoch_seconds'; do
+    printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_ENVELOPE_FIELD" || {
+      echo "D1 smoke check failed: $ENVELOPE_TABLE is missing $REQUIRED_ENVELOPE_FIELD" >&2
+      exit 1
+    }
+  done
+  if printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Eiq 'plaintext|bearer_token|secret_value|private_key'; then
+    echo "D1 smoke check failed: $ENVELOPE_TABLE exposes a plaintext-secret column" >&2
     exit 1
-  }
+  fi
+  if [ "$ENVELOPE_TABLE" = "agent_workload_secret_envelopes" ]; then
+    for REQUIRED_IDENTITY_FIELD in 'workload_id' 'agent_id'; do
+      printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_IDENTITY_FIELD" || {
+        echo "D1 smoke check failed: workload envelope is missing $REQUIRED_IDENTITY_FIELD" >&2
+        exit 1
+      }
+    done
+  else
+    for REQUIRED_IDENTITY_FIELD in 'verifier_id' 'verifier_version' 'verifier_grant_id' 'attempt_id' 'effect_id'; do
+      printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_IDENTITY_FIELD" || {
+        echo "D1 smoke check failed: verifier envelope is missing $REQUIRED_IDENTITY_FIELD" >&2
+        exit 1
+      }
+    done
+  fi
 done
 
 QUARANTINE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='agent_verifier_secret_quarantine';")"
 printf '%s\n' "$QUARANTINE_SCHEMA_CHECK"
-for REQUIRED_QUARANTINE_FIELD in 'provision_cleanup_failed' 'revocation_cleanup_failed' 'recovered_at_epoch_seconds'; do
+for REQUIRED_QUARANTINE_FIELD in 'credential_reference' 'verifier_id' 'verifier_version' 'credential_version' 'reason_code' 'provision_cleanup_failed' 'revocation_cleanup_failed' 'status' 'cleanup_attempts' 'first_failure_epoch_seconds' 'last_failure_epoch_seconds' 'recovered_at_epoch_seconds' 'last_error_code'; do
   printf '%s' "$QUARANTINE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_QUARANTINE_FIELD" || {
     echo "D1 smoke check failed: verifier secret quarantine is missing $REQUIRED_QUARANTINE_FIELD" >&2
     exit 1
