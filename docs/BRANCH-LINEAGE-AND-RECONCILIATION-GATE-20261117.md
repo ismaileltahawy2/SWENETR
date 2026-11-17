@@ -439,3 +439,13 @@ The architecture branch's `src/lib/ai/` is a distinct, bounded read/prepare cont
 The main-branch verifier tests concern a separate external verifier-credential subsystem under the absent `src/lib/agents/` path. They must not be treated as tests of the current `src/lib/ai/` task control plane, nor should the latter be relabeled as implementing verifier authentication. A future verifier integration needs its own threat model, credential issuance/rotation/revocation and encrypted secret lifecycle, D1 schema, exact authorization boundary, and full test/CI evidence. It must remain separate from the currently empty domain-command registry unless a later owner-approved architecture explicitly connects them.
 
 This boundary preserves the current safe product posture: the AI can perform authenticated, scoped read/prepare workflows, but it cannot dispatch state-changing business commands.
+
+## 24. Local D1 smoke now verifies exact applied mapping pairs
+
+The local-only `scripts/test-d1-local.sh` was strengthened at `8c08661b42351db7a0844d01a64f8663dc125f4f`:
+
+- The post-migration query reads the actual `sqlite_master.sql` for both execution-plan guards.
+- It now requires each exact capability-to-operation pair and each exact capability-to-resource-type pair, rather than checking the capability IDs and resource names independently.
+- The test contract in `tests/ai-d1-smoke-contract.test.ts` now asserts that the shell harness contains the complete pair checks derived from the TypeScript registry.
+
+The combined follow-up is on the architecture branch at test commit `15a8c60f4af1a1f1217ecec50c2929179250ac72`; CircleCI was **pending** at the last exact-commit check. The harness remains bound to the local test-only Wrangler config and `--local`; no remote or production D1 operation was added or run.
