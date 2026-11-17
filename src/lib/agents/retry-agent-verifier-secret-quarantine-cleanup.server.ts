@@ -80,11 +80,26 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     });
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
     const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+    const leaseTokenDigest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(leaseToken),
+    );
+    const leaseTokenHash = Array.from(
+      new Uint8Array(leaseTokenDigest),
+      byte => byte.toString(16).padStart(2, "0"),
+    ).join("");
     const results = await db.batch([
       db.prepare(
         `UPDATE agent_verifier_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=?
-         WHERE credential_reference=? AND status='pending'`,
-      ).bind(now,input.credentialReference),
+         WHERE credential_reference=? AND status='pending'
+           AND EXISTS (
+             SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+             WHERE lease.secret_kind='verifier'
+               AND lease.credential_reference=?
+               AND lease.lease_token=?
+               AND lease.lease_expires_at_epoch_seconds>?
+           )`,
+      ).bind(now,input.credentialReference,input.credentialReference,leaseTokenHash,now),
       db.prepare(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
@@ -112,7 +127,11 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     const latest = await db.prepare(
       "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
     ).bind(input.credentialReference).first<{status:string}>();
-    return latest?.status === "recovered" ? { status: "already_recovered" } : { status: "not_found" };
+    if (latest?.status === "recovered") return { status: "already_recovered" };
+    if (latest?.status === "pending") {
+      throw new Error("Quarantine cleanup lease expired or ownership was lost before recovery could be committed.");
+    }
+    return { status: "not_found" };
 
   } finally {
     await releaseAgentSecretQuarantineCleanupLease(db, {
