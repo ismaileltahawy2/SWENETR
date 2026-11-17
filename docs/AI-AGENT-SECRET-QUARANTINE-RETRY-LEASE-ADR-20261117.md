@@ -44,3 +44,4 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 4. Rehearse process termination between secret-store deletion and the recovery/audit transaction.
 5. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
 6. Validate service-principal audit attribution for both failed and successful scheduled cleanup paths against the full CI suite.
+6. Validate service-principal audit attribution for both failed and successful scheduled cleanup paths against the full CI suite.
