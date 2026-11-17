@@ -224,7 +224,7 @@ function validV3OrderEvidence() {
 
 test("V3 evidence contract binds the three approved paths to the order and the correct principal", () => {
   const snapshot = validateReferralV3OrderEvidence(validV3OrderEvidence());
-  expect(snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
+  expect(snapshot.ruleVersion).toBe("referral-channel-v3-sole-available-mechanism-transfer");
   expect(snapshot.evidence.verticalMerchant.state).toBe("verified_present");
   expect(snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
   expect(Object.keys(snapshot.evidence)).toEqual(["verticalMerchant", "verticalCustomer", "horizontalMerchant"]);
