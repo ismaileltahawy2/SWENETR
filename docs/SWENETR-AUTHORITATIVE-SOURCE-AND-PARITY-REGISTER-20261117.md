@@ -212,7 +212,7 @@ Trade's `0005_integrity_guards.sql` is a separate guard migration for its own sc
 
 ### 10.3 Runtime and route semantic deltas
 
-- Trade `src/server.ts` is a simple Worker fetch entry. GitHub's changed server entry adds security-header/error normalization and a scheduled handler for mission recovery and secret-quarantine cleanup. Those jobs are separately gated by Worker environment flags; no schedule activation is implied.
+- Trade `src/server.ts` already wraps Worker fetch with catastrophic-SSR error normalization and security headers. The GitHub version preserves that same fetch behavior and adds a `scheduled()` handler for mission recovery and secret-quarantine cleanup. Those jobs are separately gated by Worker environment flags; no schedule activation is implied.
 - Trade bindings declare optional `DB`, `STORAGE`, `KV`, `CONTAINER`, `HF_ENV` and `APP_SLUG`. GitHub adds protected admin/owner IDs, agent envelope root-key bindings and a V3 fulfillment feature flag. These require environment-specific secret/config provisioning and must not be copied to Trade by default.
 - GitHub `/app` redirects to `/dashboard`; Trade `/app` renders its CustomTemplate.
 - GitHub public home adds buyer-paid commission display, indicative CBE FX display and stockout route journey controls; Trade's home has its scroll-scrub landing composition and simpler product/order flow.
