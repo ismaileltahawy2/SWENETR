@@ -91,3 +91,10 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - [x] A recovered status update without its corresponding confirmed audit event is treated as an unconfirmed operation, not reported as successful recovery.
 - [x] Added regression coverage for the missing-audit-result case across both secret families.
 - [ ] Full CI and hosted D1 verification remain outstanding.
+
+
+### Enforce audit presence inside the D1 transaction — 2026-11-17
+
+- [x] The recovery audit insert now deliberately violates its NOT NULL principal-type constraint if the preceding quarantine status update did not affect exactly one row. This makes a missing audit insert abort the D1 batch instead of allowing a recovered status without its audit record.
+- [x] Runtime result validation still checks both batch statements and requires one affected row for both the status transition and audit insert.
+- [ ] CI and hosted D1 transaction behavior remain unverified until the pending pipeline and staging rehearsal complete.
