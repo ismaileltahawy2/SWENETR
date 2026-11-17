@@ -464,7 +464,7 @@ done
 # version reuse, identity re-keying, and SQLite INSERT OR REPLACE bypasses.
 for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations; do
   CREDENTIAL_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
-  printf '%s\\n' "$CREDENTIAL_TABLE_CHECK"
+  printf '%s\n' "$CREDENTIAL_TABLE_CHECK"
   printf '%s' "$CREDENTIAL_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: credential-version table $TABLE is missing" >&2
     exit 1
@@ -491,7 +491,7 @@ for TRIGGER in \
   trg_agent_verifier_credential_version_reservations_no_replace \
   trg_agent_verifier_credential_version_allocator_no_replace; do
   CREDENTIAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$CREDENTIAL_TRIGGER_CHECK"
+  printf '%s\n' "$CREDENTIAL_TRIGGER_CHECK"
   printf '%s' "$CREDENTIAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: credential-version invariant $TRIGGER is missing" >&2
     exit 1
