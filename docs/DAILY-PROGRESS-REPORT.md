@@ -1698,3 +1698,4 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [x] A recovered status update without its corresponding confirmed audit event is treated as an unconfirmed operation, not reported as successful recovery.
 - [x] Added regression coverage for the missing-audit-result case across both secret families.
 - [ ] Full CI and hosted D1 verification remain outstanding.
+- [x] Made the recovery audit insert fail the same D1 batch when the preceding state transition did not affect exactly one row, preventing a committed recovered status without its audit event.
