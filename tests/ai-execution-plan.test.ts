@@ -291,6 +291,41 @@ describe("AI declarative execution plan", () => {
     }
   });
 
+  test("database rejects unknown capabilities, wrong operations and out-of-scope resources", async () => {
+    const cases = [
+      {
+        taskInput: { ...task, capabilityIds: ["unknown.capability"] },
+        step: { ...planBase.steps[0], capabilityId: "unknown.capability" },
+      },
+      {
+        taskInput: task,
+        step: { ...planBase.steps[0], operation: "prepare" as const },
+      },
+      {
+        taskInput: task,
+        step: { ...planBase.steps[0], resourceId: "order-outside-task-scope" },
+      },
+    ];
+
+    for (const [index, item] of cases.entries()) {
+      const { sqlite } = setup(item.taskInput);
+      try {
+        const plan = await makePlan({
+          planId: `70000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+          steps: [item.step],
+        });
+        expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+          (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+          VALUES (?,?,?,?,?,?,?)`).run(
+            plan.planId, item.taskInput.taskId, item.taskInput.tenantId,
+            item.taskInput.policyVersion, plan.planDigest, JSON.stringify(plan), plan.createdAt,
+          )).toThrow();
+      } finally {
+        sqlite.close();
+      }
+    }
+  });
+
   test("database rejects a capability paired with another in-scope resource type", async () => {
     const alternateTask = {
       ...task,
