@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { recordAgentWorkloadSecretQuarantine } from "./record-agent-workload-secret-quarantine.server";
+import { retryAgentWorkloadSecretQuarantineCleanup } from "./retry-agent-workload-secret-quarantine-cleanup.server";
 
 export interface AgentWorkloadSecretRevoker {
   /** Delete must be idempotent so a previously quarantined cleanup can be retried safely. */
@@ -51,6 +52,18 @@ export async function revokeAgentWorkloadCredential(
   if (!identity) return { status: "already_inactive", workloadId: input.workloadId };
 
   const deleteSecretOrQuarantine = async () => {
+    const quarantine = await db.prepare(
+      "SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference=? LIMIT 1",
+    ).bind(identity.credential_reference).first<{ status: string }>();
+    if (quarantine) {
+      const recovered = await retryAgentWorkloadSecretQuarantineCleanup(db, secretStore, {
+        credentialReference: identity.credential_reference,
+        actorUserId: input.actorUserId,
+        idempotencyKey: input.idempotencyKey,
+        nowEpochSeconds: now,
+      });
+      if (recovered.status === "recovered" || recovered.status === "already_recovered") return;
+    }
     try {
       await secretStore.delete({ reference: identity.credential_reference });
     } catch {
