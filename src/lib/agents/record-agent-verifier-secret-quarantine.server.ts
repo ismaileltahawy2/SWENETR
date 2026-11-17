@@ -28,7 +28,7 @@ export async function recordAgentVerifierSecretQuarantine(
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid verifier secret quarantine identity.");
   if (input.cleanupLease && (
-    !input.cleanupLease.token ||
+    typeof input.cleanupLease.token !== "string" || !input.cleanupLease.token.trim() ||
     (input.cleanupLease.nowEpochSeconds !== undefined &&
       (!Number.isSafeInteger(input.cleanupLease.nowEpochSeconds) || input.cleanupLease.nowEpochSeconds < 0))
   )) throw new Error("Invalid verifier quarantine cleanup lease fence.");
