@@ -320,3 +320,12 @@ WHEN NEW.status IN ('payable', 'paid')
 BEGIN
   SELECT RAISE(ABORT, 'commission allocations must be created pending and paid only through reviewed payout controls');
 END;
+
+CREATE TRIGGER trg_commission_allocations_no_unreviewed_reconciliation_update
+BEFORE UPDATE OF status ON commission_allocations
+WHEN NEW.status IN ('cancelled', 'reversed')
+  AND OLD.status NOT IN ('cancelled', 'reversed')
+  AND OLD.status IS NOT NEW.status
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations cannot be cancelled or reversed before reviewed reconciliation controls exist');
+END;
