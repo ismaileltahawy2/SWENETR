@@ -161,3 +161,9 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Scheduler, both retry services, and both quarantine-recording services now reject actor IDs that are empty or whitespace-only before database or secret-store operations. This aligns application validation with the audit table's `length(trim(actor_principal_id))>0` constraint.
 - [x] Added a regression covering whitespace-only actors across workload/verifier retry and recording paths, plus the scheduled coordinator.
 - [ ] These validation changes and regression are committed; CircleCI status remains to be confirmed. No local Bun execution or hosted D1 verification is claimed.
+
+
+### Audit schema fidelity in cleanup regression fixtures — 2026-11-17
+
+- [x] Both SQLite-backed cleanup fixtures now mirror the production `agent_audit_events` constraints from the control-plane migration: allowed principal types, nonblank actor/event/entity identifiers, valid JSON details, lowercase 64-character SHA-256 payload hashes, unique nonblank idempotency keys, and nonnegative timestamps.
+- [ ] The expanded fixture schema is committed but awaits CI execution. Local Bun and hosted D1 remain unverified.
