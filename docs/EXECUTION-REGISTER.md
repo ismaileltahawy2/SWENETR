@@ -6276,3 +6276,17 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added complete verifier quarantine metadata checks for identity, reason code, pending/recovered state, attempt count, first/last failure timestamps, recovery timestamp, and last error code.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `ddbf9c1f9180485d35ee8cf9fbadc1f8717d8523`: https://app.circleci.com/workflow/9924d74e-acd1-43c3-8fca-b98b14170586/job/584fe600-9920-4731-93e8-0eaba6ab586b.
 - [ ] The checks inspect local D1 schema after migrations; they do not inspect encrypted payload bytes, decrypt credentials, validate root-key custody, or exercise hosted D1.
+
+
+### Durable workload-secret cleanup quarantine and recovery — 2026-11-17
+
+- [x] Added migration `0240_agent_workload_secret_quarantine.sql`: durable reference-only quarantine for provisioning and revocation cleanup failures; no bearer or secret bytes are stored.
+- [x] Added immutable quarantine identity, monotonic retry metadata, retained history, and a one-way pending-to-recovered state transition.
+- [x] Added audited quarantine recording and a retry service that re-attempts idempotent secret deletion, increments retry metadata on failure, and marks recovery only after deletion succeeds.
+- [x] Integrated durable quarantine into workload credential provisioning rollback and workload credential revocation cleanup failure paths.
+- [x] Repeated revocation now detects pending quarantine and uses the recovery service; successful cleanup marks the quarantine recovered instead of leaving stale pending metadata.
+- [x] Added regression coverage for partial secret-store write plus failed cleanup, revocation cleanup failure, retry failure and attempt increments, successful recovery, idempotent recovered replay, immutable identity, no-delete history, and no status regression.
+- [x] Extended local D1 smoke checks for the workload quarantine table and its three database guards.
+- [x] SQLite syntax/transition smoke check passed for migration 0240 (table creation, retry update, recovery transition, and rejection of recovery regression).
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-test commit `4f9e9f8878381a49a0badf03451dc06bc5df28da`: https://app.circleci.com/workflow/6926f451-36dd-4e24-90ea-f5292905326a/job/303a2c75-a89d-4594-bc13-650bd1141cda.
+- [ ] Local Bun execution on the user's machine, hosted D1 migration, production secret-store deletion, scheduler/worker-driven quarantine cleanup, and deployment remain unverified or unauthorized. Quarantine retry is currently an explicit server-side primitive, not an automatically scheduled job.
