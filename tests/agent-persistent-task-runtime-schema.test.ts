@@ -147,7 +147,7 @@ function makeD1Adapter(database: Database): D1Database {
       run: () => { success: boolean; meta: { changes: number } };
     }>) {
       const transaction = database.transaction(() => statements.map(item =>
-        /^\\s*SELECT\\b/i.test(item.sql) ? item.all() : item.run(),
+        /^\s*SELECT\b/i.test(item.sql) ? item.all() : item.run(),
       ));
       return transaction();
     },
