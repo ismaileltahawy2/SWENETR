@@ -134,3 +134,65 @@ GitHub's migration `0005` is instead `0005_merchant_association_pool.sql`. Conse
 - Full schema-object comparison (tables, columns, indexes, triggers, constraints, FKs): **OPEN**.
 - Live Trade D1 migration ledger re-check: **NOT PERFORMED** in this pass.
 - No migration, deployment, source sync or live database operation was performed.
+
+
+## 9. Full tracked-path parity for application source, tests, migrations and docs
+
+Compared all 182 tracked Trade paths under `app/src`, `app/tests`, `app/migrations` and `app/docs` (normalized to the GitHub root layout) against all 809 corresponding GitHub paths at HEAD `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9`, using Git blob SHA-1 values.
+
+| Result | Count |
+|---|---:|
+| Trade paths inspected | 182 |
+| GitHub paths inspected | 809 |
+| Paths present in both | 173 |
+| Shared paths with identical blob | 158 |
+| Shared paths with different blob | 15 |
+| Trade-only paths | 9 |
+| GitHub-only paths | 636 |
+
+### 9.1 Changed shared files (15)
+
+- `docs/SWENETR-MASTER-PLAN.md`
+- `migrations/0002_commerce_core.sql`
+- `src/app-meta.json`
+- `src/layouts/custom.tsx`
+- `src/lib/api/commerce.functions.ts`
+- `src/lib/bindings.server.ts`
+- `src/routes/app.tsx`
+- `src/routes/dashboard.tsx`
+- `src/routes/index.tsx`
+- `src/routes/login.tsx`
+- `src/scroll-scrub-scenes.ts`
+- `src/server.ts`
+- `src/styles.css`
+- `tests/commerce-security.test.ts`
+- `tests/landing-contract.test.ts`
+
+### 9.2 Trade-only paths (9)
+
+- `docs/CONSOLIDATION-2026-10-20.md`
+- `docs/EMERGENCY-D1-MIGRATION-BLOCKER.md`
+- `docs/NETWORK-DESIGN-BRIEF.md`
+- `docs/NETWORK-DESIGN-CHANGELOG.md`
+- `docs/TRADE-AI-AGENT-SOURCE-READINESS-20261115.md`
+- `docs/TRADE-D1-BACKUP-RESTORE-RUNBOOK-20261115.md`
+- `migrations/0005_integrity_guards.sql`
+- `src/lib/category-labels.ts`
+- `tests/merged-governance.test.mjs`
+
+### 9.3 GitHub-only area counts (636 paths)
+
+- Source: 146.
+- Tests: 153.
+- Migrations: 230.
+- Documentation: 107.
+
+The four GitHub-only route files are `account.tsx`, `agent-approvals.tsx`, `agents.tsx`, and `developer.tsx`.
+
+### 9.4 Interpretation
+
+The 158 identical shared blobs establish a meaningful common code lineage, but not current full parity. Fifteen shared paths changed, including the commerce API, server bindings, route/UI surfaces, server entrypoint, stylesheet, master plan and two tests. Nine Trade-only files include its backup/recovery runbook and its distinct integrity-guard migration. GitHub adds 230 migrations and 153 tests not present in Trade's inspected checkout.
+
+This is a concrete source-to-target map at the file level. It is not yet a semantic code diff or proof that GitHub's additions are safe to transplant. The 15 changed files need review by domain and behavior; the 230 additional migrations need schema ownership/dependency mapping before any future target-source decision.
+
+**A0 status:** file-level path and blob parity comparison completed for the four scoped trees. Semantic diff of the 15 changed files, route-to-journey reconciliation, all-migration object map and final source-target decision remain OPEN.
