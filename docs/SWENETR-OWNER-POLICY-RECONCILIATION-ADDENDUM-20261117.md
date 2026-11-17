@@ -31,7 +31,7 @@ Horizontal merchant referral is tied to the order's actual merchant route, not r
 
 For new-order design, the owner-corrected root-to-descendant relative weighting is **1 : 2 : 4 : 8 ...**: each next eligible descendant on the verified ancestry path receives twice the preceding ancestor's weight. The executor is excluded from referral beneficiary shares. Use only the single verified ancestor account at each level on the specific registration ancestry chain; do not include siblings, cousins or all accounts at the same depth.
 
-This supersedes older 4:2:1 or reverse-order interpretations for new policy design. Preserve historical allocations with their stored weighting version; never rewrite them. Use integer arithmetic and deterministic largest-remainder allocation.
+**Implementation mismatch discovered 2026-11-17:** current order creation explicitly persists `REGISTRATION_TREE_RULE_V2`, which the code defines as parent-double-child / root-to-leaf 4:2:1. V1 produces 1:2:4 but is retained by a legacy compatibility facade. Therefore the owner direction is recorded, but it is **not implemented for new orders**. Do not relabel V2 or rewrite historical orders. A distinct explicit rule version and end-to-end settlement support are required before implementation. Use integer arithmetic and deterministic largest-remainder allocation.
 
 ## 5. Horizontal merchant-route constraints
 
