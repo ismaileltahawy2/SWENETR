@@ -65,15 +65,15 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
     } catch {
       try {
         await recordAgentWorkloadSecretQuarantine(db, {
-        credentialReference: input.credentialReference,
-      workloadId: row.workload_id,
-        agentId: row.agent_id,
-        credentialVersion: row.credential_version,
-        actorUserId: input.actorUserId,
-        actorPrincipalType: input.actorPrincipalType,
-        reasonCode: row.reason_code,
-        nowEpochSeconds: now,
-      });
+          credentialReference: input.credentialReference,
+          workloadId: row.workload_id,
+          agentId: row.agent_id,
+          credentialVersion: row.credential_version,
+          actorUserId: input.actorUserId,
+          actorPrincipalType: input.actorPrincipalType,
+          reasonCode: row.reason_code,
+          nowEpochSeconds: now,
+        });
       } catch {
         throw new Error(
           "Workload secret cleanup and retry metadata persistence are unconfirmed; reference: " +
