@@ -5,6 +5,12 @@
 
 ## 1. Runtime topology
 
+## 0A. Source applicability
+
+This is the GitHub working branch's runtime/configuration inventory and a target topology. It is not evidence that the primary SWENETR Trade Worker has the same bindings, secrets, schedules, migrations or integrations. Trade's hosting identity and live D1 lineage remain separate. The [source parity register](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md) governs any future port/migration planning.
+
+
+
 Observed repository configuration:
 - Application: TanStack Start, React and TypeScript.
 - Build/runtime: Vite with Cloudflare Vite plugin and Wrangler; Worker SSR output is the intended Cloudflare runtime artifact.
