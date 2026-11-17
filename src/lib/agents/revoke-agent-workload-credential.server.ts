@@ -63,6 +63,10 @@ export async function revokeAgentWorkloadCredential(
         nowEpochSeconds: now,
       });
       if (recovered.status === "recovered" || recovered.status === "already_recovered") return;
+      if (recovered.status === "in_progress") {
+        throw new Error("Workload secret cleanup is already in progress under another worker lease.");
+      }
+      throw new Error("Workload quarantine record disappeared before cleanup could be confirmed.");
     }
     try {
       await secretStore.delete({ reference: identity.credential_reference });
