@@ -1040,7 +1040,7 @@ describe("independent verifier bearer authentication", () => {
     ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
   });
 
-  test("keeps quarantine pending and unaudited when secret deletion cannot be confirmed", async () => {
+  test("keeps quarantine pending and records retry failure without a recovery audit", async () => {
     const timestamp = now();
     const reference = "swenetr/agent-verifiers/quarantine-delete-failure/v1";
     sqlite.query(`
@@ -1065,6 +1065,9 @@ describe("independent verifier bearer authentication", () => {
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantine_recovered'",
     ).get()).toEqual({count:0});
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantined'",
+    ).get()).toEqual({count:1});
   });
 
   test("keeps concurrent requests with the same idempotency key to one durable credential", async () => {
