@@ -607,10 +607,12 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
         expect(deleteCount).toBe(2);
 
         if (completionOrder === "first-worker-first") {
+          // The first worker lost its lease when the second worker claimed the
+          // expired row. It may finish the idempotent delete, but cannot commit recovery.
           firstGate.release();
-          expect((await first).status).toBe("recovered");
+          await expect(first).rejects.toThrow(/lease expired or ownership was lost/);
           secondGate.release();
-          expect((await second).status).toBe("already_recovered");
+          expect((await second).status).toBe("recovered");
         } else {
           secondGate.release();
           expect((await second).status).toBe("recovered");
