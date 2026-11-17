@@ -205,6 +205,13 @@ test("referral settlement cannot commit before both referral components are full
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
+    // Even before commit, settlement identity and attribution must not be mutable.
+    expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='rewritten-snapshot' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(() => db.query("UPDATE commission_referral_settlements SET idempotency_key='rewritten-idempotency-key' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect((db.query("SELECT attribution_snapshot, idempotency_key, status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { attribution_snapshot: string; idempotency_key: string; status: string }))
+      .toEqual({ attribution_snapshot: "verified-fixture-snapshot", idempotency_key: "settlement-idempotency", status: "preparing" });
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
