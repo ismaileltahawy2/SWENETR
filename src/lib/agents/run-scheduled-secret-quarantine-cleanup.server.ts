@@ -127,12 +127,14 @@ export async function runScheduledSecretQuarantineCleanup(
             actorUserId: input.actorPrincipalId,
             actorPrincipalType: "service",
             idempotencyKey,
+            nowEpochSeconds: input.nowEpochSeconds,
           })
         : await retryAgentVerifierSecretQuarantineCleanup(db, stores.verifier, {
             credentialReference: candidate.credential_reference,
             actorUserId: input.actorPrincipalId,
             actorPrincipalType: "service",
             idempotencyKey,
+            nowEpochSeconds: input.nowEpochSeconds,
           });
 
       if (result.status === "recovered") summary.recovered += 1;
