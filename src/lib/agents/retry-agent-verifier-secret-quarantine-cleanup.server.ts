@@ -78,8 +78,9 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,?,?, 'agent.verifier_secret_quarantine_recovered',
-          'agent_verifier_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
+         SELECT ?,CASE WHEN changes()=1 THEN ? ELSE NULL END,?,
+          'agent.verifier_secret_quarantine_recovered',
+          'agent_verifier_secret_quarantine',?,?,?,?,?`,
       ).bind(
         crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
         input.idempotencyKey,now,
