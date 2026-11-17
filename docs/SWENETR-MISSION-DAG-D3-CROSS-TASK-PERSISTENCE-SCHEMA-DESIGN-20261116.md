@@ -494,3 +494,20 @@ The existing parity test in `tests/ai-execution-plan.test.ts` checks only that m
 The local execution-plan test setup currently applies migrations 0186, 0187, 0192, 0195, 0196 and 0197 directly. Any forward migration must be added to this isolated in-memory setup; separately, the D1 harness must verify clean replay and upgrade from a ledger with 0192/0196 already applied. The repository currently has migrations through 0206, so the next available sequence number appears to be 0207, but sequence allocation remains **unapproved pending full migration-order and duplicate-number review**.
 
 No source or SQL was changed in this review. The precise repair remains a forward-only migration replacing both triggers, accompanied by source/migration parity and SQL behavior tests. Do not treat either TypeScript acceptance or migration text assertions alone as proof of database acceptance.
+
+
+### 5.14 Policy-version string is not resolved by the current task authorization path
+
+The source review expanded beyond the V2 delegation validator:
+
+- `createSessionBoundAiTask` in `src/lib/ai/server-task-factory.ts` reads the current process-global `AGENT_CAPABILITIES` map and writes the literal `policyVersion: "commerce-ai-v1"`.
+- `authorizeAiTask` in `src/lib/ai/task-authorization.ts` checks identity, tenant, time window, capability role/resource/scope and mode through the current registry, but does not resolve or validate the task's `policyVersion`.
+- `validateAiExecutionPlan` compares plan and task policy-version strings for equality, then resolves each capability from the current global registry.
+- `validateAgentDelegationV2` compares parent/grant/child policy-version strings, then resolves capability IDs from the current global registry. Repository source references found in this review show no application caller of this V2 validator; the observed references are its definition and contract tests. This should be treated as an unconnected contract, not as an active trusted delegation path.
+- Approval/action-manifest persistence carries the policy-version string as a snapshot/equality field, but the inspected code does not resolve it to an immutable capability manifest.
+
+Therefore changing only V2 admission would leave task creation, task authorization, execution-plan admission and action/approval evidence bound to the mutable current registry. A complete immutable policy-release design must identify one trusted resolver boundary and use it consistently across those paths, or explicitly keep unversioned/current-registry paths outside any claim of historical policy reproducibility.
+
+Before implementation, inventory every capability consumer and classify it as (a) current-registry preflight, (b) persisted policy-bound artifact, or (c) trusted admission. Define the compatibility rule for existing `commerce-ai-v1` rows and `policy-v1` fixtures; do not silently reinterpret old identifiers. Preserve the V2 grant digest's current canonical bytes: its policy-version string remains part of the digest, while the immutable release manifest is resolved independently and must not be inserted into the grant's canonical payload without an explicit schema-version decision.
+
+No source or runtime behavior changed. This finding extends the open policy-release gate in Section 5.10; it does not authorize dispatch or migration 0207.
