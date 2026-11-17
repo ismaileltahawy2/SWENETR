@@ -171,6 +171,7 @@ export async function revokeAgentVerifierCredential(
     throw new Error("Verifier credential revocation audit event was not confirmed by D1.");
   }
   if(changed!==1) {
+    await deleteSecretOrQuarantine();
     return {
       status:"already_inactive",
       verifierId:input.verifierId,
