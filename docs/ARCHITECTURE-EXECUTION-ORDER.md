@@ -1114,3 +1114,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 - The agent control plane has dedicated routes and a substantial API, but agent-to-domain command adapters remain a separate architecture gate.
 
 **A1/A5 status:** first-pass maps are documented; migration-level ownership, complete export authorization/table-touch mapping, screen-level interaction traceability and all terminal/failure journeys remain open. No new business feature or financial behavior was implemented.
+
+
+## A2 cross-domain invariants and state machines — first catalogue — 2026-11-17
+
+[SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) records the current order lifecycle, inventory/stockout boundaries, commission/reserve invariants, Association eligibility, TAHAWY/wallet separation, agent mission/task/effect lifecycles, secret-quarantine fencing and cross-context command contracts.
+
+**Critical owner gates:** referral-tree new-order weighting and total referral pool/subpath semantics are inconsistent across current documents and the latest prior owner direction available to this work. No new referral-policy writer, weighting-default change, V3 settlement policy change or reserve release work may proceed until those exact policies are reconciled. Non-financial architecture work continues.
+
+**A2 status:** first source-backed catalogue created. Full table/trigger inventory, all legacy/V3 finance state transitions, returns/disputes/refunds, populated migration tests and end-to-end journey acceptance remain OPEN.
