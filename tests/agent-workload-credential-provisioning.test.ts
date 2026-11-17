@@ -80,6 +80,7 @@ beforeEach(() => {
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0238_agent_workload_counter_reject_replace.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0240_agent_workload_secret_quarantine.sql"), "utf8"));
   sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0241_agent_workload_secret_quarantine_reject_replace.sql"), "utf8"));
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0243_agent_secret_quarantine_recovery_time_guard.sql"), "utf8"));
   sqlite.query("INSERT INTO users (id) VALUES ('owner:test')").run();
   seedAgent();
   secrets.clear();
