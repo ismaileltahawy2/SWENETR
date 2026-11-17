@@ -78,6 +78,10 @@ function createDatabase(options: {
       id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, merchant_id TEXT,
       amount_tahawy TEXT, currency TEXT, status TEXT, created_at TEXT
     );
+    CREATE TABLE exchange_rate_snapshots (
+      id TEXT PRIMARY KEY, source_currency TEXT NOT NULL,
+      rate_source TEXT NOT NULL, effective_at TEXT NOT NULL
+    );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
