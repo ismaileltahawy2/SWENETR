@@ -1284,3 +1284,10 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 - Six table rebuild migrations received direct structure review: 0121 Budget Surplus, 0133 commission allocations, 0171/0180 TAHAWY aggregation book, 0205 verifier credentials and 0245 notifications.
 - The remaining migration exit gate is semantic: full column mapping, trigger replacement graph, data preservation, foreign-key enforcement, migration runner order and isolated D1 replay. In particular, verify that PRAGMA foreign_key_check output causes a hard failure rather than being silently ignored.
 - No migration has been executed. The next technical gate is an isolated synthetic D1 replay; do not use Trade's live D1.
+
+### Trigger-lineage review — 2026-11-17
+
+- A focused source audit identified three same-name `CREATE TRIGGER IF NOT EXISTS` collisions that do not replace earlier definitions: 0005→0034 commission allocation immutability, 0014→0040 reserve terminal status, and the two 0118 stockout-notification migrations. The 0035 V2 guard, explicit 0119 replacement and current test contract were recorded as context.
+- The reserve test contract confirms both `released` and `reversed` are expected terminal states; 0040's later narrower trigger text is not active because it does not drop the 0014 trigger first.
+- Trigger inventory must parse bare `DROP TRIGGER` as well as `DROP TRIGGER IF EXISTS`; the first declaration scan alone was insufficient to map replacement chronology.
+- Full 234-file effective-trigger graph and runtime verification remain open. No migration or test was run.
