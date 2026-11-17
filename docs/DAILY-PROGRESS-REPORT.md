@@ -1690,3 +1690,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [x] Scheduled cleanup now validates expired-lease pruning and candidate selection results, preventing a failed read from being reported as an empty successful batch.
 - [x] Added regression tests for failed lease mutations and failed candidate selection, and updated the D1 test adapter to return the full success shape.
 - [ ] CircleCI remains pending; no local Bun run or hosted D1 verification has been completed.
+
+
+### Recovery plus audit atomic-result verification — 2026-11-17
+
+- [x] Workload and verifier retry services now validate both D1 batch results: the quarantine status transition and its audit-event insert must each be explicitly successful with valid affected-row counts.
+- [x] A recovered status update without its corresponding confirmed audit event is treated as an unconfirmed operation, not reported as successful recovery.
+- [x] Added regression coverage for the missing-audit-result case across both secret families.
+- [ ] Full CI and hosted D1 verification remain outstanding.
