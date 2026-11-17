@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Migration ownership/dependency baseline
+
+- Added `SWENETR-MIGRATION-OWNERSHIP-AND-DEPENDENCY-MAP-20261117.md` for the 234-file GitHub migration inventory, bounded-context families, directly inspected SQL anchors, dependency constraints, duplicate prefixes and observed gaps.
+- Explicitly classified this as a staged filename-family map plus prior SQL spot-audit, not a complete 234-file SQL-body audit. Full table/trigger/index/FK chronology and isolated D1 verification remain open.
+- No migration was executed and no application code, Trade/Network source, database, deployment, financial state or production configuration was changed.
+
 ## 2026-11-17 — Owner referral-policy reconciliation
 
 - Added `SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` to record the latest owner direction: 2.5% buyer-paid ordinary-sale commission, 20% total referral pool with 10%/10% availability fallback, merchant-only horizontal referral, and root-to-descendant 1:2:4:8 weighting for new policy design.
