@@ -123,7 +123,8 @@ export async function runScheduledSecretQuarantineCleanup(
           })
         : await retryAgentVerifierSecretQuarantineCleanup(db, stores.verifier, {
             credentialReference: candidate.credential_reference,
-            actorUserId: input.actorUserId,
+            actorUserId: input.actorPrincipalId,
+            actorPrincipalType: "service",
             idempotencyKey,
             nowEpochSeconds: now,
           });
