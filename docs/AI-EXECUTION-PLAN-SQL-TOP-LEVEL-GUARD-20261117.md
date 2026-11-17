@@ -34,7 +34,8 @@ Added a direct-SQL regression case to `tests/ai-execution-plan.test.ts`. It reta
 ## 3. Evidence and verification boundary
 
 - Migration update commit: `3112d02bb4d6640f231a092178b2019ce755f20b`.
-- Regression-test commit: `c22ef5044d9fd162132360c5df2d9bc4f46272bc`.
+- Initial regression-test commit: `c22ef5044d9fd162132360c5df2d9bc4f46272bc`.
+- Follow-up test commits: `d5eae26a566bbcaa34ebb7b75c4d6355cc307190` and `566164f038cfe4a552774f51ecc019e1e6821493`; they add missing-steps/extra-key cases and remove an unused test binding.
 - A local SQLite evaluation of the revised top-level predicate rejected the missing-field object and an unexpected-key object, while accepting a complete eight-key object. This is a predicate-level SQLite check, not execution of the repository Bun suite or Wrangler D1 harness.
 - The exact latest commit's `ci/circleci: verify` status is pending. No Bun suite, Wrangler D1 migration, hosted D1 operation, merge or deployment is claimed.
 
