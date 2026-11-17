@@ -6393,3 +6393,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Removed the scheduled cleanup dependency on `SWENETR_OWNER_USER_ID`; the independent feature flag, D1 binding, and protected envelope-key bindings remain required.
 - [x] Propagated the principal type to both quarantine-failure and recovery audit events; manual retry behavior defaults to `user` and is unchanged.
 - [ ] Full CircleCI verification for this follow-up is pending; hosted D1 and production secret-store behavior remain unverified.
+
+
+### Long-running scheduled cleanup lease clock — 2026-11-17
+
+- [x] Refresh the cleanup timestamp immediately before each sequential secret-store attempt so later candidates cannot receive a lease expiry calculated from the beginning of a long batch.
+- [x] Extend the coordinator integration test with a controlled clock advance and assert lease expiries track each attempt (`320`, then `520` seconds) rather than reusing a stale timestamp.
+- [ ] Full CircleCI verification is pending; this test has not yet been executed locally because Bun is unavailable in the current environment.
