@@ -722,6 +722,37 @@ describe("workload credential revocation", () => {
       .toEqual({count:1});
   });
 
+  test("fails closed when D1 does not confirm the revocation and audit batch", async () => {
+    const issued = await provisionAgentWorkloadCredential(makeD1Adapter(sqlite), store, {
+      agentId: "agent:provision-test",
+      issuer: "swenetr-agent-issuer",
+      audience: "swenetr-agent-runtime",
+      actorUserId: "owner:test",
+      idempotencyKey: "revoke-unconfirmed-provision-0001",
+    });
+    let deleteCalls = 0;
+    const base = makeD1Adapter(sqlite);
+    const unconfirmedD1 = {
+      prepare: (sql: string) => base.prepare(sql),
+      async batch() {
+        return [
+          { success: false, meta: { changes: 1 } },
+          { success: true, meta: { changes: 1 } },
+        ];
+      },
+    } as unknown as D1Database;
+    const revoker = { async delete() { deleteCalls += 1; } };
+    await expect(revokeAgentWorkloadCredential(unconfirmedD1, revoker, {
+      workloadId: issued.workloadId,
+      actorUserId: "owner:test",
+      reasonCode: "credential_rotated",
+      idempotencyKey: "revoke-unconfirmed-batch-0001",
+    })).rejects.toThrow(/revocation.*batch.*confirmed/i);
+    expect(deleteCalls).toBe(0);
+    expect(sqlite.query("SELECT status FROM agent_workload_identities WHERE workload_id=?")
+      .get(issued.workloadId)).toEqual({ status: "active" });
+  });
+
   test("revokes the identity, deletes its secret, and remains idempotent", async () => {
     const issued = await provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
