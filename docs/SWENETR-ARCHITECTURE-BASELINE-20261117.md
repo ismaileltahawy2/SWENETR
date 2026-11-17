@@ -228,6 +228,9 @@ This is a third material conflict between policy text and implementation/design.
 
 ### A0 source parity result — 2026-11-17
 
+**Expanded comparison:** Trade has 165 source files, 5 tests, 5 migrations, 7 docs and 11 route files; GitHub has 310 source files, 157 tests, 234 migrations, 108 docs and 15 route files. GitHub adds account, agent approvals, agents and developer route files. Migration hashes confirm `0001`, `0003`, `0004` match, `0002_commerce_core.sql` differs, and Trade's `0005_integrity_guards.sql` has no same-name GitHub file (GitHub `0005` is `0005_merchant_association_pool.sql`). This is a P0 migration-lineage incompatibility; see the parity register for hashes and caveats.
+
+
 The exact source-to-target comparison is now recorded in [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md).
 
 Trade checkout inspected: commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7`, clean `main`, 654 tracked files. Its commerce API module is 187 lines / 18,371 bytes with 13 exports; it has five migrations. GitHub working branch HEAD at the same inspection: `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9`; its API module is 4,545 lines with 40 exports and the earlier source inventory recorded 234 migrations.
