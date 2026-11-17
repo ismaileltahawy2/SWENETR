@@ -7,6 +7,8 @@ import { runScheduledSecretQuarantineCleanup, type ScheduledSecretQuarantineClea
 import { retryAgentWorkloadSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-workload-secret-quarantine-cleanup.server";
 import { retryAgentVerifierSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import { D1AgentVerifierSecretEnvelopeDeleter, D1AgentWorkloadSecretEnvelopeDeleter } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
+import { recordAgentWorkloadSecretQuarantine } from "../src/lib/agents/record-agent-workload-secret-quarantine.server";
+import { recordAgentVerifierSecretQuarantine } from "../src/lib/agents/record-agent-verifier-secret-quarantine.server";
 import {
   claimAgentSecretQuarantineCleanupLease,
   releaseAgentSecretQuarantineCleanupLease,
@@ -559,6 +561,36 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
         ).get(family, reference)).toEqual({ count: 0 });
       }
     }
+  });
+
+  test("rejects quarantine batches whose D1 result is not explicitly successful", async () => {
+    const adapter = {
+      async batch() {
+        return [
+          { success: false, meta: { changes: 1 } },
+          { success: true, meta: { changes: 0 } },
+          { success: true, meta: { changes: 1 } },
+        ];
+      },
+    } as unknown as D1Database;
+    await expect(recordAgentWorkloadSecretQuarantine(adapter, {
+      credentialReference: "workload:unconfirmed-batch",
+      workloadId: "workload:unconfirmed-batch",
+      agentId: "agent:unconfirmed-batch",
+      credentialVersion: 1,
+      actorUserId: "owner:test",
+      reasonCode: "revocation_cleanup_failed",
+      nowEpochSeconds: 200,
+    })).rejects.toThrow(/could not be durably recorded/);
+    await expect(recordAgentVerifierSecretQuarantine(adapter, {
+      credentialReference: "verifier:unconfirmed-batch",
+      verifierId: "verifier:unconfirmed-batch",
+      verifierVersion: "1.0.0",
+      credentialVersion: 1,
+      actorUserId: "owner:test",
+      reasonCode: "revocation_cleanup_failed",
+      nowEpochSeconds: 200,
+    })).rejects.toThrow(/could not be durably recorded/);
   });
 
 });
