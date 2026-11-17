@@ -697,6 +697,64 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       expect((await second).status).toBe("recovered");
     }
 
+    // A failed delete after expiry cannot write retry metadata even if no
+    // replacement worker has claimed the expired lease yet.
+    for (const family of ["workload", "verifier"] as const) {
+      const reference = `${family}:failure-after-expiry-without-replacement`;
+      if (family === "workload") {
+        db!.query(`
+          INSERT INTO agent_workload_secret_quarantine
+          (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'workload:expired-failure', 'agent:expired-failure', 1,
+           'revocation_cleanup_failed', 'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      } else {
+        db!.query(`
+          INSERT INTO agent_verifier_secret_quarantine
+          (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+           cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+          VALUES (?, 'verifier:expired-failure', '1.0.0', 1,
+           'revocation_cleanup_failed', 'pending', 1, 900, 900, 'secret_store_delete_failed')
+        `).run(reference);
+      }
+
+      let releaseDelete!: () => void;
+      let enteredDelete!: () => void;
+      const started = new Promise<void>(resolve => { enteredDelete = resolve; });
+      const wait = new Promise<void>(resolve => { releaseDelete = resolve; });
+      const originalDateNow = Date.now;
+      let clockSeconds = 1000;
+      Date.now = () => clockSeconds * 1000;
+      try {
+        const store = { async delete() { enteredDelete(); await wait; throw new Error("expired delete failed"); } };
+        const retry = family === "workload"
+          ? retryAgentWorkloadSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: `${family}-expired-failure-0001`,
+            })
+          : retryAgentVerifierSecretQuarantineCleanup(adapter, store, {
+              credentialReference: reference, actorUserId: "owner:test",
+              idempotencyKey: `${family}-expired-failure-0001`,
+            });
+        await started;
+        clockSeconds = 1121;
+        releaseDelete();
+        await expect(retry).rejects.toThrow(reference);
+      } finally {
+        Date.now = originalDateNow;
+      }
+      const table = family === "workload"
+        ? "agent_workload_secret_quarantine"
+        : "agent_verifier_secret_quarantine";
+      expect(db!.query(`SELECT cleanup_attempts,last_failure_epoch_seconds,status FROM ${table} WHERE credential_reference=?`)
+        .get(reference)).toEqual({
+          cleanup_attempts: 1, last_failure_epoch_seconds: 900, status: "pending",
+        });
+      expect(db!.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type LIKE '%secret_quarantined'")
+        .get(reference)).toEqual({ count: 0 });
+    }
+
     // A worker that finishes after its own lease expires cannot commit recovery
     // even when no replacement worker has claimed the row yet.
     for (const family of ["workload", "verifier"] as const) {
