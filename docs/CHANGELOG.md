@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Financial policy trigger chronology mapped
+
+- Added a migration-to-policy chronology from historical 0005 1%/50-40-10 bootstrap through 0064/0133 250bp 50/20/20/10, referral reserve conservation, V1/V2 tree snapshots, V3 sole-available-mechanism transfer and migration 0246's continued V2 guard.
+- Clarified that V3 is layered on the legacy two-component referral pools and is not evidence that the latest single 20% total referral pool has been implemented.
+- No code, schema, migration, database, settlement or payout behavior changed.
+
 ## 2026-11-17 — Test inventory and evidence matrix
 
 - Added `SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md` with 155 test source files classified into overlapping commerce, agent, schema, TAHAWY, UI and stockout families.
