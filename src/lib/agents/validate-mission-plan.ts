@@ -187,7 +187,7 @@ export function validateMissionPlan(
         !rawTask.dependsOn.every(isIdentifier) ||
         !isEpoch(rawTask.notBeforeEpochSeconds) ||
         (rawTask.deadlineEpochSeconds !== undefined && !isEpoch(rawTask.deadlineEpochSeconds)) ||
-        !Number.isSafeInteger(rawTask.maxAttempts) || rawTask.maxAttempts < 1 || rawTask.maxAttempts > 10) {
+        typeof rawTask.maxAttempts !== "number" || !Number.isSafeInteger(rawTask.maxAttempts) || rawTask.maxAttempts < 1 || rawTask.maxAttempts > 10) {
       return fail("invalid_task", "Task identity, scope, schema, dependencies, time and retry fields are invalid.");
     }
     const task = rawTask as unknown as MissionTaskProposal;
