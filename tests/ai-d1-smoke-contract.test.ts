@@ -140,3 +140,12 @@ test("0207 SQL resource mapping stays in exact parity with the capability regist
     .sort(([left], [right]) => left.localeCompare(right));
   expect(actualMappings).toEqual(expectedMappings);
 });
+
+test("local D1 smoke validates exact applied capability operation/resource pairs", () => {
+  for (const capability of registeredCapabilities) {
+    expect(smokeScript).toContain(`WHEN '${capability.id}' THEN '${capability.mode}'`);
+    for (const resourceType of capability.resourceTypes) {
+      expect(smokeScript).toContain(`WHEN '${capability.id}' THEN '${resourceType}'`);
+    }
+  }
+});
