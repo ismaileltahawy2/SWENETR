@@ -6302,3 +6302,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The retry must return the existing settlement with `repeated=true`; D1 readback requires one settlement header, non-empty destination lines, exactly one TAHAWY hold, and the original referral reserve still `reserved`.
 - [x] CircleCI `ci/circleci: verify` passed on exact RPC test commit `6f51e9d433da97a55f59ab7b4de06f6f573fa488`: https://app.circleci.com/workflow/cbb97580-2102-470b-a36b-316c96c4421c/job/40f1d391-4d9b-4077-a9f7-6d796e919731.
 - [ ] This is disposable local Worker/D1 transport-loss evidence, not hosted multi-client D1 isolation, payout, reserve release, merge, or deployment authorization.
+
+
+### Root-key rotation batch atomicity and retirement fail-closed coverage — 2026-11-17
+
+- [x] Added a two-row workload + verifier rewrap regression: the first replacement in each D1 batch is allowed, then a later row's replacement insert is deliberately rejected.
+- [x] The transaction must roll back the earlier replacement and restore both original old-key envelope rows; cross-family retirement inspection must continue to report 2 workload + 2 verifier references and `eligibleForRetirement=false`.
+- [x] Expanded retirement-inspection failure injection to both workload and verifier envelope queries; either read failure blocks retirement.
+- [x] Exact branch head `6b7679156fd0c3ef0229c995bafaecffb082945a` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/296a9e57-1493-46ec-9f7b-c2a34fc601a0/job/2857a789-73e0-452f-9194-f82e16d17f93.
+- [ ] Hosted D1 transaction semantics, production root-key recovery, provider bindings, and live retirement remain unverified and unauthorized.
