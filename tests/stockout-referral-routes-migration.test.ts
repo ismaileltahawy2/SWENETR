@@ -1542,10 +1542,13 @@ test("referral reserve reclassification schema stays held until destinations rec
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
-         referral_tree_share_minor,transaction_referral_share_minor)
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,rule_version,referral_tree_share_minor,
+         transaction_referral_share_minor,referral_channel_rule_version)
        VALUES ('allocation-reserve-reclass','order-reserve-reclass','allocation-reserve-reclass-key',
-         'EGP',10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)`,
+         'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
+         'commission-split-v2-50-20-20-10',50,50,
+         'referral-channel-v2-full-share-to-sole-verified-path')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
     db.query(
@@ -1638,10 +1641,13 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
-         referral_tree_share_minor,transaction_referral_share_minor)
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,rule_version,referral_tree_share_minor,
+         transaction_referral_share_minor,referral_channel_rule_version)
        VALUES ('allocation-reclass-contract','order-reclass-contract','allocation-reclass-contract-key',
-         'EGP',10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)`,
+         'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,
+         'commission-split-v2-50-20-20-10',50,50,
+         'referral-channel-v2-full-share-to-sole-verified-path')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reclass-contract'").run();
     db.query(
@@ -1715,11 +1721,13 @@ test("full referral reserve can be atomically reclassified to exact held reward 
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
-         referral_tree_share_minor,transaction_referral_share_minor)
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,rule_version,referral_tree_share_minor,
+         transaction_referral_share_minor,referral_channel_rule_version)
        VALUES ('allocation-reserve-reclass-success','order-reserve-reclass-success',
-         'allocation-reserve-reclass-success-key','EGP',10000,100,50,40,10,
-         'commission-split-v2-50-20-20-10',20,20)`,
+         'allocation-reserve-reclass-success-key','EGP',10000,250,'commission-rate-v2-250bp',
+         125,100,25,'commission-split-v2-50-20-20-10',50,50,
+         'referral-channel-v2-full-share-to-sole-verified-path')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
     db.query(
