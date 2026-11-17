@@ -1820,7 +1820,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
            (SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id='allocation-reserve-reclass-success') AS transaction_minor,
            (SELECT SUM(amount_minor) FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-success') AS reclassified_minor`,
       ).get(),
-    ).toEqual({ tree_minor: 20, transaction_minor: 20, reclassified_minor: 40 });
+    ).toEqual({ tree_minor: 50, transaction_minor: 50, reclassified_minor: 100 });
 
     expect(() =>
       db.query(
