@@ -1077,7 +1077,7 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
       expiresAtEpochSeconds:effect.expires_at_epoch_seconds,
     });
     if(await sha256Hex(descriptor)!==effect.effect_sha256) return {status:"integrity_error" as const};
-    let payload:unknown;
+    let payload:SerializableJsonValue;
     try{payload=JSON.parse(effect.payload_json) as SerializableJsonValue;}catch{return {status:"integrity_error" as const};}
     return {
       status:"available" as const,
