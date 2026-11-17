@@ -292,3 +292,12 @@ The claim path applies the same nonblank credential-reference validation as rele
 - [x] Recovery transitions and all three lease-guarded quarantine-recording statements now use `lease_expires_at_epoch_seconds > COALESCE(?, unixepoch())`. Production callers pass NULL for the clock parameter, so D1 evaluates expiry using the database clock when each statement executes. Deterministic tests may still provide an explicit timestamp override.
 - [x] Added a SQLite regression proving the NULL path uses database time while an explicit test override remains deterministic.
 - [ ] CircleCI must execute the updated suite; this change has not been run locally with Bun or against hosted D1. Production scheduling remains disabled.
+
+### Anchor lease creation and scheduler eligibility to the D1 clock — 2026-11-17
+
+- [x] Review found that lease expiry was calculated from a timestamp captured before the initial quarantine read. Slow reads or queueing could consume part of the 120-second lease before the secret-store operation began.
+- [x] Lease claims now calculate `claimed_at_epoch_seconds` and `lease_expires_at_epoch_seconds` using `unixepoch()` inside the D1 upsert for production calls. The conflict/reclaim predicate also uses D1 time. Explicit timestamps remain available only for deterministic tests.
+- [x] Retry services no longer capture a production lease timestamp before their initial database read. They pass through only an explicit test override; normal callers let D1 establish the lease clock.
+- [x] Scheduled cleanup pruning and live-lease candidate filtering now use the D1 clock, avoiding dependence on a Worker wall clock that may differ from the database clock.
+- [x] Added SQLite coverage for production-clock claims, deterministic timestamp overrides, 120-second lease duration, and scheduled selection with a live lease.
+- [ ] Full CircleCI verification and hosted D1 compatibility remain outstanding. Bun has not been run locally; production scheduling remains disabled.
