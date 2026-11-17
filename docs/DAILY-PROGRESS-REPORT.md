@@ -1641,3 +1641,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Changed cleanup lease persistence to store only the SHA-256 digest of the random lease token; release hashes the presented token and remains fenced against stale workers.
 - Scheduled selection now excludes live leases, preventing a long-running cleanup from repeatedly occupying the oldest-candidate slots. Each pass also prunes expired lease rows left by interrupted workers.
 - Added regression coverage for live-lease fairness, stale lease pruning, and token hashing at rest; SQLite SQL/upsert semantics were separately exercised. Latest exact-head CircleCI for `230e09a1046b3dc9b4c450f67c269dec80d3858f` remains pending; do not mark this latest set fully verified until it completes.
+
+
+### Scheduled quarantine cleanup service-principal audit attribution — 2026-11-17
+
+- [x] Corrected scheduled secret cleanup audit attribution: automated retries now write `service` principal events using the stable `swenetr-agent-secret-quarantine-cleanup` identity instead of impersonating the project owner as a user.
+- [x] Removed the scheduled cleanup dependency on `SWENETR_OWNER_USER_ID`; the independent feature flag, D1 binding, and protected envelope-key bindings remain required.
+- [x] Propagated the principal type to both quarantine-failure and recovery audit events; manual retry behavior defaults to `user` and is unchanged.
+- [ ] Full CircleCI verification for this follow-up is pending; hosted D1 and production secret-store behavior remain unverified.
