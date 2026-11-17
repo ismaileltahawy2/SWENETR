@@ -3,13 +3,13 @@ import { calculateIndicativeFxDisplayMinorAmount } from "../src/lib/commerce/fx-
 
 describe("exact indicative FX display minor-unit arithmetic", () => {
   test("converts EGP minor units using target major units per one EGP", () => {
-    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:2,rateNumerator:1n,rateDenominator:50n})).toBe(2_000n);
+    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:2,rateNumerator:1n,rateDenominator:50n})).toBe(200n);
   });
   test("supports zero-digit target currencies", () => {
-    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:0,rateNumerator:1n,rateDenominator:50n})).toBe(20n);
+    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:0,rateNumerator:1n,rateDenominator:50n})).toBe(2n);
   });
   test("supports three-digit target currencies", () => {
-    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:3,rateNumerator:1n,rateDenominator:50n})).toBe(20_000n);
+    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:3,rateNumerator:1n,rateDenominator:50n})).toBe(2_000n);
   });
   test("uses integer half-up rounding", () => {
     expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:1n,targetMinorDigits:2,rateNumerator:1n,rateDenominator:2n})).toBe(1n);
