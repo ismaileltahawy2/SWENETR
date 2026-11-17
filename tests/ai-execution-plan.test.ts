@@ -219,7 +219,7 @@ describe("AI declarative execution plan", () => {
         plan.planDigest, JSON.stringify({ createdAt: plan.createdAt }), plan.createdAt,
       )).toThrow("plan content mismatch");
 
-      const { steps: _steps, ...missingSteps } = plan;
+      const missingSteps = { ...plan, steps: undefined };
       expect(() => sqlInsert.run(
         plan.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify(missingSteps), plan.createdAt,
