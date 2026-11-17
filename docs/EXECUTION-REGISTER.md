@@ -6213,3 +6213,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Before implementing Issue #62, identify the authoritative finance integration branch/PR containing migrations `0148`/`0149`, fetch its exact tree and full ordered migration chain, then reconcile it with the current commission-reserve branch. Do not create a duplicate table, infer a schema from a denylist, or renumber migrations.
 - [ ] Issue #63's owner-approved target mapping remains: each source merchant targets its direct next receiver in the exact order snapshot; the terminal merchant target is NULL; source/receiver roles remain separate append-only evidence. Verify this on the same authoritative stack before closing #63.
 - [ ] No schema, application code, live database, reserve, reward, payout, or deployment was changed by this audit.
+
+
+
+### Finance PR-stack reconciliation — corrected branch-scope finding — 2026-11-17
+
+- [x] Follow-up PR discovery identified the authoritative implementation candidates: PR #65 contains migrations 0148/0149 plus an alternative 0150/0151; PR #66 contains the separate next-hop target implementation; PR #70 contains the 2.5% commission and held-settlement writer stack. The earlier observation that these source files were not present on `fix/commission-reserve-terminal-states` is branch-scoped only; it must not be read as saying the work does not exist elsewhere.
+- [x] PR #65's own cross-branch compatibility record confirms 0148/0149 are byte-identical to the writer branch, but 0150 and 0151 are incompatible: PR #65's 0150 implements archived legacy targets plus explicit settlement/allocation/beneficiary/chain/snapshot/hop/role identity; the writer branch's 0150 implements its reward-scoped route-role identity and table rebuild. PR #65's 0151 is the explicit route-hop snapshot guard, while the writer branch's 0151 versions commission rates at 100/250 basis points.
+- [x] Safe integration order already recorded by the PR-stack review: retain the writer branch's tested 0150 and 0151 as the baseline; port the explicit route-hop identity guard from PR #65 as a new forward-only migration after 0151; update migration registry and local D1 smoke checks; add omitted/substituted/cross-chain/wrong-order/wrong-allocation evidence tests; then run the complete Worker/D1 settlement suite on the integrated head.
+- [ ] Reconfirm the current PR #70 exact head and its full CI status before porting. The historical PR #65/66/70 success checkpoints do not prove a newly integrated head.
+- [ ] Do not close #62/#63/#58, merge a draft, apply remote D1 migrations, release reserves, authorize payout, or deploy based on this reconciliation alone.
+- [x] No code or migration was changed by this documentation correction.
