@@ -29,9 +29,9 @@ Horizontal merchant referral is tied to the order's actual merchant route, not r
 
 ## 4. Registration-tree weighting
 
-For new-order design, the owner-corrected root-to-descendant relative weighting is **1 : 2 : 4 : 8 ...**: each next eligible descendant on the verified ancestry path receives twice the preceding ancestor's weight. The executor is excluded from referral beneficiary shares. Use only the single verified ancestor account at each level on the specific registration ancestry chain; do not include siblings, cousins or all accounts at the same depth.
+For new-order design, the owner-corrected direction is that each eligible descendant closer to the executing account receives a higher share than the preceding ancestor; the explicitly recorded three-position ratio is **1:2:4** from root toward the nearer descendant. The owner example includes four eligible ancestors (A/B/C/D before executor H), but the exact numeric extension for a four-ancestor chain is not unambiguously recorded. Do not assume or publish 1:2:4:8 as an approved four-level rule until that extension is confirmed. Use only the one verified ancestor at each level on the specific registration ancestry chain; exclude the executor, siblings and cousins.
 
-**Implementation mismatch discovered 2026-11-17:** current order creation explicitly persists `REGISTRATION_TREE_RULE_V2`, which the code defines as parent-double-child / root-to-leaf 4:2:1. V1 produces 1:2:4 but is retained by a legacy compatibility facade. Therefore the owner direction is recorded, but it is **not implemented for new orders**. Do not relabel V2 or rewrite historical orders. A distinct explicit rule version and end-to-end settlement support are required before implementation. Use integer arithmetic and deterministic largest-remainder allocation.
+**Implementation mismatch discovered 2026-11-17:** current order creation explicitly persists `REGISTRATION_TREE_RULE_V2`, which the code defines as parent-double-child / root-to-leaf 4:2:1. V1 produces root-to-leaf geometric weights 1:2:4 (and extends to four levels in code), but the owner's exact four-ancestor numeric allocation is not confirmed. Therefore the directional rule is recorded, but the complete new-order rule is **not fully specified or implemented**. Do not relabel V2 or rewrite historical orders. A distinct explicit rule version and end-to-end settlement support are required after the four-ancestor allocation is confirmed. Use integer arithmetic and deterministic largest-remainder allocation.
 
 ## 5. Horizontal merchant-route constraints
 
@@ -49,12 +49,12 @@ For new-order design, the owner-corrected root-to-descendant relative weighting 
 2. Define the customer-side path's qualifying event and beneficiary evidence without granting customer commission for links or suggestions.
 3. Trace current V2 and V3 allocation/settlement writers to establish where current code still assumes two independent 20% referral mechanisms or cross-mechanism transfer.
 4. Publish a versioned migration and backfill plan only after schema ownership, historical snapshots and ledger conservation are proven.
-5. Add tests for path absence, full-pool fallback, no eligible beneficiary, merchant-only horizontal claims, exact ancestry cardinality and 1:2:4:8 weighting.
+5. Add tests for path absence, full-pool fallback, no eligible beneficiary, merchant-only horizontal claims, exact ancestry cardinality and the 1:2:4 three-position weighting plus a confirmed four-ancestor extension.
 6. Keep V3 flags, settlement, reserve release and payouts disabled until the above are accepted and independently verified.
 
 ## 7. Status
 
-- **OWNER-DIRECTION RECORDED:** 2.5% ordinary-sale basis, buyer-paid separate commission, 20% referral-pool 10%/10% availability rule, customer-only-as-buyer restriction, merchant-only horizontal route, and root-to-descendant 1:2:4:8 weighting.
+- **OWNER-DIRECTION RECORDED:** 2.5% ordinary-sale basis, buyer-paid separate commission, 20% referral-pool 10%/10% availability rule, customer-only-as-buyer restriction, merchant-only horizontal route, and descendant-nearer-to-executor weighting; exact four-ancestor numeric extension remains open.
 - **POLICY DETAIL OPEN:** customer-side 10% qualifying event/beneficiary definition.
 - **SOURCE CONFLICT OPEN:** current source and older policy files still encode separate vertical/horizontal 20% components and versioned 4:2:1 logic.
 - **NOT IMPLEMENTED BY THIS DOCUMENT:** no code, schema, migration, payout, reserve or production setting changed.
