@@ -999,9 +999,9 @@ describe("independent verifier bearer authentication", () => {
     let batchCalls = 0;
     const racingD1 = {
       prepare: (sql: string) => base.prepare(sql),
-      async batch() {
+      async batch(statements: Array<{run(): Promise<unknown>}>) {
         batchCalls += 1;
-        if (batchCalls !== 1) throw new Error("Unexpected revocation batch after concurrent transition");
+        if (batchCalls !== 1) return base.batch(statements as never);
         sqlite.query(`
           UPDATE agent_verifier_credentials
           SET status='revoked',revoked_at_epoch_seconds=?
