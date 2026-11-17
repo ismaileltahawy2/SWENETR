@@ -16,7 +16,7 @@ export async function recordAgentWorkloadSecretQuarantine(
     actorPrincipalType?: "user" | "service" | "system";
     reasonCode: AgentWorkloadSecretQuarantineReason;
     nowEpochSeconds?: number;
-    cleanupLease?: { token: string; nowEpochSeconds: number };
+    cleanupLease?: { token: string; nowEpochSeconds?: number };
   },
 ): Promise<void> {
   if (
@@ -29,8 +29,8 @@ export async function recordAgentWorkloadSecretQuarantine(
   ) throw new Error("Invalid workload secret quarantine identity.");
   if (input.cleanupLease && (
     !input.cleanupLease.token ||
-    !Number.isSafeInteger(input.cleanupLease.nowEpochSeconds) ||
-    input.cleanupLease.nowEpochSeconds < 0
+    (input.cleanupLease.nowEpochSeconds !== undefined &&
+      (!Number.isSafeInteger(input.cleanupLease.nowEpochSeconds) || input.cleanupLease.nowEpochSeconds < 0))
   )) throw new Error("Invalid workload quarantine cleanup lease fence.");
   const leaseDigest = input.cleanupLease
     ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.cleanupLease.token))
@@ -39,7 +39,7 @@ export async function recordAgentWorkloadSecretQuarantine(
     ? Array.from(new Uint8Array(leaseDigest), byte => byte.toString(16).padStart(2, "0")).join("")
     : "";
   const leaseGuard = input.cleanupLease ? 1 : 0;
-  const leaseNow = input.cleanupLease?.nowEpochSeconds ?? 0;
+  const leaseNowOverride = input.cleanupLease?.nowEpochSeconds;
   const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid workload quarantine timestamp.");
 
@@ -53,6 +53,7 @@ export async function recordAgentWorkloadSecretQuarantine(
   });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
   const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
 
   // Use explicit UPDATE + conditional INSERT rather than UPSERT: the quarantine
   // table rejects conflicting INSERTs so SQLite REPLACE cannot erase its history.
