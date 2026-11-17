@@ -1582,3 +1582,13 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Commits: migration `717b1fef7c565dc39f23cc5bf9d6f8ae713f74f0`; regression `14f190507d918b083f2e42677b2ab176402cfe97`; local D1 smoke assertion `d78dcca1830e8cd6348e01d13f3cce2c323509c1`.
 - Exact-head CircleCI `ci/circleci: verify` passed for `0e1daa8f95987c73279d5fda92b756e87cdcf99d`: https://app.circleci.com/workflow/135f7dbe-3e16-403c-a4a0-1e9425408481/job/d8d35596-1e3c-41ca-8232-0d233c423b85. The branch workflow includes the repository's configured Bun suite and local D1 smoke harness; this is CI/local-emulator evidence, not hosted/production D1 verification.
 - No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
+
+
+### 2026-11-17 — quarantine retry compatibility under replacement guard
+
+- Cross-reviewed the new no-replace trigger against the workload quarantine recorder and found that its prior UPSERT path would be rejected on repeated cleanup failures. The first green run predated adding migration 0241 to that service-level test fixture, so it was not sufficient evidence for this interaction.
+- Replaced the UPSERT with an atomic D1 batch: identity-scoped monotonic UPDATE, conditional INSERT only when the reference is absent, and an audit append only when the matching pending record exists. Conflicting identity or already-recovered records fail closed; no replacement is attempted.
+- Updated `tests/agent-workload-credential-provisioning.test.ts` to apply migration 0241, so the existing failed-retry/attempt-increment regression now executes with the new trigger enabled.
+- Independently exercised the migration and batch SQL semantics with SQLite: first insert, repeated retry, older timestamp monotonicity, REPLACE rejection, and identity-drift rejection passed.
+- Exact-head CircleCI `ci/circleci: verify` passed for `c576a531b76686910240451413446607b24f36dc`: https://app.circleci.com/workflow/2020e932-6104-439b-a5c1-cb3dc233bd5b/job/bd9abcd1-c860-414e-9752-23edc9f9801c.
+- No hosted D1, production secret store, credential deletion, key access, payout, merge, or deployment occurred.
