@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — CI and isolated D1 harness traced
+
+- Inspected package scripts, CircleCI job order, `scripts/test-d1-local.sh` and the Bun SQLite migration helper.
+- Documented that local D1 harness is pinned to a test-only placeholder database, enforces `--local`, applies twice, checks exact migration ledger filenames and selected schema guards. It remains unrun in this pass.
+- Recorded that the SQLite helper uses a special 0133 external-trigger detach/restore shim; this must not be confused with Wrangler/D1 behavior.
+- No tests, migrations, or database operations were executed.
+
 ## 2026-11-17 — Financial policy trigger chronology mapped
 
 - Added a migration-to-policy chronology from historical 0005 1%/50-40-10 bootstrap through 0064/0133 250bp 50/20/20/10, referral reserve conservation, V1/V2 tree snapshots, V3 sole-available-mechanism transfer and migration 0246's continued V2 guard.
