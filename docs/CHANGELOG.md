@@ -22,7 +22,10 @@ This is a concise, dated summary of material project decisions and architecture/
 
 - **A0 source parity:**
 
-- Expanded A0 tree audit: Trade/GitHub contain 165/310 source files, 5/157 tests, 5/234 migrations and 11/15 route files. Migration blob comparison confirms `0002` content mismatch and divergent `0005` names; migration histories must remain separate.
+- Expanded A0 tree audit:
+
+- Scoped path/blob comparison completed: 182 Trade paths vs 809 GitHub paths; 173 shared, 158 identical, 15 changed, 9 Trade-only and 636 GitHub-only. The full changed and one-sided path lists are preserved in the parity register.
+ Trade/GitHub contain 165/310 source files, 5/157 tests, 5/234 migrations and 11/15 route files. Migration blob comparison confirms `0002` content mismatch and divergent `0005` names; migration histories must remain separate.
  owner-confirmed primary is SWENETR Trade; Network is backup; unpublished prototypes are out of scope. Trade checkout commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7` has a 187-line / 13-export commerce API and five migrations. GitHub working branch has a 4,545-line / 40-export API and 234 migrations in the prior inventory. Selected files differ; only the manifest matched. Full parity and migration mapping remain open.
 
 ### Important discrepancies recorded
