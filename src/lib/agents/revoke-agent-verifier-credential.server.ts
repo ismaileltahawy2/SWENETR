@@ -104,9 +104,15 @@ export async function revokeAgentVerifierCredential(
           nowEpochSeconds: now,
         });
       } catch {
-        throw new Error("Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed.");
+        throw new Error(
+          "Verifier credential is revoked, but secret deletion and durable quarantine are unconfirmed; reference: " +
+          row.credential_reference,
+        );
       }
-      throw new Error("Verifier credential is revoked; secret reference was durably quarantined for cleanup.");
+      throw new Error(
+        "Verifier credential is revoked; secret reference was durably quarantined for cleanup: " +
+        row.credential_reference,
+      );
     }
     return {
       status:"already_inactive",
