@@ -84,10 +84,11 @@ export async function recordAgentWorkloadSecretQuarantine(
       input.credentialVersion,input.reasonCode,
     ),
   ]);
-  if (!Array.isArray(results) || results.length !== 3 || results.some(result =>
-    result.success !== true || !Number.isSafeInteger(result.meta?.changes) ||
-    result.meta.changes < 0 || result.meta.changes > 1
-  )) {
+  if (!Array.isArray(results) || results.length !== 3 || results.some(result => {
+    const changes = result.meta?.changes;
+    return result.success !== true || typeof changes !== "number" ||
+      !Number.isSafeInteger(changes) || changes < 0 || changes > 1;
+  })) {
     throw new Error("Workload secret quarantine batch was not confirmed by D1.");
   }
   const changed = (results[0]?.meta?.changes ?? 0) + (results[1]?.meta?.changes ?? 0);
