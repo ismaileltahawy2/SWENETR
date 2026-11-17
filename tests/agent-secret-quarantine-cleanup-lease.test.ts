@@ -221,7 +221,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
             return (db!.query(sql).get(...(values as never[])) as T | null) ?? null;
           },
           async all<T>() {
-            return { results: db!.query(sql).all(...(values as never[])) as T[] };
+            return { success: true, results: db!.query(sql).all(...(values as never[])) as T[] };
           },
           async run() {
             const result = db!.query(sql).run(...(values as never[]));
