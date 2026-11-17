@@ -1382,7 +1382,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
     db.query(
       `INSERT INTO commission_reserves
         (id,allocation_id,bucket_key,amount_minor,reason)
-       VALUES ('legacy-v1-referral-reserve','allocation-1','referral',40,'held_for_review')`,
+       VALUES ('legacy-v1-referral-reserve','allocation-1','referral',100,'held_for_review')`,
     ).run();
 
     for (const file of readdirSync(migrationDir)
@@ -1556,7 +1556,7 @@ test("referral reserve reclassification schema stays held until destinations rec
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
     db.query(
       `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
-       VALUES ('reserve-reclass','allocation-reserve-reclass','referral',40,'held_for_review')`,
+       VALUES ('reserve-reclass','allocation-reserve-reclass','referral',100,'held_for_review')`,
     ).run();
 
     db.query(
@@ -1655,7 +1655,7 @@ test("0122 rejects mismatched referral destination contracts and unsafe amounts"
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reclass-contract'").run();
     db.query(
       `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
-       VALUES ('reserve-reclass-contract','allocation-reclass-contract','referral',40,'held_for_review')`,
+       VALUES ('reserve-reclass-contract','allocation-reclass-contract','referral',100,'held_for_review')`,
     ).run();
     db.query(
       `INSERT INTO commission_referral_settlements
@@ -1735,7 +1735,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
     db.query(
       `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
-       VALUES ('reserve-reclass-success','allocation-reserve-reclass-success','referral',40,'held_for_review')`,
+       VALUES ('reserve-reclass-success','allocation-reserve-reclass-success','referral',100,'held_for_review')`,
     ).run();
 
     db.query(
@@ -1751,7 +1751,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          destination_id,amount_minor,currency,idempotency_key)
        VALUES ('reclass-tree-success','settlement-reclass-success','allocation-reserve-reclass-success',
          'reserve-reclass-success','referral_tree','referral_tree_reward',
-         'tree-reward-reclass-success',20,'EGP','reclass-tree-success-key')`,
+         'tree-reward-reclass-success',50,'EGP','reclass-tree-success-key')`,
     ).run();
     db.query(
       `INSERT INTO commission_reserve_reclassifications
@@ -1759,7 +1759,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          destination_id,amount_minor,currency,idempotency_key)
        VALUES ('reclass-transaction-success','settlement-reclass-success','allocation-reserve-reclass-success',
          'reserve-reclass-success','transaction_referral','transaction_referral_reward',
-         'transaction-reward-reclass-success',20,'EGP','reclass-transaction-success-key')`,
+         'transaction-reward-reclass-success',50,'EGP','reclass-transaction-success-key')`,
     ).run();
 
     db.query(
@@ -1767,7 +1767,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
          amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
        VALUES ('tree-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-a','merchant-b',0,20,'EGP',
+         'order-reserve-reclass-success','merchant-a','merchant-b',0,50,'EGP',
          'referral-tree-v1-parent-half-child','{"ancestry":["merchant-a","merchant-b"]}',
          '{"source":"verified-test-fixture"}')`,
     ).run();
@@ -1776,7 +1776,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
         (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
          amount_minor,currency,rule_version,eligibility_snapshot)
        VALUES ('transaction-reward-reclass-success','allocation-reserve-reclass-success',
-         'order-reserve-reclass-success','merchant-c','merchant-b',20,'EGP',
+         'order-reserve-reclass-success','merchant-c','merchant-b',50,'EGP',
          'transaction-referral-v1','{"source":"verified-test-fixture"}')`,
     ).run();
 
@@ -1789,7 +1789,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
     ).toEqual({ status: "committed" });
     expect(
       db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-reclass-success'").get(),
-    ).toEqual({ amount_minor: 40, status: "reserved" });
+    ).toEqual({ amount_minor: 100, status: "reserved" });
     expect(
       db.query(
         `SELECT
