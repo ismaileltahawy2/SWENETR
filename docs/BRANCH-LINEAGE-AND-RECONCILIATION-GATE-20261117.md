@@ -312,3 +312,14 @@ The main-side `tests/referral-settlement-writer-sqlite.test.ts` also exists, but
 A targeted check of the auxiliary `chore/unify-ci-from-main` branch did not find the missing verifier implementation, verifier migrations, or referral writer module either. It therefore does not currently resolve the dependency provenance question.
 
 The test-tree issue now covers at least three missing source dependencies (two verifier module/migration families plus the referral writer) and cannot be dismissed as one mistaken test import.
+
+### CI status cross-check for the two test-only commits
+
+The GitHub commit API confirms the two verifier test files were introduced in separate test-only commits:
+
+- `3707299d5f35cdc142cec64b1c4612b5b3d0c1c8` (`test(agents): assert allocator identity after migration guard`) changed only `tests/agent-verifier-credential-version-reservation-upgrade.test.ts`; CircleCI reports success.
+- `bd7f6a834b3f740dc40969461a0b5c6925824135` (`test(agents): verify verifier quarantine retry metadata`) changed only `tests/agent-verifier-credential-verification.test.ts`; CircleCI reports success.
+
+Neither commit added the imported `src/lib/agents/` implementation or any of the referenced verifier migrations. The second commit is current `main` HEAD. Both successful status results therefore coexist with the missing dependencies on their exact trees. This materially strengthens the need to inspect the actual job logs and checkout/test-discovery output; it still does not prove which CI step was skipped or why.
+
+The intended correction is not to change the status badge or remove tests. The pipeline must prove that every committed test is discovered and that its imported source/migration dependencies exist in the same immutable commit.
