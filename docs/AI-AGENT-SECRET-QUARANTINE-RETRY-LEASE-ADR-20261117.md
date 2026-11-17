@@ -272,3 +272,11 @@ The audit-append rollback invariant is now covered symmetrically: a verifier tes
 
 
 A further regression test covers the expiry-only case where the old worker's delete fails after its lease expires but before any replacement worker claims the row. Both workload and verifier paths must leave the pending row's retry count and last-failure timestamp unchanged and append no quarantine audit event. This complements the replacement-token race test: expiry alone and replacement ownership loss are both rejected.
+
+
+## External behavior references reviewed
+
+- Cloudflare D1 Database API: `batch()` executes statements sequentially as a SQL transaction and aborts/rolls back the sequence if a statement fails: https://developers.cloudflare.com/d1/worker-api/d1-database/
+- SQLite `changes()` semantics: the function reports rows modified by the most recently completed INSERT, UPDATE, or DELETE statement on that database connection: https://www.sqlite.org/c3ref/changes.html
+
+These references support the transaction and statement-order assumptions in the recorder design. They do not replace a hosted-D1 integration test; production D1 behavior remains unverified until such a test runs against the target database.
