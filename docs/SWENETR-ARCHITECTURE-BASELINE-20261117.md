@@ -225,6 +225,15 @@ The current V2 channel helper can move the full referral source pool to the only
 This is a third material conflict between policy text and implementation/design. It blocks changes to the V2/V3 channel allocator and V3 activation until the owner confirms whether broad-mechanism transfer is permitted.
 
 
+
+### A0 source parity result — 2026-11-17
+
+The exact source-to-target comparison is now recorded in [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md).
+
+Trade checkout inspected: commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7`, clean `main`, 654 tracked files. Its commerce API module is 187 lines / 18,371 bytes with 13 exports; it has five migrations. GitHub working branch HEAD at the same inspection: `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9`; its API module is 4,545 lines with 40 exports and the earlier source inventory recorded 234 migrations.
+
+One file (`app.manifest.json`) has an identical Git blob in both sources. The API module, dashboard route and master plan differ. Therefore **the two sources are materially divergent, not a mirror**. The complete file/route/schema map remains open. Do not sync, merge, replay migrations or redeploy Trade as a shortcut.
+
 ### Owner-supplied external source identity
 
 The project owner has identified **SWENETR trad** as the original Higgsfield project and **SWENETR network** as its backup. Unpublished project variants are not required for the current source migration scope.
