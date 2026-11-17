@@ -634,7 +634,7 @@ test("cash-backed source segment with zero cash amount records no zero-value cas
       { instrument_kind: "tahawy_source_pool", amount_minor: null, amount_tahawy: "1250" },
     ]);
     expect(db.query(
-      "SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_cash_entitlements",
+      "SELECT COUNT(*) AS count FROM commission_referral_v3_compensation_cash_entitlements",
     ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
