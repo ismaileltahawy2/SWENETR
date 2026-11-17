@@ -490,7 +490,7 @@ for TRIGGER in \
   trg_agent_verifier_credential_version_allocator_identity_immutable \
   trg_agent_verifier_credential_version_reservations_no_replace \
   trg_agent_verifier_credential_version_allocator_no_replace \\
-  agent_workload_secret_envelopes_no_update \\
+  agent_workload_secret_envelopes_no_update \
   trg_agent_verifier_secret_envelope_no_update; do
   CREDENTIAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$CREDENTIAL_TRIGGER_CHECK"
