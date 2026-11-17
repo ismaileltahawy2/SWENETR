@@ -198,3 +198,9 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] The retry key is now a fixed-length SHA-256-derived value with a verifier-cleanup namespace, preserving deterministic retry identity while remaining within the helper's input bound.
 - [x] The active-lease regression test now uses a 160-character key to cover this boundary.
 - [ ] CI remains pending; no local Bun run is claimed.
+
+### Lock down monotonic retry-history semantics — 2026-11-17
+
+- [x] Added a SQLite-backed regression test for both workload and verifier quarantine recorders.
+- [x] The test retries at a timestamp earlier than the original failure and asserts that `first_failure_epoch_seconds` remains immutable, `last_failure_epoch_seconds` never regresses, `cleanup_attempts` increments once per confirmed failed retry, and one audit event is appended per recorded attempt.
+- [ ] This is test coverage only at this point; CI must execute it before the invariant is marked tested.
