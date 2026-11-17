@@ -55,14 +55,14 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-      project_share_minor, referral_share_minor, association_pool_minor,
+      commission_rate_rule_version, project_share_minor, referral_share_minor, association_pool_minor,
       referral_tree_share_minor, transaction_referral_share_minor,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
       tahawy_rule_version, rule_version, referral_channel_rule_version
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
-      'EGP', 10000, 250, 125, 100, 25, 50, 50,
+      'EGP', 10000, 250, 'commission-rate-v2-250bp', 125, 100, 25, 50, 50,
       ?, ?, ?, ?, ?,
       'tahawy-v1', 'commission-split-v2-50-20-20-10',
       'referral-channel-v2-full-share-to-sole-verified-path'
