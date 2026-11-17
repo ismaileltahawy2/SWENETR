@@ -159,3 +159,10 @@ The following migration contents were directly inspected at the baseline branch.
 5. **Migration numbering is not domain ownership:** migrations 0245 and 0246 are cross-context additions after the agent-focused 0185–0244 sequence. The migration map must classify by SQL objects and invariants, not by a single numeric cutoff alone.
 
 **Remaining audit scope:** inspect the SQL body of every migration, including all duplicate numeric prefixes, and record every table/trigger/index touched, dependency, owning context, cross-context invariant, fixture and exact verification evidence. The sample above must not be represented as a complete migration audit.
+
+
+### P0 decision conflict — broad referral mechanism transfer
+
+The current V2 channel resolver can move the combined referral source pool to the only available broad mechanism (vertical/tree or horizontal/transaction). The V3 design instead preserves the original source pools and records a source-attributed transfer in its own plan ledger. The 2026-11-05 owner clarification in `COMMISSION-ENTITLEMENT-CORE.md` says reallocation is only between subpaths inside the same mechanism and vertical/horizontal pools never transfer to one another.
+
+This is a direct policy/implementation conflict. Do not alter V2 behavior, V3 transfer behavior, or enable the V3 feature flag until the owner confirms whether broad vertical↔horizontal transfer is allowed. Preserve the original mechanism source identity in all historical and planned lines.
