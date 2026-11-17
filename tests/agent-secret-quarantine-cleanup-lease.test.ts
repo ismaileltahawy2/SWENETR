@@ -232,7 +232,7 @@ describe("agent secret quarantine cleanup leases", () => {
                   reason_code:"provision_cleanup_failed",status:"pending",
                 } as T;
               }
-              return {status:"recovered"} as T;
+              return {status:"pending"} as T;
             },
             async run() { return {success:true,meta:{changes:1}}; },
           };
