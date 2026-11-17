@@ -1628,3 +1628,9 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Tests cover lease contention, expiry, stale-release fencing, invalid lease inputs, a concurrent workload retry proving only one delete call occurs, and scheduled recovery across both secret families with isolated failure handling.
 - Exact-head CircleCI `ci/circleci: verify` passed for `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`: https://app.circleci.com/workflow/5f143824-1f1c-4ebd-add7-394e4c9baccf/job/4ff64e1b-4e64-456c-beaa-39dcb94361da.
 - Hosted D1, production Secrets Store, cron activation, and long-running lease heartbeat remain unverified.
+
+
+### 2026-11-17 — verifier retry concurrency parity
+
+- Added the matching verifier integration race test. It holds the first verifier secret deletion in flight, invokes a competing retry for the same credential, and confirms the competitor receives `in_progress`, only one delete occurs, one recovery audit is committed, and the lease is released.
+- Exact-head CircleCI `ci/circleci: verify` passed for `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`: https://app.circleci.com/workflow/5c14df1f-e70d-4ac6-a0f0-e5b13c5694da/job/ceb44091-b680-42bd-885d-11fe952d110d.
