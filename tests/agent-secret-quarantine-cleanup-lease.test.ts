@@ -32,7 +32,7 @@ describe("agent secret quarantine cleanup leases", () => {
     const first = await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:100,
     });
-    expect(first).toBeString();
+    expect(typeof first).toBe("string");
     const competing = await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:101,
     });
@@ -41,7 +41,7 @@ describe("agent secret quarantine cleanup leases", () => {
     const expiredReplacement = await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:221,
     });
-    expect(expiredReplacement).toBeString();
+    expect(typeof expiredReplacement).toBe("string");
     expect(expiredReplacement).not.toBe(first);
 
     expect(await releaseAgentSecretQuarantineCleanupLease(adapter, {
@@ -55,7 +55,7 @@ describe("agent secret quarantine cleanup leases", () => {
     })).toBe(true);
     expect(await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:223,
-    })).toBeString();
+    })).toEqual(expect.any(String));
   });
 
   test("rejects invalid lease durations and timestamps", async () => {
