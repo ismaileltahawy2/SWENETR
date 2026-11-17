@@ -96,7 +96,11 @@ export async function beginAgentEffectExecution(
     leaseGeneration:input.leaseGeneration,
     leaseToken:input.leaseToken,
   });
-  if (readable.status !== "ok") return readable.status;
+  if (readable.status === "not_found") return { status: "not_found" };
+  if (readable.status === "not_authorized") return { status: "not_authorized" };
+  if (readable.status === "integrity_error") return { status: "integrity_error" };
+  if (readable.status === "invalid_request") return { status: "invalid_request" };
+  if (readable.status !== "ok") return { status: "conflict" };
 
   const now = Math.floor(Date.now()/1000);
   const attemptId = crypto.randomUUID();
