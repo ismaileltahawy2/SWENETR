@@ -53,7 +53,7 @@ Status meanings:
 | AI agent control plane | No registry, mission/task runtime, capability grants, approvals, dispatch/lease, effect or verifier tables/APIs | NOT PRESENT | Agent architecture exists only in the separate GitHub development line at this snapshot |
 | POS / Store OS / channels | No POS, barcode/QR channel adapter or unified inventory/order channel implementation identified | NOT PRESENT | Store OS is a future bounded context, not the current Trade app |
 | Payment / payout / shipping | No provider connector or payment/shipping/payout flow identified | NOT PRESENT | Do not collect/settle money or claim shipment integration |
-| Legal/security governance | Basic session, password hashing, IP rate limits, role checks and integrity triggers exist | PARTIAL / SOURCE PRESENT | Not a legal review, security certification, KYC or production assurance acceptance |
+| Legal/security governance | Basic session, password hashing, IP rate limits, role checks, integrity triggers, SSR error normalization and security-header middleware exist | PARTIAL / SOURCE PRESENT | Not a legal review, security certification, KYC or production assurance acceptance |
 | Hosting / data | Cloudflare Worker + D1; manifest declares DB; R2/KV/Container optional in binding type but not proof of provisioned resources | PARTIAL / UNVERIFIED | Verify exact platform binding and runtime separately; no credentials or live database writes |
 
 ## 4. Important Trade source behavior
