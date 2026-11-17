@@ -8,8 +8,11 @@ export interface AgentEnvelopeRootKeyRetirementCount {
 }
 
 /**
- * Read-only, cross-family retirement inspection.
- * A key is eligible only when both envelope tables report exactly zero rows.
+ * Read-only, cross-family reference-count inspection.
+ * eligibleForRetirement means only that both envelope tables currently report
+ * exactly zero rows. It is a necessary database condition, NOT authorization
+ * to destroy a key: callers must first prove all old Worker writers are drained
+ * and every live writer uses a non-retiring active key, then re-check counts.
  * Query failures propagate; callers must treat them as a blocked retirement.
  */
 export async function inspectAgentEnvelopeRootKeyRetirement(
