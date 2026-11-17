@@ -1291,3 +1291,9 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 - The reserve test contract confirms both `released` and `reversed` are expected terminal states; 0040's later narrower trigger text is not active because it does not drop the 0014 trigger first.
 - Trigger inventory must parse bare `DROP TRIGGER` as well as `DROP TRIGGER IF EXISTS`; the first declaration scan alone was insufficient to map replacement chronology.
 - Full 234-file effective-trigger graph and runtime verification remain open. No migration or test was run.
+
+
+### D1 migration gate hardening — 2026-11-17
+
+- The local-only D1 harness now includes a post-migration foreign-key violation assertion and checks the effective SQL bodies of two high-risk triggers (reserve terminal-state and stockout notification identity), not just their names.
+- This is a test-harness source change only. It has not been executed. The next validation gate must run `bun run test:d1:local` in an isolated local environment and verify the exact Wrangler output/parser behavior before relying on it.
