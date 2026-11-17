@@ -16,6 +16,7 @@ export async function recordAgentWorkloadSecretQuarantine(
     actorPrincipalType?: "user" | "service" | "system";
     reasonCode: AgentWorkloadSecretQuarantineReason;
     nowEpochSeconds?: number;
+    cleanupLease?: { token: string; nowEpochSeconds: number };
   },
 ): Promise<void> {
   if (
@@ -26,7 +27,20 @@ export async function recordAgentWorkloadSecretQuarantine(
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !Number.isSafeInteger(input.credentialVersion) || input.credentialVersion < 1
   ) throw new Error("Invalid workload secret quarantine identity.");
-  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+  if (input.cleanupLease && (
+    !input.cleanupLease.token ||
+    !Number.isSafeInteger(input.cleanupLease.nowEpochSeconds) ||
+    input.cleanupLease.nowEpochSeconds < 0
+  )) throw new Error("Invalid workload quarantine cleanup lease fence.");
+  const leaseDigest = input.cleanupLease
+    ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.cleanupLease.token))
+    : null;
+  const leaseTokenHash = leaseDigest
+    ? Array.from(new Uint8Array(leaseDigest), byte => byte.toString(16).padStart(2, "0")).join("")
+    : "";
+  const leaseGuard = input.cleanupLease ? 1 : 0;
+  const leaseNow = input.cleanupLease?.nowEpochSeconds ?? 0;
+    const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid workload quarantine timestamp.");
 
   const details = JSON.stringify({
@@ -50,10 +64,15 @@ export async function recordAgentWorkloadSecretQuarantine(
            last_failure_epoch_seconds=MAX(last_failure_epoch_seconds,?),
            last_error_code='secret_store_delete_failed'
        WHERE credential_reference=? AND workload_id=? AND agent_id=?
-         AND credential_version=? AND reason_code=? AND status='pending'`,
+         AND credential_version=? AND reason_code=? AND status='pending'
+         AND (?=0 OR EXISTS (
+           SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+           WHERE lease.secret_kind='workload' AND lease.credential_reference=?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+         ))`,
     ).bind(
       now,input.credentialReference,input.workloadId,input.agentId,
-      input.credentialVersion,input.reasonCode,
+      input.credentialVersion,input.reasonCode,leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
     db.prepare(
       `INSERT INTO agent_workload_secret_quarantine
@@ -62,10 +81,15 @@ export async function recordAgentWorkloadSecretQuarantine(
        SELECT ?,?,?,?,?,'pending',1,?,?,'secret_store_delete_failed'
        WHERE NOT EXISTS (
          SELECT 1 FROM agent_workload_secret_quarantine WHERE credential_reference=?
-       )`,
+       ) AND (?=0 OR EXISTS (
+         SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+         WHERE lease.secret_kind='workload' AND lease.credential_reference=?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+       ))`,
     ).bind(
       input.credentialReference,input.workloadId,input.agentId,input.credentialVersion,
       input.reasonCode,now,now,input.credentialReference,
+      leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
     db.prepare(
       `INSERT INTO agent_audit_events
@@ -77,11 +101,16 @@ export async function recordAgentWorkloadSecretQuarantine(
          SELECT 1 FROM agent_workload_secret_quarantine
          WHERE credential_reference=? AND workload_id=? AND agent_id=?
            AND credential_version=? AND reason_code=? AND status='pending'
-       )`,
+       ) AND (?=0 OR EXISTS (
+         SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
+         WHERE lease.secret_kind='workload' AND lease.credential_reference=?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+       ))`,
     ).bind(
       crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
       crypto.randomUUID(),now,input.credentialReference,input.workloadId,input.agentId,
       input.credentialVersion,input.reasonCode,
+      leaseGuard,input.credentialReference,leaseTokenHash,leaseNow,
     ),
   ]);
   if (!Array.isArray(results) || results.length !== 3 || results.some(result => {
