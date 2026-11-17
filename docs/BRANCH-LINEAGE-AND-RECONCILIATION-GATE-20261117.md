@@ -304,3 +304,11 @@ This is stronger than a general branch difference: the checked-in test sources r
 5. Re-run the full test suite on the corrected exact HEAD and preserve the resulting test report/artifact.
 
 **Disposition:** main's green CircleCI status remains recorded as a status-provider result, but it is not accepted as verified full-suite evidence until this discrepancy is explained. No test files or production files were modified as part of this finding.
+
+### Additional unresolved main test dependency
+
+The main-side `tests/referral-settlement-writer-sqlite.test.ts` also exists, but its referenced `src/lib/commerce/referral-settlement-writer.ts` and `src/lib/commerce/referral-settlement-writer/index.ts` both return 404 on `main`. The planner module `src/lib/commerce/referral-settlement-plan.ts` does exist. This is a third concrete test dependency mismatch, independent of the verifier test issue.
+
+A targeted check of the auxiliary `chore/unify-ci-from-main` branch did not find the missing verifier implementation, verifier migrations, or referral writer module either. It therefore does not currently resolve the dependency provenance question.
+
+The test-tree issue now covers at least three missing source dependencies (two verifier module/migration families plus the referral writer) and cannot be dismissed as one mistaken test import.
