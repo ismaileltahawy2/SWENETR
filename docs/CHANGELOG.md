@@ -1,5 +1,7 @@
 # SWENETR — Project Changelog
 
+- Extended the local D1 harness assertions to inspect the commission-allocation V2 immutability trigger body, including allocation ID, creation timestamp and project-share fields; this covers the historical 0034 same-name no-op via the later distinct V2 guard.
+
 ## 2026-11-17 — D1 harness hardening after trigger review
 
 - Updated `scripts/test-d1-local.sh` to assert zero post-migration foreign-key violations and inspect effective SQL for the reserve terminal-state and stockout notification identity guards.
