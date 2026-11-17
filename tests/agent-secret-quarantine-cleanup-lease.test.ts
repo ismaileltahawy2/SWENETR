@@ -70,3 +70,112 @@ describe("agent secret quarantine cleanup leases", () => {
     })).rejects.toThrow(/Invalid agent secret quarantine cleanup lease input/);
   });
 });
+
+
+describe("scheduled secret quarantine cleanup coordinator", () => {
+  let db: Database | undefined;
+  afterEach(() => { db?.close(); db = undefined; });
+
+  test("processes bounded pending workload and verifier rows and isolates one failed secret", async () => {
+    db = new Database(":memory:");
+    const read = (name: string) => readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
+    db.exec(read("0240_agent_workload_secret_quarantine.sql"));
+    db.exec(read("0226_agent_verifier_secret_quarantine.sql"));
+    db.exec(read("0242_agent_verifier_secret_quarantine_guards.sql"));
+    db.exec(read("0243_agent_secret_quarantine_recovery_time_guard.sql"));
+    db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
+    db.exec(`
+      CREATE TABLE agent_audit_events (
+        event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
+        event_type TEXT,entity_type TEXT,entity_id TEXT,details_json TEXT,
+        payload_sha256 TEXT,idempotency_key TEXT UNIQUE,created_at_epoch_seconds INTEGER
+      );
+    `);
+    const adapter = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const statement = {
+          bind(...next: unknown[]) { values = next; return statement; },
+          async first<T>() {
+            return (db!.query(sql).get(...(values as never[])) as T | null) ?? null;
+          },
+          async all<T>() {
+            return { results: db!.query(sql).all(...(values as never[])) as T[] };
+          },
+          async run() {
+            const result = db!.query(sql).run(...(values as never[]));
+            return { success: true, meta: { changes: result.changes } };
+          },
+        };
+        return statement;
+      },
+      async batch(statements: Array<{run():Promise<{success:boolean;meta:{changes:number}}>}>) {
+        db!.exec("BEGIN");
+        try {
+          const results = [];
+          for (const statement of statements) results.push(await statement.run());
+          db!.exec("COMMIT");
+          return results;
+        } catch (error) {
+          db!.exec("ROLLBACK");
+          throw error;
+        }
+      },
+    } as unknown as D1Database;
+
+    db.query(`
+      INSERT INTO agent_workload_secret_quarantine
+      (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('workload:scheduled:1','workload:one','agent:one',1,'provision_cleanup_failed',
+       'pending',1,100,100,'secret_store_delete_failed')
+    `).run();
+    db.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('verifier:scheduled:1','verifier:one','1.0.0',1,'revocation_cleanup_failed',
+       'pending',1,101,101,'secret_store_delete_failed')
+    `).run();
+    db.query(`
+      INSERT INTO agent_workload_secret_quarantine
+      (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('workload:scheduled:2','workload:two','agent:two',1,'provision_cleanup_failed',
+       'pending',1,102,102,'secret_store_delete_failed')
+    `).run();
+
+    const deleted: string[] = [];
+    const summary = await runScheduledSecretQuarantineCleanup(adapter,{
+      workload:{async delete({reference}) {
+        deleted.push(reference);
+        if (reference === "workload:scheduled:2") throw new Error("secret store unavailable");
+      }},
+      verifier:{async delete({reference}) { deleted.push(reference); }},
+    },{actorUserId:"owner:scheduled",maxRecoveries:3,nowEpochSeconds:200});
+
+    expect(summary).toEqual({
+      examined:3,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:1,
+    });
+    expect(deleted).toEqual([
+      "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2",
+    ]);
+    expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
+      .toEqual({status:"recovered"});
+    expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
+      .toEqual({status:"pending",cleanup_attempts:2});
+    expect(db.query("SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference='verifier:scheduled:1'").get())
+      .toEqual({status:"recovered"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered'").get())
+      .toEqual({count:2});
+  });
+
+  test("requires a trusted actor and enforces the scheduled batch ceiling", async () => {
+    const adapter = { prepare() { throw new Error("must validate before database access"); } } as unknown as D1Database;
+    const stores = { workload:{async delete(){}}, verifier:{async delete(){}} };
+    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorUserId:""}))
+      .rejects.toThrow(/trusted scheduled cleanup actor/);
+    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorUserId:"owner:test",maxRecoveries:26}))
+      .rejects.toThrow(/between 1 and 25/);
+  });
+});
