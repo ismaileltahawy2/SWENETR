@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { COMMISSION_RATE_RULE_VERSION, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function calculateLegacyCommissionAllocation(grossMinor: number) {
   const commissionMinor = Number((BigInt(grossMinor) + 50n) / 100n);
@@ -30,7 +31,7 @@ function calculateLegacyCommissionAllocation(grossMinor: number) {
 function applyCommissionRateMigration(db: Database) {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const sql = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-  db.transaction(() => db.exec(sql))();
+  applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", sql);
 }
 
 function createDatabaseWithAcceptedOrder() {
