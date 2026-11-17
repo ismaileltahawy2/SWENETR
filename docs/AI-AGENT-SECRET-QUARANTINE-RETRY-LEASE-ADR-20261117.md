@@ -246,3 +246,6 @@ The overlap regression now verifies that after worker two replaces worker one's 
 
 
 The expiry predicate uses a recovery timestamp captured after the external delete returns, not the timestamp captured when the lease was claimed. Production revocation and scheduled-cleanup callers no longer pass a stale start timestamp into the retry helper, so a delete that runs beyond the lease duration cannot commit recovery merely because the original claim time was still within the lease. Regression coverage now includes both replacement-token fencing and expiry-before-commit without a replacement claimant, for workload and verifier families.
+
+
+Lease release is best-effort after the quarantine row and its recovery audit are durably confirmed. If release fails after that point, the retry helper preserves the confirmed `recovered` result and leaves the stale lease for expiry pruning; it does not report a false cleanup failure. If recovery was not confirmed, release errors continue to propagate. Regression coverage exercises this behavior for both secret families.
