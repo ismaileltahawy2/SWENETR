@@ -843,7 +843,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       actorUserId: "owner:test",
       reasonCode: "revocation_cleanup_failed",
       nowEpochSeconds: 200,
-    })).rejects.toThrow(/could not be durably recorded/);
+    })).rejects.toThrow(/batch was not confirmed by D1/);
   });
 
   test("rejects whitespace-only audit actors before database access", async () => {
