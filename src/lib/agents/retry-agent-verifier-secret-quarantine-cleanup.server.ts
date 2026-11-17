@@ -36,6 +36,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   });
   if (!leaseToken) return { status: "in_progress" };
 
+  let recoveryCommitted = false;
   try {
     // The row may have been recovered after the initial read but before this
     // invocation acquired the lease. Re-check under the lease to avoid a
@@ -44,7 +45,10 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
     ).bind(input.credentialReference).first<{ status: string }>();
     if (!current) return { status: "not_found" };
-    if (current.status === "recovered") return { status: "already_recovered" };
+    if (current.status === "recovered") {
+      recoveryCommitted = true;
+      return { status: "already_recovered" };
+    }
 
     try {
       await secretStore.delete({ reference: input.credentialReference });
@@ -123,22 +127,32 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       if (results[1].meta.changes !== 1) {
         throw new Error("Quarantine recovery audit event was not confirmed by D1.");
       }
+      recoveryCommitted = true;
       return { status: "recovered" };
     }
     const latest = await db.prepare(
       "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
     ).bind(input.credentialReference).first<{status:string}>();
-    if (latest?.status === "recovered") return { status: "already_recovered" };
+    if (latest?.status === "recovered") {
+      recoveryCommitted = true;
+      return { status: "already_recovered" };
+    }
     if (latest?.status === "pending") {
       throw new Error("Quarantine cleanup lease expired or ownership was lost before recovery could be committed.");
     }
     return { status: "not_found" };
 
   } finally {
-    await releaseAgentSecretQuarantineCleanupLease(db, {
+    try {
+      await releaseAgentSecretQuarantineCleanupLease(db, {
       secretKind: "verifier",
       credentialReference: input.credentialReference,
-      leaseToken,
-    });
+        leaseToken,
+      });
+    } catch (error) {
+      // Recovery is already durable and audited; an unreleased lease is safe
+      // to reclaim after expiry and must not turn a confirmed recovery into failure.
+      if (!recoveryCommitted) throw error;
+    }
   }
 }
