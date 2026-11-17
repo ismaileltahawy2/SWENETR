@@ -15,7 +15,7 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("r.route_status IN ('restock_notified','listing_hidden')");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
-  expect(storefront).toContain('stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined');
+  expect(storefront).toContain("startStockoutRouteJourney(");
 });
 
 test("route-aware order retries must preserve the same route identity", () => {
