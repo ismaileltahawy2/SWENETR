@@ -133,3 +133,19 @@ A static export-name inventory of `src/lib/api/commerce.functions.ts` found:
 This is a **surface inventory only**. Matching export names do not prove matching schemas, authorization, transport registration, or semantics. The architecture branch's wider API surface has corresponding server-boundary and route/test work that must not be dropped by replacing the file with the smaller main version.
 
 The architecture branch is therefore not merely a documentation-only variant of main. Its commerce API, merchant workflow and agent-control-plane surfaces are materially broader, while main has a newer independent verifier-credential/quarantine test line. Reconciliation must preserve both sides' domain-specific evidence rather than selecting one branch based on recency or default-branch status.
+
+## 10. CI contract comparison
+
+The `.circleci/config.yml` comparison confirms that both refs run dependency installation, UI/adaptation checks, lint, typecheck, tests and production build. The architecture branch additionally runs:
+
+- A complete non-selective Bun test suite after the CircleCI smarter-testing step.
+- Local-only D1 migration smoke tests.
+- PDSE source inventory, audited domain map and P0-A financial lineage checks.
+- Immutable work-package plan generation and artifact verification.
+- Dependency-aware human-review readiness and synchronization-ledger verification.
+- Cloudflare Worker build plus HTTP/RPC security tests on the configured branch allowlist.
+- Generated server-function transport-ID verification and AI server-only bundle isolation.
+
+The main CircleCI config does not include those additional steps. This is a CI coverage delta, not proof that all architecture-branch checks currently pass. The architecture branch must retain its broader gates unless a specific check is demonstrated redundant or invalid and its replacement is approved.
+
+The main GitHub Actions workflow is also narrower: it triggers on `main` and runs UI/adaptation checks, typecheck, tests and build. The architecture-branch workflow has a wider branch/PR trigger set. Do not copy the main workflow over the architecture branch.
