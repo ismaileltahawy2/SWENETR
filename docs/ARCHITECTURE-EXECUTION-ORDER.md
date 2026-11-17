@@ -1123,3 +1123,14 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Critical owner gates:** referral-tree new-order weighting and total referral pool/subpath semantics are inconsistent across current documents and the latest prior owner direction available to this work. No new referral-policy writer, weighting-default change, V3 settlement policy change or reserve release work may proceed until those exact policies are reconciled. Non-financial architecture work continues.
 
 **A2 status:** first source-backed catalogue created. Full table/trigger inventory, all legacy/V3 finance state transitions, returns/disputes/refunds, populated migration tests and end-to-end journey acceptance remain OPEN.
+
+
+## A3 financial flow and ledger architecture — first source-backed map — 2026-11-17
+
+[SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) maps the immutable buyer-paid order snapshot, 2.5% commission calculation, 50/20/20/10 component split, reserve/reclassification, V3 plan/hold, Association, TAHAWY, Budget Surplus, FX-display and retroactive-restatement boundaries.
+
+**Current implementation distinction:** V3 fulfillment code is conditionally wired behind `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED === "true"`; tracked non-test Wrangler configs omit the flag, while an isolated V3 RPC test config enables it. The owner-only V3 settlement preparation writes a plan and explicitly does not release reserves or pay beneficiaries. This is not production activation.
+
+**Additional P0 owner gate:** V2 broad-mechanism allocation can transfer the combined referral pool to the only available vertical/horizontal mechanism, while the 2026-11-05 policy text says vertical and horizontal pools never transfer to each other. This joins the existing tree-weighting and referral-pool wording conflicts. No referral allocator change or V3 activation until the owner confirms the controlling rule.
+
+**A3 status:** financial flow and ledger ownership are mapped at architecture level. Full SQL writer/trigger inventory, current live V2 vs opt-in V3 state diagram, compensation executor, restatement/receivable legal basis and end-to-end hosted D1 acceptance remain OPEN.
