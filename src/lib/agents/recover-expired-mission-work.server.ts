@@ -73,7 +73,7 @@ export async function recoverExpiredMissionWork(
   ).bind(principal.tenantId,now,remaining).all<{task_id:string;lease_id:string;status:string}>():null;
 
   const summary:MissionRecoverySummary={
-    examined:(dispatchRows.results??[]).length+(leaseRows.results??[]).length,
+    examined:(dispatchRows.results??[]).length+(leaseRows?.results??[]).length,
     dispatchesExpired:0,leasesExpired:0,tasksQuarantinedForReview:0,conflicts:0,
   };
 
