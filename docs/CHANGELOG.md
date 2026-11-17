@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Test inventory and evidence matrix
+
+- Added `SWENETR-TEST-INVENTORY-AND-EVIDENCE-MATRIX-20261117.md` with 155 test source files classified into overlapping commerce, agent, schema, TAHAWY, UI and stockout families.
+- Distinguished authored tests from executed unit/SQLite/D1/Worker/browser/hosted evidence and documented architecture gaps requiring additional acceptance coverage.
+- Recorded that no test suite was run in this pass; CI status on the source inventory snapshot was pending.
+
 ## 2026-11-17 — Referral weighting precision correction
 
 - Corrected architecture records to avoid extrapolating 1:2:4:8 as an owner-approved four-level schedule. The owner direction explicitly records 1:2:4 for three positions and higher shares nearer the executor; the fourth weight for the A/B/C/D ancestry example is not unambiguously specified.
