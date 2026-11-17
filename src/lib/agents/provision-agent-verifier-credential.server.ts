@@ -340,9 +340,12 @@ export async function provisionAgentVerifierCredential(
             reasonCode: "provision_cleanup_failed", nowEpochSeconds: now,
           });
         } catch {
-          throw new Error("Verifier credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed.");
+          throw new Error(
+            "Verifier credential provisioning failed; secret cleanup and durable quarantine are both unconfirmed; reference: " +
+            credentialReference,
+          );
         }
-        throw new Error("Verifier credential provisioning failed; secret reference was durably quarantined for cleanup.");
+        throw new Error("Verifier credential provisioning failed; secret reference was durably quarantined for cleanup: " + credentialReference);
       }
     }
     throw error;
