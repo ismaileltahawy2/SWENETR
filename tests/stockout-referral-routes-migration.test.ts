@@ -1346,8 +1346,8 @@ test("0121 permits one referral Budget Surplus destination per distinct reason",
     expect(db.query(
       "SELECT id,amount_minor,reason FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral' ORDER BY reason",
     ).all()).toEqual([
-      { id: "transaction-remainder", amount_minor: 30, reason: "referral_minor_unit_remainder" },
       { id: "tree-no-attribution", amount_minor: 10, reason: "no_referral_attribution" },
+      { id: "transaction-remainder", amount_minor: 30, reason: "referral_minor_unit_remainder" },
     ]);
     expect(db.query(
       "SELECT SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral'",
