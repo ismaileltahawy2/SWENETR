@@ -11,8 +11,8 @@ This addendum records the latest explicit owner clarifications available to the 
 
 - Ordinary-sale commission is **2.5% of gross sale value**, not profit.
 - The buyer bears the commission separately; it must not silently increase the merchant-listed price.
-- The fixed commission component split is **50% project / 20% total referral / 20% transaction referral? / 10% Association** only where the exact current owner policy is explicitly defined. The current referral-pool clarification below controls the referral pool wording; do not preserve older 20% + 20% referral interpretations as current policy.
-- The approved overall component model remains 50% project / 20% referral pool / 10% Association only if a separate 20% component is identified by the controlling owner decision. Until that arithmetic is reconciled against the fixed 50/20/20/10 records, no new allocation schema or calculation may be changed based on this sentence alone.
+- The previously documented **50% project / 20% registration referral / 20% transaction referral / 10% Association** split conflicts with the latest owner clarification that the total referral pool is 20% split into two 10% paths. The remaining 20 percentage points in the older split have no reconciled destination in the current record.
+- Therefore, preserve the historical 50/20/20/10 snapshots unchanged, but treat the complete new-order component arithmetic as **BLOCKED** until a single canonical allocation schedule reconciles all 100%. Do not silently discard, rename, or reassign the unmatched 20 percentage points.
 - Auction commission replaces the ordinary-sale commission; it is not added to it.
 
 ## 3. Referral-pool direction
