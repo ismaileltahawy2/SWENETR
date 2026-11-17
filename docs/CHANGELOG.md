@@ -19,6 +19,9 @@ This is a concise, dated summary of material project decisions and architecture/
 - [Security/legal/release gates](./SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md) — legal/accounting review register, security requirements and evidence ladder.
 - [Knowledge Base index](./KNOWLEDGE-BASE-INDEX.md), [Brand Timeline](./BRAND_TIMELINE.md) and [IP Registry](./IP-REGISTRY.md) — central records and historical origin protection.
 
+
+- **A0 source parity:** owner-confirmed primary is SWENETR Trade; Network is backup; unpublished prototypes are out of scope. Trade checkout commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7` has a 187-line / 13-export commerce API and five migrations. GitHub working branch has a 4,545-line / 40-export API and 234 migrations in the prior inventory. Selected files differ; only the manifest matched. Full parity and migration mapping remain open.
+
 ### Important discrepancies recorded
 
 - The working branch and main have materially different source trees and compare as diverged; no merge/rebase/mirror/reset was authorized.
