@@ -462,7 +462,7 @@ done
 
 # Credential-version allocation smoke checks. These guards prevent counter rollback,
 # version reuse, identity re-keying, and SQLite INSERT OR REPLACE bypasses.
-for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations agent_workload_secret_envelopes agent_verifier_secret_envelopes agent_verifier_secret_quarantine; do
+for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations agent_workload_secret_envelopes agent_verifier_secret_envelopes agent_verifier_secret_quarantine agent_workload_secret_quarantine; do
   CREDENTIAL_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$CREDENTIAL_TABLE_CHECK"
   printf '%s' "$CREDENTIAL_TABLE_CHECK" | grep -Fq "$TABLE" || {
@@ -491,7 +491,10 @@ for TRIGGER in \
   trg_agent_verifier_credential_version_reservations_no_replace \
   trg_agent_verifier_credential_version_allocator_no_replace \
   agent_workload_secret_envelopes_no_update \
-  trg_agent_verifier_secret_envelope_no_update; do
+  trg_agent_verifier_secret_envelope_no_update \
+  trg_agent_workload_secret_quarantine_identity_immutable \
+  trg_agent_workload_secret_quarantine_no_regression \
+  trg_agent_workload_secret_quarantine_no_delete; do
   CREDENTIAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$CREDENTIAL_TRIGGER_CHECK"
   printf '%s' "$CREDENTIAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -500,6 +503,15 @@ for TRIGGER in \
   }
 done
 
+
+WORKLOAD_QUARANTINE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='agent_workload_secret_quarantine';")"
+printf '%s\n' "$WORKLOAD_QUARANTINE_SCHEMA_CHECK"
+for REQUIRED_WORKLOAD_QUARANTINE_FIELD in 'credential_reference' 'workload_id' 'agent_id' 'credential_version' 'reason_code' 'provision_cleanup_failed' 'revocation_cleanup_failed' 'status' 'cleanup_attempts' 'first_failure_epoch_seconds' 'last_failure_epoch_seconds' 'recovered_at_epoch_seconds' 'last_error_code'; do
+  printf '%s' "$WORKLOAD_QUARANTINE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_WORKLOAD_QUARANTINE_FIELD" || {
+    echo "D1 smoke check failed: workload secret quarantine is missing $REQUIRED_WORKLOAD_QUARANTINE_FIELD" >&2
+    exit 1
+  }
+done
 
 # Encrypted secret storage must retain ciphertext envelopes and immutable rows;
 # cleanup failures must have a durable quarantine record without plaintext material.
