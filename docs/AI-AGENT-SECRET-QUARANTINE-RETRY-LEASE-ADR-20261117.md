@@ -211,3 +211,9 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] The summary now includes a `failedReferences` list containing the secret family and opaque reference for each failed candidate. It does not include secret material or raw provider error text.
 - [x] Updated the bounded cross-family scheduler regression to assert that both failed workload and verifier references survive into the summary.
 - [ ] Awaiting CI execution; no local Bun run or hosted D1 verification is claimed.
+
+### Preserve the reference after initial verifier revocation quarantine failure — 2026-11-17
+
+- [x] Added a regression covering an active verifier credential whose D1 revocation succeeds, whose secret-store deletion fails, and whose subsequent quarantine persistence batch also fails.
+- [x] The initial-revocation error now retains the opaque credential reference so the missing quarantine row can be reconciled manually.
+- [ ] CI execution is pending; this regression has not been run locally in Bun.
