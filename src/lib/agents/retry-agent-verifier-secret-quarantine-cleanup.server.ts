@@ -52,7 +52,8 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       try {
         await recordAgentVerifierSecretQuarantine(db, {
         credentialReference: input.credentialReference,
-        verifierId: row.verifier_id,
+      const recoveryNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+      verifierId: row.verifier_id,
         verifierVersion: row.verifier_version,
         credentialVersion: row.credential_version,
         actorUserId: input.actorUserId,
@@ -76,7 +77,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       verifierId: row.verifier_id,
       verifierVersion: row.verifier_version,
       credentialVersion: row.credential_version,
-      cleanupRecoveredAtEpochSeconds: now,
+      cleanupRecoveredAtEpochSeconds: recoveryNow,
     });
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
     const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
@@ -99,7 +100,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
                AND lease.lease_token=?
                AND lease.lease_expires_at_epoch_seconds>?
            )`,
-      ).bind(now,input.credentialReference,input.credentialReference,leaseTokenHash,now),
+      ).bind(recoveryNow,input.credentialReference,input.credentialReference,leaseTokenHash,recoveryNow),
       db.prepare(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
