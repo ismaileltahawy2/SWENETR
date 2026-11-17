@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Owner referral-policy reconciliation
+
+- Added `SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` to record the latest owner direction: 2.5% buyer-paid ordinary-sale commission, 20% total referral pool with 10%/10% availability fallback, merchant-only horizontal referral, and root-to-descendant 1:2:4:8 weighting for new policy design.
+- Preserved historical 50/20/20/10 snapshots and versioned 4:2:1 rows; no historical data or implementation was rewritten.
+- Marked new allocation/settlement work blocked because the latest 20% total referral pool conflicts with the older two separate 20% referral components, leaving 20 percentage points unreconciled. The customer-side 10% qualifying event also remains undefined.
+- Updated the cross-domain invariants, knowledge-base index and architecture execution order. Documentation-only changes; no code, migration, test, CI, D1, deployment, payout or production configuration was changed.
+
 This is a concise, dated summary of material project decisions and architecture/documentation changes. The [Execution Register](./EXECUTION-REGISTER.md) remains the detailed implementation/test evidence log. Git commit history is the source for exact file-level changes.
 
 ## 2026-11-17 — Architecture-first reprioritization
