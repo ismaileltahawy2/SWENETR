@@ -156,3 +156,6 @@ Directly inspected the rebuild/rename/copy structure in the six identified migra
 - Migrations 0171 and 0180 rebuild the same TAHAWY aggregation book in sequence; validate the exact filename order and that 0180's copy accepts all rows produced by 0171.
 - Migration 0180's evidence guards still explicitly refer to `verticalCustomer` beneficiary IDs. This reinforces the customer-side V3 policy blocker documented in the semantic review.
 - No rebuild was executed. This was SQL source inspection only.
+### 10.1 Test-harness distinction for rebuild 0133
+
+The Bun SQLite migration helper `tests/helpers/apply-test-migration.ts` has a special path for `0133_versioned_commission_rate_rebuild.sql`: it captures external triggers referencing `commission_allocations`, drops them, applies the rebuild transaction, then restores the stored trigger SQL. This is a SQLite test-harness compatibility shim only. It does not alter the migration file or prove the Wrangler/D1 migration path. The dedicated `scripts/test-d1-local.sh` harness is the separate D1-compatible local emulator gate and must be executed before the migration chain can be considered replay-verified.
