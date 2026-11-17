@@ -6339,3 +6339,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] SQLite semantic check passed for initial insert, repeated retry, older timestamp monotonicity, replacement rejection, and identity mismatch rejection.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `c576a531b76686910240451413446607b24f36dc`: https://app.circleci.com/workflow/2020e932-6104-439b-a5c1-cb3dc233bd5b/job/bd9abcd1-c860-414e-9752-23edc9f9801c.
 - [ ] Hosted D1 and production secret-store behavior remain unverified and unauthorized.
+
+
+### Verifier secret quarantine parity and retry accounting — 2026-11-17
+
+- [x] Added migration `0242_agent_verifier_secret_quarantine_guards.sql`: immutable identity, monotonic retry/recovery state, retained history, and explicit rejection of conflicting replacement inserts.
+- [x] Replaced verifier quarantine UPSERT with atomic identity-scoped UPDATE + conditional INSERT + audit append so legitimate retry increments continue under the no-replace guard.
+- [x] Failed verifier cleanup retries now update durable attempt metadata and append a quarantine-failure audit event; they remain pending and do not emit a recovery audit event.
+- [x] Added standalone SQLite guard/service tests and extended the verifier integration fixture plus local D1 smoke trigger checks.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `17c0f388a25289bbec8a7640da9033835dbcbca8`: https://app.circleci.com/workflow/705b91c2-9ab4-4d8f-ae19-2a2f9634e68b/job/770e3c46-01d5-42de-be9a-361eeb437196.
+- [ ] Hosted/production D1, provider secret-store execution, root-key recovery, and deployment remain unverified and unauthorized.
