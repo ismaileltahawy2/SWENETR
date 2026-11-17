@@ -1278,3 +1278,9 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 7. Only after the above, consider implementation changes; then run exact-SHA CI and isolated D1/browser acceptance.
 
 **Current status:** architecture and documentation updated; no code, migration, database, schedule, reserve, settlement, payout, Trade/Network source or production setting changed. Bun tests and D1 replay were not run.
+### Migration declaration scan completion — 2026-11-17
+
+- All 234 migration SQL files in the current GitHub branch have now been fetched and scanned for table create/alter/drop, trigger and index declarations. This completes the declaration-level inventory, not the full semantic migration audit.
+- Six table rebuild migrations received direct structure review: 0121 Budget Surplus, 0133 commission allocations, 0171/0180 TAHAWY aggregation book, 0205 verifier credentials and 0245 notifications.
+- The remaining migration exit gate is semantic: full column mapping, trigger replacement graph, data preservation, foreign-key enforcement, migration runner order and isolated D1 replay. In particular, verify that PRAGMA foreign_key_check output causes a hard failure rather than being silently ignored.
+- No migration has been executed. The next technical gate is an isolated synthetic D1 replay; do not use Trade's live D1.
