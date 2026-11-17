@@ -196,12 +196,9 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       db.query(
         `INSERT INTO commission_allocations
           (id, order_id, idempotency_key, currency, gross_minor,
-           commission_minor, commission_rate_rule_version, project_share_minor,
-           referral_share_minor, association_pool_minor, referral_tree_share_minor,
-           transaction_referral_share_minor, rule_version, referral_channel_rule_version)
-         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp',
-           125, 100, 25, 50, 50, 'commission-split-v2-50-20-20-10',
-           'referral-channel-v2-full-share-to-sole-verified-path')`,
+           commission_minor, project_share_minor, referral_share_minor,
+           association_pool_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
       ).run(...allocationValues);
     }
 
