@@ -6349,3 +6349,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added standalone SQLite guard/service tests and extended the verifier integration fixture plus local D1 smoke trigger checks.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `17c0f388a25289bbec8a7640da9033835dbcbca8`: https://app.circleci.com/workflow/705b91c2-9ab4-4d8f-ae19-2a2f9634e68b/job/770e3c46-01d5-42de-be9a-361eeb437196.
 - [ ] Hosted/production D1, provider secret-store execution, root-key recovery, and deployment remain unverified and unauthorized.
+
+
+### Verifier quarantine recovery audit atomicity — 2026-11-17
+
+- [x] Added a failure-injection test proving an audit append failure rolls back the verifier quarantine recovery status transition and leaves the record pending without a recovery event.
+- [x] The regression removes the injected failure, retries cleanup, and proves the idempotent secret deletion can be repeated and exactly one recovery audit is committed.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `57bb91aaf98958a60c64e54098e65e644c1cfd21`: https://app.circleci.com/workflow/cf3ef5f4-f9da-416b-bdeb-8c3191034f31/job/11bddc62-17e0-4660-8b47-c43c65df28e9.
+- [ ] Provider secret-store behavior and hosted D1 transaction semantics remain unverified.
