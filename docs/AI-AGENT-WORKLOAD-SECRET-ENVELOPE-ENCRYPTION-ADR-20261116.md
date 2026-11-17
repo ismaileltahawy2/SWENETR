@@ -58,3 +58,12 @@ Approved architecture decision; the following implementation slice is complete b
 - [x] Exact-head CircleCI verify passed for adapter hardening commit `19800d58a4ea2869e9a949c119559fdf7a43bafc` and race-test commits `49b87227c46d94bf926a528fdfc244641618b419` and `19eb4890253d6530a6834c2fb8053f1524771a0e`.
 
 Production integration remains blocked on provider/account validation, independently tested key recovery, actual Worker/D1 runtime binding verification, owner-authenticated issuance/revocation routes, secure one-time token delivery, and production migration/deployment. Cloudflare Secrets Store remains a candidate only; no account resource, binding, production secret or deployment has been created.
+
+## Durable cleanup quarantine follow-up — 2026-11-17
+
+- [x] Workload secret cleanup failure now has a durable reference-only quarantine record, parallel to the verifier cleanup model (migration 0240).
+- [x] Provisioning rollback and revocation cleanup record the exact workload/agent/credential-version identity, reason, timestamps, and retry metadata; no bearer, secret bytes, DEK, or root key is stored.
+- [x] Quarantine identity is immutable, retry metadata cannot regress, history cannot be deleted, and recovery is one-way.
+- [x] Explicit server-side retry deletes the referenced secret idempotently and records recovery only after deletion succeeds; retry failure increments metadata and retains pending state.
+- [x] Atomic audit rollback, partial-write cleanup failure, revocation cleanup failure, retry failure, recovery replay and immutable-state tests passed CircleCI on `13e247f903cbfe3e1f578f76500293ccde761a98` (code/tests) and `da7f7cd7ca25ab22a7aea5cb6e821c04b8d5bebb` (documentation).
+- [ ] Retry is not scheduled or exposed as a public route. Hosted D1, production secret bindings, and production migration/deployment remain unverified and unauthorized.
