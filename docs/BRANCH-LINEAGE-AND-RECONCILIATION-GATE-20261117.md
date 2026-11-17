@@ -59,3 +59,43 @@ Until a canonical-lineage decision is explicitly made:
 **No branch topology or source code was changed by this review.** This document is an architecture/repository-governance record committed only to `docs/core-architecture-boundary-map-20261114`.
 
 The next safe action is the path-level overlap and ownership inventory. Production recovery remains independently blocked: the D1 backup is not verified, restore is not tested, and the documented production/preview database identity must be confirmed through the owner-authorized Cloudflare account before any remote operation.
+
+## 6. Path-level overlap and ownership inventory
+
+A first-pass fetch of the paths returned by GitHub's compare endpoint confirms that several are not safe file-level copies:
+
+| Path / area | `main` observation | Architecture-branch observation | Reconciliation risk |
+|---|---|---|---|
+| `.circleci/config.yml` | 1,200 bytes; compact verify job | 4,740 bytes; expanded checks and architecture-boundary gates | High: CI coverage and triggers differ |
+| `.github/workflows/verify.yml` | 790 bytes; pushes to `main` | 1,913 bytes; multiple branch/PR triggers and additional checks | High: workflow scope differs |
+| `scripts/check-adaptation.mjs` | 2,848 bytes; narrow active-file checks | 27,210 bytes; broader SWENETR contract checks | High: replacing either version may drop required assertions |
+| `src/lib/api/commerce.functions.ts` | 17,192 bytes | 191,968 bytes | Critical: major API/runtime surface mismatch; no whole-file transfer |
+| `src/lib/commerce/referral-settlement-plan.ts` | 4,997 bytes; user-path input | 11,516 bytes; merchant-ancestry input and separate customer/merchant path allocation | Critical: financial attribution contract differs |
+| `src/lib/commerce/retroactive-descendant-family-ids.ts` | 1,021 bytes | 1,336 bytes; includes additional reserve/route/TAHAWY families | High: retroactive audit coverage differs |
+| `src/routes/dashboard.tsx` | 20,000 bytes | 37,555 bytes; stockout routing, notifications, restock and role workspace paths | High: product workflow coverage differs |
+| `src/routes/login.tsx` | 4,339 bytes | 4,951 bytes; typed route search and role-specific workspace routing | Medium/high: account journey contract differs |
+| `src/routes/app.tsx` | 387 bytes | 379 bytes | Low: both redirect the generic template to dashboard |
+| `tests/referral-settlement-plan.test.ts` | 3,678 bytes | 15,686 bytes | Critical: test fixtures and business invariants differ |
+| `tests/referral-settlement-writer-sqlite.test.ts` | 7,919 bytes | 25,866 bytes | Critical: transaction/fault/recovery coverage differs |
+| Agent verifier tests | New 55,341-byte verification suite and 6,531-byte upgrade test | These exact test paths are absent | High: main has additional agent-verifier test coverage |
+| Agent architecture and D1 recovery docs | Present on `main` | These exact document paths are absent | Medium/high: governance evidence is not synchronized |
+
+The same-path size differences are diagnostic only; byte size does not establish which implementation is correct. The exact API signatures and tests must be reviewed semantically before any integration.
+
+### Domain ownership map
+
+- **Commerce/financial attribution:** the architecture branch currently carries the richer merchant-ancestry settlement shape and larger writer tests. Preserve its existing user-approved rules (no customer horizontal referrals; merchant-only horizontal attribution) unless a reviewed source change proves otherwise. Do not transplant `main` settlement logic by file copy.
+- **Commerce API and merchant journeys:** the architecture branch contains materially broader server-function and dashboard surfaces. Any selected `main` changes must be ported as small, domain-reviewed patches with explicit regression tests.
+- **CI and adaptation contracts:** keep the architecture branch's wider contract checks as the baseline during discovery. Compare workflow intent and required steps, not only file names.
+- **Agent platform:** `main` contains recent verifier-credential/quarantine tests and a separate agent-platform architecture document. The architecture branch's own agent/task/control-plane model must be compared against these contracts before selective transfer.
+- **Database recovery:** `main` has the D1 backup/restore runbook and recovery gate. Its blocker remains owner verification of the production Cloudflare account/database and a separate restore target. No remote operation is authorized or evidenced.
+- **Shared route shells:** `/app` has equivalent redirect behavior, but this low-risk similarity does not reduce the risk in adjacent route/API files.
+
+### Revised reconciliation order
+
+1. Lock the current architecture branch as the working documentation/architecture line; do not move its financial behavior.
+2. Complete semantic diffs for the commerce API, referral settlement planner/writer, migration set and route contracts.
+3. Compare AI task/mission/verifier schemas and migrations by stable domain contract, not migration number alone.
+4. Reconcile CI only after the exact intended test inventory is agreed.
+5. Prepare a per-change transfer list with source SHA, destination path, expected behavior, test, and rollback note.
+6. Ask for owner direction only when the evidence is sufficient to choose which line is canonical; until then, no merge or cherry-pick.
