@@ -1047,6 +1047,50 @@ describe("independent verifier bearer authentication", () => {
     ).get()).toEqual({event_type:"agent.verifier_secret_quarantine_recovered"});
   });
 
+  test("prevents concurrent verifier quarantine cleanup for the same credential", async () => {
+    const timestamp = now();
+    const reference = "swenetr/agent-verifiers/quarantine-concurrent-cleanup/v1";
+    sqlite.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
+       status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES (?,'verifier:provider-readback','1.0.0',1,'revocation_cleanup_failed',
+       'pending',1,?,?,'secret_store_delete_failed')
+    `).run(reference,timestamp,timestamp);
+
+    let finishDelete!: () => void;
+    let enteredDelete!: () => void;
+    const deleteStarted = new Promise<void>(resolve => { enteredDelete = resolve; });
+    const deleteGate = new Promise<void>(resolve => { finishDelete = resolve; });
+    let deleteCount = 0;
+    const secretStore = { async delete(input: {reference:string}) {
+      expect(input.reference).toBe(reference);
+      deleteCount += 1;
+      enteredDelete();
+      await deleteGate;
+    }};
+    const db = makeD1Adapter(sqlite);
+    const first = retryAgentVerifierSecretQuarantineCleanup(db,secretStore,{
+      credentialReference:reference,actorUserId:"owner:test",
+      idempotencyKey:"verifier-concurrent-cleanup-0001",nowEpochSeconds:timestamp+1,
+    });
+    await deleteStarted;
+    const competing = await retryAgentVerifierSecretQuarantineCleanup(db,secretStore,{
+      credentialReference:reference,actorUserId:"owner:test",
+      idempotencyKey:"verifier-concurrent-cleanup-0002",nowEpochSeconds:timestamp+1,
+    });
+    expect(competing).toEqual({status:"in_progress"});
+    expect(deleteCount).toBe(1);
+    finishDelete();
+    expect(await first).toEqual({status:"recovered"});
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type='agent.verifier_secret_quarantine_recovered'",
+    ).get(reference)).toEqual({count:1});
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+    ).get(reference)).toEqual({count:0});
+  });
+
   test("rolls back verifier quarantine recovery when its audit append fails", async () => {
     const timestamp = now();
     const reference = "swenetr/agent-verifiers/quarantine-recovery-audit-failure/v1";
