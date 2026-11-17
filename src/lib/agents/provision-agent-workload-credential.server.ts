@@ -228,7 +228,7 @@ export async function provisionAgentWorkloadCredential(
       bearerToken,
       notBeforeEpochSeconds,
       expiresAtEpochSeconds,
-
+    };
   } finally {
     // The HMAC CryptoKey and persisted envelope are the only retained forms.
     secret.fill(0);
