@@ -127,11 +127,11 @@ export async function dispatchAgentTask(
       operation:row.operation,
       policyVersion:row.policy_version,
       idempotencyKey:policyIdempotencyKey,
+      deferApprovalToEffect:true,
     });
   } catch {
     return { status: "conflict" };
   }
-  if (authorization.status === "needs_approval") return { status: "needs_approval" };
   if (authorization.status !== "allow" || !authorization.grantId) return { status: "denied" };
 
   const policy = await db.prepare(
