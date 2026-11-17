@@ -21,6 +21,11 @@ export async function claimAgentSecretQuarantineCleanupLease(
   ) throw new TypeError("Invalid agent secret quarantine cleanup lease input.");
 
   const token = crypto.randomUUID();
+  const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = Array.from(
+    new Uint8Array(tokenDigest),
+    byte => byte.toString(16).padStart(2, "0"),
+  ).join("");
   const result = await db.prepare(
     `INSERT INTO agent_secret_quarantine_cleanup_leases
        (secret_kind,credential_reference,lease_token,lease_expires_at_epoch_seconds,claimed_at_epoch_seconds)
@@ -31,7 +36,7 @@ export async function claimAgentSecretQuarantineCleanupLease(
        claimed_at_epoch_seconds=excluded.claimed_at_epoch_seconds
      WHERE agent_secret_quarantine_cleanup_leases.lease_expires_at_epoch_seconds<=?`,
   ).bind(
-    input.secretKind,input.credentialReference,token,
+    input.secretKind,input.credentialReference,tokenHash,
     input.nowEpochSeconds+duration,input.nowEpochSeconds,input.nowEpochSeconds,
   ).run();
   return (result.meta?.changes ?? 0) === 1 ? token : null;
@@ -45,9 +50,14 @@ export async function releaseAgentSecretQuarantineCleanupLease(
     leaseToken: string;
   },
 ): Promise<boolean> {
+  const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.leaseToken));
+  const tokenHash = Array.from(
+    new Uint8Array(tokenDigest),
+    byte => byte.toString(16).padStart(2, "0"),
+  ).join("");
   const result = await db.prepare(
     `DELETE FROM agent_secret_quarantine_cleanup_leases
      WHERE secret_kind=? AND credential_reference=? AND lease_token=?`,
-  ).bind(input.secretKind,input.credentialReference,input.leaseToken).run();
+  ).bind(input.secretKind,input.credentialReference,tokenHash).run();
   return (result.meta?.changes ?? 0) === 1;
 }
