@@ -1,0 +1,77 @@
+# SWENETR — Knowledge Base and Source-of-Truth Index
+
+**Current index date:** 2026-11-17  
+**Working branch:** `fix/commission-reserve-terminal-states`  
+**Repository:** `ismaileltahawy2/SWENETR`
+
+## 1. Purpose
+
+This index defines where current product, architecture, business, legal, IP, brand, implementation and verification knowledge belongs. It prevents dated audits, historical drafts and implementation logs from being mistaken for current policy.
+
+## 2. Authority and conflict precedence
+
+1. Latest explicit owner decision, with its effective scope.
+2. Immutable order/allocation/ledger policy-version snapshots for historical transactions.
+3. Current canonical policy document reconciled to owner decisions.
+4. Current source/schema guards and tests, which implement or verify policy but cannot authorize a policy change.
+5. Dated audit, roadmap, execution register and historical design documents.
+6. UI copy, comments and generated summaries.
+
+When sources conflict, record the conflict and block dependent implementation. Do not silently choose the newest file by modification date, rewrite historical rows or infer owner approval from a commit.
+
+## 3. Canonical project records
+
+| Knowledge area | Canonical location | Use |
+|---|---|---|
+| Product vision / master plan | [SWENETR-MASTER-PLAN.md](./SWENETR-MASTER-PLAN.md) | Approved product concept, roles and business scope; reconcile any dated updates against explicit owner decisions |
+| Architecture execution order / roadmap | [ARCHITECTURE-EXECUTION-ORDER.md](./ARCHITECTURE-EXECUTION-ORDER.md) | Single dependency-ordered architecture and execution priority queue |
+| Current source baseline | [SWENETR-ARCHITECTURE-BASELINE-20261117.md](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) | Exact branch snapshot, source-to-domain map, repository discrepancy and current implementation status |
+| Bounded contexts and ownership | [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) | Authoritative domain ownership draft, API anchors, migration anchors and cross-context boundaries |
+| Invariants / state machines | [SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) | Cross-domain invariants, transition rules and acceptance gates |
+| Financial model / ledgers | [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) | Current commission, attribution, reserve, TAHAWY and Budget Surplus contracts; unresolved conflicts remain open |
+| Role journeys / UI traceability | [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) | Current route inventory and target customer/merchant/supplier/owner/reviewer/agent journeys |
+| AI platform and capabilities | [AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md](./AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md), [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) | Agent roles, autonomy tiers, capabilities, control plane and domain command boundaries |
+| Integrations / deployment | [SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) | Worker/D1 topology, connector register, trust boundaries, deployment and recovery gates |
+| Security/legal/release | [SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md](./SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md) | Legal/accounting review, security, assurance evidence ladder and release checklist |
+| Implementation / tested vs untested | [EXECUTION-REGISTER.md](./EXECUTION-REGISTER.md), [FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md](./FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md) | Exact commit/test environment evidence; retain failures and unverified boundaries |
+| Brand timeline | [BRAND_TIMELINE.md](./BRAND_TIMELINE.md) | Immutable brand origin and dated brand decisions |
+| IP registry | [IP-REGISTRY.md](./IP-REGISTRY.md) | Candidate assets, chain-of-title and filing evidence |
+| Architecture decision records | Individual dated ADRs under `docs/` | Specific technical decisions and their rationale/evidence |
+
+## 4. Current architecture priorities
+
+1. A0 — authoritative source and branch provenance; reconcile documents and code.
+2. A1 — bounded contexts and domain ownership.
+3. A2 — cross-domain invariants and state machines.
+4. A3 — financial flow and ledger conservation.
+5. A4 — agent capability-to-domain command contracts.
+6. A5 — role journeys and UI-to-domain traceability.
+7. A6 — integrations, data, deployment and recovery.
+8. A7 — legal, security, assurance and release gates.
+
+The first source-backed architecture artifacts exist, but several are first-pass inventories, not completed acceptance gates. See the execution order for exact open items.
+
+## 5. Open owner decision conflicts
+
+- Registration-tree weighting: 1:2:4 versus versioned v2 4:2:1.
+- Total referral pool/subpath wording: one 20% pool versus separate 20% vertical and 20% horizontal mechanisms.
+- Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
+
+No dependent referral allocation, V3 activation or reserve settlement change may proceed until these are reconciled by direct owner decision.
+
+## 6. Tested vs untested rule
+
+Every implementation statement must be labeled:
+- IMPLEMENTED — source exists at the named commit.
+- TESTED — exact test and environment are identified.
+- CI PASS/FAIL/PENDING — exact commit and workflow status are identified.
+- UNTESTED — no evidence at the required layer.
+- PLANNED/DESIGN ONLY — no runtime implementation.
+- NOT ENABLED — intentionally default-off or not authorized.
+- BLOCKED — unresolved dependency or human decision.
+
+Do not use a generic “done” label across these categories. A local SQLite test is not hosted D1; CI pass is not production acceptance; source presence is not a live provider integration.
+
+## 7. Historical record preservation
+
+Dated source inventories, audits, failed CI iterations, ADRs and execution logs remain historical evidence. Add dated corrections or superseding decisions; do not delete failures, rewrite old status snapshots or change the official 2026-10-01 brand origin milestone.
