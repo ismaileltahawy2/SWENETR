@@ -5,6 +5,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, describe, expect, test } from "bun:test";
 import { recordAgentVerifierSecretQuarantine } from "../src/lib/agents/record-agent-verifier-secret-quarantine.server";
 
+const recoveryTimeMigration = readFileSync(join(import.meta.dir, "../migrations/0243_agent_secret_quarantine_recovery_time_guard.sql"), "utf8");
 const readMigration = (name: string) =>
   readFileSync(join(import.meta.dir, "../migrations", name), "utf8");
 
@@ -50,8 +51,10 @@ describe("verifier secret quarantine durable guards", () => {
 
   test("preserves retry increments while rejecting replacement, identity drift, deletion, and regression", async () => {
     db = new Database(":memory:");
+    db.exec(readMigration("0240_agent_workload_secret_quarantine.sql"));
     db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
     db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
+    db.exec(recoveryTimeMigration);
     db.exec(`
       CREATE TABLE agent_audit_events (
         event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
@@ -104,4 +107,37 @@ describe("verifier secret quarantine durable guards", () => {
     expect(() => db?.query("UPDATE agent_verifier_secret_quarantine SET status='pending',recovered_at_epoch_seconds=NULL WHERE credential_reference=?")
       .run(input.credentialReference)).toThrow(/cannot regress/);
   });
+  test("rejects recovery timestamps earlier than the first failure for both quarantine families", () => {
+    db = new Database(":memory:");
+    db.exec(readMigration("0240_agent_workload_secret_quarantine.sql"));
+    db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
+    db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
+    db.exec(recoveryTimeMigration);
+    db.query(`
+      INSERT INTO agent_workload_secret_quarantine
+      (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('workload-ref','workload:test','agent:test',1,'provision_cleanup_failed',
+       'pending',1,200,200,'secret_store_delete_failed')
+    `).run();
+    db.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('verifier-ref','verifier:test','1.0.0',1,'provision_cleanup_failed',
+       'pending',1,200,200,'secret_store_delete_failed')
+    `).run();
+
+    expect(() => db?.query(`
+      UPDATE agent_workload_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=199
+      WHERE credential_reference='workload-ref'
+    `).run()).toThrow(/recovery timestamp predates first failure/);
+    expect(() => db?.query(`
+      UPDATE agent_verifier_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=199
+      WHERE credential_reference='verifier-ref'
+    `).run()).toThrow(/recovery timestamp predates first failure/);
+    db.query("UPDATE agent_workload_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=200 WHERE credential_reference='workload-ref'").run();
+    db.query("UPDATE agent_verifier_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=200 WHERE credential_reference='verifier-ref'").run();
+  });
+
 });
