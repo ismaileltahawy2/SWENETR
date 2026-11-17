@@ -1166,6 +1166,9 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 
 ## A0 source identity and parity evidence — 2026-11-17
 
+**Expanded A0 evidence:** Trade/GitHub inventories are 165/310 source files, 5/157 test files, 5/234 migrations and 11/15 route files. Selected migration hashes show `0002_commerce_core.sql` differs and the two `0005` files have different names/purposes. This is a P0 schema-lineage blocker: never copy or replay migration sequences between the two sources. The full comparison and exact hashes are in the parity register.
+
+
 [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md) records the owner-approved hierarchy (Trade primary, Network backup, unpublished prototypes out of scope) and verified source divergence.
 
 Trade's inspected source has 13 commerce server-function exports in a 187-line module and five migrations. GitHub's working branch has 40 exports in a 4,545-line module and a previously inventoried 234 migrations. The dashboard route and Master Plan also differ; only the manifest checked in this pass matched exactly. This is a material source gap, not a mirror.
