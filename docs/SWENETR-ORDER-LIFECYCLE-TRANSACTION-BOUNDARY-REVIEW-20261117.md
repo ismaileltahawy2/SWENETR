@@ -122,3 +122,15 @@ The command handler coordinates these bounded contexts; it should not become the
 - **NOT EXECUTED:** Bun tests, D1 batch behavior, concurrency tests, local D1 replay, Worker runtime and browser journeys.
 - **NOT APPROVED:** any change to commission allocation percentages, customer referral entitlement or V3 guest-checkout behavior.
 - **NO MUTATION:** no production code, migration, database, ledger, deployment, Trade or Network source changed in this review.
+
+
+## 8. V3 customer-side path — separate from horizontal merchant referral
+
+A follow-up source check confirms that the V3 implementation contains a distinct `vertical_customer` subpath:
+
+- `referral-v3-fulfillment-batch-plan.ts` loads role-bound ancestry twice: once for the executing merchant and once for the order customer, using the explicit role `customer`.
+- It records both `verticalMerchant` and `verticalCustomer` evidence in the immutable V3 order evidence snapshot.
+- `referral-v3-order-evidence.ts` includes the `vertical_customer` subpath, and `referral-v3-settlement-plan.ts` accepts `verticalCustomerRecipients` and can emit `vertical_customer` reward lines.
+- The horizontal V3 path is separately merchant-only and sourced from the stockout route journey.
+
+Therefore, the current code does not conflate customer registration ancestry with horizontal stockout referral; it models them as separate subpaths. However, the existence of this code path does not establish that the owner has approved customer-side commission entitlement or its qualifying event. The 10% customer-side pool remains blocked pending explicit policy definition. Do not delete the vertical_customer branch or activate it merely because the horizontal customer path is prohibited; do not pay it merely because the code supports it.
