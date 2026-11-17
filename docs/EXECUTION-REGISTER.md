@@ -6357,3 +6357,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The regression removes the injected failure, retries cleanup, and proves the idempotent secret deletion can be repeated and exactly one recovery audit is committed.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `57bb91aaf98958a60c64e54098e65e644c1cfd21`: https://app.circleci.com/workflow/cf3ef5f4-f9da-416b-bdeb-8c3191034f31/job/11bddc62-17e0-4660-8b47-c43c65df28e9.
 - [ ] Provider secret-store behavior and hosted D1 transaction semantics remain unverified.
+
+
+### Quarantine recovery chronology invariant — 2026-11-17
+
+- [x] Added migration `0243_agent_secret_quarantine_recovery_time_guard.sql` with separate recovery-time guards for workload and verifier quarantine rows.
+- [x] Added tests proving recovery timestamps earlier than first failure are rejected and valid chronology is accepted for both quarantine families.
+- [x] Applied migration 0243 in workload/verifier service test fixtures and added both trigger names to the local D1 smoke harness.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `309a1093a54788f0981aac24d93a3702721801ba`: https://app.circleci.com/workflow/ae0ba79d-b1b8-462f-be9c-cc24ee4ef2cb/job/b54a24a4-3773-4c00-97be-586420337251.
+- [ ] Hosted D1 and production secret-store recovery remain unverified and unauthorized.
