@@ -56,11 +56,13 @@ export async function revokeAgentVerifierCredential(
     };
   }
   if(row.status==="revoked") {
+    let retryingPendingQuarantine = false;
     try {
       const quarantine = await db.prepare(
         "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
       ).bind(row.credential_reference).first<{status:string}>();
       if (quarantine?.status === "pending") {
+        retryingPendingQuarantine = true;
         const cleanup = await retryAgentVerifierSecretQuarantineCleanup(db, secretStore, {
           credentialReference: row.credential_reference,
           actorUserId: input.actorUserId,
@@ -86,10 +88,11 @@ export async function revokeAgentVerifierCredential(
         throw new Error("Verifier quarantine has an unsupported status; cleanup was not attempted.");
       }
     } catch (error) {
-      if (error instanceof Error &&
-          /already in progress|disappeared before cleanup|unsupported status/.test(error.message)) {
-        throw error;
-      }
+      // The retry service owns failure metadata for an existing pending row.
+      // Re-recording here would count one failed delete twice and append a
+      // duplicate quarantine audit event.
+      if (retryingPendingQuarantine) throw error;
+      if (error instanceof Error && /unsupported status/.test(error.message)) throw error;
       try {
         await recordAgentVerifierSecretQuarantine(db, {
           credentialReference: row.credential_reference,
