@@ -14,7 +14,7 @@ export async function claimAgentSecretQuarantineCleanupLease(
   const duration = input.leaseDurationSeconds ?? 120;
   if (
     (input.secretKind !== "workload" && input.secretKind !== "verifier") ||
-    !input.credentialReference || input.credentialReference.length > 300 ||
+    typeof input.credentialReference !== "string" || !input.credentialReference.trim() || input.credentialReference.length > 300 ||
     !Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0 ||
     !Number.isSafeInteger(duration) || duration < 15 || duration > 900 ||
     !Number.isSafeInteger(input.nowEpochSeconds + duration)
