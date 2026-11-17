@@ -6385,3 +6385,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Hardened lease-token custody: only SHA-256 digests are stored; release is token-hash fenced. Scheduler excludes live leases, prunes expired rows, and has regression coverage for both behaviors and candidate fairness.
 - [ ] Exact-head CircleCI for `230e09a1046b3dc9b4c450f67c269dec80d3858f` is pending; latest follow-up is not yet marked CI-verified.
+
+
+### Scheduled quarantine cleanup service-principal audit attribution — 2026-11-17
+
+- [x] Corrected scheduled secret cleanup audit attribution: automated retries now write `service` principal events using the stable `swenetr-agent-secret-quarantine-cleanup` identity instead of impersonating the project owner as a user.
+- [x] Removed the scheduled cleanup dependency on `SWENETR_OWNER_USER_ID`; the independent feature flag, D1 binding, and protected envelope-key bindings remain required.
+- [x] Propagated the principal type to both quarantine-failure and recovery audit events; manual retry behavior defaults to `user` and is unchanged.
+- [ ] Full CircleCI verification for this follow-up is pending; hosted D1 and production secret-store behavior remain unverified.
