@@ -3635,7 +3635,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('grant:cancel-decision','user:reviewer','tenant:test','cap:cancel-decision',
        'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
-       'grant:cancel-decision:idem')`).run(now-1,now+3600,now);
+       'grant:cancel-decision:idem')`).run(now,now+3600,now);
 
     const input={requestId:request.requestId,requestSha256:request.requestSha256,
       decision:"approved" as const,reasonCode:"independent_review",
@@ -3669,7 +3669,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('grant:cancel-revoked','user:revoked-reviewer','tenant:test','cap:cancel-decision',
        'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
-       'grant:cancel-revoked:idem')`).run(now-1,now+3600,now);
+       'grant:cancel-revoked:idem')`).run(now,now+3600,now);
     db.query(`INSERT INTO agent_reviewer_grant_events
       (event_id,grant_id,event_type,actor_user_id,reason_code,idempotency_key,created_at_epoch_seconds)
       VALUES ('event:cancel-revoked','grant:cancel-revoked','revoked','user:owner',
@@ -3756,7 +3756,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('grant:cancel-quiescence','user:reviewer','tenant:test','cap:cancel-quiescence',
        'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
-       'grant:cancel-quiescence:idem')`).run(now-1,now+3600,now);
+       'grant:cancel-quiescence:idem')`).run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
@@ -3808,7 +3808,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('grant:cancel-quiescence-persist','user:reviewer','tenant:test',
        'cap:cancel-quiescence-persist','mission','mission:test','approve_cancellation',
        'policy-v1','active',?,?, 'user:owner',?,'grant:cancel-quiescence-persist:idem')`)
-      .run(now-1,now+3600,now);
+      .run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
@@ -3879,7 +3879,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('grant:cancel-finalization','user:reviewer','tenant:test','cap:cancel-finalization',
        'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
-       'grant:cancel-finalization:idem')`).run(now-1,now+3600,now);
+       'grant:cancel-finalization:idem')`).run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
@@ -3943,7 +3943,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
        created_at_epoch_seconds,idempotency_key)
       VALUES ('grant:cancel-finalization','user:reviewer','tenant:test','cap:cancel-finalization',
        'mission','mission:test','approve_cancellation','policy-v1','active',?,?, 'user:owner',?,
-       'grant:cancel-finalization:idem')`).run(now-1,now+3600,now);
+       'grant:cancel-finalization:idem')`).run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
@@ -4016,7 +4016,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('grant:cancel-finalization-stale','user:reviewer','tenant:test',
        'cap:cancel-finalization-stale','mission','mission:test','approve_cancellation',
        'policy-v1','active',?,?, 'user:owner',?,'grant:cancel-finalization-stale:idem')`)
-      .run(now-1,now+3600,now);
+      .run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
@@ -4076,7 +4076,7 @@ describe("read-only task reconciliation evidence aggregation", () => {
       VALUES ('grant:cancel-preserve-terminal','user:reviewer','tenant:test',
        'cap:cancel-preserve-terminal','mission','mission:test','approve_cancellation',
        'policy-v1','active',?,?, 'user:owner',?,'grant:cancel-preserve-terminal:idem')`)
-      .run(now-1,now+3600,now);
+      .run(now,now+3600,now);
     const decision=await decideAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,userId:"user:reviewer",tenantId:"tenant:test",
     },{
