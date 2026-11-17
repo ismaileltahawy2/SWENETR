@@ -397,3 +397,15 @@ The architecture branch contains both the planner and `referral-distribution.ts`
 - six `src/lib/agents/*verifier*.server.ts` modules (required by the main verifier test).
 
 The corresponding verifier migration prerequisites are also absent. This means the main test dependency problem affects both planner and writer paths in addition to the verifier tests. Keep the CI integrity gate open until every test import/read dependency resolves on the exact checkout and the configured test command is observed running.
+
+## 20. Strengthened 0207 capability-registry parity regression
+
+The previous D1 smoke review identified that the local harness searched the final SQLite trigger definitions for the nine capability IDs and seven resource types, but the test-level migration inventory stopped at `0206`. The 0207 migration was separately inspected and its mappings matched the current registry, but the test did not enforce exact ID-to-operation and ID-to-resource pairs.
+
+A regression improvement was committed in `tests/ai-d1-smoke-contract.test.ts` at `737e307fdfae2b75438b5f85bda86d538e83cd9a`:
+
+- The test now reads `0207_ai_execution_plan_capability_registry_parity.sql` directly.
+- Expected mappings are derived from `listAgentCapabilities()`, not duplicated as a second hand-maintained list.
+- It compares the complete capability-to-operation mapping set and capability-to-resource mapping set against the SQL trigger CASE expressions, so missing, extra or incorrectly paired mappings fail the test.
+
+This is a test-only change. Bun is not installed in the current review environment, so it has **not** been run locally. CircleCI for exact commit `737e307fdfae2b75438b5f85bda86d538e83cd9a` was **pending** at the last status check. Do not mark this regression as passing until that exact check completes.
