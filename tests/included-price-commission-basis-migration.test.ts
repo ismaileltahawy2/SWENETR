@@ -47,17 +47,47 @@ function makeDbBeforeIncludedPriceMigration() {
 
 function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, quantity = 1) {
   const payableTotal = 50_500 * quantity;
-  if (explicitBasis === undefined) {
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", quantity, 50_500, payableTotal, "accepted");
-  } else {
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", quantity, 50_500, payableTotal, explicitBasis, "accepted");
-  }
+  const commissionMinor = calculateCommissionMinor(payableTotal);
+  const basis = explicitBasis ?? payableTotal;
+  db.query(`
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+      commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+      commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+      commission_payer,commission_split_rule_version,commission_total_minor,
+      buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (?, 'product-a', 'seller-a', 'Customer A', '0000000000', 'Test address',
+      ?, 50500, ?, ?, 'EGP', 'accepted', 1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+      'buyer', 'commission-split-v2-50-20-20-10', ?, ?, 0, ?, ?)
+  `).run(id, quantity, payableTotal, basis, commissionMinor, commissionMinor,
+    payableTotal + commissionMinor, payableTotal);
+}
+
+function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+  const commissionMinor = calculateCommissionMinor(grossMinor);
+  const parts = calculateFixedCommissionComponents(commissionMinor);
+  db.query(`
+    INSERT INTO commission_allocations (
+      id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+      commission_rate_rule_version,project_share_minor,referral_share_minor,
+      association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+      rule_version,referral_channel_rule_version,status
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')
+  `).run(
+    "allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor,
+    commissionMinor, COMMISSION_RATE_RULE_VERSION, parts.projectShareMinor,
+    parts.referralTreeShareMinor + parts.transactionReferralShareMinor,
+    parts.associationPoolMinor, parts.referralTreeShareMinor,
+    parts.transactionReferralShareMinor, parts.ruleVersion,
+    "referral-channel-v2-full-share-to-sole-verified-path",
+  );
 }
 
 // Historical source-row fixture: preserve the original 1% amount and 50/40/10 split.
-function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+function insertLegacyAllocation(db: Database, orderId: string, grossMinor: number) {
   const commissionMinor = Number((BigInt(grossMinor) + 50n) / 100n);
   const weights = [50n, 40n, 10n];
   const parts = weights.map((weight, index) => ({
@@ -121,7 +151,7 @@ test("migration backfills a populated pre-migration database without changing hi
   try {
     expect(db.query("SELECT total_minor,unit_price_minor,commission_basis_minor FROM orders WHERE id=?").get("historical-order"))
       .toEqual({ total_minor: 50_500, unit_price_minor: 50_500, commission_basis_minor: 50_500 });
-    insertAllocation(db, "historical-order", 50_500);
+    insertLegacyAllocation(db, "historical-order", 50_500);
     expect(db.query("SELECT gross_minor FROM commission_allocations WHERE order_id=?").get("historical-order"))
       .toEqual({ gross_minor: 50_500 });
   } finally {
