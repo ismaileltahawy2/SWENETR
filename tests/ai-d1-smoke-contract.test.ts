@@ -12,6 +12,35 @@ const aiMigrationSql = readdirSync(migrationDirectory)
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .join("\\n");
 
+const capabilityParityMigration = readFileSync(
+  join(import.meta.dir, "../migrations/0207_ai_execution_plan_capability_registry_parity.sql"),
+  "utf8",
+);
+
+const expectedCapabilityOperations = [
+  ["catalog.public.read", "read"],
+  ["merchants.public.directory.read", "read"],
+  ["platform.public.stats.read", "read"],
+  ["orders.customer.timeline.read-own", "read"],
+  ["orders.customer.read-own", "read"],
+  ["orders.merchant.timeline.read-own", "read"],
+  ["orders.merchant.read-own", "read"],
+  ["inventory.merchant.read-own", "read"],
+  ["supplier.workspace.prepare", "prepare"],
+] as const;
+
+const expectedCapabilityResources = [
+  ["catalog.public.read", "public_catalog_product"],
+  ["merchants.public.directory.read", "public_merchant_summary"],
+  ["platform.public.stats.read", "public_platform_stats"],
+  ["orders.customer.timeline.read-own", "customer_order"],
+  ["orders.customer.read-own", "customer_order"],
+  ["orders.merchant.timeline.read-own", "merchant_order"],
+  ["orders.merchant.read-own", "merchant_order"],
+  ["inventory.merchant.read-own", "merchant_inventory"],
+  ["supplier.workspace.prepare", "supplier_workspace"],
+] as const;
+
 const requiredTables = [
   "ai_task_runs",
   "ai_task_state_events",
@@ -105,5 +134,17 @@ test("AI D1 smoke commands remain bound to the local test database", () => {
   for (const command of d1Commands) {
     expect(command).toContain('--local --config "$CONFIG"');
     expect(command).not.toMatch(/--remote|--preview/);
+  }
+});
+
+test("0207 SQL operation mapping stays in exact parity with the capability registry", () => {
+  for (const [capabilityId, operation] of expectedCapabilityOperations) {
+    expect(capabilityParityMigration).toContain(`WHEN '${capabilityId}' THEN '${operation}'`);
+  }
+});
+
+test("0207 SQL resource mapping stays in exact parity with the capability registry", () => {
+  for (const [capabilityId, resourceType] of expectedCapabilityResources) {
+    expect(capabilityParityMigration).toContain(`WHEN '${capabilityId}' THEN '${resourceType}'`);
   }
 });
