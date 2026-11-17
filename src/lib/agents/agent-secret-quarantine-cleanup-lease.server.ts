@@ -39,7 +39,12 @@ export async function claimAgentSecretQuarantineCleanupLease(
     input.secretKind,input.credentialReference,tokenHash,
     input.nowEpochSeconds+duration,input.nowEpochSeconds,input.nowEpochSeconds,
   ).run();
-  return (result.meta?.changes ?? 0) === 1 ? token : null;
+  if (result.success !== true ||
+      !Number.isSafeInteger(result.meta?.changes) ||
+      (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+    throw new Error("Cleanup lease claim was not confirmed by D1.");
+  }
+  return result.meta.changes === 1 ? token : null;
 }
 
 export async function releaseAgentSecretQuarantineCleanupLease(
@@ -59,5 +64,10 @@ export async function releaseAgentSecretQuarantineCleanupLease(
     `DELETE FROM agent_secret_quarantine_cleanup_leases
      WHERE secret_kind=? AND credential_reference=? AND lease_token=?`,
   ).bind(input.secretKind,input.credentialReference,tokenHash).run();
-  return (result.meta?.changes ?? 0) === 1;
+  if (result.success !== true ||
+      !Number.isSafeInteger(result.meta?.changes) ||
+      (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+    throw new Error("Cleanup lease release was not confirmed by D1.");
+  }
+  return result.meta.changes === 1;
 }
