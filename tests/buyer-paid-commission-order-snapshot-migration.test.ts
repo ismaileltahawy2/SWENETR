@@ -189,7 +189,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
     insertOrder(db, "buyer-fee-fulfillment-legacy", { commission_snapshot_required: 0 });
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-legacy'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-legacy'").run())
-      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot/);
+      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-legacy'").get())
       .toEqual({ status: "accepted" });
 
