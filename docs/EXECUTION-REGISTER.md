@@ -1288,3 +1288,11 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Defined the forward-only repair: recreate both triggers together, preserve all existing task-membership, read/prepare, scope, dependency/cycle, digest, timestamp, expected-version, shape and immutability protections; unknown IDs and execute operations remain denied.
 - Specified registry-derived parity tests for both SQL maps, positive coverage for all nine pairs, negative mismatch/scope/execute cases, and clean + pre-0192/0196 upgrade + replay D1 verification.
 - Migration 0207 remains unallocated pending actual local D1 harness and ledger verification. No migration, runtime source, test, DB, merge or deployment changed.
+
+
+### SQL capability/resource parity implementation — 2026-11-17
+
+- Added forward-only migration `0207_ai_execution_plan_capability_registry_parity.sql` to recreate the 0192 content guard and 0196 capability/resource guard with all nine TypeScript registry mappings. Historical migrations remain unchanged; 0196 timestamp guard and 0195/0197 guards remain untouched.
+- Updated `tests/ai-execution-plan.test.ts`: in-memory chain includes 0207; registry-derived operation/resource parity; positive SQL insert coverage for all nine capability/resource pairs; rejection coverage for unknown capability, wrong operation and out-of-scope resource; setup stores the task's actual mode so `prepare` is covered.
+- Hardened `scripts/test-d1-local.sh` so its local-only check scans command-substitution D1 calls as well as top-level commands. It requires `--local` and rejects remote/preview flags.
+- These source/test/migration changes have NOT been executed locally. The clean-chain in-memory setup does not yet prove upgrade from a DB where 0192/0196 are already recorded. Run `bun run test`, `bun run test:d1:local`, typecheck/build and exact-head CI before treating the fix as verified. No hosted D1 access, remote migration, merge or deployment.
