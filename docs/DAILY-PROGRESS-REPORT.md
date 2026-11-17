@@ -1674,3 +1674,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [x] Both retry deleter interfaces explicitly require idempotent deletion; D1 `DELETE` by credential reference is repeatable.
 - [ ] CircleCI verification remains pending; no production schedule, deployment, or hosted D1 migration was activated.
 - [x] Added a focused adapter test proving both D1 envelope deleters remove rows without key material and remain idempotent on repeated deletion.
+
+
+### Confirmed D1 deletion result — 2026-11-17
+
+- [x] Both key-independent deleters now require `success === true` and a valid affected-row count of `0` or `1` before resolving. A failed, malformed, or ambiguous D1 result remains a cleanup failure and cannot mark quarantine as recovered.
+- [x] Applied the same confirmation check to the key-backed envelope stores used by interactive provisioning/revocation paths.
+- [x] Added regression coverage for unconfirmed D1 results in both workload and verifier deletion adapters.
+- [ ] Full CircleCI verification remains pending; no hosted D1 execution or production activation has occurred.
