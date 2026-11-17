@@ -285,3 +285,10 @@ These references support the transaction and statement-order assumptions in the 
 Lease helper input validation now rejects whitespace-only credential references and release tokens, invalid secret kinds, and oversized release tokens before any D1 access or token hashing. Regression assertions cover the whitespace reference and malformed release inputs.
 
 The claim path applies the same nonblank credential-reference validation as release, preventing whitespace-only keys from reaching D1.
+
+### Evaluate lease expiry against the D1 clock at write execution — 2026-11-17
+
+- [x] Review found a narrow fencing gap: production code captured a wall-clock timestamp immediately before submitting a D1 batch, but network/queue delay could let the lease expire before SQLite evaluated the conditional update. A stale worker could therefore pass the expiry predicate using an earlier timestamp.
+- [x] Recovery transitions and all three lease-guarded quarantine-recording statements now use `lease_expires_at_epoch_seconds > COALESCE(?, unixepoch())`. Production callers pass NULL for the clock parameter, so D1 evaluates expiry using the database clock when each statement executes. Deterministic tests may still provide an explicit timestamp override.
+- [x] Added a SQLite regression proving the NULL path uses database time while an explicit test override remains deterministic.
+- [ ] CircleCI must execute the updated suite; this change has not been run locally with Bun or against hosted D1. Production scheduling remains disabled.
