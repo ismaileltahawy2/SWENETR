@@ -109,6 +109,12 @@ export async function runScheduledSecretQuarantineCleanup(
 
   for (const candidate of candidates.results ?? []) {
     try {
+      // Re-read wall-clock time for each sequential secret-store operation.
+      // A long batch must not create leases whose expiry is already in the past.
+      const attemptNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+      if (!Number.isSafeInteger(attemptNow) || attemptNow < 0) {
+        throw new TypeError("Invalid scheduled cleanup attempt timestamp.");
+      }
       const idempotencyKey = await scheduledIdempotencyKey(
         candidate.secret_kind,
         candidate.credential_reference,
@@ -119,14 +125,14 @@ export async function runScheduledSecretQuarantineCleanup(
             actorUserId: input.actorPrincipalId,
             actorPrincipalType: "service",
             idempotencyKey,
-            nowEpochSeconds: now,
+            nowEpochSeconds: attemptNow,
           })
         : await retryAgentVerifierSecretQuarantineCleanup(db, stores.verifier, {
             credentialReference: candidate.credential_reference,
             actorUserId: input.actorPrincipalId,
             actorPrincipalType: "service",
             idempotencyKey,
-            nowEpochSeconds: now,
+            nowEpochSeconds: attemptNow,
           });
 
       if (result.status === "recovered") summary.recovered += 1;
