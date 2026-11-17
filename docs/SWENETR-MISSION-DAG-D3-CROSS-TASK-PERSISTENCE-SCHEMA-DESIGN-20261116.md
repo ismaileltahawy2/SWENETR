@@ -396,9 +396,16 @@ The task/grant `policyVersion` must resolve to an immutable policy release that 
 
 For a candidate edge `predecessor → successor`, reject when the existing graph already has a path from successor to predecessor. The SQL trigger should use a recursive CTE over reached task IDs with `UNION` deduplication, not delimiter-concatenated paths. It must also reject self-edges and endpoints outside the same mission/tenant. Verify the exact CTE on the pinned D1/SQLite engine; a D1 batch inserting multiple edges must reject and roll back if any later edge closes a cycle.
 
-### 5.6 V2 digest compatibility gate
+### 5.6 V2 digest compatibility gate — source remediation recorded
 
-The current V2 canonical serializer uses default `localeCompare` for resource-key ordering and has no fixed cross-runtime canonical-byte test vectors. Before persisting grants, define locale-independent ordering and publish fixed SHA-256 vectors in Bun and Worker runtimes. Any change to canonical bytes is a V2 compatibility decision, not an incidental refactor.
+The D3C-01 source-level remediation is now present in `agent-delegation-contract-v2.ts` and its tests:
+
+- Resource tuple keys use explicit JavaScript string relational comparison (`<` / `>`) rather than locale-sensitive `localeCompare`.
+- Capability IDs use JavaScript's default code-unit array sort.
+- Four fixed SHA-256 vectors cover the default single-resource grant, reordered multi-resource/capability input, case-distinct resource IDs, and punctuation-distinct IDs with absent versus present `expectedVersion`.
+- The multi-resource vectors verify that reversing input order does not change the digest.
+
+This closes the identified locale-sensitive comparator at source level; it does **not** establish cross-runtime compatibility. The four vectors still require execution in the repository's Bun test environment and deployed Worker runtime against the exact accepted HEAD. The V2 digest remains an integrity checksum, not an issuer signature. Do not persist grants until exact-head tests and Worker verification pass. Any future change to canonical bytes remains a V2 compatibility decision.
 
 ### 5.7 Explicit non-claims and pre-migration gates
 
