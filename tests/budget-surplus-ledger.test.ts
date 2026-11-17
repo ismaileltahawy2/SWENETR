@@ -104,7 +104,7 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
       const saleOrderId = `surplus-association-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
         .run(saleOrderId, "surplus-association-product", "surplus-association-merchant", `Customer ${index}`, "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')")
         .run(`surplus-association-allocation-${index}`, saleOrderId, `commission:surplus-association:${index}`, "EGP", 100_000, 1_000, 500, 400, 100);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
     }
