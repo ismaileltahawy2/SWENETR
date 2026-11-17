@@ -149,3 +149,29 @@ The `.circleci/config.yml` comparison confirms that both refs run dependency ins
 The main CircleCI config does not include those additional steps. This is a CI coverage delta, not proof that all architecture-branch checks currently pass. The architecture branch must retain its broader gates unless a specific check is demonstrated redundant or invalid and its replacement is approved.
 
 The main GitHub Actions workflow is also narrower: it triggers on `main` and runs UI/adaptation checks, typecheck, tests and build. The architecture-branch workflow has a wider branch/PR trigger set. Do not copy the main workflow over the architecture branch.
+
+## 11. Migration-history and repository-readiness comparison
+
+A direct GitHub Contents API inspection of the `migrations/` directory found:
+
+- `main`: **4 migration files** (`0001_init.sql` through `0004_storefront_taxonomy_feedback.sql`).
+- Architecture branch: **214 migration files**, including the commerce/referral/commission ledger history and AI task-control-plane migrations through `0207_ai_execution_plan_capability_registry_parity.sql`.
+
+The first, third and fourth migration files have identical blob SHAs on both refs. The second migration is not identical: both create the basic users/sessions/products/orders/order-events schema, but `main` additionally inserts three demonstration products; the architecture branch does not. Thus even the shared early migration sequence is not byte-for-byte identical.
+
+The migration difference is not a routine pending-migration issue. A deployment or migration run using the four-file `main` migration set would not create the tables, ledgers, triggers, constraints and AI execution-plan structures introduced by the architecture branch's later migrations. Conversely, blindly applying all 214 branch migrations to an environment whose schema/data lineage is unknown is not authorized or safe. The actual target D1 migration history and schema must be inspected read-only before any migration plan is proposed.
+
+### Readiness-document inconsistency on main
+
+The current `main/README.md` says the full application source migration is not complete and explicitly says the repository must not be treated as deployable. However, `main/docs/REPOSITORY-STATUS.md` contains a historical 2026-10-18 statement that source files were imported and a recursive tree of 757 entries was verified. The same status document is marked last updated 2026-10-18 and includes historical CI/hosting blockers. These are not equivalent claims: the README appears to describe current readiness while the status document is a dated historical snapshot. Neither proves present deployment readiness.
+
+The architecture branch's repository-status file is more explicit that much of its content is historical and points to active registers, but its own CI remains pending at the last exact-head check.
+
+### Safety disposition
+
+1. Treat the four-file `main` migration set as a reduced/incomplete schema lineage relative to the architecture branch; do not use it as a migration source for the full SWENETR architecture.
+2. Treat the 214-file architecture migration sequence as the candidate source history for architecture review, not as permission to apply it to a live database.
+3. Require a read-only inventory of the actual target D1 database: applied migration names/checksums, sqlite_master objects, schema_version where applicable, and environment/database identity. Do not expose secrets or customer data in the report.
+4. Build a migration compatibility matrix: clean-install, upgrade-from-each-supported-baseline, idempotence/reapply behavior, and rollback/forward-fix strategy. SQLite DDL rollback assumptions must be verified, not presumed.
+5. Reconcile the README and repository-status readiness language with a dated, exact-commit status before any release claim.
+6. No D1 access, migration execution, restore, deploy, or branch merge was performed in this review.
