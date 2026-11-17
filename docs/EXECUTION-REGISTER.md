@@ -6407,3 +6407,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Re-read the quarantine status after acquiring the lease and before deleting the external secret, preventing a stale pre-lease read from triggering a duplicate delete after a previous worker completed and released its lease.
 - [x] Added workload and verifier regression coverage for the stale-read/already-recovered case; both assert that the secret deleter is not called.
 - [ ] Full CircleCI verification remains pending; no local Bun execution is available in the current environment.
+
+
+### Key-independent scheduled deletion adapters — 2026-11-17
+
+- [x] Scheduled cleanup uses `D1AgentWorkloadSecretEnvelopeDeleter` and `D1AgentVerifierSecretEnvelopeDeleter`; deleting envelope rows does not require root-key loading or decryption.
+- [x] The scheduled gate now requires only the independent feature flag and D1 binding. Cleanup remains possible during root-key configuration outages.
+- [x] Both retry deleter interfaces explicitly require idempotent deletion; D1 `DELETE` by credential reference is repeatable.
+- [ ] CircleCI verification remains pending; no production schedule, deployment, or hosted D1 migration was activated.
