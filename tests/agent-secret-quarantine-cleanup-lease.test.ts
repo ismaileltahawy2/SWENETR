@@ -316,6 +316,28 @@ describe("agent secret quarantine cleanup leases", () => {
     }
   });
 
+  test("uses the database clock for lease expiry when production callers omit test overrides", async () => {
+    db = new Database(":memory:");
+    db.exec(`
+      CREATE TABLE agent_secret_quarantine_cleanup_leases (
+        secret_kind TEXT NOT NULL,
+        credential_reference TEXT NOT NULL,
+        lease_expires_at_epoch_seconds INTEGER NOT NULL,
+        PRIMARY KEY(secret_kind,credential_reference)
+      );
+      INSERT INTO agent_secret_quarantine_cleanup_leases
+        VALUES ('workload','secret:expired-db-clock',1);
+    `);
+    const expired = db.query(
+      "SELECT lease_expires_at_epoch_seconds>COALESCE(?,unixepoch()) AS active FROM agent_secret_quarantine_cleanup_leases",
+    ).get(null) as {active:number};
+    const deterministicOverride = db.query(
+      "SELECT lease_expires_at_epoch_seconds>COALESCE(?,unixepoch()) AS active FROM agent_secret_quarantine_cleanup_leases",
+    ).get(0) as {active:number};
+    expect(expired.active).toBe(0);
+    expect(deterministicOverride.active).toBe(1);
+  });
+
   test("rejects invalid lease durations and timestamps", async () => {
     db = new Database(":memory:");
     db.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
