@@ -138,7 +138,7 @@ function makeD1Adapter(database: Database): D1Database {
       async first<T>() {
         return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
       },
-      async all<T>() {
+      all<T>() {
         return { success: true, results: database.query(sql).all(...(values as never[])) as T[] };
       },
       run() {
