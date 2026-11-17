@@ -52,7 +52,6 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       try {
         await recordAgentVerifierSecretQuarantine(db, {
         credentialReference: input.credentialReference,
-      const recoveryNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
       verifierId: row.verifier_id,
         verifierVersion: row.verifier_version,
         credentialVersion: row.credential_version,
@@ -73,6 +72,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
       );
     }
 
+    const recoveryNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
     const details = JSON.stringify({
       verifierId: row.verifier_id,
       verifierVersion: row.verifier_version,
