@@ -76,6 +76,28 @@ async function makeGrant(overrides: Partial<Omit<AgentDelegationGrantV2, "grantD
 }
 
 describe("AI agent delegation V2 contract", () => {
+  test("matches fixed canonical SHA-256 vectors and ignores resource/capability input order", async () => {
+    const single = await makeGrant();
+    expect(single.grantDigest).toBe(
+      "sha256:64faa3ba9df14361fb0d3f7831068910665305e814506945f89bd7f120f641d3",
+    );
+
+    const resources = [
+      { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v2" },
+    ];
+    const capabilities = ["inventory.merchant.read-own", "orders.customer.read-own"];
+    const forward = await makeGrant({ resources, capabilityIds: capabilities });
+    const reversed = await makeGrant({
+      resources: [...resources].reverse(),
+      capabilityIds: [...capabilities].reverse(),
+    });
+    const expected =
+      "sha256:1902a8231f0349e391b17c498f5e92a74da653a0cec418eacca82140d0b1e470";
+    expect(forward.grantDigest).toBe(expected);
+    expect(reversed.grantDigest).toBe(expected);
+  });
+
   test("accepts a digest-bound, requester-bound strict subset without enabling dispatch", async () => {
     const grant = await makeGrant();
     expect(await validateAgentDelegationV2(parent, grant, child, context))
