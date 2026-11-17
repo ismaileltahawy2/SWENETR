@@ -45,10 +45,17 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
     INSERT INTO orders (
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency,
-      status, canonical_product_id
+      status, canonical_product_id, commission_snapshot_required,commission_policy_version,
+      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      buyer_payable_total_minor,seller_net_minor
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
-      'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product'
+      'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      'commission-split-v2-50-20-20-10',250,250,0,10250,10000
     )
   `).run();
 
@@ -86,15 +93,26 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
         INSERT INTO orders (
           id, product_id, merchant_id, customer_name, customer_phone,
           delivery_address, quantity, unit_price_minor, total_minor, currency,
-          status, canonical_product_id
+          status, canonical_product_id, commission_snapshot_required,commission_policy_version,
+          commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+          commission_payer_rule_version,commission_payer,commission_split_rule_version,
+          commission_total_minor,buyer_commission_minor,seller_commission_minor,
+          buyer_payable_total_minor,seller_net_minor
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
-          'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product')
+          'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product',1,
+          'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+          'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+          'commission-split-v2-50-20-20-10',250,250,0,10250,10000)
       `).run(saleOrderId, `Customer ${index}`);
       db.query(`
         INSERT INTO commission_allocations (
           id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-          project_share_minor, referral_share_minor, association_pool_minor
-        ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+          commission_rate_rule_version,project_share_minor,referral_share_minor,
+          association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+          rule_version,referral_channel_rule_version
+        ) VALUES (?, ?, ?, 'EGP', 10000, 250,'commission-rate-v2-250bp',
+          125,100,25,50,50,'commission-split-v2-50-20-20-10',
+          'referral-channel-v2-full-share-to-sole-verified-path')
       `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`);
       db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
     }
@@ -108,15 +126,26 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
       INSERT INTO orders (
         id, product_id, merchant_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
-        status, canonical_product_id
+        status, canonical_product_id, commission_snapshot_required,commission_policy_version,
+        commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+        commission_payer_rule_version,commission_payer,commission_split_rule_version,
+        commission_total_minor,buyer_commission_minor,seller_commission_minor,
+        buyer_payable_total_minor,seller_net_minor
       ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000,
-        'EGP', 'accepted', 'canonical-product')
+        'EGP', 'accepted', 'canonical-product',1,
+        'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+        'commission-split-v2-50-20-20-10',250,250,0,10250,10000)
     `).run(orderId, productId, merchantId, `Customer ${index}`);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-        project_share_minor, referral_share_minor, association_pool_minor
-      ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+        commission_rate_rule_version,project_share_minor,referral_share_minor,
+        association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+        rule_version,referral_channel_rule_version
+      ) VALUES (?, ?, ?, 'EGP', 10000, 250,'commission-rate-v2-250bp',
+        125,100,25,50,50,'commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path')
     `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(orderId);
   }
