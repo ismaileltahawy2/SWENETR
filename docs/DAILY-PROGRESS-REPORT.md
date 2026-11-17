@@ -1663,3 +1663,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [x] Re-read the quarantine status after acquiring the lease and before deleting the external secret, preventing a stale pre-lease read from triggering a duplicate delete after a previous worker completed and released its lease.
 - [x] Added workload and verifier regression coverage for the stale-read/already-recovered case; both assert that the secret deleter is not called.
 - [ ] Full CircleCI verification remains pending; no local Bun execution is available in the current environment.
+
+- [x] Extended scheduled integration coverage to assert service-principal attribution and retry-attempt persistence for both workload and verifier delete failures.
