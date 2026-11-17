@@ -6202,3 +6202,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] The same fixture verifies a new verifier starts at version 1, rejects a forged initial allocator value, and records the next reservation when the allocator advances from 3 to 4.
 - [x] CircleCI `ci/circleci: verify` reports success on exact test commit `3707299d5f35cdc142cec64b1c4612b5b3d0c1c8`: https://app.circleci.com/workflow/6c8c890a-f2e7-4169-82b2-2169284f5e53/job/91e44858-d7b6-4a2b-af6c-8a5ef7acb632.
 - [ ] Hosted D1 migration, independent-client concurrency, and recovery remain untested. This checkpoint does not authorize remote D1 access, deployment, live credential changes, or secret-store mutation.
+
+
+
+### Referral-tree path persistence branch-scope audit — 2026-11-17
+
+- [x] Re-read open Issue #62 and the controlling referral settlement design. The required invariant remains one aggregate financial reward per allocation/beneficiary, backed by one immutable contribution row for every distinct verified ancestry path; the aggregate amount must equal the exact sum of its path contributions.
+- [x] Checked the current `fix/commission-reserve-terminal-states` branch for the path-contribution migration and settlement writer source paths referenced by the finance workstream. The expected migration files `0148`/`0149` and `src/lib/commerce/referral-settlement-writer.ts` are not present at those paths on this branch (GitHub returned NOT_FOUND); therefore this branch cannot safely carry the code implementation or establish its schema contract.
+- [x] GitHub code search on the repository's indexed default-branch view found `referral_tree_path_contributions` only as a name in a retroactive-family table list, not as a verifiable CREATE TABLE definition. This is a lead for reconciliation, not proof that the table is absent from every PR/integration branch.
+- [ ] Before implementing Issue #62, identify the authoritative finance integration branch/PR containing migrations `0148`/`0149`, fetch its exact tree and full ordered migration chain, then reconcile it with the current commission-reserve branch. Do not create a duplicate table, infer a schema from a denylist, or renumber migrations.
+- [ ] Issue #63's owner-approved target mapping remains: each source merchant targets its direct next receiver in the exact order snapshot; the terminal merchant target is NULL; source/receiver roles remain separate append-only evidence. Verify this on the same authoritative stack before closing #63.
+- [ ] No schema, application code, live database, reserve, reward, payout, or deployment was changed by this audit.
