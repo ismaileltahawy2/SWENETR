@@ -30,9 +30,9 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 ## Verification
 
 - Lease tests cover competing claims, expiry, stale-token release fencing, valid release, and invalid input.
-- Workload integration test holds the first delete call open and proves a second invocation returns `in_progress` without a second delete.
+- Workload and verifier integration tests each hold the first delete call open and prove a second invocation returns `in_progress` without a second delete.
 - Scheduled coordinator test covers both quarantine families, bounded ordering, successful recovery, and per-record failure isolation.
-- Exact-head CircleCI `ci/circleci: verify` passed for commit `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`.
+- Exact-head CircleCI `ci/circleci: verify` passed for commit `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`.
 
 ## Remaining work
 
