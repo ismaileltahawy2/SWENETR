@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { listAgentCapabilities } from "../src/lib/ai/capability-registry";
 
 const smokeScript = readFileSync(
   join(import.meta.dir, "../scripts/test-d1-local.sh"),
@@ -17,29 +18,7 @@ const capabilityParityMigration = readFileSync(
   "utf8",
 );
 
-const expectedCapabilityOperations = [
-  ["catalog.public.read", "read"],
-  ["merchants.public.directory.read", "read"],
-  ["platform.public.stats.read", "read"],
-  ["orders.customer.timeline.read-own", "read"],
-  ["orders.customer.read-own", "read"],
-  ["orders.merchant.timeline.read-own", "read"],
-  ["orders.merchant.read-own", "read"],
-  ["inventory.merchant.read-own", "read"],
-  ["supplier.workspace.prepare", "prepare"],
-] as const;
-
-const expectedCapabilityResources = [
-  ["catalog.public.read", "public_catalog_product"],
-  ["merchants.public.directory.read", "public_merchant_summary"],
-  ["platform.public.stats.read", "public_platform_stats"],
-  ["orders.customer.timeline.read-own", "customer_order"],
-  ["orders.customer.read-own", "customer_order"],
-  ["orders.merchant.timeline.read-own", "merchant_order"],
-  ["orders.merchant.read-own", "merchant_order"],
-  ["inventory.merchant.read-own", "merchant_inventory"],
-  ["supplier.workspace.prepare", "supplier_workspace"],
-] as const;
+const registeredCapabilities = listAgentCapabilities();
 
 const requiredTables = [
   "ai_task_runs",
@@ -138,13 +117,26 @@ test("AI D1 smoke commands remain bound to the local test database", () => {
 });
 
 test("0207 SQL operation mapping stays in exact parity with the capability registry", () => {
-  for (const [capabilityId, operation] of expectedCapabilityOperations) {
-    expect(capabilityParityMigration).toContain(`WHEN '${capabilityId}' THEN '${operation}'`);
-  }
+  const contentGuard = capabilityParityMigration
+    .split("CREATE TRIGGER trg_ai_execution_plan_content_guard")[1]
+    ?.split("DROP TRIGGER IF EXISTS trg_ai_execution_plan_capability_resource_guard")[0] ?? "";
+  const actualMappings = [...contentGuard.matchAll(/WHEN '([^']+)' THEN '(read|prepare)'/g)]
+    .map((match) => [match[1], match[2]])
+    .sort(([left], [right]) => left.localeCompare(right));
+  const expectedMappings = registeredCapabilities
+    .map((capability) => [capability.id, capability.mode])
+    .sort(([left], [right]) => left.localeCompare(right));
+  expect(actualMappings).toEqual(expectedMappings);
 });
 
 test("0207 SQL resource mapping stays in exact parity with the capability registry", () => {
-  for (const [capabilityId, resourceType] of expectedCapabilityResources) {
-    expect(capabilityParityMigration).toContain(`WHEN '${capabilityId}' THEN '${resourceType}'`);
-  }
+  const resourceGuard = capabilityParityMigration
+    .split("CREATE TRIGGER trg_ai_execution_plan_capability_resource_guard")[1] ?? "";
+  const actualMappings = [...resourceGuard.matchAll(/WHEN '([^']+)' THEN '([^']+)'/g)]
+    .map((match) => [match[1], match[2]])
+    .sort(([left], [right]) => left.localeCompare(right));
+  const expectedMappings = registeredCapabilities
+    .flatMap((capability) => capability.resourceTypes.map((resourceType) => [capability.id, resourceType]))
+    .sort(([left], [right]) => left.localeCompare(right));
+  expect(actualMappings).toEqual(expectedMappings);
 });
