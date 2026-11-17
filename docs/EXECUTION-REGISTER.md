@@ -1264,3 +1264,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Additional policy-release consumer inspected: `validateAiActionManifest` in `src/lib/ai/action-manifest-contract.ts` checks policy-version string equality and then resolves capability IDs from current `AGENT_CAPABILITIES`; it does not resolve historical policy snapshots. The action-command registry is empty and the manifest result remains `dispatchable: false`. D3 Section 5.14.1 records this as a future activation gate. Documentation commit: `8baca5b48593e47d6903a1bff8f6e135905ff29d`.
+
+
+- Completed a full migration filename audit: 213 SQL files, highest prefix 0206, duplicate prefixes 0116, 0117, 0118 (three files), 0119, 0122, 0123, 0180, 0201 and 0202; missing prefixes 0054, 0133 and 0142. 0207 is the next unused prefix but remains unallocated pending migration-runner ordering and D1 replay/upgrade verification. D3 Section 5.15 records the inventory. Documentation commit: `51d146705035aec76fc347bb41be44b28d6efaa1`.
