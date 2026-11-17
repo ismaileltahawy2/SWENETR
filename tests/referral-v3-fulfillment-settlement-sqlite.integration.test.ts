@@ -501,6 +501,12 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
   try {
     sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('customer-a','customer')").run();
     sqlite.query(`
+      INSERT INTO canonical_product_identities(
+        id,brand,model,condition,canonical_key,verification_status,verified_at
+      ) VALUES ('canonical-product','Fixture','Model','new',
+        '["fixture","model","2025","","","","","new","",""]','verified','2026-10-27T00:00:00Z')
+    `).run();
+    sqlite.query(`
       INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
       VALUES ('order-a','accepted','merchant-a','customer-a','product-executor','canonical-product')
     `).run();
