@@ -6193,3 +6193,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] CircleCI `ci/circleci: verify` passed on exact test-fix commit `586b3c0ab6e0181d18efe8aeb7102195a446fe5a`: https://app.circleci.com/workflow/c6c0ed6c-4282-47e8-9339-977c648556c5/job/6ecf6272-d053-4792-883a-cc057194a63d.
 - [x] Recursive inventory through migration 0239: 227 numbered SQL files, 220 unique prefixes. Historical duplicate-prefix groups and numeric gaps remain unchanged; no renumbering.
 - [ ] Hosted D1 migration and concurrency/recovery behavior remain untested.
+
+
+
+### Verifier credential historical-upgrade regression — exact-head verification — 2026-11-17
+
+- [x] The populated historical-upgrade fixture now applies the verifier allocator/reservation migration sequence through 0239, verifies legacy credential versions 1 and 3 are backfilled without rewriting, checks immutable allocator identity only after migration 0236, and verifies retention/REPLACE protections after migrations 0233, 0237 and 0239 are installed.
+- [x] The same fixture verifies a new verifier starts at version 1, rejects a forged initial allocator value, and records the next reservation when the allocator advances from 3 to 4.
+- [x] CircleCI `ci/circleci: verify` reports success on exact test commit `3707299d5f35cdc142cec64b1c4612b5b3d0c1c8`: https://app.circleci.com/workflow/6c8c890a-f2e7-4169-82b2-2169284f5e53/job/91e44858-d7b6-4a2b-af6c-8a5ef7acb632.
+- [ ] Hosted D1 migration, independent-client concurrency, and recovery remain untested. This checkpoint does not authorize remote D1 access, deployment, live credential changes, or secret-store mutation.
