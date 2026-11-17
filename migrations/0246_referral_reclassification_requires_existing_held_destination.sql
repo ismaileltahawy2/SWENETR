@@ -1,5 +1,6 @@
--- Require an already-persisted, exact destination before consuming held referral reserve.
--- Migration 0122 used the inverse existence predicate and admitted dangling destination IDs.
+-- Preserve the two-phase held-reserve protocol: predeclare one exact destination,
+-- then create that destination row under the 0123/0130 matching guards. Existing
+-- destination rows must never be reused as fresh reserve-reclassification evidence.
 DROP TRIGGER IF EXISTS trg_commission_reserve_reclassification_valid_insert;
 
 CREATE TRIGGER trg_commission_reserve_reclassification_valid_insert
@@ -26,37 +27,20 @@ WHEN NOT EXISTS (
     AND NEW.amount_minor<=9007199254740991
     AND length(trim(NEW.destination_id))>0
     AND (
-      (NEW.component_key='referral_tree'
-        AND NEW.destination_kind='referral_tree_reward'
-        AND EXISTS (
-          SELECT 1 FROM referral_tree_rewards d
-          WHERE d.id=NEW.destination_id
-            AND d.allocation_id=NEW.allocation_id
-            AND d.order_id=s.order_id
-            AND d.amount_minor=NEW.amount_minor
-            AND d.currency=NEW.currency
-        ))
-      OR (NEW.component_key='transaction_referral'
-        AND NEW.destination_kind='transaction_referral_reward'
-        AND EXISTS (
-          SELECT 1 FROM transaction_referral_rewards d
-          WHERE d.id=NEW.destination_id
-            AND d.allocation_id=NEW.allocation_id
-            AND d.order_id=s.order_id
-            AND d.amount_minor=NEW.amount_minor
-            AND d.currency=NEW.currency
-        ))
-      OR (NEW.component_key IN ('referral_tree','transaction_referral')
-        AND NEW.destination_kind='budget_surplus'
-        AND EXISTS (
-          SELECT 1 FROM budget_surplus_entries d
-          WHERE d.id=NEW.destination_id
-            AND d.allocation_id=NEW.allocation_id
-            AND d.bucket_key='referral'
-            AND d.amount_minor=NEW.amount_minor
-            AND d.currency=NEW.currency
-            AND d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')
-        ))
+      (NEW.component_key='referral_tree' AND NEW.destination_kind='referral_tree_reward')
+      OR (NEW.component_key='transaction_referral' AND NEW.destination_kind='transaction_referral_reward')
+      OR (NEW.component_key IN ('referral_tree','transaction_referral') AND NEW.destination_kind='budget_surplus')
+    )
+    AND NOT (
+      (NEW.destination_kind='referral_tree_reward' AND EXISTS (
+        SELECT 1 FROM referral_tree_rewards d WHERE d.id=NEW.destination_id
+      ))
+      OR (NEW.destination_kind='transaction_referral_reward' AND EXISTS (
+        SELECT 1 FROM transaction_referral_rewards d WHERE d.id=NEW.destination_id
+      ))
+      OR (NEW.destination_kind='budget_surplus' AND EXISTS (
+        SELECT 1 FROM budget_surplus_entries d WHERE d.id=NEW.destination_id
+      ))
     )
     AND COALESCE((
       SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
