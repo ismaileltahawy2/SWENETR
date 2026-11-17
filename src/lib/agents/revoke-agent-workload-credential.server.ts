@@ -124,7 +124,21 @@ export async function revokeAgentWorkloadCredential(
       now,
     ),
   ]);
-  const changed = results[0]?.meta?.changes ?? 0;
+  if (
+    !Array.isArray(results) || results.length !== 2 ||
+    results.some(result =>
+      result.success !== true ||
+      !Number.isSafeInteger(result.meta?.changes) ||
+      (result.meta.changes !== 0 && result.meta.changes !== 1)
+    )
+  ) {
+    throw new Error("Workload credential revocation and audit batch was not confirmed by D1.");
+  }
+  const changed = results[0].meta.changes;
+  if ((changed === 1 && results[1].meta.changes !== 1) ||
+      (changed === 0 && results[1].meta.changes !== 0)) {
+    throw new Error("Workload credential revocation audit event was not confirmed by D1.");
+  }
   if (changed !== 1) {
     await deleteSecretOrQuarantine();
     return { status: "already_inactive", workloadId: input.workloadId };
