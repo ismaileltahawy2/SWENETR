@@ -1671,3 +1671,12 @@ All three test files are included by the configured glob. On an exact checkout, 
 ### Additional P0 import-closure finding — 2026-11-17
 
 The main referral planner itself imports `./referral-distribution`, but that module is absent from `main/src/lib/commerce/`. Thus `tests/referral-settlement-plan.test.ts` also reaches an unresolved dependency. The CI gate now covers three main test files with missing direct dependencies plus this planner's missing transitive dependency. The full evidence and path inventory are in section 19 of the [Branch Lineage and Reconciliation Gate](./BRANCH-LINEAGE-AND-RECONCILIATION-GATE-20261117.md). No code was altered; no tests were run locally.
+
+### 2026-11-17 — AI capability/SQL/D1 parity acceptance strengthened
+
+The AI execution-plan acceptance boundary now has three aligned layers:
+1. `tests/ai-execution-plan.test.ts` covers the 0207 trigger upgrade, every registered capability's accepted operation/resource pair, and negative database cases.
+2. `tests/ai-d1-smoke-contract.test.ts` compares the complete SQL CASE mapping sets against the live `listAgentCapabilities()` registry, rejecting missing, incorrect, or extra mappings.
+3. `scripts/test-d1-local.sh` checks the exact capability/operation and capability/resource pairs in the actual post-migration `sqlite_master` trigger definitions on the isolated local D1 emulator.
+
+Relevant test/harness commits: `737e307fdfae2b75438b5f85bda86d538e83cd9a`, `9613331b81d17213c6358ef7f185484a0a4eb207`, `8c08661b42351db7a0844d01a64f8663dc125f4f`, `15a8c60f4af1a1f1217ecec50c2929179250ac72`. CircleCI remained pending on the latest exact test commit at the last check; Bun/Wrangler were not run locally. This is acceptance hardening only, not AI dispatch authorization or production D1 evidence.
