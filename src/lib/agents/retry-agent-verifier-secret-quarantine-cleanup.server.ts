@@ -36,6 +36,15 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   if (!leaseToken) return { status: "in_progress" };
 
   try {
+    // The row may have been recovered after the initial read but before this
+    // invocation acquired the lease. Re-check under the lease to avoid a
+    // second delete after a previous worker completed and released its lease.
+    const current = await db.prepare(
+      "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
+    ).bind(input.credentialReference).first<{ status: string }>();
+    if (!current) return { status: "not_found" };
+    if (current.status === "recovered") return { status: "already_recovered" };
+
     try {
       await secretStore.delete({ reference: input.credentialReference });
     } catch {
