@@ -282,3 +282,25 @@ Main `package.json` defines `test` as `bun test tests/*.test.ts`, and main `.cir
 4. Do not treat the green status on `bd7f6a8` as proof of verifier implementation correctness until the dependency closure and actual executed test list are evidenced.
 
 This issue is isolated to the main verifier-test addition and does not invalidate the architecture branch's separate agent task/control-plane implementation. It is a high-priority CI integrity blocker for main.
+
+## 16. Main-branch verifier test dependency mismatch
+
+A focused re-check of the exact `main` HEAD (`bd7f6a834b3f740dc40969461a0b5c6925824135`) found a source/test-tree inconsistency:
+
+- `package.json` defines `test` as `bun test tests/*.test.ts`.
+- `tests/` contains exactly eight test files, including `agent-verifier-credential-verification.test.ts` and `agent-verifier-credential-version-reservation-upgrade.test.ts`.
+- The credential verification test imports six modules under `../src/lib/agents/`; a direct path lookup for `src/lib/agents/authenticate-agent-verifier.server.ts` returns 404, and a directory listing confirms there is no `src/lib/agents/` directory on `main`.
+- The test reads migration files `0203_agent_verifier_credentials.sql`, `0205_agent_verifier_credential_rotation.sql`, `0225_agent_verifier_secret_envelopes.sql`, `0226_agent_verifier_secret_quarantine.sql`, `0242_agent_verifier_secret_quarantine_guards.sql`, and the allocator/reservation migrations `0227` through `0239`; none of those files exists in the `main/migrations/` directory, which contains only `0001`–`0004`.
+- The upgrade test independently reads `0227`, `0228`, `0229`, `0230`, `0232`, `0233`, `0234`, `0236`, `0237`, and `0239`, also absent from `main`.
+
+This is stronger than a general branch difference: the checked-in test sources reference required modules and migration files that are not present in the same branch tree. Since the configured test script includes both files, a normal full test run should attempt to load them. However, the exact main HEAD currently reports CircleCI `ci/circleci: verify` = **success**. The CircleCI job log was not retrievable during this review, so it is not yet possible to determine whether the test step was skipped, ran against a different checkout/artifact, used a different command, or whether the reported status is stale/mis-associated.
+
+### Required resolution before treating main's green status as evidence
+
+1. Inspect the CircleCI job `43a4b3b3-2189-4fb1-91fd-e3ca5d8b32ca` for workflow `fee422e1-d1cd-410a-a728-363009aa065c`, tied to the exact commit above.
+2. Confirm the checked-out SHA and actual test command printed in the job log.
+3. Confirm whether the two verifier test files are included in the test runner's discovered file list.
+4. Reconcile the source/test/migration tree in a dedicated follow-up commit; do not delete or rewrite the tests merely to make the command green. Their intent and implementation provenance must first be recovered from the authoring branch/history.
+5. Re-run the full test suite on the corrected exact HEAD and preserve the resulting test report/artifact.
+
+**Disposition:** main's green CircleCI status remains recorded as a status-provider result, but it is not accepted as verified full-suite evidence until this discrepancy is explained. No test files or production files were modified as part of this finding.
