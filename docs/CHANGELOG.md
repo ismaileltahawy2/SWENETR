@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Six schema rebuild migrations reviewed
+
+- Performed a semantic source inspection of rebuild migrations 0121, 0133, 0171, 0180, 0205 and 0245, recording the exact table being rebuilt and the observed trigger/index/FK handling.
+- Flagged the need to verify whether PRAGMA foreign_key_check results are actually enforced by the migration runner, and the sequential rebuild dependency between TAHAWY book migrations 0171 and 0180.
+- Confirmed migration 0180 still references verticalCustomer beneficiary evidence, reinforcing the unresolved customer-side V3 policy gate.
+- No migration was executed and no database was changed.
+
 ## 2026-11-17 — Complete 234-file migration declaration scan
 
 - Retrieved all 234 SQL migration files in the GitHub branch and extracted table create/alter/drop, trigger and index declarations.
