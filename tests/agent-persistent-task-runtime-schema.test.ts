@@ -125,6 +125,7 @@ beforeEach(() => {
 function makeD1Adapter(database: Database): D1Database {
   function statement(sql: string, values: unknown[] = []) {
     return {
+      sql,
       bind(...nextValues: unknown[]) { return statement(sql, nextValues); },
       async first<T>() {
         return (database.query(sql).get(...(values as never[])) as T | null) ?? null;
@@ -140,8 +141,14 @@ function makeD1Adapter(database: Database): D1Database {
   }
   return {
     prepare(sql: string) { return statement(sql); },
-    async batch(statements: Array<{ run: () => { success: boolean; meta: { changes: number } } }>) {
-      const transaction = database.transaction(() => statements.map(item => item.run()));
+    async batch(statements: Array<{
+      sql: string;
+      all: () => { success: boolean; results: unknown[] };
+      run: () => { success: boolean; meta: { changes: number } };
+    }>) {
+      const transaction = database.transaction(() => statements.map(item =>
+        /^\\s*SELECT\\b/i.test(item.sql) ? item.all() : item.run(),
+      ));
       return transaction();
     },
   } as unknown as D1Database;
