@@ -178,7 +178,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
         if (reference === "workload:scheduled:2") throw new Error("secret store unavailable");
       }},
       verifier:{async delete({reference}) { deleted.push(reference); }},
-    },{actorUserId:"owner:scheduled",maxRecoveries:3,nowEpochSeconds:200});
+    },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:3,nowEpochSeconds:200});
 
     expect(summary).toEqual({
       examined:3,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:1,
@@ -196,16 +196,16 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       .toEqual({status:"pending"});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference='verifier:stale-lease'").get())
       .toEqual({count:0});
-    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered'").get())
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
       .toEqual({count:2});
   });
 
   test("requires a trusted actor and enforces the scheduled batch ceiling", async () => {
     const adapter = { prepare() { throw new Error("must validate before database access"); } } as unknown as D1Database;
     const stores = { workload:{async delete(){}}, verifier:{async delete(){}} };
-    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorUserId:""}))
+    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:""}))
       .rejects.toThrow(/trusted scheduled cleanup actor/);
-    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorUserId:"owner:test",maxRecoveries:26}))
+    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:26}))
       .rejects.toThrow(/between 1 and 25/);
   });
 });
