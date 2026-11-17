@@ -53,6 +53,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     try {
       await secretStore.delete({ reference: input.credentialReference });
     } catch {
+      const failureNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
       try {
         await recordAgentVerifierSecretQuarantine(db, {
           credentialReference: input.credentialReference,
@@ -62,7 +63,8 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
           actorUserId: input.actorUserId,
           actorPrincipalType: input.actorPrincipalType,
           reasonCode: row.reason_code,
-          nowEpochSeconds: now,
+          nowEpochSeconds: failureNow,
+          cleanupLease: { token: leaseToken, nowEpochSeconds: failureNow },
         });
       } catch {
         throw new Error(
