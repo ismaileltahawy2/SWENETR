@@ -54,7 +54,6 @@ export async function recordAgentWorkloadSecretQuarantine(
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
   const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
-  const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
 
   // Use explicit UPDATE + conditional INSERT rather than UPSERT: the quarantine
   // table rejects conflicting INSERTs so SQLite REPLACE cannot erase its history.
