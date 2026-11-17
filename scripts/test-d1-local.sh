@@ -281,3 +281,40 @@ for TRIGGER in trg_ai_task_runs_identity_immutable trg_ai_task_runs_state_transi
     exit 1
   }
 done
+
+# Assert the actual 0207 trigger SQL contains every current capability mapping.
+# Presence-only checks above are insufficient: an older trigger body could survive
+# while retaining the same trigger name.
+for EXPECTED_MAPPING in \
+  "catalog.public.read" \
+  "merchants.public.directory.read" \
+  "platform.public.stats.read" \
+  "orders.customer.timeline.read-own" \
+  "orders.customer.read-own" \
+  "orders.merchant.timeline.read-own" \
+  "orders.merchant.read-own" \
+  "inventory.merchant.read-own" \
+  "supplier.workspace.prepare"; do
+  AI_CAPABILITY_SQL_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_content_guard';")"
+  printf '%s\\n' "$AI_CAPABILITY_SQL_CHECK"
+  printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "$EXPECTED_MAPPING" || {
+    echo "D1 smoke check failed: 0207 content guard is missing capability mapping $EXPECTED_MAPPING" >&2
+    exit 1
+  }
+done
+
+AI_RESOURCE_SQL_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_capability_resource_guard';")"
+for EXPECTED_RESOURCE_MAPPING in \
+  "public_catalog_product" \
+  "public_merchant_summary" \
+  "public_platform_stats" \
+  "customer_order" \
+  "merchant_order" \
+  "merchant_inventory" \
+  "supplier_workspace"; do
+  printf '%s\\n' "$AI_RESOURCE_SQL_CHECK"
+  printf '%s' "$AI_RESOURCE_SQL_CHECK" | grep -Fq "$EXPECTED_RESOURCE_MAPPING" || {
+    echo "D1 smoke check failed: 0207 resource guard is missing mapping $EXPECTED_RESOURCE_MAPPING" >&2
+    exit 1
+  }
+done
