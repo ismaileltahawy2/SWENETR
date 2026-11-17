@@ -435,9 +435,20 @@ The membership row must carry nullable `grant_id`: it is NULL for the root membe
 
 No synthetic membership primary key is needed: `task_id` is already the membership primary key and each task can belong to at most one mission. The generated grant event ID is `grant:` concatenated with the canonical UUID grant ID; a UUID is 36 characters, so this identifier is 42 characters and remains below the existing 160-character event-ID bound. These formats are fixed for schema version 1 and covered by exact-string tests.
 
-### 5.10 Immutable policy-release binding
+### 5.10 Immutable policy-release binding — contract defined; implementation gate remains open
 
-For D3 version 1, `policy_version` is an immutable policy-release identifier, not a mutable label. The release artifact it names must pin the exact capability registry content/version (including capability IDs, mode, risk, resource types, allowed roles, scope and execution-enabled state). The admission writer must load that exact release and reject unavailable or mismatched releases; it must not validate against whatever registry happens to be current in process memory. Any change to capability semantics requires a new policy release identifier. This resolves the policy/registry binding without adding a new grant field or changing the V2 canonical digest contract. The policy-release artifact and its content digest must be retained for audit for at least as long as grants referencing it are retained.
+For D3 version 1, `policy_version` is intended to be an immutable policy-release identifier, not a mutable label. The release artifact it names must pin the exact capability registry content (including capability IDs, mode, risk, resource types, allowed roles, scope and execution-enabled state). The admission writer must load that exact release and reject unavailable or mismatched releases; it must not validate against whichever registry happens to be current in process memory. Any change to capability semantics requires a new release ID. The release artifact and its content digest must be retained for audit for at least as long as grants referencing it are retained.
+
+**This is not implemented or closed by the current source.** The current V2 validator compares the three `policyVersion` strings for equality, but resolves capability IDs against the process-global `AGENT_CAPABILITIES` object. The registry entries expose a local `version: 1`; there is no immutable release manifest, canonical registry digest, release lookup/resolver, or historical-release test in the reviewed source. Therefore a grant's policy string does not yet prove which exact capability semantics were used when it was admitted.
+
+Before D3 migration 0207 or any trusted persistence writer:
+1. Define a versioned policy-release manifest with a deterministic canonical representation covering every security-relevant capability field; exclude presentation-only descriptions unless explicitly treated as policy.
+2. Derive and pin a content digest for each immutable release; reject duplicate release IDs with different content.
+3. Make V2 admission resolve `policyVersion` to that exact manifest and evaluate capabilities from the resolved release, never from the mutable current registry.
+4. Preserve historical releases and prove that a grant referencing release A is evaluated against A after release B becomes current.
+5. Add tests for unknown release, digest mismatch, changed capability mode/risk/resource types/roles/scope/execution flag, and stable historical resolution.
+
+Do not add release contents to the grant digest or alter V2 canonical bytes as an incidental fix. If the existing `policyVersion` field cannot unambiguously identify an immutable manifest, treat any schema change as an explicit V3 compatibility decision. This is a blocking admission/persistence gate, not a claim of completed implementation.
 
 ### 5.11 Stable lost-ack readback contract
 
