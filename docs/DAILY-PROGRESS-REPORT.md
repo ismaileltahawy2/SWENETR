@@ -1610,3 +1610,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - The same test removes the injected audit failure and retries; the idempotent delete is invoked again, the row transitions to recovered, and exactly one recovery audit is present.
 - Exact-head CircleCI `ci/circleci: verify` passed for `57bb91aaf98958a60c64e54098e65e644c1cfd21`: https://app.circleci.com/workflow/cf3ef5f4-f9da-416b-bdeb-8c3191034f31/job/11bddc62-17e0-4660-8b47-c43c65df28e9.
 - This is SQLite-backed service-test evidence, not provider secret-store or hosted D1 verification.
+
+
+### 2026-11-17 — quarantine recovery chronology invariant
+
+- Added migration `0243_agent_secret_quarantine_recovery_time_guard.sql` to both quarantine families. A transition to recovered is rejected if its recovery timestamp predates the durable first-failure timestamp.
+- Added SQLite regression coverage for workload and verifier quarantine tables: invalid earlier timestamps are rejected, while a timestamp equal to the first-failure time is accepted. Applied migration 0243 in both service integration fixtures and extended the local D1 smoke harness to require both trigger names.
+- Exact-head CircleCI `ci/circleci: verify` passed for `309a1093a54788f0981aac24d93a3702721801ba`: https://app.circleci.com/workflow/ae0ba79d-b1b8-462f-be9c-cc24ee4ef2cb/job/b54a24a4-3773-4c00-97be-586420337251.
+- Hosted D1 remains unverified; no production secret-store, key custody, payout, merge, or deployment action occurred.
