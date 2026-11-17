@@ -145,8 +145,8 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
   } finally {
     try {
       await releaseAgentSecretQuarantineCleanupLease(db, {
-      secretKind: "verifier",
-      credentialReference: input.credentialReference,
+        secretKind: "verifier",
+        credentialReference: input.credentialReference,
         leaseToken,
       });
     } catch (error) {
