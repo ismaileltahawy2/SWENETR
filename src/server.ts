@@ -6,18 +6,15 @@ import { applySecurityHeaders } from "./lib/security-headers.server";
 import { runScheduledMissionRecovery } from "./lib/agents/run-scheduled-mission-recovery.server";
 import { runScheduledSecretQuarantineCleanup } from "./lib/agents/run-scheduled-secret-quarantine-cleanup.server";
 import {
-  createAgentVerifierSecretEnvelopeStore,
-  createAgentWorkloadSecretEnvelopeStore,
-} from "./lib/agents/create-agent-workload-secret-envelope-store.server";
+  D1AgentVerifierSecretEnvelopeDeleter,
+  D1AgentWorkloadSecretEnvelopeDeleter,
+} from "./lib/agents/d1-agent-workload-secret-envelope-store.server";
 import type { D1Database } from "@cloudflare/workers-types";
 
 type ScheduledEnv = {
   DB?: D1Database;
   SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED?: string;
   SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED?: string;
-  SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID?: string;
-  SWENETR_AGENT_ENVELOPE_ROOT_KEY?: { get(): Promise<string> };
-  SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS?: { get(): Promise<string> };
 };
 
 type ScheduledContext = {
@@ -92,15 +89,14 @@ export default {
       env.DB
     ) {
       jobs.push(
-        Promise.all([
-          createAgentWorkloadSecretEnvelopeStore(env.DB,env),
-          createAgentVerifierSecretEnvelopeStore(env.DB,env),
-        ])
-          .then(([workload,verifier]) => runScheduledSecretQuarantineCleanup(
-            env.DB!,
-            {workload,verifier},
-            {actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup"},
-          ))
+        Promise.resolve().then(() => runScheduledSecretQuarantineCleanup(
+          env.DB!,
+          {
+            workload: new D1AgentWorkloadSecretEnvelopeDeleter(env.DB!),
+            verifier: new D1AgentVerifierSecretEnvelopeDeleter(env.DB!),
+          },
+          {actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup"},
+        ))
           .then(summary => console.info("SWENETR scheduled secret quarantine cleanup completed",summary))
           .catch(error => console.error("SWENETR scheduled secret quarantine cleanup failed",error)),
       );
