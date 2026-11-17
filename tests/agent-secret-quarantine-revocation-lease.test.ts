@@ -63,7 +63,7 @@ describe("revocation respects an active quarantine cleanup lease", () => {
         credentialVersion: 1,
         actorUserId: "owner:test",
         reasonCode: "credential_rotated",
-        idempotencyKey: "verifier-busy-lease-test-0001",
+        idempotencyKey: "v".repeat(160),
         nowEpochSeconds: 100,
       },
     )).rejects.toThrow(/cleanup.*progress|in_progress/i);
