@@ -52,7 +52,7 @@ export async function runScheduledSecretQuarantineCleanup(
     nowEpochSeconds?: number;
   },
 ): Promise<ScheduledSecretQuarantineCleanupSummary> {
-  if (!input.actorPrincipalId || input.actorPrincipalId.length > 160) {
+  if (!input.actorPrincipalId || !input.actorPrincipalId.trim() || input.actorPrincipalId.length > 160) {
     throw new TypeError("A trusted scheduled cleanup actor is required.");
   }
   const maxRecoveries = input.maxRecoveries ?? 25;
