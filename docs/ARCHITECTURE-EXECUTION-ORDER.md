@@ -1152,3 +1152,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Key findings:** D1 is declared; R2/KV/Durable Objects are not. Wrangler config is build/dev-only with placeholder identity. CBE display primitives exist but customer-facing FX quote serving is not activated. No payment, shipping, supplier or external notification delivery connector is established. Root-key recovery is documented but not rehearsed. Hosted D1, production Worker, scheduled jobs and public release remain blocked/unverified.
 
 **A6 status:** configuration/connector map created. Exact binding inventory, network-call audit, per-migration SQL ownership map, isolated staging topology and provider recovery drills remain OPEN.
+
+
+## A7 legal, security, assurance and release gates — first register — 2026-11-17
+
+[SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md](./SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md) defines jurisdictional legal/accounting review areas, identity/API/financial/secret security gates, the evidence ladder, current risk register and mandatory release checklist.
+
+**Release state:** BLOCKED / NOT ACCEPTED. Legal/tax/accounting review, hosted D1, production bindings, root-key restore drill, full end-to-end journeys and explicit owner release authorization are not evidenced. This is a design/control register, not a legal opinion or security certification.
+
+**A7 status:** gate register documented; qualified review and operational drills remain open.
