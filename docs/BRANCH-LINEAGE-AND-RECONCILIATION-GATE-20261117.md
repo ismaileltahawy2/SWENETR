@@ -409,3 +409,7 @@ A regression improvement was committed in `tests/ai-d1-smoke-contract.test.ts` a
 - It compares the complete capability-to-operation mapping set and capability-to-resource mapping set against the SQL trigger CASE expressions, so missing, extra or incorrectly paired mappings fail the test.
 
 This is a test-only change. Bun is not installed in the current review environment, so it has **not** been run locally. CircleCI for exact commit `737e307fdfae2b75438b5f85bda86d538e83cd9a` was **pending** at the last status check. Do not mark this regression as passing until that exact check completes.
+
+### Follow-up — include 0207 in the migration-family test inventory
+
+Commit `9613331b81d17213c6358ef7f185484a0a4eb207` extends the AI migration scan pattern from `0206` through `0207`, so the general required-trigger inventory now includes the parity migration as well as the two registry-derived exact mapping assertions. CircleCI for this exact follow-up commit is **pending**. The previous test-only commit `737e307fdfae2b75438b5f85bda86d538e83cd9a` introduced the direct file read and registry-derived mapping comparisons; `9613331` completes the migration-range inclusion. Neither has been locally executed.
