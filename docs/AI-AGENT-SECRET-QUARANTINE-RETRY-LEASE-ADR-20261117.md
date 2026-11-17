@@ -45,3 +45,10 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 5. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
 6. Validate service-principal audit attribution for both failed and successful scheduled cleanup paths against the full CI suite.
 6. Validate service-principal audit attribution for both failed and successful scheduled cleanup paths against the full CI suite.
+
+
+### Long-running scheduled cleanup lease clock — 2026-11-17
+
+- [x] Refresh the cleanup timestamp immediately before each sequential secret-store attempt so later candidates cannot receive a lease expiry calculated from the beginning of a long batch.
+- [x] Extend the coordinator integration test with a controlled clock advance and assert lease expiries track each attempt (`320`, then `520` seconds) rather than reusing a stale timestamp.
+- [ ] Full CircleCI verification is pending; this test has not yet been executed locally because Bun is unavailable in the current environment.
