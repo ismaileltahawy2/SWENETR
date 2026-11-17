@@ -354,7 +354,7 @@ export async function readAgentTaskReconciliationEvidence(
              attempts[0].outcomeSha256 === verification.evidenceSha256)) &&
           (attempts[0].status !== "outcome_unknown" ||
             (attempts[0].outcomeSha256 !== null &&
-             attempts[0].outcomeSha256 === effect.outcome_sha256))) {
+             attempts[0].outcomeSha256 === effect.outcome_sha256)))) {
       assessment = "confirmed_applied";
       hasApplied = true;
     } else if (attempts.length > 1 ||
