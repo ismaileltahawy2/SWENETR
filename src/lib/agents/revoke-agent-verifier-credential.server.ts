@@ -85,7 +85,11 @@ export async function revokeAgentVerifierCredential(
       } else {
         throw new Error("Verifier quarantine has an unsupported status; cleanup was not attempted.");
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error &&
+          /already in progress|disappeared before cleanup|unsupported status/.test(error.message)) {
+        throw error;
+      }
       try {
         await recordAgentVerifierSecretQuarantine(db, {
           credentialReference: row.credential_reference,
