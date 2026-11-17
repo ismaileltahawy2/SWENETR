@@ -276,12 +276,17 @@ describe("encrypted verifier credential secret envelopes", () => {
       (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
        status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
       VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
-       'swenetr-effect-verification',?,2,'revoked',?,?,?,?)
+       'swenetr-effect-verification',?,2,'active',?,?,?,NULL)
     `).run(reference,timestamp-30,timestamp+600,timestamp-10,timestamp-1);
     const base = makeD1Adapter(sqlite);
+    let batchCalls = 0;
     const failingD1 = {
       prepare: (sql: string) => base.prepare(sql),
-      async batch() { throw new Error("simulated D1 quarantine persistence outage"); },
+      async batch(statements: Array<{run(): Promise<unknown>}>) {
+        batchCalls += 1;
+        if (batchCalls === 1) return base.batch(statements as never);
+        throw new Error("simulated D1 quarantine persistence outage");
+      },
     } as unknown as D1Database;
     const store = {
       async delete(input: {reference:string}) {
