@@ -1,0 +1,42 @@
+# AI Agent Secret Quarantine Retry and Lease ADR — 2026-11-17
+
+## Status
+
+Implemented in source and covered by CircleCI on the target branch. Runtime scheduling remains opt-in and is not activated by this change.
+
+## Context
+
+Workload and verifier credential cleanup failures are persisted as durable pending quarantine records. Manual retry functions already existed, but two concurrent retry invocations could both observe the same pending row and call the secret-store delete operation. A crash could also leave a pending record without a bounded cross-family retry pass.
+
+## Decision
+
+1. Use one shared D1 lease table, `agent_secret_quarantine_cleanup_leases`, keyed by `secret_kind + credential_reference`.
+2. Claims use a conditional SQLite/D1 upsert. A live lease cannot be overwritten; an expired lease can be reclaimed.
+3. Each claim receives a cryptographically random token. Release is fenced by that token, so a stale worker cannot release a newer worker's lease.
+4. Lease duration defaults to 120 seconds. An abandoned lease becomes retryable after expiry.
+5. Both workload and verifier retry services claim before calling the secret store and release in `finally`. A competing invocation returns `in_progress`.
+6. The scheduled coordinator reads only pending references from D1, orders them by oldest failure, and processes a maximum of 25 per pass across both families. It isolates per-record failures and returns aggregate counts.
+7. The Worker scheduled handler invokes this coordinator only when `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1 and a trusted `SWENETR_OWNER_USER_ID` are present, and the envelope-key bindings resolve. It does not expose an HTTP route.
+8. Secret-store deletion must be idempotent. A process can crash after an external delete but before D1 recovery/audit commits; the next pass may repeat deletion after lease expiry.
+
+## Safety boundaries
+
+- No secret or bearer bytes are stored in the lease table.
+- Lease tokens are never written to audit payloads.
+- The cleanup coordinator requires a trusted server-side actor; it never accepts actor identity from an HTTP request.
+- The feature flag defaults off. This change does not add a cron trigger, set production secrets, apply hosted D1 migrations, or activate production cleanup.
+- The local D1 smoke harness verifies the lease table schema. Hosted D1 semantics remain unverified.
+
+## Verification
+
+- Lease tests cover competing claims, expiry, stale-token release fencing, valid release, and invalid input.
+- Workload integration test holds the first delete call open and proves a second invocation returns `in_progress` without a second delete.
+- Scheduled coordinator test covers both quarantine families, bounded ordering, successful recovery, and per-record failure isolation.
+- Exact-head CircleCI `ci/circleci: verify` passed for commit `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`.
+
+## Remaining work
+
+1. Configure a supported cron trigger only after deployment configuration and owner secret custody are reviewed.
+2. Validate the D1 lease upsert and transaction behavior against the actual hosted D1 binding in a non-production environment.
+3. Rehearse process termination between secret-store deletion and the recovery/audit transaction.
+4. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
