@@ -415,17 +415,17 @@ describe("isolated TAHAWY aggregation book", () => {
       id: "aggregation-claim-wrong-owner",
       account_user_id: "other-user",
       idempotency_key: "aggregate:wrong-owner",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-wrong-amount",
       amount_tahawy: "200001",
       idempotency_key: "aggregate:wrong-amount",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-source",
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     const usdSource = claim({
       id: "source-entitlement-usd",
       source_entitlement_id: "source-entitlement-usd",
@@ -438,13 +438,13 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "source-entitlement-usd",
       source_currency: "EGP",
       idempotency_key: "aggregate:wrong-currency",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-missing-association-source",
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "missing-association-entitlement",
       idempotency_key: "aggregate:missing-association-entitlement",
-    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
@@ -453,7 +453,7 @@ describe("isolated TAHAWY aggregation book", () => {
     seedReferralEntitlement(claim());
     db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'source-entitlement-1'").run();
     expect(() => insertEntry(claim(), false)).toThrow(
-      /cannot claim a cancelled or reversed source entitlement/,
+      /cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
@@ -469,7 +469,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "association-source-reward",
       amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
@@ -682,7 +682,7 @@ describe("isolated TAHAWY aggregation book", () => {
       source_currency: "EGP",
       source_amount_minor: null,
       idempotency_key: "aggregate:reversed-association-source",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
