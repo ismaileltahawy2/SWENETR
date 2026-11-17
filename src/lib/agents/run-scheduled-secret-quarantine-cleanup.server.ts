@@ -64,6 +64,12 @@ export async function runScheduledSecretQuarantineCleanup(
     throw new TypeError("Invalid scheduled cleanup timestamp.");
   }
 
+  // Remove abandoned lease rows, including leases left behind by a worker
+  // that completed its D1 recovery transaction but crashed before finally-release.
+  await db.prepare(
+    "DELETE FROM agent_secret_quarantine_cleanup_leases WHERE lease_expires_at_epoch_seconds<=?",
+  ).bind(now).run();
+
   const candidates = await db.prepare(
     `SELECT secret_kind,credential_reference FROM (
        SELECT 'workload' AS secret_kind,quarantine.credential_reference,
