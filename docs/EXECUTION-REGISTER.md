@@ -6249,3 +6249,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `a9458d9004a013dcf0c5cbac0406a95edb5903e2`: https://app.circleci.com/workflow/b4a5c03c-21a6-433d-9280-c7833cf834b7/job/00eeff08-f144-4e20-b595-b442dad84394.
 - [x] Expiry and scope-drift cases deliberately bypass the relevant immutable-source update trigger only inside disposable SQLite fixtures to model legacy/corrupt persisted rows; the production database guards remain intact.
 - [ ] Local Bun execution, hosted D1 migration, production bindings, provider adapter execution, public API/UI exposure and deployment remain unverified or unauthorized.
+
+
+### D1 credential allocator migration smoke coverage — 2026-11-17
+
+- [x] Extended `scripts/test-d1-local.sh` to assert that local Wrangler D1 contains the workload credential counter, verifier credential history, verifier allocator, and append-only version reservation tables after the complete migration sequence.
+- [x] Added explicit local D1 trigger-presence checks for workload counter initialization/update/delete/no-replace guards and verifier reservation binding/append-only/initialization/monotonicity/identity/no-replace guards (migrations 0223 and 0228–0239).
+- [x] Corrected the added smoke-check output format to use actual newline delimiters before validation.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation commit `3d1ede177bcb279658334eaaadf07d164a5599ea`: https://app.circleci.com/workflow/12840266-993e-4eeb-a407-1d2326d1de7e/job/be42c3e2-246c-4c28-a0e7-8d0b996c0655. This workflow includes the full Bun test suite, `test:d1:local`, Cloudflare Worker build, server transport check, currency runtime check, and HTTP RPC security suite on this branch.
+- [ ] This validates the disposable local D1 emulator and CI Worker harness only; hosted/production D1, deployment, and external provider behavior remain unverified and unchanged.
