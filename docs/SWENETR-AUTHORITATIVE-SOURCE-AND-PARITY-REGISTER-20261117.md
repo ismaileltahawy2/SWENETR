@@ -196,3 +196,29 @@ The 158 identical shared blobs establish a meaningful common code lineage, but n
 This is a concrete source-to-target map at the file level. It is not yet a semantic code diff or proof that GitHub's additions are safe to transplant. The 15 changed files need review by domain and behavior; the 230 additional migrations need schema ownership/dependency mapping before any future target-source decision.
 
 **A0 status:** file-level path and blob parity comparison completed for the four scoped trees. Semantic diff of the 15 changed files, route-to-journey reconciliation, all-migration object map and final source-target decision remain OPEN.
+
+
+## 10. Semantic review of the highest-risk changed files
+
+### 10.1 `migrations/0002_commerce_core.sql`
+
+The file hash differs, but a direct unified diff shows the only content difference is that the Trade version inserts three demo products (`seed-product-phone`, `seed-product-home`, `seed-product-office`) while the GitHub version omits those seed rows. The table/index definitions shown in this migration are otherwise identical in the diff. GitHub migration `0007_remove_manual_design_seed_products.sql` later removes only those exact IDs and only when there are no orders, commission allocations or Association rewards referencing them. This is a data-seeding/cleanup difference, not evidence that all later schema is compatible.
+
+### 10.2 GitHub migration `0005_merchant_association_pool.sql`
+
+This is not Trade's `0005_integrity_guards.sql`. GitHub's `0005_merchant_association_pool.sql` introduces Association membership, canonical product identities, commission allocations, Association rewards, commission reserves and immutability/payout-blocking triggers. Its initial historical allocation schema includes `commission-split-v1-50-40-10` and a 1% commission formula. Those are historical bootstrap values in the GitHub migration chain, **not** the current owner-approved 2.5% / 50-20-20-10 policy. Later migrations in that chain alter/guard the financial model; reading `0005` in isolation or transplanting it would create a materially incorrect result.
+
+Trade's `0005_integrity_guards.sql` is a separate guard migration for its own schema lineage. The Trade Master Plan's dated 2026-11-15 read-only snapshot says it was present in source but not recorded as applied in Trade's live migration ledger at that time. Do not infer its current application status without a new authorized read.
+
+### 10.3 Runtime and route semantic deltas
+
+- Trade `src/server.ts` is a simple Worker fetch entry. GitHub's changed server entry adds security-header/error normalization and a scheduled handler for mission recovery and secret-quarantine cleanup. Those jobs are separately gated by Worker environment flags; no schedule activation is implied.
+- Trade bindings declare optional `DB`, `STORAGE`, `KV`, `CONTAINER`, `HF_ENV` and `APP_SLUG`. GitHub adds protected admin/owner IDs, agent envelope root-key bindings and a V3 fulfillment feature flag. These require environment-specific secret/config provisioning and must not be copied to Trade by default.
+- GitHub `/app` redirects to `/dashboard`; Trade `/app` renders its CustomTemplate.
+- GitHub public home adds buyer-paid commission display, indicative CBE FX display and stockout route journey controls; Trade's home has its scroll-scrub landing composition and simpler product/order flow.
+- GitHub dashboard adds stockout referrals, route candidate/history and notification UI. It remains a branch UI, not proof those capabilities exist in Trade.
+- GitHub login accepts referral-code registration input and routes customers to `/account`; Trade's inspected route set has no `/account` route. The full registration/customer account transition therefore requires a journey-level reconciliation.
+
+### 10.4 Semantic review remaining
+
+The 15 changed files are not all fully semantically reviewed. The API module, four route/UI files, bindings, server entry, layout, design metadata/scenes/styles and changed tests still need a structured behavior-level comparison. This section records only directly inspected deltas above; it does not certify the remaining files.
