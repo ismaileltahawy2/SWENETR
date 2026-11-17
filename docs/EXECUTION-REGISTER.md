@@ -1261,3 +1261,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Approval/action-manifest records preserve policy-version strings as equality/snapshot fields; no immutable release resolver was found in the inspected consumers.
 - D3 Section 5.14 records the required whole-path policy-release gate and compatibility questions for existing `commerce-ai-v1` and `policy-v1` values. No source, test, migration, dispatch, database or runtime behavior changed.
 - Documentation commit: `ac55c82c4470cb3c8d55cc80e01c1bf474fc2a13`.
+
+
+- Additional policy-release consumer inspected: `validateAiActionManifest` in `src/lib/ai/action-manifest-contract.ts` checks policy-version string equality and then resolves capability IDs from current `AGENT_CAPABILITIES`; it does not resolve historical policy snapshots. The action-command registry is empty and the manifest result remains `dispatchable: false`. D3 Section 5.14.1 records this as a future activation gate. Documentation commit: `8baca5b48593e47d6903a1bff8f6e135905ff29d`.
