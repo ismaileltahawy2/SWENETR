@@ -159,3 +159,10 @@ Directly inspected the rebuild/rename/copy structure in the six identified migra
 ### 10.1 Test-harness distinction for rebuild 0133
 
 The Bun SQLite migration helper `tests/helpers/apply-test-migration.ts` has a special path for `0133_versioned_commission_rate_rebuild.sql`: it captures external triggers referencing `commission_allocations`, drops them, applies the rebuild transaction, then restores the stored trigger SQL. This is a SQLite test-harness compatibility shim only. It does not alter the migration file or prove the Wrangler/D1 migration path. The dedicated `scripts/test-d1-local.sh` harness is the separate D1-compatible local emulator gate and must be executed before the migration chain can be considered replay-verified.
+
+
+## 11. Trigger-lineage follow-up
+
+Focused SQL review found three duplicate-name `CREATE TRIGGER IF NOT EXISTS` collisions: 0005→0034 allocation immutability, 0014→0040 reserve terminal status, and the two 0118 notification migrations. The 0035 V2 allocation guard and explicit 0119/0133/0245 replacements were reviewed as part of their effective final state. The detailed evidence and limitations are in `SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md`.
+
+The first declaration inventory did not consistently capture bare `DROP TRIGGER` statements. The follow-up corrected the review method, but a machine-generated effective-trigger graph across all 234 migrations is still outstanding.
