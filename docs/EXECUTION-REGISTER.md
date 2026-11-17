@@ -1221,3 +1221,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Recorded the precise distinction: locale-independent comparator and four fixed digest vectors are present at source level; Bun suite and deployed Worker runtime verification remain outstanding on the exact accepted HEAD.
 - This is a documentation consistency update only. No migration 0207, policy-release registry, persistence writer, test execution, D1 operation, scheduler, dispatch, financial/commerce behavior, merge or deployment occurred.
 - Documentation commit: `f1c4d90ca1feaad259dec41fa5044ae083d21981`.
+
+
+### D3 immutable policy-release implementation gap — 2026-11-17
+
+- Re-reviewed the actual V2 validator and capability registry against D3 Section 5.10. The validator checks equality of parent/grant/child `policyVersion` strings but resolves each capability against the process-global `AGENT_CAPABILITIES`; registry entries expose only local `version: 1`.
+- No immutable policy-release manifest, canonical release digest, historical release resolver or tests proving old grants remain bound to old capability semantics were found in the reviewed source.
+- Corrected the canonical D3 design wording: policy-release binding is a defined contract, not implemented/closed. Added five concrete implementation and test gates and explicitly blocked migration 0207 / trusted persistence writer until they pass.
+- Documentation commit: `ba2fa76bb79dbf6535a6189101e7928e07402858`.
+- Documentation only. No runtime source, test, migration, D1 database, scheduler, dispatch, financial/commerce behavior, merge or deployment changed.
