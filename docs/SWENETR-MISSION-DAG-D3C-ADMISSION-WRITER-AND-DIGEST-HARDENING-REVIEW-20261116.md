@@ -318,3 +318,19 @@ The V2 digest implementation and its tests now address the locale-sensitive orde
 **Exact-head verification remains open:** CircleCI's `ci/circleci: verify` status for commit `c2e07f605974fea5af8e9e8fb05268fcf3f5d2b2` is currently reported as `pending`. The repository's Bun test suite, deployed Worker runtime vector check and exact-head D1 harness have not been executed in this session. Do not mark D3C-01 test-verified or unblock migration 0207 until those checks pass.
 
 No migration, persistence writer, policy registry, scheduler, dispatch, commerce or financial behavior was changed.
+
+
+## 19. Migration-runner and duplicate-prefix evidence — 2026-11-17
+
+The repository's local D1 harness and Wrangler configuration were inspected to resolve the migration-order question before allocating a new sequence:
+
+- `wrangler.d1-test.jsonc` binds only the placeholder database ID `00000000-0000-0000-0000-000000000000`, names the database `swenetr-d1-test-only`, and explicitly sets `migrations_dir: "migrations"`.
+- `scripts/test-d1-local.sh` requires that exact test-only configuration, rejects commands lacking `--local` and rejects `--remote` / `--preview`. It invokes `wrangler d1 migrations apply` twice, then `migrations list`, queries `d1_migrations`, and checks that every checked-in SQL filename is represented in the applied ledger. It also performs schema/trigger smoke checks against that local database.
+- Migration inventory remains 213 SQL files. Duplicate numeric prefixes are present, including two distinct full filenames under 0201 and two under 0202. The migration ledger check matches the full migration filename (minus `.sql`), so the numeric prefix alone is not the identity used by this repository's verification loop.
+- The local harness is an explicit path to verify replay and full-ledger coverage, but it was inspected, not executed in this session. Therefore it does not establish that a clean apply, second apply, or upgrade from an already-migrated D1 database currently succeeds.
+- The inspected GitHub Actions `verify.yml` runs install, UI/adaptation checks, typecheck, unit tests and build; it does not invoke `bun run test:d1:local`. A green ordinary Verify workflow would therefore not substitute for the D1 migration replay/upgrade gate.
+- The standard `wrangler.jsonc` is documented as a build/dev placeholder and does not declare an active D1 binding or migration directory. The local test config is the only migration-dir declaration found in this inspection. No production/hosted migration ledger or generated deploy config was accessed.
+
+**Decision:** do not allocate migration 0207 yet. Before a forward-only correction to the paired 0192/0196 guards, run the local D1 harness on the exact candidate head and add explicit upgrade coverage from a database with the current 0192/0196 migrations already recorded. The in-memory execution-plan test setup must also include the new migration. Preserve all existing trigger protections and test all nine capability/resource pairs plus invalid operation/resource/scope cases.
+
+Exact current branch head at inspection: `1a2dc44206e2e783fa0b6d1b9b9e01a4cfa91aa0`. CircleCI `ci/circleci: verify` is `pending`; no local Bun tests or D1 harness were run. No migration, runtime source, test, database, merge or deployment was changed.
