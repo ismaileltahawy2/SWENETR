@@ -74,7 +74,7 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
           actorPrincipalType: input.actorPrincipalType,
           reasonCode: row.reason_code,
           nowEpochSeconds: failureNow,
-          cleanupLease: { token: leaseToken, nowEpochSeconds: failureNow },
+          cleanupLease: { token: leaseToken, nowEpochSeconds: input.nowEpochSeconds },
         });
       } catch {
         throw new Error(
