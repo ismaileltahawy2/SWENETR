@@ -212,10 +212,13 @@ function insertRoute(
   db: Database,
   overrides: Record<string, string | number> = {},
 ) {
-  const existingEpisode = db.query(
+  const hasEpisodes = Boolean(db.query(
+    "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='merchant_product_stockout_episodes'",
+  ).get());
+  const existingEpisode = hasEpisodes ? db.query(
     "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
-  ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null;
-  if (!existingEpisode) {
+  ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null : null;
+  if (hasEpisodes && !existingEpisode) {
     const origin = db.query(
       "SELECT id,stock,canonical_product_id FROM products WHERE id=? LIMIT 1",
     ).get(overrides.originalProductId ?? "origin-product") as {
