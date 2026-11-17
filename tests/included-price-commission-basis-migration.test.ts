@@ -198,7 +198,7 @@ test("current merchant-listed order SQL records the listed total and allocates c
     const allocation = currentAllocation(orderPrice.commissionBasisMinor);
 
     const completeSale = db.transaction(() => {
-      db.query("INSERT INTO orders (
+      db.query(`INSERT INTO orders (
         id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
@@ -208,7 +208,7 @@ test("current merchant-listed order SQL records the listed total and allocates c
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-        'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)")
+        'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)`)
         .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
 
       const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_user_id,referral_channel_rule_version,status) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
@@ -256,7 +256,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
     const allocation = currentAllocation(orderPrice.commissionBasisMinor);
 
-    db.query("INSERT INTO orders (
+    db.query(`INSERT INTO orders (
         id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
@@ -266,7 +266,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
         'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
         'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
-        'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)")
+        'buyer','commission-split-v2-50-20-20-10',?,?,0,?,?)`)
       .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP", allocation.commissionMinor, allocation.commissionMinor, orderPrice.payableTotalMinor + allocation.commissionMinor, orderPrice.payableTotalMinor);
 
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
