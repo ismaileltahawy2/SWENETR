@@ -172,13 +172,33 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     `).run();
 
     const deleted: string[] = [];
-    const summary = await runScheduledSecretQuarantineCleanup(adapter,{
-      workload:{async delete({reference}) {
-        deleted.push(reference);
-        if (reference === "workload:scheduled:2") throw new Error("secret store unavailable");
-      }},
-      verifier:{async delete({reference}) { deleted.push(reference); }},
-    },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:3,nowEpochSeconds:200});
+    const leaseExpiries: number[] = [];
+    const originalDateNow = Date.now;
+    let clockMilliseconds = 200_000;
+    Date.now = () => clockMilliseconds;
+    let summary;
+    try {
+      summary = await runScheduledSecretQuarantineCleanup(adapter,{
+        workload:{async delete({reference}) {
+          deleted.push(reference);
+          const lease = db!.query(
+            "SELECT lease_expires_at_epoch_seconds AS expiry FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+          ).get(reference) as {expiry:number};
+          leaseExpiries.push(lease.expiry);
+          if (reference === "workload:scheduled:1") clockMilliseconds = 400_000;
+          if (reference === "workload:scheduled:2") throw new Error("secret store unavailable");
+        }},
+        verifier:{async delete({reference}) {
+          deleted.push(reference);
+          const lease = db!.query(
+            "SELECT lease_expires_at_epoch_seconds AS expiry FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+          ).get(reference) as {expiry:number};
+          leaseExpiries.push(lease.expiry);
+        }},
+      },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:3});
+    } finally {
+      Date.now = originalDateNow;
+    }
 
     expect(summary).toEqual({
       examined:3,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:1,
@@ -186,6 +206,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     expect(deleted).toEqual([
       "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2",
     ]);
+    expect(leaseExpiries).toEqual([320,520,520]);
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
