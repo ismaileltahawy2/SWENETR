@@ -965,7 +965,7 @@ test("route order intent requires the exact receiving product and is append-only
   const db = createDatabase();
 
   try {
-    insertRoute(db);
+    insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     db.query(
       `INSERT INTO orders
@@ -1007,7 +1007,7 @@ test("route order intent rejects an idempotency key that differs from the pendin
   const db = createDatabase();
 
   try {
-    insertRoute(db);
+    insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     db.query(
       `INSERT INTO orders
@@ -1043,7 +1043,7 @@ test("route order intent cannot be recorded before the route notification state 
   const db = createDatabase();
 
   try {
-    insertRoute(db);
+    insertRoute(db, { receivingProductId: "receiver-product-b" });
     db.query(
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
@@ -1103,7 +1103,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
   const db = createDatabase();
 
   try {
-    insertRoute(db);
+    insertRoute(db, { receivingProductId: "receiver-product-b" });
     markRouteNotified(db, "route-1");
     db.query(
       `INSERT INTO orders
