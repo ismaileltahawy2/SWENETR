@@ -1296,3 +1296,10 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Updated `tests/ai-execution-plan.test.ts`: in-memory chain includes 0207; registry-derived operation/resource parity; positive SQL insert coverage for all nine capability/resource pairs; rejection coverage for unknown capability, wrong operation and out-of-scope resource; setup stores the task's actual mode so `prepare` is covered.
 - Hardened `scripts/test-d1-local.sh` so its local-only check scans command-substitution D1 calls as well as top-level commands. It requires `--local` and rejects remote/preview flags.
 - These source/test/migration changes have NOT been executed locally. The clean-chain in-memory setup does not yet prove upgrade from a DB where 0192/0196 are already recorded. Run `bun run test`, `bun run test:d1:local`, typecheck/build and exact-head CI before treating the fix as verified. No hosted D1 access, remote migration, merge or deployment.
+
+
+### SQL guard migration upgrade-test follow-up — 2026-11-17
+
+- Added an explicit in-memory upgrade test that applies migrations through 0197, confirms the legacy 0192/0196 trigger SQL lacks the newly registered public merchant capability, applies 0207, then confirms the recreated trigger SQL contains the new operation/resource mappings.
+- This verifies the intended trigger replacement sequence at the SQLite test level once the suite is run. It does not prove Wrangler's D1 migration ledger upgrade/replay path; `bun run test:d1:local` remains required.
+- No test or D1 command has been executed in this session; CI remains pending at the time of the latest exact-head check.
