@@ -64,6 +64,20 @@ function createDatabase(options: {
     CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
     CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL);
     CREATE TABLE budget_surplus_tahawy_entries (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, component_key TEXT NOT NULL);
+    CREATE TABLE tahawy_aggregation_book_entries (
+      id TEXT PRIMARY KEY, account_user_id TEXT NOT NULL, entry_kind TEXT NOT NULL,
+      route_choice TEXT NOT NULL, source_entitlement_type TEXT NOT NULL,
+      source_entitlement_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL,
+      source_amount_minor TEXT, source_currency TEXT NOT NULL, source_minor_digits INTEGER NOT NULL,
+      source_fx_snapshot_id TEXT, source_fx_rule_version TEXT, source_fx_rate_source TEXT,
+      source_fx_effective_at TEXT, source_fx_context TEXT, choice_confirmed_at TEXT NOT NULL,
+      choice_policy_version TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE,
+      compensates_entry_id TEXT, created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE association_reward_tahawy (
+      id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, merchant_id TEXT,
+      amount_tahawy TEXT, currency TEXT, status TEXT, created_at TEXT
+    );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
