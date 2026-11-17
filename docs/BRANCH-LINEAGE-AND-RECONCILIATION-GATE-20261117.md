@@ -362,3 +362,20 @@ No referral policy, reward amount, reserve state, payout state, or production da
 - Latest compare snapshot: architecture branch 7,701 commits ahead of main; main 60 commits ahead; merge base unchanged at `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
 
 Do not infer architecture-branch acceptance from main's green status. Do not mark the architecture review commit as tested until its own pending check completes.
+
+## 18. Verifier-test provenance boundary across both compared refs
+
+The directory check was extended to the architecture branch, not only `main`:
+
+- Neither `main` nor the architecture branch contains `src/lib/agents/`.
+- Neither compared migration tree contains the verifier credential/envelope/quarantine/allocator migration files named by the two main verifier tests.
+- The architecture branch does contain `src/lib/ai/` (30 modules) for the AI task/control plane, but that is a separate subsystem and does not satisfy imports for the missing `src/lib/agents/*verifier*` modules.
+- The architecture branch does contain `src/lib/commerce/referral-settlement-writer.ts` and its full 25,866-byte SQLite test; `main` contains the corresponding test but not the writer.
+
+This separates the provenance cases:
+
+1. Referral-writer test: likely a test copied to `main` without its implementation, while the implementation and broader test suite remain on the architecture branch. This is a path-level inference from the compared trees, not proof of the commit's intent.
+2. Verifier tests: neither compared branch contains their implementation or migration prerequisites. They are currently orphaned test artifacts in the repository's two inspected lines. Their source branch or intended implementation cannot be inferred from these trees.
+3. The green main CI status cannot establish that these tests are valid or executed. The exact job's checkout and test discovery remain the required evidence.
+
+Do not manufacture the missing verifier subsystem by extrapolating from test names, and do not treat the separate `src/lib/ai/` task-control-plane modules as a substitute. Recover the intended design/implementation from a traceable source or explicitly retire the tests through an owner-reviewed decision after their provenance is established.
