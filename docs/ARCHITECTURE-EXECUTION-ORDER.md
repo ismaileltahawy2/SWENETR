@@ -1097,7 +1097,10 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 - Current `main` tree is materially smaller (166 `src/` files, 8 test files, 4 migrations); GitHub compare reports the refs diverged. No merge, rebase, cherry-pick, mirror, reset or branch deletion is authorized by this inventory.
 - D1 is declared in `app.manifest.json`; R2/KV/Durable Object are not declared. `wrangler.jsonc` describes itself as build/dev configuration with placeholder identity/resource values.
 
-**A0 status:** first-pass repository/source map completed; authoritative external source parity, branch provenance/merge-base analysis, migration-to-domain ownership, export-level command/query classification, full schema-to-UI traceability and Knowledge/IP/brand registry reconciliation remain OPEN. README source-migration wording is not rewritten until external source parity and platform binding completeness are evidenced.
+**A0 status:**
+
+**Scoped A0 path audit complete:** all 182 Trade paths across source/tests/migrations/docs were compared with 809 GitHub paths. 158 shared blobs are identical, 15 shared blobs differ, 9 files are Trade-only and 636 are GitHub-only. See the parity register for the full list. Next A0 work is semantic review of the 15 changed files and object-level migration/schema comparison; do not treat the path audit as migration approval.
+ first-pass repository/source map completed; authoritative external source parity, branch provenance/merge-base analysis, migration-to-domain ownership, export-level command/query classification, full schema-to-UI traceability and Knowledge/IP/brand registry reconciliation remain OPEN. README source-migration wording is not rewritten until external source parity and platform binding completeness are evidenced.
 
 **Priority correction:** The dated 2026-11-15 no-agent-runtime inventory is historical and must be read with its own post-audit implementation delta. The current working branch contains a substantial agent control-plane foundation; this does not mean every specialist agent, commerce adapter, provider effect, schedule or production route is active.
 
