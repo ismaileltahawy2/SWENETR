@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { recordAgentWorkloadSecretQuarantine } from "./record-agent-workload-secret-quarantine.server";
 
 export interface AgentWorkloadSecretRevoker {
   /** Delete must be idempotent so a previously quarantined cleanup can be retried safely. */
@@ -40,16 +41,37 @@ export async function revokeAgentWorkloadCredential(
   }
 
   const identity = await db.prepare(
-    "SELECT credential_reference,status FROM agent_workload_identities WHERE workload_id=?",
-  ).bind(input.workloadId).first<{ credential_reference: string; status: "active" | "suspended" | "revoked" }>();
+    "SELECT credential_reference,agent_id,credential_version,status FROM agent_workload_identities WHERE workload_id=?",
+  ).bind(input.workloadId).first<{
+    credential_reference: string;
+    agent_id: string;
+    credential_version: number;
+    status: "active" | "suspended" | "revoked";
+  }>();
   if (!identity) return { status: "already_inactive", workloadId: input.workloadId };
 
   const deleteSecretOrQuarantine = async () => {
     try {
       await secretStore.delete({ reference: identity.credential_reference });
     } catch {
+      try {
+        await recordAgentWorkloadSecretQuarantine(db, {
+          credentialReference: identity.credential_reference,
+          workloadId: input.workloadId,
+          agentId: identity.agent_id,
+          credentialVersion: identity.credential_version,
+          actorUserId: input.actorUserId,
+          reasonCode: "revocation_cleanup_failed",
+          nowEpochSeconds: now,
+        });
+      } catch {
+        throw new Error(
+          "Credential is revoked or inactive in D1, but secret deletion and durable quarantine are unconfirmed; retry cleanup for secret reference: " +
+          identity.credential_reference,
+        );
+      }
       throw new Error(
-        "Credential is revoked or inactive in D1, but secret deletion is unconfirmed; retry cleanup for secret reference: " +
+        "Credential is revoked or inactive in D1, but secret deletion is unconfirmed; durable quarantine was recorded for secret reference: " +
         identity.credential_reference,
       );
     }
