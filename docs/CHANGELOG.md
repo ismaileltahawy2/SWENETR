@@ -1,5 +1,7 @@
 # SWENETR — Project Changelog
 
+- Clarified from V3 source that `vertical_customer` registration ancestry is a separate path from horizontal merchant-only stockout attribution. The code's existence does not approve customer-side entitlement or define its qualifying event; the policy gate remains closed.
+
 ## 2026-11-17 — Order lifecycle transaction boundary review
 
 - Added `SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md`, documenting source-observed atomic batches and replay/sentinel patterns for restock, order placement, acceptance, cancellation and fulfillment.
