@@ -1058,10 +1058,10 @@ describe("independent verifier bearer authentication", () => {
         idempotencyKey: "verifier-quarantine-delete-fail-0001",
         nowEpochSeconds: timestamp + 1,
       },
-    )).rejects.toThrow("secret store unavailable");
+    )).rejects.toThrow("retry metadata was updated");
     expect(sqlite.query(
-      "SELECT status,recovered_at_epoch_seconds FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
-    ).get(reference)).toEqual({status:"pending",recovered_at_epoch_seconds:null});
+      "SELECT status,recovered_at_epoch_seconds,cleanup_attempts FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(reference)).toEqual({status:"pending",recovered_at_epoch_seconds:null,cleanup_attempts:2});
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantine_recovered'",
     ).get()).toEqual({count:0});
