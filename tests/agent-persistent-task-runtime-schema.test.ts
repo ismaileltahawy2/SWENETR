@@ -2298,6 +2298,11 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:verifier-review'").get())
       .toEqual({count:priorEventCount+1});
+    const staleVerification=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
+      taskId:"task:verifier-review",caseId:"case:verifier-review",
+      evidenceVersion:1,evidenceSha256:"e".repeat(64),
+    },now);
+    expect(staleVerification.status).toBe("rejected");
   });
 
   test("invalidates ready review when a legacy execution attempt is inserted", async () => {
@@ -2363,6 +2368,10 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({count:1});
     expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
       .toEqual({count:priorEventCount+1});
+    const staleVerification=await verifyAgentTaskReconciliationSnapshot(makeD1Adapter(db),{
+      taskId:"task:test",caseId:"case:test",evidenceVersion:1,evidenceSha256:"e".repeat(64),
+    },now);
+    expect(staleVerification.status).toBe("rejected");
   });
 
   test("invalidates ready review when an execution attempt outcome changes", async () => {
