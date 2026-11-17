@@ -425,3 +425,17 @@ A deeper read of `tests/ai-execution-plan.test.ts` found coverage that should be
 Therefore, the earlier wording in section 20 that implied no test enforced the expected ID-to-operation/resource pairs was too broad. The existing execution-plan test enforced presence of every expected pair and covered the specific 0207 upgrade; it did not assert that the SQL contained **only** the registered pairs (i.e., it did not reject additional stale/unauthorized mapping entries). The new `ai-d1-smoke-contract.test.ts` assertions strengthen that boundary by extracting both CASE mapping sets and requiring exact set equality with the live TypeScript registry. The 0207 file is also now included in that test's AI migration-family scan.
 
 The remaining upgrade gap is broader: the local D1 shell harness still validates a clean full-chain install and second-apply no-op, while the existing unit fixture validates this specific 0207 trigger replacement. Neither is a comprehensive upgrade fixture for every supported pre-existing D1 baseline or proof of production migration history. This distinction supersedes any broader interpretation of the earlier section 12 note.
+
+## 23. AI control-plane boundary versus the orphan verifier tests
+
+The architecture branch's `src/lib/ai/` is a distinct, bounded read/prepare control plane:
+
+- The capability registry currently defines nine capabilities: eight read capabilities and one supplier-workspace prepare capability. Every capability has `executionEnabled: false`.
+- The SQL plan guards independently bind capability IDs to their allowed read/prepare operation and resource type, and bind each step to the persisted task capability grant and resource scope.
+- `AI_ACTION_COMMANDS` is intentionally empty. A string `actionType` cannot authorize a write.
+- `authorizeAiTask` accepts only an authenticated human principal matching the session; agent principals are denied until a separately verified delegation identity exists.
+- Plan persistence and readiness derivation are declarative only. There is no scheduler/dispatcher path authorized to execute commerce commands, move money, release reserves, publish, deploy, or mutate owner policy.
+
+The main-branch verifier tests concern a separate external verifier-credential subsystem under the absent `src/lib/agents/` path. They must not be treated as tests of the current `src/lib/ai/` task control plane, nor should the latter be relabeled as implementing verifier authentication. A future verifier integration needs its own threat model, credential issuance/rotation/revocation and encrypted secret lifecycle, D1 schema, exact authorization boundary, and full test/CI evidence. It must remain separate from the currently empty domain-command registry unless a later owner-approved architecture explicitly connects them.
+
+This boundary preserves the current safe product posture: the AI can perform authenticated, scoped read/prepare workflows, but it cannot dispatch state-changing business commands.
