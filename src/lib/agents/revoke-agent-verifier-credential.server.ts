@@ -55,7 +55,7 @@ export async function revokeAgentVerifierCredential(
       credentialVersion:input.credentialVersion,
     };
   }
-  if(row.status==="revoked") {
+  const deleteSecretOrQuarantine = async () => {
     let retryingPendingQuarantine = false;
     try {
       const quarantine = await db.prepare(
@@ -82,12 +82,7 @@ export async function revokeAgentVerifierCredential(
           throw new Error("Verifier quarantine record disappeared before cleanup could be confirmed.");
         }
       } else if (quarantine?.status === "recovered") {
-        return {
-          status: "already_inactive",
-          verifierId: input.verifierId,
-          verifierVersion: input.verifierVersion,
-          credentialVersion: input.credentialVersion,
-        };
+        return;
       } else if (!quarantine) {
         await secretStore.delete({reference:row.credential_reference});
       } else {
@@ -120,6 +115,10 @@ export async function revokeAgentVerifierCredential(
         row.credential_reference,
       );
     }
+  };
+
+  if(row.status==="revoked") {
+    await deleteSecretOrQuarantine();
     return {
       status:"already_inactive",
       verifierId:input.verifierId,
