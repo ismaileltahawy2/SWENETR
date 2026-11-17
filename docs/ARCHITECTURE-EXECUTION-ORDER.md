@@ -1163,6 +1163,15 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **A7 status:** gate register documented; qualified review and operational drills remain open.
 
 
+
+## A0 source identity and parity evidence — 2026-11-17
+
+[SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md) records the owner-approved hierarchy (Trade primary, Network backup, unpublished prototypes out of scope) and verified source divergence.
+
+Trade's inspected source has 13 commerce server-function exports in a 187-line module and five migrations. GitHub's working branch has 40 exports in a 4,545-line module and a previously inventoried 234 migrations. The dashboard route and Master Plan also differ; only the manifest checked in this pass matched exactly. This is a material source gap, not a mirror.
+
+**A0 status:** primary/backup identity confirmed and selected file-level differences evidenced; full file inventory, route graph, migration object comparison and source-to-target mapping remain OPEN. Do not sync source or migrations automatically.
+
 ## Canonical project knowledge records — 2026-11-17
 
 [KNOWLEDGE-BASE-INDEX.md](./KNOWLEDGE-BASE-INDEX.md) is the navigation and source-of-truth index for product vision, architecture, roadmap, business/financial model, AI platform, deployment, release controls, tested-vs-untested evidence, brand history and IP records.
