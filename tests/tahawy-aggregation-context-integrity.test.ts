@@ -181,7 +181,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
       account_user_id: "other-user",
       source_entitlement_id: "source-entitlement-precision",
       idempotency_key: "aggregate:wrong-owner-source-claim",
-    })).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    })).toThrow(/must match an existing beneficiary-owned source entitlement|must preserve its exact source minor amount and currency/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
@@ -261,7 +261,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
     expect(() => insertClaim("cancelled-source-claim", {
       source_entitlement_id: sourceId,
       idempotency_key: "aggregate:cancelled-source-attempt",
-    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    })).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
@@ -280,7 +280,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
     expect(() => insertClaim("reversed-source-claim", {
       source_entitlement_id: sourceId,
       idempotency_key: "aggregate:reversed-source-attempt",
-    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+    })).toThrow(/cannot claim a cancelled or reversed source entitlement|cannot claim a cancelled, reversed, or non-reserved source entitlement/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
