@@ -67,3 +67,11 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - [x] The scheduled gate now requires only the independent feature flag and D1 binding. Cleanup remains possible during root-key configuration outages.
 - [x] Both retry deleter interfaces explicitly require idempotent deletion; D1 `DELETE` by credential reference is repeatable.
 - [ ] CircleCI verification remains pending; no production schedule, deployment, or hosted D1 migration was activated.
+
+
+### Confirmed D1 deletion result — 2026-11-17
+
+- [x] Both key-independent deleters now require `success === true` and a valid affected-row count of `0` or `1` before resolving. A failed, malformed, or ambiguous D1 result remains a cleanup failure and cannot mark quarantine as recovered.
+- [x] Applied the same confirmation check to the key-backed envelope stores used by interactive provisioning/revocation paths.
+- [x] Added regression coverage for unconfirmed D1 results in both workload and verifier deletion adapters.
+- [ ] Full CircleCI verification remains pending; no hosted D1 execution or production activation has occurred.
