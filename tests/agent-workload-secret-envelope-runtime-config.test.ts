@@ -109,7 +109,7 @@ describe("Cloudflare Secrets Store envelope root-key configuration", () => {
   test("rejects non-canonical active and retiring root-key encodings", async () => {
     await expect(createAgentWorkloadSecretEnvelopeStore(makeDb({}), {
       SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID: "root-v1",
-      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding("A".repeat(43)),
+      SWENETR_AGENT_ENVELOPE_ROOT_KEY: binding("A".repeat(42) + "B"),
     })).rejects.toThrow("canonical 256-bit base64url encoding");
 
     const active = encode(crypto.getRandomValues(new Uint8Array(32)));
