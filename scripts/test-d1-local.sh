@@ -462,7 +462,7 @@ done
 
 # Credential-version allocation smoke checks. These guards prevent counter rollback,
 # version reuse, identity re-keying, and SQLite INSERT OR REPLACE bypasses.
-for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations; do
+for TABLE in agent_workload_credential_version_counters agent_verifier_credentials agent_verifier_credential_version_allocators agent_verifier_credential_version_reservations agent_workload_secret_envelopes agent_verifier_secret_envelopes agent_verifier_secret_quarantine; do
   CREDENTIAL_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$CREDENTIAL_TABLE_CHECK"
   printf '%s' "$CREDENTIAL_TABLE_CHECK" | grep -Fq "$TABLE" || {
@@ -489,11 +489,38 @@ for TRIGGER in \
   trg_agent_verifier_credential_version_allocator_single_step \
   trg_agent_verifier_credential_version_allocator_identity_immutable \
   trg_agent_verifier_credential_version_reservations_no_replace \
-  trg_agent_verifier_credential_version_allocator_no_replace; do
+  trg_agent_verifier_credential_version_allocator_no_replace \\
+  agent_workload_secret_envelopes_no_update \\
+  trg_agent_verifier_secret_envelope_no_update; do
   CREDENTIAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$CREDENTIAL_TRIGGER_CHECK"
   printf '%s' "$CREDENTIAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: credential-version invariant $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+
+# Encrypted secret storage must retain ciphertext envelopes and immutable rows;
+# cleanup failures must have a durable quarantine record without plaintext material.
+for ENVELOPE_TABLE in agent_workload_secret_envelopes agent_verifier_secret_envelopes; do
+  ENVELOPE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='$ENVELOPE_TABLE';")"
+  printf '%s\n' "$ENVELOPE_SCHEMA_CHECK"
+  printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq 'AES-256-GCM' || {
+    echo "D1 smoke check failed: $ENVELOPE_TABLE does not enforce the expected authenticated-encryption algorithm" >&2
+    exit 1
+  }
+  printf '%s' "$ENVELOPE_SCHEMA_CHECK" | grep -Fq 'secret_ciphertext' || {
+    echo "D1 smoke check failed: $ENVELOPE_TABLE is missing encrypted secret material" >&2
+    exit 1
+  }
+done
+
+QUARANTINE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='agent_verifier_secret_quarantine';")"
+printf '%s\n' "$QUARANTINE_SCHEMA_CHECK"
+for REQUIRED_QUARANTINE_FIELD in 'provision_cleanup_failed' 'revocation_cleanup_failed' 'recovered_at_epoch_seconds'; do
+  printf '%s' "$QUARANTINE_SCHEMA_CHECK" | grep -Fq "$REQUIRED_QUARANTINE_FIELD" || {
+    echo "D1 smoke check failed: verifier secret quarantine is missing $REQUIRED_QUARANTINE_FIELD" >&2
     exit 1
   }
 done
