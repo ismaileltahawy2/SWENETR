@@ -812,7 +812,9 @@ describe("persistent agent task runtime migration 0186", () => {
   test("rejects no-approval authorization when the persisted policy decision no longer allows", async () => {
     const fixture=await createNoApprovalAuthorizationFixture("policy-denied");
     db.query("DROP TRIGGER trg_agent_policy_decisions_no_update").run();
-    db.query("UPDATE agent_policy_decisions SET decision='deny' WHERE decision_id='decision:test'").run();
+    db.query(`UPDATE agent_policy_decisions SET decision='deny'
+      WHERE decision_id=(SELECT policy_decision_id FROM agent_effect_intents WHERE effect_id=?)`)
+      .run(fixture.prepared.effectId);
     const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
       effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
       leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
