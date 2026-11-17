@@ -63,10 +63,18 @@ function aad(reference: string, workloadId: string, agentId: string, version: nu
 
 async function importAesKey(raw: Uint8Array, usages: KeyUsage[]): Promise<CryptoKey> {
   if (raw.byteLength !== 32) throw new Error("Root encryption key must be exactly 256 bits.");
-  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, false, usages);
+  return crypto.subtle.importKey("raw", cryptoBytes(raw), { name: "AES-GCM", length: 256 }, false, usages);
 }
 
 function bytes(value: ArrayBuffer): Uint8Array { return new Uint8Array(value); }
+
+// Web Crypto requires an ArrayBuffer-backed view; clone inputs to avoid
+// passing ArrayBufferLike-backed Uint8Arrays across the Crypto API boundary.
+function cryptoBytes(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer;
+}
 
 /** Deletion-only adapter: revocation must remain available even when root-key configuration is unavailable. */
 export class D1AgentWorkloadSecretEnvelopeDeleter {
@@ -166,12 +174,12 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
       const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
       const identity = [input.reference,input.verifierId,input.verifierVersion,input.credentialVersion,input.verifierGrantId,input.attemptId,input.effectId] as const;
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: verifierDekAad(...identity,this.activeRootKeyId), tagLength: 128 },
-        rootKey, dekRaw,
+        { name: "AES-GCM", iv: cryptoBytes(wrappedDekNonce), additionalData: cryptoBytes(verifierDekAad(...identity,this.activeRootKeyId)), tagLength: 128 },
+        rootKey, cryptoBytes(dekRaw),
       ));
       const secretCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: secretNonce, additionalData: verifierSecretAad(...identity), tagLength: 128 },
-        dek, input.secret,
+        { name: "AES-GCM", iv: cryptoBytes(secretNonce), additionalData: cryptoBytes(verifierSecretAad(...identity)), tagLength: 128 },
+        dek, cryptoBytes(input.secret),
       ));
       const result = await this.db.prepare(
         `INSERT INTO agent_verifier_secret_envelopes
@@ -222,13 +230,13 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
     const identity = [input.credentialReference,input.verifierId,input.verifierVersion,input.credentialVersion,input.verifierGrantId,input.attemptId,input.effectId] as const;
     const rootKey = await this.rootKeys.get(row.root_key_id)!;
     const rawDek = bytes(await crypto.subtle.decrypt(
-      { name:"AES-GCM",iv:new Uint8Array(row.wrapped_dek_nonce),additionalData:verifierDekAad(...identity,row.root_key_id),tagLength:128 },
+      { name:"AES-GCM",iv:cryptoBytes(new Uint8Array(row.wrapped_dek_nonce)),additionalData:cryptoBytes(verifierDekAad(...identity,row.root_key_id)),tagLength:128 },
       rootKey,row.wrapped_dek_ciphertext,
     ));
     try {
       const dek = await importAesKey(rawDek,["decrypt"]);
       return bytes(await crypto.subtle.decrypt(
-        { name:"AES-GCM",iv:new Uint8Array(row.secret_nonce),additionalData:verifierSecretAad(...identity),tagLength:128 },
+        { name:"AES-GCM",iv:cryptoBytes(new Uint8Array(row.secret_nonce)),additionalData:cryptoBytes(verifierSecretAad(...identity)),tagLength:128 },
         dek,row.secret_ciphertext,
       ));
     } finally {
@@ -270,14 +278,14 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
       ] as const;
       const oldRootKey = await this.rootKeys.get(row.root_key_id)!;
       const rawDek = bytes(await crypto.subtle.decrypt(
-        { name:"AES-GCM",iv:new Uint8Array(row.wrapped_dek_nonce),additionalData:verifierDekAad(...identity,row.root_key_id),tagLength:128 },
+        { name:"AES-GCM",iv:cryptoBytes(new Uint8Array(row.wrapped_dek_nonce)),additionalData:cryptoBytes(verifierDekAad(...identity,row.root_key_id)),tagLength:128 },
         oldRootKey,row.wrapped_dek_ciphertext,
       ));
       try {
         const nextNonce = crypto.getRandomValues(new Uint8Array(12));
         const nextWrappedDek = bytes(await crypto.subtle.encrypt(
-          { name:"AES-GCM",iv:nextNonce,additionalData:verifierDekAad(...identity,this.activeRootKeyId),tagLength:128 },
-          activeRootKey,rawDek,
+          { name:"AES-GCM",iv:cryptoBytes(nextNonce),additionalData:cryptoBytes(verifierDekAad(...identity,this.activeRootKeyId)),tagLength:128 },
+          activeRootKey,cryptoBytes(rawDek),
         ));
         statements.push(this.db.prepare(
           "DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=? AND root_key_id=?",
@@ -369,12 +377,12 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     try {
       const dek = await importAesKey(dekRaw, ["encrypt", "decrypt"]);
       const wrappedDekCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: wrappedDekNonce, additionalData: dekAad(input.reference, input.workloadId, input.agentId, version, this.activeRootKeyId), tagLength: 128 },
-        rootKey, dekRaw,
+        { name: "AES-GCM", iv: cryptoBytes(wrappedDekNonce), additionalData: cryptoBytes(dekAad(input.reference, input.workloadId, input.agentId, version, this.activeRootKeyId)), tagLength: 128 },
+        rootKey, cryptoBytes(dekRaw),
       ));
       const secretCiphertext = bytes(await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: secretNonce, additionalData: secretAad(input.reference, input.workloadId, input.agentId, version), tagLength: 128 },
-        dek, input.secret,
+        { name: "AES-GCM", iv: cryptoBytes(secretNonce), additionalData: cryptoBytes(secretAad(input.reference, input.workloadId, input.agentId, version)), tagLength: 128 },
+        dek, cryptoBytes(input.secret),
       ));
       const result = await this.db.prepare(
         `INSERT INTO agent_workload_secret_envelopes
@@ -406,13 +414,13 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
     }
     const rootKey = await this.rootKeys.get(row.root_key_id)!;
     const rawDek = bytes(await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: aad(input.credentialReference, input.workloadId, row.agent_id, version, "dek", row.root_key_id), tagLength: 128 },
+      { name: "AES-GCM", iv: cryptoBytes(new Uint8Array(row.wrapped_dek_nonce)), additionalData: cryptoBytes(aad(input.credentialReference, input.workloadId, row.agent_id, version, "dek", row.root_key_id)), tagLength: 128 },
       rootKey, row.wrapped_dek_ciphertext,
     ));
     try {
       const dek = await importAesKey(rawDek, ["decrypt"]);
       return bytes(await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: new Uint8Array(row.secret_nonce), additionalData: aad(input.credentialReference, input.workloadId, row.agent_id, version, "secret", row.root_key_id), tagLength: 128 },
+        { name: "AES-GCM", iv: cryptoBytes(new Uint8Array(row.secret_nonce)), additionalData: cryptoBytes(aad(input.credentialReference, input.workloadId, row.agent_id, version, "secret", row.root_key_id)), tagLength: 128 },
         dek, row.secret_ciphertext,
       ));
     } finally {
@@ -456,14 +464,14 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
       const reference = row.credential_reference;
       const oldRootKey = await this.rootKeys.get(row.root_key_id)!;
       const rawDek = bytes(await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: new Uint8Array(row.wrapped_dek_nonce), additionalData: dekAad(reference, row.workload_id, row.agent_id, version, row.root_key_id), tagLength: 128 },
+        { name: "AES-GCM", iv: cryptoBytes(new Uint8Array(row.wrapped_dek_nonce)), additionalData: cryptoBytes(dekAad(reference, row.workload_id, row.agent_id, version, row.root_key_id)), tagLength: 128 },
         oldRootKey, row.wrapped_dek_ciphertext,
       ));
       try {
         const nextNonce = crypto.getRandomValues(new Uint8Array(12));
         const nextWrappedDek = bytes(await crypto.subtle.encrypt(
-          { name: "AES-GCM", iv: nextNonce, additionalData: dekAad(reference, row.workload_id, row.agent_id, version, this.activeRootKeyId), tagLength: 128 },
-          activeRootKey, rawDek,
+          { name: "AES-GCM", iv: cryptoBytes(nextNonce), additionalData: cryptoBytes(dekAad(reference, row.workload_id, row.agent_id, version, this.activeRootKeyId)), tagLength: 128 },
+          activeRootKey, cryptoBytes(rawDek),
         ));
         statements.push(this.db.prepare(
           "DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=? AND root_key_id=?",
