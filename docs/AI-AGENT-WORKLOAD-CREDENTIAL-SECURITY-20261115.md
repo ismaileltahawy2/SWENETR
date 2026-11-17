@@ -43,3 +43,12 @@ The isolated SQLite test suite covers valid verification, signature tampering, s
 - No queue, lease, task execution, or effect gateway.
 - No money, customer, order, or production data access.
 - No deploy, merge, or public release.
+
+
+## Durable cleanup quarantine follow-up — 2026-11-17
+
+If a workload secret deletion fails after a partial write or after D1 revocation, the system now persists a non-secret quarantine record keyed by credential reference. It records workload ID, agent ID, credential version, failure reason and retry metadata; the record contains no bearer or secret bytes.
+
+A server-side recovery primitive retries idempotent deletion and moves the record from pending to recovered only after the delete succeeds. Repeated revocation routes through this recovery primitive when a pending record exists. Quarantine audit writes are atomic with the quarantine state. No public retry route or automatic scheduler is enabled.
+
+The repository-level migration, service and regression tests passed CircleCI on exact code/test commit `13e247f903cbfe3e1f578f76500293ccde761a98`. Production D1, root-key bindings, and live secret-store behavior remain unverified.
