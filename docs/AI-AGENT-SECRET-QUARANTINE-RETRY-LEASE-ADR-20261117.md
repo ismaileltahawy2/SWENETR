@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented in source and covered by CircleCI on the target branch. Runtime scheduling remains opt-in and is not activated by this change.
+Source implementation is committed. The initial concurrency integration passed CircleCI, but the latest hardening changes have not yet passed the full branch CI check. Runtime scheduling remains opt-in and is not activated by this change.
 
 ## Context
 
@@ -33,7 +33,7 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - Scheduled coordinator tests prove live leases do not starve other pending records and expired lease rows are pruned.
 - Workload and verifier integration tests each hold the first delete call open and prove a second invocation returns `in_progress` without a second delete.
 - Scheduled coordinator test covers both quarantine families, bounded ordering, successful recovery, and per-record failure isolation.
-- CircleCI passed for the initial concurrency integration at `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`. The latest additions (active-lease fairness, stale-lease pruning, overflow rejection, and hashed-at-rest tokens) are on `230e09a1046b3dc9b4c450f67c269dec80d3858f`; its CircleCI check is still pending. The lease SQL/upsert behavior was separately exercised with SQLite semantics, not as a substitute for the pending full CI run.
+- CircleCI passed for the initial concurrency integration at `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`. The latest code additions (active-lease fairness, stale-lease pruning, overflow rejection, and hashed-at-rest tokens) are on `230e09a1046b3dc9b4c450f67c269dec80d3858f`; its CircleCI check remains pending. The current branch head is `83d22f82fd0d45c5f5d2dae96a7080cc99ad4305` and its `ci/circleci: verify` status is also pending. The lease SQL/upsert behavior was separately exercised with SQLite semantics, not as a substitute for the pending full CI run.
 
 ## Remaining work
 
