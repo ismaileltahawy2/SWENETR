@@ -1,0 +1,46 @@
+# SWENETR — Project Changelog
+
+This is a concise, dated summary of material project decisions and architecture/documentation changes. The [Execution Register](./EXECUTION-REGISTER.md) remains the detailed implementation/test evidence log. Git commit history is the source for exact file-level changes.
+
+## 2026-11-17 — Architecture-first reprioritization
+
+**Decision:** Prioritize one coherent system architecture and dependency order over isolated feature throughput. Continue only verified safety fixes and work needed to establish the architecture baseline until the domain boundaries and critical policies are reconciled.
+
+### Architecture artifacts added
+
+- [Architecture execution order](./ARCHITECTURE-EXECUTION-ORDER.md) — A0–A7 priority queue and dependency order.
+- [Current architecture baseline](./SWENETR-ARCHITECTURE-BASELINE-20261117.md) — exact branch/source tree snapshot, runtime topology, bounded-context source map and discrepancy register.
+- [Bounded-context ownership matrix](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) — domain facts, current API anchors, ownership rules, SQL spot-audit and cross-context command contracts.
+- [Cross-domain invariants/state machines](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) — order, commission, reserve, route, TAHAWY and agent lifecycle constraints.
+- [Financial flow and ledger architecture](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) — buyer-paid snapshot, 2.5% rate, 50/20/20/10 split, reserve/TAHAWY/Budget Surplus isolation and V3 gates.
+- [Role journey architecture](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) — current routes and target customer, merchant, supplier, owner, reviewer and agent journeys.
+- [Agent capability-to-domain map](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) — 14 agent families, R0–R5 autonomy and domain-owned command boundaries.
+- [Integration/data/deployment architecture](./SWENETR-INTEGRATION-DATA-DEPLOYMENT-ARCHITECTURE-20261117.md) — Worker/D1, connector, secret custody and deployment gates.
+- [Security/legal/release gates](./SWENETR-SECURITY-LEGAL-RELEASE-GATES-20261117.md) — legal/accounting review register, security requirements and evidence ladder.
+- [Knowledge Base index](./KNOWLEDGE-BASE-INDEX.md), [Brand Timeline](./BRAND_TIMELINE.md) and [IP Registry](./IP-REGISTRY.md) — central records and historical origin protection.
+
+### Important discrepancies recorded
+
+- The working branch and main have materially different source trees and compare as diverged; no merge/rebase/mirror/reset was authorized.
+- Dated 2026-11-15 no-agent-runtime inventory is historical; the current branch contains a substantial agent control-plane foundation.
+- Agent platform APIs and UI do not establish a complete set of specialist agents or commerce/finance domain adapters.
+- Referral-tree weighting documents conflict (1:2:4 vs 4:2:1).
+- Referral pool/subpath wording conflicts (20% total shorthand vs two independent 20% mechanisms).
+- V2 broad-mechanism allocation can transfer the combined pool to the only available vertical/horizontal path, while policy text says those mechanisms do not transfer between each other.
+- V3 fulfillment code is conditionally wired but the feature flag is omitted from tracked non-test configs; only an isolated test config enables it.
+- V3 plan preparation is not reserve release or payout. Hosted D1 and production acceptance remain unverified.
+- The official brand foundation remains **2026-10-01**, not 17 October.
+
+### Verification classification
+
+- **DOCUMENTED:** the architecture artifacts above were committed to the working branch.
+- **SOURCE-OBSERVED:** repository tree, route imports, API exports, selected SQL migrations, mission/task state-machine source and feature-flag configuration were inspected at exact refs.
+- **NOT TESTED IN THIS DOCUMENTATION PASS:** no local Bun suite, local Worker build, or hosted D1 test was executed as part of this architecture documentation work.
+- **CI:** the latest observed CircleCI status before the final README index link was pending on 95e1b07e01eb087df3d85c4ed43f9a8203b55313; no final passing status is claimed here. Refresh exact-head CI before any implementation acceptance.
+- **NOT ENABLED / NOT AUTHORIZED:** production Worker/D1, scheduled jobs, provider integrations, public release, payout, reserve release, live-currency movement and SWENETR issuance.
+
+No production data, secrets, financial balances, deployment settings or external resources were changed by this architecture documentation pass.
+
+## Historical entries
+
+Add subsequent entries newest-first, with date, decision, affected bounded contexts, links to canonical documents, exact commit(s), test environment and any remaining human approval gate. Preserve earlier entries rather than rewriting history.
