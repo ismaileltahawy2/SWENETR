@@ -6290,3 +6290,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] SQLite syntax/transition smoke check passed for migration 0240 (table creation, retry update, recovery transition, and rejection of recovery regression).
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation-and-test commit `4f9e9f8878381a49a0badf03451dc06bc5df28da`: https://app.circleci.com/workflow/6926f451-36dd-4e24-90ea-f5292905326a/job/303a2c75-a89d-4594-bc13-650bd1141cda.
 - [ ] Local Bun execution on the user's machine, hosted D1 migration, production secret-store deletion, scheduler/worker-driven quarantine cleanup, and deployment remain unverified or unauthorized. Quarantine retry is currently an explicit server-side primitive, not an automatically scheduled job.
+
+
+- [x] Added a rollback regression proving workload quarantine metadata and its audit event are atomic: an injected audit insert failure leaves neither row persisted, while the failed secret deletion remains surfaced for manual intervention. CircleCI `ci/circleci: verify` passed on exact test commit `13e247f903cbfe3e1f578f76500293ccde761a98`: https://app.circleci.com/workflow/df8f7896-a157-4d97-94b2-6084b96f915f/job/95b5cb3f-5776-4f8c-b2e3-dc82686c3ef4.
