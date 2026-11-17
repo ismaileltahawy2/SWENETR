@@ -6328,5 +6328,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added forward-only migration `0241_agent_workload_secret_quarantine_reject_replace.sql`; a conflicting insert is rejected before SQLite's `REPLACE` conflict algorithm can reset retained cleanup history.
 - [x] Added a Bun SQLite regression proving `INSERT OR REPLACE` fails and preserves the original quarantine identity, status, retry count, failure timestamp, and error code; monotonic retry UPDATE remains allowed.
 - [x] Extended the local D1 smoke harness to require `trg_agent_workload_secret_quarantine_no_replace` after the complete migration sequence.
-- [ ] Exact-head CI and local D1 execution remain pending; no tested status is claimed until the workflow reports success.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `0e1daa8f95987c73279d5fda92b756e87cdcf99d`: https://app.circleci.com/workflow/135f7dbe-3e16-403c-a4a0-1e9425408481/job/d8d35596-1e3c-41ca-8232-0d233c423b85. The configured branch workflow includes Bun tests and the local D1 smoke harness.
 - [ ] Hosted/production D1 and production secret-store behavior remain unverified and unauthorized.
