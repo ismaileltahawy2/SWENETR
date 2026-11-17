@@ -6224,3 +6224,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Reconfirm the current PR #70 exact head and its full CI status before porting. The historical PR #65/66/70 success checkpoints do not prove a newly integrated head.
 - [ ] Do not close #62/#63/#58, merge a draft, apply remote D1 migrations, release reserves, authorize payout, or deploy based on this reconciliation alone.
 - [x] No code or migration was changed by this documentation correction.
+
+
+### HR2c reconciliation evidence classification persistence — 2026-11-17
+
+- [x] Added service-level SQLite coverage for a prepared effect whose lease is released and whose task is quarantined: the persisted snapshot is classified `no_effect_proven`, the case advances to `ready_for_review`, and the stored evidence records `not_started_fenced` with no attempts or verifier observations.
+- [x] Added service-level SQLite coverage for a legacy effect-intent policy mismatch: the persisted snapshot is classified `integrity_error`, the case remains `blocked`, the exact conflicting effect is recorded as `partial_or_conflicting`, and no `ready_for_review` event is emitted.
+- [x] The existing HR2c regressions for legacy Execution Attempt INSERT and new immutable Verifier Evidence INSERT remain in the same test suite. Their expected invalidation event transitions the case from `ready_for_review` to `blocked`.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `eeaf864c3a88f9c5a81a3500d23ef0da4a2593a3`: https://app.circleci.com/workflow/3e289212-4955-4c48-ae57-1bb15225f9cf/job/bb6d5beb-3538-4876-9a47-0fe9664f1ee0.
+- [ ] Follow-up assertions now compare the full immutable snapshot row before/after Execution Attempt and Verifier Evidence invalidation and require exactly one new audit event. CircleCI is pending on exact test commit `7d1776c09b3c2771e6daa12a41f2dce3b5b9de7f`; do not mark this strengthening verified until its own status completes.
+- [ ] These are isolated SQLite tests under CI. No local Bun execution, hosted D1 validation, secret-store operation, provider call, external effect, or HR3 activation is claimed.
