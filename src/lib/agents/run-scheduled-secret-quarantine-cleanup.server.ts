@@ -1,0 +1,117 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import {
+  retryAgentVerifierSecretQuarantineCleanup,
+  type AgentVerifierQuarantineSecretDeleter,
+} from "./retry-agent-verifier-secret-quarantine-cleanup.server";
+import {
+  retryAgentWorkloadSecretQuarantineCleanup,
+  type AgentWorkloadQuarantineSecretDeleter,
+} from "./retry-agent-workload-secret-quarantine-cleanup.server";
+
+export interface ScheduledSecretQuarantineCleanupSummary {
+  examined: number;
+  recovered: number;
+  alreadyRecovered: number;
+  inProgress: number;
+  notFound: number;
+  failed: number;
+}
+
+interface PendingSecretQuarantineCandidate {
+  secret_kind: "workload" | "verifier";
+  credential_reference: string;
+}
+
+async function scheduledIdempotencyKey(
+  secretKind: "workload" | "verifier",
+  credentialReference: string,
+): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(credentialReference),
+  );
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  return `scheduled-quarantine-cleanup:${secretKind}:${hash.slice(0, 48)}`;
+}
+
+/**
+ * Bounded, cross-family cleanup pass. It only reads pending references from D1;
+ * lease claims inside the retry services serialize overlapping scheduled runs.
+ * The secret-store delete operation must be idempotent because a crashed worker
+ * can be retried after its lease expires.
+ */
+export async function runScheduledSecretQuarantineCleanup(
+  db: D1Database,
+  stores: {
+    workload: AgentWorkloadQuarantineSecretDeleter;
+    verifier: AgentVerifierQuarantineSecretDeleter;
+  },
+  input: {
+    actorUserId: string;
+    maxRecoveries?: number;
+    nowEpochSeconds?: number;
+  },
+): Promise<ScheduledSecretQuarantineCleanupSummary> {
+  if (!input.actorUserId || input.actorUserId.length > 160) {
+    throw new TypeError("A trusted scheduled cleanup actor is required.");
+  }
+  const maxRecoveries = input.maxRecoveries ?? 25;
+  if (!Number.isSafeInteger(maxRecoveries) || maxRecoveries < 1 || maxRecoveries > 25) {
+    throw new TypeError("maxRecoveries must be between 1 and 25.");
+  }
+  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(now) || now < 0) {
+    throw new TypeError("Invalid scheduled cleanup timestamp.");
+  }
+
+  const candidates = await db.prepare(
+    `SELECT secret_kind,credential_reference FROM (
+       SELECT 'workload' AS secret_kind,credential_reference,last_failure_epoch_seconds
+       FROM agent_workload_secret_quarantine WHERE status='pending'
+       UNION ALL
+       SELECT 'verifier' AS secret_kind,credential_reference,last_failure_epoch_seconds
+       FROM agent_verifier_secret_quarantine WHERE status='pending'
+     )
+     ORDER BY last_failure_epoch_seconds,secret_kind,credential_reference
+     LIMIT ?`,
+  ).bind(maxRecoveries).all<PendingSecretQuarantineCandidate>();
+
+  const summary: ScheduledSecretQuarantineCleanupSummary = {
+    examined: (candidates.results ?? []).length,
+    recovered: 0,
+    alreadyRecovered: 0,
+    inProgress: 0,
+    notFound: 0,
+    failed: 0,
+  };
+
+  for (const candidate of candidates.results ?? []) {
+    try {
+      const idempotencyKey = await scheduledIdempotencyKey(
+        candidate.secret_kind,
+        candidate.credential_reference,
+      );
+      const result = candidate.secret_kind === "workload"
+        ? await retryAgentWorkloadSecretQuarantineCleanup(db, stores.workload, {
+            credentialReference: candidate.credential_reference,
+            actorUserId: input.actorUserId,
+            idempotencyKey,
+            nowEpochSeconds: now,
+          })
+        : await retryAgentVerifierSecretQuarantineCleanup(db, stores.verifier, {
+            credentialReference: candidate.credential_reference,
+            actorUserId: input.actorUserId,
+            idempotencyKey,
+            nowEpochSeconds: now,
+          });
+
+      if (result.status === "recovered") summary.recovered += 1;
+      else if (result.status === "already_recovered") summary.alreadyRecovered += 1;
+      else if (result.status === "in_progress") summary.inProgress += 1;
+      else summary.notFound += 1;
+    } catch {
+      summary.failed += 1;
+    }
+  }
+  return summary;
+}
