@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { runScheduledSecretQuarantineCleanup, type ScheduledSecretQuarantineCleanupSummary } from "../src/lib/agents/run-scheduled-secret-quarantine-cleanup.server";
 import { retryAgentWorkloadSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-workload-secret-quarantine-cleanup.server";
 import { retryAgentVerifierSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-verifier-secret-quarantine-cleanup.server";
+import { D1AgentVerifierSecretEnvelopeDeleter, D1AgentWorkloadSecretEnvelopeDeleter } from "../src/lib/agents/d1-agent-workload-secret-envelope-store.server";
 import {
   claimAgentSecretQuarantineCleanupLease,
   releaseAgentSecretQuarantineCleanupLease,
@@ -124,6 +125,37 @@ describe("agent secret quarantine cleanup leases", () => {
       expect(result).toEqual({status:"already_recovered"});
       expect(deleteCalls).toBe(0);
     }
+  });
+
+  test("key-independent D1 envelope deleters are idempotent for both credential families", async () => {
+    db = new Database(":memory:");
+    db.exec(`
+      CREATE TABLE agent_workload_secret_envelopes (credential_reference TEXT PRIMARY KEY);
+      CREATE TABLE agent_verifier_secret_envelopes (credential_reference TEXT PRIMARY KEY);
+      INSERT INTO agent_workload_secret_envelopes VALUES ('workload:keyless/v1');
+      INSERT INTO agent_verifier_secret_envelopes VALUES ('verifier:keyless/v1');
+    `);
+    const adapter = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const statement = {
+          bind(...next: unknown[]) { values = next; return statement; },
+          async run() {
+            const result = db!.query(sql).run(...(values as never[]));
+            return {success:true,meta:{changes:result.changes}};
+          },
+        };
+        return statement;
+      },
+    } as unknown as D1Database;
+    const workload = new D1AgentWorkloadSecretEnvelopeDeleter(adapter);
+    const verifier = new D1AgentVerifierSecretEnvelopeDeleter(adapter);
+    await workload.delete({reference:"workload:keyless/v1"});
+    await workload.delete({reference:"workload:keyless/v1"});
+    await verifier.delete({reference:"verifier:keyless/v1"});
+    await verifier.delete({reference:"verifier:keyless/v1"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_workload_secret_envelopes").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_verifier_secret_envelopes").get()).toEqual({count:0});
   });
 
   test("rejects invalid lease durations and timestamps", async () => {
