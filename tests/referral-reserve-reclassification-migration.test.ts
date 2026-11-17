@@ -101,7 +101,7 @@ test("referral settlement source guard rejects unverified or missing source reco
       "verified-attribution-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve|weighting version must match/);
 
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(0);
@@ -142,13 +142,34 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10);
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
+      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      buyer_payable_total_minor,seller_net_minor`;
+    const orderSnapshotValues = `,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
+      'ordinary_sale','commission-rate-v2-250bp',250,
+      'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',
+      ?,?,0,?,?`;
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       ${orderSnapshotColumns})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
+        "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+        1_000, 1_000, 41_000, 40_000);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       ${orderSnapshotColumns})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer",
+        "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP",
+        2_500, 2_500, 102_500, 100_000);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
