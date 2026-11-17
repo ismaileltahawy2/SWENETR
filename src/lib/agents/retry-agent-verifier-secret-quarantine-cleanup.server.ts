@@ -48,8 +48,9 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
 
     try {
       await secretStore.delete({ reference: input.credentialReference });
-    } catch {
-      await recordAgentVerifierSecretQuarantine(db, {
+    } catch (deleteError) {
+      try {
+        await recordAgentVerifierSecretQuarantine(db, {
         credentialReference: input.credentialReference,
         verifierId: row.verifier_id,
         verifierVersion: row.verifier_version,
