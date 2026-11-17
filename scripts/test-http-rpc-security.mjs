@@ -2926,6 +2926,59 @@ INSERT INTO orders (
     throw new Error("Committed V3 settlement replay duplicated or lost a settlement destination/TAHAWY hold: " + committedV3ReplayState);
   }
 
+  // Lose the acknowledgement after the V3 settlement commit itself, then
+  // replay the exact owner RPC and prove it resolves to the single durable write.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", `
+    INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+    VALUES ('rpc-product-v3-lost-ack','rpc-merchant-a','RPC V3 lost acknowledgement fixture',1000,'EGP',4,'active');
+    INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+      customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+      commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+      commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+      commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+      seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+    ) VALUES (
+      'rpc-order-v3-lost-ack','rpc-product-v3-lost-ack','rpc-merchant-a',
+      'RPC V3 lost acknowledgement customer','01000000083','Local test only',1,1000,1000,1000,'EGP',
+      'accepted','pending','rpc-customer-v3','registration-tree-v2-parent-double-child',1,
+      'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+      'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+      'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+    );
+  `]);
+  const lostAckV3Fulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-v3-lost-ack", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (lostAckV3Fulfillment.response.status >= 500
+    || !(lostAckV3Fulfillment.okValue?.t === 2 && lostAckV3Fulfillment.okValue?.s === 2)) {
+    throw new Error("V3 lost-ack fixture did not fulfill: HTTP " + lostAckV3Fulfillment.response.status + " " + lostAckV3Fulfillment.body.slice(0, 1200));
+  }
+  const lostAckV3Settlement = await postServerFunctionDropResponseAfterHeaders(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-lost-ack" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (!lostAckV3Settlement.responseHeadersReceived || lostAckV3Settlement.status >= 500) {
+    throw new Error("V3 settlement acknowledgement-loss simulation did not complete the owner Worker RPC: " + JSON.stringify(lostAckV3Settlement));
+  }
+  const lostAckV3SettlementRetry = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-lost-ack" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (lostAckV3SettlementRetry.response.status >= 500
+    || lostAckV3SettlementRetry.okValue?.s !== 2
+    || lostAckV3SettlementRetry.okValue?.d?.repeated !== true) {
+    throw new Error("Exact V3 settlement retry after lost acknowledgement did not return the committed settlement: HTTP "
+      + lostAckV3SettlementRetry.response.status + " " + lostAckV3SettlementRetry.body.slice(0, 1200));
+  }
+  const lostAckV3State = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_pool_transfers t JOIN commission_referral_v3_settlements s ON s.id=t.settlement_id WHERE s.order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-lost-ack')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_holds WHERE order_id='rpc-order-v3-lost-ack')||'|'||(SELECT status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-v3-lost-ack' AND r.bucket_key='referral' LIMIT 1);"]);
+  if (!/1\\|[0-9]+\\|[1-9][0-9]*\\|1\\|reserved/.test(lostAckV3State)) {
+    throw new Error("Lost-ack V3 settlement retry duplicated or partially wrote destinations or released the reserve: " + lostAckV3State);
+  }
+  console.log("[http-rpc-security] V3 settlement committed, its HTTP acknowledgement was discarded, and exact owner-RPC replay returned the existing held settlement with reserve unchanged.");
+
   // Race two independent authenticated Worker RPC requests against the same
   // newly fulfilled allocation before either settlement has been prepared.
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", `
