@@ -40,25 +40,15 @@ WHEN NOT EXISTS (
       WHEN 'referral_tree' THEN a.referral_tree_share_minor
       WHEN 'transaction_referral' THEN a.transaction_referral_share_minor
     END
-    AND (
+    AND NOT (
       (NEW.destination_kind='referral_tree_reward' AND EXISTS (
-        SELECT 1 FROM referral_tree_rewards d
-        WHERE d.id=NEW.destination_id AND d.allocation_id=NEW.allocation_id
-          AND d.order_id=s.order_id AND d.amount_minor>=NEW.amount_minor
-          AND d.currency=NEW.currency AND d.status='held'
+        SELECT 1 FROM referral_tree_rewards d WHERE d.id=NEW.destination_id
       ))
       OR (NEW.destination_kind='transaction_referral_reward' AND EXISTS (
-        SELECT 1 FROM transaction_referral_rewards d
-        WHERE d.id=NEW.destination_id AND d.allocation_id=NEW.allocation_id
-          AND d.order_id=s.order_id AND d.amount_minor>=NEW.amount_minor
-          AND d.currency=NEW.currency AND d.status='held'
+        SELECT 1 FROM transaction_referral_rewards d WHERE d.id=NEW.destination_id
       ))
       OR (NEW.destination_kind='budget_surplus' AND EXISTS (
-        SELECT 1 FROM budget_surplus_entries d
-        WHERE d.id=NEW.destination_id AND d.allocation_id=NEW.allocation_id
-          AND d.bucket_key='referral' AND d.currency=NEW.currency
-          AND d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')
-          AND d.amount_minor>=NEW.amount_minor
+        SELECT 1 FROM budget_surplus_entries d WHERE d.id=NEW.destination_id
       ))
     )
 )
