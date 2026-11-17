@@ -85,7 +85,18 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
         input.idempotencyKey,now,
       ),
     ]);
-    if ((results[0]?.meta?.changes ?? 0) === 1) return { status: "recovered" };
+    if (!Array.isArray(results) || results.length !== 2 ||
+        results.some(result => result.success !== true ||
+          !Number.isSafeInteger(result.meta?.changes) ||
+          (result.meta.changes !== 0 && result.meta.changes !== 1))) {
+      throw new Error("Quarantine recovery and audit batch was not confirmed by D1.");
+    }
+    if (results[0].meta.changes === 1) {
+      if (results[1].meta.changes !== 1) {
+        throw new Error("Quarantine recovery audit event was not confirmed by D1.");
+      }
+      return { status: "recovered" };
+    }
     const latest = await db.prepare(
       "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
     ).bind(input.credentialReference).first<{status:string}>();
