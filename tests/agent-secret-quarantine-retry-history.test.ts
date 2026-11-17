@@ -15,6 +15,7 @@ describe("quarantine retry history invariants", () => {
       db.exec(read("0226_agent_verifier_secret_quarantine.sql"));
       db.exec(read("0242_agent_verifier_secret_quarantine_guards.sql"));
       db.exec(read("0243_agent_secret_quarantine_recovery_time_guard.sql"));
+      db.exec(read("0244_agent_secret_quarantine_cleanup_leases.sql"));
       db.exec(`
         CREATE TABLE agent_audit_events (
           event_id TEXT PRIMARY KEY,
