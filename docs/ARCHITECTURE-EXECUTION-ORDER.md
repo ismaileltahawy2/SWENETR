@@ -1297,3 +1297,10 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 
 - The local-only D1 harness now includes a post-migration foreign-key violation assertion and checks the effective SQL bodies of two high-risk triggers (reserve terminal-state and stockout notification identity), not just their names.
 - This is a test-harness source change only. It has not been executed. The next validation gate must run `bun run test:d1:local` in an isolated local environment and verify the exact Wrangler output/parser behavior before relying on it.
+
+
+### Order lifecycle transaction boundaries — 2026-11-17
+
+- Source review of `commerce.functions.ts` maps restock, placement, acceptance, cancellation and fulfillment around conditional writes, append-only events, failure sentinels and a single D1 batch per critical command.
+- Preserve this atomic command boundary while extracting bounded-context planners and read-only replay verification. Do not split order fulfillment and commission writes into independent asynchronous operations without an outbox/idempotency/compensation design.
+- The current fulfillment writer still persists the 50/20/20/10 split. The latest single-20% referral-pool direction remains a P0 policy/version gate. V3 fulfillment also requires a customer account ID when enabled; guest-checkout behavior needs explicit acceptance.
