@@ -69,8 +69,8 @@ describe("verifier secret quarantine durable guards", () => {
       reasonCode:"provision_cleanup_failed" as const,
     };
 
-    await recordAgentVerifierSecretQuarantine(adapter,input,{nowEpochSeconds:120});
-    await recordAgentVerifierSecretQuarantine(adapter,input,{nowEpochSeconds:100});
+    await recordAgentVerifierSecretQuarantine(adapter,{...input,nowEpochSeconds:120});
+    await recordAgentVerifierSecretQuarantine(adapter,{...input,nowEpochSeconds:100});
     expect(db.query(`
       SELECT verifier_id,verifier_version,status,cleanup_attempts,
         first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code
