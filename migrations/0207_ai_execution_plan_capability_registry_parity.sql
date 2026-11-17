@@ -5,14 +5,28 @@
 DROP TRIGGER IF EXISTS trg_ai_execution_plan_content_guard;
 CREATE TRIGGER trg_ai_execution_plan_content_guard
 BEFORE INSERT ON ai_task_execution_plans
-WHEN json_extract(NEW.plan_json,'$.schemaVersion')<>1
-  OR json_type(NEW.plan_json,'$.steps')<>'array'
+WHEN json_valid(NEW.plan_json) IS NOT 1
+  OR json_type(NEW.plan_json) IS NOT 'object'
+  OR json_type(NEW.plan_json,'$.schemaVersion') IS NOT 'integer'
+  OR json_extract(NEW.plan_json,'$.schemaVersion') IS NOT 1
+  OR json_type(NEW.plan_json,'$.steps') IS NOT 'array'
   OR json_array_length(NEW.plan_json,'$.steps') NOT BETWEEN 1 AND 30
-  OR json_extract(NEW.plan_json,'$.planId')<>NEW.plan_id
-  OR json_extract(NEW.plan_json,'$.taskId')<>NEW.task_id
-  OR json_extract(NEW.plan_json,'$.tenantId')<>NEW.tenant_id
-  OR json_extract(NEW.plan_json,'$.policyVersion')<>NEW.policy_version
-  OR json_extract(NEW.plan_json,'$.planDigest')<>NEW.plan_digest
+  OR json_type(NEW.plan_json,'$.planId') IS NOT 'text'
+  OR json_extract(NEW.plan_json,'$.planId') IS NOT NEW.plan_id
+  OR json_type(NEW.plan_json,'$.taskId') IS NOT 'text'
+  OR json_extract(NEW.plan_json,'$.taskId') IS NOT NEW.task_id
+  OR json_type(NEW.plan_json,'$.tenantId') IS NOT 'text'
+  OR json_extract(NEW.plan_json,'$.tenantId') IS NOT NEW.tenant_id
+  OR json_type(NEW.plan_json,'$.policyVersion') IS NOT 'text'
+  OR json_extract(NEW.plan_json,'$.policyVersion') IS NOT NEW.policy_version
+  OR json_type(NEW.plan_json,'$.planDigest') IS NOT 'text'
+  OR json_extract(NEW.plan_json,'$.planDigest') IS NOT NEW.plan_digest
+  OR json_type(NEW.plan_json,'$.createdAt') IS NOT 'text'
+  OR (SELECT count(*) FROM json_each(NEW.plan_json)) <> 8
+  OR EXISTS (
+    SELECT 1 FROM json_each(NEW.plan_json) field
+    WHERE field.key NOT IN ('schemaVersion','planId','taskId','tenantId','policyVersion','steps','createdAt','planDigest')
+  )
   OR EXISTS (
     SELECT 1
     FROM json_each(NEW.plan_json,'$.steps') step
