@@ -91,7 +91,11 @@ function canonicalGrant(grant: Omit<AgentDelegationGrantV2, "grantDigest">): str
         tenantId: resource.tenantId,
         expectedVersion: resource.expectedVersion ?? null,
       }))
-      .sort((a, b) => resourceKey(a).localeCompare(resourceKey(b))),
+      .sort((a, b) => {
+        const left = resourceKey(a);
+        const right = resourceKey(b);
+        return left < right ? -1 : left > right ? 1 : 0;
+      }),
     capabilityIds: [...grant.capabilityIds].sort(),
     modeCeiling: grant.modeCeiling,
     riskCeiling: grant.riskCeiling,
