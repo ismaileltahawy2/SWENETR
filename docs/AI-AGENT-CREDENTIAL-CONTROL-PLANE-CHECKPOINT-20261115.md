@@ -230,3 +230,12 @@ Additional end-to-end coverage:
 - [x] The endpoint and UI are covered by contract assertions. Implementation commits: `8ae8d70df8cc906c41209ec7687efd74df8ac03a` and `b432f8cc9edbd8a7c6e51c348d80cddf1270700a` — CircleCI verify passed.
 - [ ] Contract regression `d5888051464c745def6a07ef36ed302c1240dcc4` — CI pending at checkpoint.
 - [ ] No production root key or Cloudflare binding is configured, no production D1 migration is applied, and no external verifier has received a live credential.
+
+
+## Workload cleanup quarantine — 2026-11-17
+
+- [x] Added durable workload-secret quarantine for provisioning and revocation cleanup failures; reference-only metadata, immutable identity, monotonic retry state and retained history.
+- [x] Added explicit server-side retry cleanup and audited pending-to-recovered transition; repeated revocation now completes an existing pending quarantine.
+- [x] Tests cover failed deletion, failed audit atomic rollback, retry attempts, recovery, idempotent replay and immutable/no-regression guards.
+- [x] Exact code/test commit `13e247f903cbfe3e1f578f76500293ccde761a98` and documentation commit `da7f7cd7ca25ab22a7aea5cb6e821c04b8d5bebb` passed CircleCI verify.
+- [ ] No automatic cleanup scheduler/public endpoint, production migration, live secret binding, or deployment is enabled.
