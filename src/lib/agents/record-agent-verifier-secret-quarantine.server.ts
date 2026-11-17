@@ -52,7 +52,7 @@ export async function recordAgentVerifierSecretQuarantine(
   });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
   const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
-  const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
+  const leaseNow = leaseNowOverride ?? null;
 
   // Keep retry updates separate from inserts so the database can reject REPLACE
   // without breaking legitimate retries. A fenced confirmation UPDATE gates audit.
@@ -67,7 +67,7 @@ export async function recordAgentVerifierSecretQuarantine(
          AND (?=0 OR EXISTS (
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
-             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          ))`,
     ).bind(
       now,input.credentialReference,input.verifierId,input.verifierVersion,
@@ -83,7 +83,7 @@ export async function recordAgentVerifierSecretQuarantine(
        ) AND (?=0 OR EXISTS (
          SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
          WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
-           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
        ))`,
     ).bind(
       input.credentialReference,input.verifierId,input.verifierVersion,input.credentialVersion,
@@ -96,7 +96,7 @@ export async function recordAgentVerifierSecretQuarantine(
          AND (?=0 OR EXISTS (
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='verifier' AND lease.credential_reference=?
-             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          ))`,
     ).bind(
       input.credentialReference,input.verifierId,input.verifierVersion,input.credentialVersion,input.reasonCode,
