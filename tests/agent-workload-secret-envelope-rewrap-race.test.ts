@@ -382,6 +382,70 @@ describe("credential envelope root-key rewrap race safety", () => {
       .rejects.toThrow("Verifier envelope rewrap batch returned an inconsistent row replacement result");
   });
 
+  test("rolls back the entire rewrap batch when replacement insertion fails", async () => {
+    const oldKey = crypto.getRandomValues(new Uint8Array(32));
+    const newKey = crypto.getRandomValues(new Uint8Array(32));
+    const db = makeD1Adapter(sqlite);
+    const workloadReference = "swenetr/agent-workloads/rewrap-rollback/v1";
+    const verifierReference = "swenetr/agent-verifiers/rewrap-rollback/v1";
+    const oldWorkload = new D1AgentWorkloadSecretEnvelopeStore(db, {
+      rootKeyId: "rewrap-rollback-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    const oldVerifier = new D1AgentVerifierSecretEnvelopeStore(db, {
+      rootKeyId: "rewrap-rollback-old",
+      rootKeyBase64Url: encode(oldKey),
+    });
+    await oldWorkload.put({
+      reference: workloadReference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      workloadId: "workload:rewrap-rollback",
+      agentId: "agent:rewrap-rollback",
+      credentialVersion: 1,
+    });
+    await oldVerifier.put({
+      reference: verifierReference,
+      secret: crypto.getRandomValues(new Uint8Array(32)),
+      verifierId: "verifier:rewrap-rollback",
+      verifierVersion: "v1",
+      verifierGrantId: "grant:rewrap-rollback",
+      attemptId: "attempt:rewrap-rollback",
+      effectId: "effect:rewrap-rollback",
+      credentialVersion: 1,
+    });
+
+    sqlite.exec(`CREATE TRIGGER reject_workload_rewrap_insert
+      BEFORE INSERT ON agent_workload_secret_envelopes
+      WHEN NEW.root_key_id='rewrap-rollback-new'
+      BEGIN SELECT RAISE(ABORT,'injected workload rewrap insert failure'); END;`);
+    sqlite.exec(`CREATE TRIGGER reject_verifier_rewrap_insert
+      BEFORE INSERT ON agent_verifier_secret_envelopes
+      WHEN NEW.root_key_id='rewrap-rollback-new'
+      BEGIN SELECT RAISE(ABORT,'injected verifier rewrap insert failure'); END;`);
+
+    const nextKeySource = {
+      rootKeyId: "rewrap-rollback-new",
+      rootKeyBase64Url: encode(newKey),
+      previousRootKeys: { "rewrap-rollback-old": encode(oldKey) },
+    };
+    const nextWorkload = new D1AgentWorkloadSecretEnvelopeStore(db, nextKeySource);
+    const nextVerifier = new D1AgentVerifierSecretEnvelopeStore(db, nextKeySource);
+
+    await expect(nextWorkload.rewrapBatch(10)).rejects.toThrow("injected workload rewrap insert failure");
+    await expect(nextVerifier.rewrapBatch(10)).rejects.toThrow("injected verifier rewrap insert failure");
+
+    expect(sqlite.query("SELECT root_key_id FROM agent_workload_secret_envelopes WHERE credential_reference=?")
+      .get(workloadReference)).toEqual({ root_key_id: "rewrap-rollback-old" });
+    expect(sqlite.query("SELECT root_key_id FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+      .get(verifierReference)).toEqual({ root_key_id: "rewrap-rollback-old" });
+    expect(await inspectAgentEnvelopeRootKeyRetirement(db, ["rewrap-rollback-old"])).toEqual([{
+      rootKeyId: "rewrap-rollback-old",
+      workloadEnvelopeCount: 1,
+      verifierEnvelopeCount: 1,
+      eligibleForRetirement: false,
+    }]);
+  });
+
   test("reports remaining legacy references even when a rewrap selection returns no rows", async () => {
     const oldKey = crypto.getRandomValues(new Uint8Array(32));
     const newKey = crypto.getRandomValues(new Uint8Array(32));
