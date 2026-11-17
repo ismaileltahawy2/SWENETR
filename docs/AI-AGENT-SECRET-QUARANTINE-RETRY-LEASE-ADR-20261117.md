@@ -219,3 +219,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [ ] CI execution is pending; this regression has not been run locally in Bun.
 
 - [x] The initial verifier revocation's durable-quarantine success diagnostic also includes the opaque reference, keeping both the "persistence failed" and "persistence succeeded" outcomes actionable.
+
+### Require explicit D1 confirmation before deleting revoked credential secrets — 2026-11-17
+
+- [x] Both workload and verifier revocation paths previously trusted the first batch result's affected-row count without checking the D1 `success` flag, the result count, or whether the matching audit insert was confirmed. A malformed/failed result carrying `changes: 1` could therefore allow external secret deletion despite an unconfirmed revocation-and-audit transaction.
+- [x] Both paths now require exactly two successful D1 results, safe affected-row counts of 0 or 1, and matching update/audit outcomes before proceeding to secret deletion.
+- [x] Added regression tests for both credential families where D1 reports `success: false` alongside `changes: 1`; the tests assert no external delete occurs and the identity remains active.
+- [ ] CI execution remains required; local Bun and hosted D1 are unverified.
