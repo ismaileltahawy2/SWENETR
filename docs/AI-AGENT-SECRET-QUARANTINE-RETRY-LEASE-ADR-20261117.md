@@ -283,3 +283,5 @@ These references support the transaction and statement-order assumptions in the 
 
 
 Lease helper input validation now rejects whitespace-only credential references and release tokens, invalid secret kinds, and oversized release tokens before any D1 access or token hashing. Regression assertions cover the whitespace reference and malformed release inputs.
+
+The claim path applies the same nonblank credential-reference validation as release, preventing whitespace-only keys from reaching D1.
