@@ -232,6 +232,13 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       VALUES ('workload:scheduled:2','workload:two','agent:two',1,'provision_cleanup_failed',
        'pending',1,102,102,'secret_store_delete_failed')
     `).run();
+    db.query(`
+      INSERT INTO agent_verifier_secret_quarantine
+      (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
+       cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
+      VALUES ('verifier:scheduled:2','verifier:two','1.0.0',1,'provision_cleanup_failed',
+       'pending',1,103,103,'secret_store_delete_failed')
+    `).run();
 
     const deleted: string[] = [];
     const leaseExpiries: number[] = [];
@@ -256,19 +263,20 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
             "SELECT lease_expires_at_epoch_seconds AS expiry FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
           ).get(reference) as {expiry:number};
           leaseExpiries.push(lease.expiry);
+          if (reference === "verifier:scheduled:2") throw new Error("verifier secret store unavailable");
         }},
-      },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:3});
+      },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4});
     } finally {
       Date.now = originalDateNow;
     }
 
     expect(summary).toEqual({
-      examined:3,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:1,
+      examined:4,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:2,
     });
     expect(deleted).toEqual([
-      "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2",
+      "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2","verifier:scheduled:2",
     ]);
-    expect(leaseExpiries).toEqual([320,520,520]);
+    expect(leaseExpiries).toEqual([320,520,520,520]);
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
@@ -282,6 +290,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
       .toEqual({count:2});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.workload_secret_quarantined' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type='agent.verifier_secret_quarantined' AND actor_principal_type='service' AND actor_principal_id='swenetr-agent-secret-quarantine-cleanup'").get())
       .toEqual({count:1});
   });
 
