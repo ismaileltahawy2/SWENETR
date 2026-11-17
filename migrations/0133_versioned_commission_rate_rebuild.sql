@@ -313,3 +313,10 @@ WHEN OLD.status IN ('payable', 'paid') AND NEW.status IS NOT OLD.status
 BEGIN
   SELECT RAISE(ABORT, 'commission allocation payout status is immutable until reviewed payout controls exist');
 END;
+
+CREATE TRIGGER trg_commission_allocations_no_direct_payout_insert
+BEFORE INSERT ON commission_allocations
+WHEN NEW.status IN ('payable', 'paid')
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations must be created pending and paid only through reviewed payout controls');
+END;
