@@ -204,3 +204,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Added a SQLite-backed regression test for both workload and verifier quarantine recorders.
 - [x] The test retries at a timestamp earlier than the original failure and asserts that `first_failure_epoch_seconds` remains immutable, `last_failure_epoch_seconds` never regresses, `cleanup_attempts` increments once per confirmed failed retry, and one audit event is appended per recorded attempt.
 - [ ] This is test coverage only at this point; CI must execute it before the invariant is marked tested.
+
+### Preserve failed references in scheduled cleanup summaries — 2026-11-17
+
+- [x] The scheduled coordinator caught per-candidate retry errors and reduced them to a numeric `failed` count. This discarded the opaque credential reference even though the retry service included it in its diagnostic, leaving operators unable to identify which pending row needs reconciliation from the returned summary.
+- [x] The summary now includes a `failedReferences` list containing the secret family and opaque reference for each failed candidate. It does not include secret material or raw provider error text.
+- [x] Updated the bounded cross-family scheduler regression to assert that both failed workload and verifier references survive into the summary.
+- [ ] Awaiting CI execution; no local Bun run or hosted D1 verification is claimed.
