@@ -249,3 +249,10 @@ The expiry predicate uses a recovery timestamp captured after the external delet
 
 
 Lease release is best-effort after the quarantine row and its recovery audit are durably confirmed. If release fails after that point, the retry helper preserves the confirmed `recovered` result and leaves the stale lease for expiry pruning; it does not report a false cleanup failure. If recovery was not confirmed, release errors continue to propagate. Regression coverage exercises this behavior for both secret families.
+
+
+## 2026-11-17 Addendum — Fence failure metadata writes
+
+Retry workers now pass their raw lease token and a failure-time timestamp into the quarantine metadata recorder. The recorder hashes the token and applies the same lease-family, credential-reference, token-digest, and unexpired-lease predicate to its pending-row UPDATE, conditional INSERT, and quarantine audit INSERT. This keeps the complete retry-metadata batch fenced at commit time. Provisioning/revocation paths that record a first quarantine without holding a retry lease continue to use the unfenced default path.
+
+If an expired worker's secret deletion fails after another worker has replaced its lease, the old worker cannot increment `cleanup_attempts`, move `last_failure_epoch_seconds`, or append a quarantine audit event. The failure remains surfaced with the credential reference so an operator can investigate, while the current lease owner remains responsible for the pending row. Regression coverage exercises both workload and verifier families and confirms that stale failure writes do not mutate retry metadata before the new owner completes recovery.
