@@ -506,8 +506,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     const deleted: string[] = [];
     const leaseDurations: number[] = [];
     const leaseClaimTimes: number[] = [];
-    let summary: ScheduledSecretQuarantineCleanupSummary | undefined;
-    summary = await runScheduledSecretQuarantineCleanup(adapter,{
+    const schedulerStartedAt = (db.query("SELECT unixepoch() AS now").get() as {now:number}).now;
+    const summary: ScheduledSecretQuarantineCleanupSummary = await runScheduledSecretQuarantineCleanup(adapter,{
         workload:{async delete({reference}) {
           deleted.push(reference);
           const lease = db!.query(
@@ -536,7 +536,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2","verifier:scheduled:2",
     ]);
     expect(leaseDurations).toEqual([120,120,120,120]);
-    expect(leaseClaimTimes).toEqual([...leaseClaimTimes].sort((a,b)=>a-b));
+    const schedulerFinishedAt = (db.query("SELECT unixepoch() AS now").get() as {now:number}).now;
+    expect(leaseClaimTimes.every(claimedAt => claimedAt >= schedulerStartedAt && claimedAt <= schedulerFinishedAt)).toBe(true);
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
