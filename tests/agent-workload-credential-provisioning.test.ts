@@ -471,6 +471,40 @@ describe("owner-mediated workload credential provisioning primitive", () => {
       });
   });
 
+  test("retries provision cleanup from durable quarantine and retains recovery audit", async () => {
+    const partialStore:AgentWorkloadSecretStore={
+      async put({reference,secret}) { secrets.set(reference,secret.slice()); throw new Error("lost put acknowledgement"); },
+      async delete() { throw new Error("temporary delete failure"); },
+    };
+    await expect(provisionAgentWorkloadCredential(makeD1Adapter(sqlite),partialStore,{
+      agentId:"agent:provision-test",issuer:"swenetr-agent-issuer",audience:"swenetr-agent-runtime",
+      actorUserId:"owner:test",idempotencyKey:"provision-quarantine-retry-0001",
+    })).rejects.toThrow("durably recorded");
+    const reference=sqlite.query("SELECT credential_reference FROM agent_workload_secret_quarantine LIMIT 1").get() as {credential_reference:string};
+    const failedRetryStore={async delete(){throw new Error("still unavailable");}};
+    await expect(retryAgentWorkloadSecretQuarantineCleanup(makeD1Adapter(sqlite),failedRetryStore,{
+      credentialReference:reference.credential_reference,actorUserId:"owner:test",
+      idempotencyKey:"quarantine-retry-failed-0001",nowEpochSeconds:100,
+    })).rejects.toThrow("retry metadata was updated");
+    expect(sqlite.query("SELECT cleanup_attempts,last_failure_epoch_seconds,status FROM agent_workload_secret_quarantine WHERE credential_reference=?")
+      .get(reference.credential_reference)).toEqual({cleanup_attempts:2,last_failure_epoch_seconds:100,status:"pending"});
+
+    const recovered=await retryAgentWorkloadSecretQuarantineCleanup(makeD1Adapter(sqlite),store,{
+      credentialReference:reference.credential_reference,actorUserId:"owner:test",
+      idempotencyKey:"quarantine-retry-success-0001",nowEpochSeconds:101,
+    });
+    expect(recovered).toEqual({status:"recovered"});
+    expect(secrets.has(reference.credential_reference)).toBe(false);
+    expect(sqlite.query("SELECT status,recovered_at_epoch_seconds,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference=?")
+      .get(reference.credential_reference)).toEqual({status:"recovered",recovered_at_epoch_seconds:101,cleanup_attempts:2});
+    expect(await retryAgentWorkloadSecretQuarantineCleanup(makeD1Adapter(sqlite),store,{
+      credentialReference:reference.credential_reference,actorUserId:"owner:test",
+      idempotencyKey:"quarantine-retry-replay-0001",nowEpochSeconds:102,
+    })).toEqual({status:"already_recovered"});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type='agent.workload_secret_quarantine_recovered'")
+      .get(reference.credential_reference)).toEqual({count:1});
+  });
+
   test("does not provision for an inactive or unknown agent", async () => {
     await expect(provisionAgentWorkloadCredential(
       makeD1Adapter(sqlite), store, {
@@ -593,6 +627,8 @@ describe("workload credential revocation", () => {
     });
     expect(retried.status).toBe("already_inactive");
     expect(secrets.has(issued.credentialReference)).toBe(false);
+    expect(sqlite.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference=?")
+      .get(issued.credentialReference)).toEqual({status:"recovered"});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE entity_id=? AND event_type='agent.workload_credential_revoked'").get(issued.workloadId))
       .toEqual({count:1});
   });
