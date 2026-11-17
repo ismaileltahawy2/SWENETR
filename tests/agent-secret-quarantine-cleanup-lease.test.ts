@@ -316,6 +316,41 @@ describe("agent secret quarantine cleanup leases", () => {
     }
   });
 
+  test("claims production leases using D1 time and preserves deterministic overrides", async () => {
+    db = new Database(":memory:");
+    db.exec(readFileSync(join(import.meta.dir, "../migrations/0244_agent_secret_quarantine_cleanup_leases.sql"), "utf8"));
+    const adapter = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        const statement = {
+          bind(...next: unknown[]) { values = next; return statement; },
+          async run() {
+            const result = db!.query(sql).run(...(values as never[]));
+            return { success: true, meta: { changes: result.changes } };
+          },
+        };
+        return statement;
+      },
+    } as unknown as D1Database;
+    const token = await claimAgentSecretQuarantineCleanupLease(adapter, {
+      secretKind: "workload", credentialReference: "secret:database-clock-claim",
+    });
+    expect(token).toEqual(expect.any(String));
+    const productionLease = db.query(
+      "SELECT lease_expires_at_epoch_seconds-claimed_at_epoch_seconds AS duration FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+    ).get("secret:database-clock-claim") as {duration:number};
+    expect(productionLease.duration).toBe(120);
+
+    const deterministicToken = await claimAgentSecretQuarantineCleanupLease(adapter, {
+      secretKind: "verifier", credentialReference: "secret:deterministic-claim", nowEpochSeconds: 500,
+    });
+    expect(deterministicToken).toEqual(expect.any(String));
+    const deterministicLease = db.query(
+      "SELECT lease_expires_at_epoch_seconds,claimed_at_epoch_seconds FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+    ).get("secret:deterministic-claim") as {lease_expires_at_epoch_seconds:number;claimed_at_epoch_seconds:number};
+    expect(deterministicLease).toEqual({lease_expires_at_epoch_seconds:620,claimed_at_epoch_seconds:500});
+  });
+
   test("uses the database clock for lease expiry when production callers omit test overrides", async () => {
     db = new Database(":memory:");
     db.exec(`
@@ -469,33 +504,32 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     `).run();
 
     const deleted: string[] = [];
-    const leaseExpiries: number[] = [];
-    const originalDateNow = Date.now;
-    let clockMilliseconds = 200_000;
-    Date.now = () => clockMilliseconds;
+    const leaseDurations: number[] = [];
+    const leaseClaimTimes: number[] = [];
     let summary: ScheduledSecretQuarantineCleanupSummary | undefined;
     try {
       summary = await runScheduledSecretQuarantineCleanup(adapter,{
         workload:{async delete({reference}) {
           deleted.push(reference);
           const lease = db!.query(
-            "SELECT lease_expires_at_epoch_seconds AS expiry FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
-          ).get(reference) as {expiry:number};
-          leaseExpiries.push(lease.expiry);
-          if (reference === "workload:scheduled:1") clockMilliseconds = 400_000;
+            "SELECT lease_expires_at_epoch_seconds AS expiry,claimed_at_epoch_seconds AS claimed FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+          ).get(reference) as {expiry:number;claimed:number};
+          leaseDurations.push(lease.expiry - lease.claimed);
+          leaseClaimTimes.push(lease.claimed);
           if (reference === "workload:scheduled:2") throw new Error("secret store unavailable");
         }},
         verifier:{async delete({reference}) {
           deleted.push(reference);
           const lease = db!.query(
-            "SELECT lease_expires_at_epoch_seconds AS expiry FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
-          ).get(reference) as {expiry:number};
-          leaseExpiries.push(lease.expiry);
+            "SELECT lease_expires_at_epoch_seconds AS expiry,claimed_at_epoch_seconds AS claimed FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference=?",
+          ).get(reference) as {expiry:number;claimed:number};
+          leaseDurations.push(lease.expiry - lease.claimed);
+          leaseClaimTimes.push(lease.claimed);
           if (reference === "verifier:scheduled:2") throw new Error("verifier secret store unavailable");
         }},
       },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4});
     } finally {
-      Date.now = originalDateNow;
+      // Production lease claims use the SQLite/D1 clock.
     }
 
     expect(summary).toEqual({
@@ -505,7 +539,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     expect(deleted).toEqual([
       "workload:scheduled:1","verifier:scheduled:1","workload:scheduled:2","verifier:scheduled:2",
     ]);
-    expect(leaseExpiries).toEqual([320,520,520,520]);
+    expect(leaseDurations).toEqual([120,120,120,120]);
+    expect(leaseClaimTimes).toEqual([...leaseClaimTimes].sort((a,b)=>a-b));
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
