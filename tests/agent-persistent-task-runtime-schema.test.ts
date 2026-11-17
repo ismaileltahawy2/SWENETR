@@ -1312,130 +1312,33 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({ count: 0 });
   });
 
-  test("resolves quarantined tasks only with verified human reconciliation evidence", async () => {
+  test("deprecated boolean resolver cannot bypass exact reviewer and persisted-snapshot gates", async () => {
     db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
     db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
-    expect(() => db.query("UPDATE agent_tasks SET status='failed' WHERE task_id='task:test'").run()).toThrow();
-    expect(() => db.query("UPDATE agent_tasks SET status='dispatched' WHERE task_id='task:test'").run()).toThrow();
-    const reviewer = {
-      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
-      canReviewTenantTasks: false,
-    };
-    const input = {
-      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
-      reconciliationEvidenceId: "evidence:reconciliation:1",
-      reconciliationEvidenceSha256: "a".repeat(64), idempotencyKey: "review:task:test:idem",
-    };
-    const rejected = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>false);
-    expect(rejected.status).toBe("rejected");
-    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "needs_human_review" });
-    const unauthorized = await resolveAgentTaskReview(makeD1Adapter(db),{
-      ...reviewer,userId:"user:other",
-    },input,async()=>true);
-    expect(unauthorized.status).toBe("not_authorized");
-    const resolved = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async evidence =>
-      evidence.taskId === "task:test" && evidence.missionId === "mission:test" &&
-      evidence.evidenceId === "evidence:reconciliation:1" && evidence.resolution === "failed");
-    expect(resolved.status).toBe("resolved");
-    expect(resolved).toMatchObject({missionAggregateSync:"updated"});
-    expect(db.query("SELECT status FROM agent_missions WHERE mission_id='mission:test'").get())
-      .toEqual({status:"failed"});
-    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get()).toEqual({ status: "failed" });
-    expect(db.query("SELECT resolution,reviewer_user_id FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
-      .toEqual({ resolution: "failed", reviewer_user_id: "user:owner" });
-    const replay = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
-    expect(replay.status).toBe("already_resolved");
-    expect(() => db.query("UPDATE agent_task_review_resolutions SET reason_code='rewritten' WHERE task_id='task:test'").run()).toThrow();
-
-    const now = Math.floor(Date.now()/1000);
-    db.query("INSERT INTO agent_tasks (task_id,mission_id,task_key,assigned_agent_id,required_capability_id,tenant_id,resource_type,resource_id,operation,policy_version,input_json,input_sha256,output_schema_version,not_before_epoch_seconds,idempotency_key,created_at_epoch_seconds,updated_at_epoch_seconds) VALUES ('task:cancel','mission:test','cancel-task','agent:test','cap:test','tenant:test','record','record:1','read','policy-v1','{}',?,'v1',150,'task:cancel:idem',150,150)").run("b".repeat(64));
-    db.query("INSERT INTO agent_task_dispatches (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key) VALUES ('dispatch:cancel','task:cancel','workload:test','grant:test','decision:test',1,?,?, 'dispatch:cancel:idem')").run(now,now+120);
-    db.query("INSERT INTO agent_task_leases (lease_id,task_id,dispatch_id,workload_id,lease_generation,lease_token_sha256,acquired_at_epoch_seconds,heartbeat_at_epoch_seconds,expires_at_epoch_seconds) VALUES ('lease:cancel','task:cancel','dispatch:cancel','workload:test',1,?,?,?,?)").run("c".repeat(64),now,now,now+120);
-    db.query("UPDATE agent_task_dispatches SET status='claimed' WHERE dispatch_id='dispatch:cancel'").run();
-    db.query("UPDATE agent_tasks SET status='needs_human_review',current_dispatch_id='dispatch:cancel',current_lease_id='lease:cancel',updated_at_epoch_seconds=? WHERE task_id='task:cancel'").run(now);
-    const cancelInput = {
-      taskId:"task:cancel",resolution:"cancelled" as const,reasonCode:"owner_cancelled",
-      reconciliationEvidenceId:"evidence:cancel:1",reconciliationEvidenceSha256:"d".repeat(64),
-      idempotencyKey:"review:task:cancel:idem",
-    };
-    const activeLease = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,cancelInput,async()=>true);
-    expect(activeLease.status).toBe("rejected");
-    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='reviewed' WHERE lease_id='lease:cancel'").run(now);
-    const cancelled = await resolveAgentTaskReview(makeD1Adapter(db),reviewer,cancelInput,async evidence =>
-      evidence.resolution === "cancelled" && evidence.taskId === "task:cancel");
-    expect(cancelled.status).toBe("resolved");
-    expect(cancelled).toMatchObject({missionAggregateSync:"unchanged"});
-    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:cancel'").get()).toEqual({ status: "cancelled" });
-  });
-
-  test("serializes concurrent human-review resolutions without leaking a database exception", async () => {
-    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
-    db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
-    const reviewer = {
-      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
-      canReviewTenantTasks: false,
-    };
-    const base = {
-      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
-      reconciliationEvidenceId: "evidence:concurrent:1",
-      reconciliationEvidenceSha256: "e".repeat(64),
-    };
-    let verifierCalls = 0;
-    let release!: () => void;
-    const bothVerifiersReady = new Promise<void>(resolve => { release = resolve; });
-    const verify = async () => {
-      verifierCalls += 1;
-      if (verifierCalls === 2) release();
-      await bothVerifiersReady;
-      return true;
-    };
-    const results = await Promise.all([
-      resolveAgentTaskReview(makeD1Adapter(db), reviewer, {
-        ...base, idempotencyKey: "review:concurrent:first",
-      }, verify),
-      resolveAgentTaskReview(makeD1Adapter(db), reviewer, {
-        ...base, idempotencyKey: "review:concurrent:second",
-      }, verify),
-    ]);
-    expect(results.map(result => result.status).sort()).toEqual(["conflict", "resolved"]);
-    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
-      .toEqual({ count: 1 });
+    const reviewer={authenticated:true as const,userId:"user:owner",tenantId:"tenant:test",canReviewTenantTasks:true};
+    const input={taskId:"task:test",resolution:"failed" as const,reasonCode:"effects_reconciled",
+      reconciliationEvidenceId:"evidence:legacy:1",reconciliationEvidenceSha256:"a".repeat(64),
+      idempotencyKey:"review:legacy:boolean:idem"};
+    const result=await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
+    expect(result.status).toBe("not_authorized");
     expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:test'").get())
-      .toEqual({ status: "failed" });
+      .toEqual({status:"needs_human_review"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({count:0});
   });
 
-  test("does not disclose an idempotent human-review replay outside current tenant or requester scope", async () => {
-    db.query("INSERT INTO users (id) VALUES ('user:owner')").run();
+  test("deprecated boolean resolver does not create an idempotent replay without a persisted review", async () => {
     db.query("UPDATE agent_tasks SET status='needs_human_review' WHERE task_id='task:test'").run();
-    const input = {
-      taskId: "task:test", resolution: "failed" as const, reasonCode: "effects_reconciled",
-      reconciliationEvidenceId: "evidence:replay:1",
-      reconciliationEvidenceSha256: "a".repeat(64), idempotencyKey: "review:replay:idem",
-    };
-    const owner = {
-      authenticated: true as const, userId: "user:owner", tenantId: "tenant:test",
-      canReviewTenantTasks: false,
-    };
-    const resolved = await resolveAgentTaskReview(makeD1Adapter(db), owner, input, async () => true);
-    expect(resolved.status).toBe("resolved");
-
-    const crossTenant = await resolveAgentTaskReview(makeD1Adapter(db), {
-      ...owner, tenantId: "tenant:other", canReviewTenantTasks: true,
-    }, input, async () => { throw new Error("evidence verifier must not run for unauthorized replay"); });
-    expect(crossTenant.status).toBe("not_authorized");
-
-    const differentRequester = await resolveAgentTaskReview(makeD1Adapter(db), {
-      ...owner, userId: "user:other", canReviewTenantTasks: false,
-    }, input, async () => { throw new Error("evidence verifier must not run for unauthorized replay"); });
-    expect(differentRequester.status).toBe("not_authorized");
-
-    const authorizedReplay = await resolveAgentTaskReview(makeD1Adapter(db), owner, input, async () => {
-      throw new Error("idempotent replay must not re-run evidence verification");
-    });
-    expect(authorizedReplay.status).toBe("already_resolved");
-    if (authorizedReplay.status === "already_resolved") {
-      expect(authorizedReplay.reviewId).toBe(resolved.status === "resolved" ? resolved.reviewId : "");
-    }
+    const reviewer={authenticated:true as const,userId:"reviewer:legacy",tenantId:"tenant:test",canReviewTenantTasks:true};
+    const input={taskId:"task:test",resolution:"failed" as const,reasonCode:"effects_reconciled",
+      reconciliationEvidenceId:"evidence:legacy:replay",reconciliationEvidenceSha256:"b".repeat(64),
+      idempotencyKey:"review:legacy:replay:idem"};
+    const first=await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
+    const replay=await resolveAgentTaskReview(makeD1Adapter(db),reviewer,input,async()=>true);
+    expect(first.status).toBe("not_authorized");
+    expect(replay.status).toBe("not_authorized");
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_review_resolutions WHERE task_id='task:test'").get())
+      .toEqual({count:0});
   });
 
   test("reads mission progress only for the requester or an authorized tenant reader", async () => {
@@ -1580,7 +1483,11 @@ describe("persistent agent task runtime migration 0186", () => {
     const dispatch = await dispatchAgentTask(makeD1Adapter(db),principal,{
       taskId:"task:human",idempotencyKey:"dispatch:human:idem",dispatchLifetimeSeconds:120,
     });
-    expect(dispatch.status).toBe("dispatched");
+    expect(dispatch.status).toBe("needs_approval");
+    expect(db.query("SELECT status FROM agent_tasks WHERE task_id='task:human'").get())
+      .toEqual({status:"queued"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_task_dispatches WHERE task_id='task:human'").get())
+      .toEqual({count:0});
     if(dispatch.status!=="dispatched") return;
     const claimed=await claimAgentTask(makeD1Adapter(db),{
       taskId:"task:human",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
@@ -2506,17 +2413,15 @@ describe("agent task reconciliation evidence migration 0208", () => {
       payload:{annotation:"verifier invalidation"},
       expiresAtEpochSeconds:Math.floor(Date.now()/1000)+120,idempotencyKey:"effect:verifier-review:idem",
     });
-    expect(pending.status).toBe("approval_pending");
-    if(pending.status!=="approval_pending") return;
+    expect(pending.status).toBe("prepared");
+    if(pending.status!=="prepared") return;
     const now=Math.floor(Date.now()/1000);
-    db.query("INSERT INTO users (id) VALUES ('owner:verifier-review')").run();
-    db.query(`INSERT INTO agent_approval_records
-      (approval_id,requester_principal_type,requester_principal_id,approver_user_id,
-       authority_class,authority_evidence_sha256,effect_sha256,policy_version,decision,
-       created_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
-      SELECT 'approval:verifier-review','agent','workload:test','owner:verifier-review','owner',?,
-       effect_sha256,policy_version,'approved',?,?,? FROM agent_effect_intents WHERE effect_id=?`)
-      .run("a".repeat(64),now,now+120,"approval:verifier-review:idem",pending.effectId);
+    const authorization=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),principal,{
+      effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"authorize:verifier-review:idem",
+    });
+    expect(authorization.status).toBe("authorized");
+    if(authorization.status!=="authorized") return;
     const execution=await beginAgentEffectExecution(makeD1Adapter(db),principal,{
       effectId:pending.effectId,leaseId:claimed.leaseId,leaseGeneration:claimed.leaseGeneration,
       leaseToken:claimed.leaseToken,idempotencyKey:"attempt:verifier-review:idem",
