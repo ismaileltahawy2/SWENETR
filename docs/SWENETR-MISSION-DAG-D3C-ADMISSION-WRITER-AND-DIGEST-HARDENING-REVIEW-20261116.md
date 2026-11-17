@@ -303,3 +303,18 @@ The canonical D3 schema now resolves three previously open design items without 
 The schema also now requires a composite `(grant_id, mission_id, tenant_id)` membership-to-grant foreign key for delegated members, with root `grant_id` NULL and delegated `grant_id` required. The child-membership trigger additionally checks the grant's child task equals the membership task.
 
 Still open before executable SQL: fixed cross-runtime V2 digest vectors and locale-independent canonical ordering; exact Cloudflare D1 validation of composite FKs, trigger ownership, recursive cycle guard and batch rollback; full exact-head local D1 harness. No migration 0207 or runtime writer was created.
+
+
+## 18. D3C-01 canonical digest remediation — 2026-11-17
+
+The V2 digest implementation and its tests now address the locale-sensitive ordering finding at source level:
+
+- Resource tuple keys are sorted with explicit JavaScript string relational comparison (`<` / `>`), which is locale-independent UTF-16 code-unit ordering; `localeCompare` is no longer used for canonical resource order.
+- Capability IDs retain JavaScript's default array sort, which is also locale-independent UTF-16 code-unit ordering.
+- The canonical object field order, resource projection (`expectedVersion ?? null`), compact `JSON.stringify` serialization and UTF-8 SHA-256 input remain unchanged. This is a determinism correction, not a grant-payload/schema-version change.
+- Tests pin three fixed SHA-256 vectors: the default single-resource grant; a two-resource/two-capability grant with reversed input order; and case-distinct resource IDs (`A` versus `a`) with reversed input order.
+- The fixed vector values were independently recomputed from the inspected canonical preimage shape using a separate SHA-256 implementation. This is supporting vector review, not a substitute for running the repository tests.
+
+**Exact-head verification remains open:** CircleCI's `ci/circleci: verify` status for commit `c2e07f605974fea5af8e9e8fb05268fcf3f5d2b2` is currently reported as `pending`. The repository's Bun test suite, deployed Worker runtime vector check and exact-head D1 harness have not been executed in this session. Do not mark D3C-01 test-verified or unblock migration 0207 until those checks pass.
+
+No migration, persistence writer, policy registry, scheduler, dispatch, commerce or financial behavior was changed.
