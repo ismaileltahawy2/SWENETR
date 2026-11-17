@@ -121,13 +121,14 @@ Same-state updates may occur for unrelated fields, but a terminal order status c
 
 ### 4.4 Referral model — policy conflict gate
 
-The documented mechanism boundary is vertical registration referral (20%) and horizontal transaction/merchant-route referral (20%). Horizontal referral is merchant-only; eligible prior merchants split equally, and the executing merchant is excluded. Vertical weighting has historical and new-version algorithms.
+The latest owner-direction addendum (SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) supersedes older draft wording for new-policy design while preserving all historical versioned rows.
 
-Two conflicts remain unresolved:
-1. `COMMISSION-ENTITLEMENT-CORE.md` says root-to-leaf 1:2:4, while `REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md` records a v2 root-to-leaf 4:2:1 algorithm; the latest prior owner direction available to this work context says 1:2:4. Existing versioned rows must remain unchanged; owner must confirm the controlling new-order rule.
-2. The repository describes 20% vertical + 20% horizontal, with historical 10% subpath wording, while the latest prior owner shorthand describes a 20% total referral pool split 10%/10%. The 2026-11-06 policy removes horizontal customer commission. Owner must confirm the active total pool/subpath model.
+- New registration-tree weighting direction is root-to-descendant **1:2:4:8...**; each next eligible descendant receives twice the preceding ancestor's weight. Use only the one verified ancestor at each level on the specific ancestry chain. The older 4:2:1 implementation/version remains historical and must not be rewritten.
+- Horizontal transaction referral is merchant-only. Eligible prior merchants split equally; the final executing merchant and customers are excluded.
+- Latest owner direction describes one **20% total referral pool** split into a 10% customer-side path and 10% merchant-side path, with the available path receiving 20% when the other path is absent. Customers do not earn for links/product suggestions. The qualifying basis for the customer-side 10% remains undefined.
+- The older source model records 20% vertical + 20% horizontal. The complete 100% new-order component schedule is therefore not yet reconciled: the unmatched 20 percentage points must not be silently discarded or reassigned.
 
-**Blocked until owner reconciliation:** changing tree-weighting defaults, new referral allocations, V3 subpath policy, reserve settlement, or policy migration. Do not move value between vertical and horizontal pools.
+**Blocked:** new financial allocation changes, V3 subpath activation, reserve settlement, payout, or policy migration until the full component arithmetic and customer-side qualifying event are reconciled. Historical policy snapshots remain immutable.
 
 ## 5. TAHAWY and future wallet boundaries
 
