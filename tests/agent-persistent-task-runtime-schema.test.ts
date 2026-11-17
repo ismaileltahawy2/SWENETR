@@ -2505,6 +2505,40 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toMatchObject({reason_code:"agent_task_leases_changed",from_status:"ready_for_review",to_status:"blocked"});
   });
 
+  test("invalidates ready review when an existing dispatch is revoked", () => {
+    const now=Math.floor(Date.now()/1000);
+    db.query(`INSERT INTO agent_task_dispatches
+      (dispatch_id,task_id,workload_id,grant_id,policy_decision_id,dispatch_sequence,
+       issued_at_epoch_seconds,expires_at_epoch_seconds,idempotency_key)
+      VALUES ('dispatch:invalidate-update','task:test','workload:test','grant:test','decision:test',1,?,?,?)`)
+      .run(now-1,now+120,"dispatch:invalidate-update:idem");
+    quarantineTask(now);
+    insertCase(now);
+    insertSnapshot(now);
+    const snapshotBefore=db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'",
+    ).get();
+    const eventCountBefore=(db.query(
+      "SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'",
+    ).get() as {count:number}).count;
+
+    db.query("UPDATE agent_task_dispatches SET status='revoked' WHERE dispatch_id='dispatch:invalidate-update'").run();
+
+    expect(db.query("SELECT status FROM agent_task_reconciliation_cases WHERE case_id='case:test'").get())
+      .toEqual({status:"blocked"});
+    expect(db.query("SELECT reason_code,from_status,to_status FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toMatchObject({
+        reason_code:"agent_task_dispatches_changed",from_status:"ready_for_review",to_status:"blocked",
+      });
+    expect(db.query(
+      "SELECT snapshot_id,evidence_version,aggregate_classification,evidence_json,evidence_sha256 FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'",
+    ).get()).toEqual(snapshotBefore);
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_evidence_snapshots WHERE case_id='case:test'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id='case:test'").get())
+      .toEqual({count:eventCountBefore+1});
+  });
+
   test("invalidates ready review when an existing lease heartbeat changes", () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
