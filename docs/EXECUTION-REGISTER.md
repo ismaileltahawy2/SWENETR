@@ -6378,3 +6378,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`: https://app.circleci.com/workflow/5f143824-1f1c-4ebd-add7-394e4c9baccf/job/4ff64e1b-4e64-456c-beaa-39dcb94361da.
 - [ ] Cron trigger configuration, hosted D1 validation, production Secrets Store rehearsal, and lease heartbeat remain unapproved/unverified.
 - Architecture decision: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
+
+
+- [x] Added and passed the verifier-side concurrent cleanup integration test; workload and verifier retry services both prove only one in-flight delete per credential reference. Exact-head CI: `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255` (CircleCI success).
