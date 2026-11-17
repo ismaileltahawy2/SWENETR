@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Order lifecycle transaction boundary review
+
+- Added `SWENETR-ORDER-LIFECYCLE-TRANSACTION-BOUNDARY-REVIEW-20261117.md`, documenting source-observed atomic batches and replay/sentinel patterns for restock, order placement, acceptance, cancellation and fulfillment.
+- Mapped current bounded-context data ownership and target extraction seams while preserving one atomic D1 command boundary.
+- Reconfirmed the 50/20/20/10 writer versus the latest total-20% referral-pool policy conflict, and the V3 customer-ID requirement for guest orders.
+- Extended local D1 smoke checks to inspect the final stockout audit-field reclassification guard. No tests were executed and no production code or database changed.
+
 - Extended the local D1 harness assertions to inspect the commission-allocation V2 immutability trigger body, including allocation ID, creation timestamp and project-share fields; this covers the historical 0034 same-name no-op via the later distinct V2 guard.
 
 ## 2026-11-17 — D1 harness hardening after trigger review
