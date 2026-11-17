@@ -22,6 +22,8 @@ export interface AgentCapabilityAuthorizationRequest {
   readonly operation: string;
   readonly policyVersion: string;
   readonly idempotencyKey: string;
+  /** Dispatch may proceed; the effect boundary still enforces this capability's approval class. */
+  readonly deferApprovalToEffect?: boolean;
 }
 
 interface WorkloadRow {
@@ -229,7 +231,7 @@ export async function authorizeAgentCapability(
           revokedAtEpochSeconds: grant.status === "revoked"
             ? grant.revoked_at_epoch_seconds ?? nowEpochSeconds
             : null,
-          approvalClass: capability.approval_class,
+          approvalClass: request.deferApprovalToEffect ? "none" : capability.approval_class,
         },
         {
           tenantId: request.tenantId,
@@ -241,6 +243,9 @@ export async function authorizeAgentCapability(
           nowEpochSeconds,
         },
       );
+      if (request.deferApprovalToEffect === true && result.status === "allow") {
+        result = { ...result, approvalClass: capability.approval_class };
+      }
     }
   }
 
