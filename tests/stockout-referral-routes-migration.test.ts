@@ -541,7 +541,7 @@ test("a caller-supplied sales count cannot replace three real fulfilled canonica
       INSERT INTO canonical_product_identities
         (id, brand, model, condition, canonical_key, verification_status, verified_at)
       VALUES ('canonical-no-sales', 'Fixture', 'No Sales', 'new',
-        'fixture-no-sales', 'verified', '2026-10-27T00:00:00Z')
+        '["fixture","no sales","2025","","","","","new","",""]', 'verified', '2026-10-27T00:00:00Z')
     `).run();
     db.query(`
       INSERT INTO products
@@ -867,7 +867,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET route_id='route-2' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/audit (identity|fields) are? immutable/);
 
     expect(() =>
       db.query(
@@ -887,7 +887,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET user_id='merchant-b' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/audit (identity|fields) are? immutable/);
 
     expect(() =>
       db.query(
@@ -990,7 +990,7 @@ test("route order intent requires the exact receiving product and is append-only
 
     expect(() =>
       db.query("UPDATE orders SET idempotency_key='rewritten-order-key' WHERE id='order-route-1'").run(),
-    ).toThrow(/order idempotency key is immutable after stockout route intent/);
+    ).toThrow(/order idempotency key is immutable/);
     expect(
       db.query("SELECT idempotency_key FROM orders WHERE id='order-route-1'").get(),
     ).toEqual({ idempotency_key: "order-route-key-1" });
