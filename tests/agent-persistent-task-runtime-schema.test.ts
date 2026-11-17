@@ -507,8 +507,10 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({status:"authorized",approval_class:"none",approval_id:null});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
       .toEqual({count:1});
+    const dispatchPolicy = db.query("SELECT policy_decision_id FROM agent_task_dispatches WHERE dispatch_id=?")
+      .get(dispatch.dispatchId) as {policy_decision_id:string};
     expect(db.query("SELECT grant_id,policy_decision_id FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(prepared.effectId))
-      .toEqual({grant_id:"grant:test",policy_decision_id:"decision:test"});
+      .toEqual({grant_id:"grant:test",policy_decision_id:dispatchPolicy.policy_decision_id});
     expect(()=>db.query("UPDATE agent_effect_no_approval_authorizations SET workload_id='workload:other' WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
     expect(()=>db.query("DELETE FROM agent_effect_no_approval_authorizations WHERE authorization_id=?").run(authorized.authorizationId)).toThrow();
 
