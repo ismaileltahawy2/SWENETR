@@ -93,6 +93,21 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
        canonical_product_id)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   ).run(
+    "receiver-product-b",
+    "merchant-b",
+    "Receiver B",
+    100,
+    4,
+    "active",
+    "canonical-1",
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
     "receiver-product-c",
     "merchant-c",
     "Receiver C",
