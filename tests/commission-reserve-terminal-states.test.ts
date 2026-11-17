@@ -182,9 +182,9 @@ test("commission allocations cannot be inserted directly into terminal states", 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')");
-    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 10, 5, 4, 1, "cancelled"))
+    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 25, 13, 10, 2, "cancelled"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
-    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 10, 5, 4, 1, "reversed"))
+    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 25, 13, 10, 2, "reversed"))
       .toThrow(/commission allocations cannot be created in a terminal status/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-direct-cancelled','allocation-direct-reversed')").get())
       .toEqual({ count: 0 });
@@ -1212,7 +1212,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
       .run("order-direct-payout-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
     expect(() => db.query(
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
-    ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 1000, 10, 5, 4, 1, "payable"))
+    ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 1000, 25, 13, 10, 2, "payable"))
       .toThrow(/must be created pending and paid only through reviewed payout controls/);
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-payable'",
