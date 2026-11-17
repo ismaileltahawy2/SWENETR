@@ -180,7 +180,7 @@ test("V3 TAHAWY composition keeps the horizontal pool merchant-only", () => {
     horizontalMerchant: "verified_present",
   });
   expect(result.horizontal).toEqual({
-    merchantShareTahawy: 200n, surplusTahawy: 0n, heldTahawy: 0n,
+    merchantShareTahawy: 300n, surplusTahawy: 0n, heldTahawy: 0n,
   });
   expect(result.totalAccountedTahawy).toBe(300n);
 });
