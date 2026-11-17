@@ -137,3 +137,22 @@ A full read-only retrieval pass fetched all 234 SQL migration files in the branc
 - General notification rebuild at 0245 preserves route-scoped stockout audit constraints while allowing unrelated user notifications.
 
 **Next required action:** detailed semantic review of the six table-rebuild migrations and the complete trigger replacement graph, followed by isolated D1 replay and schema/foreign-key assertions. No production or Trade database may be used for this work.
+## 10. Table-rebuild migration semantic spot-audit
+
+Directly inspected the rebuild/rename/copy structure in the six identified migrations:
+
+| Migration | Rebuilt object | Observed safety mechanics | Remaining acceptance requirement |
+|---|---|---|---|
+| 0121 | `budget_surplus_entries` | Drops/recreates a large set of conservation/immutability triggers; copies rows into `budget_surplus_entries_rebuild`; drops old table, renames new table and restores index/guards. | Prove row-count/value preservation, FK integrity, all trigger/index restoration and existing ledger conservation on synthetic D1. |
+| 0133 | `commission_allocations` | Uses `PRAGMA defer_foreign_keys = ON`, copies rows to `commission_allocations_rebuild`, replaces table, restores index and recreates financial guards; includes `PRAGMA foreign_key_check` and disables deferred checks. | Verify copy mapping for every historical column/version, confirm FK-check results are surfaced/fail the migration, and test child references/triggers. |
+| 0171 | `tahawy_aggregation_book_entries` | Drops cross-table triggers, renames legacy table, creates a new table, copies claim/reversal rows, drops legacy table, renames new table, restores indexes and rebuilds source/immutability guards. | Verify all historical source types and compensation/reversal relationships survive; confirm FK check and trigger restoration. |
+| 0180 | `tahawy_aggregation_book_entries` again, plus TAHAWY-only V3 settlement/transfer/line tables | Repeats the legacy-book rename/copy/drop/recreate sequence, replaces claim guards, adds TAHAWY-only settlement structures and binds claims to exact held source lines. | Verify interaction with the 0171-created schema, every source type, JSON evidence path, and cashless/TAHAWY hold conservation. |
+| 0205 | `agent_verifier_credentials` | Renames existing credential table to a legacy name, creates replacement with verifier/version relationship, copies existing credentials, drops legacy table, recreates index and lifecycle guards. | Verify composite FK, credential version monotonicity, retained security evidence and all referencing objects. |
+| 0245 | `user_notifications` | Uses `PRAGMA defer_foreign_keys = ON`; detaches route-state trigger; copies notification rows into replacement; drops old table, renames replacement, recreates index and route-scoped immutability/notification guards; includes `PRAGMA foreign_key_check`. | Verify foreign-key check is enforced by migration runner, preserve every route notification and read timestamp, and prove route state cannot advance without both notifications. |
+
+### Rebuild-specific risk notes
+- These six migrations are not ordinary additive changes. A migration replay test must assert pre/post row counts, primary keys, every foreign-key relationship, index definitions and trigger definitions.
+- A `PRAGMA foreign_key_check` statement in a migration file is not by itself proof that the runner fails on returned violation rows. The isolated runner must explicitly inspect the result or a separate post-migration check must do so.
+- Migrations 0171 and 0180 rebuild the same TAHAWY aggregation book in sequence; validate the exact filename order and that 0180's copy accepts all rows produced by 0171.
+- Migration 0180's evidence guards still explicitly refer to `verticalCustomer` beneficiary IDs. This reinforces the customer-side V3 policy blocker documented in the semantic review.
+- No rebuild was executed. This was SQL source inspection only.
