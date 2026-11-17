@@ -567,7 +567,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
     expect(db.query(
       "SELECT amount_minor FROM commission_reserves WHERE id='reserve-referral-shared-pool'",
-    ).get()).toEqual({ amount_minor: 3 });
+    ).get()).toEqual({ amount_minor: 5 });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-referral-shared-pool'",
     ).get()).toEqual({ count: 0 });
@@ -628,14 +628,14 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "tree-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
-      "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 1, 3, "EGP",
       "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
     );
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "transaction-referral-rewards-first", "allocation-referral-rewards-first", "order-referral-rewards-first",
-      "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 3, "EGP",
       "commission-split-v2-50-20-20-10", "test reroute evidence",
     );
     expect(() => db.query(
@@ -663,7 +663,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run(
-      "reserve-referral-transaction-update", "allocation-referral-transaction-update", "referral", 2, "no_verified_referral",
+      "reserve-referral-transaction-update", "allocation-referral-transaction-update", "referral", 3, "no_verified_referral",
     );
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -676,7 +676,7 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "transaction-referral-update-cap", "allocation-referral-transaction-update", "order-referral-transaction-update",
-      "merchant-reserve-test", "customer-reserve-test", 3, "EGP",
+      "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
       "commission-split-v2-50-20-20-10", "test reroute evidence",
     );
     expect(() => db.query(
