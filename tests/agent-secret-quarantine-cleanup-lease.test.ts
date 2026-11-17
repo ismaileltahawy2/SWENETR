@@ -822,6 +822,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
           { success: false, meta: { changes: 1 } },
           { success: true, meta: { changes: 0 } },
           { success: true, meta: { changes: 1 } },
+          { success: true, meta: { changes: 1 } },
         ];
       },
     } as unknown as D1Database;
@@ -833,7 +834,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       actorUserId: "owner:test",
       reasonCode: "revocation_cleanup_failed",
       nowEpochSeconds: 200,
-    })).rejects.toThrow(/could not be durably recorded/);
+    })).rejects.toThrow(/batch was not confirmed by D1/);
     await expect(recordAgentVerifierSecretQuarantine(adapter, {
       credentialReference: "verifier:unconfirmed-batch",
       verifierId: "verifier:unconfirmed-batch",
