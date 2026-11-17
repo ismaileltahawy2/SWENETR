@@ -15,6 +15,8 @@ export interface ScheduledSecretQuarantineCleanupSummary {
   inProgress: number;
   notFound: number;
   failed: number;
+  /** Opaque references requiring operator reconciliation after a scheduled failure. */
+  failedReferences: string[];
 }
 
 interface PendingSecretQuarantineCandidate {
@@ -111,6 +113,7 @@ export async function runScheduledSecretQuarantineCleanup(
     inProgress: 0,
     notFound: 0,
     failed: 0,
+    failedReferences: [],
   };
 
   for (const candidate of candidates.results ?? []) {
@@ -147,6 +150,7 @@ export async function runScheduledSecretQuarantineCleanup(
       else summary.notFound += 1;
     } catch {
       summary.failed += 1;
+      summary.failedReferences.push(`${candidate.secret_kind}:${candidate.credential_reference}`);
     }
   }
   return summary;
