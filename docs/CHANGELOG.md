@@ -1,5 +1,12 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — High-risk trigger lineage review
+
+- Added `SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md` documenting three duplicate-name `IF NOT EXISTS` no-op cases, intentional trigger replacement chains and their final-state/test dependencies.
+- Corrected the audit method to include bare `DROP TRIGGER` statements; a declaration inventory that only captures `DROP TRIGGER IF EXISTS` is incomplete.
+- Confirmed from test source that released and reversed commission reserves are both expected to remain terminal; no runtime tests were executed.
+- No code, migration, database or financial behavior changed.
+
 ## 2026-11-17 — CI and isolated D1 harness traced
 
 - Inspected package scripts, CircleCI job order, `scripts/test-d1-local.sh` and the Bun SQLite migration helper.
