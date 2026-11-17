@@ -57,7 +57,8 @@ export async function recordAgentWorkloadSecretQuarantine(
 
   // Use explicit UPDATE + conditional INSERT rather than UPSERT: the quarantine
   // table rejects conflicting INSERTs so SQLite REPLACE cannot erase its history.
-  // D1 batches serialize these statements atomically; exactly one write must win.
+  // A fenced no-op confirmation UPDATE follows both write paths; the audit INSERT
+  // is conditional on that statement's changes() result, never mere row existence.
   const results = await db.batch([
     db.prepare(
       `UPDATE agent_workload_secret_quarantine
