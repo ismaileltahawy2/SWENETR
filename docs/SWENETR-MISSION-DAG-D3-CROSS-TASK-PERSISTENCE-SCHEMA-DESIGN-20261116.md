@@ -533,3 +533,15 @@ A complete filename inventory of the 213 checked-in SQL migrations on this branc
 - 0202: 2 files
 
 Missing numeric prefixes in the range 0001–0206 are 0054, 0133 and 0142. The next unused prefix is 0207, but uniqueness alone does not prove migration safety. Wrangler's actual lexical application order and the local D1 migration ledger must be checked; do not infer that the numeric prefix is a global ordering guarantee. A new migration must be tested both from a clean local D1 database and as an upgrade after the existing 0192/0196 triggers have already been applied. The checked-in local D1 harness is fail-closed to its placeholder local database, but no migration run was performed in this review.
+
+
+#### 5.14.2 Current server read/prepare routes use the unversioned authorization path
+
+The route-level call graph was checked in `src/lib/api/commerce.functions.ts`:
+- `readAiCommerceResource` creates a task through `createSessionBoundAiTask`, then calls `authorizeAiTask` before persisting the task and reading the commerce projection.
+- `prepareAiSupplierWorkspace` follows the same factory → `authorizeAiTask` → task persistence path.
+- The factory pins `commerce-ai-v1`, but the authorization helper does not resolve that identifier; it checks the process-global current registry.
+
+This makes the missing policy-release resolution relevant to the active read/prepare server path, not only to unused V2 delegation and future action-manifest paths. The current routes remain human-session-bound, role/owner-scoped, read/prepare-only and have no AI dispatch path. The finding is about reproducibility of the policy decision attached to a persisted task, not a claim that current authorization is bypassed.
+
+The next design step must choose a release resolver for the active factory/authorization path first, then align execution-plan, delegation and action-manifest validators before any of them are treated as durable historical authorization evidence.
