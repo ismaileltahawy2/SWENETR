@@ -281,6 +281,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status,cleanup_attempts FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:2'").get())
       .toEqual({status:"pending",cleanup_attempts:2});
+    expect(db.query("SELECT status,cleanup_attempts FROM agent_verifier_secret_quarantine WHERE credential_reference='verifier:scheduled:2'").get())
+      .toEqual({status:"pending",cleanup_attempts:2});
     expect(db.query("SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference='verifier:scheduled:1'").get())
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:leased'").get())
