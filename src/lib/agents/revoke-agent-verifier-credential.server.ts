@@ -63,10 +63,16 @@ export async function revokeAgentVerifierCredential(
       ).bind(row.credential_reference).first<{status:string}>();
       if (quarantine?.status === "pending") {
         retryingPendingQuarantine = true;
+        const cleanupKeyDigest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(input.idempotencyKey),
+        );
+        const cleanupIdempotencyKey = "verifier-cleanup:" +
+          Array.from(new Uint8Array(cleanupKeyDigest), byte => byte.toString(16).padStart(2, "0")).join("");
         const cleanup = await retryAgentVerifierSecretQuarantineCleanup(db, secretStore, {
           credentialReference: row.credential_reference,
           actorUserId: input.actorUserId,
-          idempotencyKey: input.idempotencyKey + ":cleanup",
+          idempotencyKey: cleanupIdempotencyKey,
           nowEpochSeconds: now,
         });
         if (cleanup.status === "in_progress") {
