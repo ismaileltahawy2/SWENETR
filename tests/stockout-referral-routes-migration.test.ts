@@ -152,21 +152,40 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       ).run(...orderValues);
     }
 
-    db.query(
-      `INSERT INTO commission_allocations
-        (id, order_id, idempotency_key, currency, gross_minor,
-         commission_minor, commission_rate_rule_version, project_share_minor,
-         referral_share_minor, association_pool_minor, rule_version,
-         referral_tree_share_minor, transaction_referral_share_minor,
-         referral_channel_rule_version)
-       VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
-         100, 25, 'commission-split-v2-50-20-20-10', 50, 50,
-         'referral-channel-v2-full-share-to-sole-verified-path')`,
-    ).run(
-      `allocation-${index + 1}`,
-      id,
-      `test-commission-idempotency-${index + 1}`,
-    );
+    const allocationValues = [
+      `allocation-${index + 1}`, id, `test-commission-idempotency-${index + 1}`,
+    ];
+    if (maxMigration >= 155) {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, commission_rate_rule_version, project_share_minor,
+           referral_share_minor, association_pool_minor, rule_version,
+           referral_tree_share_minor, transaction_referral_share_minor,
+           referral_channel_rule_version)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
+           100, 25, 'commission-split-v2-50-20-20-10', 50, 50,
+           'referral-channel-v2-full-share-to-sole-verified-path')`,
+      ).run(...allocationValues);
+    } else if (maxMigration >= 133) {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, commission_rate_rule_version, project_share_minor,
+           referral_share_minor, association_pool_minor, rule_version,
+           referral_tree_share_minor, transaction_referral_share_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 250, 'commission-rate-v2-250bp', 125,
+           100, 25, 'commission-split-v2-50-20-20-10', 50, 50)`,
+      ).run(...allocationValues);
+    } else {
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor,
+           association_pool_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+      ).run(...allocationValues);
+    }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
   }
