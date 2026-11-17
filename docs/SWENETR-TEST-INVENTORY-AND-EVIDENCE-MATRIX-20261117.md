@@ -99,3 +99,8 @@ The local-only `scripts/test-d1-local.sh` was updated to add two post-migration 
 - Inspect effective `sqlite_master.sql` for the reserve terminal guard and stockout notification identity guard, asserting both released/reversed terminal protection, commission-allocation V2 identity/financial immutability, and route-scoped stockout notification identity immutability. This catches same-name `CREATE TRIGGER IF NOT EXISTS` collisions that a trigger-name-only check would miss.
 
 The script was source-edited only. It has **not** been executed, and no local/remote D1 database was created or changed. Shell syntax, Wrangler output formatting and D1 table-valued PRAGMA behavior remain unverified until the local harness runs.
+
+
+### Additional D1 effective-trigger assertions
+
+The local-only D1 harness now also checks the final stockout notification audit-field guard for both old/new route-linked stockout classification and immutable message content. These checks remain source-edited but unexecuted; no CI or local test success is claimed.
