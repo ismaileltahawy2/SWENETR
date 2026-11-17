@@ -17,6 +17,19 @@ Each journey must be traceable through six layers:
 
 The browser may request an operation but cannot determine authority, beneficiary, price, stock, commission, eligibility, ledger destination or terminal state.
 
+
+## 1A. Critical source-scope distinction
+
+The route inventory below describes the **GitHub working branch** `fix/commission-reserve-terminal-states`, not the owner-designated primary Higgsfield Trade deployment/source checkout.
+
+The primary Trade checkout at `7ae6d363287fcc5c0c81b4484eb39532dc918ba7` has these application routes: `/`, `/app`, `/dashboard`, `/login`, `/about`, `/contact`, `/policies`, `/suggestions`, plus robots/sitemap and the root route. It does **not** have `/account`, `/developer`, `/agents` or `/agent-approvals` in the inspected checkout. Those four are GitHub-only route files at this comparison point.
+
+Therefore:
+- The customer account/order/preferences journey, owner control center and agent/reviewer journeys described below are current source surfaces in the GitHub development branch only.
+- They are not evidenced as present in the primary Trade source or its deployed runtime.
+- The GitHub routes and services must be treated as candidate target architecture until an explicit source-to-target adoption plan is approved and tested.
+- The Trade public site remains governed by its own existing access and D1 gates; this route inventory does not authorize a Trade deploy or source sync.
+
 ## 2. Current route inventory
 
 | Route | Current observed responsibility | API/domain contracts imported | Status |
