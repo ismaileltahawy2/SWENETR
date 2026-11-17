@@ -51,6 +51,12 @@ const MAX_TOKEN_LIFETIME_SECONDS = 300;
 const CLOCK_SKEW_SECONDS = 30;
 const encoder = new TextEncoder();
 
+function cryptoBuffer(value: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(value.byteLength);
+  copy.set(value);
+  return copy.buffer;
+}
+
 function decodeBase64Url(value: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) return null;
   try {
@@ -174,7 +180,7 @@ export async function verifyAgentWorkloadBearerCredential(
   try {
     key = await crypto.subtle.importKey(
       "raw",
-      secretBytes,
+      cryptoBuffer(secretBytes),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["verify"],
@@ -192,8 +198,8 @@ export async function verifyAgentWorkloadBearerCredential(
     const valid = await crypto.subtle.verify(
       "HMAC",
       key,
-      signature,
-      signingInput,
+      cryptoBuffer(signature),
+      cryptoBuffer(signingInput),
     );
     if (!valid) return null;
   } catch {
