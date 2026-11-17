@@ -11,8 +11,8 @@ GitHub compare reports the two refs as **diverged**:
 
 - Architecture/documentation branch head at comparison time: `0f7618f49cdfc852785db56d22a6097e8b1feef3`.
 - Common merge base: `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
-- `main` is 60 commits ahead of the architecture branch.
-- The architecture branch is 7,675 commits behind `main` according to the compare endpoint.
+- `main` has 60 commits that are not present on the architecture branch.
+- The architecture branch has 7,684 commits that are not present on `main` according to the compare endpoint.
 - The compare endpoint lists changes on the `main` side across CI configuration, architecture and recovery documentation, commerce referral-settlement modules, route/UI files, and verifier/settlement tests.
 
 This is a material lineage discrepancy, not a simple one-commit lag. The counts are GitHub's compare metadata and should not be interpreted as a clean fast-forward plan.
