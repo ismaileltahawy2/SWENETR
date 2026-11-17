@@ -9,11 +9,12 @@ export interface AgentVerifierQuarantineSecretDeleter {
 export async function retryAgentVerifierSecretQuarantineCleanup(
   db: D1Database,
   secretStore: AgentVerifierQuarantineSecretDeleter,
-  input: { credentialReference: string; actorUserId: string; idempotencyKey: string; nowEpochSeconds?: number },
+  input: { credentialReference: string; actorUserId: string; actorPrincipalType?: "user" | "service" | "system"; idempotencyKey: string; nowEpochSeconds?: number },
 ): Promise<{ status: "recovered" | "already_recovered" | "not_found" | "in_progress" }> {
   if (
     !input.credentialReference || input.credentialReference.length > 300 ||
     !input.actorUserId || input.actorUserId.length > 160 ||
+    (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !input.idempotencyKey || input.idempotencyKey.length < 12 || input.idempotencyKey.length > 160
   ) throw new Error("Invalid verifier quarantine recovery input.");
   const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
@@ -44,6 +45,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
         verifierVersion: row.verifier_version,
         credentialVersion: row.credential_version,
         actorUserId: input.actorUserId,
+        actorPrincipalType: input.actorPrincipalType,
         reasonCode: row.reason_code,
         nowEpochSeconds: now,
       });
@@ -66,10 +68,10 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
         `INSERT INTO agent_audit_events
          (event_id,actor_principal_type,actor_principal_id,event_type,entity_type,entity_id,
           details_json,payload_sha256,idempotency_key,created_at_epoch_seconds)
-         SELECT ?,'user',?,'agent.verifier_secret_quarantine_recovered',
+         SELECT ?,?,?, 'agent.verifier_secret_quarantine_recovered',
           'agent_verifier_secret_quarantine',?,?,?,?,? WHERE changes()=1`,
       ).bind(
-        crypto.randomUUID(),input.actorUserId,input.credentialReference,details,payloadHash,
+        crypto.randomUUID(),input.actorPrincipalType ?? "user",input.actorUserId,input.credentialReference,details,payloadHash,
         input.idempotencyKey,now,
       ),
     ]);
