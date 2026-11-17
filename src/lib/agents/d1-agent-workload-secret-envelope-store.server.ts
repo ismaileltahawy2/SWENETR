@@ -76,9 +76,14 @@ export class D1AgentWorkloadSecretEnvelopeDeleter {
     if (typeof input.reference !== "string" || input.reference.length === 0 || input.reference.length > 300) {
       throw new Error("Invalid workload secret reference for deletion.");
     }
-    await this.db.prepare(
+    const result = await this.db.prepare(
       "DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?",
     ).bind(input.reference).run();
+    if (result.success !== true ||
+        !Number.isSafeInteger(result.meta?.changes) ||
+        (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+      throw new Error("Workload secret envelope deletion was not confirmed by D1.");
+    }
   }
 }
 
@@ -110,8 +115,13 @@ export class D1AgentVerifierSecretEnvelopeDeleter {
     if (typeof input.reference !== "string" || input.reference.length === 0 || input.reference.length > 300) {
       throw new Error("Invalid verifier secret reference for deletion.");
     }
-    await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+    const result = await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
       .bind(input.reference).run();
+    if (result.success !== true ||
+        !Number.isSafeInteger(result.meta?.changes) ||
+        (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+      throw new Error("Verifier secret envelope deletion was not confirmed by D1.");
+    }
   }
 }
 
@@ -313,8 +323,13 @@ export class D1AgentVerifierSecretEnvelopeStore implements AgentVerifierSecretSt
 
   async delete(input: { reference: string }): Promise<void> {
     if (!input.reference || input.reference.length > 300) throw new Error("Invalid verifier secret reference.");
-    await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
+    const result = await this.db.prepare("DELETE FROM agent_verifier_secret_envelopes WHERE credential_reference=?")
       .bind(input.reference).run();
+    if (result.success !== true ||
+        !Number.isSafeInteger(result.meta?.changes) ||
+        (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+      throw new Error("Verifier secret envelope deletion was not confirmed by D1.");
+    }
   }
 }
 
@@ -488,7 +503,12 @@ export class D1AgentWorkloadSecretEnvelopeStore implements AgentWorkloadSecretSt
   }
 
   async delete(input: { reference: string }): Promise<void> {
-    await this.db.prepare("DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?").bind(input.reference).run();
+    const result = await this.db.prepare("DELETE FROM agent_workload_secret_envelopes WHERE credential_reference=?").bind(input.reference).run();
+    if (result.success !== true ||
+        !Number.isSafeInteger(result.meta?.changes) ||
+        (result.meta.changes !== 0 && result.meta.changes !== 1)) {
+      throw new Error("Workload secret envelope deletion was not confirmed by D1.");
+    }
   }
 }
 
