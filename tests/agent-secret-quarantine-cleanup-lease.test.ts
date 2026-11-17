@@ -474,7 +474,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     db.query(`
       INSERT INTO agent_secret_quarantine_cleanup_leases
       (secret_kind,credential_reference,lease_token,lease_expires_at_epoch_seconds,claimed_at_epoch_seconds)
-      VALUES ('workload','workload:scheduled:leased','lease-token-that-is-long-enough',1000,90)
+      VALUES ('workload','workload:scheduled:leased','lease-token-that-is-long-enough',unixepoch()+800,unixepoch()-30)
     `).run();
     db.query(`
       INSERT INTO agent_secret_quarantine_cleanup_leases
@@ -507,8 +507,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     const leaseDurations: number[] = [];
     const leaseClaimTimes: number[] = [];
     let summary: ScheduledSecretQuarantineCleanupSummary | undefined;
-    try {
-      summary = await runScheduledSecretQuarantineCleanup(adapter,{
+    summary = await runScheduledSecretQuarantineCleanup(adapter,{
         workload:{async delete({reference}) {
           deleted.push(reference);
           const lease = db!.query(
@@ -527,10 +526,7 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
           leaseClaimTimes.push(lease.claimed);
           if (reference === "verifier:scheduled:2") throw new Error("verifier secret store unavailable");
         }},
-      },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4});
-    } finally {
-      // Production lease claims use the SQLite/D1 clock.
-    }
+    },{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:4});
 
     expect(summary).toEqual({
       examined:4,recovered:2,alreadyRecovered:0,inProgress:0,notFound:0,failed:2,
