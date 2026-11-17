@@ -38,21 +38,45 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
     VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10)
   `).run(productId, sourceCurrency);
 
-  db.query(`
-    INSERT INTO orders (
-      id, product_id, merchant_id, customer_name, customer_phone,
-      delivery_address, quantity, unit_price_minor, total_minor, currency, status
-    ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
-  `).run(orderId, productId, sourceCurrency);
+  if (sourceCurrency === "EGP") {
+    db.query(`
+      INSERT INTO orders (
+        id, product_id, merchant_id, customer_name, customer_phone,
+        delivery_address, quantity, unit_price_minor, total_minor, currency,
+        commission_basis_minor, status, commission_snapshot_required,
+        commission_policy_version, commission_transaction_kind,
+        commission_rate_rule_version, commission_rate_basis_points,
+        commission_payer_rule_version, commission_payer,
+        commission_split_rule_version, commission_total_minor,
+        buyer_commission_minor, seller_commission_minor,
+        buyer_payable_total_minor, seller_net_minor
+      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+        '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
+        1000000, 'accepted', 1,
+        'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+        'buyer', 'commission-split-v2-50-20-20-10', 25000, 25000, 0, 1025000, 1000000)
+    `).run(orderId, productId);
+  } else {
+    db.query(`
+      INSERT INTO orders (
+        id, product_id, merchant_id, customer_name, customer_phone,
+        delivery_address, quantity, unit_price_minor, total_minor, currency, status
+      ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
+        '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
+    `).run(orderId, productId, sourceCurrency);
+  }
 
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-      project_share_minor, referral_share_minor, association_pool_minor,
-      referral_tree_share_minor, transaction_referral_share_minor, rule_version
-    ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
-      'commission-split-v2-50-20-20-10')
+      commission_rate_rule_version, project_share_minor, referral_share_minor,
+      association_pool_minor, referral_tree_share_minor,
+      transaction_referral_share_minor, rule_version, referral_channel_rule_version
+    ) VALUES (?, ?, ?, ?, 1000000, 25000, 'commission-rate-v2-250bp',
+      12500, 10000, 2500, 5000, 5000,
+      'commission-split-v2-50-20-20-10',
+      'referral-channel-v2-full-share-to-sole-verified-path')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
   db.query(`
@@ -64,9 +88,26 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       'test-ancestry', 'test-attribution', 'held', ?)
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 
-  // Match the production lifecycle: create as accepted, seed the allocation and
-  // source reward, then transition to fulfilled before any aggregation claim.
-  db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
+  // EGP fixtures use the current immutable buyer-paid snapshot. Foreign-currency
+  // rows model pre-policy historical evidence and bypass only the legacy snapshot gate.
+  if (sourceCurrency === "EGP") {
+    db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
+  } else {
+    const guards = db.query(
+      `SELECT name, sql FROM sqlite_master
+       WHERE type='trigger' AND tbl_name='orders'
+         AND name IN (
+           'trg_orders_fulfillment_requires_buyer_commission_snapshot',
+           'trg_fulfilled_order_requires_buyer_paid_snapshot'
+         ) ORDER BY name`,
+    ).all() as Array<{ name: string; sql: string }>;
+    for (const guard of guards) db.exec(`DROP TRIGGER "${guard.name}"`);
+    try {
+      db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
+    } finally {
+      for (const guard of guards) db.exec(guard.sql);
+    }
+  }
 }
 
 function claim(overrides: Record<string, string | null> = {}) {
