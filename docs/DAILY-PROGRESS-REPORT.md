@@ -1602,3 +1602,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added dedicated SQLite coverage for initial insert, repeated retry, monotonic timestamp behavior, replace rejection, identity immutability, no-delete retention, and terminal recovery state. Updated the verifier integration suite to apply migration 0242 and assert retry metadata/audit behavior. Extended local D1 smoke checks for all four verifier guards.
 - Exact-head CircleCI `ci/circleci: verify` passed for `17c0f388a25289bbec8a7640da9033835dbcbca8`: https://app.circleci.com/workflow/705b91c2-9ab4-4d8f-ae19-2a2f9634e68b/job/770e3c46-01d5-42de-be9a-361eeb437196.
 - Provider/production secret-store execution, hosted D1 migration, key custody recovery, and deployment remain untested and unauthorized.
+
+
+### 2026-11-17 — verifier quarantine recovery audit atomicity
+
+- Added a failure-injection regression for the verifier recovery path: the secret-store delete can succeed, but a deliberately rejected recovery-audit append must roll back the D1 status transition and leave the quarantine row pending with no recovery audit.
+- The same test removes the injected audit failure and retries; the idempotent delete is invoked again, the row transitions to recovered, and exactly one recovery audit is present.
+- Exact-head CircleCI `ci/circleci: verify` passed for `57bb91aaf98958a60c64e54098e65e644c1cfd21`: https://app.circleci.com/workflow/cf3ef5f4-f9da-416b-bdeb-8c3191034f31/job/11bddc62-17e0-4660-8b47-c43c65df28e9.
+- This is SQLite-backed service-test evidence, not provider secret-store or hosted D1 verification.
