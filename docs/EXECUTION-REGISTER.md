@@ -1212,3 +1212,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Fixed deterministic grant event ID as `grant:<grant_id>` (42 chars for UUID) and confirmed no synthetic membership ID is needed (`task_id` is the membership PK).
 - Specified stable lost-ack readback: preserve mission/root-task or grant/child/parent/nonce identities; exact immutable tuple match is idempotent success, mismatch is a hard conflict.
 - Digest implementation remediation added on 2026-11-17: resource tuple ordering is locale-independent; four fixed SHA-256 vectors cover default, reordered multi-resource/capability inputs, case-sensitive ordering, punctuation ordering, and absent/present expectedVersion. Exact-head CircleCI status is pending; repository Bun tests, deployed Worker vector check and exact-head D1 harness remain unverified. Full Cloudflare D1 compatibility remains open. No migration 0207, runtime writer, DB mutation, scheduler, dispatch, merge or deployment.
+
+
+
+### D3 canonical digest-gate reconciliation — 2026-11-17
+
+- Reconciled the canonical D3 schema's Section 5.6 with the D3C-01 source remediation already recorded in the D3c review. The canonical design no longer incorrectly describes `localeCompare` as the current implementation.
+- Recorded the precise distinction: locale-independent comparator and four fixed digest vectors are present at source level; Bun suite and deployed Worker runtime verification remain outstanding on the exact accepted HEAD.
+- This is a documentation consistency update only. No migration 0207, policy-release registry, persistence writer, test execution, D1 operation, scheduler, dispatch, financial/commerce behavior, merge or deployment occurred.
+- Documentation commit: `f1c4d90ca1feaad259dec41fa5044ae083d21981`.
