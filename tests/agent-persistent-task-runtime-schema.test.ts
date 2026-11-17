@@ -2097,7 +2097,7 @@ describe("agent task reconciliation evidence migration 0208", () => {
        task_input_sha256,task_updated_at_epoch_seconds,policy_version,effect_count,attempt_count,
        verification_count,evidence_count,evidence_json,evidence_sha256,observed_from_epoch_seconds,
        observed_through_epoch_seconds,created_at_epoch_seconds,idempotency_key)
-      VALUES (?, 'case:test','task:test','mission:test',?,?,?, ?,?,'policy-v1',?,?,0,?,?,?, ?,?,?)`)
+      VALUES (?, 'case:test','task:test','mission:test',?,?,?, ?,?,'policy-v1',?,?,0,?,?,?, ?,?,?,?)`)
       .run(
         options.snapshotId ?? `snapshot:test:${version}`,
         options.tenantId ?? "tenant:test",
