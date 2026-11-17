@@ -67,8 +67,8 @@ describe("currency precision source comparison", () => {
 
   test("rejects inconsistent duplicate source facts and missing CLDR fallback", () => {
     const duplicate = sixXml.replace(
-      "<CcyMnrUnts>2</CcyMnrUnts></CcyNtry>",
-      "<CcyMnrUnts>1</CcyMnrUnts></CcyNtry>",
+      "</CcyTbl>",
+      '<CcyNtry><CtryNm>TEST A DUPLICATE</CtryNm><CcyNm>Test A</CcyNm><Ccy>AAA</Ccy><CcyNbr>001</CcyNbr><CcyMnrUnts>1</CcyMnrUnts></CcyNtry></CcyTbl>',
     );
     expect(() => parseSixListOne(duplicate)).toThrow(/Conflicting duplicate SIX currency code AAA/);
     expect(() => parseCldrFractions(cldrXml.replace('<info iso4217="DEFAULT" digits="2" rounding="0"/>', "")))
