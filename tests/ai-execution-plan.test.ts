@@ -60,13 +60,14 @@ function setup(taskInput = task) {
     "migrations/0195_ai_execution_plan_integrity_guards.sql",
     "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
     "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
+    "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
      approval_ref,envelope_json,state,version,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
-      taskInput.taskId, taskInput.tenantId, "human", "merchant-1", "read", null, null,
+      taskInput.taskId, taskInput.tenantId, "human", "merchant-1", taskInput.mode, null, null,
       JSON.stringify(taskInput), taskInput.createdAt, taskInput.createdAt,
     );
 
@@ -228,16 +229,64 @@ describe("AI declarative execution plan", () => {
     }
   });
 
-  test("SQL capability/resource map stays aligned with the TypeScript registry", () => {
+  test("forward SQL operation and resource maps stay aligned with the TypeScript registry", () => {
     const migration = readFileSync(
-      "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+      "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
       "utf8",
     );
     for (const capability of listAgentCapabilities()) {
+      expect(migration).toContain(
+        `WHEN '${capability.id}' THEN '${capability.mode}'`,
+      );
       for (const resourceType of capability.resourceTypes) {
         expect(migration).toContain(
           `WHEN '${capability.id}' THEN '${resourceType}'`,
         );
+      }
+    }
+  });
+
+  test("database accepts every registered capability with its exact operation and resource type", async () => {
+    for (const [index, capability] of listAgentCapabilities().entries()) {
+      const suffix = String(index + 1).padStart(12, "0");
+      const taskInput = {
+        ...task,
+        taskId: `60000000-0000-4000-8000-${suffix}`,
+        mode: capability.mode,
+        resourceScope: [{
+          type: capability.resourceTypes[0],
+          id: `resource-${index + 1}`,
+          tenantId: task.tenantId,
+          expectedVersion: "v1",
+        }],
+        capabilityIds: [capability.id],
+      } as typeof task;
+      const { sqlite } = setup(taskInput);
+      try {
+        const plan = await makePlan({
+          planId: `50000000-0000-4000-8000-${suffix}`,
+          taskId: taskInput.taskId,
+          tenantId: taskInput.tenantId,
+          policyVersion: taskInput.policyVersion,
+          steps: [{
+            stepId: `step-${index + 1}`,
+            capabilityId: capability.id,
+            operation: capability.mode,
+            resourceType: capability.resourceTypes[0],
+            resourceId: `resource-${index + 1}`,
+            expectedVersion: "v1",
+            dependsOn: [],
+            rationale: "Validate the registered capability at the independent SQL boundary.",
+          }],
+        });
+        expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+          (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+          VALUES (?,?,?,?,?,?,?)`).run(
+            plan.planId, taskInput.taskId, taskInput.tenantId, taskInput.policyVersion,
+            plan.planDigest, JSON.stringify(plan), plan.createdAt,
+          )).not.toThrow();
+      } finally {
+        sqlite.close();
       }
     }
   });
