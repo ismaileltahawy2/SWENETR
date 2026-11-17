@@ -55,6 +55,7 @@ describe("verifier secret quarantine durable guards", () => {
     db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
     db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
     db.exec(recoveryTimeMigration);
+    db.exec(readMigration("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.exec(`
       CREATE TABLE agent_audit_events (
         event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
@@ -113,6 +114,7 @@ describe("verifier secret quarantine durable guards", () => {
     db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
     db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
     db.exec(recoveryTimeMigration);
+    db.exec(readMigration("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.exec(`
       CREATE TABLE agent_audit_events (
         event_id TEXT PRIMARY KEY,actor_principal_type TEXT,actor_principal_id TEXT,
@@ -146,6 +148,7 @@ describe("verifier secret quarantine durable guards", () => {
     db.exec(readMigration("0226_agent_verifier_secret_quarantine.sql"));
     db.exec(readMigration("0242_agent_verifier_secret_quarantine_guards.sql"));
     db.exec(recoveryTimeMigration);
+    db.exec(readMigration("0244_agent_secret_quarantine_cleanup_leases.sql"));
     db.query(`
       INSERT INTO agent_workload_secret_quarantine
       (credential_reference,workload_id,agent_id,credential_version,reason_code,status,
