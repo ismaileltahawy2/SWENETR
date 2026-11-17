@@ -511,3 +511,8 @@ Therefore changing only V2 admission would leave task creation, task authorizati
 Before implementation, inventory every capability consumer and classify it as (a) current-registry preflight, (b) persisted policy-bound artifact, or (c) trusted admission. Define the compatibility rule for existing `commerce-ai-v1` rows and `policy-v1` fixtures; do not silently reinterpret old identifiers. Preserve the V2 grant digest's current canonical bytes: its policy-version string remains part of the digest, while the immutable release manifest is resolved independently and must not be inserted into the grant's canonical payload without an explicit schema-version decision.
 
 No source or runtime behavior changed. This finding extends the open policy-release gate in Section 5.10; it does not authorize dispatch or migration 0207.
+
+
+#### 5.14.1 Action-manifest admission also resolves the current registry
+
+A targeted follow-up of `src/lib/ai/action-manifest-contract.ts` confirmed that `validateAiActionManifest` first checks manifest/task policy-version string equality, then looks up the capability with `Object.values(AGENT_CAPABILITIES).find(...)`. It does not resolve the manifest's policy version to a historical capability snapshot. The action-command registry is currently empty and the returned manifest decision is explicitly `dispatchable: false`; this finding does not imply an active action execution path. It does mean that any future command registration must be gated on the same immutable release-resolution contract, not only on the action manifest digest or task string equality.
