@@ -20,7 +20,7 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
 ): Promise<{ status: "recovered" | "already_recovered" | "not_found" | "in_progress" }> {
   if (
     !input.credentialReference || input.credentialReference.length > 300 ||
-    !input.actorUserId || input.actorUserId.length > 160 ||
+    !input.actorUserId || !input.actorUserId.trim() || input.actorUserId.length > 160 ||
     (input.actorPrincipalType !== undefined && !["user", "service", "system"].includes(input.actorPrincipalType)) ||
     !input.idempotencyKey || input.idempotencyKey.length < 12 || input.idempotencyKey.length > 160
   ) throw new Error("Invalid workload quarantine recovery input.");
