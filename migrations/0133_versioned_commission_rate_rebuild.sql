@@ -297,3 +297,19 @@ END;
 
 PRAGMA foreign_key_check;
 PRAGMA defer_foreign_keys = OFF;
+
+
+-- Preserve legacy payout-state guards across the allocation-table rebuild.
+CREATE TRIGGER trg_commission_allocations_no_unreviewed_payout
+BEFORE UPDATE OF status ON commission_allocations
+WHEN NEW.status IN ('payable', 'paid') AND NEW.status IS NOT OLD.status
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations cannot become payable or paid before reviewed payout controls exist');
+END;
+
+CREATE TRIGGER trg_commission_allocations_legacy_payout_status_immutable
+BEFORE UPDATE OF status ON commission_allocations
+WHEN OLD.status IN ('payable', 'paid') AND NEW.status IS NOT OLD.status
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation payout status is immutable until reviewed payout controls exist');
+END;
