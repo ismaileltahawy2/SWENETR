@@ -949,7 +949,7 @@ describe("independent verifier bearer authentication", () => {
     };
     await expect(revokeAgentVerifierCredential(
       makeD1Adapter(sqlite),secretStore,revokeInput,
-    )).rejects.toThrow("durably quarantined");
+    )).rejects.toThrow(storedReference);
     expect(sqlite.query(
       "SELECT status FROM agent_verifier_credentials WHERE credential_version=?",
     ).get(issued.credentialVersion)).toEqual({status:"revoked"});
@@ -995,7 +995,7 @@ describe("independent verifier bearer authentication", () => {
         idempotencyKey: "verifier-quarantine-provision-0001",
         nowEpochSeconds: timestamp,
       },
-    )).rejects.toThrow("durably quarantined");
+    )).rejects.toThrow(attemptedReference);
     expect(sqlite.query(
       "SELECT reason_code,status,cleanup_attempts FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
     ).get(attemptedReference)).toEqual({
