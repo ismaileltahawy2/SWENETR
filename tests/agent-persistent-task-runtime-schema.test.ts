@@ -869,7 +869,7 @@ describe("persistent agent task runtime migration 0186", () => {
   });
 
   test("removes unreachable cancellation source triggers while immutable source guards remain active", () => {
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
+    // Migration 0211 is already applied by the suite bootstrap; exercise only the follow-up cleanup here.
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const unreachable=db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_cancel_request_revision_task_move_old','trg_cancel_request_revision_dispatch_move_old','trg_cancel_request_revision_lease_move_old','trg_cancel_request_revision_effect_move_old','trg_cancel_request_revision_attempt_move_old','trg_cancel_request_revision_task_delete','trg_cancel_request_revision_dispatch_delete','trg_cancel_request_revision_lease_delete','trg_cancel_request_revision_effect_delete','trg_cancel_request_revision_attempt_delete','trg_cancel_request_revision_verification_delete')").all();
     expect(unreachable).toEqual([]);
