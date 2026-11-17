@@ -40,7 +40,7 @@ export async function recordAgentVerifierSecretQuarantine(
     : "";
   const leaseGuard = input.cleanupLease ? 1 : 0;
   const leaseNow = input.cleanupLease?.nowEpochSeconds ?? 0;
-    const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+  const now = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Invalid verifier quarantine timestamp.");
   const details = JSON.stringify({
     credentialReference: input.credentialReference,
