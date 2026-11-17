@@ -1618,3 +1618,13 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added SQLite regression coverage for workload and verifier quarantine tables: invalid earlier timestamps are rejected, while a timestamp equal to the first-failure time is accepted. Applied migration 0243 in both service integration fixtures and extended the local D1 smoke harness to require both trigger names.
 - Exact-head CircleCI `ci/circleci: verify` passed for `309a1093a54788f0981aac24d93a3702721801ba`: https://app.circleci.com/workflow/ae0ba79d-b1b8-462f-be9c-cc24ee4ef2cb/job/b54a24a4-3773-4c00-97be-586420337251.
 - Hosted D1 remains unverified; no production secret-store, key custody, payout, merge, or deployment action occurred.
+
+
+### 2026-11-17 — scheduled quarantine cleanup and concurrency fencing
+
+- Added migration `0244_agent_secret_quarantine_cleanup_leases.sql` and shared lease helpers. Workload and verifier retry services now claim a per-reference lease before deleting; live claims return `in_progress`, expired claims can be reclaimed, and release is fenced by a random lease token.
+- Added a bounded cross-family scheduled cleanup coordinator (maximum 25 oldest pending records per pass), deterministic hashed idempotency keys, trusted server-side actor validation, and per-record failure isolation.
+- Added an explicitly disabled-by-default Worker scheduled path gated by `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1, owner identity, and envelope-key bindings. No cron trigger, production flag, hosted migration, or deployment was enabled.
+- Tests cover lease contention, expiry, stale-release fencing, invalid lease inputs, a concurrent workload retry proving only one delete call occurs, and scheduled recovery across both secret families with isolated failure handling.
+- Exact-head CircleCI `ci/circleci: verify` passed for `ecb07b88e632e8bcd1534c3eabd2ebfd5ad290e2`: https://app.circleci.com/workflow/5f143824-1f1c-4ebd-add7-394e4c9baccf/job/4ff64e1b-4e64-456c-beaa-39dcb94361da.
+- Hosted D1, production Secrets Store, cron activation, and long-running lease heartbeat remain unverified.
