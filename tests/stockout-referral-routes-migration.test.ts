@@ -1169,7 +1169,11 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
       `INSERT INTO orders
         (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
-         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,
+         commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+         commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+         commission_payer,commission_split_rule_version,commission_total_minor,
+         buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
        VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
          'Other delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL,1,
