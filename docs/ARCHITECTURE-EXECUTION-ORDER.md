@@ -1185,7 +1185,7 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 
 | Priority | Workstream | Current status | Remaining exit evidence |
 |---|---|---|---|
-| A0 / P0 | Authoritative source and repository baseline | <span>FIRST PASS DOCUMENTED</span> | Exact SWENETR trad → GitHub source-parity comparison; branch provenance/merge-base review; complete migration inventory |
+| A0 / P0 | Authoritative source and repository baseline | FIRST PASS DOCUMENTED | Exact SWENETR trad → GitHub source-parity comparison; branch provenance/merge-base review; complete migration inventory |
 | A1 / P0 | Bounded contexts and domain ownership | FIRST PASS DOCUMENTED | Per-export auth/write-set inventory; every migration assigned to one primary context; canonical entity glossary |
 | A2 / P0 | Cross-domain invariants and state machines | FIRST PASS DOCUMENTED | Reconcile three referral policy conflicts; complete legacy/V3 reserve and compensation state diagrams; populated acceptance matrix |
 | A3 / P0 | Financial flow and ledger architecture | FIRST PASS DOCUMENTED | Confirm pool/subpath and transfer policies; complete SQL conservation map; no settlement writer until approved |
