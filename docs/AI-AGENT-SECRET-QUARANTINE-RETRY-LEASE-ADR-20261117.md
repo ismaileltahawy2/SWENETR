@@ -191,3 +191,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Both workers now distinguish delete failure from metadata-persistence failure, preserve the pending quarantine row, and throw a bounded diagnostic containing the opaque reference in either case. They do not claim the attempt counter/audit was updated when the D1 batch failed.
 - [x] Added a regression test for both workload and verifier workers that simulates external deletion failure followed by D1 metadata-batch failure and asserts the reference remains visible in the error.
 - [ ] CI is still required; these tests have not been executed locally in Bun.
+
+### Bound the verifier cleanup idempotency key — 2026-11-17
+
+- [x] The verifier revocation retry path appended `:cleanup` to the caller's idempotency key. Since the public input accepts up to 160 characters and the retry helper also caps at 160, a valid maximum-length key became invalid before lease claim or deletion.
+- [x] The retry key is now a fixed-length SHA-256-derived value with a verifier-cleanup namespace, preserving deterministic retry identity while remaining within the helper's input bound.
+- [x] The active-lease regression test now uses a 160-character key to cover this boundary.
+- [ ] CI remains pending; no local Bun run is claimed.
