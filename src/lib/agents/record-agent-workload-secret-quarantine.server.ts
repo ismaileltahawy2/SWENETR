@@ -53,7 +53,7 @@ export async function recordAgentWorkloadSecretQuarantine(
   });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
   const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-  const leaseNow = leaseNowOverride ?? Math.floor(Date.now() / 1000);
+  const leaseNow = leaseNowOverride ?? null;
 
   // Use explicit UPDATE + conditional INSERT rather than UPSERT: the quarantine
   // table rejects conflicting INSERTs so SQLite REPLACE cannot erase its history.
@@ -70,7 +70,7 @@ export async function recordAgentWorkloadSecretQuarantine(
          AND (?=0 OR EXISTS (
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='workload' AND lease.credential_reference=?
-             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          ))`,
     ).bind(
       now,input.credentialReference,input.workloadId,input.agentId,
@@ -86,7 +86,7 @@ export async function recordAgentWorkloadSecretQuarantine(
        ) AND (?=0 OR EXISTS (
          SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
          WHERE lease.secret_kind='workload' AND lease.credential_reference=?
-           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+           AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
        ))`,
     ).bind(
       input.credentialReference,input.workloadId,input.agentId,input.credentialVersion,
@@ -99,7 +99,7 @@ export async function recordAgentWorkloadSecretQuarantine(
          AND (?=0 OR EXISTS (
            SELECT 1 FROM agent_secret_quarantine_cleanup_leases lease
            WHERE lease.secret_kind='workload' AND lease.credential_reference=?
-             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>?
+             AND lease.lease_token=? AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
          ))`,
     ).bind(
       input.credentialReference,input.workloadId,input.agentId,input.credentialVersion,input.reasonCode,
