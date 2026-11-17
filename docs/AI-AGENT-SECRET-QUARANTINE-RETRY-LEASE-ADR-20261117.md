@@ -167,3 +167,11 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 
 - [x] Both SQLite-backed cleanup fixtures now mirror the production `agent_audit_events` constraints from the control-plane migration: allowed principal types, nonblank actor/event/entity identifiers, valid JSON details, lowercase 64-character SHA-256 payload hashes, unique nonblank idempotency keys, and nonnegative timestamps.
 - [ ] The expanded fixture schema is committed but awaits CI execution. Local Bun and hosted D1 remain unverified.
+
+### Revocation must respect quarantine lease contention — 2026-11-17
+
+- [x] Lifecycle review found the workload revocation path fell through to a direct secret-store delete when a pending quarantine retry returned `in_progress`, bypassing the shared cleanup lease.
+- [x] The verifier revocation path ignored the retry result and could report `already_inactive` while another worker still held the cleanup lease and the secret remained pending.
+- [x] Both revocation paths now fail closed on `in_progress` and on a quarantine row disappearing during the retry handoff. A recovered verifier quarantine no longer triggers an unnecessary second delete.
+- [x] Added focused regression coverage in `tests/agent-secret-quarantine-revocation-lease.test.ts`; the fixture models a live lease by returning zero affected rows from the conditional lease claim and asserts no external delete is issued.
+- [ ] The regression and source changes are committed, but the latest CircleCI result is pending. No local Bun execution or hosted D1 verification is claimed.
