@@ -37,7 +37,8 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 
 ## Remaining work
 
-1. Configure a supported cron trigger only after deployment configuration and owner secret custody are reviewed.
-2. Validate the D1 lease upsert and transaction behavior against the actual hosted D1 binding in a non-production environment.
-3. Rehearse process termination between secret-store deletion and the recovery/audit transaction.
-4. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
+1. Extend or confirm the authoritative deployment contract for scheduled triggers before configuring cron. Repository inspection found that `wrangler.jsonc` is explicitly local/build-only and ignored by deploy; `app.manifest.json` currently declares only `db`, `r2`, `kv`, and `durableObject`; the checked-in GitHub Actions and CircleCI workflows contain verification jobs, not a deployment job or cron-trigger provisioning. Therefore a cron cannot be safely wired through the visible repository configuration alone. Do not add a trigger until the platform-owned deployment generator contract is identified and extended or its supported schedule mechanism is documented.
+2. Configure a supported cron trigger only after deployment configuration and owner secret custody are reviewed.
+3. Validate the D1 lease upsert and transaction behavior against the actual hosted D1 binding in a non-production environment.
+4. Rehearse process termination between secret-store deletion and the recovery/audit transaction.
+5. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
