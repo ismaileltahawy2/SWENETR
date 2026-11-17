@@ -175,3 +175,5 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Both revocation paths now fail closed on `in_progress` and on a quarantine row disappearing during the retry handoff. A recovered verifier quarantine no longer triggers an unnecessary second delete.
 - [x] Added focused regression coverage in `tests/agent-secret-quarantine-revocation-lease.test.ts`; the fixture models a live lease by returning zero affected rows from the conditional lease claim and asserts no external delete is issued.
 - [ ] The regression and source changes are committed, but the latest CircleCI result is pending. No local Bun execution or hosted D1 verification is claimed.
+
+- [x] Follow-up review found the verifier's revoked-credential catch block could record a second quarantine failure after the retry service had already durably recorded the same failed delete. The caller now preserves the retry service's result and does not double-increment attempts or append a duplicate failure audit event.
