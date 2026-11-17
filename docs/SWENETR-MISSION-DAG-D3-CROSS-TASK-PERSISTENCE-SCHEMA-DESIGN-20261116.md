@@ -475,3 +475,22 @@ Required remediation before treating the planning/persistence boundary as verifi
 4. Run the full Bun suite and exact D1 harness against the exact head; verify migration replay from a clean database and upgrade from a database where 0196 is already applied.
 
 Do not number or implement the corrective migration until the migration ledger/order and deployment compatibility are reviewed. No migration or database mutation is authorized by this finding.
+
+
+### 5.13 Historical execution-plan content trigger has the same stale allowlist
+
+A second inspection of migration 0192 found that `trg_ai_execution_plan_content_guard` independently hard-codes a five-capability allowlist. Its capability-to-operation `CASE` accepts only the original catalog, customer-order, merchant-order, merchant-inventory, and supplier-workspace capabilities. Its resource-scope check is generic, but the operation `CASE` returns NULL for the four later registry capabilities.
+
+This means the 4 missing registry capabilities are blocked twice at the database boundary:
+- Migration 0192 rejects them through its capability-to-operation allowlist.
+- Migration 0196 rejects them through its capability-to-resource-type allowlist.
+
+Migration 0196 is therefore not the sole repair point. A future forward-only migration must replace **both** triggers, retaining their existing independent protections:
+- 0192: task-bound capability membership, allowed operation, resource-in-task-scope, dependency existence and cycle rejection, plus plan identity/digest checks.
+- 0196: capability-to-resource-type equality and timestamp row/JSON consistency.
+
+The existing parity test in `tests/ai-execution-plan.test.ts` checks only that migration 0196 text contains every registry capability/resource pair. It does not currently assert that migration 0192's capability-to-operation mapping covers every registry entry. Add a parallel operation-map parity assertion and SQL-level acceptance tests for all nine current capabilities. Preserve explicit rejection for unknown IDs, wrong operation, wrong resource type, out-of-task scope, and executable operations.
+
+The local execution-plan test setup currently applies migrations 0186, 0187, 0192, 0195, 0196 and 0197 directly. Any forward migration must be added to this isolated in-memory setup; separately, the D1 harness must verify clean replay and upgrade from a ledger with 0192/0196 already applied. The repository currently has migrations through 0206, so the next available sequence number appears to be 0207, but sequence allocation remains **unapproved pending full migration-order and duplicate-number review**.
+
+No source or SQL was changed in this review. The precise repair remains a forward-only migration replacing both triggers, accompanied by source/migration parity and SQL behavior tests. Do not treat either TypeScript acceptance or migration text assertions alone as proof of database acceptance.
