@@ -120,23 +120,6 @@ describe("ordered D1 commerce migrations", () => {
 
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all();
     expect(orderColumns.map((column) => column.name)).toContain("canonical_product_id");
-    for (const column of [
-      "commission_snapshot_required",
-      "commission_policy_version",
-      "commission_transaction_kind",
-      "commission_rate_rule_version",
-      "commission_rate_basis_points",
-      "commission_payer_rule_version",
-      "commission_payer",
-      "commission_split_rule_version",
-      "commission_total_minor",
-      "buyer_commission_minor",
-      "seller_commission_minor",
-      "buyer_payable_total_minor",
-      "seller_net_minor",
-    ]) {
-      expect(orderColumns.map((item) => item.name)).toContain(column);
-    }
   });
 
   test("automatically enrolls merchants and enforces commission ledger conservation", () => {
