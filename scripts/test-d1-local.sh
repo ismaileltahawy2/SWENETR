@@ -58,6 +58,15 @@ if [[ "$ACTUAL_MIGRATIONS" != "$EXPECTED_MIGRATIONS" ]]; then
   exit 1
 fi
 
+# PRAGMA foreign_key_check returns rows; merely placing it in a migration does not
+# make a migration runner fail when violations exist. Assert the final D1 schema.
+FOREIGN_KEY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT CASE WHEN EXISTS (SELECT 1 FROM pragma_foreign_key_check) THEN 'FOREIGN_KEY_VIOLATIONS' ELSE 'FOREIGN_KEY_CHECK_OK' END AS result;")"
+printf '%s\\n' "$FOREIGN_KEY_CHECK"
+printf '%s' "$FOREIGN_KEY_CHECK" | grep -Fq 'FOREIGN_KEY_CHECK_OK' || {
+  echo "D1 smoke check failed: migrated schema contains foreign-key violations" >&2
+  exit 1
+}
+
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
 ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
@@ -111,6 +120,23 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
   exit 1
 }
 
+# Verify effective trigger bodies, not only trigger-name presence. This catches
+# CREATE TRIGGER IF NOT EXISTS collisions that leave an earlier body installed.
+RESERVE_TERMINAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_terminal_status_immutable';")"
+printf '%s\\n' "$RESERVE_TERMINAL_TRIGGER_SQL"
+printf '%s' "$RESERVE_TERMINAL_TRIGGER_SQL" | grep -Fq "OLD.status IN ('released', 'reversed')" || {
+  echo "D1 smoke check failed: reserve terminal guard does not protect both released and reversed states" >&2
+  exit 1
+}
+
+STOCKOUT_NOTIFICATION_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_identity_immutable';")"
+printf '%s\\n' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL"
+for REQUIRED_SQL in "OLD.kind='stockout_referral'" "OLD.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
+  printf '%s' "$STOCKOUT_NOTIFICATION_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: scoped stockout notification identity guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
 
 # Commission-policy schema smoke checks. These run only against the local test D1.
 for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version referral_tree_rule_version; do
