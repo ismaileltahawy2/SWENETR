@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — Referral weighting precision correction
+
+- Corrected architecture records to avoid extrapolating 1:2:4:8 as an owner-approved four-level schedule. The owner direction explicitly records 1:2:4 for three positions and higher shares nearer the executor; the fourth weight for the A/B/C/D ancestry example is not unambiguously specified.
+- Preserved the verified code finding: new orders currently persist V2 (4:2:1), while V1's geometric implementation is not yet confirmed as the owner's intended four-ancestor schedule.
+- Documentation correction only; no code, schema, historical order or ledger was changed.
+
 ## 2026-11-17 — Six schema rebuild migrations reviewed
 
 - Performed a semantic source inspection of rebuild migrations 0121, 0133, 0171, 0180, 0205 and 0245, recording the exact table being rebuilt and the observed trigger/index/FK handling.
