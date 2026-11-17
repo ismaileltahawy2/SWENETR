@@ -268,6 +268,38 @@ beforeEach(() => {
 afterEach(() => sqlite.close());
 
 describe("encrypted verifier credential secret envelopes", () => {
+  test("preserves the orphaned reference when revoked-secret deletion and quarantine persistence both fail", async () => {
+    const timestamp = now();
+    const reference = "secret-ref:verifier:orphaned-revocation";
+    sqlite.query(`
+      INSERT INTO agent_verifier_credentials
+      (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+      VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
+       'swenetr-effect-verification',?,2,'revoked',?,?,?,?)
+    `).run(reference,timestamp-30,timestamp+600,timestamp-10,timestamp-1);
+    const base = makeD1Adapter(sqlite);
+    const failingD1 = {
+      prepare: (sql: string) => base.prepare(sql),
+      async batch() { throw new Error("simulated D1 quarantine persistence outage"); },
+    } as unknown as D1Database;
+    const store = {
+      async delete(input: {reference:string}) {
+        expect(input.reference).toBe(reference);
+        throw new Error("simulated secret-store outage");
+      },
+    };
+    await expect(revokeAgentVerifierCredential(failingD1,store,{
+      verifierId:"verifier:provider-readback",
+      verifierVersion:"1.0.0",
+      credentialVersion:2,
+      actorUserId:"owner:test",
+      reasonCode:"security_rotation",
+      idempotencyKey:"verifier-orphaned-revoke-0001",
+      nowEpochSeconds:timestamp,
+    })).rejects.toThrow(reference);
+  });
+
   test("keeps verifier credential version reservations immutable", () => {
     const before = sqlite.query(`
       SELECT verifier_id,verifier_version,credential_version,allocated_at_epoch_seconds
