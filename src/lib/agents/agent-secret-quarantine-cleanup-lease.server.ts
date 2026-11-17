@@ -55,6 +55,11 @@ export async function releaseAgentSecretQuarantineCleanupLease(
     leaseToken: string;
   },
 ): Promise<boolean> {
+  if (
+    (input.secretKind !== "workload" && input.secretKind !== "verifier") ||
+    typeof input.credentialReference !== "string" || !input.credentialReference.trim() || input.credentialReference.length > 300 ||
+    typeof input.leaseToken !== "string" || !input.leaseToken.trim() || input.leaseToken.length > 160
+  ) throw new TypeError("Invalid agent secret quarantine cleanup lease release input.");
   const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input.leaseToken));
   const tokenHash = Array.from(
     new Uint8Array(tokenDigest),
