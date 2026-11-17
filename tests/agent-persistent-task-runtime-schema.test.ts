@@ -1913,6 +1913,129 @@ describe("agent task reconciliation evidence migration 0208", () => {
       .toEqual({status:"blocked"});
   });
 
+  test("persists no_effect_proven after a prepared effect is fenced", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:persist-no-effect:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:persist-no-effect:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:persist-no-effect:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"persist no-effect proof"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:persist-no-effect:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now,claimed.leaseId);
+    quarantineTask(now);
+
+    const result=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr2c:persist-no-effect:idem",now,
+    );
+    expect(result).toMatchObject({
+      status:"persisted",evidenceVersion:1,
+      aggregateClassification:"no_effect_proven",caseStatus:"ready_for_review",
+    });
+    if(result.status!=="persisted") return;
+    const stored=db.query(
+      "SELECT aggregate_classification,evidence_json FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id=?",
+    ).get(result.snapshotId) as {aggregate_classification:string;evidence_json:string};
+    expect(stored.aggregate_classification).toBe("no_effect_proven");
+    expect(JSON.parse(stored.evidence_json).effects).toMatchObject([
+      {effectId:prepared.effectId,assessment:"not_started_fenced",attempts:[],verifications:[]},
+    ]);
+    expect(db.query(
+      "SELECT status,current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id=?",
+    ).get(result.caseId)).toEqual({status:"ready_for_review",current_evidence_version:1});
+    expect(db.query(
+      "SELECT reason_code,from_status,to_status,evidence_version FROM agent_task_reconciliation_case_events WHERE case_id=? AND to_status='ready_for_review'",
+    ).get(result.caseId)).toMatchObject({
+      reason_code:"no_effect_proven",from_status:"open",to_status:"ready_for_review",evidence_version:1,
+    });
+  });
+
+  test("persists integrity_error as a blocked snapshot without review readiness", async () => {
+    const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
+    const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
+      taskId:"task:test",idempotencyKey:"dispatch:persist-integrity:idem",dispatchLifetimeSeconds:180,
+    });
+    expect(dispatch.status).toBe("dispatched");
+    if(dispatch.status!=="dispatched") return;
+    const claimed=await claimAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",dispatchId:dispatch.dispatchId,workloadId:"workload:test",
+      agentId:"agent:test",idempotencyKey:"claim:persist-integrity:idem",leaseDurationSeconds:180,
+    });
+    expect(claimed.status).toBe("claimed");
+    if(claimed.status!=="claimed") return;
+    const started=await startAgentTask(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,idempotencyKey:"start:persist-integrity:idem",
+    });
+    expect(started.status).toBe("started");
+    const now=Math.floor(Date.now()/1000);
+    const prepared=await prepareAgentEffect(makeD1Adapter(db),{
+      taskId:"task:test",leaseId:claimed.leaseId,dispatchId:dispatch.dispatchId,
+      workloadId:"workload:test",agentId:"agent:test",leaseGeneration:claimed.leaseGeneration,
+      leaseToken:claimed.leaseToken,effectType:"record.annotation.prepare",
+      payload:{annotation:"persist integrity error"},
+      expiresAtEpochSeconds:now+120,idempotencyKey:"effect:persist-integrity:idem",
+    });
+    expect(prepared.status).toBe("prepared");
+    if(prepared.status!=="prepared") return;
+    db.query("UPDATE agent_task_leases SET released_at_epoch_seconds=?,terminal_reason='operator_fenced' WHERE lease_id=?")
+      .run(now,claimed.leaseId);
+    quarantineTask(now);
+    // Model a legacy source row that predates the immutable effect-intent guard.
+    db.query("DROP TRIGGER trg_agent_effect_intent_update_guard").run();
+    db.query("UPDATE agent_effect_intents SET policy_version='legacy-policy-v0' WHERE effect_id=?")
+      .run(prepared.effectId);
+
+    const result=await persistAgentTaskReconciliationEvidence(
+      makeD1Adapter(db),"task:test","hr2c:persist-integrity:idem",now,
+    );
+    expect(result).toMatchObject({
+      status:"persisted",evidenceVersion:1,
+      aggregateClassification:"integrity_error",caseStatus:"blocked",
+    });
+    if(result.status!=="persisted") return;
+    const stored=db.query(
+      "SELECT aggregate_classification,evidence_json FROM agent_task_reconciliation_evidence_snapshots WHERE snapshot_id=?",
+    ).get(result.snapshotId) as {aggregate_classification:string;evidence_json:string};
+    expect(stored.aggregate_classification).toBe("integrity_error");
+    expect(JSON.parse(stored.evidence_json).effects).toMatchObject([
+      {effectId:prepared.effectId,assessment:"partial_or_conflicting"},
+    ]);
+    expect(db.query(
+      "SELECT status,current_evidence_version FROM agent_task_reconciliation_cases WHERE case_id=?",
+    ).get(result.caseId)).toEqual({status:"blocked",current_evidence_version:1});
+    expect(db.query(
+      "SELECT reason_code,from_status,to_status,evidence_version FROM agent_task_reconciliation_case_events WHERE case_id=? AND to_status='blocked'",
+    ).get(result.caseId)).toMatchObject({
+      reason_code:"integrity_error",from_status:"open",to_status:"blocked",evidence_version:1,
+    });
+    expect(db.query(
+      "SELECT count(*) AS count FROM agent_task_reconciliation_case_events WHERE case_id=? AND to_status='ready_for_review'",
+    ).get(result.caseId)).toEqual({count:0});
+  });
+
   test("verifies exact current persisted no-effect snapshot", async () => {
     const now=Math.floor(Date.now()/1000);
     quarantineTask(now);
