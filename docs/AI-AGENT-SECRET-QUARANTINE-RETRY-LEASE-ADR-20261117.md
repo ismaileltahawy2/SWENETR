@@ -226,3 +226,9 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Both paths now require exactly two successful D1 results, safe affected-row counts of 0 or 1, and matching update/audit outcomes before proceeding to secret deletion.
 - [x] Added regression tests for both credential families where D1 reports `success: false` alongside `changes: 1`; the tests assert no external delete occurs and the identity remains active.
 - [ ] CI execution remains required; local Bun and hosted D1 are unverified.
+
+### Clean pending verifier quarantine after a concurrent revocation wins — 2026-11-17
+
+- [x] Added a regression that lets a competing revoker transition the verifier credential to revoked and create its pending quarantine after this caller's initial active-row read, then makes this caller's conditional revocation batch report zero changes.
+- [x] The verifier caller now enters the same quarantine-aware cleanup path as workload revocation when its own conditional update changes zero rows. A pending row is retried under the shared lease; a busy lease fails closed; a recovered row does not trigger another external delete.
+- [ ] Regression and source change are committed but not yet executed by Bun or confirmed by CircleCI. Hosted D1 behavior remains unverified.
