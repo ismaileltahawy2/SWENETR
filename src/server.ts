@@ -15,7 +15,6 @@ type ScheduledEnv = {
   DB?: D1Database;
   SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED?: string;
   SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED?: string;
-  SWENETR_OWNER_USER_ID?: string;
   SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID?: string;
   SWENETR_AGENT_ENVELOPE_ROOT_KEY?: { get(): Promise<string> };
   SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS?: { get(): Promise<string> };
@@ -90,8 +89,7 @@ export default {
     }
     if (
       env.SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED === "true" &&
-      env.DB &&
-      env.SWENETR_OWNER_USER_ID
+      env.DB
     ) {
       jobs.push(
         Promise.all([
@@ -101,7 +99,7 @@ export default {
           .then(([workload,verifier]) => runScheduledSecretQuarantineCleanup(
             env.DB!,
             {workload,verifier},
-            {actorUserId:env.SWENETR_OWNER_USER_ID!},
+            {actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup"},
           ))
           .then(summary => console.info("SWENETR scheduled secret quarantine cleanup completed",summary))
           .catch(error => console.error("SWENETR scheduled secret quarantine cleanup failed",error)),
