@@ -69,7 +69,7 @@ test("real commerce migrations reject unsafe commission ledger amounts without c
   const db = createMigratedDatabase();
   try {
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "unsafe-commission-allocation",
       "stock-bound-order",
@@ -135,8 +135,8 @@ test("real commerce migrations reject an unsafe reserve amount with the monetary
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
-    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 1, 1, 0, 0);
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run("stock-bound-allocation", "stock-bound-order", "commission:stock-bound-order", "EGP", 100, 3, 2, 1, 0, "referral-channel-v2-full-share-to-sole-verified-path");
 
     expect(() => db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
