@@ -98,3 +98,8 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 - [x] The recovery audit insert now deliberately violates its NOT NULL principal-type constraint if the preceding quarantine status update did not affect exactly one row. This makes a missing audit insert abort the D1 batch instead of allowing a recovered status without its audit record.
 - [x] Runtime result validation still checks both batch statements and requires one affected row for both the status transition and audit insert.
 - [ ] CI and hosted D1 transaction behavior remain unverified until the pending pipeline and staging rehearsal complete.
+
+
+## Latest CI reconciliation — 2026-11-17
+
+The earlier pending-CI checkpoint above is historical and has been superseded by the exact-head verification recorded in [AI-AGENT-SECRET-QUARANTINE-CI-RECONCILIATION-20261117.md](./AI-AGENT-SECRET-QUARANTINE-CI-RECONCILIATION-20261117.md). The repository's latest commit search returned `bd7f6a834b3f740dc40969461a0b5c6925824135` (`test(agents): verify verifier quarantine retry metadata`), and its exact-head CircleCI status is `ci/circleci: verify = success`. Hosted D1 behavior, current-ref movement after that SHA, and production scheduling remain unverified and blocked.
