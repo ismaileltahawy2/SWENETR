@@ -666,6 +666,94 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:0});
   });
 
+  test("rejects no-approval authorization after capability grant expiry", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("grant-expired");
+    const now=Math.floor(Date.now()/1000);
+    db.query("DROP TRIGGER trg_agent_capability_grant_update_guard").run();
+    db.query("UPDATE agent_capability_grants SET expires_at_epoch_seconds=? WHERE grant_id='grant:test'")
+      .run(now-1);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:grant-expired",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after lease expiry", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("lease-expired");
+    const now=Math.floor(Date.now()/1000);
+    db.query("DROP TRIGGER trg_agent_lease_facts_immutable").run();
+    db.query("UPDATE agent_task_leases SET acquired_at_epoch_seconds=?,heartbeat_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE lease_id=?")
+      .run(now-2,now-2,now-1,fixture.claimed.leaseId);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:lease-expired",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after dispatch expiry", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("dispatch-expired");
+    const now=Math.floor(Date.now()/1000);
+    db.query("DROP TRIGGER trg_agent_dispatch_immutable").run();
+    db.query("UPDATE agent_task_dispatches SET issued_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE dispatch_id=?")
+      .run(now-2,now-1,fixture.dispatch.dispatchId);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:dispatch-expired",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization after effect expiry", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("effect-expired");
+    const now=Math.floor(Date.now()/1000);
+    db.query("DROP TRIGGER trg_agent_effect_intent_update_guard").run();
+    db.query("UPDATE agent_effect_intents SET created_at_epoch_seconds=?,expires_at_epoch_seconds=? WHERE effect_id=?")
+      .run(now-2,now-1,fixture.prepared.effectId);
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:effect-expired",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
+  test("rejects no-approval authorization when the persisted policy decision no longer allows", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("policy-denied");
+    db.query("DROP TRIGGER trg_agent_policy_decisions_no_update").run();
+    db.query("UPDATE agent_policy_decisions SET decision='deny' WHERE decision_id='decision:test'").run();
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:policy-denied",
+    });
+    expect(result.status).toBe("not_authorized");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({count:0});
+  });
+
   test("rejects no-approval authorization after the bound lease is released", async () => {
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
     const dispatch=await dispatchAgentTask(makeD1Adapter(db),principal,{
