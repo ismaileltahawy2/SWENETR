@@ -10,7 +10,7 @@ DROP TRIGGER IF EXISTS trg_stockout_route_status_requires_both_notifications;
 CREATE TABLE user_notifications_rebuild_0245 (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
-  kind TEXT NOT NULL CHECK(kind IN ('stockout_referral','general')),
+  kind TEXT NOT NULL CHECK(length(trim(kind)) BETWEEN 1 AND 80),
   route_id TEXT REFERENCES stockout_referral_routes(id),
   title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 160),
   message TEXT NOT NULL CHECK(length(trim(message)) BETWEEN 1 AND 1000),
@@ -18,7 +18,7 @@ CREATE TABLE user_notifications_rebuild_0245 (
   read_at TEXT,
   CHECK(
     (kind='stockout_referral' AND route_id IS NOT NULL)
-    OR (kind='general' AND route_id IS NULL)
+    OR (kind<>'stockout_referral' AND route_id IS NULL)
   ),
   UNIQUE(route_id,user_id,kind)
 );
