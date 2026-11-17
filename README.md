@@ -11,3 +11,12 @@ The GitHub repository has been initialized and access verified. The full applica
 ## Safety
 
 Do not commit production database exports, customer data, environment secrets, access tokens, or private keys.
+
+
+## Architecture and project knowledge
+
+Use the [Knowledge Base and Source-of-Truth Index](./docs/KNOWLEDGE-BASE-INDEX.md) as the entry point for current product decisions, architecture baseline, dependency-ordered roadmap, business/financial model, role journeys, AI control plane, integration boundaries, release gates, tested-vs-untested evidence, brand timeline and IP register.
+
+Current architecture snapshot: [SWENETR Architecture Baseline — 2026-11-17](./docs/SWENETR-ARCHITECTURE-BASELINE-20261117.md).
+
+The source-migration and production-readiness warning above remains in force until external source parity, platform bindings, hosted D1, end-to-end journeys and release gates are evidenced. Documentation of a subsystem does not establish deployment or production readiness.
