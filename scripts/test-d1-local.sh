@@ -13,11 +13,13 @@ grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 mig
 
 # This harness intentionally always uses Wrangler's local D1 emulator.
 # Never remove --local, add --remote, or add a remote database identifier here.
-if grep -E '^[[:space:]]*bun run wrangler d1 ' "$0" | grep -Ev -- '--local'; then
+D1_COMMANDS="$(grep -E 'bun run wrangler d1 ' "$0" || true)"
+test -n "$D1_COMMANDS" || { echo "No Wrangler D1 commands found to validate" >&2; exit 1; }
+if printf '%s\n' "$D1_COMMANDS" | grep -Ev -- '--local'; then
   echo "Every Wrangler D1 command in this harness must include --local" >&2
   exit 1
 fi
-if grep -E '^[[:space:]]*bun run wrangler d1 ' "$0" | grep -Eq -- '--remote|--preview'; then
+if printf '%s\n' "$D1_COMMANDS" | grep -Eq -- '--remote|--preview'; then
   echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2
   exit 1
 fi
