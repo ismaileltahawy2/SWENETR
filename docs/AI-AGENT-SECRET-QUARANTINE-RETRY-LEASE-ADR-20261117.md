@@ -259,3 +259,10 @@ If an expired worker's secret deletion fails after another worker has replaced i
 
 
 Lease-expiry comparisons for both recovery and failure-metadata batches now use a timestamp captured immediately before the D1 batch is submitted, after token/payload hashing. This avoids relying on the earlier lease-claim or external-delete completion timestamp after asynchronous hashing work. The persisted recovery/failure timestamps remain deterministic when an explicit test timestamp is supplied; production callers omit that override and use the fresh wall clock.
+
+
+## 2026-11-17 Addendum — Gate quarantine audit on a confirmed write
+
+The workload and verifier failure-metadata batches now use four ordered statements: update an existing pending row, conditionally insert a missing row, perform a no-op confirmation UPDATE against the exact quarantine identity and (when retrying) the active lease fence, then append the audit event only when `changes()=1` from that confirmation statement. The confirmation UPDATE deliberately matches the same identity/status/lease predicates as the durable write paths. This prevents an audit event from being appended merely because a matching pending row exists when the write itself was not confirmed.
+
+The application also requires exactly one of the update/insert paths, the confirmation UPDATE, and the audit INSERT to report one changed row, with every D1 result explicitly successful. D1 batch transaction semantics remain relied upon for all-or-nothing behavior if any statement fails; this has not yet been verified against the hosted D1 service in this session.
