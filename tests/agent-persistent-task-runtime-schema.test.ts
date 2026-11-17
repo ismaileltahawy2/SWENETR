@@ -2346,7 +2346,6 @@ describe("agent task reconciliation evidence migration 0208", () => {
     quarantineTask(now);
     insertCase(now);
     insertSnapshot(now);
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
 
     expect(() => db.query(`INSERT INTO agent_task_review_resolutions
       (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
@@ -3027,7 +3026,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
     const reviewer={authenticated:true as const,userId:"user:reviewer",tenantId:"tenant:test",canReviewTenantTasks:true};
     const base={
       taskId:"task:test",resolution:"failed" as const,reasonCode:"effects_reconciled",
@@ -3069,7 +3067,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
     const input={
       taskId:"task:test",resolution:"failed" as const,reasonCode:"effects_reconciled",
       reconciliationCaseId:snapshot.caseId,reconciliationEvidenceVersion:snapshot.evidenceVersion,
@@ -3100,7 +3097,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
 
     expect(() => db.query(`UPDATE agent_task_reconciliation_cases
       SET status='resolved',resolution_code='failed',resolution_event_id='event:unreviewed',
@@ -3132,7 +3128,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
     expect(() => db.query(`INSERT INTO agent_task_review_resolutions
       (review_id,task_id,mission_id,reviewer_user_id,resolution,reason_code,
        reconciliation_evidence_id,reconciliation_evidence_sha256,idempotency_key,
@@ -3186,7 +3181,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
 
     const reviewer={authenticated:true as const,userId:"user:reviewer",tenantId:"tenant:test",canReviewTenantTasks:true};
     const input={
@@ -3251,7 +3245,6 @@ describe("HR3 persisted-snapshot resolution service", () => {
     );
     expect(snapshot.status).toBe("persisted");
     if(snapshot.status!=="persisted") return;
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"),"utf8"));
 
     db.query("UPDATE agent_tasks SET input_sha256=?,updated_at_epoch_seconds=? WHERE task_id='task:test'")
       .run("e".repeat(64),now+1);
@@ -3419,7 +3412,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
   });
   test("derives and persists an idempotent mission cancellation request without changing runtime state", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const requester={authenticated:true as const,principalType:"user" as const,
       principalId:"user:owner",tenantId:"tenant:test"};
@@ -3489,7 +3481,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
   test("persists mission cancellation intent and requires an independent exact-scope reviewer", () => {
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
 
     const request={
       requestId:"cancel-request:mission-test",
@@ -3590,7 +3581,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
 
   test("cancellation request invalidation covers mission, task, dispatch, lease, effect, attempt and verifier changes", async () => {
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const principal={authenticated:true as const,workloadId:"workload:test",agentId:"agent:test"};
@@ -3695,7 +3685,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("cancellation decision service binds an independent reviewer to a fresh immutable request snapshot", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const dispatched=await dispatchAgentTask(makeD1Adapter(db),{
@@ -3829,7 +3818,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("quiescence aggregator identifies safe queued work without mutating runtime state", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
@@ -3881,7 +3869,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("quiescence persistence uses source-revision CAS and invalidates stale snapshots", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
@@ -3954,7 +3941,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("mission cancellation finalization atomically cancels eligible tasks and appends lifecycle events", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
@@ -4019,7 +4005,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("concurrent cancellation finalizers produce exactly one immutable terminal record", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
@@ -4092,7 +4077,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("finalization rejects a quiescence snapshot invalidated by a later task change", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
@@ -4154,7 +4138,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:reviewer')").run();
     const now=Math.floor(Date.now()/1000);
     db.query("UPDATE agent_tasks SET status='succeeded',updated_at_epoch_seconds=? WHERE task_id='task:test'").run(now);
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const request=await requestAgentMissionCancellation(makeD1Adapter(db),{
       authenticated:true,principalType:"user",principalId:"user:owner",tenantId:"tenant:test",
@@ -4217,7 +4200,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("quarantines historical v1 cancellation requests when source revisions are introduced", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     const now=Math.floor(Date.now()/1000);
     db.query("INSERT INTO agent_mission_cancellation_requests (request_id,mission_id,tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,task_snapshot_sha256,reason_code,reason_details_json,request_sha256,schema_version,idempotency_key,created_at_epoch_seconds) SELECT 'cancel:legacy-v1','mission:test',tenant_id,requester_principal_type,requester_principal_id,plan_version,plan_sha256,?,'owner_requested','{}',?,'v1','cancel:legacy-v1:idem',? FROM agent_missions WHERE mission_id='mission:test'")
       .run("d".repeat(64),"e".repeat(64),now);
@@ -4229,7 +4211,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("cancellation request source revisions reject a stale snapshot captured before a source mutation", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const before = db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number};
     expect(before.source_revision).toBe(0);
@@ -4261,7 +4242,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("cancellation request source revisions advance for mission, task and task-event changes", () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
     const revision=()=> (db.query("SELECT source_revision FROM agent_mission_cancellation_request_source_revisions WHERE mission_id='mission:test'").get() as {source_revision:number}).source_revision;
     expect(revision()).toBe(0);
@@ -4283,7 +4263,6 @@ describe("read-only task reconciliation evidence aggregation", () => {
 
   test("mission cancellation preserves a committed independently verified effect on a succeeded task", async () => {
     db.query("INSERT OR IGNORE INTO users (id) VALUES ('user:owner'),('user:effect-reviewer'),('user:cancel-reviewer')").run();
-    db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0211_agent_mission_cancellation_requests.sql"),"utf8"));
     db.exec(readMigrationFile(join(import.meta.dir,"../migrations/0222_agent_cancellation_revision_unreachable_trigger_cleanup.sql"),"utf8"));
 
     const now=Math.floor(Date.now()/1000);
