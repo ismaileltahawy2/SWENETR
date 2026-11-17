@@ -1,5 +1,11 @@
 # SWENETR — Project Changelog
 
+## 2026-11-17 — First 90 migration SQL bodies inspected
+
+- Extended the migration ownership map with the read-only SQL-body inventory for all existing migration files from 0001 through 0091 (90 files; 0054 absent), identifying foundation, finance, FX, referral and TAHAWY table families and guard-trigger chronology.
+- Explicitly scoped the remaining work: 144 later migration files, exact column chronology, trigger replacement graph, foreign-key behavior, data rewrites and isolated D1 replay remain open.
+- No migration was executed and no database or application source was changed.
+
 ## 2026-11-17 — P0 architecture priority refresh
 
 - Updated `ARCHITECTURE-EXECUTION-ORDER.md` with source-backed P0 gates from the semantic parity, API writer and schema ownership reviews.
