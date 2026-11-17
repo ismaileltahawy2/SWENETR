@@ -12,7 +12,7 @@ GitHub compare reports the two refs as **diverged**:
 - Architecture/documentation branch head at comparison time: `0f7618f49cdfc852785db56d22a6097e8b1feef3`.
 - Common merge base: `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
 - `main` has 60 commits that are not present on the architecture branch.
-- The architecture branch has 7,684 commits that are not present on `main` according to the compare endpoint.
+- The architecture branch has 7,686 commits that are not present on `main` according to the compare endpoint.
 - The compare endpoint lists changes on the `main` side across CI configuration, architecture and recovery documentation, commerce referral-settlement modules, route/UI files, and verifier/settlement tests.
 
 This is a material lineage discrepancy, not a simple one-commit lag. The counts are GitHub's compare metadata and should not be interpreted as a clean fast-forward plan.
@@ -229,3 +229,16 @@ The following architecture-branch D1 acceptance artifacts are absent from `main`
 The architecture branch's test directory contains `ai-d1-smoke-contract.test.ts`, `ai-execution-plan.test.ts`, `ai-capability-registry.test.ts`, and related AI task lifecycle/result/authorization tests. There is no exact test file named `ai-execution-plan-capability-registry-parity.test.ts`; the D1 harness and related AI tests are the actual evidence sources to inspect. The main branch's 8-test inventory does not include these architecture-branch D1/AI contracts.
 
 This count is an inventory, not a quality score: a larger test count does not prove correctness, and the two branches' tests target different contracts. Reconciliation must preserve main's verifier credential coverage while retaining the architecture branch's broader business, ledger, migration, and AI-control-plane coverage. The proposed selective integration map must list tests independently from production source changes.
+
+## 14. Symmetric comparison and completeness limits
+
+The earlier 20-path inventory came from comparing the architecture branch as the base against `main` as the head; it therefore described the main-side changes only. A reverse comparison (`main` as base, architecture branch as head) now reports:
+
+- Architecture branch has **7,686 commits not present on `main`**.
+- `main` has **60 commits not present on the architecture branch**.
+- Shared merge base remains `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- The compare response returned 300 file entries: 222 under `docs/`, 72 under `migrations/`, and 3 CI/config paths in the returned sample.
+
+The 300 returned entries are not a complete path-level inventory of the architecture-only side; the compare response is bounded, and the sample is heavily weighted toward alphabetically earlier `docs/` and `migrations/` paths. It does not show the complete `src/`, `tests/`, or `scripts/` delta. Directory-level inventories independently confirm that the architecture branch has 214 migrations and 150 test files, compared with 4 migrations and 8 test files on `main`.
+
+Accordingly, the previous table is explicitly a **first-pass inventory of selected overlapping/main-side paths**, not a full branch reconciliation. A complete inventory must be built from the branch trees and grouped by path/domain, not inferred from the capped compare response. No merge, cherry-pick, or source transfer has been performed.
