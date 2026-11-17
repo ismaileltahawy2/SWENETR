@@ -96,6 +96,21 @@ describe("AI agent delegation V2 contract", () => {
       "sha256:1902a8231f0349e391b17c498f5e92a74da653a0cec418eacca82140d0b1e470";
     expect(forward.grantDigest).toBe(expected);
     expect(reversed.grantDigest).toBe(expected);
+
+    // Uppercase/lowercase ordering differs under locale collation; the digest contract
+    // must use locale-independent UTF-16 code-unit ordering.
+    const caseSensitiveResources = [
+      { type: "customer_order", id: "a", tenantId: "tenant-1" },
+      { type: "customer_order", id: "A", tenantId: "tenant-1" },
+    ];
+    const caseSensitive = await makeGrant({ resources: caseSensitiveResources });
+    const caseSensitiveReversed = await makeGrant({
+      resources: [...caseSensitiveResources].reverse(),
+    });
+    const caseSensitiveExpected =
+      "sha256:da96a806a21b388bed3b80d7e289a4e4a1e5c53e3bcbf7a46e7480b67cf0ed3d";
+    expect(caseSensitive.grantDigest).toBe(caseSensitiveExpected);
+    expect(caseSensitiveReversed.grantDigest).toBe(caseSensitiveExpected);
   });
 
   test("accepts a digest-bound, requester-bound strict subset without enabling dispatch", async () => {
