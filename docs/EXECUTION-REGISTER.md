@@ -6330,3 +6330,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Extended the local D1 smoke harness to require `trg_agent_workload_secret_quarantine_no_replace` after the complete migration sequence.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed for `0e1daa8f95987c73279d5fda92b756e87cdcf99d`: https://app.circleci.com/workflow/135f7dbe-3e16-403c-a4a0-1e9425408481/job/d8d35596-1e3c-41ca-8232-0d233c423b85. The configured branch workflow includes Bun tests and the local D1 smoke harness.
 - [ ] Hosted/production D1 and production secret-store behavior remain unverified and unauthorized.
+
+
+### Quarantine retry compatibility correction — 2026-11-17
+
+- [x] Replaced the workload quarantine recorder's UPSERT with identity-scoped UPDATE + conditional INSERT + audit append, preserving the no-replace database guard while retaining retry-attempt increments.
+- [x] Updated the service-level provisioning/revocation test fixture to apply migration 0241 before exercising failed cleanup retries; the retry regression now runs with the guard enabled.
+- [x] SQLite semantic check passed for initial insert, repeated retry, older timestamp monotonicity, replacement rejection, and identity mismatch rejection.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `c576a531b76686910240451413446607b24f36dc`: https://app.circleci.com/workflow/2020e932-6104-439b-a5c1-cb3dc233bd5b/job/bd9abcd1-c860-414e-9752-23edc9f9801c.
+- [ ] Hosted D1 and production secret-store behavior remain unverified and unauthorized.
