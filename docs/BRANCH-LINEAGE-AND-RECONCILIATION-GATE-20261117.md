@@ -323,3 +323,34 @@ The GitHub commit API confirms the two verifier test files were introduced in se
 Neither commit added the imported `src/lib/agents/` implementation or any of the referenced verifier migrations. The second commit is current `main` HEAD. Both successful status results therefore coexist with the missing dependencies on their exact trees. This materially strengthens the need to inspect the actual job logs and checkout/test-discovery output; it still does not prove which CI step was skipped or why.
 
 The intended correction is not to change the status badge or remove tests. The pipeline must prove that every committed test is discovered and that its imported source/migration dependencies exist in the same immutable commit.
+
+## 17. Referral settlement semantic audit against owner decisions
+
+The architecture-branch implementation was checked against the explicit owner decision in `docs/OWNER-DECISION-2026-11-06-CUSTOMER-REFERRAL-EXCLUSION.md`, the target semantics in `docs/P1-TRANSACTION-REFERRAL-TARGET-SEMANTICS.md`, and the settlement design.
+
+### Vertical registration component
+
+- The attribution resolver deliberately does not load customer ancestry. It resolves merchant-role ancestry only and verifies every upstream beneficiary has role `merchant`.
+- For an order without a stockout route, the ancestry subject is the seller merchant. For an order with a verified route, the ancestry cohort is every distinct merchant appearing in the complete route, including the final executor. Each merchant's own subject account is excluded from its ancestry.
+- Empty ancestry chains do not dilute active chains. The vertical merchant component is split equally across active chains; each chain is then distributed root-to-leaf by geometric weights `1:2:4:8...`, so the merchant nearest the sale receives the greatest weight.
+- Path-level contributions are preserved separately when the same upstream user appears in more than one merchant chain; the aggregate beneficiary total is derived from those paths. Customer ancestry remains an empty legacy snapshot slot.
+
+This matches the recorded owner decision that the full vertical component is merchant-only and that each merchant in the fulfilled route contributes an independent ancestry chain. It is not an accidental inclusion of the terminal executor as a horizontal beneficiary.
+
+### Horizontal transaction component
+
+- The resolver derives the horizontal cohort from distinct source/original merchants that routed the sale onward. The terminal receiving/executing merchant remains in immutable route evidence but is excluded from horizontal rewards.
+- The route is tied to the fulfilled order, commission allocation, exact snapshot/chain/hops, canonical product identity, terminal merchant/product and fulfillment evidence. Hop count is constrained to 1–3 and every hop must be present in order.
+- A source merchant must have at least three confirmed fulfilled sales for the canonical product. Its horizontal entitlement cap is three per canonical product and restock epoch; a source at the cap remains in route evidence but is removed from the beneficiary subset.
+- The horizontal pool is split equally among eligible distinct source merchants. Minor-unit remainder goes to the referral surplus classification; the executor is not reintroduced as a fallback beneficiary.
+- The settlement writer stores the first outgoing receiver as each beneficiary's scalar target and retains every source/receiver role in the append-only route-participant evidence relation.
+
+### Writer safety boundary
+
+The referral settlement writer accepts only a merchant actor matching the fulfilled order's executing merchant, requires a held `reserved` referral reserve with exact allocation/order/currency/component identity, derives attribution server-side, constructs deterministic ledger facts, commits them atomically, and reads the persisted rows back against the expected set. Its successful result means held accounting settlement only. It does not release reserves for payout, mark rewards payable/paid, transfer funds, or authorize production execution.
+
+### Reconciliation disposition
+
+The architecture branch's referral semantics are consistent with the recorded owner decisions and should be preserved as a domain unit during any future selective integration. The three referral/agent tests found on `main` are not portable evidence: the main referral-writer test references a writer absent from main, while the architecture branch has the corresponding writer and its own 25,866-byte SQLite regression test. The two main verifier tests also reference absent verifier modules/migrations on both inspected refs. Do not cherry-pick these tests alone or infer that their dependencies are implemented. Any integration must move each implementation, its full migration prerequisites, tests and CI harness together after exact-head test proof.
+
+No referral policy, reward amount, reserve state, payout state, or production database was changed during this semantic audit.
