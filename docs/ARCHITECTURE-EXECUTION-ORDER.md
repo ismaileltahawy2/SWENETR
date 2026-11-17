@@ -1161,3 +1161,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 **Release state:** BLOCKED / NOT ACCEPTED. Legal/tax/accounting review, hosted D1, production bindings, root-key restore drill, full end-to-end journeys and explicit owner release authorization are not evidenced. This is a design/control register, not a legal opinion or security certification.
 
 **A7 status:** gate register documented; qualified review and operational drills remain open.
+
+
+## Canonical project knowledge records — 2026-11-17
+
+[KNOWLEDGE-BASE-INDEX.md](./KNOWLEDGE-BASE-INDEX.md) is the navigation and source-of-truth index for product vision, architecture, roadmap, business/financial model, AI platform, deployment, release controls, tested-vs-untested evidence, brand history and IP records.
+
+- [BRAND_TIMELINE.md](./BRAND_TIMELINE.md) preserves 2026-10-01 as the official birth-of-idea/name-selection milestone. 17 October is not substituted as the foundation date.
+- [IP-REGISTRY.md](./IP-REGISTRY.md) establishes an evidence-based candidate asset inventory; it makes no unsupported claim of trademark registration, patent, copyright registration or complete chain of title.
+- The index identifies the Master Plan, Execution Register, financial policy documents and dated architecture maps as separate sources with explicit precedence. Historical audits remain preserved.
