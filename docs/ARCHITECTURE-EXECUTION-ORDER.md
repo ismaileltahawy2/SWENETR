@@ -1169,7 +1169,10 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 
 ## A0 source identity and parity evidence — 2026-11-17
 
-**Expanded A0 evidence:** Trade/GitHub inventories are 165/310 source files, 5/157 test files, 5/234 migrations and 11/15 route files. Selected migration hashes show `0002_commerce_core.sql` differs and the two `0005` files have different names/purposes. This is a P0 schema-lineage blocker: never copy or replay migration sequences between the two sources. The full comparison and exact hashes are in the parity register.
+**Expanded A0 evidence:**
+
+**Semantic migration/runtime finding:** Trade's `0002` differs only by three demo-product seed inserts; GitHub removes those IDs in migration `0007` under reference guards. GitHub's `0005_merchant_association_pool.sql` is a separate migration that bootstraps historical 1% / 50-40-10 commission allocation structures, not Trade's `0005_integrity_guards.sql` and not current policy. GitHub also adds scheduled mission/secret-cleanup handlers and protected owner/admin/root-key bindings. These are target-branch capabilities, not Trade runtime features. Full semantic review of the 15 changed shared files remains OPEN.
+ Trade/GitHub inventories are 165/310 source files, 5/157 test files, 5/234 migrations and 11/15 route files. Selected migration hashes show `0002_commerce_core.sql` differs and the two `0005` files have different names/purposes. This is a P0 schema-lineage blocker: never copy or replay migration sequences between the two sources. The full comparison and exact hashes are in the parity register.
 
 
 [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md) records the owner-approved hierarchy (Trade primary, Network backup, unpublished prototypes out of scope) and verified source divergence.
