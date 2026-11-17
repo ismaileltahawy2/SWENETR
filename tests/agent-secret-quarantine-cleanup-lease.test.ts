@@ -437,6 +437,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
     const stores = { workload:{async delete(){}}, verifier:{async delete(){}} };
     await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:""}))
       .rejects.toThrow(/trusted scheduled cleanup actor/);
+    await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:"   "}))
+      .rejects.toThrow(/trusted scheduled cleanup actor/);
     await expect(runScheduledSecretQuarantineCleanup(adapter,stores,{actorPrincipalId:"swenetr-agent-secret-quarantine-cleanup",maxRecoveries:26}))
       .rejects.toThrow(/between 1 and 25/);
   });
@@ -591,6 +593,29 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       reasonCode: "revocation_cleanup_failed",
       nowEpochSeconds: 200,
     })).rejects.toThrow(/could not be durably recorded/);
+  });
+
+  test("rejects whitespace-only audit actors before database access", async () => {
+    const adapter = { prepare() { throw new Error("database access must not occur"); } } as unknown as D1Database;
+    const store = { async delete() { throw new Error("secret deletion must not occur"); } };
+    await expect(retryAgentWorkloadSecretQuarantineCleanup(adapter, store, {
+      credentialReference: "workload:actor-validation", actorUserId: "   ",
+      idempotencyKey: "workload-actor-validation-1",
+    })).rejects.toThrow(/Invalid workload quarantine recovery input/);
+    await expect(retryAgentVerifierSecretQuarantineCleanup(adapter, store, {
+      credentialReference: "verifier:actor-validation", actorUserId: "   ",
+      idempotencyKey: "verifier-actor-validation-1",
+    })).rejects.toThrow(/Invalid verifier quarantine recovery input/);
+    await expect(recordAgentWorkloadSecretQuarantine(adapter, {
+      credentialReference: "workload:actor-validation", workloadId: "workload:actor-validation",
+      agentId: "agent:actor-validation", credentialVersion: 1, actorUserId: "   ",
+      reasonCode: "revocation_cleanup_failed",
+    })).rejects.toThrow(/Invalid workload secret quarantine identity/);
+    await expect(recordAgentVerifierSecretQuarantine(adapter, {
+      credentialReference: "verifier:actor-validation", verifierId: "verifier:actor-validation",
+      verifierVersion: "1.0.0", credentialVersion: 1, actorUserId: "   ",
+      reasonCode: "revocation_cleanup_failed",
+    })).rejects.toThrow(/Invalid verifier secret quarantine identity/);
   });
 
 });
