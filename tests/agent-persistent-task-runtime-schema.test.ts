@@ -107,6 +107,14 @@ beforeEach(() => {
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0207_agent_mission_deferred_work_transition.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0208_agent_task_reconciliation_evidence.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0209_agent_reconciliation_evidence_invalidation.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0210_agent_task_review_requires_persisted_reconciliation.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0211_agent_mission_cancellation_requests.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0212_agent_mission_cancellation_evidence_invalidation.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0213_agent_mission_cancellation_execution_fence.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0214_agent_mission_cancellation_quiescence_evidence.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0215_agent_mission_cancellation_finalization.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0216_agent_mission_cancellation_request_source_revision.sql"), "utf8"));
+  db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0217_agent_mission_cancellation_source_reparenting_and_deletes.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0218_agent_effect_no_approval_authorization.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0219_agent_effect_no_approval_audit_atomicity.sql"), "utf8"));
   db.exec(readMigrationFile(join(import.meta.dir, "../migrations/0220_agent_effect_no_approval_authorization_shape_guard.sql"), "utf8"));
