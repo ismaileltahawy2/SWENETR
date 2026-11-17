@@ -243,3 +243,8 @@ The 13 shared export names are not proof of contract parity: the registration, o
 - GitHub `/agents`, `/agent-approvals` and `/developer` are additional branch-only control surfaces, not present in Trade.
 
 **Journey implication:** the GitHub branch is a richer candidate implementation, but it still has customer order-history, supplier onboarding, returns/disputes and complete Store OS gaps. Do not represent the additional exports/routes as already delivered in the primary Trade site.
+
+
+### Migration filename identity and duplicate prefixes
+
+The GitHub branch has repeated numeric prefixes: `0116`, `0117`, `0118`, `0119`, `0122` and `0123`, as well as historical gaps. The migration runner's identity must be treated as the **full filename**, not its numeric prefix. Do not sort, rename or renumber these files to create a visually sequential series. A migration map must preserve the exact lexical/application order and all same-prefix files as separate schema events.
