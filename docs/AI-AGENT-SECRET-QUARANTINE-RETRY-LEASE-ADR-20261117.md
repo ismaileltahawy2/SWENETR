@@ -145,3 +145,12 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Added regression coverage for both workload and verifier quarantine-recording batches where the first D1 result reports `success: false` despite nonzero affected-row metadata.
 - [x] Hardened both recording services to require exactly three batch results, explicit `success: true` for every statement, and a valid affected-row count of zero or one before accepting the quarantine row and its audit append.
 - [ ] The regression and source changes are committed, but the relevant CircleCI result is pending/not yet confirmed. No local Bun run or hosted D1 verification has been performed.
+
+
+### Conditional recovery-audit insertion under expired-lease overlap — 2026-11-17
+
+- [x] The overlap regression exposed that the recovery audit `INSERT ... SELECT` previously emitted a row even when the preceding conditional quarantine update changed zero rows; it attempted to substitute a NULL actor type. The production audit schema requires a non-NULL actor type, so a stale worker could fail its batch instead of returning `already_recovered`.
+- [x] Updated both workload and verifier recovery audit statements to append `WHERE changes()=1`. A recovery event is now inserted only when that same batch's conditional pending-to-recovered update changed exactly one row.
+- [x] Strengthened the overlap fixture's audit actor columns to `NOT NULL`, matching the authoritative migration, and retained assertions for one recovery event in both completion orders.
+- [x] Hardened both quarantine-recording services to reject any batch containing a result without explicit `success: true` and a valid affected-row count.
+- [ ] These latest source/test commits are awaiting CircleCI; no local Bun or hosted D1 execution is claimed.
