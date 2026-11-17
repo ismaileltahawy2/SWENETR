@@ -1230,3 +1230,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Corrected the canonical D3 design wording: policy-release binding is a defined contract, not implemented/closed. Added five concrete implementation and test gates and explicitly blocked migration 0207 / trusted persistence writer until they pass.
 - Documentation commit: `ba2fa76bb79dbf6535a6189101e7928e07402858`.
 - Documentation only. No runtime source, test, migration, D1 database, scheduler, dispatch, financial/commerce behavior, merge or deployment changed.
+
+
+### AI execution-plan SQL capability parity blocker — 2026-11-17
+
+- Compared all capability/resource pairs in `src/lib/ai/capability-registry.ts` with the explicit `CASE` allowlist in migration 0196. Four of nine registered capabilities are missing from the SQL map: public merchant directory, public platform stats, customer order timeline, and merchant order timeline.
+- The SQL trigger's `ELSE NULL` branch rejects those otherwise registered pairs. This is a TypeScript/SQLite policy-parity defect; it is not evidence of an authorization bypass.
+- Confirmed an existing test, `SQL capability/resource map stays aligned with the TypeScript registry`, already asserts every registered pair against migration text. The expected failing test result is not yet observed because Bun/CircleCI exact-head verification is pending.
+- Added D3 Section 5.12 with forward-only remediation requirements. Preserve migration 0196; any correction must be a new migration after migration-order and deployment compatibility review.
+- Documentation commit: `381b74a0bce1c0af680bde93597eb55a87391efd`. No source, migration, test, D1 database, runtime, merge or deployment changed.
