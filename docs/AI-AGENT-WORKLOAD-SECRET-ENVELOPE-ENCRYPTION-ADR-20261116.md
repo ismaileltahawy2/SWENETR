@@ -67,3 +67,11 @@ Production integration remains blocked on provider/account validation, independe
 - [x] Explicit server-side retry deletes the referenced secret idempotently and records recovery only after deletion succeeds; retry failure increments metadata and retains pending state.
 - [x] Atomic audit rollback, partial-write cleanup failure, revocation cleanup failure, retry failure, recovery replay and immutable-state tests passed CircleCI on `13e247f903cbfe3e1f578f76500293ccde761a98` (code/tests) and `da7f7cd7ca25ab22a7aea5cb6e821c04b8d5bebb` (documentation).
 - [ ] Retry is not scheduled or exposed as a public route. Hosted D1, production secret bindings, and production migration/deployment remain unverified and unauthorized.
+
+
+## Rewrap batch atomicity and retirement inspection — 2026-11-17
+
+- [x] Regression covers a later-row replacement failure after an earlier row has already been processed in the same rewrap batch. Both workload and verifier batches must roll back all earlier row replacements and preserve old-key envelopes.
+- [x] Retirement inspection remains blocked while either envelope family references the retiring key, and now explicitly fails closed when either family query fails.
+- [x] Exact code/test head `6b7679156fd0c3ef0229c995bafaecffb082945a` passed CircleCI verify.
+- [ ] This is repository/SQLite adapter evidence only; hosted D1, external key backup/recovery, and production key retirement have not been exercised.
