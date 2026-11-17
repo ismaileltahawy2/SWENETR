@@ -233,6 +233,7 @@ function seed() {
   sqlite.exec(envelopeMigration);
   sqlite.exec(quarantineMigration);
   sqlite.exec(quarantineGuardsMigration);
+  sqlite.exec(readFileSync(join(import.meta.dir, "../migrations/0243_agent_secret_quarantine_recovery_time_guard.sql"), "utf8"));
   sqlite.query(`
     INSERT INTO agent_verifier_credentials
     (verifier_id,verifier_version,issuer,audience,credential_reference,
