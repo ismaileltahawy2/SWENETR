@@ -222,3 +222,24 @@ Trade's `0005_integrity_guards.sql` is a separate guard migration for its own sc
 ### 10.4 Semantic review remaining
 
 The 15 changed files are not all fully semantically reviewed. The API module, four route/UI files, bindings, server entry, layout, design metadata/scenes/styles and changed tests still need a structured behavior-level comparison. This section records only directly inspected deltas above; it does not certify the remaining files.
+
+
+## 11. Commerce API and customer journey comparison
+
+All 13 server-function export names in Trade are present by name in the GitHub branch. The GitHub branch adds 27 named exports:
+
+- Stockout/public route options and restock: `listPublicStockoutRouteOptions`, `restockMerchantProduct`, `createStockoutReferral`, `startStockoutRouteJourney`, `appendStockoutRouteJourneyHop`, `listStockoutReferralCandidates`, `listMyStockoutReferrals`.
+- Canonical product moderation: `reviewCanonicalProductIdentity`.
+- Owner finance/referral: `materializeOwnerReferralEntitlements`, `getOwnerReferralSettlementAudit`, `prepareOwnerReferralV3Settlement`, `getOwnerReferralSettlementEvidencePreview`, `getOwnerCommissionRateRestatementPreview`, `createOwnerCommissionRateRestatementPreview`, `getOwnerCommissionRateRestatementBatchPreview`, `getOwnerLegacyOrderCommissionSnapshotGapPreview`, `getOwnerBudgetSurplusLedger`, `updateOwnerProjectShareException`.
+- TAHAWY: `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, `requestMyTahawyAggregationCompensation`, `approveOwnerTahawyAggregationCompensation`.
+- Notifications/preferences/reporting: `listMyNotifications`, `markMyNotificationRead`, `getMyDisplayCurrencyPreference`, `setMyDisplayCurrencyPreference`, `createOrderReportingConversion`.
+
+The 13 shared export names are not proof of contract parity: the registration, order placement, order fulfillment and session/rate-limit behavior have materially expanded in the GitHub branch. In particular:
+- Trade registration does not accept a referral code in its inspected validator; GitHub registration accepts a referral code and atomically writes verified registration ancestry with account/session creation.
+- Trade guest checkout creates an order with customer contact details and no customer account link. GitHub still allows guest checkout, but optionally links a server-derived customer session, accepts a stable idempotency key, validates retry payload identity, stores the buyer-paid commission snapshot and may bind a stockout journey.
+- Trade order fulfillment only advances order status and event evidence; GitHub fulfillment coordinates commission allocation, Association, TAHAWY and route/fulfillment evidence, with conditional V3 behavior.
+- Trade merchant dashboard imports product create/delete, account logout, dashboard read and order status. GitHub adds stockout referral and notification actions; its separate `restockMerchantProduct` export is not imported by the inspected dashboard route.
+- Trade has no dedicated customer account route. GitHub `/account` is a settings page for display currency and account identity; it does not yet provide customer order history/detail.
+- GitHub `/agents`, `/agent-approvals` and `/developer` are additional branch-only control surfaces, not present in Trade.
+
+**Journey implication:** the GitHub branch is a richer candidate implementation, but it still has customer order-history, supplier onboarding, returns/disputes and complete Store OS gaps. Do not represent the additional exports/routes as already delivered in the primary Trade site.
