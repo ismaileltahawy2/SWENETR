@@ -61,14 +61,29 @@ export async function revokeAgentVerifierCredential(
         "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=? LIMIT 1",
       ).bind(row.credential_reference).first<{status:string}>();
       if (quarantine?.status === "pending") {
-        await retryAgentVerifierSecretQuarantineCleanup(db, secretStore, {
+        const cleanup = await retryAgentVerifierSecretQuarantineCleanup(db, secretStore, {
           credentialReference: row.credential_reference,
           actorUserId: input.actorUserId,
           idempotencyKey: input.idempotencyKey + ":cleanup",
           nowEpochSeconds: now,
         });
-      } else {
+        if (cleanup.status === "in_progress") {
+          throw new Error("Verifier secret cleanup is already in progress under another worker lease.");
+        }
+        if (cleanup.status === "not_found") {
+          throw new Error("Verifier quarantine record disappeared before cleanup could be confirmed.");
+        }
+      } else if (quarantine?.status === "recovered") {
+        return {
+          status: "already_inactive",
+          verifierId: input.verifierId,
+          verifierVersion: input.verifierVersion,
+          credentialVersion: input.credentialVersion,
+        };
+      } else if (!quarantine) {
         await secretStore.delete({reference:row.credential_reference});
+      } else {
+        throw new Error("Verifier quarantine has an unsupported status; cleanup was not attempted.");
       }
     } catch {
       try {
