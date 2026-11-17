@@ -95,3 +95,29 @@ The following work remains open; this document must not be cited as if these tas
 - **FILENAME-CLASSIFIED:** family ownership in Section 2; not complete SQL ownership.
 - **UNTESTED HERE:** no migration was executed; no local or hosted D1 test was run by this document update.
 - **NOT AUTHORIZED:** no Trade/Network schema change, production D1 operation, migration replay, deployment, settlement or payout.
+
+## 8. Direct SQL inventory progress — first 90 migration files
+
+A follow-up SQL-body pass fetched and inspected every migration file from `0001` through `0091` that exists in the branch tree: 90 files total. Prefix `0054` is absent. The scan extracted table create/alter/drop statements, trigger declarations and index declarations; it did not yet fully parse column-level changes, trigger bodies, foreign-key behavior, views, data rewrites or cross-file trigger replacement dependencies.
+
+### 8.1 Confirmed object families in this pass
+- **Foundation:** `users`, `sessions`, `products`, `orders`, `order_events`, `rate_limits`, `public_messages` (0002–0004; `0001_init.sql` contains an example in a comment, not an executable table definition).
+- **Initial commerce/finance:** `merchant_association_memberships`, `canonical_product_identities`, `commission_allocations`, `association_pool_rewards`, `commission_reserves`, `canonical_product_identity_events` (0005).
+- **FX/reference:** `exchange_rate_snapshots`, `currency_conversions`, `gold_reference_price_snapshots`, `gold_reference_conversions` (0018–0019).
+- **Commission/referral:** `budget_surplus_entries` (0063), `referral_tree_rewards` and `transaction_referral_rewards` plus commission allocation subcomponents (0064), `user_referral_codes` and `referral_tree_edges` (0066).
+- **TAHAWY:** `commission_component_accruals`, `budget_surplus_tahawy_entries` (0068), `association_reward_tahawy` (0069), `tahawy_aggregation_book_entries` (0072).
+- **Order/customer binding:** `orders.customer_user_id` and role/immutability guards (0070).
+
+### 8.2 Trigger chronology observations
+- Migrations 0006–0017 and 0028–0062 are predominantly guard evolution: order state/ownership/snapshot integrity, commission allocation/reserve immutability, payout/release fail-closed controls, integer bounds, and request idempotency. A table-only inventory would miss most of this architecture.
+- Migrations 0018–0027 create immutable FX snapshot/conversion records and progressively tighten timestamp, identity, precision and rule-version checks.
+- Migrations 0065–0067 add versioned commission split validation, referral tree foundation, payout gates and component caps.
+- Migrations 0073–0091 progressively guard FX identity, TAHAWY source ownership/terminal states, compensation prerequisites, exact safe integers and fail-closed TAHAWY settlement. These are trigger changes, not new business tables.
+
+### 8.3 Count and remaining scope
+- **DIRECT SQL FILE REVIEW:** 90 of 234 migration files (prefixes 0001–0091 where present); 0054 is absent in the tree.
+- **NOT YET REVIEWED:** 144 migration files from 0092 onward, including the stockout/referral/TAHAWY V3/agent/credential/notification families.
+- **NOT COMPLETE:** exact column chronology, trigger drop/recreate/replacement graph, index drops/rebuilds, foreign-key check, data rewrite review and D1 runner replay.
+- The regex extraction is a navigation aid only. It can see commented SQL and cannot prove execution semantics; every reported object must be checked against its SQL context before migration approval.
+
+**No migration was applied.** This pass used read-only source retrieval only; no local or hosted D1 database was created or changed.
