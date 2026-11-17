@@ -4,6 +4,8 @@ import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, describe, expect, test } from "bun:test";
 import { runScheduledSecretQuarantineCleanup, type ScheduledSecretQuarantineCleanupSummary } from "../src/lib/agents/run-scheduled-secret-quarantine-cleanup.server";
+import { retryAgentWorkloadSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-workload-secret-quarantine-cleanup.server";
+import { retryAgentVerifierSecretQuarantineCleanup } from "../src/lib/agents/retry-agent-verifier-secret-quarantine-cleanup.server";
 import {
   claimAgentSecretQuarantineCleanupLease,
   releaseAgentSecretQuarantineCleanupLease,
@@ -62,6 +64,66 @@ describe("agent secret quarantine cleanup leases", () => {
     expect(await claimAgentSecretQuarantineCleanupLease(adapter, {
       secretKind:"workload",credentialReference:"secret:lease-fixture",nowEpochSeconds:223,
     })).toEqual(expect.any(String));
+  });
+
+  test("rechecks recovered state after lease acquisition before deleting either secret family", async () => {
+    for (const family of ["workload", "verifier"] as const) {
+      let initialRead = 0;
+      let deleteCalls = 0;
+      const adapter = {
+        prepare(sql: string) {
+          let values: unknown[] = [];
+          const statement = {
+            bind(...next: unknown[]) { values = next; return statement; },
+            async first<T>() {
+              if (sql.includes("SELECT workload_id,agent_id,credential_version")) {
+                initialRead += 1;
+                return {
+                  workload_id: "workload:stale",
+                  agent_id: "agent:stale",
+                  credential_version: 1,
+                  reason_code: "provision_cleanup_failed",
+                  status: "pending",
+                } as T;
+              }
+              if (sql.includes("SELECT verifier_id,verifier_version,credential_version")) {
+                initialRead += 1;
+                return {
+                  verifier_id: "verifier:stale",
+                  verifier_version: "1.0.0",
+                  credential_version: 1,
+                  reason_code: "provision_cleanup_failed",
+                  status: "pending",
+                } as T;
+              }
+              if (sql.includes("SELECT status FROM agent_") && sql.includes("_secret_quarantine")) {
+                return {status:"recovered"} as T;
+              }
+              return null;
+            },
+            async run() {
+              return {success:true,meta:{changes:1}};
+            },
+          };
+          return statement;
+        },
+      } as unknown as D1Database;
+      const store = {async delete() { deleteCalls += 1; }};
+      const result = family === "workload"
+        ? await retryAgentWorkloadSecretQuarantineCleanup(adapter,store,{
+            credentialReference:"secret:stale-workload",actorUserId:"service:test",
+            actorPrincipalType:"service",idempotencyKey:"stale-workload-retry-0001",
+            nowEpochSeconds:200,
+          })
+        : await retryAgentVerifierSecretQuarantineCleanup(adapter,store,{
+            credentialReference:"secret:stale-verifier",actorUserId:"service:test",
+            actorPrincipalType:"service",idempotencyKey:"stale-verifier-retry-0001",
+            nowEpochSeconds:200,
+          });
+      expect(initialRead).toBe(1);
+      expect(result).toEqual({status:"already_recovered"});
+      expect(deleteCalls).toBe(0);
+    }
   });
 
   test("rejects invalid lease durations and timestamps", async () => {
