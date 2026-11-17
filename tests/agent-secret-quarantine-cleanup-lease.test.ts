@@ -147,6 +147,11 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       VALUES ('workload','workload:scheduled:leased','lease-token-that-is-long-enough',1000,90)
     `).run();
     db.query(`
+      INSERT INTO agent_secret_quarantine_cleanup_leases
+      (secret_kind,credential_reference,lease_token,lease_expires_at_epoch_seconds,claimed_at_epoch_seconds)
+      VALUES ('verifier','verifier:stale-lease','expired-lease-token-that-is-long-enough',150,80)
+    `).run();
+    db.query(`
       INSERT INTO agent_verifier_secret_quarantine
       (credential_reference,verifier_id,verifier_version,credential_version,reason_code,status,
        cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,last_error_code)
@@ -184,6 +189,8 @@ describe("scheduled secret quarantine cleanup coordinator", () => {
       .toEqual({status:"recovered"});
     expect(db.query("SELECT status FROM agent_workload_secret_quarantine WHERE credential_reference='workload:scheduled:leased'").get())
       .toEqual({status:"pending"});
+    expect(db.query("SELECT COUNT(*) AS count FROM agent_secret_quarantine_cleanup_leases WHERE credential_reference='verifier:stale-lease'").get())
+      .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count FROM agent_audit_events WHERE event_type LIKE '%quarantine_recovered'").get())
       .toEqual({count:2});
   });
