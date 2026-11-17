@@ -16,14 +16,15 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 4. Lease duration defaults to 120 seconds. An abandoned lease becomes retryable after expiry.
 5. Both workload and verifier retry services claim before calling the secret store and release in `finally`. A competing invocation returns `in_progress`.
 6. The scheduled coordinator first prunes expired lease rows, excludes records with live leases from candidate selection, orders remaining pending references by oldest failure, and processes a maximum of 25 per pass across both families. It isolates per-record failures and returns aggregate counts.
-7. The Worker scheduled handler invokes this coordinator only when `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1 and a trusted `SWENETR_OWNER_USER_ID` are present, and the envelope-key bindings resolve. It does not expose an HTTP route.
+7. The Worker scheduled handler invokes this coordinator only when `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1 and the envelope-key bindings are present, and the envelope-key bindings resolve. It does not expose an HTTP route.
 8. Secret-store deletion must be idempotent. A process can crash after an external delete but before D1 recovery/audit commits; the next pass may repeat deletion after lease expiry.
 
 ## Safety boundaries
 
 - No secret or bearer bytes are stored in the lease table.
 - Lease tokens are never written to audit payloads.
-- The cleanup coordinator requires a trusted server-side actor; it never accepts actor identity from an HTTP request.
+- The cleanup coordinator uses the fixed server-side service principal `swenetr-agent-secret-quarantine-cleanup`; it never accepts actor identity from an HTTP request. Automated cleanup audit events are recorded as `service`, not as the project owner or a human user.
+- Manual retry calls retain the default `user` principal classification; scheduled retries explicitly use `service` for both quarantine-failure and recovery audit events.
 - The feature flag defaults off. This change does not add a cron trigger, set production secrets, apply hosted D1 migrations, or activate production cleanup.
 - The local D1 smoke harness verifies the lease table schema. Hosted D1 semantics remain unverified.
 
@@ -42,3 +43,4 @@ Workload and verifier credential cleanup failures are persisted as durable pendi
 3. Validate the D1 lease upsert and transaction behavior against the actual hosted D1 binding in a non-production environment.
 4. Rehearse process termination between secret-store deletion and the recovery/audit transaction.
 5. Decide whether the lease duration needs a heartbeat for unusually slow secret-store operations.
+6. Validate service-principal audit attribution for both failed and successful scheduled cleanup paths against the full CI suite.
