@@ -7,7 +7,7 @@ export async function claimAgentSecretQuarantineCleanupLease(
   input: {
     secretKind: AgentSecretQuarantineKind;
     credentialReference: string;
-    nowEpochSeconds: number;
+    nowEpochSeconds?: number;
     leaseDurationSeconds?: number;
   },
 ): Promise<string | null> {
@@ -15,9 +15,9 @@ export async function claimAgentSecretQuarantineCleanupLease(
   if (
     (input.secretKind !== "workload" && input.secretKind !== "verifier") ||
     typeof input.credentialReference !== "string" || !input.credentialReference.trim() || input.credentialReference.length > 300 ||
-    !Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0 ||
+    (input.nowEpochSeconds !== undefined && (!Number.isSafeInteger(input.nowEpochSeconds) || input.nowEpochSeconds < 0)) ||
     !Number.isSafeInteger(duration) || duration < 15 || duration > 900 ||
-    !Number.isSafeInteger(input.nowEpochSeconds + duration)
+    (input.nowEpochSeconds !== undefined && !Number.isSafeInteger(input.nowEpochSeconds + duration))
   ) throw new TypeError("Invalid agent secret quarantine cleanup lease input.");
 
   const token = crypto.randomUUID();
@@ -29,15 +29,15 @@ export async function claimAgentSecretQuarantineCleanupLease(
   const result = await db.prepare(
     `INSERT INTO agent_secret_quarantine_cleanup_leases
        (secret_kind,credential_reference,lease_token,lease_expires_at_epoch_seconds,claimed_at_epoch_seconds)
-     VALUES (?,?,?,?,?)
+     VALUES (?,?,?,COALESCE(?,unixepoch())+?,COALESCE(?,unixepoch()))
      ON CONFLICT(secret_kind,credential_reference) DO UPDATE SET
        lease_token=excluded.lease_token,
        lease_expires_at_epoch_seconds=excluded.lease_expires_at_epoch_seconds,
        claimed_at_epoch_seconds=excluded.claimed_at_epoch_seconds
-     WHERE agent_secret_quarantine_cleanup_leases.lease_expires_at_epoch_seconds<=?`,
+     WHERE agent_secret_quarantine_cleanup_leases.lease_expires_at_epoch_seconds<=COALESCE(?,unixepoch())`,
   ).bind(
     input.secretKind,input.credentialReference,tokenHash,
-    input.nowEpochSeconds+duration,input.nowEpochSeconds,input.nowEpochSeconds,
+    input.nowEpochSeconds ?? null,duration,input.nowEpochSeconds ?? null,input.nowEpochSeconds ?? null,
   ).run();
   if (result.success !== true ||
       !Number.isSafeInteger(result.meta?.changes) ||
