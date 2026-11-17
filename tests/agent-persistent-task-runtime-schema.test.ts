@@ -666,6 +666,48 @@ describe("persistent agent task runtime migration 0186", () => {
       .toEqual({count:0});
   });
 
+  test("rejects no-approval authorization when grant tenant, resource or operation scope drifts", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("grant-scope-drift");
+    db.query("DROP TRIGGER trg_agent_capability_grant_update_guard").run();
+    const mutations=[
+      {column:"tenant_id",value:"tenant:other",restore:"tenant:test"},
+      {column:"resource_id",value:"record:other",restore:"record:1"},
+      {column:"operation",value:"write",restore:"read"},
+    ] as const;
+    for(const mutation of mutations){
+      db.query(`UPDATE agent_capability_grants SET ${mutation.column}=? WHERE grant_id='grant:test'`)
+        .run(mutation.value);
+      const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+        effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+        leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+        idempotencyKey:`authorize:grant-scope-drift:${mutation.column}`,
+      });
+      expect(result.status).toBe("conflict");
+      expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?")
+        .get(fixture.prepared.effectId)).toEqual({count:0});
+      db.query(`UPDATE agent_capability_grants SET ${mutation.column}=? WHERE grant_id='grant:test'`)
+        .run(mutation.restore);
+    }
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+  });
+
+  test("rejects no-approval authorization when the policy decision version drifts", async () => {
+    const fixture=await createNoApprovalAuthorizationFixture("policy-version-drift");
+    db.query("DROP TRIGGER trg_agent_policy_decisions_no_update").run();
+    db.query("UPDATE agent_policy_decisions SET policy_version='policy-v2' WHERE decision_id='decision:test'").run();
+    const result=await authorizeNoApprovalAgentEffect(makeD1Adapter(db),fixture.principal,{
+      effectId:fixture.prepared.effectId,leaseId:fixture.claimed.leaseId,
+      leaseGeneration:fixture.claimed.leaseGeneration,leaseToken:fixture.claimed.leaseToken,
+      idempotencyKey:"authorize:policy-version-drift",
+    });
+    expect(result.status).toBe("conflict");
+    expect(db.query("SELECT status FROM agent_effect_intents WHERE effect_id=?").get(fixture.prepared.effectId))
+      .toEqual({status:"prepared"});
+    expect(db.query("SELECT count(*) AS count FROM agent_effect_no_approval_authorizations WHERE effect_id=?")
+      .get(fixture.prepared.effectId)).toEqual({count:0});
+  });
+
   test("rejects no-approval authorization after capability grant expiry", async () => {
     const fixture=await createNoApprovalAuthorizationFixture("grant-expired");
     const now=Math.floor(Date.now()/1000);
