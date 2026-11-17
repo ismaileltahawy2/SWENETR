@@ -75,3 +75,8 @@ Production integration remains blocked on provider/account validation, independe
 - [x] Retirement inspection remains blocked while either envelope family references the retiring key, and now explicitly fails closed when either family query fails.
 - [x] Exact code/test head `6b7679156fd0c3ef0229c995bafaecffb082945a` passed CircleCI verify.
 - [ ] This is repository/SQLite adapter evidence only; hosted D1, external key backup/recovery, and production key retirement have not been exercised.
+
+
+### Retirement precondition clarification — 2026-11-17
+
+A zero-reference result from both D1 envelope tables is necessary but not sufficient to destroy a retiring root key. Before final retirement, operations must prove that every old Worker writer is drained and all live writers use a non-retiring active key, then repeat the cross-family reference count. The inspection function is read-only and reports database state only; it does not certify Worker-fleet convergence or authorize key destruction.
