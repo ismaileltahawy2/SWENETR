@@ -60,7 +60,6 @@ export async function revokeAgentWorkloadCredential(
         credentialReference: identity.credential_reference,
         actorUserId: input.actorUserId,
         idempotencyKey: input.idempotencyKey,
-        nowEpochSeconds: now,
       });
       if (recovered.status === "recovered" || recovered.status === "already_recovered") return;
       if (recovered.status === "in_progress") {
