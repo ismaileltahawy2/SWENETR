@@ -1432,3 +1432,8 @@ Migration lineage is materially distinct: Trade's `0002_commerce_core.sql` conta
 The detailed evidence, exact changed paths and migration hashes are in [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md).
 
 **Disposition:** retain Trade as the primary product/source and Network as backup. Continue architecture and isolated development on the GitHub branch while the semantic source-to-target map is completed. No automatic source sync, merge/rebase, migration replay, Trade database write, production deployment, access-control change or public release is authorized. Full semantic review and a future source-adoption decision remain open.
+
+
+### Primary Trade capability boundary
+
+The read-only primary-source baseline is documented in [SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md](./SWENETR-TRADE-PRIMARY-SOURCE-CAPABILITY-BASELINE-20261117.md). The inspected Trade source currently provides basic email/password account access, product listing/create/delete, guest order placement, merchant order status handling, public messages and aggregate statistics. It does not contain the advanced GitHub branch's commission allocation/reserve ledgers, vertical/horizontal referral runtime, Merchant Association, TAHAWY, Budget Surplus, customer account/order-history route, notification system, supplier onboarding, POS/Store OS or agent control plane. These remain target architecture/design or separate GitHub-branch source, not live Trade capability. The primary Trade source must not be represented as having those features until a reviewed adoption, implementation and test path is complete.
