@@ -72,3 +72,21 @@
 - **NOT RUN:** all tests in this pass.
 - **NOT PROVEN:** test quality/completeness, migration replay, hosted D1, Worker behavior, browser acceptance, legal/security readiness.
 - **NO MUTATION:** no source, migration, database, deployment, financial state, Trade or Network source changed.
+
+## 8. Validation pipeline and local D1 safety harness (source inspection)
+
+### Package scripts
+- `bun run test`: executes `bun test tests/*.test.ts`.
+- `bun run test:d1:local`: executes `scripts/test-d1-local.sh`.
+- `bun run build`: UI contract check, route generation, TypeScript check and Vite build.
+- `bun run lint`, `bun run typecheck`, `bun run check:ui`, `bun run check:adapted` are separate validation steps.
+- Worker diagnostics include `build:cloudflare`, `check:server-transport`, `test:currency-precision-runtime` and `test:http-rpc-security` on the configured branch filter.
+
+### Local D1 harness safeguards
+The inspected `scripts/test-d1-local.sh` pins `wrangler.d1-test.jsonc`, database name `swenetr-d1-test-only`, a zero placeholder database ID and `migrations_dir=migrations`. It verifies every Wrangler D1 command contains `--local` and rejects `--remote` / `--preview`; it applies migrations twice, reads Wrangler's `d1_migrations` ledger, compares the exact checked-in filenames, and smoke-checks selected columns/tables/triggers/views. This is a useful local D1 gate, but it has not been run in this pass.
+
+### SQLite-vs-D1 distinction
+`tests/helpers/apply-test-migration.ts` contains a Bun SQLite-only compatibility shim for migration 0133: it temporarily detaches external triggers whose SQL references `commission_allocations`, applies the rebuild transaction, and restores the exact stored trigger SQL. This is test-harness behavior, not production migration logic and not proof of Wrangler/D1 behavior. The dedicated local D1 harness remains necessary.
+
+### CircleCI execution order
+The inspected `.circleci/config.yml` pins Bun 1.4.4 and runs frozen install, UI contract, adaptation contract, lint, typecheck, CircleCI Smarter Testing, the full `bun run test`, `bun run test:d1:local`, selected Worker diagnostics, and production build. A current `pending` status does not prove any of those steps have completed.
