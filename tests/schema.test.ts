@@ -653,7 +653,7 @@ test("0133/0134 preserve populated v1 commission history and create preview-only
       "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='commission_allocations' AND sql IS NOT NULL ORDER BY name",
     ).all() as Array<{ name: string }>;
 
-    legacyDb.transaction(() => legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[rebuildIndex]), "utf8")))();
+    applyTestMigration(legacyDb, migrationNames[rebuildIndex], readFileSync(join(migrationDirectory, migrationNames[rebuildIndex]), "utf8"));
     const afterRebuild = legacyDb.query(
       "SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status,created_at,commission_rate_rule_version FROM commission_allocations WHERE id='migration-legacy-allocation'",
     ).get();
