@@ -242,3 +242,23 @@ The earlier 20-path inventory came from comparing the architecture branch as the
 The 300 returned entries are not a complete path-level inventory of the architecture-only side; the compare response is bounded, and the sample is heavily weighted toward alphabetically earlier `docs/` and `migrations/` paths. It does not show the complete `src/`, `tests/`, or `scripts/` delta. Directory-level inventories independently confirm that the architecture branch has 214 migrations and 150 test files, compared with 4 migrations and 8 test files on `main`.
 
 Accordingly, the previous table is explicitly a **first-pass inventory of selected overlapping/main-side paths**, not a full branch reconciliation. A complete inventory must be built from the branch trees and grouped by path/domain, not inferred from the capped compare response. No merge, cherry-pick, or source transfer has been performed.
+
+## 15. Direct source-tree inventory beyond the compare response
+
+Direct directory listings (rather than the bounded compare file list) establish the following current tree counts:
+
+| Directory | `main` | Architecture branch | Main difference |
+|---|---:|---:|---|
+| `src/lib/commerce/` | 2 files | 58 files | 56 architecture-only commerce/domain modules |
+| `src/routes/` | 12 files | 20 files | 8 architecture-only AI/admin/order/supplier routes |
+| `scripts/` | 3 files | 20 files | 17 architecture-only D1, Worker/RPC, AI-boundary and PDSE tools |
+| `tests/` | 8 files | 150 entries (149 files + 1 directory) | Large architecture-branch test suite |
+| `migrations/` | 4 files | 214 files | 210 architecture-only migration files |
+
+The 56 additional commerce modules cover, among other areas, money/currency and FX evidence, commission allocation, TAHAWY, referral ancestry/distribution/settlement, path contributions, partial ledger reversal, inventory/order read models, stockout routing, and D1 batch readback/recovery. The eight additional routes cover AI task and approval administration, AI workspace, developer workspace, order detail/list and supplier workspace. The 17 additional scripts include local D1 migration tests, HTTP/RPC security harness, AI client/server boundary verifier, server transport verifier, and PDSE inventory/planning/synchronization tooling.
+
+The directory inventory also confirms that the main branch has no `wrangler.d1-test.jsonc` and no `scripts/test-d1-local.sh`, while the architecture branch has both. This reinforces that the main branch's passing CI cannot be used as a proxy for architecture-branch database or agent-control-plane acceptance.
+
+### Reconciliation consequence
+
+The source-tree difference is broad and domain-structural, not limited to the 20 paths in the main-side compare sample. Preserve the architecture branch's additional domain modules/routes/scripts as the current candidate architecture baseline during review. Preserve main's distinct verifier credential/quarantine work as a candidate contribution, but port it only after its data model, authorization boundary, migration prerequisites and regression tests are reconciled with the architecture branch's agent credential model.
