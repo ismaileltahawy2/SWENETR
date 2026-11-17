@@ -1170,3 +1170,12 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 - [BRAND_TIMELINE.md](./BRAND_TIMELINE.md) preserves 2026-10-01 as the official birth-of-idea/name-selection milestone. 17 October is not substituted as the foundation date.
 - [IP-REGISTRY.md](./IP-REGISTRY.md) establishes an evidence-based candidate asset inventory; it makes no unsupported claim of trademark registration, patent, copyright registration or complete chain of title.
 - The index identifies the Master Plan, Execution Register, financial policy documents and dated architecture maps as separate sources with explicit precedence. Historical audits remain preserved.
+
+
+## Commerce API export/authority inventory — 2026-11-17
+
+[SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) classifies all 40 exports in the current commerce server-function module by responsibility, method and principal boundary. It identifies the 4,545-line API façade, 526-line fulfillment handler, 509-line merchant dashboard handler, the unconsumed restock API, disabled reporting FX conversion and public IP-rate-limited route journey.
+
+**Additional authority distinction:** canonical product identity moderation is guarded by the protected `SWENETR_ADMIN_USER_ID` binding, which is distinct from `SWENETR_OWNER_USER_ID`. Preserve separate admin, owner and reviewer principals.
+
+**Status:** export grouping/source authority first pass complete; exact SQL write-set, trigger, transaction and route-consumer audit remains OPEN.
