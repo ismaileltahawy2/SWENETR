@@ -280,3 +280,6 @@ A further regression test covers the expiry-only case where the old worker's del
 - SQLite `changes()` semantics: the function reports rows modified by the most recently completed INSERT, UPDATE, or DELETE statement on that database connection: https://www.sqlite.org/c3ref/changes.html
 
 These references support the transaction and statement-order assumptions in the recorder design. They do not replace a hosted-D1 integration test; production D1 behavior remains unverified until such a test runs against the target database.
+
+
+Lease helper input validation now rejects whitespace-only credential references and release tokens, invalid secret kinds, and oversized release tokens before any D1 access or token hashing. Regression assertions cover the whitespace reference and malformed release inputs.
