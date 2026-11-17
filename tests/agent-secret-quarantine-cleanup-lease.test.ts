@@ -129,6 +129,61 @@ describe("agent secret quarantine cleanup leases", () => {
     }
   });
 
+  test("surfaces the reference when retry failure metadata cannot be persisted", async () => {
+    for (const family of ["workload", "verifier"] as const) {
+      const reference = "secret:" + family + ":retry-metadata-db-failure";
+      const adapter = {
+        prepare(sql: string) {
+          const statement = {
+            bind(..._values: unknown[]) { return statement; },
+            async first<T>() {
+              if (sql.includes("SELECT workload_id,agent_id,credential_version")) {
+                return {
+                  workload_id: "workload:retry-failure", agent_id: "agent:retry-failure",
+                  credential_version: 1, reason_code: "provision_cleanup_failed", status: "pending",
+                } as T;
+              }
+              if (sql.includes("SELECT verifier_id,verifier_version,credential_version")) {
+                return {
+                  verifier_id: "verifier:retry-failure", verifier_version: "1.0.0",
+                  credential_version: 1, reason_code: "provision_cleanup_failed", status: "pending",
+                } as T;
+              }
+              if (sql.includes("SELECT status FROM agent_") && sql.includes("_secret_quarantine")) {
+                return { status: "pending" } as T;
+              }
+              return null;
+            },
+            async run() {
+              return { success: true, meta: { changes: 1 } };
+            },
+          };
+          return statement;
+        },
+        async batch() {
+          throw new Error("simulated D1 failure while recording retry metadata");
+        },
+      } as unknown as D1Database;
+      const store = {
+        async delete(input: { reference: string }) {
+          expect(input.reference).toBe(reference);
+          throw new Error("simulated secret-store delete outage");
+        },
+      };
+      const input = {
+        credentialReference: reference,
+        actorUserId: "service:retry",
+        actorPrincipalType: "service" as const,
+        idempotencyKey: family + "-retry-metadata-db-failure-0001",
+        nowEpochSeconds: 500,
+      };
+      const retry = family === "workload"
+        ? retryAgentWorkloadSecretQuarantineCleanup(adapter, store, input)
+        : retryAgentVerifierSecretQuarantineCleanup(adapter, store, input);
+      await expect(retry).rejects.toThrow(reference);
+    }
+  });
+
   test("key-independent D1 envelope deleters are idempotent for both credential families", async () => {
     db = new Database(":memory:");
     db.exec(`
