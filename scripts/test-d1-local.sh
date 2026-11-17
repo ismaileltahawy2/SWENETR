@@ -287,34 +287,36 @@ done
 # while retaining the same trigger name.
 AI_CAPABILITY_SQL_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_content_guard';")"
 for EXPECTED_MAPPING in \
-  "catalog.public.read" \
-  "merchants.public.directory.read" \
-  "platform.public.stats.read" \
-  "orders.customer.timeline.read-own" \
-  "orders.customer.read-own" \
-  "orders.merchant.timeline.read-own" \
-  "orders.merchant.read-own" \
-  "inventory.merchant.read-own" \
-  "supplier.workspace.prepare"; do
+  "WHEN 'catalog.public.read' THEN 'read'" \
+  "WHEN 'merchants.public.directory.read' THEN 'read'" \
+  "WHEN 'platform.public.stats.read' THEN 'read'" \
+  "WHEN 'orders.customer.timeline.read-own' THEN 'read'" \
+  "WHEN 'orders.customer.read-own' THEN 'read'" \
+  "WHEN 'orders.merchant.timeline.read-own' THEN 'read'" \
+  "WHEN 'orders.merchant.read-own' THEN 'read'" \
+  "WHEN 'inventory.merchant.read-own' THEN 'read'" \
+  "WHEN 'supplier.workspace.prepare' THEN 'prepare'"; do
   printf '%s\n' "$AI_CAPABILITY_SQL_CHECK"
   printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "$EXPECTED_MAPPING" || {
-    echo "D1 smoke check failed: 0207 content guard is missing capability mapping $EXPECTED_MAPPING" >&2
+    echo "D1 smoke check failed: 0207 content guard is missing exact capability/operation mapping $EXPECTED_MAPPING" >&2
     exit 1
   }
 done
 
 AI_RESOURCE_SQL_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_capability_resource_guard';")"
 for EXPECTED_RESOURCE_MAPPING in \
-  "public_catalog_product" \
-  "public_merchant_summary" \
-  "public_platform_stats" \
-  "customer_order" \
-  "merchant_order" \
-  "merchant_inventory" \
-  "supplier_workspace"; do
+  "WHEN 'catalog.public.read' THEN 'public_catalog_product'" \
+  "WHEN 'merchants.public.directory.read' THEN 'public_merchant_summary'" \
+  "WHEN 'platform.public.stats.read' THEN 'public_platform_stats'" \
+  "WHEN 'orders.customer.timeline.read-own' THEN 'customer_order'" \
+  "WHEN 'orders.customer.read-own' THEN 'customer_order'" \
+  "WHEN 'orders.merchant.timeline.read-own' THEN 'merchant_order'" \
+  "WHEN 'orders.merchant.read-own' THEN 'merchant_order'" \
+  "WHEN 'inventory.merchant.read-own' THEN 'merchant_inventory'" \
+  "WHEN 'supplier.workspace.prepare' THEN 'supplier_workspace'"; do
   printf '%s\n' "$AI_RESOURCE_SQL_CHECK"
   printf '%s' "$AI_RESOURCE_SQL_CHECK" | grep -Fq "$EXPECTED_RESOURCE_MAPPING" || {
-    echo "D1 smoke check failed: 0207 resource guard is missing mapping $EXPECTED_RESOURCE_MAPPING" >&2
+    echo "D1 smoke check failed: 0207 resource guard is missing exact capability/resource mapping $EXPECTED_RESOURCE_MAPPING" >&2
     exit 1
   }
 done
