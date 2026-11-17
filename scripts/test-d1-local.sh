@@ -147,6 +147,15 @@ for REQUIRED_SQL in "OLD.kind='stockout_referral'" "OLD.route_id IS NOT NULL" 'N
   }
 done
 
+STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_audit_fields_immutable';")"
+printf '%s\n' "$STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL"
+for REQUIRED_SQL in "OLD.kind='stockout_referral'" "NEW.kind='stockout_referral'" "OLD.route_id IS NOT NULL" "NEW.route_id IS NOT NULL" 'NEW.message IS NOT OLD.message'; do
+  printf '%s' "$STOCKOUT_AUDIT_FIELDS_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: stockout audit reclassification guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Commission-policy schema smoke checks. These run only against the local test D1.
 for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version referral_tree_rule_version; do
   COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
