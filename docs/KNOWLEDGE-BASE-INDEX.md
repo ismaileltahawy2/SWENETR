@@ -47,6 +47,7 @@ When sources conflict, record the conflict and block dependent implementation. D
 | Commerce API export inventory | [SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md](./SWENETR-COMMERCE-API-OWNERSHIP-INVENTORY-20261117.md) | 40 current commerce exports, authority boundaries and incremental decomposition plan |
 | Bounded contexts and ownership | [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) | Authoritative domain ownership draft, API anchors, migration anchors and cross-context boundaries |
 | Invariants / state machines | [SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md](./SWENETR-CROSS-DOMAIN-INVARIANTS-20261117.md) | Cross-domain invariants, transition rules and acceptance gates |
+| Owner policy reconciliation (latest referral clarifications) | [SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md](./SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md) | Current owner direction for referral weighting, merchant-only horizontal path, total referral pool, and unresolved allocation arithmetic |
 | Financial model / ledgers | [COMMISSION-ENTITLEMENT-CORE.md](./COMMISSION-ENTITLEMENT-CORE.md), [P1-REFERRAL-SETTLEMENT-DESIGN.md](./P1-REFERRAL-SETTLEMENT-DESIGN.md), [SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md](./SWENETR-FINANCIAL-FLOW-AND-LEDGER-ARCHITECTURE-20261117.md) | Current commission, attribution, reserve, TAHAWY and Budget Surplus contracts; unresolved conflicts remain open |
 | Role journeys / UI traceability | [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) | Current route inventory and target customer/merchant/supplier/owner/reviewer/agent journeys |
 | AI platform and capabilities | [AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md](./AI-AGENT-PLATFORM-ARCHITECTURE-20261115.md), [SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md](./SWENETR-AGENT-CAPABILITY-TO-DOMAIN-MAP-20261117.md) | Agent roles, autonomy tiers, capabilities, control plane and domain command boundaries |
@@ -72,8 +73,9 @@ The first source-backed architecture artifacts exist, but several are first-pass
 
 ## 5. Open owner decision conflicts
 
-- Registration-tree weighting: 1:2:4 versus versioned v2 4:2:1.
-- Total referral pool/subpath wording: one 20% pool versus separate 20% vertical and 20% horizontal mechanisms.
+- Registration-tree weighting: resolved for new-policy design by the 2026-11-17 owner addendum (1:2:4:8...); preserve historical 4:2:1 versioned rows.
+- Total referral pool: latest direction is one 20% pool split 10%/10%, but the older 50/20/20/10 component schedule leaves 20 percentage points unreconciled; new allocations remain blocked.
+- Customer-side 10% qualifying event/beneficiary evidence remains undefined; customers receive no commission for links/product suggestions and are never horizontal beneficiaries.
 - Broad vertical↔horizontal mechanism transfer: current V2/V3 implementation/design versus policy text prohibiting cross-mechanism transfer.
 
 No dependent referral allocation, V3 activation or reserve settlement change may proceed until these are reconciled by direct owner decision.
