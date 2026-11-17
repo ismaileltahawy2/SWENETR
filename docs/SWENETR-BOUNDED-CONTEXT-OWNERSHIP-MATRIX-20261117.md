@@ -6,6 +6,12 @@
 
 ## 1. Purpose and governing rule
 
+## 0A. Source applicability
+
+This matrix is derived primarily from the GitHub working branch `fix/commission-reserve-terminal-states`. It is a **target bounded-context model**, not a claim that all contexts exist in the owner-designated primary SWENETR Trade checkout. The Trade source has only 13 commerce API exports and five migrations; the GitHub branch has 40 commerce exports and 234 migrations. Trade/GitHub file and migration divergence is detailed in [the authoritative source parity register](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md). Treat every context's "existing source anchor" as branch-scoped evidence until the target-source adoption decision and semantic migration map are complete.
+
+
+
 This matrix assigns one primary owner to each business fact and defines which context may command a state change. It is intended to prevent:
 - multiple modules independently owning the same price, stock, order, attribution or balance;
 - agents duplicating commerce/finance business rules;
