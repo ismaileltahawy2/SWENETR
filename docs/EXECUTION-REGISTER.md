@@ -2428,3 +2428,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] This closes the previously open integration-test gap for the specific internal D1 commit-then-throw path exercised through the exported `updateOrderStatus` Worker RPC on local D1. It does not claim coverage of every possible D1 failure mode or a remote/production database.
 - [x] PR #70 remains Draft and GitHub reports it mergeable against its current base at this checkpoint. PR #71 remains Draft and non-mergeable; no branch reconciliation or merge was performed.
 - No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Explicit order-snapshot / route-hop identity guard — 2026-11-17
+
+- [x] Preserved the writer branch's existing migrations 0150 (nullable next-hop target plus append-only route-role evidence) and 0151 (versioned 100/250 bp commission-rate snapshot).
+- [x] Added forward-only migration `0152_referral_settlement_explicit_route_hop_identity_guard.sql`. For schema-v2 route participants, it requires explicit non-empty `orderSnapshotId`, `chainId`, `hopId`, and integer `sequenceNo`; checks the legacy `routeId`/`attemptNo` compatibility projections; and binds each participant to the exact persisted fulfillment evidence, order snapshot, chain, hop, source/receiver merchants, order, allocation, and contiguous snapshot position.
+- [x] Extended the full ordered SQLite migration/resolver acceptance test with negative cases for missing order snapshot identity and forged snapshot, chain, hop, and sequence identities. The valid A→B→C case remains the positive control.
+- [x] Extended `scripts/test-d1-local.sh` to require the new guard in the actual local D1 migration smoke check.
+- [ ] Exact-head CircleCI verification is pending for the migration + regression + smoke-check changes. Do not treat the migration as tested until the exact head reports success.
+- [ ] This does not prove hosted/populated D1 migration, Worker/D1 settlement writer atomicity, retry/readback, independent-client concurrency, or rollback. No remote D1 migration, reserve release, payout, merge, or deployment was performed.
