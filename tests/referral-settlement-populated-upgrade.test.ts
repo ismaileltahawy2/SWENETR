@@ -49,7 +49,7 @@ function seedPre0121Database(db: Database) {
   // the aggregate referral cap before migrations 0121–0123 are applied.
   db.query(
     "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-  ).run("upgrade-referral-reserve", "upgrade-allocation", "referral", 994, "held_for_review");
+  ).run("upgrade-referral-reserve", "upgrade-allocation", "referral", 394, "held_for_review");
 
   db.query(
     `INSERT INTO budget_surplus_entries
@@ -106,7 +106,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
       `SELECT gross_minor,consumed_minor,pending_minor
        FROM commission_referral_reserve_balances
        WHERE reserve_id='upgrade-referral-reserve'`,
-    ).get()).toEqual({ gross_minor: 994, consumed_minor: 0, pending_minor: 0 });
+    ).get()).toEqual({ gross_minor: 394, consumed_minor: 0, pending_minor: 0 });
 
     expect(db.query(
       `SELECT
@@ -128,7 +128,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
     ).get()).toEqual({ count: 0 });
 
     // The old uniqueness contract must still reject a second row for the
-    // same reason, and the aggregate cap must reject any amount beyond 1,000.
+    // same reason, and the aggregate cap must reject any amount beyond 400.
     expect(() => db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
@@ -165,7 +165,7 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
 
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-referral-reserve'",
-    ).get()).toEqual({ amount_minor: 994, status: "reserved" });
+    ).get()).toEqual({ amount_minor: 394, status: "reserved" });
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-over-cap-reserve'",
     ).get()).toEqual({ amount_minor: 1000, status: "reserved" });
