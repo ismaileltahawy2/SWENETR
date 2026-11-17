@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { afterEach, describe, expect, test } from "bun:test";
+import { runScheduledSecretQuarantineCleanup } from "../src/lib/agents/run-scheduled-secret-quarantine-cleanup.server";
 import {
   claimAgentSecretQuarantineCleanupLease,
   releaseAgentSecretQuarantineCleanupLease,
