@@ -88,8 +88,8 @@ export async function recordAgentVerifierSecretQuarantine(
   )) {
     throw new Error("Verifier secret quarantine batch was not confirmed by D1.");
   }
-  const changed = results[0].meta.changes + results[1].meta.changes;
-  if (changed !== 1 || results[2].meta.changes !== 1) {
+  const changed = (results[0]?.meta?.changes ?? 0) + (results[1]?.meta?.changes ?? 0);
+  if (changed !== 1 || (results[2]?.meta?.changes ?? 0) !== 1) {
     throw new Error("Verifier secret quarantine and its audit event could not be durably recorded.");
   }
 }
