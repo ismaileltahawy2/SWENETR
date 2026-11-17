@@ -594,7 +594,7 @@ Current-code audit: only customer registration ancestry and horizontal merchant-
 
 ### Owner clarification — vertical direction and horizontal attribution — 2026-11-05
 
-The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
+The owner-approved directional rule is that descendants nearer the executor receive higher vertical referral shares; the explicitly recorded three-position ratio is **1:2:4** from root toward the nearer descendant. The owner example has four eligible ancestors before the executor, but the exact fourth weight is not unambiguously recorded. Do not assume 1:2:4:8 without confirmation. This supersedes the 4:2:1 direction for new policy design, but does not yet specify a complete four-ancestor algorithm.
 
 Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
 
