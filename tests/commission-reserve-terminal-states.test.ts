@@ -68,14 +68,14 @@ function createEligibleAssociationRewardDatabase() {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, "pending", "association-canonical-product");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 20, 10, 8, 2);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, 25, 10, 5, "referral-channel-v2-full-share-to-sole-verified-path");
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
   }
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   // Fulfillment is guarded by the ledger invariant, so seed its allocation first.
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 20, 10, 8, 2);
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 50, 25, 10, 5, "referral-channel-v2-full-share-to-sole-verified-path");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   return db;
@@ -95,7 +95,7 @@ test("commission allocation rejects gross and currency mismatches with accepted 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-currency-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
 
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
     expect(() => insertAllocation.run("allocation-wrong-gross", "order-gross-mismatch", "commission:wrong-gross", "EGP", 1001, 10, 5, 4, 1)).toThrow();
     expect(() => insertAllocation.run("allocation-wrong-currency", "order-currency-mismatch", "commission:wrong-currency", "USD", 1000, 10, 5, 4, 1)).toThrow();
 
@@ -1372,7 +1372,7 @@ test("database rejects a direct commission allocation with a conserved but incor
       .run("order-wrong-split", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
 
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
-    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 1000, 10, 4, 5, 1))
       .toThrow(/commission allocation does not match its versioned fixed split/);
 
@@ -1476,7 +1476,7 @@ test("database split rule conserves every commission minor-unit remainder from o
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
     const insertAllocation = db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
 
     expected.forEach(([project, referral, association], index) => {
@@ -1945,7 +1945,7 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
     insertOrder.run("order-fractional-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
     insertOrder.run("order-unsafe-commission", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
 
-    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)");
 
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
@@ -2888,7 +2888,7 @@ test("commission allocation idempotency replay cannot create a second allocation
   const db = createMigratedDatabase();
   try {
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "allocation-reserve-replay",
       "order-reserve-test",
