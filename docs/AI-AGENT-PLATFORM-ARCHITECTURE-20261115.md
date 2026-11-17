@@ -401,3 +401,14 @@ The aggregate synchronizer is server-only and does not dispatch, retry, execute,
 
 - [x] Excluded tasks without an assigned agent from the rolling-hour repeated-failure agent count. Unassigned failures remain visible through the general task/mission counters but can no longer be misrepresented as one repeatedly failing agent.
 - [x] CircleCI `verify` passed for exact branch commit `f05bd13b8223d0cf227263411d85b2115c6a816a`.
+
+
+### Scheduled secret quarantine retry extension — 2026-11-17
+
+- [x] Added a separate, explicitly gated scheduled cleanup path for pending workload and verifier secret-quarantine records. The coordinator processes at most 25 oldest pending references per invocation and isolates per-record failures.
+- [x] Added per-reference expiring D1 leases with random-token release fencing. Both retry services return `in_progress` when another worker owns a live lease; expired claims can be reclaimed after worker interruption.
+- [x] Added integration races for both workload and verifier cleanup, plus coordinator tests across both quarantine families.
+- [x] The scheduled handler requires `SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED=true`, D1, `SWENETR_OWNER_USER_ID`, and configured envelope-key bindings. It is independent of the existing mission-recovery feature flag.
+- [ ] The platform deployment pipeline generates its own Wrangler configuration and currently has no repository evidence of scheduled-trigger metadata support. Therefore no cron trigger or feature flag is enabled; scheduled execution is implemented but not activated.
+- [ ] Hosted D1 lease/transaction semantics and a non-production Secrets Store crash/retry rehearsal remain open.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for `a2e8a8f092ea5a0d44d2cc0b17bb5572b4b56255`.
