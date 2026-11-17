@@ -170,22 +170,35 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
     INSERT INTO orders (
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency,
-      status, canonical_product_id
+      commission_basis_minor, status, canonical_product_id,
+      commission_snapshot_required, commission_policy_version,
+      commission_transaction_kind, commission_rate_rule_version,
+      commission_rate_basis_points, commission_payer_rule_version,
+      commission_payer, commission_split_rule_version,
+      commission_total_minor, buyer_commission_minor, seller_commission_minor,
+      buyer_payable_total_minor, seller_net_minor
     ) VALUES ('association-source-order', 'association-sold-product',
       'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
-      1, 1000000, 1000000, 'EGP', 'accepted', 'association-canonical')
+      1, 1000000, 1000000, 'EGP', 1000000, 'accepted', 'association-canonical',
+      1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+      'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+      'buyer', 'commission-split-v2-50-20-20-10',
+      25000, 25000, 0, 1025000, 1000000)
   `).run();
   db.query(`
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-      project_share_minor, referral_share_minor, association_pool_minor,
-      referral_tree_share_minor, transaction_referral_share_minor,
+      commission_rate_rule_version, project_share_minor, referral_share_minor,
+      association_pool_minor, referral_tree_share_minor,
+      transaction_referral_share_minor, referral_channel_rule_version,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
       tahawy_rule_version, rule_version
     ) VALUES ('association-source-allocation', 'association-source-order',
-      'association-source-allocation-key', 'EGP', 1000000, 10000, 5000, 4000,
-      1000, 2000, 2000, '10000', '5000', '2000', '2000', '1000',
+      'association-source-allocation-key', 'EGP', 1000000, 25000,
+      'commission-rate-v2-250bp', 12500, 10000, 2500, 5000, 5000,
+      'referral-channel-v2-full-share-to-sole-verified-path',
+      '25000', '12500', '5000', '5000', '2500',
       'tahawy-v1', 'commission-split-v2-50-20-20-10')
   `).run();
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
@@ -199,16 +212,30 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       INSERT INTO orders (
         id, product_id, merchant_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
-        status, canonical_product_id
+        commission_basis_minor, status, canonical_product_id,
+        commission_snapshot_required, commission_policy_version,
+        commission_transaction_kind, commission_rate_rule_version,
+        commission_rate_basis_points, commission_payer_rule_version,
+        commission_payer, commission_split_rule_version,
+        commission_total_minor, buyer_commission_minor, seller_commission_minor,
+        buyer_payable_total_minor, seller_net_minor
       ) VALUES (?, 'association-match-product', ?, 'Test Customer',
         '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
-        'accepted', 'association-canonical')
+        1000000, 'accepted', 'association-canonical',
+        1, 'commission-policy-v4-ordinary-250bp-buyer-pays', 'ordinary_sale',
+        'commission-rate-v2-250bp', 250, 'commission-payer-v1-buyer-full-fee',
+        'buyer', 'commission-split-v2-50-20-20-10',
+        25000, 25000, 0, 1025000, 1000000)
     `).run(saleOrderId, beneficiaryUserId);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-        project_share_minor, referral_share_minor, association_pool_minor
-      ) VALUES (?, ?, ?, 'EGP', 1000000, 10000, 5000, 4000, 1000)
+        commission_rate_rule_version, project_share_minor, referral_share_minor,
+        association_pool_minor, referral_tree_share_minor,
+        transaction_referral_share_minor, referral_channel_rule_version
+      ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 'commission-rate-v2-250bp',
+        12500, 10000, 2500, 5000, 5000,
+        'referral-channel-v2-full-share-to-sole-verified-path')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
