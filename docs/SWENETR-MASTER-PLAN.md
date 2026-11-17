@@ -1414,3 +1414,21 @@ The agent effect lifecycle now includes a one-shot execution-attempt ledger and 
 
 
 The one-shot execution and conservative recovery services received additional authority-boundary hardening. Replays are bound to the registered agent and current effect digest; recovery considers every relevant lease, dispatch, workload, grant, capability, policy, approval and reviewer validity boundary. Both commits passed CircleCI. No adapter invocation is enabled.
+
+
+## 2026-11-17 — authoritative Trade source and GitHub parity checkpoint
+
+This checkpoint preserves the owner-approved source hierarchy:
+
+- **SWENETR Trade** (`swenetr-trade`, website ID `75b56649-0425-45ef-b485-699f2f8b2ad3`) is the primary Higgsfield product/source for approved development.
+- **SWENETR Network** (`swenetr-network`, website ID `7ae3ecfc-aa8d-43f2-afce-fada95e2d22e`) is backup only and must not overwrite Trade.
+- The two unpublished prototypes are outside active scope.
+- GitHub `ismaileltahawy2/SWENETR` is an advanced development line, not a byte-identical mirror of Trade.
+
+A scoped file/blob comparison at Trade commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7` and GitHub working branch HEAD `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9` found 182 Trade paths and 809 GitHub paths across source, tests, migrations and docs. 158 shared paths have identical Git blobs; 15 shared paths differ; 9 paths are Trade-only and 636 are GitHub-only. Trade has 13 commerce API exports and five migrations; GitHub has 40 exports and 234 migrations.
+
+Migration lineage is materially distinct: Trade's `0002_commerce_core.sql` contains three demo-product seed inserts omitted from the GitHub file; the GitHub branch has a separate `0005_merchant_association_pool.sql` where Trade has `0005_integrity_guards.sql`. GitHub's early Association/commission bootstrap includes historical 1% / 50-40-10 values that are not the current owner-approved 2.5% / 50-20-20-10 policy; later migrations evolve those facts. Never copy or replay migration files across the two histories based on numeric prefix.
+
+The detailed evidence, exact changed paths and migration hashes are in [SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md](./SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md).
+
+**Disposition:** retain Trade as the primary product/source and Network as backup. Continue architecture and isolated development on the GitHub branch while the semantic source-to-target map is completed. No automatic source sync, merge/rebase, migration replay, Trade database write, production deployment, access-control change or public release is authorized. Full semantic review and a future source-adoption decision remain open.
