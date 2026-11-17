@@ -232,10 +232,11 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
         commission_rate_rule_version, project_share_minor, referral_share_minor,
         association_pool_minor, referral_tree_share_minor,
-        transaction_referral_share_minor, referral_channel_rule_version
+        transaction_referral_share_minor, referral_channel_rule_version, rule_version
       ) VALUES (?, ?, ?, 'EGP', 1000000, 25000, 'commission-rate-v2-250bp',
         12500, 10000, 2500, 5000, 5000,
-        'referral-channel-v2-full-share-to-sole-verified-path')
+        'referral-channel-v2-full-share-to-sole-verified-path',
+        'commission-split-v2-50-20-20-10')
     `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
   }
