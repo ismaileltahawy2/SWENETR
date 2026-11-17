@@ -138,3 +138,10 @@ The shared lease defaults to 120 seconds (validated range: 15–900 seconds). It
 - [x] Assertions require exactly one pending-to-recovered transition, exactly one recovery audit event, both callers to distinguish `recovered` from `already_recovered`, and the final lease row to be released. Existing lease tests separately assert stale-token release fencing.
 - [ ] New regression commit `8d9d7df40b57e8ea5ecf033017113ab5fe84d6de` is CircleCI-pending at the last status check. This test is authored but not yet executed locally or confirmed by CI.
 - [ ] The test simulates overlapping idempotent delete calls; it does not replace adapter-specific timeout/renewal verification or hosted D1 transaction testing.
+
+
+### Explicit D1 batch success validation for quarantine recording — 2026-11-17
+
+- [x] Added regression coverage for both workload and verifier quarantine-recording batches where the first D1 result reports `success: false` despite nonzero affected-row metadata.
+- [x] Hardened both recording services to require exactly three batch results, explicit `success: true` for every statement, and a valid affected-row count of zero or one before accepting the quarantine row and its audit append.
+- [ ] The regression and source changes are committed, but the relevant CircleCI result is pending/not yet confirmed. No local Bun run or hosted D1 verification has been performed.
