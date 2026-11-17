@@ -6267,3 +6267,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added quarantine schema checks for both cleanup failure classes and the recovery timestamp field.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation commit `1616e9fe740ed5b712d3bc4d21f670f06613a864`: https://app.circleci.com/workflow/23b12197-ad90-4355-aa28-05bc5b16f222/job/f33bb74e-a408-4c19-af43-42c1712a513a. The branch workflow executed the local D1 smoke harness and Worker/RPC verification in addition to the full suite.
 - [ ] These checks confirm local migration results only. No root-key access, secret decryption, hosted D1 operation, deployment, or external credential rotation was performed.
+
+
+### D1 encrypted credential schema boundary assertions — 2026-11-17
+
+- [x] Expanded local D1 schema assertions for both workload and verifier secret envelopes: required identity/version fields, root-key reference, wrapped-DEK nonce/ciphertext, secret nonce/ciphertext, schema version, algorithm, and creation timestamp.
+- [x] Added a fail-closed schema check against plaintext-style secret columns (`plaintext`, `bearer_token`, `secret_value`, `private_key`).
+- [x] Added complete verifier quarantine metadata checks for identity, reason code, pending/recovered state, attempt count, first/last failure timestamps, recovery timestamp, and last error code.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `ddbf9c1f9180485d35ee8cf9fbadc1f8717d8523`: https://app.circleci.com/workflow/9924d74e-acd1-43c3-8fca-b98b14170586/job/584fe600-9920-4731-93e8-0eaba6ab586b.
+- [ ] The checks inspect local D1 schema after migrations; they do not inspect encrypted payload bytes, decrypt credentials, validate root-key custody, or exercise hosted D1.
