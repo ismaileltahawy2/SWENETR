@@ -342,7 +342,7 @@ test("0134 failed preview component batch leaves no orphan header and permits a 
             : component.deltaMinor,
         );
       }
-    });
+    })();
 
     expect(() => writePreviewBatch(true)).toThrow(
       /restatement component does not match the versioned source and target splits/,
