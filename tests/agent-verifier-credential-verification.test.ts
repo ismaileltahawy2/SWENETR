@@ -985,6 +985,64 @@ describe("independent verifier bearer authentication", () => {
     });
   });
 
+  test("cleans a pending quarantine when a concurrent revocation wins the D1 status race", async () => {
+    const timestamp = now();
+    const reference = "secret-ref:verifier:concurrent-revocation";
+    sqlite.query(`
+      INSERT INTO agent_verifier_credentials
+      (verifier_id,verifier_version,issuer,audience,credential_reference,credential_version,
+       status,not_before_epoch_seconds,expires_at_epoch_seconds,created_at_epoch_seconds,revoked_at_epoch_seconds)
+      VALUES ('verifier:provider-readback','1.0.0','swenetr-verifier-issuer',
+       'swenetr-effect-verification',?,1,'active',?,?,?,NULL)
+    `).run(reference,timestamp-30,timestamp+600,timestamp-10);
+    const base = makeD1Adapter(sqlite);
+    let batchCalls = 0;
+    const racingD1 = {
+      prepare: (sql: string) => base.prepare(sql),
+      async batch() {
+        batchCalls += 1;
+        if (batchCalls !== 1) throw new Error("Unexpected revocation batch after concurrent transition");
+        sqlite.query(`
+          UPDATE agent_verifier_credentials
+          SET status='revoked',revoked_at_epoch_seconds=?
+          WHERE credential_reference=? AND status='active'
+        `).run(timestamp,reference);
+        sqlite.query(`
+          INSERT INTO agent_verifier_secret_quarantine
+          (credential_reference,verifier_id,verifier_version,credential_version,reason_code,
+           status,cleanup_attempts,first_failure_epoch_seconds,last_failure_epoch_seconds,
+           recovered_at_epoch_seconds,last_error_code)
+          VALUES (?,?,?,1,'revocation_cleanup_failed','pending',1,?,?,NULL,'secret_delete_failed')
+        `).run(reference,"verifier:provider-readback","1.0.0",timestamp,timestamp);
+        return [
+          { success: true, meta: { changes: 0 } },
+          { success: true, meta: { changes: 0 } },
+        ];
+      },
+    } as unknown as D1Database;
+    let deleteCalls = 0;
+    const store = {
+      async delete(input: { reference: string }) {
+        expect(input.reference).toBe(reference);
+        deleteCalls += 1;
+      },
+    };
+    const result = await revokeAgentVerifierCredential(racingD1,store,{
+      verifierId:"verifier:provider-readback",
+      verifierVersion:"1.0.0",
+      credentialVersion:1,
+      actorUserId:"owner:test",
+      reasonCode:"security_rotation",
+      idempotencyKey:"verifier-concurrent-revoke-0001",
+      nowEpochSeconds:timestamp+1,
+    });
+    expect(result.status).toBe("already_inactive");
+    expect(deleteCalls).toBe(1);
+    expect(sqlite.query(
+      "SELECT status FROM agent_verifier_secret_quarantine WHERE credential_reference=?",
+    ).get(reference)).toEqual({status:"recovered"});
+  });
+
   test("revokes verifier authority before deleting its secret", async () => {
     const timestamp=now();
     let storedReference="";
