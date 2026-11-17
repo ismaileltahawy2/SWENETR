@@ -1,0 +1,112 @@
+# SWENETR — Bounded Context Ownership Matrix
+**Date:** 2026-11-17  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Baseline:** `SWENETR-ARCHITECTURE-BASELINE-20261117.md`  
+**Status:** Architecture contract draft based on current source exports, migration names, and existing policy documents. It does not authorize schema changes or production execution.
+
+## 1. Purpose and governing rule
+
+This matrix assigns one primary owner to each business fact and defines which context may command a state change. It is intended to prevent:
+- multiple modules independently owning the same price, stock, order, attribution or balance;
+- agents duplicating commerce/finance business rules;
+- UI routes becoming accidental authorization boundaries;
+- one ledger being reused as a fallback for another financial instrument;
+- migrations and API functions being grouped only by file location rather than domain responsibility.
+
+**Ownership rule:** a context owns the invariants and write commands for its facts. Other contexts may read approved projections or submit typed commands; they must not directly update its tables.
+
+## 2. Context ownership matrix
+
+| Context | Canonical facts owned | Existing source anchors | Existing API entrypoints | Required write authority |
+|---|---|---|---|---|
+| Identity & access | Account identity, credentials/session, active role, tenant/account membership, authentication state | `commerce.functions.ts`; session/auth helpers; role/permission migrations | `registerAccount`, `loginAccount`, `logoutAccount`, `getAccount` | Authenticated identity/session service only. Agents cannot create or impersonate a human identity. |
+| Merchant & business profile | Merchant identity, verification state, store ownership, business/supplier profile and permitted roles | Current account and merchant code; role/ownership migrations | No complete supplier/business-profile API surface identified in the current commerce export list | Merchant/business onboarding commands with document verification and scoped reviewer authority. Supplier entity/profile lifecycle is a mapped gap, not assumed complete. |
+| Product & canonical identity | Merchant listing, canonical product identity/specification, listing owner, product lifecycle, merchant-listed price | `canonical-product-identity.ts`, `merchant-listed-price.ts`, product functions | `listProducts`, `createProduct`, `deleteMerchantProduct`, `reviewCanonicalProductIdentity` | Product domain commands. Canonical identity and merchant listing identity remain distinct. |
+| Inventory & stock | On-hand/reserved/available stock, restock events, stockout episode, stock ownership | Inventory helpers, stockout eligibility and journey modules | `restockMerchantProduct`, stockout route functions | Inventory command only; atomic with order/route facts where required. No agent or UI direct stock write. |
+| Order & fulfillment | Order identity, line items, merchant/customer references, price/currency/commission snapshots, order lifecycle, fulfillment facts, cancellation/restoration | Order helpers and immutable snapshot/state migrations | `placeOrder`, `getMerchantDashboard`, `updateOrderStatus` | Order command owns state transitions and idempotency; fulfillment commands own confirmed sale facts and trigger downstream entitlement calculation. |
+| Route & merchant handoff | Stockout journey, route participants, next-hop target, reroute count, notification and consent evidence | `stockout-route-journey-snapshot.ts`, `stockout-route-referral-attribution.ts`, eligibility modules | `createStockoutReferral`, `startStockoutRouteJourney`, `appendStockoutRouteJourneyHop`, `listStockoutReferralCandidates`, `listMyStockoutReferrals` | Route command validates merchant eligibility, exact product, inventory, route cap, target and audit. Agents can propose/prepare a next hop only. |
+| Commission policy & allocation | Policy version, eligible gross basis, rate, payer, exact component amounts, rounding/remainder, per-order allocation snapshot | `commission-allocation.ts`, `commission-tahawy.ts`, buyer-paid pricing helper | Order/fulfillment path; owner preview/restatement functions | Immutable versioned policy snapshot and allocation command. Policy changes require direct owner authorization. |
+| Registration referral | Referral-code ancestry, edge-at-creation roles, tree depth/weights, verified path attribution and per-beneficiary tree entitlement | `referral-ancestry*`, `registration-referral-weighting.ts`, V3 ancestry modules | Owner materialization/preview and order attribution paths | Referral-tree domain command; exact verified ancestry snapshot, cycle/self/duplicate prevention, independent 20% component ledger. |
+| Transaction referral | Merchant handoff participation, eligible referrers, executor exclusion, per-participant entitlement, source route attribution | `horizontal-referral-eligibility.ts`, `stockout-referral-eligibility.ts`, `referral-v3-horizontal-*`, `referral-v3-source-attribution.ts` | Stockout route APIs and V3 settlement/preview paths | Transaction-route/referral command; distinct from registration referral; equal split only over verified entitled merchants, with executor excluded per approved policy. |
+| Merchant Association | Exact canonical-product match, merchant eligibility, qualifying completed sales, seller exclusion, Association pool and indivisible remainder | Association eligibility/reward helpers; `commission-tahawy.ts` | Fulfillment and owner-ledger readers; no dedicated full Association user journey identified | Association command consumes verified order/product facts; exact match and eligibility are database-enforced; separate 10% component and remainder policy. |
+| Reserve & financial entitlement | Commission reserve lifecycle, held/eligible/reclassified component amounts, beneficiary entitlement and terminal facts | Commission reserve/allocation helpers, referral settlement and reclassification modules | Owner settlement preparation/evidence/preview functions | Finance commands only. Reserve and reward ledgers are append-only/guarded; no generic “referral” pool may erase component identity. |
+| TAHAWY accrual, aggregation & compensation | TAHAWY component accrual, source entitlement identity, aggregation claim, independent hold, line-specific return/compensation evidence | `tahawy-units.ts`, `tahawy-aggregation.ts`, V3 hold/settlement/compensation modules | `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, `requestMyTahawyAggregationCompensation`, `approveOwnerTahawyAggregationCompensation` | TAHAWY command only. No implicit fiat conversion, live wallet credit, SWENETR issuance or payout. Respect current policy documents over superseded draft denominations. |
+| Budget Surplus | Owner-side unearned commission/remainder entries, exact reason and source linkage | `budget-surplus-access.ts`, surplus ledger helpers | `getOwnerBudgetSurplusLedger` | Owner-only guarded finance command/read. Never use as customer wallet, merchant payable or agent float. |
+| FX display | Display quote/source/freshness and customer home-currency display amount for foreign product price | CBE/FX display helpers and source registry | `getMyDisplayCurrencyPreference`, `setMyDisplayCurrencyPreference` plus product read path | Read/display-only quote adapter. FX must not rewrite order snapshots or contaminate commission, TAHAWY, wallet or surplus accounting. |
+| Owner policy & governance | Owner-only policy settings, commission restatement proposal/preview, controlled owner exceptions, review/audit metadata | Owner access guards and policy audit migrations | `updateOwnerProjectShareException`, owner commission/referral preview and restatement functions | Explicit configured owner identity plus direct confirmation; preview is not execution; agents cannot self-approve. |
+| Agent control plane | Agent/workload/verifier identity, capability, grant, mission, task, dispatch, lease, effect intent, approval, execution evidence, verification, reconciliation, secret custody/quarantine | `src/lib/agents/`; `agent-control-plane.functions.ts`; migrations 0185–0244 (with later cross-context migrations separately classified) | Registry/grant/approval/reviewer/inbox/health/task-review/credential management exports | Agent services own only agent-runtime records. Any commerce or finance side effect must call an approved server-only command in the owning domain with server-derived principal/capability and fresh policy/approval checks. |
+| Notifications | Notification identity, recipient scope, read acknowledgement, stockout/reviewer audit linkage | Notification migrations and notification API functions | `listMyNotifications`, `markMyNotificationRead`, reviewer notification APIs | Domain event/outbox or scoped notification writer; notification row creation is not proof of email/push delivery. |
+| Audit & reconciliation | Append-only evidence, audit actor/principal, immutable snapshots, review cases, reconciliation status and evidence hashes | Domain audit writers; agent evidence/reconciliation services | Owner/reviewer evidence and reconciliation readers | Audit writers owned by each domain with a common event vocabulary; reconciliation is read/evidence-led and cannot invent a financial correction. |
+
+## 3. API export inventory and interpretation
+
+### 3.1 Commerce server-function module
+
+The current `src/lib/api/commerce.functions.ts` exposes account, product, merchant, order, owner finance, TAHAWY, stockout-route, notification and display-currency functions. It is 4,545 lines at the architecture baseline snapshot.
+
+This module currently acts as a transport/API façade and a large concentration of server-side domain orchestration. It must not become the permanent owner of every domain's business logic.
+
+**Required evolution:** split the API façade by bounded context and extract reusable server-only commands/queries incrementally. Preserve Zod validation, authenticated session derivation, tenant/merchant ownership checks, idempotency and existing D1 transaction boundaries. Do not move logic into the browser or introduce a second business-rule implementation.
+
+### 3.2 Agent control-plane API
+
+The current `src/lib/api/agent-control-plane.functions.ts` exposes:
+- agent/capability overview and draft lifecycle;
+- capability grants and revocation;
+- owner and human reviewer approval decisions;
+- reviewer grants and revocation;
+- reviewer queue/detail and notifications;
+- runtime health and task-review inbox/detail;
+- verifier/workload credential lifecycle, quarantine and root-key retirement inspection.
+
+The API module is 1,395 lines at the baseline snapshot. Its records and authorization model belong to the agent platform, not commerce or finance.
+
+**Critical gap:** the existence of an agent task/effect framework does not itself provide a safe commerce adapter. Before any agent can create an order, change stock, alter a route, allocate a commission, or move value, the owning context must expose a typed server-only command with a server-derived authority envelope. The agent runtime must not fabricate client session state or write domain tables directly.
+
+## 4. Migration ownership classification
+
+Migration numbers are historical ordering identifiers, not a substitute for domain ownership. The following is the primary classification for inventory work; cross-context migrations must be tagged as such rather than assigned to multiple independent writers.
+
+| Migration family | Primary owner | Notes |
+|---|---|---|
+| 0001–0184 | Commerce and finance contexts | Includes identity/session, product, inventory, order, pricing, commission, referral, Association, TAHAWY, FX display/conversion boundaries, stockout route and V3 settlement. The family is cross-domain; each individual migration still needs a precise owner tag. |
+| 0185–0244 | Agent control plane and credential custody | Agent identity/policy, persistent task runtime, dispatch/leases, effect intents, approval/review, verifier evidence, reconciliation, mission cancellation, credential allocation/envelopes, quarantine and cleanup leases. |
+| 0245 | Cross-context notification/audit | General notifications with scoped stockout audit; requires both notification ownership and source-domain audit constraints. |
+| 0246 | Referral finance / reserve reclassification | Requires an existing held destination; belongs to referral settlement and reserve conservation, not generic agent/runtime ownership. |
+
+**Migration inventory acceptance:** produce a per-file table with filename, primary context, touched tables, dependencies, immutable-fact/trigger effects, fixture coverage and environment evidence. The table must be generated from SQL contents, not inferred solely from filenames. Preserve duplicate numeric prefixes and historical gaps; do not renumber applied migrations.
+
+## 5. Cross-context command/event contracts
+
+The following are the required conceptual contracts. They are not claims that a durable event bus/outbox currently exists.
+
+1. `OrderPlaced`: Order context publishes immutable order/line/price/payer/commission snapshot references. Inventory claim and order creation must be atomic where current D1 contract requires it.
+2. `OrderFulfilled`: Fulfillment context publishes confirmed order facts. Commission allocation, referral attribution, Association eligibility and TAHAWY accrual consume the same verified fulfillment identity and must reconcile to the immutable order snapshot.
+3. `StockoutDetected`: Inventory context records the stockout episode. Route context may identify an eligible next merchant, but the handoff must preserve customer/order consent, merchant eligibility, exact product identity, bounded reroute count and notification evidence.
+4. `RouteHopAccepted`: Route context records the exact merchant handoff and next target. Referral context derives entitlements from persisted route participation; the executing merchant is excluded where policy requires.
+5. `CommissionAllocated`: Commission context records the exact 2.5% gross-basis snapshot and four component amounts. Each downstream component has a separate ledger identity and cap.
+6. `EntitlementHeld`: Finance context records beneficiary/source/component identity. TAHAWY aggregation can claim only eligible exact sources under its own source reservation/hold contract.
+7. `CompensationRequested / Approved / Executed`: TAHAWY/finance context enforces independent requester/approver, exact source-line identity, conservation, idempotency and append-only return evidence.
+8. `AgentEffectPrepared / Approved / Executed / Verified / Reconciled`: Agent context records its control-plane lifecycle, while the domain command records the authoritative business fact. The two audit trails correlate but do not replace each other.
+
+## 6. Unresolved architecture decisions and constraints
+
+- **Supplier/business entity lifecycle:** no complete supplier/business onboarding API or dedicated route was identified in the current export/route inventory.
+- **Role model:** document person/customer/merchant/business/supplier role combinations, active-role selection, tenant membership and delegated authority as one identity contract.
+- **Store OS:** the current `/dashboard` route is not proof of the planned unified POS/inventory/channel/store OS. `/app` is a template redirect, not the finished OS.
+- **UI/API traceability:** no complete screen-to-query/command/permission matrix currently exists.
+- **Agent execution:** map which effect classes are intentionally non-executable, which are no-approval safe effects, which require owner approval, and which require independent human review. Provider integration and production scheduling remain gated.
+- **Finance:** complete per-component reserve/reversal conservation and define terminal states across legacy and V3 paths before enabling any settlement.
+- **Knowledge/IP/brand:** repository tree currently lacks clearly named Knowledge Base, IP Registry, Roadmap and Brand Timeline documents. Confirm authoritative records before creating canonical copies; keep the 2026-10-01 origin milestone unchanged.
+- **Cross-domain events:** determine whether existing atomic D1 batches are sufficient for each same-database transition or whether a durable outbox is required for external notifications/provider effects. Do not introduce a generic event bus without a concrete delivery/recovery need.
+
+## 7. Next priority order
+
+1. Generate the per-migration ownership/dependency map from SQL contents.
+2. Generate the complete API export inventory with auth scope, input schema, owning context, tables touched, idempotency and test coverage.
+3. Extract server-only domain commands from the commerce API façade in small, test-preserving vertical slices.
+4. Define agent capability → domain command mapping and forbid direct domain-table access from agent services.
+5. Define cross-domain state machines and conservation invariants.
+6. Trace public, customer, merchant, owner and reviewer routes to the exact commands/queries and UX terminal states.
+
+**No application code, schema, production configuration, external provider, payout or financial state was changed by this document.**
