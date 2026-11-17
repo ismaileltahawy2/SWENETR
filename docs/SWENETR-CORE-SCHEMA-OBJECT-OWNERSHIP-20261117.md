@@ -71,3 +71,20 @@
 - **PARTIAL OBJECT OWNERSHIP:** key table families and direct anchors; not all 234 migration bodies.
 - **NOT TESTED:** no D1 replay, foreign-key validation, migration ledger verification or integration test.
 - **NO MUTATION:** no schema/code/production/Trade/Network change.
+
+## 6. Financial policy and trigger-version chronology
+
+| Migration | Policy/version fact | Architectural consequence |
+|---|---|---|
+| 0005 | Historical bootstrap uses commission split `commission-split-v1-50-40-10` and 1% rate. | Historical bootstrap only; never treat as current policy. |
+| 0064–0065 | Adds separate `referral_tree` and `transaction_referral` components and validates `commission-split-v2-50-20-20-10`. | Newer historical policy uses two distinct 20% referral components (40% combined) plus 50% project and 10% Association. |
+| 0067, 0097, 0103–0104 | Adds beneficiary/component caps, allocation consistency and aggregate pool conservation. | The split is enforced across reward, reserve and Budget Surplus destinations, not only in application code. |
+| 0122–0123, 0130 | Adds referral reserve settlement/reclassification and requires rewards/surplus to conserve against aggregate referral share; settlement guards still require the V2 split. | Existing reserve reclassification is coupled to the historical V2 split and its two referral component identities. |
+| 0133 | Rebuilds commission allocations and installs the 250bp / 50-20-20-10 current-policy guards. | The schema rebuild hardens the historical 2.5% component schedule; it does not implement the latest single 20% referral-pool direction. |
+| 0155–0157 | Adds referral channel rule version and requires V2 full-share-to-sole-verified-path for new allocations. | This channel rule governs transfer between the two legacy broad mechanisms; it does not change their combined 40% base allocation. |
+| 0161 | Adds immutable tree weighting version, allowing only V1 and V2. | No distinct owner-confirmed four-ancestor numeric weighting version exists in this schema. |
+| 0166–0168 | Adds V3 enrollment/evidence/settlement plan and locks legacy writers; V3 rule is sole-available-mechanism transfer. | V3 is an evidence/settlement architecture layered on legacy component pools, not proof that the new owner-directed 20% total referral pool is implemented. |
+| 0246 | Replaces reserve reclassification insert guard and still requires `commission-split-v2-50-20-20-10`. | A schema-level legacy split dependency remains at the tail of the current migration chain. |
+
+### P0 conclusion
+The migration chain has a consistent historical lineage, but the latest owner policy is not a simple flag or channel-rule toggle. Changing the total referral pool requires a new, explicitly versioned allocation model and a coordinated forward-only schema/writer/settlement/test plan. Existing V2 triggers, reserve reclassification, component accruals, TAHAWY snapshots and V3 evidence must remain interpretable for historical orders. Do not patch only the percentage constant or bypass 0246.
