@@ -1103,3 +1103,14 @@ The current branch snapshot is mapped in [SWENETR-ARCHITECTURE-BASELINE-20261117
 
 **Next execution order:** (1) bounded-context ownership matrix; (2) migration-to-context dependency map; (3) commerce and agent API export classification; (4) cross-domain financial/state-machine invariants; (5) route-to-query/command journey traceability; (6) agent capability-to-domain adapter contract. Do not expand feature scope until these contracts are reconciled, except verified safety fixes.
 
+
+
+## A1/A5 architecture artifacts — first source-traced pass — 2026-11-17
+
+- [SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md](./SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md) assigns primary ownership across identity, merchant/product, inventory, orders, routes, commission, vertical/horizontal referral, Association, TAHAWY, Budget Surplus, FX display, owner governance, agent control plane, notifications and audit. It also inventories current API exports and defines cross-context command/event contracts.
+- [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md) traces the current public, account, merchant, owner, human-review and agent routes, distinguishes existing surfaces from planned journeys, and identifies the missing supplier/business and complete Store OS paths.
+- Two finance-policy conflicts are explicitly OPEN and block new referral-policy writers/settlement changes: registration-tree v1/v2 weighting direction, and the total referral pool versus vertical/horizontal subpath wording. Preserve historical versioned rows; do not choose or rewrite either policy without direct owner reconciliation.
+- The route audit identified an API-to-UI gap: `restockMerchantProduct` is exported by the commerce API but was not imported by the inspected `/dashboard` route. The API function's existence does not prove a merchant-facing restock workflow.
+- The agent control plane has dedicated routes and a substantial API, but agent-to-domain command adapters remain a separate architecture gate.
+
+**A1/A5 status:** first-pass maps are documented; migration-level ownership, complete export authorization/table-touch mapping, screen-level interaction traceability and all terminal/failure journeys remain open. No new business feature or financial behavior was implemented.
