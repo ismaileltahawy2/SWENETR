@@ -134,3 +134,15 @@ A follow-up source check confirms that the V3 implementation contains a distinct
 - The horizontal V3 path is separately merchant-only and sourced from the stockout route journey.
 
 Therefore, the current code does not conflate customer registration ancestry with horizontal stockout referral; it models them as separate subpaths. However, the existence of this code path does not establish that the owner has approved customer-side commission entitlement or its qualifying event. The 10% customer-side pool remains blocked pending explicit policy definition. Do not delete the vertical_customer branch or activate it merely because the horizontal customer path is prohibited; do not pay it merely because the code supports it.
+
+
+## 9. Status-command replay gap
+
+Source review also found an asymmetry in request-level idempotency:
+
+- `placeOrder` and `restockMerchantProduct` accept client idempotency keys and verify the persisted result on retry.
+- Fulfillment has a dedicated already-fulfilled read-only replay verifier.
+- Acceptance and cancellation in `updateOrderStatus` accept only `orderId` and target status; they generate a fresh server UUID for the event and do not accept a client operation key. A retry after a committed cancellation/acceptance will encounter a zero-row state transition and return the generic “not updated” result, even though the prior request may have committed.
+- `tests/order-fulfillment-idempotency.test.ts` covers duplicate cancellation's database effects (one stock restoration and one event) using direct SQL; it does not establish endpoint-level retry success semantics.
+
+**P1 recommendation:** add a stable command idempotency key for acceptance/cancellation or make the already-in-target-state path verify the exact prior event and return an idempotent success. Preserve merchant ownership and never treat a matching state alone as proof that the current caller's operation committed. Add API-level lost-response/retry tests for both commands.
