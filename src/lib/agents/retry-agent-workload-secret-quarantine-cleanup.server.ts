@@ -58,8 +58,9 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
 
     try {
       await secretStore.delete({ reference: input.credentialReference });
-    } catch {
-      await recordAgentWorkloadSecretQuarantine(db, {
+    } catch (deleteError) {
+      try {
+        await recordAgentWorkloadSecretQuarantine(db, {
         credentialReference: input.credentialReference,
         workloadId: row.workload_id,
         agentId: row.agent_id,
