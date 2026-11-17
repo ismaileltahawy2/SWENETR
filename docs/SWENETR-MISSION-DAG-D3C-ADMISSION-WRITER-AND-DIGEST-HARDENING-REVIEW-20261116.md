@@ -331,16 +331,29 @@ The repository's local D1 harness and Wrangler configuration were inspected to r
 - The inspected GitHub Actions `verify.yml` runs install, UI/adaptation checks, typecheck, unit tests and build; it does not invoke `bun run test:d1:local`. A green ordinary Verify workflow would therefore not substitute for the D1 migration replay/upgrade gate.
 - The standard `wrangler.jsonc` is documented as a build/dev placeholder and does not declare an active D1 binding or migration directory. The local test config is the only migration-dir declaration found in this inspection. No production/hosted migration ledger or generated deploy config was accessed.
 
-**Decision:** do not allocate migration 0207 yet. Before a forward-only correction to the paired 0192/0196 guards, run the local D1 harness on the exact candidate head and add explicit upgrade coverage from a database with the current 0192/0196 migrations already recorded. The in-memory execution-plan test setup must also include the new migration. Preserve all existing trigger protections and test all nine capability/resource pairs plus invalid operation/resource/scope cases.
+**Decision at the end of the initial runner inspection:** the next unused prefix was 0207, but allocation was conditional on preserving the local-only boundary and adding migration-level acceptance coverage. Subsequent implementation is recorded in Section 20.
 
-Exact current branch head at inspection: `1a2dc44206e2e783fa0b6d1b9b9e01a4cfa91aa0`. CircleCI `ci/circleci: verify` is `pending`; no local Bun tests or D1 harness were run. No migration, runtime source, test, database, merge or deployment was changed.
+The initial inspection head was `1a2dc44206e2e783fa0b6d1b9b9e01a4cfa91aa0`. At that snapshot CircleCI `ci/circleci: verify` was `pending`. The runner itself was inspected but not executed; no hosted D1 ledger was accessed.
 
 
-## 20. Paired SQL capability/operation/resource parity — forward-fix acceptance matrix — 2026-11-17
+## 20. Paired SQL capability/operation/resource parity — implementation and verification gates — 2026-11-17
 
-The current registry contains nine capabilities. The two independent SQL boundaries encode different parts of the same policy and must be updated together:
+The forward-only correction is now represented by migration `0207_ai_execution_plan_capability_registry_parity.sql`. It is added after the current highest prefix (0206) and follows the repository's `migrations` directory and full-filename ledger convention. This is a local repository migration artifact only; it has not been applied to any D1 database.
 
-| Capability ID | Required operation in 0192 | Required resource type in 0196 |
+### Implemented changes
+
+- Migration 0207 drops and recreates only `trg_ai_execution_plan_content_guard` and `trg_ai_execution_plan_capability_resource_guard`.
+- The 0192 capability-to-operation map now covers all nine registered capabilities: eight `read` capabilities and `supplier.workspace.prepare` as `prepare`.
+- The 0196 capability-to-resource map now covers all nine exact resource pairs, including public merchant summaries, public platform statistics, customer order timelines and merchant order timelines.
+- The 0192 trigger's task-bound capability membership, read/prepare-only restriction, task-scope check, dependency existence, recursive cycle rejection, plan identity/digest checks and abort behavior are retained. Unknown capability IDs still resolve to NULL and are rejected.
+- The 0196 timestamp consistency trigger is not dropped or changed. The 0195 expected-version and unique-step guards and 0197 shape/timestamp guards are not changed.
+- `tests/ai-execution-plan.test.ts` now applies 0207 in its in-memory migration chain, derives SQL map parity expectations from `listAgentCapabilities()`, and includes positive SQL insert coverage for all nine registered capability/resource pairs. It also adds database rejection cases for unknown capability IDs, wrong operation and out-of-scope resources; existing tests continue to cover resource-type mismatch and executable operations.
+- The test setup now persists the task's actual read/prepare mode instead of hardcoding `read`, allowing the supplier prepare capability to be tested at the SQL boundary.
+- `scripts/test-d1-local.sh` safety scanning was strengthened: it now scans command-substitution lines as well as top-level commands and requires every detected Wrangler D1 invocation to carry `--local`, while rejecting `--remote` and `--preview`. This closes a gap in the previous guard, which only inspected commands beginning at column zero/indentation.
+
+### Capability mapping
+
+| Capability ID | Operation | Resource type |
 | --- | --- | --- |
 | `catalog.public.read` | `read` | `public_catalog_product` |
 | `merchants.public.directory.read` | `read` | `public_merchant_summary` |
@@ -352,28 +365,12 @@ The current registry contains nine capabilities. The two independent SQL boundar
 | `inventory.merchant.read-own` | `read` | `merchant_inventory` |
 | `supplier.workspace.prepare` | `prepare` | `supplier_workspace` |
 
-This matrix was derived by cross-reading the checked-in `AGENT_CAPABILITIES` registry and the existing five-entry CASE expressions in migrations 0192 and 0196. The four omitted IDs are the two public-read capabilities and the customer/merchant order-timeline capabilities. This is source-level evidence; no SQL acceptance test has yet been executed.
+### Verification still required
 
-### Required forward-only migration shape
+1. Run `bun run test` and resolve any compile/runtime failures.
+2. Run `bun run test:d1:local` against the exact candidate head. This verifies clean migration application, second-apply replay, complete migration filename ledger coverage and the local schema/trigger smoke checks.
+3. Add and run a distinct upgrade-state test where migrations 0192 and 0196 are already recorded before 0207 is applied. The current in-memory test setup runs the full chain from a clean database; it does not yet prove that upgrade path.
+4. Run typecheck/build and inspect exact-head CI independently. The normal GitHub Verify workflow does not run `test:d1:local`.
+5. Inspect any authorized hosted D1 migration ledger before any remote rollout; repository state and the local placeholder config are not evidence of deployed migration history.
 
-- Preserve historical migrations 0192 and 0196 unchanged. The correction must be a new uniquely named forward migration after the migration-runner and applied-ledger gate is satisfied.
-- Drop and recreate `trg_ai_execution_plan_content_guard` from 0192 with the complete existing predicate set intact. Change only the capability-to-operation CASE mapping to include all nine entries above. Keep the task-envelope capability-membership check, read/prepare operation restriction, resource-in-task-scope check, dependency existence check, recursive cycle rejection, plan identity/digest checks and abort behavior.
-- Drop and recreate `trg_ai_execution_plan_capability_resource_guard` from 0196 with all nine capability/resource pairs above. Keep the independent timestamp-consistency guard untouched.
-- Do not weaken the 0195 resource expected-version guard, unique step ID guard, or 0197 shape/timestamp guards. Do not make `ELSE` permissive; unknown capability IDs must continue to be rejected.
-- Keep all capability modes read/prepare only and execution disabled. This change is policy-parity repair, not authorization expansion or dispatch activation.
-
-### Required test additions and acceptance
-
-1. Keep the current TypeScript registry-to-0196 test and add a distinct registry-to-0192 operation-map parity test covering all nine capabilities.
-2. Prefer a single test-side expected tuple derived from the registry (`id`, `mode`, each `resourceType`) and assert the SQL operation and resource maps independently; do not copy a second hand-maintained list of capability IDs into tests if a registry-derived expectation can be used.
-3. Positive SQL insertion coverage: one valid read/prepare plan for every registered capability/resource pair, using a task envelope whose capability list and resource scope contain the exact pair.
-4. Negative SQL coverage: unknown capability, known capability with wrong operation, known capability with wrong resource type, in-scope but capability-incompatible resource, out-of-scope resource, and `execute` operation. Each must abort at the database boundary.
-5. Preserve existing dependency, cycle, identity/digest, expected-version, timestamp, shape, immutability and task-binding rejection tests.
-6. Add the forward migration to the in-memory `tests/ai-execution-plan.test.ts` setup only when the migration exists. Verify the complete migration chain from clean state and an upgrade state with 0192/0196 already applied; then apply the migration a second time through Wrangler and compare the complete filename ledger.
-7. Run `bun run test`, `bun run test:d1:local`, typecheck/build and exact-head CI. A normal GitHub Verify workflow does not run the local D1 harness; report its evidence separately.
-
-### Allocation and safety gate
-
-Migration 0207 remains unallocated. The inspected Wrangler pin (4.151.1) and local harness narrow the sequence uncertainty, but this review did not execute the local harness or inspect any hosted D1 ledger. Do not infer production/preview applied history from the repository tree. Do not edit historical migrations, mutate a remote database, merge PR #76 or deploy as part of this repair.
-
-No runtime source, executable migration, test, D1 database or commerce/financial behavior was changed by this design addition.
+**Status:** migration and tests are committed to the working branch but unverified by execution. Do not claim SQL acceptance, D1 replay success or upgrade compatibility until the corresponding commands have actually passed. No remote database, commerce/financial behavior, dispatch path, merge or deployment was changed.
