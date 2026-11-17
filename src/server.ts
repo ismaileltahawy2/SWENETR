@@ -4,11 +4,21 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers.server";
 import { runScheduledMissionRecovery } from "./lib/agents/run-scheduled-mission-recovery.server";
+import { runScheduledSecretQuarantineCleanup } from "./lib/agents/run-scheduled-secret-quarantine-cleanup.server";
+import {
+  createAgentVerifierSecretEnvelopeStore,
+  createAgentWorkloadSecretEnvelopeStore,
+} from "./lib/agents/create-agent-workload-secret-envelope-store.server";
 import type { D1Database } from "@cloudflare/workers-types";
 
 type ScheduledEnv = {
   DB?: D1Database;
   SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED?: string;
+  SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED?: string;
+  SWENETR_OWNER_USER_ID?: string;
+  SWENETR_AGENT_ENVELOPE_ROOT_KEY_ID?: string;
+  SWENETR_AGENT_ENVELOPE_ROOT_KEY?: { get(): Promise<string> };
+  SWENETR_AGENT_ENVELOPE_PREVIOUS_ROOT_KEYS?: { get(): Promise<string> };
 };
 
 type ScheduledContext = {
@@ -68,13 +78,35 @@ export default {
 
   scheduled(_controller: unknown, rawEnv: unknown, ctx: ScheduledContext) {
     const env = rawEnv as ScheduledEnv;
-    // Fail closed until the platform explicitly enables the scheduled recovery
-    // flag and injects the D1 binding. This handler never handles HTTP requests.
-    if (env.SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED !== "true" || !env.DB) return;
-    ctx.waitUntil(
-      runScheduledMissionRecovery(env.DB,25)
-        .then(summary => console.info("SWENETR scheduled mission recovery completed",summary))
-        .catch(error => console.error("SWENETR scheduled mission recovery failed",error)),
-    );
+    // Scheduled work is independently opt-in; no secret cleanup runs from an
+    // HTTP request or merely because the Worker has a D1 binding.
+    const jobs: Promise<unknown>[] = [];
+    if (env.SWENETR_AGENT_RECOVERY_SCHEDULE_ENABLED === "true" && env.DB) {
+      jobs.push(
+        runScheduledMissionRecovery(env.DB,25)
+          .then(summary => console.info("SWENETR scheduled mission recovery completed",summary))
+          .catch(error => console.error("SWENETR scheduled mission recovery failed",error)),
+      );
+    }
+    if (
+      env.SWENETR_AGENT_SECRET_QUARANTINE_RETRY_ENABLED === "true" &&
+      env.DB &&
+      env.SWENETR_OWNER_USER_ID
+    ) {
+      jobs.push(
+        Promise.all([
+          createAgentWorkloadSecretEnvelopeStore(env.DB,env),
+          createAgentVerifierSecretEnvelopeStore(env.DB,env),
+        ])
+          .then(([workload,verifier]) => runScheduledSecretQuarantineCleanup(
+            env.DB!,
+            {workload,verifier},
+            {actorUserId:env.SWENETR_OWNER_USER_ID!},
+          ))
+          .then(summary => console.info("SWENETR scheduled secret quarantine cleanup completed",summary))
+          .catch(error => console.error("SWENETR scheduled secret quarantine cleanup failed",error)),
+      );
+    }
+    if (jobs.length > 0) ctx.waitUntil(Promise.all(jobs));
   },
 };
