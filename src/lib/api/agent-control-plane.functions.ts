@@ -126,6 +126,15 @@ const agentDraftInput = z.object({
   idempotencyKey: z.string().trim().min(12).max(160),
 });
 
+type OwnerConsoleRow = Record<string, string | number | null>;
+type SerializableJsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | SerializableJsonValue[]
+  | { [key: string]: SerializableJsonValue };
+
 const capabilityDraftInput = z.object({
   capabilityKey: z.string().trim().min(3).max(120).regex(/^[a-z][a-z0-9._-]*$/),
   resourceType: z.string().trim().min(1).max(80),
@@ -142,15 +151,15 @@ export const getAgentControlPlaneOverview = createServerFn({ method: "GET" }).ha
   await requireConfiguredOwner();
   const db = requireDatabase();
   const [agents, capabilities, workloads, verifierCredentials, grants, recentGrants, decisions, approvals, audit] = await Promise.all([
-    db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all(),
-    db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all(),
-    db.prepare("SELECT w.workload_id,w.agent_id,a.agent_key,a.display_name,w.credential_version,w.status,w.not_before_epoch_seconds,w.expires_at_epoch_seconds,w.revoked_at_epoch_seconds,w.created_at FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id ORDER BY w.created_at DESC LIMIT 100").all(),
-    db.prepare("SELECT c.verifier_id,c.verifier_version,c.credential_version,c.status,c.not_before_epoch_seconds,c.expires_at_epoch_seconds,c.revoked_at_epoch_seconds,v.source_system,v.independence_domain,c.created_at_epoch_seconds FROM agent_verifier_credentials c JOIN agent_verifier_registry v ON v.verifier_id=c.verifier_id AND v.verifier_version=c.verifier_version ORDER BY c.created_at_epoch_seconds DESC LIMIT 100").all(),
-    db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all(),
-    db.prepare("SELECT g.grant_id,g.workload_id,a.agent_key,c.capability_key,g.tenant_id,g.resource_type,g.resource_id,g.operation,g.policy_version,g.not_before_epoch_seconds,g.expires_at_epoch_seconds,g.status,g.revoked_at_epoch_seconds FROM agent_capability_grants g JOIN agent_workload_identities w ON w.workload_id=g.workload_id JOIN agent_registry a ON a.agent_id=w.agent_id JOIN agent_capability_definitions c ON c.capability_id=g.capability_id ORDER BY g.created_at DESC LIMIT 100").all(),
-    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all(),
-    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all(),
-    db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all(),
+    db.prepare("SELECT agent_id,agent_key,display_name,domain_key,agent_version,lifecycle_state,risk_ceiling,created_at,updated_at FROM agent_registry ORDER BY created_at DESC LIMIT 100").all<OwnerConsoleRow>(),
+    db.prepare("SELECT capability_id,capability_key,resource_type,operation,data_classification,risk_tier,approval_class,policy_version,status,created_at,updated_at FROM agent_capability_definitions ORDER BY created_at DESC LIMIT 100").all<OwnerConsoleRow>(),
+    db.prepare("SELECT w.workload_id,w.agent_id,a.agent_key,a.display_name,w.credential_version,w.status,w.not_before_epoch_seconds,w.expires_at_epoch_seconds,w.revoked_at_epoch_seconds,w.created_at FROM agent_workload_identities w JOIN agent_registry a ON a.agent_id=w.agent_id ORDER BY w.created_at DESC LIMIT 100").all<OwnerConsoleRow>(),
+    db.prepare("SELECT c.verifier_id,c.verifier_version,c.credential_version,c.status,c.not_before_epoch_seconds,c.expires_at_epoch_seconds,c.revoked_at_epoch_seconds,v.source_system,v.independence_domain,c.created_at_epoch_seconds FROM agent_verifier_credentials c JOIN agent_verifier_registry v ON v.verifier_id=c.verifier_id AND v.verifier_version=c.verifier_version ORDER BY c.created_at_epoch_seconds DESC LIMIT 100").all<OwnerConsoleRow>(),
+    db.prepare("SELECT status,COUNT(*) AS count FROM agent_capability_grants GROUP BY status").all<OwnerConsoleRow>(),
+    db.prepare("SELECT g.grant_id,g.workload_id,a.agent_key,c.capability_key,g.tenant_id,g.resource_type,g.resource_id,g.operation,g.policy_version,g.not_before_epoch_seconds,g.expires_at_epoch_seconds,g.status,g.revoked_at_epoch_seconds FROM agent_capability_grants g JOIN agent_workload_identities w ON w.workload_id=g.workload_id JOIN agent_registry a ON a.agent_id=w.agent_id JOIN agent_capability_definitions c ON c.capability_id=g.capability_id ORDER BY g.created_at DESC LIMIT 100").all<OwnerConsoleRow>(),
+    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_policy_decisions GROUP BY decision").all<OwnerConsoleRow>(),
+    db.prepare("SELECT decision,COUNT(*) AS count FROM agent_approval_records GROUP BY decision").all<OwnerConsoleRow>(),
+    db.prepare("SELECT event_type,entity_type,created_at_epoch_seconds FROM agent_audit_events ORDER BY created_at_epoch_seconds DESC LIMIT 30").all<OwnerConsoleRow>(),
   ]);
   return {
     agents: agents.results ?? [],
@@ -1069,7 +1078,7 @@ export const readHumanAgentApprovalDetail=createServerFn({method:"GET"})
     });
     if(await sha256Hex(descriptor)!==effect.effect_sha256) return {status:"integrity_error" as const};
     let payload:unknown;
-    try{payload=JSON.parse(effect.payload_json);}catch{return {status:"integrity_error" as const};}
+    try{payload=JSON.parse(effect.payload_json) as SerializableJsonValue;}catch{return {status:"integrity_error" as const};}
     return {
       status:"available" as const,
       effect:{
