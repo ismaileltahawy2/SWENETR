@@ -62,7 +62,6 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
       try {
         await recordAgentWorkloadSecretQuarantine(db, {
         credentialReference: input.credentialReference,
-      const recoveryNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
       workloadId: row.workload_id,
         agentId: row.agent_id,
         credentialVersion: row.credential_version,
@@ -83,6 +82,7 @@ export async function retryAgentWorkloadSecretQuarantineCleanup(
       );
     }
 
+    const recoveryNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
     const details = JSON.stringify({
       workloadId: row.workload_id,
       agentId: row.agent_id,
