@@ -6,6 +6,12 @@
 
 ## 1. Governing rule
 
+## 0A. Source applicability
+
+This map describes the GitHub branch's agent control plane and a proposed target integration contract. The primary Trade source inspected at commit `7ae6d363287fcc5c0c81b4484eb39532dc918ba7` has no corresponding complete agent runtime. Agent UI, migrations, missions and credential operations are not evidenced in Trade. Do not treat GitHub agent capabilities as live in Trade or port them into Trade before source parity, security and isolated runtime gates pass.
+
+
+
 The agent platform is a control plane, not a second commerce system. It owns agent identity, capability grants, missions/tasks, dispatch, leases, effect intents, approvals, execution evidence, verification, reconciliation and agent audit.
 
 Each business domain remains authoritative for its own data and commands. An agent may read an approved projection, recommend, prepare a proposal or request approval. A state-changing effect must pass through a typed, server-only command owned by the target domain. Agent services must not:
