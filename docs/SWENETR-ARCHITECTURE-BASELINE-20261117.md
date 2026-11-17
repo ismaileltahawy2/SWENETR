@@ -216,3 +216,10 @@ The persisted versioning is the correct historical-compatibility mechanism, but 
 The policy vocabulary does not currently provide one reconciled statement of the total referral pool and its independent paths. Preserve existing immutable 50/20/20/10 order snapshots and ledger identities. Do not move value between vertical and horizontal mechanisms or create a new referral writer until the owner confirms the controlling pool/subpath model.
 
 **These two conflicts block new referral-policy implementation and settlement changes, but do not block non-financial architecture inventory, domain ownership mapping, user-journey mapping or documentation reconciliation.**
+
+
+### 10.3 Broad vertical/horizontal referral-pool transfer
+
+The current V2 channel helper can move the full referral source pool to the only available broad mechanism. The V3 design records an explicit source-attributed transfer while preserving original source pools. The 2026-11-05 owner clarification says vertical and horizontal mechanisms never transfer value to one another; reallocation is confined to subpaths within one mechanism.
+
+This is a third material conflict between policy text and implementation/design. It blocks changes to the V2/V3 channel allocator and V3 activation until the owner confirms whether broad-mechanism transfer is permitted.
