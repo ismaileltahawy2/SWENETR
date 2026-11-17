@@ -95,7 +95,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
     });
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(details));
     const payloadHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
-    const leaseCommitNow = input.nowEpochSeconds ?? Math.floor(Date.now() / 1000);
+    const leaseCommitNow = input.nowEpochSeconds ?? null;
     const results = await db.batch([
       db.prepare(
         `UPDATE agent_verifier_secret_quarantine SET status='recovered',recovered_at_epoch_seconds=?
@@ -105,7 +105,7 @@ export async function retryAgentVerifierSecretQuarantineCleanup(
              WHERE lease.secret_kind='verifier'
                AND lease.credential_reference=?
                AND lease.lease_token=?
-               AND lease.lease_expires_at_epoch_seconds>?
+               AND lease.lease_expires_at_epoch_seconds>COALESCE(?,unixepoch())
            )`,
       ).bind(recoveryNow,input.credentialReference,input.credentialReference,leaseTokenHash,leaseCommitNow),
       db.prepare(
