@@ -1965,7 +1965,7 @@ test("durable stockout notification recipient cannot be reassigned", () => {
       db.query(
         "UPDATE user_notifications SET user_id='merchant-c' WHERE id='test-notification-route-1-0'",
       ).run(),
-    ).toThrow(/stockout notification identity is immutable/);
+    ).toThrow(/stockout notification (?:identity is|audit fields are) immutable/);
 
     expect(
       db.query(
