@@ -1,0 +1,95 @@
+# SWENETR — Authoritative Source and Trade-to-GitHub Parity Register
+**Inspection date:** 2026-11-17  
+**Primary Higgsfield source:** SWENETR Trade / slug `swenetr-trade` / website ID `75b56649-0425-45ef-b485-699f2f8b2ad3`  
+**Backup Higgsfield source:** SWENETR Network / slug `swenetr-network` / website ID `7ae3ecfc-aa8d-43f2-afce-fada95e2d22e`  
+**GitHub target inspected:** `ismaileltahawy2/SWENETR`, branch `fix/commission-reserve-terminal-states`  
+**Purpose:** Record source identity and the actual source divergence before treating either codebase as a byte-for-byte mirror.
+
+## 1. Authority decision
+
+The owner-designated source hierarchy is:
+
+1. **SWENETR Trade** is the original and primary Higgsfield project for approved development.
+2. **SWENETR Network** is the backup copy. It must not overwrite Trade or be treated as a co-primary source.
+3. The two unpublished Higgsfield prototypes (`swenetr-marketplace` and `swenetr`) are outside the active work scope. Preserve their records; do not import them or delete them as part of this work.
+4. GitHub `ismaileltahawy2/SWENETR` is an advanced development repository/target whose exact relationship to the primary Trade source must be documented. The GitHub branch is **not currently proven to be a mirror** of the primary Higgsfield source.
+
+This preserves the owner-approved 2026-11-15 source hierarchy recorded in the Trade Master Plan. It supersedes older project wording that designated Network as primary or required automatic Trade↔Network mirroring.
+
+## 2. Exact inspected revisions and evidence
+
+### 2.1 Primary SWENETR Trade
+
+- Website ID: `75b56649-0425-45ef-b485-699f2f8b2ad3`.
+- URL: `https://swenetr-trade.higgsfield.app`.
+- Repository checkout revision: `7ae6d363287fcc5c0c81b4484eb39532dc918ba7`, branch `main`, commit date 2026-11-15.
+- Checkout root contains the application under `app/`; its Git working tree was clean at inspection.
+- Checkout contains 654 tracked files in total.
+- The prior 2026-11-15 source-readiness audit counted 165 application source files and 5 test files.
+- `app/src/lib/api/commerce.functions.ts`: 187 lines / 18,371 bytes and 12 exported server functions:
+  `registerAccount`, `loginAccount`, `logoutAccount`, `getAccount`, `listProducts`, `createProduct`, `deleteMerchantProduct`, `listPublicMerchants`, `placeOrder`, `getMerchantDashboard`, `updateOrderStatus`, `submitPublicMessage`, `getPublicStats`.  
+  **Correction:** this list contains 13 names when counted explicitly; the source export count is therefore **13**, not 12. The prior audit's phrase "compact commerce surface" was qualitative, not an exact export count.
+- `app/migrations/` contains exactly five SQL files: `0001_init.sql` through `0005_integrity_guards.sql`.
+- Toolchain is React 19 / TanStack Start / TypeScript / Vite / Bun. The checkout had no Bun executable or installed `node_modules` at the prior readiness audit; no Bun build/test result is claimed here.
+- The checked-out source contains no verified specialist-agent mission/dispatch/lease runtime or full capability/approval engine according to the prior 2026-11-15 source-readiness scan.
+
+### 2.2 GitHub development repository
+
+- Repository: `ismaileltahawy2/SWENETR`.
+- Inspected branch: `fix/commission-reserve-terminal-states`.
+- Exact branch HEAD at this inspection: `18d4b8fecae0fe5c7c4685ee7f3e4f4a93b113b9`.
+- `src/lib/api/commerce.functions.ts`: 4,545 lines / 319,068 characters, with 40 exported server functions in the inspected source snapshot.
+- GitHub branch migration inventory was previously recorded as 234 numbered SQL files, with highest observed prefix 0246. This is source inventory, **not** proof those migrations have been applied to Trade's live D1.
+- The current branch includes substantially expanded commerce, commission/referral, reserve, TAHAWY, agent control-plane, quarantine/lease and owner/reviewer surfaces that are not present in the inspected Trade source revision.
+- GitHub `app.manifest.json` blob SHA `b96db7565b7ba3f6103a3980fb7f3106a598b623` matches the Trade checkout's `app/app.manifest.json` blob SHA exactly. This one matching file does not establish source parity.
+- GitHub `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, and `docs/SWENETR-MASTER-PLAN.md` have different Git blob SHAs from the corresponding Trade checkout files. These are verified differences, not assumed identical files.
+- The GitHub branch and GitHub `main` were previously observed to have materially different trees and to be diverged. No merge/rebase/mirror/reset is authorized.
+
+## 3. Corrected export count
+
+The original Trade API export list above has **13** functions. The GitHub working branch has **40**. Earlier architecture inventory text that described the Trade list as 12 exports must be read as a counting error and corrected by this record. No code is changed by correcting the inventory.
+
+## 4. Source-to-target gap classification
+
+| Area | Trade primary source | GitHub working branch | Current parity result |
+|---|---|---|---|
+| Project identity | Owner-designated primary | Development repository | Relationship documented; exact source lineage not proven |
+| Runtime/toolchain | React 19 / TanStack Start / Vite / Bun | Same broad stack family | Partial conceptual alignment; exact dependency/config parity not complete |
+| Commerce API | 13 compact exports, 187-line module | 40 exports, 4,545-line module | **Material divergence** |
+| Route/UI | 10 application routes plus root/system routes | Expanded route tree and imports | **Material divergence**; full route map required |
+| Database migrations | 5 Trade migration files | 234 numbered migration files observed | **Not interchangeable**; no filename copying or replay |
+| Agent control plane | No full runtime established by prior source scan | Substantial control-plane implementation exists | **Material divergence**; target integration boundary unresolved |
+| Finance/referral/TAHAWY | Basic commerce source; advanced ledger surface not present in this checkout | Expanded financial and referral surfaces | **Material divergence**; no direct data/schema transplant |
+| Deployment bindings | Trade platform-injected D1 identity; checked-in placeholders | Worker/D1 architecture and local configuration | **Unverified parity**; hosted resources must remain separate |
+| Tests | 5 test files in prior source audit | Expanded tests and scripts | Test evidence cannot be transferred between codebases |
+
+## 5. Non-negotiable migration constraints
+
+- Do not push GitHub changes to Trade, import the GitHub branch into the live Trade website, or redeploy Trade as part of parity investigation.
+- Do not copy, rename, reorder, or replay migration files across Trade and GitHub.
+- Do not treat the Network backup's migration history or database as a source for Trade.
+- Do not export, read, copy or store customer data, session tokens, credentials, or production database dumps as part of source parity.
+- Do not expose Trade publicly or change access controls to bypass the documented provider HTTP 401.
+- Keep any future migration/merge as a separate, reviewed, forward-only plan tested against an isolated synthetic database.
+- No production Worker/D1 binding, secret, schedule, payment, reserve release, payout, public deployment or DNS setting is changed by this register.
+
+## 6. Required next A0 actions
+
+1. Build a complete path inventory for Trade and GitHub and classify every path as same, changed, Trade-only, GitHub-only or generated/vendor.
+2. Compare the full route graph and API exports, then map each Trade user journey to its GitHub counterpart or explicit planned replacement.
+3. Compare migration schemas object-by-object (tables, columns, constraints, indexes, triggers and foreign keys); produce a no-write mapping. Do not infer compatibility from migration filenames.
+4. Map Trade's current production migration ledger and schema only through an authorized read-only inspection; preserve the earlier operational observations as dated snapshots, not immutable live facts.
+5. Determine whether GitHub is the future implementation target, a parallel development line, or a source from which only selected reviewed modules may be ported. This is an owner-level architecture decision only if the evidence map cannot establish it.
+6. Until steps 1–4 are complete, keep architecture documentation and isolated test-only work separate from Trade production.
+
+## 7. Status
+
+- **IMPLEMENTED / SOURCE-OBSERVED:** owner source hierarchy and exact Trade website identity.
+- **SOURCE-OBSERVED:** Trade checkout revision, clean status, file counts, API size/export list and five migration files.
+- **SOURCE-OBSERVED:** GitHub working branch HEAD and 40-export API module; prior migration inventory is 234 files.
+- **PARTIAL:** selected file-level parity checks (one exact matching manifest; three material source/doc mismatches).
+- **UNVERIFIED:** full path parity, route equivalence, schema compatibility, source lineage and safe migration mapping.
+- **NOT TESTED:** no build, Bun test, local Worker test, hosted D1 test or production operation was executed in this parity inspection.
+- **NOT AUTHORIZED:** no source sync, deployment, database migration, production data operation or public exposure.
+
+**Current A0 conclusion:** the primary Trade source and GitHub working branch are materially different code lines. Continue with a controlled source-to-target map; do not describe them as identical or mirror them automatically.
