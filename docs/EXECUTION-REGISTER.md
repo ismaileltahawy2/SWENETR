@@ -6321,3 +6321,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added `docs/AI-AGENT-ROOT-KEY-RECOVERY-RUNBOOK.md` defining provider validation, non-production restore drill, key custody invariants, rotation/writer-drain sequence, emergency response, and production release gates.
 - [x] Explicitly records that provider-specific backup/restore, non-production Worker binding recovery, coordinated D1 + root-key restore, and production custody remain untested; no provider or account resources were created.
 - [ ] The runbook is a documented control plan, not evidence that any recovery drill or production integration has passed.
+
+
+### Workload secret quarantine replacement protection — 2026-11-17
+
+- [x] Added forward-only migration `0241_agent_workload_secret_quarantine_reject_replace.sql`; a conflicting insert is rejected before SQLite's `REPLACE` conflict algorithm can reset retained cleanup history.
+- [x] Added a Bun SQLite regression proving `INSERT OR REPLACE` fails and preserves the original quarantine identity, status, retry count, failure timestamp, and error code; monotonic retry UPDATE remains allowed.
+- [x] Extended the local D1 smoke harness to require `trg_agent_workload_secret_quarantine_no_replace` after the complete migration sequence.
+- [ ] Exact-head CI and local D1 execution remain pending; no tested status is claimed until the workflow reports success.
+- [ ] Hosted/production D1 and production secret-store behavior remain unverified and unauthorized.
