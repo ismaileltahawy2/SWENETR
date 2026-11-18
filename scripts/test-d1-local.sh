@@ -345,7 +345,7 @@ done
 
 # Confirm the final 0208 content guard retains the corrected visited-path cycle detector.
 printf '%s\n' "$AI_CAPABILITY_SQL_CHECK"
-printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "json_insert(walk.path,'$[#]',dependency.value)" || {
+printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "json_insert(walk.path,'\$[#]',dependency.value)" || {
   echo "D1 smoke check failed: final 0208 dependency-cycle guard is missing visited-path tracking" >&2
   exit 1
 }
