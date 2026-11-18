@@ -30,7 +30,7 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontal
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
-import { buildReferralV2VerticalEvidenceInsertPlan } from "../commerce/referral-v2-vertical-evidence";
+import { buildReferralV2VerticalEvidenceInsertPlan, loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildReferralV3RoleAncestryBatchGuard } from "../commerce/referral-v3-ancestry-batch-guard";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
@@ -2053,17 +2053,23 @@ async function loadReferralSettlementPreviewEvidence(
       }>(),
     (async () => {
       if (source.order_referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
-        const [merchantResult, customerResult] = await Promise.all([
-          loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.executing_merchant_id, "merchant", "fulfilled"),
-          source.customer_user_id
-            ? loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.customer_user_id, "customer", "fulfilled")
-            : Promise.resolve(null),
-        ]);
+        if (!source.customer_user_id) throw new TypeError("V2 vertical evidence snapshot requires the order customer principal");
+        const snapshot = await loadReferralV2VerticalEvidenceSnapshot(db, {
+          orderId: source.order_id,
+          allocationId: source.allocation_id!,
+          merchantId: source.executing_merchant_id,
+          customerId: source.customer_user_id,
+          treeRuleVersion: source.order_referral_tree_rule_version as RegistrationTreeRuleVersion,
+          distributionPolicyVersion: REFERRAL_DISTRIBUTION_POLICY_V2,
+        });
+        if (!snapshot) throw new TypeError("V2 fulfillment-time vertical evidence snapshot is missing or invalid");
+        const merchantResult = snapshot.merchant;
+        const customerResult = snapshot.customer;
         return {
           merchantResult,
           customerResult,
-          merchant: merchantResult ? toVerifiedRoleAncestry(merchantResult) : resolveOrderReferralAncestry(null, []),
-          customer: customerResult ? toVerifiedRoleAncestry(customerResult) : resolveOrderReferralAncestry(null, []),
+          merchant: toVerifiedRoleAncestry(merchantResult),
+          customer: toVerifiedRoleAncestry(customerResult),
         };
       }
       if (source.order_referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1) {
