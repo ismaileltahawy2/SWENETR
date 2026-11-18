@@ -276,3 +276,28 @@ Required focused service-level acceptance tests:
 8. A subsequent depletion opens the next episode number, not a reused prior episode.
 
 Status: schema/trigger constraints are source-tested; the server command end-to-end contract is NOT TEST-VERIFIED in the inspected test inventory.
+
+
+### 7.8 Critical commission/referral pool source-policy mismatch — 2026-11-18
+
+**This is a policy reconciliation blocker. No financial code was changed.**
+
+Source observations:
+1. `src/lib/commerce/commission-allocation.ts` defines `FIXED_COMMISSION_RULE_VERSION = commission-split-v2-50-20-20-10` and assigns 50% project, 20% registration tree, 20% transaction referral, 10% Association.
+2. `src/lib/commerce/referral-channel-allocation.ts` V3 mechanism functions accept separate vertical and horizontal source pools and transfer an absent mechanism's pool to the sole remaining mechanism. They conserve the sum of the two input pools; they do not determine or reduce the total referral pool.
+3. The inspected fulfillment handler in `src/lib/api/commerce.functions.ts` calculates `baseAllocation` from the fixed 50/20/20/10 split. On V3 enrollment it records the original `baseAllocation.referralTreeShareMinor` and `baseAllocation.transactionReferralShareMinor` as the vertical/horizontal source pools. Thus V3 transfers can redistribute those pools but cannot convert a 40%-of-fee combined referral allocation into a 20%-of-fee combined referral allocation.
+4. The replay verifier and settlement evidence continue to validate the fixed split rule version and the source pools against the original 20% + 20% components.
+5. Existing tests explicitly assert conservation of the 50/20/20/10 split and the legacy two-channel 10% + 10%/full-sole-path behavior. These are valid for their declared historical rule versions but do not prove conformity with the later owner clarification.
+
+Policy conflict requiring owner confirmation:
+- Earlier persisted policy: 50% project / 20% registration tree / 20% transaction referral / 10% Association (40% total across the two referral components).
+- Later owner clarification: 20% total referral pool, divided into 10% customer path and 10% merchant path, with no horizontal customer referrals and transaction routing performed by merchants. The customer path is not the same thing as the merchant registration tree unless the owner explicitly says so.
+- Existing source and tests encode the earlier four-component split. The V3 "sole available mechanism" feature only reallocates its supplied inputs and does not resolve this total-pool discrepancy.
+
+Required human decision before financial implementation:
+A. Confirm whether the new 20% total referral pool replaces the old 20% + 20% tree/transaction components, leaving 50% project and 10% Association unchanged (which implies a 20% residual component must be explicitly defined or removed and the full fee must still sum to 100%); OR
+B. Confirm that the old 50/20/20/10 four-component split remains authoritative and clarify how the later 10% customer + 10% merchant rule maps onto those existing components.
+
+Do not guess a residual 20%, repurpose Association/project shares, edit commission writers, change migrations, reclassify reserves, or enable V3 settlement until this policy is resolved. Keep current financial records and rule-version snapshots immutable. The ambiguity is a stop condition for financial writers, not a reason to halt independent non-financial architecture review.
+
+Status: SOURCE-OBSERVED / DOCUMENTED / OWNER DECISION REQUIRED. No test or settlement was executed.
