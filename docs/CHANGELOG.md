@@ -3,7 +3,7 @@
 - Superseded the stale 20%-total-referral-pool wording: current owner policy is 20% vertical + 20% horizontal merchant-route, within the 50/20/20/10 commission split. Vertical 10%/10% role paths have within-vertical fallback only; horizontal and vertical pools never transfer between each other.
 - Audited the active source lifecycle: new orders snapshot geometric V1 plus independent-channel distribution V2; standard fulfillment captures both role-bound vertical paths in one immutable snapshot; preview/replay use that snapshot; the existing planner and materializer preserve both role paths. V3 remains separately gated.
 - Corrected the misleading fulfillment comment and appended current-state corrections to the owner policy, versioned rollout design, architecture execution order and inventory.
-- Code comment commit: 0b5ff34. Policy/architecture records are in the commits following this changelog update.
+- Commits: 0b5ff34 (code comment), afab858 (owner policy), e224d71 (versioned rollout design), 858f719 (execution order), 32aea60 (architecture inventory).
 - Remaining: populated D1 end-to-end regression and held-edge availability decision. Tests remain authored/not executed; CircleCI pending; no financial data changed.
 
 ## 2026-11-18 — Legacy referral facade documentation alignment
