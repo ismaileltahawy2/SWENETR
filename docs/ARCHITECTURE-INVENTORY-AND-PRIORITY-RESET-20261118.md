@@ -488,3 +488,14 @@ The test verifies that both reward rows retain `treePath: "customer"` in ancestr
 Commit: `04b4ed53ea20f9fd14f7d1cb743f7f855be8596e`.
 
 Verification boundary: committed test source was re-read; not executed locally. CI remains the required execution gate.
+
+
+### 11.27 Byte-stable V1 destination projection with additional merchant evidence — 2026-11-18
+
+Strengthened the historical V1 compatibility regression so it compares the complete destination payload produced with customer ancestry alone against the payload produced when merchant ancestry is additionally available. Tree rewards (including serialized ancestry and attribution snapshots), horizontal rewards, Budget Surplus destinations, and total reclassified amount must remain exactly equal.
+
+This closes a narrower gap in the prior assertion: preserving only `treePath: "customer"` would not prove the rest of the historical destination evidence remained unchanged. The test now verifies byte-stable destination objects for the legacy V1 plan while leaving the current V2 dual-path planner behavior separate.
+
+Test commit: `0a4fe0d3b55c92a9ed2503f444b7ddc3548196d0`.
+
+Verification boundary: source was updated and re-read; no local Bun execution is claimed. Exact-head CI remains the execution gate. No production code, migration, policy snapshot, reserve, ledger, or financial balance changed.
