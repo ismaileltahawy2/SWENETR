@@ -1332,3 +1332,8 @@ Before interpreting the GitHub branch as the primary product implementation, app
 6. Complete role-journey and UI gaps only after their domain commands, authorization and evidence contracts are stable.
 
 The 2026-11-18 architecture inventory is the navigation and readiness index. It does not supersede the detailed owner policy addendum, migration map, API writer map, source parity register, or this execution queue.
+
+
+### Atomic order command boundary — 2026-11-18
+
+The source-backed `updateOrderStatus` command boundary and safe extraction contract are documented in [UPDATE-ORDER-STATUS-ATOMIC-COMMAND-BOUNDARY-20261118.md](./UPDATE-ORDER-STATUS-ATOMIC-COMMAND-BOUNDARY-20261118.md). Preserve one atomic D1 fulfillment batch while extracting typed/read-only domain planners. Do not split order, allocation, route evidence, reserves, referral or Association writes into independent batches. This is a source-review design only; no code or runtime test changed.
