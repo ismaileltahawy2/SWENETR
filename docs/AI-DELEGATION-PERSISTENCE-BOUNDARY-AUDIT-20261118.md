@@ -100,3 +100,27 @@ The 0185 one-time human approval consumption table is a useful pattern for a fut
 The V2 `nonce` is included in the canonical grant digest. A future persisted design should introduce a separate digest-only nonce field/derivation contract and a uniqueness constraint; simply hashing the existing grant while retaining the raw nonce in a future JSON grant record would not satisfy the storage minimization requirement. Revocation should be a separately append-only event or immutable revocation row keyed to the grant identity, with authoritative active-state resolution at admission.
 
 No migration or runtime change is proposed in this audit. Continue next with all call sites and the mission identity source-of-truth. The presence of a UUID `missionId` in V2 is not evidence of a mission ledger; do not add a mission FK until one is verified.
+
+
+## Reconciliation with existing mission/DAG design artifacts — 2026-11-18
+
+The repository already contains substantial *proposed* design work that predates this audit. The following documents were located and inspected:
+
+- `docs/SWENETR-MISSION-DELEGATION-PERSISTENCE-GAP-AUDIT-20261116.md`
+- `docs/SWENETR-MISSION-DELEGATION-DATA-MODEL-DESIGN-20261116.md`
+- `docs/SWENETR-MISSION-DAG-D3-CROSS-TASK-PERSISTENCE-SCHEMA-DESIGN-20261116.md`
+- `docs/SWENETR-MISSION-DAG-D3C-ADMISSION-WRITER-AND-DIGEST-HARDENING-REVIEW-20261116.md`
+- `docs/SWENETR-AGENT-DELEGATION-GRANT-V2-IMPLEMENTATION-20261116.md`
+- `docs/SWENETR-MISSION-DAG-D0-MIGRATION-SEQUENCE-AUDIT-20261116.md`
+
+These are design/audit artifacts, not proof of deployed or committed schema. The AI migration inventory 0185–0208 remains authoritative for the current DDL and contains no mission/delegation tables.
+
+**Design drift requiring reconciliation before any new schema work:**
+
+1. The earlier mission data-model document proposes `ai_mission_steps`; the later D3 cross-task design explicitly says no `ai_mission_steps` table and instead uses `ai_mission_task_memberships` plus task-level dependency edges. These are materially different relational models. Do not combine them implicitly; designate one canonical D3 design after comparing their invariants and acceptance tests.
+2. The proposed nonce field is described variously as `nonce_key` / `nonce` with tenant uniqueness. The current V2 contract carries a raw nonce inside the canonical grant content. A digest-only-at-rest design needs an explicit canonicalization/compatibility decision: define a separate nonce digest field and ensure the raw value is never written to grant JSON, logs, or event payloads. A hash of a record that still stores the raw nonce is not digest-only storage.
+3. Earlier designs include grant rows and append-only grant events, with trigger-generated grant event and child membership. This is stronger than the current source but remains proposed. The exact trigger ownership, insertion order, and transaction atomicity must be reconciled with the existing task ledger's queued-event guard before DDL is authored.
+4. Earlier D3c review identifies important writer-boundary issues: capability registry checks are server-authoritative, parent version must be compared inside the admission batch, and trigger-generated mission root membership / delegated-child membership must not be optional. Preserve these findings; do not re-open them as if newly discovered.
+5. The earlier D0/D3 migration-sequence audit and the D3 design documents must be checked together for duplicate migration-prefix allocation and migration ordering before assigning any future migration number.
+
+**Updated conclusion:** this is not a blank-page design task. The next work is a consistency/reconciliation pass across the existing D0/D3/D3c artifacts, current V2 source and the complete 0185–0208 migration inventory. Produce one canonical schema contract and a conflict register; do not create another competing schema proposal or migration yet. The unresolved existence of an authoritative mission *runtime ledger* remains confirmed by current migrations/source; proposed documentation alone does not establish it.
