@@ -80,9 +80,9 @@ export const aiTaskEnvelopeSchema = z.object({
 export type AiTaskEnvelope = z.infer<typeof aiTaskEnvelopeSchema>;
 
 const canonicalPolicyReleaseId = z.string().regex(
-  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\s\\S])/,
+  /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\s\S])/,
 ).max(128);
-const policyManifestDigest = z.string().regex(/^sha256:[a-f0-9]{64}(?![\\s\\S])/);
+const policyManifestDigest = z.string().regex(/^sha256:[a-f0-9]{64}(?![\s\S])/);
 
 export const aiTaskEnvelopeV2Schema = z.object({
   schemaVersion: z.literal(2),
