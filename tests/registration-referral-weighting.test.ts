@@ -57,6 +57,7 @@ describe("versioned registration-referral weighting", () => {
     expect(deep.shares).toHaveLength(65);
     expect(deep.shares[64]?.weight).toBe(1n << 64n);
     expect(deep.shares.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(65);
+    expect(registrationTreeWeights(1024, 1025, REGISTRATION_TREE_RULE_V1)).toBe(1n << 1024n);
   });
 
   test("retains final and historical algorithms as distinct immutable identifiers", () => {
