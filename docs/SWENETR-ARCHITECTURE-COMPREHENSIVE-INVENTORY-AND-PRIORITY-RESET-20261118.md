@@ -472,3 +472,8 @@ The original comparison in Section 3.1 was captured before the inventory and fol
 - Exact-head combined status: `ci/circleci: verify = pending` for `6a35e235a5e65c767ed7c02cfbd004e3251aede7`.
 - Additional evidence artifacts now linked from the execution register: core architecture evidence matrix, context registry reconciliation, and all-38 server-export actor/authorization matrix.
 - These commits were documentation-only. No tests were run and no source/runtime, schema, migration, financial, AI-dispatch, merge or deployment behavior was changed.
+
+
+## 12. Second-pass server write ownership evidence — 2026-11-18
+
+The 38-export actor/authorization inventory has been extended by `docs/SWENETR-38-SERVER-EXPORT-DIRECT-SQL-AND-DELEGATED-WRITE-MAP-20261118.md`. This source-level pass distinguishes inline SQL from delegated persistence. It records the main cross-context write coordinators and explicitly identifies helper-owned paths for inventory restock, held referral reserve settlement, FX valuation and AI approval. The next closure step is not more feature work: it is exact helper predicate/transaction/readback inspection, then read-model DTO and migration linkage. No code/test/DDL/runtime changes are implied.
