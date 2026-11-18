@@ -1556,3 +1556,7 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Reconciled the schema-binding audit with the actual authored test suite: golden candidate digest, exact registry parity, ordering invariance, description invariance and authorization-field sensitivity are now represented in tests.
 - These are authored tests only; execution is pending. The pure resolver exists but is not connected to active task creation/authorization routes.
+### Release identity canonical binding test — 2026-11-18
+
+- Extended resolver tests so a changed top-level `policyReleaseId` changes canonical bytes and unsupported manifest schema versions fail schema validation.
+- This pins the release identity/version boundary alongside capability-field sensitivity; test remains unexecuted.
