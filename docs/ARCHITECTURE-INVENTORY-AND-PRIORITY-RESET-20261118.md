@@ -641,3 +641,5 @@ This is a fail-closed availability consequence, not a change to eligibility poli
 Evidence reviewed: `src/lib/commerce/referral-v3-role-ancestry-loader.ts` (held/non-verified edge returns unverified), `src/lib/commerce/referral-v2-vertical-evidence.ts` (rejects unverified path), and `src/lib/api/commerce.functions.ts` (aborts fulfillment if snapshot plan is null).
 
 Status: VERIFIED BY SOURCE REVIEW / NOT RUNTIME TESTED. This note records a known operational trade-off and a decision gate; it is not a code change.
+
+Follow-up test coverage now attempts actual UPDATE and DELETE operations after inserting a valid SQLite snapshot, asserting that both append-only triggers abort the mutation. Test authored; not executed. Commit: `824d864`.
