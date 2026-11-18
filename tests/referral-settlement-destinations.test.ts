@@ -218,4 +218,53 @@ test("composes both vertical role paths and the independent horizontal route in 
   expect(result.totalReclassifiedMinor).toBe(100);
 });
 
+
+test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths are absent even if horizontal merchants qualify", () => {
+  const absentAncestry: VerifiedReferralAncestry = {
+    ok: false,
+    reason: "no_referral_attribution",
+    rootToLeafUserIds: [],
+    edgeIdsRootToLeaf: [],
+    ruleVersions: [],
+  };
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 100,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 30,
+    ancestry: absentAncestry,
+    merchantAncestry: absentAncestry,
+    fulfilledJourneyHops: hops,
+    eligibleHorizontalMerchantIds: ["merchant-a", "merchant-b"],
+    excludedPrincipalUserIds: ["merchant-c", "customer-c"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  const result = buildReferralSettlementDestinations({
+    orderId: "order-v2-vertical-absent",
+    allocationId: "allocation-v2-vertical-absent",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-c",
+    executingMerchantId: "merchant-c",
+    evidenceSha256: digest,
+    journeySessionId: "journey-v2-vertical-absent",
+    journeySnapshotSha256: digest,
+    ancestry: absentAncestry,
+    merchantAncestry: absentAncestry,
+    fulfilledJourneyHops: hops,
+    plan,
+  });
+
+  expect(result.treeRewards).toEqual([]);
+  expect(result.transactionRewards.map((item) => [item.beneficiaryMerchantId, item.amountMinor]))
+    .toEqual([["merchant-a", 15], ["merchant-b", 15]]);
+  expect(result.budgetSurplusDestinations).toEqual([{
+    reason: "no_referral_attribution",
+    amountMinor: 70,
+    componentAmounts: [{ componentKey: "referral_tree", amountMinor: 70 }],
+  }]);
+  expect(result.referralTreeShareMinor).toBe(70);
+  expect(result.transactionReferralShareMinor).toBe(30);
+  expect(result.totalReclassifiedMinor).toBe(100);
+});
+
 });
