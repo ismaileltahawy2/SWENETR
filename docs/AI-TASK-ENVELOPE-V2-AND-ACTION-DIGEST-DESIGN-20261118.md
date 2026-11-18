@@ -35,7 +35,44 @@ policyReleaseId: boundedId;
 policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/);
 ```
 
-The V2 object remains `.strict()`. It must not accept both V1 `policyVersion` and V2 release fields as interchangeable aliases. This avoids two competing policy identities in one task.
+The V2 object remains `.strict()`. It must not accept both V1 `policyVersion` and V2 release fields as interchangeable aliases. This avoids two competing policy identities in one task. The release ID must use a canonical lower-kebab grammar (for example, `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*# AI Task Envelope V2 and Action Digest V2 — Compatibility Design
+
+**Date:** 2026-11-18  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Status:** Architecture contract proposal only. No source, migration, route, policy activation or runtime authorization changes.
+
+## 1. Decision
+
+Introduce a separately named Task Envelope V2 schema/type and a separately named V2 action-digest function. Do not mutate the existing `aiTaskEnvelopeSchema`, `AiTaskEnvelope` type, or `deriveAiTaskActionDigest` behavior in place.
+
+The current V1 contract is consumed by task authorization, task-state persistence, action-manifest validation, execution-plan validation, approvals and tests. Replacing the existing exported type with a V1/V2 union before each consumer has an explicit version branch would create a broad compatibility change and could silently reinterpret persisted V1 envelopes.
+
+The V2 contract must bind every new task to the exact immutable policy release pair:
+
+- `policyReleaseId`
+- `policyManifestDigest`
+
+The release pair is selected by trusted server code. It is never accepted from browser input.
+
+## 2. Task envelope contract
+
+### V1 — frozen compatibility contract
+
+Keep `aiTaskEnvelopeSchema` with `schemaVersion: 1` and its `policyVersion` string unchanged. Preserve the existing V1 parser, inferred type, persisted JSON bytes and historical action-digest projection.
+
+Do not backfill V1 rows by guessing a digest from the current capability registry. A historical V1 policy identifier without a verified immutable release remains unresolved for any operation that requires exact policy evidence.
+
+### V2 — new strict contract
+
+Add a separately exported `aiTaskEnvelopeV2Schema` and `AiTaskEnvelopeV2` type. It retains the existing task identity, principal, tenant, intent, mode, resource scope, capability IDs, correlation/idempotency/approval references and timestamp constraints. It changes the policy binding from the unqualified V1 `policyVersion` field to the explicit pair:
+
+```ts
+schemaVersion: 2;
+policyReleaseId: boundedId;
+policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/);
+```
+
+, maximum 128 characters) and must be rejected rather than trimmed or case-normalized; the digest must be exact lowercase `sha256:` plus 64 hexadecimal characters. This keeps release identity comparison byte-stable across runtimes.
 
 All V1 semantic guards remain: expiry after creation, execute intent requires idempotency and approval references, capability IDs unique, resource tuple identities unique, and every resource tenant matches the task tenant. Existing maximum lengths/counts and timestamp validation remain identical unless a separately reviewed contract change is recorded.
 
