@@ -603,3 +603,8 @@ Status: CODED / NOT TESTED. No Bun execution, populated SQLite/D1 migration run,
 A follow-up source review of migration 0066 and `registration-referral-weighting.ts` confirmed that `referral_tree_edges.rule_version` records edge-creation provenance (for example `referral-tree-v1-parent-half-child`), while `orders.referral_tree_rule_version` records the weighting algorithm (for example `registration-tree-v1-child-double-parent`). They are not interchangeable and must not be required to have equal values. The snapshot now preserves the edge provenance list and independently binds the order weighting rule. The application validator and migration guard were corrected accordingly.
 
 Correction commits: `fcebb19` (application validation), `caeee43` (SQL guard), `cd9f40f` (regression tests). The earlier equality constraint was removed; no order policy or edge provenance was rewritten.
+
+
+#### 11.34 migration-chain regression added
+
+Added a Bun SQLite test that applies the complete ordered migration chain, verifies the V2 snapshot table and all three insert/immutability/delete guards are installed, and asserts the migration leaves the new table empty (no historical backfill). This test is authored but has not yet been executed. Commits: `5d248a0`, `902d3b7`, `02f203e`.
