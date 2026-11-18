@@ -1584,3 +1584,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - README and Master Plan are aligned: source migration is incomplete and the current repository is not deployable; the earlier builder deployment is historical and unauthenticated paths were observed.
 - Corrected the comprehensive inventory and architecture governance document so these are not misreported as open contradictions.
 - No source/runtime, schema, migration, tests, finance, AI dispatch or deployment behavior changed.
+
+
+### Latest architecture review checkpoint — 2026-11-18
+
+- Exact HEAD before this register-only checkpoint: `4d94b319f0f70688a6fae52d9d7f3068abbbecda`.
+- Branch comparison at that point: diverged; architecture branch 7,997 ahead / 60 behind `main`; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- CircleCI `ci/circleci: verify` was `pending` on that exact HEAD. This is not a pass.
+- Current completed documentation work includes the comprehensive inventory, evidence matrix, provisional context registry reconciliation, all-38 export authorization matrix, and correction of the resolved AGENTS/README/Master Plan scope issue.
+- No tests, typecheck, lint, build, Wrangler D1 replay, hosted D1 verification, source/runtime changes, migration, merge, deployment or public release were performed.
