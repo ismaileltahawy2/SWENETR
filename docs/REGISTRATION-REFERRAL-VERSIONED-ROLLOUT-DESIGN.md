@@ -256,3 +256,12 @@ The owner has explicitly rejected creating another standalone referral path foll
 
 - The focused tests were updated to cover a 65-level geometric chain and the shared 1024-edge operational guard. The repository test suite has not been run in this environment.
 - GitHub Actions check `verify` for the current source-edit sequence reported failure without step details; CircleCI status was pending at the last status read. Treat all code edits in this section as CODED / NOT TESTED, not accepted.
+
+
+## 18. Owner instruction to consolidate the existing path — 2026-11-18
+
+The owner explicitly directed that the existing path be corrected and all vertical commission distribution paths be consolidated, rather than creating another independent route and testing it separately. Therefore, this document's earlier proposal for a new standalone weighting/settlement route is superseded as an implementation direction.
+
+The final geometric policy is already represented by the existing V1 arithmetic: root-to-nearest ancestor weights 1,2,4,8,16,... for every finite complete chain, executor excluded. No new weighting algorithm or parallel settlement route is required. Persisted V2 snapshots remain historical and must continue to replay using their original 4:2:1 behavior. The active new-order snapshot remains unchanged until both role-bound vertical paths are integrated end-to-end; do not flip the order writer alone.
+
+The existing V3 planner already accepts merchant and customer vertical ancestry subpaths, while the active legacy attribution/settlement path still loads one ancestry chain. The required work is to consolidate the V3 dual-subpath evidence and allocation semantics into the existing lifecycle and ledger/replay contract, not activate V3 as a second live route. Both order principals must be excluded from every vertical and horizontal beneficiary set. The common BigInt primitive and operational ancestry guards have been updated, and focused tests have been edited but not run. No financial writer, migration, reserve, reward, or historical row was changed in this slice.
