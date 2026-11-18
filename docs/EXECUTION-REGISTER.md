@@ -6551,3 +6551,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extended the populated 0245 migration fixture with a negative control: attempting to move the route to `restock_notified` before both merchant notifications exist must abort; the positive transition remains after both durable notifications are inserted.
 - Extended the 0246 cross-component destination-ID reuse regression to assert that the rejected attempt leaves the second settlement in `preparing`, creates no reclassification row, and leaves its reserve balance unchanged.
 - Test commit: `eda7640afe3e80ea6b0fa79354bf46c288aab151`. CircleCI `ci/circleci: verify` is **pending** for this exact HEAD at the time of this entry. Neither regression is marked runtime-passed; no local Bun/D1 execution was available in this checkpoint.
+
+
+### 2026-11-18 — Architecture source-authority and domain-readiness checkpoint
+
+- Reconciled the current architecture inventory with `SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md`: SWENETR Trade remains the owner-designated primary source; SWENETR Network is backup; GitHub is an advanced development target and is not proven to mirror Trade.
+- Added explicit source-authority/parity gates and a domain readiness crosswalk to `docs/ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md`.
+- Recorded that domain maps, API writer maps, schema ownership, agent runtime and role journeys in this branch are GitHub-target evidence unless Trade parity is separately established.
+- Reaffirmed P0 blockers: 2.5% commission allocation arithmetic versus the single 20% referral-pool direction; registration-tree 1:2:4 versus active V2 4:2:1; incomplete semantic schema parity; V3 financial writer not integrated; hosted D1 and exact-head CI evidence gaps.
+- Confirmed supplier onboarding, customer order-history/disputes, unified owner control center, domain-specific agent adapters and external delivery/payment/shipping integrations are not established as complete journeys.
+- No code, SQL migration, database, financial ledger, source sync, deployment or production setting changed. This checkpoint is documentation-only.
+- No Bun/Wrangler/D1 test or CI run was executed. Status remains DOCUMENTED / SOURCE-OBSERVED only; no tested or accepted status is inferred.
