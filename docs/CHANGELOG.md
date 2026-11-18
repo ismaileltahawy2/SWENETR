@@ -1,3 +1,10 @@
+## 2026-11-18 — V2 snapshot edge-provenance guard correction
+
+- Corrected migration 0248's customer-edge insert guard: `referral_tree_edges.rule_version` is edge-creation provenance and must be non-empty text, but must not equal the order's registration weighting-rule version.
+- Added a regression assertion that requires the non-empty provenance check and rejects reintroduction of the cross-namespace equality predicate.
+- Commits: `25c2185` (migration), `5b34167` (test), `c122936` (architecture inventory).
+- Status: CODED / NOT TESTED. No Bun execution, full migration-chain pass or exact-HEAD CI pass is claimed. No historical or financial state changed.
+
 ## 2026-11-18 — Exact-HEAD CI failure gate
 
 - Refreshed CI on HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`: CircleCI verify reports `failure`; no GitHub Actions run and no GitHub check-run details are available. The connected status endpoint does not expose the failure summary/log, so root cause is unknown and is not attributed to a particular code change.
