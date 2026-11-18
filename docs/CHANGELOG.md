@@ -1,3 +1,10 @@
+## 2026-11-18 — Shared referral settlement writer
+
+- Extracted the owner API's settlement SQL batch into `src/lib/commerce/referral-settlement-writer.ts` and routed the production API through that shared helper.
+- Reworked the SQLite rollback regression to execute the production writer through a D1-shaped adapter; a deliberately over-cap late reclassification must roll back the preparing header and preserve the held reserve.
+- This verifies the actual writer statement builder and transaction failure boundary, but not the authenticated API handler, evidence loader, replay, or owner audit end-to-end.
+- Status: CODED / NOT TESTED locally; CI remains required.
+
 ## 2026-11-18 — Atomic referral reserve rollback regression
 
 - Added a populated SQLite transaction regression: an over-cap late reclassification aborts and rolls back the preparing settlement header, leaves no ledger row, and preserves the held reserve.
