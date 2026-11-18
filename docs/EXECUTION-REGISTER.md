@@ -6594,3 +6594,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extended `docs/AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md` with the worker-delivery gap and acceptance contract.
 - No worker was contacted, no task was dispatched or executed, and no external effect or domain data was changed. No runtime test or CI run was performed.
 - Status: SOURCE-OBSERVED; end-to-end worker runtime NOT ESTABLISHED.
+
+
+### 2026-11-18 — Agent control-plane RPC security-test coverage review
+
+- Inspected `tests/agent-control-plane-api-contract.test.ts` and confirmed it is source-contract coverage; agent-focused capability, credential and lease test files also exist.
+- Inspected `scripts/test-http-rpc-security.mjs` and enumerated its server-function call sites: the harness covers selected commerce/referral/TAHAWY/owner-finance functions but no agent control-plane RPCs.
+- Inspected `scripts/verify-server-function-transport.mjs`; its explicit target list likewise excludes agent control-plane functions.
+- Added a scoped test-coverage gap and required local Worker/D1 HTTP-RPC test cases to `docs/AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md`.
+- This is not a demonstrated vulnerability; framework-level protections or other tests may exist outside the inspected scripts.
+- No test was executed, no endpoint was called, and no application/security configuration changed.
