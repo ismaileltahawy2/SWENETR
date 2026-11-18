@@ -30,6 +30,8 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontal
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
+import { buildReferralV2VerticalEvidenceInsertPlan } from "../commerce/referral-v2-vertical-evidence";
+import { buildReferralV3RoleAncestryBatchGuard } from "../commerce/referral-v3-ancestry-batch-guard";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
@@ -1576,6 +1578,45 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       let fulfillmentAllocation = allocation;
       let fulfillmentTahawyAllocation = tahawyAllocation;
       let referralV3Preflights: Awaited<ReturnType<typeof loadReferralV3FulfillmentPreflights>> | null = null;
+      let referralV2VerticalEvidencePlan: Awaited<ReturnType<typeof buildReferralV2VerticalEvidenceInsertPlan>> | null = null;
+      let referralV2VerticalAncestryGuard: ReturnType<typeof buildReferralV3RoleAncestryBatchGuard> = null;
+      if (!referralV3FulfillmentEnabled
+        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
+        && (allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor > 0
+          || tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy > 0n)) {
+        if (!order.customer_user_id) {
+          return { ok:false as const, message:"لا يمكن تثبيت لقطة الإحالة الرأسية لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
+        }
+        const [merchantPath, customerPath] = await Promise.all([
+          loadVerifiedReferralV3RoleAncestry(db, order.id, user.id, "merchant", "accepted"),
+          loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", "accepted"),
+        ]);
+        referralV2VerticalEvidencePlan = await buildReferralV2VerticalEvidenceInsertPlan({
+          orderId: order.id,
+          allocationId,
+          merchantId: user.id,
+          customerId: order.customer_user_id,
+          treeRuleVersion: order.referral_tree_rule_version,
+          distributionPolicyVersion: REFERRAL_DISTRIBUTION_POLICY_V2,
+          merchantPath,
+          customerPath,
+        });
+        if (!referralV2VerticalEvidencePlan) {
+          return { ok:false as const, message:"تعذر تثبيت أدلة مساري الإحالة الرأسية وقت إتمام الطلب؛ أوقفنا العملية دون إنشاء قيود مالية." };
+        }
+        referralV2VerticalAncestryGuard = buildReferralV3RoleAncestryBatchGuard(db as never, {
+          orderId: order.id,
+          merchantId: user.id,
+          customerId: order.customer_user_id,
+          actorId: user.id,
+          guardId: `referral-v2-ancestry-guard:${allocationId}`,
+          merchant: { role:"merchant", subjectId:user.id, result:merchantPath },
+          customer: { role:"customer", subjectId:order.customer_user_id, result:customerPath },
+        });
+        if (!referralV2VerticalAncestryGuard) {
+          return { ok:false as const, message:"تعذر بناء حارس ثبات أدلة الإحالة الرأسية؛ أوقفنا العملية دون إنشاء قيود مالية." };
+        }
+      }
       if (referralV3FulfillmentEnabled && (allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor > 0
         || tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy > 0n)) {
         if (!order.customer_user_id) {
@@ -1738,6 +1779,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE (SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1 AND o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND a.horizontal_referral_rule_version='horizontal-referral-eligibility-v1' AND a.horizontal_referral_eligibility_snapshot IS NOT NULL AND a.horizontal_referral_eligibility_snapshot_sha256 IS NOT NULL AND (SELECT COUNT(*) FROM horizontal_referral_eligibility_decisions d WHERE d.order_id=o.id AND d.allocation_id=a.id)=json_array_length(json_extract(a.horizontal_referral_eligibility_snapshot,'$.decisions')) AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL) OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='fulfilled' AND je.to_status='fulfilled' AND je.order_id=o.id AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.journey_id=s.id AND fe.terminal_hop_id=s.terminal_hop_id AND fe.path_snapshot_sha256=s.path_snapshot_sha256 AND fe.allocation_id=a.id))) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy) AND (SELECT COUNT(*) FROM association_reward_tahawy ar WHERE ar.allocation_id=a.id)=? AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy ar WHERE ar.allocation_id=a.id AND (ar.amount_tahawy<>? OR ar.currency<>a.currency OR ar.rule_version<>a.rule_version OR ar.status<>'held' OR ar.order_id<>o.id)) AND (SELECT COUNT(*) FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association')=? AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association' AND (bs.amount_tahawy<>? OR bs.currency<>a.currency OR bs.reason<>'fractional_settlement_remainder' OR bs.idempotency_key<>'budget-surplus-tahawy:' || a.id || ':association-floor-remainder')))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId,expectedTahawyRewardCount,associationBaseTahawy.toString(),associationRemainderTahawy>0n && expectedTahawyRewardCount>0 ? 1 : 0,associationRemainderTahawy.toString()));
+      if (referralV2VerticalEvidencePlan && referralV2VerticalAncestryGuard) {
+        statements.splice(fulfillmentTransitionResultIndex + 1, 0,
+          db.prepare(referralV2VerticalEvidencePlan.sql).bind(...referralV2VerticalEvidencePlan.values));
+        statements.push(referralV2VerticalAncestryGuard as never);
+        statements.push(db.prepare(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+          SELECT ?,NULL,'fulfillment_guard','',?
+          WHERE NOT EXISTS (
+            SELECT 1 FROM commission_referral_v2_vertical_evidence_snapshots s
+            WHERE s.id=? AND s.allocation_id=? AND s.order_id=? AND s.merchant_id=?
+              AND s.customer_user_id=? AND s.snapshot_sha256=?
+          )`).bind(uuid(),user.id,referralV2VerticalEvidencePlan.expected.id,
+            allocationId,order.id,user.id,order.customer_user_id,
+            referralV2VerticalEvidencePlan.expected.snapshot_sha256));
+      }
       let batchStatements: unknown[] = statements;
       let actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex;
       if (referralV3FulfillmentEnabled && (referralShareMinor > 0
