@@ -1,0 +1,105 @@
+# SWENETR — updateOrderStatus Atomic Command Boundary
+**Date:** 2026-11-18  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Source:** `src/lib/api/commerce.functions.ts` at blob `70d5eb1147b6116e817c2e0baad6491e8bbabc81`  
+**Related:** `SWENETR-COMMERCE-API-WRITER-OWNERSHIP-MAP-20261117.md`, `SWENETR-BOUNDED-CONTEXT-OWNERSHIP-MATRIX-20261117.md`, `SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md`  
+**Status:** Source-observed command-boundary design. No code or schema changed; no runtime test executed.
+
+## 1. Finding
+
+`updateOrderStatus` is the highest-coupling commerce command in the inspected API. It currently owns three state-transition branches:
+
+- Cancellation: order status, inventory restoration, order audit event, linked stockout journey cancellation and a fail-closed sentinel.
+- Acceptance: conditional pending → accepted transition and event append.
+- Fulfillment: accepted-order snapshot validation, attribution/eligibility preflight, commission allocation, component accruals, route fulfillment evidence, Association rewards, reserves/held destinations, optional V3 batch composition, and final transition/audit guards.
+
+The fulfillment path is not a simple status update. It is the transaction coordinator for a cross-domain sale. Extracting modules must not split the atomic business operation into independent best-effort writes.
+
+## 2. Observed fulfillment write-set
+
+The current source constructs a single ordered statement plan. Its logical write-set includes:
+
+| Logical owner | Persisted facts currently coordinated | Required command boundary |
+|---|---|---|
+| Order | `orders.status`, fulfillment transition, immutable commercial snapshots, order events | Order command owns state transition, snapshot validation, idempotency and event |
+| Commission | `commission_allocations`, commission policy/rate/split snapshot | Commission planner computes; commission writer validates conservation and persists once |
+| Commission accrual | Four `commission_component_accruals` rows (project, referral_tree, transaction_referral, association) | Component accrual writer consumes the immutable allocation; no component reclassification without versioned policy |
+| Stockout journey | `stockout_route_fulfilled_evidence`, journey session terminal state and append-only journey event | Route domain supplies verified immutable journey proof; fulfillment binds that proof to the same order/allocation |
+| Horizontal eligibility | `horizontal_referral_eligibility_decisions` and allocation eligibility snapshot | Referral eligibility planner is read/preflight only; final database guards revalidate at write boundary |
+| Referral reserve | `commission_reserves` referral bucket, current held-for-review path | Reserve writer preserves component/source identity and destination conservation |
+| Association | `association_pool_rewards`, `association_reward_tahawy`, Association remainder and held reserve/surplus entries | Association planner computes eligible exact-product merchants; writer rechecks verified identity, membership, three fulfilled sales and seller exclusion |
+| V3 referral (feature-gated) | V3 enrollment/evidence/settlement-plan rows composed by `buildReferralV3FulfillmentBatchPlan` | V3 planner may add only a validated statement plan; it does not authorize changing the source pools or enabling the feature flag |
+
+This list is a logical ownership map, not a claim that each domain already has a separate reusable command implementation.
+
+## 3. Current transaction sequence (source-observed)
+
+1. Resolve the authenticated user and require merchant role.
+2. Load the merchant-owned order and its immutable commercial/referral snapshots.
+3. For fulfillment, validate the buyer-paid 2.5% order snapshot before any financial writes.
+4. If the order is already fulfilled, run a read-only replay audit of allocation, component accruals, reserves/destinations, route evidence and Association/TAHAWY facts; do not recreate rows.
+5. For a new fulfillment, calculate the current allocation and load attribution/eligibility evidence.
+6. Prepare the unique allocation insert, eligibility-decision inserts, four component-accrual inserts, route fulfillment evidence/session/event statements, Association reward/remainder/reserve statements, and final audit sentinel.
+7. If the V3 feature flag is enabled and referral value exists, require a customer principal and compose the V3 statements with the same allocation/fulfillment transaction plan. If V3 preflight fails, abort before batch execution.
+8. Execute one D1 `batch` for the composed plan.
+9. Verify that the allocation insert and the exact fulfillment transition affected rows. A SQL batch can succeed while a conditional statement affects zero rows; the sentinel and result-index checks are therefore part of the contract.
+10. Return success only after the required batch results are observed. A lost response is handled by the read-only replay path.
+
+The source uses `REFERRAL_CHANNEL_RULE_VERSION_V2` and writes the existing 50/20/20/10 component structure. This remains a source fact and is not approval to change it; the owner addendum's newer 20% total referral-pool direction is still unreconciled.
+
+## 4. Safe extraction target — without transaction splitting
+
+The recommended architecture is a thin command coordinator with pure/read-only domain planners and one transaction assembler:
+
+- **Command coordinator:** authentication, merchant scope, state machine, idempotency, error classification and final result contract.
+- **Order snapshot validator:** validates price, currency, payer, commission and referral version snapshots. It must not mutate finance.
+- **Commission allocation planner:** pure calculation from immutable order snapshot and approved policy version. It returns a typed allocation plan, not database writes.
+- **Referral evidence planner:** loads verified registration ancestry and merchant route evidence; distinguishes verified absence from unknown/unverified. It cannot move value between components unless the approved policy explicitly permits it.
+- **Inventory/route planner:** supplies route/order binding and immutable fulfillment evidence. Route state does not itself create referral entitlement.
+- **Association planner:** computes exact canonical-product eligibility, seller exclusion, prior fulfilled-sales threshold and integer remainder. The writer rechecks current state at commit.
+- **TAHAWY planner:** computes TAHAWY units and independent held/remainder facts; never treats TAHAWY as cash or a payout.
+- **Finance transaction assembler:** converts typed plans into SQL statements and places every required write in the same D1 batch. It validates allocation/reserve/reward/surplus conservation and exact statement-result indexes.
+- **Post-commit verifier:** read-only verification of the committed allocation, accruals, route evidence, rewards, reserve/surplus and idempotency facts. It must not silently repair or duplicate rows.
+
+These boundaries can be extracted incrementally from the existing function. Do not introduce separate network calls, asynchronous side effects, or independent D1 batches for order fulfillment, allocation, reserve, referral or Association writes.
+
+## 5. Required invariants
+
+1. The order must be merchant-owned and in the exact expected state.
+2. The order's price/currency/payer/commission snapshots must validate before any financial write.
+3. One order has one immutable allocation and one allocation idempotency identity.
+4. Commission basis is gross sale value; buyer fee remains separate from merchant-listed price.
+5. Component totals, referral reserve/rewards/surplus and Association rewards/reserve/surplus must conserve exactly in minor units.
+6. Referral-tree and transaction-referral source identities remain distinct until owner policy reconciliation is complete.
+7. Registration weighting version is copied from the order snapshot; no silent rewrite of V1/V2 history.
+8. Stockout route evidence must bind exact order, route intent, journey, terminal hop and path hash.
+9. Horizontal eligibility must be snapshotted and revalidated at the write boundary.
+10. Association eligibility requires exact verified canonical product, active membership, three qualifying fulfilled sales, and seller exclusion.
+11. TAHAWY accrual/hold/remainder rows remain distinct from cash reserve, Budget Surplus cash and live-currency wallets.
+12. A conditional statement that affects zero rows must fail the overall command through a guard/result assertion.
+13. Duplicate fulfillment retries perform read-only reconciliation and never create duplicate allocations or rewards.
+14. V3 must remain fail-closed and feature-gated until owner policy, schema, writer, reserve accounting and populated-D1 tests are accepted.
+
+## 6. Known blockers and tests
+
+- **P0 policy:** 2.5% gross commission is recorded, but new allocation component arithmetic is blocked by the single 20% referral-pool clarification versus the legacy 50/20/20/10 structure.
+- **P0 policy:** the order writer snapshots tree weighting V2 (4:2:1 for three levels), while the latest confirmed owner direction is 1:2:4; four-ancestor coefficient is unresolved.
+- **P1 integration:** the V3 planner/evidence modules are present, but the active path still contains legacy V2 allocation/reserve assumptions; the exact enabled V3 path is separately feature-gated.
+- **P1 test:** recent stockout journey-ID guard is source-coded with a contract assertion, but focused Bun and D1 execution is not recorded.
+- **P1 test:** 0245 populated notification preservation and 0246 destination reuse coverage have source fixtures; runtime execution is not recorded. Orphan destination-ID regressions for both reward tables remain open.
+- **CI:** current CircleCI status contexts have included multiple pending/failed records. Diagnose exact job logs; do not infer the cause or rerun blindly.
+
+## 7. Acceptance gates for future extraction
+
+- A typed command contract exists for each owner boundary, with explicit input/output and authority.
+- The command coordinator remains the only state-transition entrypoint for merchant order status.
+- A single atomic D1 batch still covers every mandatory financial/order/route write for a fulfillment.
+- The exact SQL statement order and result indexes are tested against isolated migrated D1.
+- Failure injection proves no partial order, stock, allocation, reward, reserve or route state.
+- Duplicate/replayed requests prove exactly one allocation and a read-only success/rejection result.
+- Concurrency tests prove only one accepted → fulfilled transition wins.
+- Populated migration fixtures preserve existing financial and notification rows.
+- Exact-head CI result is unambiguous and logs identify every executed step.
+- No production/Trade source sync or deployment is part of this extraction task.
+
+**Conclusion:** keep `updateOrderStatus` as one atomic command boundary while reducing its internal coupling through typed planners and ownership-specific statement builders. The next safe code slice is a behavior-preserving extraction with exact SQL/result-order regression tests, but it must wait until the P0 policy snapshot blockers and current CI diagnosis are resolved.
