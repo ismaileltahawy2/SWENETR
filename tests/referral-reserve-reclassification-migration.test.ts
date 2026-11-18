@@ -19,6 +19,21 @@ function createDatabase() {
   return db;
 }
 
+function createD1BatchAdapter(sqlite: Database) {
+  return {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        run() { return sqlite.query(sql).run(...values); },
+      };
+    },
+    async batch(statements: Array<{ run(): unknown }>) {
+      return sqlite.transaction(() => statements.map((statement) => statement.run()))();
+    },
+  };
+}
+
 test("referral reserve reclassification migration installs conservation view and fail-closed guards", () => {
   const db = createDatabase();
   try {
@@ -710,18 +725,7 @@ test("referral settlement cannot commit before both referral components are full
     // the writer's batch must roll back the preparing header as well.
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("atomic-failure-reserve", "settlement-other-allocation", "referral", 1_000, "held_for_review");
-    const writerDb = {
-      prepare(sql: string) {
-        let values: unknown[] = [];
-        return {
-          bind(...next: unknown[]) { values = next; return this; },
-          run() { return db.query(sql).run(...values); },
-        };
-      },
-      async batch(statements: Array<{ run(): unknown }>) {
-        return db.transaction(() => statements.map((statement) => statement.run()))();
-      },
-    };
+    const writerDb = createD1BatchAdapter(db);
     const invalidMaterialization = {
       settlementId: "atomic-failure-settlement",
       treeWeightingRuleVersion: "registration-tree-v1-child-double-parent" as const,
@@ -753,6 +757,86 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(0);
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='atomic-failure-reserve'").get())
       .toEqual({ status: "reserved", amount_minor: 1_000 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("shared referral settlement writer commits the complete reserved pool in one batch", async () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("writer-merchant", "Writer Merchant", "writer-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+      .run("writer-product", "writer-merchant", "Writer Fixture", 40_000, 10);
+    const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
+      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      buyer_payable_total_minor,seller_net_minor`;
+    const orderSnapshotValues = `,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
+      'ordinary_sale','commission-rate-v2-250bp',250,
+      'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',
+      ?,?,0,?,?`;
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       ${orderSnapshotColumns})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("writer-order", "writer-product", "writer-merchant", "Writer Customer",
+        "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+        1_000, 1_000, 41_000, 40_000);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("writer-allocation", "writer-order", "commission:writer-order", "EGP", 40_000, 1_000,
+        "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+        "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='writer-order'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("writer-reserve", "writer-allocation", "referral", 400, "held_for_review");
+
+    const materialization = {
+      settlementId: "writer-settlement",
+      treeWeightingRuleVersion: "registration-tree-v1-child-double-parent" as const,
+      idempotencyKey: "writer-settlement-key",
+      attributionSnapshot: "writer-attribution-snapshot",
+      reclassifications: [
+        {
+          id: "writer-tree-reclassification", componentKey: "referral_tree" as const,
+          destinationKind: "budget_surplus" as const, destinationId: "writer-surplus",
+          amountMinor: 200, currency: "EGP", idempotencyKey: "writer-tree-reclassification-key",
+        },
+        {
+          id: "writer-transaction-reclassification", componentKey: "transaction_referral" as const,
+          destinationKind: "budget_surplus" as const, destinationId: "writer-surplus",
+          amountMinor: 200, currency: "EGP", idempotencyKey: "writer-transaction-reclassification-key",
+        },
+      ],
+      treeRewards: [],
+      transactionRewards: [],
+      surplusDestinations: [{
+        id: "writer-surplus", amountMinor: 400, currency: "EGP",
+        reason: "no_referral_attribution" as const, idempotencyKey: "writer-surplus-key",
+      }],
+    };
+    await writeReferralSettlementMaterialization(createD1BatchAdapter(db) as never, {
+      allocationId: "writer-allocation",
+      orderId: "writer-order",
+      reserveId: "writer-reserve",
+      currency: "EGP",
+      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+    }, materialization);
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='writer-settlement'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='writer-settlement'").get())
+      .toEqual({ count: 2 });
+    expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='writer-surplus'").get())
+      .toEqual({ amount_minor: 400, reason: "no_referral_attribution" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='writer-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='writer-reserve'").get())
+      .toEqual({ status: "reserved" });
   } finally {
     db.close();
   }
