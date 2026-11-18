@@ -8,7 +8,14 @@
 
 ## Current controlling architecture checkpoint — 2026-11-18
 
-The comprehensive inventory linked above is the controlling dependency reset for the next architecture phase. Its Phase A–G sequence supersedes older immediate-next-task wording in historical sections below. Do not resume AI Mission DAG/policy-release expansion, broad test-matrix growth, new integrations or UI feature breadth until the core architecture and evidence gaps identified in that inventory are closed. Historical phase records remain preserved as dated evidence.
+The comprehensive inventory, core evidence matrix and context-registry reconciliation linked above are the controlling dependency reset for the next architecture phase. Its Phase A–G sequence supersedes older immediate-next-task wording in historical sections below. Do not resume AI Mission DAG/policy-release expansion, broad test-matrix growth, new integrations or UI feature breadth until the core architecture and evidence gaps identified in that inventory are closed. Historical phase records remain preserved as dated evidence.
+
+## Immediate Phase A closure queue — 2026-11-18
+
+1. Reconcile the context/aggregate registry without forcing unresolved Supplier, Governance & Trust, Independent Assurance, notification, attribution or TAHAWY boundaries; keep provisional IDs non-runtime until owner approval.
+2. Complete the actor × export × resource × authorization evidence matrix for all 38 server exports using the existing boundary inventory and direct-caller inventory. Do not introduce a universal authorization framework or modify handlers during evidence closure.
+3. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
+4. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
 
 ## Non-negotiable project guardrails
 
