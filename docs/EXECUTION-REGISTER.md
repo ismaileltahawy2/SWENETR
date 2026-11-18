@@ -1348,3 +1348,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Confirmed the SQLite writer fixture uses full-filename lexical `.sort()`; local D1 harness delegates migration application to Wrangler with `--local`, applies twice, and checks the migration ledger. The harness has no explicit isolated fresh-state/reset path, so clean replay and upgrade acceptance remain open.
 - Reviewed 0207 capability-registry parity migration and its upgrade/registry/SQL acceptance tests. This is source evidence only; no tests or migrations were run.
 - Detailed evidence and P0 acceptance gates: `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`. No runtime code, migration, database, financial behavior, merge or deployment changed.
+
+
+- CI coverage inspection: CircleCI includes `docs/core-architecture-boundary-map-20261114` and runs full Bun tests plus local D1 migration smoke test; GitHub Actions branch filters omit this architecture branch and ignore docs-only pushes. Exact migration-audit commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` reports `ci/circleci: verify = pending`; no workflow run was returned from GitHub Actions. CI not passed. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
