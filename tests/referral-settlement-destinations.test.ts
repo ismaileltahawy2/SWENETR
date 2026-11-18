@@ -121,4 +121,42 @@ describe("referral settlement destination projection", () => {
       fulfilledJourneyHops: hops,
     })).toThrow(/executing merchant/);
   });
+
+  test("persists merchant/customer path provenance in existing reward snapshots", () => {
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 70,
+      referralTreeShareMinor: 70,
+      transactionReferralShareMinor: 0,
+      verifiedMerchantRootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+      verifiedCustomerRootToLeafUserIds: ["customer-root", "customer-nearest"],
+      verifiedEligibleMerchantIds: [],
+      treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+    });
+    const merchantAncestry: VerifiedReferralAncestry = {
+      ok: true,
+      rootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+      edgeIdsRootToLeaf: ["merchant-edge-root", "merchant-edge-nearest"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    };
+    const customerAncestry: VerifiedReferralAncestry = {
+      ok: true,
+      rootToLeafUserIds: ["customer-root", "customer-nearest"],
+      edgeIdsRootToLeaf: ["customer-edge-root", "customer-edge-nearest"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    };
+    const result = buildReferralSettlementDestinations({
+      orderId: "order-dual", allocationId: "allocation-dual", currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "customer-executor", executingMerchantId: "merchant-executor",
+      evidenceSha256: digest, journeySessionId: null, journeySnapshotSha256: null,
+      ancestry: customerAncestry, merchantAncestry,
+      fulfilledJourneyHops: [], plan,
+    });
+    expect(result.treeRewards.map((item) => JSON.parse(item.ancestrySnapshot).treePath))
+      .toEqual(["merchant", "merchant", "customer", "customer"]);
+    expect(result.treeRewards.map((item) => JSON.parse(item.attributionEvidence).treePath))
+      .toEqual(["merchant", "merchant", "customer", "customer"]);
+    expect(result.totalReclassifiedMinor).toBe(70);
+  });
+
 });
