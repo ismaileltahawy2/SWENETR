@@ -1498,3 +1498,8 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Inspected `package.json`: `bun run test`, `typecheck`, `lint`, `build`, and `test:d1:local` are available scripts. Script presence is not execution evidence; none was run during this review.
 - Inspected `wrangler.d1-test.jsonc`: test-only D1 binding is configured with zero UUID placeholder and `migrations_dir: migrations`; no Wrangler or D1 command was run.
 - Next gate remains actual isolated test execution and full clean/upgrade migration replay before any V2 DDL.
+### Final D1 plan-guard smoke assertion — 2026-11-18
+
+- Updated `scripts/test-d1-local.sh` to identify the final installed execution-plan SQL guard as 0208 (not 0207) and assert the corrected visited-path cycle detector remains present in the final trigger SQL.
+- Escaped the `$` in the SQLite JSON path token for Bash double-quoted argument handling.
+- Updated the trigger inventory with this harness boundary. The script remains unexecuted; no local D1 instance or migration replay was run.
