@@ -6698,3 +6698,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Future version requires exact BigInt powers/denominators/apportionment, complete ancestry and cycle/corruption detection, fail-closed behavior for incomplete ancestry, and documented operational resource limits.
 - A distinct immutable version is still required; preserve historical V1/V2 snapshots. Other gates remain: cross-exclude both transaction parties, confirm absent-path cross-pool behavior, choose horizontal residual handling, propagate version across all writers/readers/replay and add populated D1 tests.
 - No code, migration, order, allocation, reward, settlement, reserve or ledger changed. No tests run.
+
+
+### 2026-11-18 — V3 ancestry batch-guard confirmation
+
+- Additional source read confirmed the V3 ancestry batch guard explicitly rejects paths over 64 edges.
+- Its inspected role-principal map checks role consistency but does not by itself prove both transaction parties are cross-excluded from all beneficiary lists.
+- Added these requirements to the implementation gate. No code changes or tests run.
