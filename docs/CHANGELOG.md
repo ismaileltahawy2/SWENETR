@@ -1,3 +1,10 @@
+## 2026-11-18 — Held vertical ancestry fulfillment trade-off documented
+
+- Source review confirms that a held/non-verified edge makes the role-bound ancestry unverified; the V2 snapshot builder rejects it and fulfillment exits before financial statements are committed.
+- This prevents a held edge from becoming eligible after fulfillment, but currently blocks V2 fulfillment while that ancestry remains unresolved. Whether to retain this fail-closed availability behavior or snapshot held edges as immutable excluded boundaries is a product/policy decision; no behavior or financial rule was changed.
+- Architecture inventory: section 11.36, commit `4e4aad7`.
+- Status: SOURCE REVIEW ONLY / NOT RUNTIME TESTED.
+
 ## 2026-11-18 — V2 snapshot edge-provenance guard correction
 
 - Corrected migration 0248's customer-edge insert guard: `referral_tree_edges.rule_version` is edge-creation provenance and must be non-empty text, but must not equal the order's registration weighting-rule version.
