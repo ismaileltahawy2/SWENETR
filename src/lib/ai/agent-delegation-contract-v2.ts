@@ -60,7 +60,7 @@ export type AgentDelegationV2Decision =
       | "delegate_identity_mismatch" | "parent_version_mismatch" | "policy_or_correlation_mismatch"
       | "grant_not_active" | "grant_outside_parent_window" | "child_outside_grant_window"
       | "resource_scope_escalation" | "capability_scope_escalation" | "mode_escalation"
-      | "risk_escalation" | "execution_not_supported" };
+      | "risk_escalation" | "capability_resource_mismatch" | "execution_not_supported" };
 
 const modeRank = { read: 0, prepare: 1 } as const;
 const riskRank: Record<CapabilityRisk, number> = { low: 0, material: 1, critical: 2 };
@@ -225,6 +225,10 @@ export async function validateAgentDelegationV2(
       || !grant.resources.some((resource) => capability.resourceTypes.includes(resource.type))
       || capability.executionEnabled) {
       return { accepted: false, reason: "risk_escalation" };
+    }
+    if (childCapabilities.has(capabilityId)
+      && !child.resourceScope.some((resource) => capability.resourceTypes.includes(resource.type))) {
+      return { accepted: false, reason: "capability_resource_mismatch" };
     }
   }
 
