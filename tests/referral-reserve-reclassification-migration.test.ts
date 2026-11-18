@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { applyTestMigration } from "./helpers/apply-test-migration";
+import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -135,7 +136,7 @@ test("referral reclassification rejects destination facts without an active sett
   }
 });
 
-test("referral settlement cannot commit before both referral components are fully reclassified", () => {
+test("referral settlement cannot commit before both referral components are fully reclassified", async () => {
   const db = createDatabase();
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -704,23 +705,48 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='post-commit-reclassification'").get() as { count: number }).count)
       .toBe(0);
 
-    // Mirror the atomic semantics required by the D1 batch writer: if a late
-    // reclassification statement fails, the preparing header and every prior
-    // statement in the same batch must roll back together.
+    // Exercise the same production batch writer called by the owner API.
+    // The final reclassification deliberately exceeds the referral-tree cap;
+    // the writer's batch must roll back the preparing header as well.
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("atomic-failure-reserve", "settlement-other-allocation", "referral", 1_000, "held_for_review");
-    const atomicBatch = db.transaction(() => {
-      db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("atomic-failure-settlement", "settlement-other-allocation", "settlement-other-order",
-          "atomic-failure-reserve", "atomic-failure-settlement-key", "EGP",
-          "atomic-failure-attribution", "preparing", null);
-      db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run("atomic-failure-reclassification", "atomic-failure-settlement",
-          "settlement-other-allocation", "atomic-failure-reserve", "referral_tree",
-          "budget_surplus", "atomic-failure-surplus", 501, "EGP",
-          "atomic-failure-reclassification-key");
-    });
-    expect(() => atomicBatch()).toThrow(/source, component cap, or destination identity is invalid/);
+    const writerDb = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        return {
+          bind(...next: unknown[]) { values = next; return this; },
+          run() { return db.query(sql).run(...values); },
+        };
+      },
+      async batch(statements: Array<{ run(): unknown }>) {
+        return db.transaction(() => statements.map((statement) => statement.run()))();
+      },
+    };
+    const invalidMaterialization = {
+      settlementId: "atomic-failure-settlement",
+      treeWeightingRuleVersion: "registration-tree-v1-child-double-parent" as const,
+      idempotencyKey: "atomic-failure-settlement-key",
+      attributionSnapshot: "atomic-failure-attribution",
+      reclassifications: [{
+        id: "atomic-failure-reclassification",
+        componentKey: "referral_tree" as const,
+        destinationKind: "budget_surplus" as const,
+        destinationId: "atomic-failure-surplus",
+        amountMinor: 501,
+        currency: "EGP",
+        idempotencyKey: "atomic-failure-reclassification-key",
+      }],
+      treeRewards: [],
+      transactionRewards: [],
+      surplusDestinations: [],
+    };
+    expect(writeReferralSettlementMaterialization(writerDb as never, {
+      allocationId: "settlement-other-allocation",
+      orderId: "settlement-other-order",
+      reserveId: "atomic-failure-reserve",
+      currency: "EGP",
+      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+    }, invalidMaterialization)).rejects.toThrow(/source, component cap, or destination identity is invalid/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='atomic-failure-settlement'").get() as { count: number }).count)
       .toBe(0);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='atomic-failure-reclassification'").get() as { count: number }).count)
