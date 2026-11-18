@@ -1,3 +1,10 @@
+## 2026-11-18 — Fail-closed V3 enrollment read-back during replay
+
+- Fulfilled-order retry now rejects the inconsistent state where a V3 enrollment identity exists but its full policy row cannot be read, rather than falling through to the standard replay allocation path.
+- Added a source-contract regression for the missing-read branch. Authored, not executed.
+- Commits: `a7a7097` (source), `7c545ea` (test), `a194775` (architecture inventory).
+- Status: CODED / NOT TESTED. No financial or historical state changed.
+
 ## 2026-11-18 — V2 fulfilled retry replay bound to immutable vertical evidence
 
 - Corrected standard V2 fulfilled-order replay so vertical merchant/customer attribution is loaded from the exact immutable fulfillment snapshot, not reconstructed from current referral edges.
