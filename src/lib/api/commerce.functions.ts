@@ -1893,6 +1893,7 @@ async function loadReferralSettlementPreviewEvidence(
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
       o.referral_tree_rule_version AS order_referral_tree_rule_version,
+      o.referral_distribution_policy_version AS order_referral_distribution_policy_version,
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.idempotency_key,a.currency AS allocation_currency,
       a.gross_minor,a.commission_minor,a.project_share_minor,a.association_pool_minor,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
@@ -1914,7 +1915,7 @@ async function loadReferralSettlementPreviewEvidence(
     WHERE o.id=?
   `).bind(orderId).first<{
     order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
-    order_currency:string;commission_basis_minor:number;order_referral_tree_rule_version:string;allocation_referral_tree_rule_version:string|null;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
+    order_currency:string;commission_basis_minor:number;order_referral_tree_rule_version:string;order_referral_distribution_policy_version:string;allocation_referral_tree_rule_version:string|null;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
@@ -1988,17 +1989,34 @@ async function loadReferralSettlementPreviewEvidence(
         path_snapshot_sha256:string|null;fulfilled_event_count:number;evidence_route_id:string|null;evidence_route_intent_id:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
-    Promise.all([
-      loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.executing_merchant_id, "merchant", "fulfilled"),
-      source.customer_user_id
-        ? loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.customer_user_id, "customer", "fulfilled")
-        : Promise.resolve(null),
-    ]).then(([merchantResult, customerResult]) => ({
-      merchantResult,
-      customerResult,
-      merchant: merchantResult ? toVerifiedRoleAncestry(merchantResult) : resolveOrderReferralAncestry(null, []),
-      customer: customerResult ? toVerifiedRoleAncestry(customerResult) : resolveOrderReferralAncestry(null, []),
-    })),
+    (async () => {
+      if (source.order_referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
+        const [merchantResult, customerResult] = await Promise.all([
+          loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.executing_merchant_id, "merchant", "fulfilled"),
+          source.customer_user_id
+            ? loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.customer_user_id, "customer", "fulfilled")
+            : Promise.resolve(null),
+        ]);
+        return {
+          merchantResult,
+          customerResult,
+          merchant: merchantResult ? toVerifiedRoleAncestry(merchantResult) : resolveOrderReferralAncestry(null, []),
+          customer: customerResult ? toVerifiedRoleAncestry(customerResult) : resolveOrderReferralAncestry(null, []),
+        };
+      }
+      if (source.order_referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V1) {
+        const customer = source.customer_user_id
+          ? await loadVerifiedReferralAncestry(db, source.customer_user_id)
+          : resolveOrderReferralAncestry(null, []);
+        return {
+          merchantResult: null,
+          customerResult: null,
+          merchant: resolveOrderReferralAncestry(null, []),
+          customer,
+        };
+      }
+      throw new TypeError("unknown order-bound referral distribution policy version");
+    })(),
   ]);
 
   const accrualRows = accrualResult.results ?? [];
