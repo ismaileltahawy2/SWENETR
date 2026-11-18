@@ -1385,3 +1385,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Added a dedicated migration ordering contract test in `tests/migration-order-contract.test.ts`: all migration names must use padded numeric prefixes, and SQLite lexical order must equal the pinned Wrangler numeric-prefix/lexical-tie comparator. This is a source-level guard only until executed in Bun/CircleCI.
+
+
+- V2 delegation contract follow-up: child capability/resource consistency is now enforced in `validateAgentDelegationV2`; every capability retained by the child must match at least one resource type in the child's own narrowed resource scope. Regression test added. Source `9d5d7a6`, test `6fbce28`. Focused Bun test and exact-head CircleCI remain pending; no dispatch or persistence enabled.
