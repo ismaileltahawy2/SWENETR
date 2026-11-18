@@ -79,7 +79,7 @@ Both observed suites cover atomic settlement to private Budget Surplus, same-key
 
 **Risk: critical.** These are writer/ledger correctness controls, not cosmetic test differences. Any selective integration must preserve atomic conservation, stable idempotency, exact readback after ambiguous acknowledgement, actor/ownership authorization, race handling, and all-or-nothing reward projection. No test was run in this review.
 
-A current-ref lookup of `src/lib/commerce/referral-settlement-writer.ts` on `main` returned NOT_FOUND, while the `main` writer test file references that import. This is an unresolved path/ref observation, not proof that the main branch is broken; resolve the exact main HEAD and file tree before drawing a source-completeness conclusion.
+An exact-ref follow-up resolved this observation: at main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`, the writer SQLite test exists and imports `src/lib/commerce/referral-settlement-writer.ts`, but that source path returns NOT_FOUND at the same SHA. This is a confirmed test/source path mismatch at the inspected main HEAD; it is not a CI result. Full resolution and coupled integration implications are recorded in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
 
 ## 8. Updated next slice
 
@@ -87,3 +87,14 @@ A current-ref lookup of `src/lib/commerce/referral-settlement-writer.ts` on `mai
 2. Resolve the main-ref writer path observation against its exact branch HEAD and compare its writer implementation and migration dependencies if present.
 3. Map the writer's source tables, reserve states, destination ledgers, audit rows, and rollback constraints to migration definitions on both refs.
 4. Only then prepare a per-invariant transfer map. No code or financial behavior transfer is authorized by this inventory.
+
+
+## 9. Referral reserve settlement writer — completed source review — 2026-11-18
+
+The focused review is recorded in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`. It covers the 710-line writer, verified attribution resolver, snapshot/planner, closed bulk SQL builder, D1 readback helper, all ten named SQLite writer cases, and the migration guards governing reclassification, audit, path contributions, route-role evidence, horizontal entitlements and payout disablement.
+
+The writer uses one atomic D1 batch for the settlement header, reserve reclassifications, held reward/surplus destinations, path/route evidence, actor audit, and final preparing-to-committed transition. Exact primary readback is required after ambiguous acknowledgement; retry rebuild is allowed only after a successful primary read confirms no settlement header. Reserve status remains `reserved`; the balance is fully reclassified to held destinations and is not paid out. Fulfillment and referral settlement are separate stages; failed referral settlement remains explicitly pending for retry.
+
+**Main-ref resolution:** compare identifies exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`. At that SHA, the four-case writer SQLite test exists and imports `src/lib/commerce/referral-settlement-writer.ts`, but the imported source path is NOT_FOUND. This is a confirmed source/test path mismatch at the inspected main HEAD, not a CI result. The architecture branch contains the writer and ten named cases. Do not transfer the writer alone; it depends on a coupled helper/migration/trigger/test vertical slice.
+
+P0 remains: reconcile duplicate migration numeric prefixes and real Wrangler/D1 ordering; verify all callers use first-primary and server-authenticated merchant identity; run the SQLite/Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI; close adversarial cross-allocation entitlement-cap and trigger-drift cases. No tests or migrations were executed in this review; no code, financial behavior, database or branch topology changed.
