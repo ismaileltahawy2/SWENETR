@@ -1385,3 +1385,8 @@ Before touching financial writers or migrations: inventory all snapshot writers 
 ### Referral policy implementation audit — 2026-11-18
 
 After the owner confirmed independent 20% horizontal and 20% vertical pools and 1:2:4:8 weighting, source inspection found the remaining gates in Section 7.9 of the role-journey architecture: current V1 produces 1:2:4:8 only for exactly four ancestors and extends beyond four; current V3 accepts only V1/V2; both transaction parties are not cross-excluded from all beneficiary sets; current V3 has broad cross-mechanism transfer behavior not explicitly reconfirmed by the owner; and horizontal remainder handling differs between V3 and the legacy splitter. Do not change writers/migrations until these semantics are resolved and the full snapshot/replay inventory is complete. Preserve all historical snapshots and settled records.
+
+
+### New-order weighting snapshot correction — 2026-11-18
+
+The active new-order insert explicitly selects V2 (4:2:1); V1 is the migration's compatibility default and only yields 1:2:4:8 for exactly four ancestors. V3 enrollment and settlement currently accept only V1/V2. The confirmed owner rule therefore is not active for new orders. Do not flip the order writer to V1 without resolving whether the chain is capped at four or extends geometrically. Add a distinct immutable policy version and propagate it across order insert, allocation, enrollment, reward, settlement, replay, migration and tests. Preserve all old snapshots. See Sections 7.9 and the versioned rollout design.
