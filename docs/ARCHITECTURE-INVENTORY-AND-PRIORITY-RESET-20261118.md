@@ -586,3 +586,13 @@ Relevant commits: `b3e3e51` (snapshot plan/loader), `ef5d597` and `1a6d60d` (mig
 Important compatibility boundary: pre-existing V2 fulfilled orders created before migration 0248 have no trustworthy fulfillment-time snapshot. They are intentionally not backfilled from today's referral graph and will fail closed for new V2 settlement preview until a separately approved historical-evidence resolution exists. No historical order, allocation, reward, settlement, reserve or balance was rewritten.
 
 Status: CODED / NOT TESTED. No Bun execution, populated SQLite/D1 migration run, full authenticated API lifecycle test, or passing exact-HEAD CI is claimed. The held-at-fulfillment → verified-before-preview regression and post-materialization graph mutation cases remain to be exercised against a populated database. V3 remains unchanged and not activated.
+
+
+#### 11.34 follow-up hardening
+
+- Snapshot capture now applies to every standard V2 fulfillment, including orders whose referral pool rounds to zero, so a later preview does not encounter a missing snapshot solely because of a zero-valued allocation.
+- Both path validators now require every captured edge's rule version to equal the order-bound tree-weighting rule, enforce unique identities and a continuous root-to-leaf chain, and reject malformed or incomplete path arrays.
+- Migration 0248 additionally checks role-at-creation and tree-rule facts inside each serialized edge object. The settlement loader validates the V2 snapshot without querying live `referral_tree_edges`.
+- The separately enrolled V3 preview branch remains separate; no V3 feature flag or enrollment was enabled.
+- Additional commits: `011cb90` (DB reader typing), `7d90b64` (path validation), `92135cc` (tree-rule binding), `282b091` (SQL edge guards), `590074d` (rule mismatch test), `ca457c1` (no-live-graph loader test), `f948d4f` (capture all standard V2 fulfillments), `53deb6d` (preserve separately enrolled V3 preview branch).
+- A minimal SQLite/JSON1 fixture accepted the table/trigger shape, a valid absent-path insert, and the immutable/no-delete guards. This is not a full migration run against the project's populated schema.
