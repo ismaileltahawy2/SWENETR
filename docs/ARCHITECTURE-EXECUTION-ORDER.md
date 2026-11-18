@@ -1350,3 +1350,8 @@ Main at exact HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` contains a writer 
 Current branch directory has 214 SQL migrations through 0207. Nine duplicate-prefix groups were inspected for DDL object-name collisions; 0118 has one intermediate duplicate trigger definition and 0119 explicitly replaces it with the intended scoped guards. Other reviewed pairs use distinct object names. The old 2026-11-13 filename catalog is historical and must not be used as the current manifest.
 
 The SQLite fixture sorts full filenames. The local D1 harness delegates apply to Wrangler with `--local`, applies twice and checks the ledger, but does not explicitly isolate/reset local persistence. Therefore clean replay, upgrade from an evidence-backed prior checkpoint, and actual Wrangler ledger/order remain unverified. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`. No tests or migrations were executed.
+
+
+### CI acceptance routing — 2026-11-18
+
+CircleCI is the configured pipeline for the architecture branch and includes complete Bun tests and the local D1 migration smoke test, plus typecheck/lint/build/security checks. GitHub Actions branch filters omit this branch and ignore documentation-only pushes. The exact migration-audit commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` was still `pending` in CircleCI when inspected; no pass is claimed. Use the CircleCI result for the exact code/test candidate SHA as the acceptance evidence. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
