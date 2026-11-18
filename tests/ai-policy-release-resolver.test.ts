@@ -266,6 +266,22 @@ describe("immutable policy release resolver", () => {
     expect(getterCalls).toBe(0);
   });
 
+  test("rejects inherited repository record properties", async () => {
+    const valid = await makeRecord();
+    const inherited = Object.create({
+      policyReleaseId: valid.policyReleaseId,
+      manifestDigest: valid.manifestDigest,
+      manifestJson: valid.manifestJson,
+    }) as PolicyReleaseRecord;
+    const result = await resolvePolicyRelease({
+      policyReleaseId: valid.policyReleaseId,
+      policyManifestDigest: valid.manifestDigest,
+    }, {
+      async getReleaseById() { return inherited; },
+    });
+    expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
+  });
+
   test("rejects accessor-backed repository records without invoking getters", async () => {
     const valid = await makeRecord();
     let getterCalls = 0;
