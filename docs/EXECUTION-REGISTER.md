@@ -1303,3 +1303,14 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Added an explicit in-memory upgrade test that applies migrations through 0197, confirms the legacy 0192/0196 trigger SQL lacks the newly registered public merchant capability, applies 0207, then confirms the recreated trigger SQL contains the new operation/resource mappings.
 - This verifies the intended trigger replacement sequence at the SQLite test level once the suite is run. It does not prove Wrangler's D1 migration ledger upgrade/replay path; `bun run test:d1:local` remains required.
 - No test or D1 command has been executed in this session; CI remains pending at the time of the latest exact-head check.
+
+
+### Current architecture branch and P0 continuation — 2026-11-18
+
+- Revalidated the active working branch `docs/core-architecture-boundary-map-20261114` and inspected parent HEAD `d9b74c198c482e54aefb33419f5e0af7864e5818`. Added a documentation-only lineage checkpoint at commit `19671f94a55d436e637b5d1ee61b7598937713d6`.
+- GitHub compare of `main` to the working branch reported `diverged`, 7,717 ahead / 60 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. These counts are a comparison snapshot only; no merge/rebase/cherry-pick or branch rewrite is authorized or performed.
+- Exact status for checkpoint commit `19671f94a55d436e637b5d1ee61b7598937713d6`: CircleCI `ci/circleci: verify` = **pending**. Pending is not a pass or failure. No local Bun/Wrangler execution is claimed.
+- Re-read the ordered execution plan and governance priority document. The plan header's historical branch reference is stale relative to the current working branch; this dated addendum supersedes it for current work without rewriting the historical snapshot.
+- Next work remains P0: semantic path-level branch ownership inventory; resolve governance/source-of-truth contradictions; then close migration 0207 exact-head Bun + Wrangler D1 clean/replay/upgrade verification, Worker/D1 auth/concurrency/rollback gaps, and policy-release resolution. Do not move into unrelated P2/P3 feature work while these gates remain open.
+- AI delegation V2 remains pure/non-dispatchable; no persisted grant writer, mission scheduler, agent dispatch or financial command is activated. Production D1, merge, deployment and publication remain outside this checkpoint.
+- Documentation update only. No runtime source, tests, migration, database, financial/commerce behavior, branch topology, merge or deployment changed.
