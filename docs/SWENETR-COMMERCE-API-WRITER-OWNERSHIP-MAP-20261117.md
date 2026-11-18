@@ -547,3 +547,11 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commits: `8644a5a86fec3c5f36cf8955f8cf8321c893138b`, `970edc6f48ef8eb0a56f86e459b3d5a319fb5066`.
 - **NOT EXECUTED:** source-level harness additions only. No local Bun/Wrangler/D1 execution and no CI pass is claimed; current CI is pending on the branch head.
 - No runtime, migration, financial policy, ledger or production data changed.
+### 13.6 — Starting-route listing eligibility parity — 2026-11-18
+
+- Source review found that `listPublicStockoutRouteOptions` enforced verified identity, zero-stock/open-episode state and available receiving stock for its initial route, but omitted the three fulfilled-sales threshold for the original/referring merchant.
+- `startStockoutRouteJourney` and downstream append already reject a hop whose originating merchant has fewer than three fulfilled sales for the exact canonical product. The storefront could therefore advertise a starting route that the journey writer would reject.
+- Added the same exact-product fulfilled-sales predicate to the initial route CTE in `listPublicStockoutRouteOptions`, and added a source-contract assertion for the predicate.
+- Commits: API `9aebba8dcf5374f24651df1ff03107a5142d3aac`; contract test `36e7d20ffb0a6d68b82e3e84937f031b7a77a700`.
+- **NOT EXECUTED:** the focused test and full suite have not been run in this environment. This is a code change with a source-level regression assertion, not a verified runtime pass.
+- No financial allocation, commission rate, referral distribution, migration, or live data was changed.
