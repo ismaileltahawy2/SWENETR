@@ -149,6 +149,18 @@ export const aiTaskEnvelopeV2Schema = z.object({
 
 export type AiTaskEnvelopeV2 = z.infer<typeof aiTaskEnvelopeV2Schema>;
 
+/**
+ * Version-discriminated envelope parser for consumers that explicitly support
+ * both historical V1 and release-bound V2. Existing V1-only consumers should
+ * continue using aiTaskEnvelopeSchema until separately upgraded.
+ */
+export const aiTaskEnvelopeVersionedSchema = z.union([
+  aiTaskEnvelopeSchema,
+  aiTaskEnvelopeV2Schema,
+]);
+
+export type AnyAiTaskEnvelope = z.infer<typeof aiTaskEnvelopeVersionedSchema>;
+
 export const agentDelegationEnvelopeSchema = z.object({
   schemaVersion: z.literal(1),
   parentTaskId: z.string().uuid(),
