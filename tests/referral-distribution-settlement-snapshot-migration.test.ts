@@ -39,12 +39,24 @@ test("V2 settlement header must persist the same immutable distribution policy a
       "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
     );
 
-    db.query(`INSERT INTO commission_allocations
+    expect(() => db.query("UPDATE orders SET referral_distribution_policy_version='referral-distribution-v1-customer-tree-channel-fallback' WHERE id='policy-order'").run())
+      .toThrow(/order referral distribution policy snapshot is immutable/);
+
+    const allocationInsert = db.query(`INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,
        referral_tree_share_minor,transaction_referral_share_minor,rule_version,
        referral_tree_rule_version,referral_channel_rule_version,referral_distribution_policy_version)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    expect(() => allocationInsert.run(
+      "policy-allocation-wrong-v1", "policy-order", "commission:policy-order:wrong", "EGP", 40_000, 1_000,
+      "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+      "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
+      "referral-channel-v2-full-share-to-sole-verified-path",
+      "referral-distribution-v1-customer-tree-channel-fallback",
+    )).toThrow(/allocation referral distribution policy must match its order snapshot/);
+
+    allocationInsert.run(
       "policy-allocation", "policy-order", "commission:policy-order", "EGP", 40_000, 1_000,
       "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
       "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
