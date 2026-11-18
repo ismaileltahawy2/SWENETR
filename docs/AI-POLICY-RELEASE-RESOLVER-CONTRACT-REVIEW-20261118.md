@@ -154,3 +154,6 @@ Static review identified that the resolver previously read task identity and rep
 - Accessor-backed identity and record fixtures are covered by negative tests that assert getters are never invoked.
 - Malformed identity returns identity_mismatch; malformed repository records return manifest_invalid.
 - This is source/test authoring only. Bun tests, typecheck, lint, build and CI have not been observed passing. No runtime authorization integration, D1 adapter, migration, release approval or activation was added.
+### Candidate golden-vector test domain-separator correction — 2026-11-18
+
+A further source-level review compared the resolver's digest domain separator with the candidate golden-vector test. The candidate test had a double-escaped `\\n` sequence, which would hash literal backslash-plus-`n` characters rather than the required newline bytes. The resolver's production domain separator and the fixture-record helper already used actual newline escapes. Corrected only the candidate golden-vector test input to use the same exact `SWENETR-AI-POLICY-RELEASE\nv1\n` byte prefix. The expected digest and candidate manifest were not changed. This is a source correction; the test has not been executed.
