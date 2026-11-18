@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildReferralSettlementPlan, buildVersionedReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
+import { buildVersionedVerifiedReferralAttributionPlan } from "../src/lib/commerce/verified-referral-attribution-plan";
 import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
 import type { VerifiedReferralAncestry } from "../src/lib/commerce/referral-ancestry-resolver";
 import type { StockoutJourneyHopAttributionInput } from "../src/lib/commerce/stockout-route-referral-attribution";
@@ -158,5 +159,63 @@ describe("referral settlement destination projection", () => {
       .toEqual(["merchant", "merchant", "customer", "customer"]);
     expect(result.totalReclassifiedMinor).toBe(70);
   });
+
+
+test("composes both vertical role paths and the independent horizontal route in one destination projection", () => {
+  const merchantAncestry: VerifiedReferralAncestry = {
+    ok: true,
+    rootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+    edgeIdsRootToLeaf: ["merchant-edge-root", "merchant-edge-nearest"],
+    ruleVersions: ["referral-tree-v1-parent-half-child"],
+  };
+  const customerAncestry: VerifiedReferralAncestry = {
+    ok: true,
+    rootToLeafUserIds: ["customer-root", "customer-nearest"],
+    edgeIdsRootToLeaf: ["customer-edge-root", "customer-edge-nearest"],
+    ruleVersions: ["referral-tree-v1-parent-half-child"],
+  };
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 100,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 30,
+    ancestry: customerAncestry,
+    merchantAncestry,
+    fulfilledJourneyHops: hops,
+    eligibleHorizontalMerchantIds: ["merchant-a", "merchant-b"],
+    excludedPrincipalUserIds: ["merchant-c", "customer-c"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  const result = buildReferralSettlementDestinations({
+    orderId: "order-dual-plus-horizontal",
+    allocationId: "allocation-dual-plus-horizontal",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-c",
+    executingMerchantId: "merchant-c",
+    evidenceSha256: digest,
+    journeySessionId: "journey-c",
+    journeySnapshotSha256: digest,
+    ancestry: customerAncestry,
+    merchantAncestry,
+    fulfilledJourneyHops: hops,
+    plan,
+  });
+
+  expect(result.treeRewards.map((item) => [item.beneficiaryUserId, item.amountMinor,
+    JSON.parse(item.ancestrySnapshot).treePath]))
+    .toEqual([
+      ["merchant-root", 12, "merchant"],
+      ["merchant-nearest", 23, "merchant"],
+      ["customer-root", 12, "customer"],
+      ["customer-nearest", 23, "customer"],
+    ]);
+  expect(result.transactionRewards.map((item) => [item.beneficiaryMerchantId, item.amountMinor]))
+    .toEqual([["merchant-a", 15], ["merchant-b", 15]]);
+  expect(result.treeRewards.some((item) => ["merchant-c", "customer-c"].includes(item.beneficiaryUserId))).toBe(false);
+  expect(result.transactionRewards.some((item) => item.beneficiaryMerchantId === "merchant-c")).toBe(false);
+  expect(result.referralTreeShareMinor).toBe(70);
+  expect(result.transactionReferralShareMinor).toBe(30);
+  expect(result.totalReclassifiedMinor).toBe(100);
+});
 
 });
