@@ -1,3 +1,5 @@
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
+
 /**
  * Fail-closed resolver for registration-code ancestry snapshots.
  *
