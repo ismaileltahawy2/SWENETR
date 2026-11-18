@@ -1355,3 +1355,8 @@ The SQLite fixture sorts full filenames. The local D1 harness delegates apply to
 ### CI acceptance routing — 2026-11-18
 
 CircleCI is the configured pipeline for the architecture branch and includes complete Bun tests and the local D1 migration smoke test, plus typecheck/lint/build/security checks. GitHub Actions branch filters omit this branch and ignore documentation-only pushes. The exact migration-audit commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` was still `pending` in CircleCI when inspected; no pass is claimed. Use the CircleCI result for the exact code/test candidate SHA as the acceptance evidence. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+### P0 — referral settlement caller boundary reviewed — 2026-11-18
+
+The direct writer import and four invocation sites in `src/lib/api/commerce.functions.ts` were inspected. All are inside merchant server functions using a first-primary D1 session and server-derived `currentUser`; the ambiguous-ack recovery callback runs only after complete primary readback. No direct call was found in the inspected recovery helper, settlement batch helper or server entrypoint. Preserve first-primary and authenticated merchant identity as a required invariant for every future caller. This closes the source-inspection portion of caller review only; runtime tests remain pending. See the caller inventory in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
