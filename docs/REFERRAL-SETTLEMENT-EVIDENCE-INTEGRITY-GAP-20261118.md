@@ -75,3 +75,10 @@ A minimal SQLite/JSON1 fixture accepted the migration's table/trigger structure,
 Additional hardening commits: `011cb90`, `7d90b64`, `92135cc`, `282b091`, `590074d`, `ca457c1`, `f948d4f`, `53deb6d`, `326ebf8`.
 
 Remaining validation gate: run the Bun tests, apply migration 0248 to the project's populated SQLite/D1 test schema, and exercise held-at-fulfillment → verified-after-fulfillment plus post-materialization graph mutation through the authenticated API preview/materialize/replay/audit lifecycle. No successful test or CI result is claimed.
+
+
+### Rule-version namespace correction
+
+The edge-creation provenance field `referral_tree_edges.rule_version` is distinct from the order's `referral_tree_rule_version`, which selects the weighting algorithm. The snapshot preserves and validates the edge provenance list against its edge facts, while binding the weighting rule separately in its header and row. An initial equality check between these distinct namespaces was removed after reviewing migration 0066 and the weighting module. No historical edge or order rule was changed.
+
+Correction commits: `fcebb19`, `caeee43`, `cd9f40f`, `97f766f`, `02dc076`.
