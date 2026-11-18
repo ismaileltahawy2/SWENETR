@@ -6459,3 +6459,34 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Exact fix commit `0deb4522d8c19f1a4e2cbbe6e8f11882ca6702f2` was still CircleCI-pending at the last status refresh.
 - [ ] Local Bun run and hosted D1 verification have not been performed.
 - Decision record: `docs/AI-AGENT-SECRET-QUARANTINE-RETRY-LEASE-ADR-20261117.md`.
+
+
+
+### 2026-11-18 — Architecture-first continuation: commerce command and agent guard audit
+
+**Scope:** Read-only source review of the active working branch. This entry records newly reconciled evidence and does not claim runtime acceptance.
+
+#### Commerce command boundary
+
+- Re-inspected `src/lib/api/commerce.functions.ts`. The module currently exposes 40 server functions and combines identity, catalog, inventory, order/fulfillment, stockout routing, commission, Association, TAHAWY, owner finance, notifications and display-currency concerns.
+- `updateOrderStatus` accepts only `orderId` and `status`; it does not accept a client request idempotency key. Its source enforces merchant ownership and conditional state transitions. Fulfillment has a persisted replay-verification path; cancellation uses a guarded batch that restores stock only when the transition changes one row and requires its audit/route terminal evidence.
+- Existing `tests/order-fulfillment-idempotency.test.ts` exercises SQLite transaction/SQL mirrors. It does not invoke the production server-function endpoint or prove API-level same-request replay semantics for accepted/cancelled transitions.
+- **Gap classification:** database-side duplicate-effect protection is source/test-covered in the focused fixture; API-level response replay for accepted/cancelled commands is not established. Do not add a new request ledger or change the public command contract until the exact replay semantics, retention, key scope and backward-compatibility behavior are specified. This is not evidence of a duplicate stock or financial write in the current guarded SQL.
+- `restockMerchantProduct` is an authenticated, idempotent server function, but the current merchant dashboard inventory records do not evidence a user-facing restock action. Treat this as a journey integration gap, not a missing backend writer.
+
+#### Agent control-plane migration assurance
+
+- The 2026-11-17 control-plane review remains authoritative for the 0186–0222 lifecycle. Migration 0222 intentionally removes eleven unreachable cancellation revision triggers; the focused test currently proves exact-name deletion, unrelated-trigger preservation and safe reapplication only.
+- The test does **not** replay the complete 0186→0216→0217→0222 chain or prove the final effective upstream no-update/no-delete guards remain active. Keep this as P1 test-strengthening; no source defect is established by the focused test alone.
+- The secret-quarantine cleanup follow-ups after migration 0244 have several explicit pending CI/hosted-D1 gates in the execution register. Do not infer exact-head verification from earlier green commits.
+
+#### Current architecture sequence
+
+1. **P0 — policy/version safety:** preserve historical order snapshots; keep new referral allocation/settlement changes blocked until the owner policy conflicts recorded in the architecture baseline are reconciled. Do not patch constants or bypass migration 0246's legacy split guard.
+2. **P0 — schema assurance:** establish the exact ordered migration replay and foreign-key-safe behavior for the 0245 notification rebuild; inspect the effective 0246 reserve reclassification guard against the current policy/version catalogue.
+3. **P0 — ownership completion:** finish statement-level read/write-set and trigger ownership mapping for the 40 commerce exports and all agent persistence/effect writers. The existing export and schema maps are first-pass inventories, not complete proofs.
+4. **P1 — agent assurance:** add the real-chain 0186→0216→0217→0222 regression and final trigger-body assertions; then obtain hosted non-production D1 evidence.
+5. **P1 — command architecture:** specify replay contracts and domain-owned service boundaries before decomposing the large commerce façade. Keep agent adapters server-only and route all writes through the owning domain.
+6. **P1 — journey traceability:** complete the merchant restock journey and public stockout journey consent/identity trace before expanding UI or external notifications.
+
+**Verification boundary:** No Bun suite, Worker RPC, local/hosted D1 replay, browser E2E or production operation was executed in this checkpoint. No application code, migration, financial record, Trade source, Network source or deployment configuration was changed. This entry is documentation-only.
