@@ -19,7 +19,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 
 ## 2. Architecture boundaries
 
-- **Repository readiness conflict:** README.md says the full application source migration is incomplete and the repository must not be treated as deployable, while the Master Plan describes a deployed first release. These statements require evidence-based reconciliation; do not infer deployability from either statement alone.
+- **Repository readiness reconciled:** README.md and the current release-gate section of the Master Plan both state that source migration is incomplete and the repository is not deployable. The earlier builder deployment is explicitly historical; public paths returned unauthenticated responses. Do not infer current deployability from that history.
 - **Product/source of truth:** one shared merchant/product/order/inventory model; do not create duplicate module-specific sources of truth.
 - **Server trust boundary:** server-derived identity, tenant/owner scope, amounts, eligibility, and trusted configuration; client state or route visibility is never authorization.
 - **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
@@ -31,7 +31,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 ## 3. Ordered implementation queue
 
 ### P0 — Re-establish one reliable source of truth and protect the foundation
-1. Reconcile contradictory or stale governance instructions and decision records, including the README-versus-Master-Plan readiness mismatch. The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template and gives instructions inconsistent with the SWENETR commerce architecture and package scripts. Treat this as a documented repository-governance conflict; do not silently rewrite or follow it to change product scope. Determine its intended scope before using it as project architecture authority.
+1. Preserve the resolved repository-scope guard: root `AGENTS.md` starts with an explicit notice that inherited scroll-scrub/Higgsfield instructions are historical scaffold notes and are not authoritative for SWENETR product/architecture/security/financial work. Keep that notice; do not follow the inherited template body as SWENETR scope and do not delete scaffold files without a separate dependency review. README and Master Plan release status are aligned.
 2. Keep Master Plan, Execution Register, Error Triage, commission policy, wallet policy, owner-control contract, and test plan consistent. Preserve history; label superseded decisions instead of erasing them.
 3. Verify current branch head and status for the exact commit before planning around CI. Diagnose one reproducible failure at a time; do not add unrelated features while a P0 regression is unresolved.
 4. Review migration order and dependencies, immutable order/commission snapshots, schema constraints, clean local migration chain, and local-only test isolation. This P0 gate includes P0-A currency provenance: finish the exhaustive monetary writer/read-model/export/fixture matrix, source-artifact integrity and licensing review, and legacy-unknown contract before proposing one coordinated registry/product/order/allocation/descendant migration. Registry release, activation, historical backfill, and production data mutation remain separately gated and are not authorized by this queue.
