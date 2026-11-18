@@ -64,7 +64,7 @@ There is one LF byte after the domain label and one LF byte after `v2`; there is
 sha256:7de2d0e360e8b281265b287ef6cb5179f8ebfcdfa75b0b2642b9f5e4da0ece96
 ```
 
-The expected value was calculated independently with Python's standard-library `hashlib.sha256` over UTF-8 encoding of the exact prefix plus canonical JSON. Canonical JSON length is 742 UTF-8 bytes; complete digest input length is 769 bytes.
+The expected value was calculated independently with Python's standard-library `hashlib.sha256` over UTF-8 encoding of the exact prefix plus canonical JSON. Canonical JSON length is 716 UTF-8 bytes; complete digest input length is 742 bytes.
 
 ## Required regression assertions when implementation is added
 
