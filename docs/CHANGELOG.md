@@ -1,3 +1,9 @@
+## 2026-11-18 — Owner audit must verify exact destinations before aggregate reconciliation
+
+- Extended the owner-audit regression to assert that exact settlement materialization read-back precedes held-reserve conservation reconciliation.
+- Commit: `e5734eb` (test), `9e8f449` (architecture inventory).
+- Status: TEST AUTHORED / NOT EXECUTED. No runtime or financial-state change.
+
 ## 2026-11-18 — V3 replay skips unrelated live V2 vertical ancestry reads
 
 - V3-enrolled fulfilled-order replay now explicitly skips the shared helper's V2 role-ancestry lookup; standard V2 replay still requires and passes the immutable fulfillment snapshot.
