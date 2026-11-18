@@ -1396,3 +1396,10 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Follow-up to execution-plan guard audit: replaced delimiter-concatenated `type:id` resource lookup keys with collision-safe JSON tuple keys in `validateAiExecutionPlan`. Added a regression case with colon-containing identifiers to prove a forged expected version cannot bind to a different resource tuple. Source `32107bae`; test `37561412`. Not executed. See `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+### AI delegation V2 persistence boundary audit — 2026-11-18
+
+Added `docs/AI-DELEGATION-PERSISTENCE-BOUNDARY-AUDIT-20261118.md` after reviewing the V2 validator, task envelope, task factory, task-state ledger and execution-plan contract. Confirmed boundaries: V2 admission is pure and returns `dispatchable: false`; its own documentation says it does not persist grants/nonces, check revocation, create child tasks, authenticate agents or dispatch work. The grant schema currently models a raw nonce and includes it in the canonical digest input; this is a source-contract finding, not evidence that raw nonces are currently persisted. `revocationRef` is syntactically checked but not resolved against durable revocation evidence in the reviewed validator. The task envelope's `parentTaskId` is not a relational FK by itself, and the reviewed task creation ledger inserts the envelope plus initial event without a parent relation or grant record.
+
+Findings are bounded to reviewed files; migration range 0185–0208 and all delegation call sites/tests are not yet exhaustively inventoried. No code, migration, schema, runtime authorization, nonce handling, dispatch, financial behavior or production data was changed. No Bun/Wrangler tests were run. CI status for `30187b923931be654b2c41dbf16af213e051036d` was `ci/circleci: verify = pending`. Next: complete migration and call-site inventory, then prepare a digest-only nonce, durable revocation, same-tenant parent-child and atomic idempotent grant/child/event design. No mission FK until a mission ledger is verified; no implementation before design review.
