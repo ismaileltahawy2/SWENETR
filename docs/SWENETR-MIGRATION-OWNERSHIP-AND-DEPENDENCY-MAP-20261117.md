@@ -179,3 +179,10 @@ The first declaration inventory did not consistently capture bare `DROP TRIGGER`
 - Added body assertions for the route-intent identity fields and fulfilled-order/allocation/intent binding. This specifically protects the original evidence boundary while 0136 adds journey attribution columns and its narrower journey-field immutability trigger.
 - Harness update commit: 17c4c2e5c37b79a2a5be45558f8be4fb26843c30.
 - Static migration/harness review only; no database replay or test execution is claimed.
+### 2026-11-18 — Tighten effective route evidence and journey schema assertions
+
+- Extended the local D1 harness to assert the journey path snapshot is valid JSON with a 64-character lowercase hexadecimal digest; hop identity/route/predecessor uniqueness and append idempotency are retained; event idempotency keys are non-empty and unique.
+- Extended foundational migration 0120 trigger-body checks to cover pending-order route-intent binding (`route_id`, request idempotency key, pending order), in addition to immutable intent identity and fulfilled order/allocation/evidence linkage.
+- Corrected the route-intent assertion to match the actual `r.id = NEW.route_id` predicate in the migration body.
+- Commits: 8644a5a86fec3c5f36cf8955f8cf8321c893138b and 970edc6f48ef8eb0a56f86e459b3d5a319fb5066.
+- These are static harness assertions. They remain unexecuted until the local D1 harness or CI completes.
