@@ -1680,3 +1680,12 @@ The AI execution-plan acceptance boundary now has three aligned layers:
 3. `scripts/test-d1-local.sh` checks the exact capability/operation and capability/resource pairs in the actual post-migration `sqlite_master` trigger definitions on the isolated local D1 emulator.
 
 Relevant test/harness commits: `737e307fdfae2b75438b5f85bda86d538e83cd9a`, `9613331b81d17213c6358ef7f185484a0a4eb207`, `8c08661b42351db7a0844d01a64f8663dc125f4f`, `15a8c60f4af1a1f1217ecec50c2929179250ac72`. CircleCI remained pending on the latest exact test commit at the last check; Bun/Wrangler were not run locally. This is acceptance hardening only, not AI dispatch authorization or production D1 evidence.
+
+
+## 2026-11-18 — CircleCI branch-filter correction
+
+The 2026-11-14 Pass 11 note above stated that `docs/core-architecture-boundary-map-20261114` was outside the Cloudflare branch allow-list and therefore skipped the Worker/transport/HTTP-RPC checks. That statement is stale for the current branch configuration and is corrected here.
+
+At the current inspected branch ref, `.circleci/config.yml` explicitly includes `docs/core-architecture-boundary-map-20261114` in the case allow-list at line 85. On this branch CircleCI therefore runs `bun run build:cloudflare`, `bun run check:server-transport`, and `bun run test:http-rpc-security` in the conditional block. The configuration also runs `bun run check:server-transport` unconditionally later, followed by AI client/server boundary verification. All branches run UI/adaptation checks, lint, typecheck, Smarter Testing, complete `bun run test`, `bun run test:d1:local`, PDSE verifiers, and production build.
+
+This is configuration evidence only. The latest exact branch HEAD at the time of this correction is `77f7046a56c25f4dbd866e01f96c35ea84a9c084`, whose CircleCI combined status is still `pending`; no test pass is claimed. Recheck the final candidate SHA after code changes.
