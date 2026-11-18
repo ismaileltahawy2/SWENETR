@@ -1704,3 +1704,6 @@ The V2 pure delegation validator now rejects child-task capability/resource comb
 ### 2026-11-18 — Execution-plan SQL cycle guard correction
 
 Source review identified that the recursive dependency-cycle predicate in migrations 0192/0207 could reject valid acyclic edges and did not reliably emit multi-node cycles. Forward-only migration `0208_ai_execution_plan_dependency_cycle_guard.sql` replaces the guard with a root-correct recursive walk, JSON-array path tracking, and an explicit repeated-node cycle flag. SQLite regression tests now cover both valid DAG insertion and cycle rejection, and the D1 smoke inventory includes migration 0208. The CTE was exercised separately against SQLite 3.46.1; the Bun tests, full migration replay, Wrangler D1, and CircleCI remain unrun. No dispatch or production write capability was enabled. See `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+- TypeScript execution-plan resource lookup now uses collision-safe tuple keys rather than `type:id` concatenation; regression covers a colon-containing identifier collision and expected-version mismatch. Source `32107bae`, test `37561412`. Bun test not run.
