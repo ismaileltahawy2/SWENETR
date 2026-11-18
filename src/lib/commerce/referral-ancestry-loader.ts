@@ -1,9 +1,9 @@
 import {
-  MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES,
   resolveVerifiedReferralAncestry,
   type ReferralTreeEdgeFact,
   type VerifiedReferralAncestry,
 } from "./referral-ancestry-resolver";
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
 
 type ReferralEdgeRow = {
   id: string;
