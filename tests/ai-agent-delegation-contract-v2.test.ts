@@ -196,6 +196,32 @@ describe("AI agent delegation V2 contract", () => {
     }, context)).toEqual({ accepted: false, reason: "risk_escalation" });
   });
 
+  test("rejects a child capability that has no compatible resource in the child's own scope", async () => {
+    const expandedParent = {
+      ...parent,
+      resourceScope: [
+        ...parent.resourceScope,
+        { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+      capabilityIds: [...parent.capabilityIds, "inventory.merchant.read-own"],
+    };
+    const grant = await makeGrant({
+      resources: [
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v2" },
+        { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+      capabilityIds: ["orders.customer.read-own", "inventory.merchant.read-own"],
+    });
+    const childWithUnboundCapability = {
+      ...child,
+      capabilityIds: ["orders.customer.read-own", "inventory.merchant.read-own"],
+      resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v2" }],
+    };
+    expect(await validateAgentDelegationV2(
+      expandedParent, grant, childWithUnboundCapability, context,
+    )).toEqual({ accepted: false, reason: "capability_resource_mismatch" });
+  });
+
   test("rejects mode and risk ceilings that exceed the parent or registered capability", async () => {
     const mode = await makeGrant({ modeCeiling: "prepare" });
     expect(await validateAgentDelegationV2(parent, mode, child, context))
