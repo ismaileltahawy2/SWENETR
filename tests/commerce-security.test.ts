@@ -930,4 +930,6 @@ test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attr
   expect(handler).toContain("loadReferralV2VerticalEvidenceSnapshot(db");
   expect(handler).toContain("replayAllocation.id,replayVerticalSnapshot ?? undefined");
   expect(handler).toContain("لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة");
+  expect(handler).toContain("replayV3Enrollment.results.length === 1 && !v3Enrollment");
+  expect(handler).toContain("تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص");
 });
