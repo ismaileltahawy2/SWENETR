@@ -297,7 +297,7 @@ for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_inte
     exit 1
   }
 done
-for SPEC in 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_id|NEW.order_id IS NOT OLD.order_id|NEW.canonical_product_id IS NOT OLD.canonical_product_id' 'trg_stockout_route_fulfilled_evidence_valid_insert|a.id = NEW.allocation_id|o.status = '"'"'fulfilled'"'"'|i.id = NEW.route_intent_id' 'trg_stockout_route_fulfilled_evidence_immutable|fulfilled route evidence is immutable' 'trg_stockout_route_fulfilled_evidence_no_delete|fulfilled route evidence is append-only'; do
+for SPEC in 'trg_stockout_route_intent_verified_insert|o.status = '"'"'pending'"'"'|o.idempotency_key = NEW.idempotency_key|r.route_id' 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_id|NEW.order_id IS NOT OLD.order_id|NEW.canonical_product_id IS NOT OLD.canonical_product_id' 'trg_stockout_route_intent_no_delete|stockout route order intents are append-only' 'trg_stockout_route_fulfilled_evidence_valid_insert|a.id = NEW.allocation_id|o.status = '"'"'fulfilled'"'"'|i.id = NEW.route_intent_id' 'trg_stockout_route_fulfilled_evidence_immutable|fulfilled route evidence is immutable' 'trg_stockout_route_fulfilled_evidence_no_delete|fulfilled route evidence is append-only'; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
@@ -311,7 +311,7 @@ for SPEC in 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_i
   done
 done
 # 0136 table-level uniqueness and bounds: enforce a single linear chain with at most four hops.
-for SPEC in 'stockout_route_chain_hops|UNIQUE (journey_id, hop_index)|UNIQUE (journey_id, route_id)|UNIQUE (journey_id, predecessor_hop_id)|CHECK (hop_index BETWEEN 1 AND 4)' 'stockout_route_chain_sessions|idempotency_key TEXT NOT NULL UNIQUE|order_id TEXT UNIQUE|length(path_snapshot_sha256) = 64' 'stockout_route_chain_events|idempotency_key TEXT NOT NULL UNIQUE'; do
+for SPEC in 'stockout_route_chain_hops|UNIQUE (journey_id, hop_index)|UNIQUE (journey_id, route_id)|UNIQUE (journey_id, id)|UNIQUE (journey_id, predecessor_hop_id)|append_idempotency_key TEXT UNIQUE|CHECK (hop_index BETWEEN 1 AND 4)' 'stockout_route_chain_sessions|idempotency_key TEXT NOT NULL UNIQUE|order_id TEXT UNIQUE|json_valid(path_snapshot_json)|length(path_snapshot_sha256) = 64|path_snapshot_sha256 NOT GLOB' 'stockout_route_chain_events|idempotency_key TEXT NOT NULL UNIQUE|length(trim(idempotency_key)) > 0'; do
   TABLE="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
   TABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
