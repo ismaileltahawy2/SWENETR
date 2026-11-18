@@ -213,3 +213,35 @@ Consequences:
 - **NOT FOUND IN TRACED PATH:** an authorized runtime status-transition/review/reversal writer and append-only edge review decision ledger.
 - **NOT EXECUTED:** no Bun, SQLite, D1, hosted environment or CI tests were run for this review.
 - **NO DATA CHANGE:** no referral edge status, ancestry, reward, reserve, settlement or payout was modified.
+
+
+## 13. Referral-edge status authority and agent-domain boundary (2026-11-18)
+
+### Source-traced constraints
+
+- `migrations/0066_referral_tree_foundation_and_payout_gates.sql` defines the four-value status CHECK, immutable ancestry/provenance facts and no-delete guard. It does **not** define a transition matrix, reviewer principal, review reason, or status-change event. The no-delete trigger's message recommends reviewed reversal, but that message is not an authorization mechanism.
+- `migrations/0087_referral_edge_reversal_immutable.sql` and `0088_rejected_referral_edge_immutable.sql` make `reversed` and `rejected` terminal after entry. They do not authorize entry into either state. No inspected trigger limits `held -> verified/rejected/reversed` or `verified -> rejected/reversed` to a specific principal.
+- `migrations/0165_referral_tree_edge_role_at_creation_snapshots.sql` freezes role provenance and validates new edge inserts. It adds no status authority or decision ledger.
+- In the inspected branch version of `src/lib/api/commerce.functions.ts`, the only direct `referral_tree_edges` writes are the two registration INSERT statements. A successful referral-code registration creates a `verified` edge atomically with user and session creation; the second INSERT is a fail-closed sentinel if the expected edge was not created. No status UPDATE or review/reversal command appears in that module.
+- The commerce writer ownership map assigns registration attribution to `registerAccount` and does not list an edge-review command. The agent capability/domain map explicitly prohibits agents from writing commerce/finance tables and requires any effect to invoke a typed server-only command owned by the target domain. The agent control-plane API inventory lists no referral-edge writer or commerce adapter.
+- The legacy and V3 ancestry loaders are read-only and fail closed unless traversed edges are `verified`. V3 also checks role-at-creation against current roles and rechecks ancestry within the fulfillment batch. These readers are validation gates, not review authorities.
+
+### Architectural conclusion
+
+The current source establishes immutable edge identity and terminal-state protection, but it does not establish a governed runtime path for changing an edge from `held` or `verified` into a review outcome. The apparent database ability to perform such an UPDATE must not be mistaken for an approved business command. The existing registration path creates verified edges directly; no separate review workflow is source-evidenced in the inspected commerce or agent API surfaces.
+
+### Required domain boundary before implementation
+
+1. Referral domain owns the status-transition command and the append-only review-decision record; identity/session authentication supplies the actor, but does not itself grant reviewer authority.
+2. Define a narrow transition matrix and exact reviewer permission. Terminal `rejected` and `reversed` states remain immutable; correction creates a separately reviewed attribution record rather than reopening history.
+3. Require a non-empty reason, evidence reference/hash, actor identity, prior status, resulting status, timestamp and idempotency/correlation key. Persist decision and status transition atomically.
+4. Revalidate whether the edge is referenced by an order's immutable evidence snapshot or a prepared/completed settlement. A post-settlement reversal must use a separately designed compensating attribution/accounting command; never rewrite the old snapshot or settled ledger.
+5. Agent actions may prepare a review case or present evidence only. An agent cannot decide the referral review outcome or write `referral_tree_edges` directly; any future delegated request must pass through the Referral domain command and its own authorization/approval policy.
+6. Before adding a writer, enumerate all runtime and migration SQL references across the full branch and add tests for allowed/denied transitions, concurrent decisions, idempotent replay, append-only audit, snapshot-bound retries and post-settlement compensation.
+
+### Evidence status
+
+- **SOURCE-OBSERVED:** registration-only direct writes in the inspected commerce API module; edge identity/no-delete/terminal triggers; read-only legacy/V3 ancestry loaders; agent no-direct-domain-write policy.
+- **NOT ESTABLISHED:** reviewer identity/grant, status transition command, append-only edge review ledger, complete post-settlement reversal/compensation workflow.
+- **NOT EXECUTED:** no runtime tests, migration replay, hosted D1 operation or CI success is claimed for this audit.
+- **NO SOURCE CHANGE:** no referral edge, order, evidence snapshot, settlement, reserve, reward, or financial record was modified.
