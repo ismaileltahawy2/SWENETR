@@ -107,3 +107,8 @@ The repository pins Wrangler `4.151.1` in `package.json` and `bun.lock`. The exa
 All 214 current SWENETR migration filenames have exactly four zero-padded numeric prefix digits. A direct comparison of the current directory names shows that Wrangler's numeric-prefix-plus-lexical-tie ordering produces exactly the same sequence as the SQLite fixture's full-filename lexical `.sort()` (214/214 equal; no mismatches). Therefore the duplicate numeric prefixes do not create a runner-vs-fixture ordering divergence in this repository's current filename set. The remaining risk is semantic dependency correctness and actual D1 execution, not an ordering-algorithm mismatch.
 
 Evidence: upstream pinned source URL: https://github.com/cloudflare/workers-sdk/blob/wrangler%404.151.1/packages/workers-utils/src/d1-migrations.ts ; issue/fix history: https://github.com/cloudflare/workers-sdk/issues/13568 . The current repository pin and filename set were inspected directly. No migration runner was executed.
+
+
+## Harness contract test synchronized — 2026-11-18
+
+The existing `tests/ai-d1-smoke-contract.test.ts` originally asserted the old direct-command shape `--local --config "$CONFIG"`. After centralizing Wrangler calls and adding per-run `--persist-to`, that assertion became stale and would reject the intended wrapper. Commit `7e59330a2350c654bc3ade87cae7498fb673adba` updates the test to assert: one centralized Wrangler D1 command wrapper; a fresh `mktemp -d` persistence directory; cleanup trap; `--local --persist-to "$D1_PERSIST_DIR" --config "$CONFIG"`; no remote/preview flags; and fail-closed script guards for both persistence and test config. The test source was fetched after commit; it was not executed.
