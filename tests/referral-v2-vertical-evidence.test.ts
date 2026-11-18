@@ -16,7 +16,7 @@ function path(role: "merchant" | "customer", subjectId: string, parentId: string
     id: `edge-${role}`,
     parentUserId: parentId,
     childUserId: subjectId,
-    ruleVersion: "registration-tree-v1-child-double-parent",
+    ruleVersion: "referral-tree-v1-parent-half-child",
     parentRoleAtCreation: role,
     childRoleAtCreation: role,
   }] : [];
@@ -35,7 +35,7 @@ function path(role: "merchant" | "customer", subjectId: string, parentId: string
     },
     beneficiaryIdsRootToLeaf,
     edgeIdsRootToLeaf,
-    ruleVersions: parentId ? ["registration-tree-v1-child-double-parent"] : [],
+    ruleVersions: parentId ? ["referral-tree-v1-parent-half-child"] : [],
     edgeFactsRootToLeaf,
   };
 }
@@ -149,16 +149,22 @@ test("V2 evidence migration binds snapshots to fulfilled V2 orders and prevents 
 });
 
 
-test("V2 vertical snapshot rejects ancestry edges created under a different tree rule", async () => {
+test("V2 snapshot keeps edge-provenance rule distinct from order weighting rule", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan({
+    ...input,
+    treeRuleVersion: "registration-tree-v2-parent-double-child",
+  });
+  expect(plan).not.toBeNull();
+  expect(JSON.parse(plan!.expected.snapshot_json).merchantPath.ruleVersions)
+    .toEqual(["referral-tree-v1-parent-half-child"]);
+});
+
+test("V2 snapshot rejects a rule-version list that disagrees with captured edge facts", async () => {
   const mismatched = {
     ...input,
     merchantPath: {
       ...input.merchantPath,
-      edgeFactsRootToLeaf: input.merchantPath.edgeFactsRootToLeaf.map((edge) => ({
-        ...edge,
-        ruleVersion: "registration-tree-v2-parent-double-child",
-      })),
-      ruleVersions: ["registration-tree-v2-parent-double-child"],
+      ruleVersions: ["unrelated-edge-rule"],
     },
   };
   expect(await buildReferralV2VerticalEvidenceInsertPlan(mismatched)).toBeNull();
