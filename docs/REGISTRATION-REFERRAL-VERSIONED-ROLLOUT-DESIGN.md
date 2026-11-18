@@ -279,7 +279,7 @@ This section supersedes the implementation-status claims in sections 14–18 tha
 
 - Ordinary commission remains 2.5% of gross sale value, split 50% project / 20% vertical / 20% horizontal merchant route / 10% Association.
 - The vertical 20% is split 10% merchant ancestry + 10% customer ancestry when both are verified-present. An authoritatively absent role path gives its 10% to the other verified-present vertical role path; both absent routes the vertical pool to Budget Surplus; either unverified path holds the vertical pool.
-- The horizontal 20% is independent, merchant-only and equally divided among eligible prior route merchants. The executing merchant is excluded. No transfer between horizontal and vertical pools.
+- The horizontal 20% is independent, merchant-only and equally divided among eligible prior route merchants. The executing merchant is excluded. No transfer between horizontal and vertical pools. Current code floors equal shares and sends indivisible residual units to Budget Surplus in both legacy and V3 arithmetic; owner confirmation of this residual disposition remains open.
 - Geometric weights are V1 `1:2:4:8:16:...`, with no policy depth cap. The shared 1024-edge loader budget is operational only; overflow is unverified/fail-closed, never truncated.
 - Do not activate the V3 broad-mechanism transfer resolver as the consolidated policy path. Preserve historical V3 replay independently.
 
@@ -287,6 +287,7 @@ This section supersedes the implementation-status claims in sections 14–18 tha
 
 - Added four-ancestor parity regressions for both vertical role paths in the legacy and V3 pure planners; V3 coverage includes minor units and TAHAWY. Added a source-contract test that current order placement writes geometric V1, and clarified the migration test's explicit V2 compatibility fixture.
 - These tests are authored but not executed. CircleCI for the current code commits is pending; GitHub Actions has no run.
-- The loader/snapshot/plan/materialization/read-back chain is source-traced, but a complete populated D1 end-to-end test from fulfillment through first preview, materialization, retry replay and owner audit remains outstanding.
+- The loader/snapshot/plan/materialization/read-back chain is source-traced, but a complete populated D1 end-to-end test from fulfillment through first preview, materialization, retry replay and owner audit remains outstanding. Migration 0161 accepts both V1 and V2 on insert and has no V1-only new-order trigger; the current `placeOrder` source-contract test enforces V1 only for the visible handler. Do not add a DB insert guard until the complete cross-version/worker writer inventory and branch parity are established.
+- Horizontal indivisible residual disposition remains an owner policy detail: current code uses floor-equal shares and Budget Surplus for residual units; no alternate rule is inferred.
 - Held ancestry remains an explicit owner decision gate: current verified-only behavior blocks fulfillment when either role-bound chain is held/unverified. Do not alter it without owner approval.
 - No financial writer, migration, reserve, reward, settlement, balance or payout behavior was changed in this audit slice.
