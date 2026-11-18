@@ -38,6 +38,14 @@ if printf '%s\n' "$D1_COMMANDS" | grep -Eq -- '--remote|--preview'; then
   echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2
   exit 1
 fi
+if ! printf '%s\n' "$D1_COMMANDS" | grep -Fq -- '--persist-to "$D1_PERSIST_DIR"'; then
+  echo "Every Wrangler D1 command must use this run's isolated persistence directory" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$D1_COMMANDS" | grep -Fq -- '--config "$CONFIG"'; then
+  echo "Every Wrangler D1 command must use the validated test-only config" >&2
+  exit 1
+fi
 
 # Wrangler skips the confirmation prompt in non-interactive CI; --yes is not a supported flag.
 wrangler_d1 migrations apply "$DATABASE"
