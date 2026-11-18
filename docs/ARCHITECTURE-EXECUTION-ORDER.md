@@ -1363,3 +1363,8 @@ Current GitHub source supports the buyer-paid 2.5% preview and unpaid-order requ
 
 
 Before exposing restock in the merchant dashboard, test the existing `restockMerchantProduct` server command against migrated local D1: owner and role denial, invalid payload, immutable event, idempotent replay, concurrent duplicate, batch failure, matching stockout episode closure and next-episode sequence. Migration-level trigger tests do not prove the command's end-to-end behavior. See Section 7.7 of the role journey document.
+
+
+### BLOCKING OWNER DECISION — referral pool basis
+
+Do not modify commission allocation, referral writers, reserve reclassification, settlement plans or V3 activation until the owner resolves the mismatch documented in Section 7.8 of `SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md`: source uses 20% tree + 20% transaction referral, while the later owner clarification states 20% total referral pool (10% customer + 10% merchant) and no horizontal customer referrals. V3 transfers only redistribute its supplied pools and do not change their combined basis. Preserve existing snapshots and continue only independent non-financial review until this decision is made.
