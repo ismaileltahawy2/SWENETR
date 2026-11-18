@@ -1336,3 +1336,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Confirmed two-stage order fulfillment/referral settlement behavior: if the referral batch is not verified, the sale/commission remain committed and the API reports settlement pending for retry.
 - Resolved main path observation at exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`: the four-case SQLite writer test imports a writer source path that is NOT_FOUND at the same SHA. This is a source/test path mismatch, not an observed CI failure. Architecture has the writer and ten named cases.
 - P0 follow-up: migration prefix/order reconciliation (including duplicate 0122/0123 prefixes), caller auth/session closure, adversarial entitlement race/trigger drift tests, exact-head Bun + Wrangler local D1 + CI. No tests, migrations, runtime code, database, merge or deployment were executed or changed.
+
+
+- Exact-head CI observation after the referral settlement review: commit `4a74d1b92d7a2eabec4820bcd22554256d00db51` (`docs: prioritize referral settlement acceptance gates`) reports `ci/circleci: verify = pending`; no GitHub Actions workflow runs were returned for that SHA. This is not a pass or failure. Recheck the eventual code/test integration candidate on its own exact HEAD.
