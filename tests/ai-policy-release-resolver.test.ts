@@ -109,7 +109,7 @@ describe("immutable policy release resolver", () => {
       policyReleaseId: manifest.policyReleaseId,
       policyManifestDigest: "SHA256:" + "a".repeat(64),
     }, repositoryFor(null, () => { reads += 1; }));
-    expect(result).toEqual({ ok: false, reason: "digest_mismatch" });
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
     expect(reads).toBe(0);
   });
 
