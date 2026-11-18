@@ -98,3 +98,10 @@ The writer uses one atomic D1 batch for the settlement header, reserve reclassif
 **Main-ref resolution:** compare identifies exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`. At that SHA, the four-case writer SQLite test exists and imports `src/lib/commerce/referral-settlement-writer.ts`, but the imported source path is NOT_FOUND. This is a confirmed source/test path mismatch at the inspected main HEAD, not a CI result. The architecture branch contains the writer and ten named cases. Do not transfer the writer alone; it depends on a coupled helper/migration/trigger/test vertical slice.
 
 P0 remains: reconcile duplicate migration numeric prefixes and real Wrangler/D1 ordering; verify all callers use first-primary and server-authenticated merchant identity; run the SQLite/Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI; close adversarial cross-allocation entitlement-cap and trigger-drift cases. No tests or migrations were executed in this review; no code, financial behavior, database or branch topology changed.
+
+
+## 10. Migration-order review follow-up — 2026-11-18
+
+The current branch migration directory was enumerated directly and contains 214 SQL files through 0207. The old filename catalog is historical (its table ends at 0202 and its original summary predates 0207). Nine duplicate-prefix groups were inspected; the only same-name DDL collision found is the intermediate 0118 notification trigger collision, explicitly repaired by 0119. Other reviewed same-prefix pairs define distinct DDL object names.
+
+The SQLite fixture sorts full filenames. The local D1 test script delegates application to Wrangler with `--local`, applies twice and checks the ledger, but has no explicit isolated fresh-state/reset mechanism. Thus actual Wrangler order/ledger, clean replay and upgrade remain unverified. The 0207 AI capability-registry parity migration has focused source tests for upgrade, registry parity and SQL boundary acceptance, but these tests were not run. Full evidence: `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
