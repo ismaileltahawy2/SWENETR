@@ -1462,3 +1462,8 @@ Added a separate strict `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` in `src/li
 
 - V2 binding strictness refinement: release ID and manifest digest validators now reject trailing line terminators as well as case/whitespace variants; tests explicitly cover final LF. This avoids JavaScript regex end-anchor behavior weakening exact canonical identity. Source and test were re-fetched; test execution remains pending.
 
+ 
+### Immutable policy-release resolver contract review — 2026-11-18
+
+Added `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md` after re-fetching the current registry, task factory, authorization, execution-plan, action-manifest, approval and task-bound-approval sources. It defines the exact server-only resolver/repository boundary, exact release-ID+digest matching, canonical manifest verification, no-fallback behavior, server-selected current pointer semantics, immutable cache rules, V1 historical compatibility, and integration/test gates. It explicitly records that the V2 task ledger/plan ledger remain V1-only and that `commerce-ai-v1` is still an unapproved candidate. No resolver source, persistence, route, migration, policy activation or dispatch was added. V2 focused tests/typecheck/lint/build remain unexecuted.
+
