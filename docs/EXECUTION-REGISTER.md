@@ -1506,3 +1506,9 @@ Static regex review found JavaScript `$` end-anchor behavior could admit a final
 ### Policy repository duplicate-row integrity requirement — 2026-11-18
 
 Refined `docs/AI-POLICY-RELEASE-REPOSITORY-ADAPTER-CONTRACT-20261118.md`: future D1 lookup must have a unique release-ID constraint and inspect bounded cardinality in one exact-key statement. A `.first()`-only read is not sufficient because it can conceal duplicate identity rows. Release ID, digest and canonical manifest bytes must be read from one snapshot; duplicates fail closed and must remain observable. No adapter or DDL was implemented.
+### Exact-head checkpoint — 2026-11-18
+
+- Exact branch HEAD: `fa6509364adbd5060c7fa7a7343a153423c1a691`.
+- Combined GitHub status: `ci/circleci: verify = pending` at the time checked. Pending is not a pass; no retry was initiated.
+- Source/test/doc files were re-fetched from this exact branch after the changes. No Bun tests, typecheck, lint, build, D1 migration replay or hosted D1 verification was executed.
+- Runtime resolver integration, policy approval/activation, dispatch, merge and deployment remain untouched.
