@@ -569,3 +569,20 @@ Commits: `14407ab` (source correction), `cc361e1` (regression test).
 This fixes the order-state mismatch only. The missing immutable V2 fulfillment-time vertical snapshot remains open; settlement must not reconstruct the first entitlement path from current edges.
 
 Status: CODED / NOT TESTED. No local Bun run or exact-head passing CI is claimed. No migration or financial state changed.
+
+
+### 11.34 V2 vertical fulfillment evidence snapshot — implementation added, validation pending — 2026-11-18
+
+Implemented a separate V2 evidence path without reusing the V3 enrollment or snapshot tables:
+
+- Added migration `0248_referral_v2_vertical_fulfillment_evidence.sql` with a unique order/allocation snapshot table, exact V2 policy/tree-rule/principal binding, insert guards requiring the order to be fulfilled, and append-only update/delete guards.
+- Added `src/lib/commerce/referral-v2-vertical-evidence.ts`. The insert-plan builder accepts only authoritative-complete merchant and customer role-bound preflights, binds both paths to the exact order/allocation/principals and policy/tree rule, and hashes canonical snapshot JSON. The loader verifies the row identity, bindings, canonical JSON and SHA-256 before returning the stored paths.
+- Wired the standard V2 fulfillment path to capture both role paths and append the snapshot INSERT plus ancestry recheck guard to the same existing D1 batch that fulfills the order. The existing V3 opt-in path remains separate and unchanged.
+- Changed V2 settlement preview to load the immutable fulfillment snapshot instead of reconstructing merchant/customer beneficiaries from current `referral_tree_edges`. Missing or invalid snapshots fail closed. V1 still uses its historical customer-only loader.
+- Added unit coverage for both paths, authoritative absence, wrong principal, unverified evidence, digest mismatch and duplicate snapshot rows; added API source-contract checks and migration invariant checks.
+
+Relevant commits: `b3e3e51` (snapshot plan/loader), `ef5d597` and `1a6d60d` (migration and strengthened guards), `511dc33` (atomic fulfillment capture), `3b93ea5` (settlement reads snapshot), `6163bff` and `4039958` (tests), `e32c1b0` (API contract tests).
+
+Important compatibility boundary: pre-existing V2 fulfilled orders created before migration 0248 have no trustworthy fulfillment-time snapshot. They are intentionally not backfilled from today's referral graph and will fail closed for new V2 settlement preview until a separately approved historical-evidence resolution exists. No historical order, allocation, reward, settlement, reserve or balance was rewritten.
+
+Status: CODED / NOT TESTED. No Bun execution, populated SQLite/D1 migration run, full authenticated API lifecycle test, or passing exact-HEAD CI is claimed. The held-at-fulfillment → verified-before-preview regression and post-materialization graph mutation cases remain to be exercised against a populated database. V3 remains unchanged and not activated.
