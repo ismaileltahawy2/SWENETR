@@ -146,3 +146,11 @@ Source review also found an asymmetry in request-level idempotency:
 - `tests/order-fulfillment-idempotency.test.ts` covers duplicate cancellation's database effects (one stock restoration and one event) using direct SQL; it does not establish endpoint-level retry success semantics.
 
 **P1 recommendation:** add a stable command idempotency key for acceptance/cancellation or make the already-in-target-state path verify the exact prior event and return an idempotent success. Preserve merchant ownership and never treat a matching state alone as proof that the current caller's operation committed. Add API-level lost-response/retry tests for both commands.
+
+### 2026-11-18 — Journey/order lifecycle boundary cross-check
+
+- Reviewed the order-creation writer, merchant cancellation writer, fulfillment coordinator, and migration 0136 state-machine triggers together.
+- Confirmed the intended atomic sequence in the fulfillment batch: commission allocation; order fulfillment; route fulfilled-evidence insertion bound to the same allocation; session transition to fulfilled; append-only journey event; final fulfillment sentinel. Cancellation similarly requires the cancelled order event and no commission allocation before the journey is cancelled.
+- Added local D1 SQL-body assertions for both terminal branches: cancellation is pre-allocation only; fulfillment requires the fulfilled order, allocation, and matching journey/terminal-hop/path-hash evidence. Added cycle-prevention checks for repeated product/merchant nodes and manufacturing-year continuity.
+- Harness change commit: 66a1de556299b77c957a3d99e5390d38f4d67f7a.
+- This is a static source/harness review only. No runtime test or database execution is claimed.
