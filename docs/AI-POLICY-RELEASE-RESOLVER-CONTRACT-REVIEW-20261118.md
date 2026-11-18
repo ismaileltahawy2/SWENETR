@@ -1,0 +1,113 @@
+# AI Policy Release Resolver — Server Contract and Integration Review
+
+**Date:** 2026-11-18  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Status:** Design review; no resolver source, persistence schema, active route, policy activation or authorization behavior changed.  
+**Depends on:** `AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md`, `AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md`, and the V2 schema/digest source slice.
+
+## 1. Review objective
+
+Define the smallest safe resolver boundary before implementing it. The resolver must return the exact immutable authorization manifest named by a task. It must never turn a missing, unavailable, malformed or mismatched release into permission from the current process-global registry.
+
+The resolver is not an authentication mechanism, tenant authorization mechanism, approval mechanism, or dispatcher.
+
+## 2. Source-confirmed baseline
+
+The current branch source was re-fetched during this review:
+
+| Source | Observed behavior |
+|---|---|
+| `src/lib/ai/capability-registry.ts` | Exports process-global `AGENT_CAPABILITIES`; `authorizeAgentCapability` resolves from a module-level map. Current entries are read/prepare-only and execution-disabled. |
+| `src/lib/ai/server-task-factory.ts` | `createSessionBoundAiTask` selects from the current static registry and emits schema V1 with literal `policyVersion: "commerce-ai-v1"`. |
+| `src/lib/ai/task-authorization.ts` | `authorizeAiTask` parses V1 and calls `authorizeAgentCapability`; it does not resolve the task's policy version to immutable release content. |
+| `src/lib/ai/execution-plan-contract.ts` | V1 plan equality is checked by policy-version string; capabilities are read from the static registry. |
+| `src/lib/ai/action-manifest-contract.ts` | V1 manifest equality is checked by policy-version string; capabilities are read from the static registry. Result remains `dispatchable: false`. |
+| `src/lib/ai/approval-contract.ts` and `task-bound-approval.ts` | Approval evidence and task-bound preflight compare policy-version strings; they do not resolve a historical immutable release. |
+| `src/lib/ai/task-state-ledger.ts` | Persists only V1 envelopes today. It does not accept or persist the new V2 schema. |
+
+Current V2 source files are separate additions: `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` and `deriveAiTaskActionDigestV2`. They do not yet have a production caller, resolver, factory integration or ledger integration.
+
+## 3. Proposed API boundary
+
+The first implementation should be a server-only module with dependency injection. It must not import `AGENT_CAPABILITIES` as an authorization fallback.
+
+Logical types:
+
+- `PolicyReleaseIdentity = { policyReleaseId: string; policyManifestDigest: string }`
+- `ResolvedPolicyRelease = { identity: PolicyReleaseIdentity; manifestSchemaVersion: 1; manifest: CanonicalPolicyManifest; canonicalManifestJson: string }`
+- `PolicyReleaseResolution` is a discriminated union: success with the verified release, or a closed failure reason such as `release_not_found`, `release_unavailable`, `manifest_invalid`, `digest_mismatch`, `unsupported_manifest_schema`, or `identity_mismatch`.
+- `PolicyReleaseRepository` exposes an exact lookup by release ID. The returned row must include the stored digest and canonical manifest bytes. A current-release pointer is a separate method and is called only by a trusted new-task factory, never by authorization of an existing task.
+
+The public resolver operations are:
+
+1. `resolvePolicyRelease(identity)`: fetch exact release ID, parse strict manifest schema, canonicalize using the declared schema version, recompute the domain-separated SHA-256, and require exact equality of both requested ID and stored/recomputed digest.
+2. `resolveCapability(identity, capabilityId)`: call the exact release resolver, then find exactly one capability ID in that verified manifest. Duplicate IDs are invalid at manifest parse time. Return a cloned/immutable capability view or a typed missing-capability failure.
+3. `resolveCurrentPolicyRelease()`: only for trusted server-side creation of new tasks; resolve the pointer once and then resolve its exact immutable identity. The pointer must never be consulted by task authorization, plan validation, approval validation or historical reads.
+
+No resolver result may expose a mutable reference to a process-global manifest object. Prefer frozen/readonly output or a defensive copy.
+
+## 4. Required invariants
+
+1. **Exact pair:** task V2 release ID and digest must both match the repository row and recomputed digest.
+2. **No fallback:** unknown ID, stale pointer, unavailable repository, malformed bytes, unknown schema, digest mismatch or missing capability all fail closed.
+3. **No browser selection:** release ID and digest are selected by trusted server logic. Client-provided values are rejected/ignored at task creation input boundaries; the factory writes them after resolving the active pointer.
+4. **No live alias:** `commerce-ai-v1` is an immutable ID, not a synonym for the latest registry.
+5. **No historical inference:** V1 `policyVersion` cannot be upgraded by guessing a manifest. A compatibility lookup is allowed only when a reviewed immutable mapping exists for that exact identifier; otherwise the task is unresolved.
+6. **No tenant substitution:** policy release resolution does not replace authenticated actor, role, tenant, resource-owner, resource-type, task-window or approval checks.
+7. **No dispatch authority:** resolver output does not change `executionEnabled: false`, mode/risk ceilings or any `dispatchable: false` boundary.
+8. **No mutable cache authority:** a cache may serve only a previously verified immutable ID/digest pair; cache miss or stale content cannot fall back to the current registry.
+9. **No TOCTOU at creation:** a new task reads the current pointer once, resolves that exact release, then stamps ID and digest from the resolved object. It must not separately read ID and digest from two pointer snapshots.
+10. **No partial acceptance:** a manifest is accepted as a whole. Unknown authorization fields or unsupported schema versions reject the entire release.
+
+## 5. Canonical manifest verification requirements
+
+The candidate manifest format already has a documented schema and independent digest. Before resolver source is added, the implementation contract must freeze:
+
+- Exact top-level field order and exact capability field order.
+- Locale-independent ordering for capability IDs, resource types and allowed roles.
+- Duplicate detection before canonicalization.
+- Exact compact UTF-8 serialization, no BOM and no trailing newline.
+- Domain prefix and schema version bytes.
+- Strict rejection of unknown fields, extra authorization fields, malformed enum values, duplicate IDs and non-canonical release identities.
+- Whether descriptions are retained as display metadata while excluded from the authorization digest. This must match the candidate manifest document and cannot be inferred at runtime.
+
+The resolver must verify canonical bytes from the stored manifest; it must not trust a stored digest column by itself.
+
+## 6. Integration order after resolver tests
+
+1. Add resolver types and pure canonical manifest verifier with fixture manifests only.
+2. Add tests for valid release, unknown release, invalid schema, duplicate capability, unknown field, ID mismatch, stored digest mismatch, recomputed digest mismatch, missing capability, unavailable repository and immutable defensive-copy behavior.
+3. Add tests proving that release B becoming current does not alter a task pinned to release A.
+4. Add an explicit test-only resolver for `policy-v1` fixtures. It must be injected in tests and must never be registered as a production alias.
+5. Add a trusted task-factory V2 path that obtains one resolved current release and writes its exact identity. Keep V1 factory behavior and parsing isolated for historical compatibility; do not silently migrate old tasks.
+6. Add V2 authorization preflight that consumes the already resolved task-bound release and validates every capability/resource pair from that manifest, while preserving actor/tenant/owner checks.
+7. Only after the active read/prepare path is covered, version downstream plan, delegation, action-manifest and approval artifacts to carry the exact same release pair. Preserve all V1 canonical bytes and keep all command execution disabled.
+8. Reconcile the D1 persistence design, immutable release/event ledgers, task envelope persistence and Mission DAG before proposing any migration.
+
+## 7. Current hard blockers and human gates
+
+- The `commerce-ai-v1` manifest candidate is **not approved and not active**. Its digest is an integrity value, not owner approval or signature evidence.
+- The V2 task schema/digest implementation has not yet passed Bun tests, TypeScript typecheck, lint or build on this branch.
+- There is no resolver repository contract implemented against D1 or another durable authoritative store.
+- The current task ledger and execution-plan ledger parse V1 only.
+- Downstream plan, delegation, action-manifest and approval artifacts still use V1 policy-version strings.
+- No production/persisted task-row inventory or historical policy-release mapping has been verified.
+
+These blockers do not require stopping design/test-fixture work. They do prohibit activating a candidate, integrating the active authorization path, adding migrations or enabling execution.
+
+## 8. Acceptance gate before active authorization integration
+
+Active integration may be proposed only when all of the following are evidenced on one exact commit:
+
+- V2 schema/digest focused tests pass, including fixed V1 compatibility and V2 golden vectors.
+- TypeScript strict typecheck and lint pass.
+- Resolver canonicalization and fail-closed tests pass.
+- A reviewed immutable release identity is approved separately from its hash.
+- Task factory stamps the resolved release pair server-side and does not accept client overrides.
+- Authorization resolves only the task-bound pair and independently checks identity, tenant, role, owner, resource and task lifetime.
+- Read/prepare-only and non-dispatchable assertions pass.
+- No production D1 mutation, public deployment, merge or activation occurs without the separately required authorization.
+
+## 9. Evidence boundary
+
+This document records a static source review and an implementation contract. It is not a runtime resolver, test result, approval, migration plan approval or permission to activate `commerce-ai-v1`.
