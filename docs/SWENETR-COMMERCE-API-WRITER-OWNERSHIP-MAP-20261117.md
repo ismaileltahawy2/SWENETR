@@ -342,3 +342,55 @@ Acceptance: pending -> accepted -> order event -> fail-closed sentinel.
 - OPEN: effective trigger replacement chronology and complete per-table constraint map.
 - NOT EXECUTED: no migration replay, Bun test, SQLite transaction test, Worker/D1 test, hosted D1 operation or CI run in this pass.
 - UNCHANGED: runtime code, migrations, order/ledger data, commission policy, V1/V2 snapshots and V3 activation state.
+
+## 11. Trigger replacement chronology and effective-definition risks — 2026-11-18
+
+**Scope:** focused chronology across the commerce-related migrations inspected on this branch. This section distinguishes an observed CREATE/DROP history from the effective trigger set after a full migration replay; the latter has not been executed or queried from sqlite_master in this pass.
+
+### Confirmed replacement events
+
+| Migration | Observed operation | Why it matters |
+|---|---|---|
+| 0028 | Drops and recreates `trg_commission_allocation_matches_accepted_order` and `trg_allocated_order_financial_basis_immutable` | The original accepted-order/basis guard definitions are superseded, not merely supplemented. |
+| 0063 | Drops and recreates Association pool-cap and commission-reserve bucket-cap triggers | The later definitions account for the Budget Surplus table in pool conservation. |
+| 0065 | Drops and recreates `trg_commission_allocation_split_rule` | Split validation is versioned; extraction must preserve the currently installed version, not an earlier split definition. |
+| 0102 | Drops and recreates `trg_association_reward_pool_cap_update` | The update cap is expanded to include surplus. |
+| 0104 | Drops and recreates `trg_budget_surplus_referral_cap` | Referral surplus cap definition is replaced with the allocation-wide conservation calculation. |
+| 0121 | Explicitly drops 21 triggers across Budget Surplus, Association, commission reserves and referral rewards/reserves; rebuilds `budget_surplus_entries`; then recreates the dropped trigger set against the rebuilt table | This is a coordinated cross-table trigger suspension/reinstallation window. Every trigger in the explicit drop list must be present after the rebuild, with its replacement body. |
+| 0122 | Drops and recreates both `trg_association_reward_eligibility_insert` and `trg_association_reward_tahawy_eligibility_guard` | Eligibility changes from the earlier generic database guard to the exact canonical-product/three-fulfilled-sales gate. |
+| 0133 | Rebuilds `commission_allocations` using create-copy-drop-rename and recreates a large trigger set on the replacement table | Triggers attached to the dropped table do not survive merely because their names existed before the rebuild. The recreated set in 0133 must be compared against every allocation-table trigger introduced before it; later 0154/0156/0164 add additional guards. |
+| 0176 | Drops and recreates `trg_referral_v3_settlement_commit_guard` | The commit guard is strengthened to cover exact minor-unit and arbitrary-precision TAHAWY source-pool conservation and transfer-origin consistency. |
+| 0177 | Drops and recreates `trg_referral_v3_enrollment_requires_positive_pool` | Enrollment permits a positive cash **or** TAHAWY source pool; the earlier definition is not the final rule. |
+
+### Other inspected additions
+
+- 0153 introduces buyer-paid order snapshot guards on order insert/update/fulfillment.
+- 0154 adds allocation-to-order snapshot matching and fulfilled-order snapshot requirements.
+- 0164 adds the horizontal eligibility snapshot and immutable decision guards.
+- 0166 adds immutable V3 enrollment and evidence-snapshot guards.
+- 0167 adds V3 settlement, transfer, line and legacy-path blocking guards.
+- 0136 adds the order-bound route journey/session/hop/event/fulfilled-evidence state machine.
+- 0068 and 0069 add immutable TAHAWY component and Association reward ledgers; 0104/0121 establish cross-ledger conservation for minor-unit referral pools and Budget Surplus.
+
+### Important distinction: source chronology is not effective-state proof
+
+- `CREATE TRIGGER IF NOT EXISTS` does not replace a prior same-name definition. Only a verified DROP followed by CREATE, or a table rebuild that removes the attached trigger, can establish replacement.
+- A table rebuild can implicitly remove triggers attached to the rebuilt table. It does not establish that every external trigger referencing the table was safely recreated; inspect the migration's explicit drop/recreate list and final database catalog.
+- Migration 0121's source explicitly documents why cross-ledger triggers are dropped before the Budget Surplus table swap and recreated afterward. This is a deliberate dependency boundary and must remain one atomic migration.
+- Migration 0133's allocation-table swap is a second high-risk boundary. A source-only count of trigger declarations is insufficient; compare the pre-0133 effective set, the replacement table's attached triggers, and the post-0133 additions from 0153 onward.
+- Repeated trigger names on the same table must be checked by exact SQL body, not name alone. This is especially important for Association eligibility and V3 settlement commit.
+
+### Required next verification (before any writer extraction)
+
+1. Replay migrations 0001–0246 against a disposable SQLite database using the repository's canonical harness.
+2. Query `sqlite_master` for every trigger attached to or referencing the fulfillment write-set tables; save exact trigger SQL and table association.
+3. Compare the installed catalog against the chronological expected set, including the 0121, 0133, 0122, 0176 and 0177 replacement points.
+4. Add migration-backed assertions for critical trigger presence and exact defining predicates after the full chain.
+5. Only then finalize the statement-builder ownership map and extract pure planners. Do not use migration file order alone as proof of the live/effective trigger set.
+
+### Status
+
+- **SOURCE CHRONOLOGY REVIEWED:** focused CREATE/DROP operations and replacement boundaries listed above.
+- **EFFECTIVE CATALOG NOT VERIFIED:** no full migration replay or sqlite_master inspection was performed in this pass.
+- **NO RUNTIME CHANGE:** no source, migration, database, policy, snapshot, reserve, reward, surplus or TAHAWY record was changed.
+- **NO TEST CLAIM:** no Bun, SQLite, D1 Worker, hosted D1 or CI test was run.
