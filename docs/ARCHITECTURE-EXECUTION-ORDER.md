@@ -1442,3 +1442,7 @@ Before implementing Task Envelope V2 or its digest function, freeze an independe
 
 The golden-vector document now also pins the existing V1 digest fixture at `sha256:338fdf80…d47932b8`, derived from the current V1 canonical projection. The current digest test checks repeatability and output shape but not a fixed expected value. Add this V1 regression assertion in the same test change as the V2 golden-vector test; do not refactor or modify the V1 projection/function. The anchor is independently calculated but not yet executed or asserted.
 
+### P0 — Task Envelope V2 and Action Digest V2 source slice added (2026-11-18)
+
+The separate strict `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` and domain-separated `deriveAiTaskActionDigestV2` are now present alongside unchanged V1 exports. Focused tests were added for release-pair grammar, strict version separation, V1 digest regression, V2 golden digest, capability sorting, resource-order sensitivity, policy-pair binding, correlation-ID omission and hostile accessors. The independent golden vector was rechecked; canonical JSON is 716 bytes and the complete domain-separated input is 742 bytes. This is source/test authoring only: no Bun, typecheck, lint, build, D1 or CI pass is confirmed. Do not integrate the active task factory or authorization routes yet. Next gate is focused execution and TypeScript validation; after fixes, review the immutable release resolver as a separate fail-closed component. V1 historical bytes remain untouched; synthetic test release values do not represent policy approval.
+
