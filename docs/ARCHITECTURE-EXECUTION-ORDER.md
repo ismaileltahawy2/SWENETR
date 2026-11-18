@@ -1486,3 +1486,9 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Added a regression test proving the current V1-only task ledger rejects a V2-shaped envelope without inserting either task row or initial state event. This preserves an explicit fail-closed boundary until a separately reviewed V2 migration exists.
 - Added `docs/AI-TASK-LEDGER-V2-SOURCE-SQL-BOUNDARY-FINDINGS-20261118.md` with confirmed source/SQL boundaries and the next trigger-inventory gates.
 - Test authored, not executed. No DDL, task V2 persistence, plan V2, resolver integration, policy activation, dispatch or deployment.
+### Full task/result/plan SQL trigger inventory — 2026-11-18
+
+- Added `docs/AI-TASK-RESULT-PLAN-SQL-TRIGGER-INVENTORY-20261118.md` covering task state, immutable task identity, result evidence, plan integrity, capability/resource mapping, and the final 0207/0208 plan-guard replacements.
+- Confirmed V2 requires separate explicit SQL branches for task envelope, result schema (0190 is V1-only), and execution plan; it cannot be enabled by changing the task insert alone.
+- Recorded two operational cautions: migration numeric prefixes 0201/0202 are duplicated across different files, and the task-ledger test harness does not establish the final execution-plan migration state.
+- Inventory is static source review only. No migration replay, DDL, runtime V2 support, dispatch or production write occurred.
