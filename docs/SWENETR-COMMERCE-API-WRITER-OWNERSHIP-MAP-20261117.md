@@ -533,3 +533,10 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commit: b2f001a46388565a9ea0951c43319fd4a1295f75.
 - NOT EXECUTED: no local Bun/Wrangler/D1 run and no assertion pass is claimed.
 - Test-harness-only change; no migration, runtime, commission, or ledger behavior changed.
+### 13.4 — Migration 0136 transition-state and hop immutability coverage — 2026-11-18
+
+- Extended local D1 effective-trigger assertions to verify new journey sessions begin unresolved and cannot carry pre-populated order/terminal-hop/path-snapshot state; their starting route must be reusable after restock notification or listing hide.
+- Added exact state-transition assertions for journey events, requiring the event to match persisted session status/order and one of the permitted transitions: initial resolution, order pending, then fulfilled or cancelled.
+- Added body-level checks that journey hops reject UPDATE and DELETE.
+- Commit: 139764c8d26b3d69d58737f520580161384b5305.
+- NOT EXECUTED: these remain static SQL-body assertions in the harness; no local D1/Bun execution or CI pass is claimed.
