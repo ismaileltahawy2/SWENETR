@@ -177,3 +177,39 @@ The current source has one explicit new-order writer for the tree-weighting vers
 - **TEST FILES LOCATED:** `tests/referral-v3-ancestry-batch-guard.test.ts`, `tests/referral-v3-atomic-fulfillment-batch.test.ts`, `tests/referral-v3-fulfilled-order-evidence.test.ts`, and `tests/referral-v3-settlement-writer.test.ts`.
 - **NOT EXECUTED:** no Bun test, SQLite full-suite run, D1 local/remote replay or CI run was performed in this checkpoint.
 - **NO RUNTIME/FINANCIAL CHANGE:** no source code, migration, edge status, order, allocation, snapshot, settlement, reserve or payout was modified.
+
+
+## 12. Referral-edge review/reversal status lifecycle audit (2026-11-18)
+
+### Database state constraints actually present
+
+- `migrations/0066_referral_tree_foundation_and_payout_gates.sql` restricts `referral_tree_edges.status` to `held | verified | rejected | reversed`. It makes ancestry identity/provenance facts immutable and prohibits edge deletion, but it does not define a complete allowed-transition graph for status.
+- `migrations/0087_referral_edge_reversal_immutable.sql` makes `reversed` terminal: any later change away from `reversed` aborts.
+- `migrations/0088_rejected_referral_edge_immutable.sql` makes `rejected` terminal: any later change away from `rejected` aborts.
+- Neither 0087 nor 0088 defines who may perform the transition, the required review evidence, or the allowed transition into the terminal state. The SQL guards only protect the terminal state after it has been written.
+- `migrations/0165_referral_tree_edge_role_at_creation_snapshots.sql` independently freezes the role-at-creation columns. It does not add status-transition authority or a review audit record.
+
+### Runtime writer/read-path findings
+
+- The only `referral_tree_edges` references found in the inspected `src/lib/api/commerce.functions.ts` are two INSERT statements in registration: one inserts a verified edge from a valid active referral code with both role snapshots; the other inserts the invalid-registration sentinel edge with a NULL parent. No UPDATE/DELETE writer appears in that commerce API file.
+- The ancestry loaders and V3 role-bound loader are read-only. They require traversed edges to be `verified`; `held`, `rejected`, and `reversed` make the ancestry unverified and fail closed. V3 also verifies role-at-creation and current role, one-parent cardinality, cycles/depth and terminal-root absence.
+- The V3 in-batch guard rechecks that the same source edges remain `verified` and that no additional parent edge appeared before fulfillment commits.
+- The evidence/settlement snapshot is immutable after capture. A later edge reversal/status change does not rewrite that historical snapshot; a subsequent V3 settlement preparation re-reads source evidence and rejects if it no longer matches the persisted snapshot.
+
+### Architecture gap: status governance is not yet a complete workflow
+
+The current schema prevents reopening rejected/reversed edges and prevents changing their identity or deleting them, but the inspected registration API does not expose a review/reversal command. No authoritative transition writer, reviewer authorization contract, append-only review decision log, reason taxonomy, or compensating-attribution workflow was located in the traced commerce source and migration set. This is a source-inspection finding, not proof that no such mechanism exists anywhere in an external operational system.
+
+Consequences:
+1. Do not add a generic status UPDATE endpoint or permit agents to mutate referral edges directly.
+2. If human review/reversal is required, define a domain command owned by the referral domain. It must authenticate a reviewer, enforce a narrow transition matrix, require reason/evidence, append a decision event, and update the edge status atomically.
+3. The command must reject transitions out of `rejected` or `reversed`; corrections must create a separately reviewed attribution record rather than reopen the terminal edge.
+4. A reversal after fulfillment must not erase or rewrite prior evidence, rewards, or settlement. It must trigger a separately governed compensating-attribution/reconciliation process; the existing terminal triggers on reward/reserve records remain in force.
+5. Add migration-level tests for the full transition matrix and populated legacy edges, plus command-level authorization/idempotency/audit tests and V3 replay tests proving that post-capture reversal is refused without changing the original snapshot or moving funds.
+
+### Evidence boundary
+
+- **SOURCE-TRACED:** status CHECK, edge fact immutability/no-delete, rejected/reversed terminal guards, role snapshot guard, registration INSERTs, read-only ancestry loaders and V3 fulfillment recheck.
+- **NOT FOUND IN TRACED PATH:** an authorized runtime status-transition/review/reversal writer and append-only edge review decision ledger.
+- **NOT EXECUTED:** no Bun, SQLite, D1, hosted environment or CI tests were run for this review.
+- **NO DATA CHANGE:** no referral edge status, ancestry, reward, reserve, settlement or payout was modified.
