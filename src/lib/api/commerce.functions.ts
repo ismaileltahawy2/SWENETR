@@ -239,6 +239,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
                      WHERE episode.merchant_id=r.original_merchant_id
                        AND episode.canonical_product_id=r.canonical_product_id
                        AND episode.status='open')=1
+         AND (SELECT COUNT(*) FROM orders eligible
+              WHERE eligible.merchant_id=r.original_merchant_id
+                AND eligible.status='fulfilled'
+                AND eligible.canonical_product_id=r.canonical_product_id)>=3
          AND (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
               WHERE inventory.owner_id=r.original_merchant_id
                 AND inventory.canonical_product_id=r.canonical_product_id
