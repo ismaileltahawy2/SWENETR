@@ -3238,6 +3238,12 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
     expect(db.query(
       "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-0246-reuse-attempt'",
     ).get()).toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+    expect(db.query(
+      "SELECT status,committed_at FROM commission_referral_settlements WHERE id='settlement-0246-reuse-attempt'",
+    ).get()).toEqual({ status: "preparing", committed_at: null });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-0246-reuse-attempt'",
+    ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
