@@ -87,9 +87,10 @@ Pending is neither pass nor fail. No current local Bun test, typecheck, lint, bu
 2. `docs/ARCHITECTURE-EXECUTION-ORDER.md` still names an older working branch and older PR chain. Its historical phase details remain useful, but its branch/head/PR metadata is stale for this review.
 3. `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` establishes sound change-control and dependency-order rules; it should remain the intake/governance authority.
 4. `docs/SWENETR-MASTER-PLAN.md` preserves the full vision and historical implementation ledger. Some shipped/deployed wording is historical and must be reconciled with the current README and release gate.
-5. `README.md` says full source migration is incomplete and the repository is not deployable. This is the safe current release rule. The Master Plan records an earlier builder deployment whose public paths returned unauthenticated responses; that does not establish current public usability.
-6. `docs/ERROR-TRIAGE.md` and older progress reports contain historical branch and CI states. They must remain dated evidence, not current blockers unless re-confirmed.
-7. PDSE's proposed contract-consumer and UI synchronization records are engineering-tool architecture, not product-domain authority. The core architecture baseline explicitly places PDSE outside SWENETR's product core.
+5. `README.md` and the current release-gate section of `SWENETR-MASTER-PLAN.md` are aligned: full source migration is incomplete, the repository is not deployable, and historical builder deployment claims are explicitly non-current evidence. The historical paths returned unauthenticated responses; this does not establish current public usability.
+6. Root `AGENTS.md` begins with an explicit SWENETR scope notice stating that inherited scroll-scrub/Higgsfield instructions are historical scaffold notes and are not authoritative project instructions. This resolves the apparent scope conflict; the inherited template body must not override SWENETR architecture, but it need not be deleted.
+7. `docs/ERROR-TRIAGE.md` and older progress reports contain historical branch and CI states. They must remain dated evidence, not current blockers unless re-confirmed.
+8. PDSE's proposed contract-consumer and UI synchronization records are engineering-tool architecture, not product-domain authority. The core architecture baseline explicitly places PDSE outside SWENETR's product core.
 
 **Governance gap:** no single short index currently makes it effortless to distinguish current authoritative decisions, superseded decisions, current source evidence, draft designs, test-authored status and exact-head verification across every domain.
 
