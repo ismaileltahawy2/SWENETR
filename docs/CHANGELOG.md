@@ -1,8 +1,8 @@
 ## 2026-11-18 — V2 snapshot edge-provenance guard correction
 
 - Corrected migration 0248's customer-edge insert guard: `referral_tree_edges.rule_version` is edge-creation provenance and must be non-empty text, but must not equal the order's registration weighting-rule version.
-- Added a regression assertion that requires the non-empty provenance check and rejects reintroduction of the cross-namespace equality predicate.
-- Commits: `25c2185` (migration), `5b34167` (test), `c122936` (architecture inventory).
+- Added a regression assertion that requires the non-empty provenance check and rejects reintroduction of the cross-namespace equality predicate, plus an in-memory SQLite fixture that applies migration 0248 and attempts an insert with distinct edge-provenance and order-weighting versions. Both tests are authored, not executed.
+- Commits: `25c2185` (migration), `5b34167` (static test), `43d3238` and `e5fa5f8` (SQLite fixture), `b052f94` (architecture inventory).
 - Status: CODED / NOT TESTED. No Bun execution, full migration-chain pass or exact-HEAD CI pass is claimed. No historical or financial state changed.
 
 ## 2026-11-18 — Exact-HEAD CI failure gate
