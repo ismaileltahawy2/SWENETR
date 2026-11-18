@@ -23,3 +23,8 @@ This pure validator does not persist grants or nonce uniqueness, authenticate ag
 - No task ledger, capability registry, financial logic, commerce writer, payout, owner policy, UI journey, deployment or publication was changed.
 - Local test execution is not claimed. The focused Bun test file is committed; exact-head CircleCI is the required verification source.
 - The next safe stage is a review of V2 contract edge cases and test results, then a complete D3 migration-sequence/trigger audit before any persistence schema is proposed.
+
+
+## V2 scope consistency follow-up — 2026-11-18
+
+A follow-up regression review found that V2 previously checked a delegated capability against the grant's resources but not against the child task's narrowed resource list. The validator now rejects a child capability unless at least one child-scoped resource has a resource type registered for that capability (`capability_resource_mismatch`). Source commit: `9d5d7a6be9d572c12675429b0f20d8713fd8046f`; regression test commit: `6fbce28e8203e0441c5465650a5168c5a67bd32b`. This is a pure-contract hardening only; no persistence or dispatch is added. Test source was fetched after commit but not executed.
