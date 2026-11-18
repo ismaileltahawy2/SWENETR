@@ -1,3 +1,14 @@
+## 2026-11-18 — Immutable V2 vertical fulfillment evidence
+
+- Added a dedicated V2 order/allocation-bound vertical evidence snapshot; it is not the V3 enrollment/snapshot table.
+- Captures merchant and customer role-bound ancestry (including authoritative absence) in the same atomic D1 batch as fulfillment, with an in-batch recheck of edge identity/status/roles and terminal-root completeness.
+- V2 settlement preview now consumes and verifies the stored canonical JSON and SHA-256 instead of rebuilding beneficiaries from current referral edges. Missing or mismatched evidence fails closed. V1 historical resolution remains unchanged; V3 remains separate and disabled.
+- Migration: `0248_referral_v2_vertical_fulfillment_evidence.sql`.
+- Tests added for snapshot construction/loading, principal and evidence rejection, digest mismatch, duplicate rows, migration invariants and API source contracts. Not run locally.
+- Commits: `b3e3e51`, `ef5d597`, `1a6d60d`, `511dc33`, `3b93ea5`, `6163bff`, `4039958`, `e32c1b0`, `ef3b6a9`, `253c67a`.
+- Compatibility gate: pre-0248 V2 fulfilled orders are not backfilled from today's graph and will fail closed for new V2 preview until a separately approved historical evidence-resolution path exists.
+- Status: CODED / NOT TESTED. No Bun, populated DB migration, authenticated API end-to-end, or exact-head passing CI is claimed.
+
 ## 2026-11-18 — Correct V2 fulfillment ancestry preflight order state
 
 - Corrected `loadOrderReferralChannelAvailability` to query the accepted order state during the pre-fulfillment `order_pending` journey phase. The previous mapping queried `orders.status='pending'` while the order was already `accepted`, causing both V2 role-bound ancestry preflight reads to fail closed.
