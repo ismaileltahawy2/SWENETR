@@ -1,3 +1,10 @@
+## 2026-11-18 — Settlement read-back verifies original linkage identities
+
+- Exact materialization read-back now includes settlement/allocation/reserve linkage for reclassification rows and order linkage for tree and horizontal reward rows.
+- Added a source-contract regression covering the linkage projections and expected identities. Authored, not executed.
+- Commits: `7cd9027` (source), `d7878cf` (test), `89f75fe` (architecture inventory).
+- Status: CODED / NOT TESTED. No schema or financial-state change.
+
 ## 2026-11-18 — Fail-closed V3 enrollment read-back during replay
 
 - Fulfilled-order retry now rejects the inconsistent state where a V3 enrollment identity exists but its full policy row cannot be read, rather than falling through to the standard replay allocation path.
