@@ -78,6 +78,31 @@ function validateRecipients(
   }
 }
 
+/**
+ * The order's two principals are excluded from every vertical and horizontal
+ * beneficiary set. A party cannot earn a referral reward on its own order,
+ * even if it appears in the other party's ancestry or route evidence.
+ */
+function assertCrossPrincipalExclusion(input: {
+  orderEvidence: ReferralV3OrderEvidence;
+  verticalMerchantRecipients: readonly ReferralV3Recipient[];
+  verticalCustomerRecipients: readonly ReferralV3Recipient[];
+  horizontalMerchantRecipients: readonly ReferralV3Recipient[];
+}): void {
+  const principals = new Set([input.orderEvidence.merchantId, input.orderEvidence.customerId]);
+  if (principals.size !== 2 || [...principals].some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)) {
+    throw new TypeError("referral order principals must be distinct valid identities");
+  }
+  const allRecipients = [
+    ...input.verticalMerchantRecipients,
+    ...input.verticalCustomerRecipients,
+    ...input.horizontalMerchantRecipients,
+  ];
+  if (allRecipients.some((recipient) => principals.has(recipient.id))) {
+    throw new TypeError("neither order principal may receive a vertical or horizontal referral reward");
+  }
+}
+
 function rewardLinesMinor(
   subpath: "vertical_merchant" | "vertical_customer",
   recipients: readonly ReferralV3Recipient[],
@@ -234,6 +259,7 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
     throw new TypeError("V3 settlement requires a known persisted registration tree weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
+  assertCrossPrincipalExclusion(input);
   const pools = resolveReferralMechanismPoolsV3Minor(input.verticalPoolMinor, input.horizontalPoolMinor, {
     verticalMerchant: input.orderEvidence.verticalMerchant.state,
     verticalCustomer: input.orderEvidence.verticalCustomer.state,
@@ -277,6 +303,7 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     throw new TypeError("V3 TAHAWY settlement requires a known persisted registration tree weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
+  assertCrossPrincipalExclusion(input);
   const pools = resolveReferralMechanismPoolsV3Tahawy(input.verticalPoolTahawy, input.horizontalPoolTahawy, {
     verticalMerchant: input.orderEvidence.verticalMerchant.state,
     verticalCustomer: input.orderEvidence.verticalCustomer.state,
