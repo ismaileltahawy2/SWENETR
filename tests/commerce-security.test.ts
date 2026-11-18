@@ -889,6 +889,10 @@ test("owner referral settlement audit is read-only and checks reserve conservati
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
   expect(handler).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
   expect(handler).toContain("verifyReferralSettlementMaterialization(db,preview,expected)");
+  const exactReadbackIndex = handler.indexOf("if (!await verifyReferralSettlementMaterialization(db,preview,expected))");
+  const aggregateReconciliationIndex = handler.indexOf("const reconciliation = reconcileHeldReferralSettlement({");
+  expect(exactReadbackIndex).toBeGreaterThanOrEqual(0);
+  expect(aggregateReconciliationIndex).toBeGreaterThan(exactReadbackIndex);
   expect(handler).toContain("reconcileHeldReferralSettlement({");
   expect(handler).toContain("reclassifications: reclassificationRows");
   expect(handler).toContain("if (!reconciliation)");
