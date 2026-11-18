@@ -1390,3 +1390,8 @@ After the owner confirmed independent 20% horizontal and 20% vertical pools and 
 ### New-order weighting snapshot correction — 2026-11-18
 
 The active new-order insert explicitly selects V2 (4:2:1); V1 is the migration's compatibility default and only yields 1:2:4:8 for exactly four ancestors. V3 enrollment and settlement currently accept only V1/V2. The confirmed owner rule therefore is not active for new orders. Do not flip the order writer to V1 without resolving whether the chain is capped at four or extends geometrically. Add a distinct immutable policy version and propagate it across order insert, allocation, enrollment, reward, settlement, replay, migration and tests. Preserve all old snapshots. See Sections 7.9 and the versioned rollout design.
+
+
+### Unbounded vertical ancestry weighting — owner decision 2026-11-18
+
+Resolved: weights continue doubling without a policy maximum depth (root-to-nearest executor: 1,2,4,8,16,32,64,...; weight=2^depthFromRoot). Executor excluded. Do not interpret the current 64-level source/loader guards as policy caps or silently truncate a deeper chain. New immutable rule version required; exact BigInt arithmetic, complete ancestry/cycle validation and documented platform resource handling are required. Preserve old V1/V2 snapshots. Remaining financial activation gates: both-party exclusion across every path, absent-mechanism pool transfer disposition, horizontal remainder handling, writer/reader/replay propagation and isolated D1 tests.
