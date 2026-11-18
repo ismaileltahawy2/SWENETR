@@ -616,3 +616,8 @@ Added a Bun SQLite test that applies the complete ordered migration chain, verif
 - Added a cycle regression test; corrected the migration test helper to use the numbered SQL filename pattern and reused the static file reader.
 - Commits: `67aec92`, `8e7d4c6`, `33f0d22`, `74e0643`.
 - All added Bun tests remain authored but unexecuted pending CI/local runtime.
+
+
+#### 11.34 exact-HEAD CI status refresh
+
+Reviewed HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`: CircleCI `ci/circleci: verify` reports `failure` at its linked workflow/job; GitHub Actions has no run for this commit and GitHub check-runs returns zero entries. The connected GitHub status API exposes no failure summary or job log, so the failing step/root cause is unknown. This failure is not attributed to migration 0248 or the new tests without logs. No Bun runtime is installed in the current execution environment, so the suite could not be run locally. Implementation acceptance remains blocked pending CircleCI log access or a successful exact-HEAD run.
