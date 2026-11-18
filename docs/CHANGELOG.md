@@ -1,3 +1,10 @@
+## 2026-11-18 — V2 snapshot ancestry cycle guard
+
+- Added a structural cycle check over the complete root-to-leaf identity sequence and a regression proving cyclic ancestry is rejected.
+- Cleaned the migration test's static file reader and recorded the final test commits.
+- Commits: `67aec92`, `8e7d4c6`, `33f0d22`, `74e0643`, `f7eb19f`.
+- Status: CODED / NOT TESTED.
+
 ## 2026-11-18 — V2 evidence migration-chain regression
 
 - Added a Bun SQLite test to apply the full ordered migration chain and assert migration 0248 installs its table and insert/update/delete guards without backfilling historical rows.
