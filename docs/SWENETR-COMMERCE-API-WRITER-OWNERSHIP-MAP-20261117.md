@@ -140,3 +140,58 @@ The first extraction should be read-only/pure preparation boundaries, not a broa
 - ARCHITECTURE PROPOSAL: domain-owned typed preparation/transaction participants coordinated atomically; no adapters or extracted writers are claimed to exist.
 - NOT EXECUTED: no Bun tests, SQLite/D1 replay, concurrency test, hosted D1 run or CI success is claimed for this audit.
 - NO SOURCE CHANGE: no runtime code, SQL migration, order, allocation, reserve, reward, TAHAWY entry or other financial state was modified.
+
+## 8. Fulfillment coordinator contract — acceptance specification (2026-11-18)
+
+This section converts the domain map in §7 into a reviewable contract. It is a target specification, not an implemented API.
+
+### Command envelope
+
+- Input identity is server-authenticated: order ID, authenticated actor/principal, request idempotency key, and an explicit command intent. Never accept seller, buyer, beneficiary, commission owner, or referral ancestry as trusted caller-supplied facts.
+- The coordinator loads one authoritative order snapshot and its immutable policy, price, currency, product-identity and route snapshots. Every plan must bind to the same order ID and snapshot/version digest.
+- Each domain returns a typed plan with: domain + plan version, source snapshot digest, policy version, deterministic idempotency identity, preconditions, write intents, expected affected-row counts, and post-commit readback predicates.
+- Domain plans are data contracts, not arbitrary SQL supplied by an agent or request. Only trusted server-side domain writers may translate validated plans into D1 statements.
+
+### Required commit invariants
+
+1. One accepted-to-fulfilled transition, one corresponding order event, and one stable fulfillment identity.
+2. Stock consumption/restoration and route terminal evidence must agree with the same order snapshot and transition; no route event may imply fulfillment if the order transition rolled back.
+3. Commission gross basis, rate, rounding, currency, split version and component amounts must be immutable and conserve the commission total exactly. The unresolved referral policy gate blocks changing the current split.
+4. Referral eligibility/evidence, Association exact-identity eligibility, and TAHAWY source amounts must be revalidated by authoritative SQL guards at commit; preflight candidate lists are never authorization.
+5. Every reserve, reward, surplus and held-unit destination must be unique under its documented component/source identity. Cross-component destination reuse must fail without changing settlement/reserve state.
+6. Any failed precondition, unexpected affected-row count, uniqueness conflict, or failed sentinel aborts the entire D1 batch. No partial order fulfillment or partial ledger accrual is accepted.
+7. A successful commit is not acknowledged until exact readback verifies the order transition, event, stock delta, route evidence, allocation, component accruals, reserves, Association rows, TAHAWY rows and surplus rows applicable to that order.
+8. An idempotent retry returns the same committed outcome only after matching the stored request/fulfillment identity and all expected evidence. A conflicting reuse of the key fails closed.
+
+### Domain plan order and ownership
+
+1. Order loads the authoritative snapshot and owns the state transition/event.
+2. Inventory prepares conditional stock effects against the snapshot.
+3. Route prepares journey completion evidence only for the exact route bound to the order.
+4. Commission prepares the gross-sale calculation and immutable component plan from the stored order policy snapshot.
+5. Referral prepares horizontal and vertical evidence plans from authoritative ancestry/route snapshots; it cannot alter commission policy.
+6. Association prepares the exact canonical-product beneficiary/remainder plan; SQL rechecks all eligibility predicates.
+7. TAHAWY prepares integer-unit source rows from the already approved monetary component plan; it cannot change monetary amounts.
+8. The coordinator checks cross-plan identities/conservation, assembles the ordered D1 batch, commits once, and performs domain-owned readback.
+
+### Extraction sequence and parity gates
+
+- **Step A — characterization only:** capture current statement order, bind values, expected row counts, guard predicates and readback queries for one ordinary fulfillment, one routed fulfillment, one Association-eligible fulfillment, one V3-enrolled fulfillment, and each supported retry/terminal case.
+- **Step B — pure planners:** extract deterministic Commission, Referral and Association calculations without SQL writes or changed policy constants. Golden parity tests must prove byte-for-byte/equivalent plan outputs against the current implementation for the same fixtures.
+- **Step C — statement ownership:** move SQL construction behind domain-owned server-only writers while the coordinator retains the exact same single D1 batch and order. Compare generated statement sequence and binds against Step A.
+- **Step D — replay and failure proof:** test failures injected at every statement boundary, repeated requests, conflicting idempotency keys, concurrent fulfillment attempts, route/stock mismatch, stale identity, missing referral evidence and duplicate financial destinations. Assert whole-batch rollback and exact unchanged pre-state.
+- **Step E — operational parity:** exact-SHA CI, local SQLite migration-backed tests and permitted D1-compatible Worker tests. Hosted D1 and production are separate owner-authorized gates.
+
+### Explicit non-goals
+
+- No saga, outbox, asynchronous money posting, or post-fulfillment best-effort callback in this extraction.
+- No new commission split, referral subpath eligibility, weighting version, reserve release, payout, or settlement activation.
+- No direct agent write access and no generic SQL/statement injection interface.
+- No historical order, policy snapshot, route evidence, ancestry snapshot or ledger rewrite.
+
+### Status
+
+- **SPECIFIED:** coordinator envelope, domain ownership sequence, transaction invariants and staged extraction/parity gates.
+- **NOT IMPLEMENTED:** typed plan interfaces, domain transaction participants, extracted SQL writers and coordinator refactor.
+- **NOT TESTED:** no test execution or runtime transaction rehearsal is claimed for this specification.
+- **UNCHANGED:** runtime source, migrations, database state, commission/referral policy and financial ledgers.
