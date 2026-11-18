@@ -216,3 +216,8 @@ Priority: correct role navigation and supplier availability messaging; then expo
 ### 11.1 Checkout disclosure and currency gate — 2026-11-18
 
 The GitHub public order modal source-previews EGP merchant subtotal, 2.5% buyer-paid commission and buyer payable total before the explicit unpaid-order request; it states that no online payment is collected. The server independently recalculates the fee and rejects non-EGP order placement before stock reservation. Therefore EGP disclosure is source-observed but not runtime-accepted, while non-EGP product display must not be mistaken for non-EGP checkout or commission support. Transaction-currency commission remains an unimplemented activation gate for additional currencies. See Section 7.6 of the role journey document.
+
+
+### 11.2 Restock command acceptance gap — 2026-11-18
+
+The restock command updates merchant-owned stock and appends its immutable restock event in one D1 batch; migration 0162 closes the matching open stockout episode via an AFTER INSERT trigger. The inspected migration test covers schema/episode constraints, not the full server command. The inspected test inventory did not show a service-level invocation of `restockMerchantProduct`. Require focused owner-denial, payload mismatch, same-key replay, concurrent identical request, batch failure, event/episode close and next-episode tests before exposing the action in the dashboard. See Section 7.7 of the role journey document.
