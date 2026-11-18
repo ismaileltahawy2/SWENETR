@@ -141,3 +141,8 @@ The isolated resolver schema now constrains capability IDs to canonical lowercas
 
 Capability lookup now additionally requires the exact release object to be present in a module-private `WeakSet` populated only after successful verification. This prevents callers from forging a structurally similar `{ ok: true }` result and passing an unverified manifest into the capability lookup helper. The success wrapper is frozen. A negative test covers caller-forged resolution objects. This remains isolated utility behavior; no authorization route consumes it yet and tests remain unexecuted.
 
+
+### Resolver input and execution-mode hardening — 2026-11-18
+
+Further tightened the resolver boundary: release IDs, capability IDs and resource types have explicit canonical grammars; malformed runtime identity objects fail closed; policy manifests accept only `read` or `prepare` modes and require `executionEnabled: false`. A module-private verified-object set prevents capability lookup from accepting caller-forged resolution objects. Tests cover these negative cases. This remains a pure isolated resolver; no active route or repository adapter consumes it.
+
