@@ -555,3 +555,11 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commits: API `9aebba8dcf5374f24651df1ff03107a5142d3aac`; contract test `36e7d20ffb0a6d68b82e3e84937f031b7a77a700`.
 - **NOT EXECUTED:** the focused test and full suite have not been run in this environment. This is a code change with a source-level regression assertion, not a verified runtime pass.
 - No financial allocation, commission rate, referral distribution, migration, or live data was changed.
+### 13.7 — Route discovery/writer eligibility parity — 2026-11-18
+
+- Continued the source-to-writer comparison across `listPublicStockoutRouteOptions`, `startStockoutRouteJourney` and `appendStockoutRouteJourneyHop`.
+- Two discovery gaps were closed: the initial public route list now requires the original merchant to have at least three fulfilled sales for the exact canonical product; both public listing and journey path resolution now require the original/source product to remain active and not deleted, matching the hop insertion guard.
+- Added source-contract assertions for the three-sale starting-route threshold and active/non-deleted source product condition.
+- Commits: listing sales-threshold parity `9aebba8dcf5374f24651df1ff03107a5142d3aac`; its contract assertion `36e7d20ffb0a6d68b82e3e84937f031b7a77a700`; active-source parity `2e83008041ccd8e163ca931b69986bb67bbf34a6`; contract assertion `7013137e7e124a9fc1c5dc38a53dc967e0490c2d`.
+- **NOT EXECUTED:** contract tests remain unrun in this environment. The commits establish source changes and test assertions, not passing runtime behavior.
+- No commission, referral allocation, ledger, migration or live data changed.
