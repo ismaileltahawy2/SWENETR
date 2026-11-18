@@ -85,3 +85,6 @@ Correction commits: `fcebb19`, `caeee43`, `cd9f40f`, `97f766f`, `02dc076`.
 
 
 A full-chain Bun SQLite migration test has also been added. It applies the ordered project migrations, verifies the V2 snapshot table and insert/update/delete guards, and asserts that migration 0248 leaves the new table empty. It is authored but not yet executed. Commits: `5d248a0`, `902d3b7`, `02f203e`, `8655eee`, `b833c9a`.
+
+
+The V2 snapshot validator also rejects cyclic identity chains, not merely malformed individual edges. A regression test covers a cycle with otherwise valid edge facts. Commits: `33f0d22`, `74e0643`, `f7eb19f`, `ea6e3df`. The test remains unexecuted.
