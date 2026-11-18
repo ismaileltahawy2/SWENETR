@@ -104,3 +104,17 @@ Do not claim historical policy reproducibility based on string equality. Before 
 ## 9. Explicit exclusions
 
 No migration, SQL, source code, runtime authorization, dispatcher, scheduler, external agent invocation, production D1 access, commerce/financial logic, wallet/TAHAWY, payout, merge, deployment or public release is changed or authorized by this document.
+
+
+## 10. Cross-cutting dependency: immutable AI policy releases
+
+The separately documented `docs/AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md` adds a cross-cutting authorization authority. It does **not** add a sixth Mission DAG table and does not change the five-table mission model.
+
+Before D3 persistence is implemented:
+- `ai_missions`, root/child task envelopes, `ai_agent_delegations` and execution plans must bind to the same immutable policy release ID and manifest digest.
+- Grant admission must reject a parent, child, mission or grant whose release ID/digest pair differs.
+- The policy release ledger is a separate global immutable authority; mission membership and delegation events must not duplicate its manifest content.
+- Existing schema-version-1 `policyVersion` strings remain historical identifiers; new versioned envelopes/grants must bind the release digest explicitly.
+- This dependency is independent of the unresolved raw-nonce/digest-only gate (C-03). Both must be resolved before D3 DDL.
+
+The Mission DAG remains five tables; the policy release ledger is a separate shared authorization subsystem.
