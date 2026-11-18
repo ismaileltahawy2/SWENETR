@@ -1474,3 +1474,5 @@ Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md` afte
 
 - Added `aiTaskEnvelopeVersionedSchema` / `AnyAiTaskEnvelope` as a separate V1/V2 union parser, with tests for both accepted versions and rejection of unsupported/stringified versions and mixed policy fields. Existing V1 consumers remain unchanged and the new parser is not wired into the ledger or active authorization. A standalone Node.js script independently rechecked the V2 regex edge cases and golden SHA-256 (716-byte canonical JSON; 742-byte complete input). This does not substitute for Bun tests, typecheck or CI.
 
+- Expanded V2 schema coverage to explicitly test expired task windows and execution-intent gates: V2 execute tasks reject missing idempotency/approval references and accept the structural envelope only when both are present. This remains schema-level validation only; authorization and execution stay disabled.
+
