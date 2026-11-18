@@ -79,3 +79,20 @@ The expected value was calculated independently with Python's standard-library `
 ## Evidence boundary
 
 This is a design-time golden vector, not a Bun test, TypeScript implementation, runtime verification, signature, or policy approval. The fixture must be copied into the eventual V2 digest test and checked against the implementation before any resolver or active authorization integration. Do not use this fixture pair as a production release binding.
+
+## V1 compatibility anchor from the existing digest test fixture
+
+The current `tests/ai-task-action-digest.test.ts` fixture was projected using the exact field order in the existing `deriveAiTaskActionDigest` implementation. Its canonical JSON is:
+
+```json
+{"schemaVersion":1,"taskId":"11111111-1111-4111-8111-111111111111","parentTaskId":null,"principal":{"kind":"human","id":"owner-1"},"tenantId":"tenant-1","intent":"orders.customer.read-own","mode":"read","resourceScope":[{"type":"customer_order","id":"order-1","tenantId":"tenant-1","expectedVersion":null}],"capabilityIds":["orders.customer.read-own"],"policyVersion":"policy-v1","idempotencyKey":null,"approvalRef":null,"createdAt":"2026-11-13T10:00:00.000Z","expiresAt":"2026-11-13T10:05:00.000Z"}
+```
+
+Expected V1 digest (no domain prefix):
+
+```text
+sha256:338fdf804b075f10fc0aed1f7915d5d8668a5369312189b1e6747c80d47932b8
+```
+
+This is a compatibility anchor derived from the existing test fixture and the current V1 projection; it is not yet asserted by the repository test suite and was not executed through Bun. When the V2 digest test is added, first pin this value as a V1 regression assertion without changing the V1 implementation. Canonical JSON length: 499 UTF-8 bytes.
+
