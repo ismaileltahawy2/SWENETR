@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import candidatePolicy from "../docs/ai-policy/commerce-ai-v1.candidate.json";
 import {
   canonicalizePolicyManifestV1,
   policyManifestV1Schema,
@@ -50,6 +51,18 @@ function repositoryFor(record: PolicyReleaseRecord | null, onRead?: () => void) 
 }
 
 describe("immutable policy release resolver", () => {
+  test("recomputes the frozen commerce-ai-v1 candidate golden digest without activating it", async () => {
+    const parsed = policyManifestV1Schema.parse(candidatePolicy.manifest);
+    const canonical = canonicalizePolicyManifestV1(parsed);
+    const input = "SWENETR-AI-POLICY-RELEASE\\nv1\\n" + canonical;
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+    const hex = Array.from(new Uint8Array(bytes), (value) =>
+      value.toString(16).padStart(2, "0"),
+    ).join("");
+    expect(`sha256:${hex}`).toBe(candidatePolicy.manifestDigest);
+    expect(candidatePolicy.recordStatus).toBe("candidate-not-approved-not-active");
+  });
+
   test("accepts an exact immutable release ID and recomputed digest", async () => {
     const record = await makeRecord();
     const result = await resolvePolicyRelease({
@@ -68,6 +81,16 @@ describe("immutable policy release resolver", () => {
       policyManifestDigest: "sha256:" + "a".repeat(64),
     }, repositoryFor(null));
     expect(result).toEqual({ ok: false, reason: "release_not_found" });
+  });
+
+  test("rejects release IDs with trailing noncanonical characters before lookup", async () => {
+    let reads = 0;
+    const result = await resolvePolicyRelease({
+      policyReleaseId: "fixture-policy-v1!",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    }, repositoryFor(null, () => { reads += 1; }));
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
+    expect(reads).toBe(0);
   });
 
   test("rejects malformed release IDs before repository lookup", async () => {
