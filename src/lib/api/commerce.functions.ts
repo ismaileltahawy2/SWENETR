@@ -1098,7 +1098,7 @@ async function loadOrderReferralChannelAvailability(
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
 ): Promise<ReferralChannelAvailabilityEvidence> {
-  const orderStatus = expectedJourneyStatus === "order_pending" ? "pending" : "fulfilled";
+  const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";
   let merchantAncestry = resolveOrderReferralAncestry(executingMerchantId, []);
   let customerAncestry = resolveOrderReferralAncestry(order.customer_user_id, []);
   if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
