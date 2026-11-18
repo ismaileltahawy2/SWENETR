@@ -194,3 +194,10 @@ The implementation sequence is now: (1) golden vector and compatibility anchors 
 
 A strict-termination refinement was also applied to the V2 release-ID and digest regexes: they now require the absolute end of the input, not JavaScript's `$` behavior that can match before a final line terminator. Focused schema cases reject trailing LF on either field. This is part of canonical byte identity, not normalization.
 
+ 
+### Version-discriminated parser addition — 2026-11-18
+
+Added `aiTaskEnvelopeVersionedSchema` and `AnyAiTaskEnvelope` as a separate additive union of the unchanged V1 schema and strict V2 schema. Focused tests cover exact V1/V2 acceptance and reject unsupported numeric versions, stringified versions and mixed V1/V2 policy fields. Existing V1-only consumers remain on `aiTaskEnvelopeSchema`; this parser is not yet wired into task persistence or active authorization.
+
+A standalone Node.js verification also rechecked the V2 release/digest regex behavior and independently recomputed the golden vector: canonical JSON 716 bytes, full input 742 bytes, expected digest `sha256:7de2d0e3…0ece96`. This is a direct script check, not the Bun test suite or TypeScript typecheck.
+
