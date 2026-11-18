@@ -335,6 +335,46 @@ for REQUIRED_SQL in "NEW.status IN ('payable', 'paid')" 'NEW.status IS NOT OLD.s
   }
 done
 
+ALLOCATION_ORDER_BINDING_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
+for REQUIRED_SQL in "status = 'accepted'" 'commission_basis_minor = NEW.gross_minor' 'currency = NEW.currency'; do
+  printf '%s' "$ALLOCATION_ORDER_BINDING_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation accepted-order binding is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_TERMINAL_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_terminal_status_immutable';")"
+for REQUIRED_SQL in "OLD.status IN ('cancelled', 'reversed')" 'NEW.status IS NOT OLD.status'; do
+  printf '%s' "$ALLOCATION_TERMINAL_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation terminal-state guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_CURRENCY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_currency_code_insert';")"
+for REQUIRED_SQL in 'length(NEW.currency) <> 3' "NEW.currency GLOB '*[^A-Z]*'"; do
+  printf '%s' "$ALLOCATION_CURRENCY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation currency guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_SAFE_INTEGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_amounts_exact_safe_integers';")"
+for REQUIRED_SQL in "typeof(NEW.gross_minor) <> 'integer'" 'NEW.gross_minor <= 0' 'NEW.gross_minor > 9007199254740991' 'NEW.referral_tree_share_minor > 9007199254740991' 'NEW.transaction_referral_share_minor > 9007199254740991'; do
+  printf '%s' "$ALLOCATION_SAFE_INTEGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation exact-safe-integer guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_TAHAWY_IMMUTABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_v2_referral_components_immutable';")"
+for REQUIRED_SQL in 'referral_tree_share_minor' 'transaction_referral_share_minor' 'commission_tahawy' 'association_share_tahawy' 'tahawy_rule_version'; do
+  printf '%s' "$ALLOCATION_TAHAWY_IMMUTABLE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: commission/TAHAWY snapshot immutability guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # 0136 route journey event and intent guards: assert immutable append-only facts
 # and exact linkage to the pending/fulfilled order path.
 JOURNEY_EVENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
