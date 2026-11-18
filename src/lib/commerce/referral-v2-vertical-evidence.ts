@@ -31,7 +31,7 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role, treeRuleVersion: RegistrationTreeRuleVersion): boolean {
+function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role): boolean {
   const evidence = path?.evidence;
   if (!evidence || evidence.state === "unverified" || evidence.orderId !== orderId
     || evidence.subjectId !== subjectId || evidence.authoritativeComplete !== true
@@ -90,8 +90,8 @@ export async function buildReferralV2VerticalEvidenceInsertPlan(input: {
   if (![input.orderId,input.allocationId,input.merchantId,input.customerId].every(clean)
     || !["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(input.treeRuleVersion)
     || input.distributionPolicyVersion !== "referral-distribution-v2-dual-vertical-independent-channels"
-    || !isValidPath(input.merchantPath,input.orderId,input.merchantId,"merchant",input.treeRuleVersion)
-    || !isValidPath(input.customerPath,input.orderId,input.customerId,"customer",input.treeRuleVersion)) return null;
+    || !isValidPath(input.merchantPath,input.orderId,input.merchantId,"merchant")
+    || !isValidPath(input.customerPath,input.orderId,input.customerId,"customer")) return null;
 
   const snapshot = {
     schemaVersion: "referral-v2-vertical-fulfillment-evidence-v1",
@@ -176,8 +176,8 @@ export async function loadReferralV2VerticalEvidenceSnapshot(
       || snapshot.treeRuleVersion !== input.treeRuleVersion
       || snapshot.distributionPolicyVersion !== input.distributionPolicyVersion
       || !snapshot.merchantPath || !snapshot.customerPath
-      || !isValidPath(snapshot.merchantPath,input.orderId,input.merchantId,"merchant",input.treeRuleVersion)
-      || !isValidPath(snapshot.customerPath,input.orderId,input.customerId,"customer",input.treeRuleVersion)) return null;
+      || !isValidPath(snapshot.merchantPath,input.orderId,input.merchantId,"merchant")
+      || !isValidPath(snapshot.customerPath,input.orderId,input.customerId,"customer")) return null;
 
     const bindEvidence = (path: ReferralV3RoleAncestryResult, role: Role, subjectId: string): ReferralV3RoleAncestryResult => {
       const evidence: ReferralV3Evidence = {
