@@ -84,7 +84,7 @@ function insertAllocation(db: Database, orderId: string, id: string, versionColu
     .run(...values);
 }
 
-test("0161 preserves historical v1 snapshots and requires exact order-to-allocation-to-reward versions", () => {
+test("0161 preserves historical v1 and explicit V2 snapshot compatibility with exact linkage", () => {
   const db = createDatabaseBeforeVersionMigration();
   try {
     insertOrder(db, "tree-historical-reward-order");
@@ -135,7 +135,7 @@ test("0161 preserves historical v1 snapshots and requires exact order-to-allocat
     expect(db.query("SELECT referral_tree_rule_version FROM commission_allocations WHERE id='tree-legacy-worker-allocation'").get())
       .toEqual({ referral_tree_rule_version: legacy });
 
-    insertOrder(db, "tree-new-order", "registration-tree-v2-parent-double-child");
+    // Explicit V2 compatibility fixture: current placeOrder writes V1; this verifies that a persisted V2 snapshot remains readable and internally consistent.\n    insertOrder(db, "tree-new-order", "registration-tree-v2-parent-double-child");
     expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-new-order'").get())
       .toEqual({ referral_tree_rule_version: "registration-tree-v2-parent-double-child" });
     // A pre-rollout worker omitting the new version field receives the v1 safety
