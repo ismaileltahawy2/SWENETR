@@ -186,3 +186,10 @@ The source-backed control-plane and effect-authority review is recorded in [AGEN
 The inspected agent control-plane API writes agent registry/capability/grant/approval/reviewer/audit/notification tables only; no direct commerce or finance write target was found in that file. Effect preparation and one-shot execution claim do not invoke a provider. The reconciliation path injects a read-only verifier and commits observed evidence; it is not a mutating provider adapter.
 
 **Architecture status:** governed task/effect preparation and verification infrastructure is source-observed; domain-specific commerce/finance adapters and command bridges are not established in the inspected agent source inventory. Keep unsupported effect capabilities disabled. This finding is scoped to the inspected source files and does not certify the entire repository or runtime.
+
+
+### 10.1 Agent task-delivery runtime clarification — 2026-11-18
+
+A follow-up source trace of `dispatchAgentTask`, `claimAgentTask`, `startAgentTask`, `completeAgentTask`, `dispatchReadyMissionTasks` and `src/server.ts` found durable dispatch/lease/state primitives but no complete task-delivery/runtime path in the inspected application entrypoint. The scheduled handler invokes opt-in mission recovery and secret-quarantine cleanup only; it does not dispatch or execute ready tasks. The inspected file-based route inventory contains no explicit workload task-poll/claim/heartbeat/complete transport route.
+
+This does not exclude a separately deployed external worker. Its identity, transport, handler registry, deployment and operational ownership are not established by this repository review. Until documented and verified, agent task runtime readiness remains **NOT ESTABLISHED**; do not describe the platform as autonomously executing tasks.
