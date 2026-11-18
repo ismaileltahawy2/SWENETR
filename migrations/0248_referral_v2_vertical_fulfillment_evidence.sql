@@ -66,6 +66,26 @@ WHEN NEW.id <> 'referral-v2-vertical-evidence:' || NEW.allocation_id
     AND (json_array_length(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds')<>1
       OR json_array_length(NEW.snapshot_json,'$.customerPath.evidence.beneficiaryIds')<>0
       OR json_array_length(NEW.snapshot_json,'$.customerPath.edgeFactsRootToLeaf')<>0))
+  OR EXISTS (
+    SELECT 1 FROM json_each(NEW.snapshot_json,'$.merchantPath.edgeFactsRootToLeaf') edge
+    WHERE edge.type<>'object'
+      OR COALESCE(json_extract(edge.value,'$.ruleVersion'),'')<>NEW.tree_rule_version
+      OR COALESCE(json_extract(edge.value,'$.parentRoleAtCreation'),'')<>'merchant'
+      OR COALESCE(json_extract(edge.value,'$.childRoleAtCreation'),'')<>'merchant'
+      OR COALESCE(json_type(edge.value,'$.id'),'')<>'text'
+      OR COALESCE(json_type(edge.value,'$.parentUserId'),'')<>'text'
+      OR COALESCE(json_type(edge.value,'$.childUserId'),'')<>'text'
+  )
+  OR EXISTS (
+    SELECT 1 FROM json_each(NEW.snapshot_json,'$.customerPath.edgeFactsRootToLeaf') edge
+    WHERE edge.type<>'object'
+      OR COALESCE(json_extract(edge.value,'$.ruleVersion'),'')<>NEW.tree_rule_version
+      OR COALESCE(json_extract(edge.value,'$.parentRoleAtCreation'),'')<>'customer'
+      OR COALESCE(json_extract(edge.value,'$.childRoleAtCreation'),'')<>'customer'
+      OR COALESCE(json_type(edge.value,'$.id'),'')<>'text'
+      OR COALESCE(json_type(edge.value,'$.parentUserId'),'')<>'text'
+      OR COALESCE(json_type(edge.value,'$.childUserId'),'')<>'text'
+  )
   OR NOT EXISTS (
     SELECT 1
     FROM commission_allocations a
