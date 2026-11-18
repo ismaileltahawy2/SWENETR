@@ -112,3 +112,8 @@ Evidence: upstream pinned source URL: https://github.com/cloudflare/workers-sdk/
 ## Harness contract test synchronized — 2026-11-18
 
 The existing `tests/ai-d1-smoke-contract.test.ts` originally asserted the old direct-command shape `--local --config "$CONFIG"`. After centralizing Wrangler calls and adding per-run `--persist-to`, that assertion became stale and would reject the intended wrapper. Commit `7e59330a2350c654bc3ade87cae7498fb673adba` updates the test to assert: one centralized Wrangler D1 command wrapper; a fresh `mktemp -d` persistence directory; cleanup trap; `--local --persist-to "$D1_PERSIST_DIR" --config "$CONFIG"`; no remote/preview flags; and fail-closed script guards for both persistence and test config. The test source was fetched after commit; it was not executed.
+
+
+## Migration ordering regression test added — 2026-11-18
+
+Added `tests/migration-order-contract.test.ts` (implementation commit `ab0e7ba2dc511aae26d73c6e3796ebd06bd2adac`, formatting follow-up `524f229ef4f75a7d2f5a207b57252b4d55377955`). It asserts that every checked-in migration filename has a zero-padded numeric prefix of at least four digits and that the SQLite fixture's lexical filename order equals Wrangler's numeric-prefix/lexical-tie comparator. This protects the current 214-file ordering equivalence against future unpadded or wider-prefix additions. Source was fetched after commit; Bun test was not run.
