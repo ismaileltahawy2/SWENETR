@@ -1384,3 +1384,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Extended V2 child scope validation in commit `9b5ee286ed3b2173231d6422b2b1a4e0bd5ee64a`: every child resource must be covered by at least one registered child capability, complementing the prior check that every child capability has a compatible child resource. Regression test `feafff9d557294c930f8915f209a347374652d83` covers orphan resource rejection. Together with `9d5d7a6` and `6fbce28`, both mismatch directions are guarded. Source inspected; Bun tests not run.
+
+
+- Resolved the main referral-writer path ambiguity at exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`: the complete non-truncated tree has the SQLite writer test importing `src/lib/commerce/referral-settlement-writer.ts`, but that source path is absent; `package.json` includes the test via `bun test tests/*.test.ts`. This is a confirmed static source/test mismatch and expected module-resolution risk, not an executed test failure. Do not transfer the architecture writer as a standalone file. Evidence appended to `docs/BRANCH-SEMANTIC-OVERLAP-INVENTORY-SLICE1-20261118.md`.
