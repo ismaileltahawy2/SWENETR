@@ -12,6 +12,9 @@ import {
   resolveReferralPolicyV3Tahawy,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
+  REFERRAL_DISTRIBUTION_POLICY_V2,
+  resolveReferralDistributionMinorShares,
+  resolveReferralDistributionTahawyShares,
 } from "../src/lib/commerce/referral-channel-allocation";
 
 describe("referral channel allocation", () => {
@@ -259,4 +262,45 @@ test("V3 TAHAWY broad-mechanism transfer truth table conserves the complete refe
       }
     }
   }
+});
+
+
+describe("V2 independent referral distribution policy", () => {
+  test("preserves both source pools regardless of the other channel's availability", () => {
+    const availabilityStates = [false, true];
+    for (const treeAvailable of availabilityStates) {
+      for (const transactionAvailable of availabilityStates) {
+        for (const evidenceVerified of availabilityStates) {
+          expect(resolveReferralDistributionMinorShares(
+            REFERRAL_DISTRIBUTION_POLICY_V2, 200, 200,
+            { treeAvailable, transactionAvailable, evidenceVerified },
+          )).toEqual({ referralTreeShareMinor: 200, transactionReferralShareMinor: 200 });
+        }
+      }
+    }
+  });
+
+  test("preserves both TAHAWY source pools without cross-channel transfer", () => {
+    const availabilityStates = [false, true];
+    for (const treeAvailable of availabilityStates) {
+      for (const transactionAvailable of availabilityStates) {
+        for (const evidenceVerified of availabilityStates) {
+          expect(resolveReferralDistributionTahawyShares(
+            REFERRAL_DISTRIBUTION_POLICY_V2, 20_000_000_000n, 20_000_000_000n,
+            { treeAvailable, transactionAvailable, evidenceVerified },
+          )).toEqual({
+            referralTreeShareTahawy: 20_000_000_000n,
+            transactionReferralShareTahawy: 20_000_000_000n,
+          });
+        }
+      }
+    }
+  });
+
+  test("rejects unsafe minor-unit pools instead of allowing lossy arithmetic", () => {
+    expect(() => resolveReferralDistributionMinorShares(
+      REFERRAL_DISTRIBUTION_POLICY_V2, Number.MAX_SAFE_INTEGER, 1,
+      { treeAvailable: true, transactionAvailable: false, evidenceVerified: true },
+    )).toThrow(RangeError);
+  });
 });
