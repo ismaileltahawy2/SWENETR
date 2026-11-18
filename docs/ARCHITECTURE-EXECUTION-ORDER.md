@@ -1337,3 +1337,8 @@ The 2026-11-18 architecture inventory is the navigation and readiness index. It 
 ### Atomic order command boundary — 2026-11-18
 
 The source-backed `updateOrderStatus` command boundary and safe extraction contract are documented in [UPDATE-ORDER-STATUS-ATOMIC-COMMAND-BOUNDARY-20261118.md](./UPDATE-ORDER-STATUS-ATOMIC-COMMAND-BOUNDARY-20261118.md). Preserve one atomic D1 fulfillment batch while extracting typed/read-only domain planners. Do not split order, allocation, route evidence, reserves, referral or Association writes into independent batches. This is a source-review design only; no code or runtime test changed.
+
+
+### Agent-to-domain authority gate — 2026-11-18
+
+Before enabling autonomous commerce or financial effects, apply [AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md](./AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md). Agent identity, capability authorization, approval, effect intent, execution claim and verifier evidence are separate stages; none alone authorizes a business ledger write. Every active effect requires a typed server-only command owned by the target bounded context, exact tenant/resource scope, idempotent transaction boundary, independent evidence, recovery semantics and tests. Keep effects disabled when the bridge is absent.
