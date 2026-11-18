@@ -30,6 +30,8 @@ test("route-aware order retries must preserve the same route identity", () => {
   expect(api).toContain("matchesOrderPlacementRequest(concurrent, {");
   expect(api).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
   expect(api).toContain("stockoutJourneyId: data.journeyId ?? null");
+  expect(api).toContain("if (data.stockoutRouteId && !data.journeyId)");
+  expect(api).toContain("يجب إنشاء رحلة موثقة والتحقق من جميع مراحل المسار قبل ربطه بالطلب.");
 });
 
 
