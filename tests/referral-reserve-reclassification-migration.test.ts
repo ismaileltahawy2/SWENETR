@@ -837,6 +837,24 @@ test("shared referral settlement writer commits the complete reserved pool in on
       .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
     expect(db.query("SELECT status FROM commission_reserves WHERE id='writer-reserve'").get())
       .toEqual({ status: "reserved" });
+
+    // A duplicate invocation must fail on the immutable settlement identity;
+    // the failed batch must not append duplicate ledger or destination rows.
+    await expect(writeReferralSettlementMaterialization(createD1BatchAdapter(db) as never, {
+      allocationId: "writer-allocation",
+      orderId: "writer-order",
+      reserveId: "writer-reserve",
+      currency: "EGP",
+      referralDistributionPolicyVersion: "referral-distribution-v1-customer-tree-channel-fallback",
+    }, materialization)).rejects.toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='writer-allocation'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id='writer-allocation'").get())
+      .toEqual({ count: 2 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='writer-allocation' AND bucket_key='referral'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='writer-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
   } finally {
     db.close();
   }
