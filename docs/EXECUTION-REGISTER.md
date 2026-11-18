@@ -1372,3 +1372,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Corrected stale master-plan CI note: current `.circleci/config.yml` explicitly includes the architecture branch in the Cloudflare/ledger allow-list. It runs Worker build, transport verification and HTTP-RPC security in the conditional block; transport verification also runs unconditionally later. The 2026-11-14 statement that this branch skipped those checks is superseded by the 2026-11-18 correction appended to `docs/SWENETR-MASTER-PLAN.md`. Current exact HEAD status at inspection was pending; no pass claimed.
+
+
+- Updated `tests/ai-d1-smoke-contract.test.ts` in commit `7e59330a2350c654bc3ade87cae7498fb673adba` to match the isolated D1 wrapper: fresh temp persistence directory, EXIT cleanup, `--local --persist-to --config`, no remote/preview flags, and required fail-closed guard strings. This corrects the old test assertion that expected the pre-wrapper direct command. Source inspected; test not run.
