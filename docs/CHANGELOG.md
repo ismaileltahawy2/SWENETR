@@ -1,7 +1,13 @@
+## 2026-11-18 — Separate edge-provenance and weighting-rule versions
+
+- Corrected the V2 snapshot validator and migration guard after confirming that `referral_tree_edges.rule_version` records edge-creation provenance, while `orders.referral_tree_rule_version` selects the weighting algorithm. They must not be compared for equality.
+- Snapshot stores and verifies both independently; regression tests cover a valid edge-provenance version that differs from the order weighting version and reject a rule-version list inconsistent with its edge facts.
+- Commits: `fcebb19`, `caeee43`, `cd9f40f`, `97f766f`.
+
 ## 2026-11-18 — V2 vertical snapshot validation hardening
 
 - Standard V2 fulfillment now snapshots both vertical paths for every fulfilled V2 order, including zero-rounded referral pools.
-- Snapshot construction/loading validates unique and continuous edge identities, both role-at-creation facts, and exact agreement between each edge rule version and the order's tree-weighting rule. The migration insert guard also checks serialized role/rule facts.
+- Snapshot construction/loading validates unique and continuous edge identities and both role-at-creation facts. Edge-creation provenance versions are preserved and checked against the captured edge facts, separately from the order-bound weighting-rule version; these are distinct namespaces. The migration insert guard checks serialized role/provenance facts.
 - V2 settlement snapshot loading queries the immutable V2 snapshot table only; it does not query current referral edges. The separately enrolled V3 preview path remains distinct.
 - Commits: `011cb90`, `7d90b64`, `92135cc`, `282b091`, `590074d`, `ca457c1`, `f948d4f`, `53deb6d`, `326ebf8`.
 - Minimal SQLite/JSON1 fixture checks accepted the migration table/trigger shape, valid absence evidence and append-only guards. Full migration-on-project-schema, Bun tests and authenticated API lifecycle remain untested.
