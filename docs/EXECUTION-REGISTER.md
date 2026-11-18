@@ -1512,3 +1512,4 @@ Refined `docs/AI-POLICY-RELEASE-REPOSITORY-ADAPTER-CONTRACT-20261118.md`: future
 - Combined GitHub status: `ci/circleci: verify = pending` at the time checked. Pending is not a pass; no retry was initiated.
 - Source/test/doc files were re-fetched from this exact branch after the changes. No Bun tests, typecheck, lint, build, D1 migration replay or hosted D1 verification was executed.
 - Runtime resolver integration, policy approval/activation, dispatch, merge and deployment remain untouched.
+- Follow-up after recording the checkpoint: the execution-register update created new exact HEAD `ca62c5602672a487dc767a3f2e2f1a6675b7649f`. Its combined-status lookup returned no status records at lookup time. This is **unknown/not reported**, not a pass; the previously observed Pending status belongs to the prior HEAD `fa6509364adbd5060c7fa7a7343a153423c1a691`.
