@@ -105,3 +105,12 @@ Any failed guard rejects the whole batch. The service must reload authoritative 
 ## 7. Verification statement
 
 This artifact records source inspection and architecture analysis only. No runtime source, migration, database, financial record, production configuration or deployment was changed. No tests were run as part of this audit. CircleCI success on the inspected PR head is a separate CI observation and is not evidence that the mission/delegation features described here are implemented.
+
+
+## V2 child capability/resource binding correction — 2026-11-18
+
+A focused source review found a missing cross-field invariant in `validateAgentDelegationV2`: it verified that each delegated capability was compatible with at least one resource in the grant, but did not verify that each capability retained by the child task was compatible with at least one resource in the child's own `resourceScope`. A child could therefore retain an allowed capability while narrowing its resource list to a different resource type. This was not an execution bypass—the validator still returns `dispatchable: false` and the agent authorization/persistence path remains unconnected—but it admitted an internally inconsistent child contract.
+
+Fixed in source commit `9d5d7a6be9d572c12675429b0f20d8713fd8046f`: after registered capability validation, every capability actually declared by the child must match at least one resource type in the child resource scope. A dedicated regression case was added in test commit `6fbce28e8203e0441c5465650a5168c5a67bd32b`, constructing a valid parent/grant with order and inventory capabilities while the child retains both capabilities but only the order resource; expected decision is `capability_resource_mismatch`.
+
+Both files were fetched again after their commits and the new source branch and test case were confirmed present. The focused Bun test was not run. Exact-head CI remains the required acceptance evidence. This does not implement grant persistence, nonce uniqueness, revocation, child admission, agent authentication, mission DAG persistence or dispatch.
