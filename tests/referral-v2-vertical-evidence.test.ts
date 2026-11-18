@@ -147,3 +147,19 @@ test("V2 evidence migration binds snapshots to fulfilled V2 orders and prevents 
   expect(migration).toContain("trg_referral_v2_vertical_evidence_no_delete");
   expect(migration).not.toContain("commission_referral_v3_evidence_snapshots");
 });
+
+
+test("V2 vertical snapshot rejects ancestry edges created under a different tree rule", async () => {
+  const mismatched = {
+    ...input,
+    merchantPath: {
+      ...input.merchantPath,
+      edgeFactsRootToLeaf: input.merchantPath.edgeFactsRootToLeaf.map((edge) => ({
+        ...edge,
+        ruleVersion: "registration-tree-v2-parent-double-child",
+      })),
+      ruleVersions: ["registration-tree-v2-parent-double-child"],
+    },
+  };
+  expect(await buildReferralV2VerticalEvidenceInsertPlan(mismatched)).toBeNull();
+});
