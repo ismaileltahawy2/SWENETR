@@ -1,3 +1,10 @@
+## 2026-11-18 — Settlement writer success and rollback coverage
+
+- Added a populated SQLite success-path test for the shared production settlement writer: it writes both referral components into one Budget Surplus destination, commits the settlement header, and reconciles the full 400-minor-unit reserve while keeping it reserved.
+- Retained the failure-path test proving an over-cap reclassification rolls back the preparing header and leaves no partial ledger rows.
+- Both tests call the production writer helper used by the owner API; they do not yet exercise the authenticated API handler or full evidence/replay/audit lifecycle.
+- Status: CODED / NOT TESTED locally; CI remains required.
+
 ## 2026-11-18 — Shared referral settlement writer
 
 - Extracted the owner API's settlement SQL batch into `src/lib/commerce/referral-settlement-writer.ts` and routed the production API through that shared helper.
