@@ -321,3 +321,16 @@ The owner policy is confirmed in Section 7.8. A follow-up source read of `regist
 Required next steps: determine the four-level cap/extension rule and cross-pool absent-path disposition; inventory all snapshot writers and readers; design a new immutable weighting-policy version or formally prove the existing V1 version is semantically identical for all permitted chain depths; implement both-party exclusion in evidence and route eligibility; define minor-unit residual handling; add unit, populated-migration, replay, idempotency, and isolated D1 tests. No financial code, migration, ledger, reserve, or payout changed.
 
 Status: SOURCE-OBSERVED / OWNER POLICY DOCUMENTED / IMPLEMENTATION BLOCKED ON REMAINING SEMANTIC GATES.
+
+
+### Snapshot writer/reader inventory — 2026-11-18 follow-up
+
+A targeted read of migration `0161_registration_tree_weighting_version_snapshots.sql`, `commerce.functions.ts`, the legacy settlement planner/evidence validator, and V3 enrollment/replay code establishes:
+
+- New order placement in `commerce.functions.ts` explicitly writes `REGISTRATION_TREE_RULE_V2` (4:2:1), while migration 0161 defaults omitted version values to V1 (1:2:4 for a three-level chain). The V1 default is a historical compatibility default, not the currently selected new-order policy.
+- Fulfillment copies the order's persisted tree rule into the commission allocation; replay checks order/allocation equality. The legacy settlement evidence validator requires the order, allocation and attribution versions to match, and the legacy settlement planner dispatches using the persisted version.
+- The legacy compatibility settlement entry point and `referral-distribution.ts` deliberately pin V1. Explicit versioned planner/attribution entry points exist, but callers must provide the persisted version.
+- V3 enrollment writer and migration 0166 accept only V1 and V2; V3 settlement reads the enrollment snapshot and passes it into the planner. The V3 planner independently accepts only V1/V2 and uses the same geometric allocator for merchant/customer vertical subpaths.
+- Therefore the current new-order writer selects 4:2:1, directly conflicting with the owner's confirmed 1:2:4:8 direction. V1 happens to yield 1:2:4:8 at exactly four ancestors but is not equivalent for all chain lengths. Do not simply switch new orders to V1 or relabel old V2 records; first define the four-level/longer-chain semantics and create a distinct future policy version with a complete migration/writer/reader/replay path.
+
+No application code, migration, order, allocation, reward, settlement, reserve or ledger was changed. No tests were run.
