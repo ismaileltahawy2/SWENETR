@@ -6680,3 +6680,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Confirmed V3 equal horizontal shares send integer residual to Budget Surplus, while legacy compatibility code reports residual as undistributed.
 - Documented these source-policy gaps and blocked financial activation pending chain-depth, fallback, both-party exclusion, rounding, snapshot/replay, and D1 test contracts.
 - No code, migration, financial record, reserve or payout changed; no tests were run.
+
+
+### 2026-11-18 — New-order tree-version propagation inventory
+
+- Read migration 0161, new-order insert and fulfillment/replay sections in `commerce.functions.ts`, legacy settlement planner/evidence validator, V3 enrollment writer, V3 planner and migration 0166.
+- Confirmed new orders explicitly snapshot V2 (4:2:1); migration 0161 defaults omitted values to historical V1; fulfillment copies order version into allocation; legacy settlement/replay validates equality and dispatches by persisted version.
+- Confirmed V3 enrollment/migration and V3 planner accept only V1/V2. V1 gives 1:2:4:8 only for exactly four ancestors; V2 is 4:2:1.
+- Documented that the current new-order policy conflicts with the owner's confirmed 1:2:4:8 direction. No simple V1 switch is safe until four-level cap versus extended geometric depth is defined.
+- No code, migration, order, allocation, reward, settlement, reserve or ledger changed. No tests were run.
