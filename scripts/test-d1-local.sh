@@ -462,6 +462,25 @@ for REQUIRED_SQL in "s.status = 'resolved'" 'h.journey_id = s.id' 'h.route_id = 
   }
 done
 
+# Event records are append-only; assert the effective UPDATE/DELETE guards, not names alone.
+for SPEC in 'trg_stockout_route_chain_event_no_update|journey events are append-only' 'trg_stockout_route_chain_event_no_delete|journey events are append-only'; do
+  TRIGGER="${SPEC%%|*}"
+  EXPECTED="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$BODY"
+  printf '%s' "$BODY" | grep -Fq "$EXPECTED" || {
+    echo "D1 smoke check failed: journey event guard $TRIGGER does not enforce append-only records" >&2
+    exit 1
+  }
+done
+
+# Fulfilled evidence must bind the same journey, terminal hop, route, order, allocation and immutable path hash.
+for REQUIRED_SQL in 's.terminal_hop_id = h.id' 's.path_snapshot_sha256 = NEW.path_snapshot_sha256' 'i.terminal_hop_id = h.id' 'h.route_id = NEW.route_id' 'a.order_id = o.id' 's.status = '"'"'order_pending'"'"''; do
+  printf '%s' "$JOURNEY_EVIDENCE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: fulfilled evidence guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
 JOURNEY_INTENT_IMMUTABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_immutable';")"
 for REQUIRED_SQL in 'NEW.journey_id IS NOT OLD.journey_id' 'NEW.terminal_hop_id IS NOT OLD.terminal_hop_id' 'NEW.path_snapshot_sha256 IS NOT OLD.path_snapshot_sha256'; do
   printf '%s' "$JOURNEY_INTENT_IMMUTABLE_SQL" | grep -Fq "$REQUIRED_SQL" || {
