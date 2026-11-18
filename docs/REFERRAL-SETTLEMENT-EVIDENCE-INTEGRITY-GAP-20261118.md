@@ -47,3 +47,20 @@ The same trace found a second, directly related mismatch in `loadOrderReferralCh
 The preflight query mismatch has been corrected: `loadOrderReferralChannelAvailability` now maps `order_pending` to the actual order status `accepted`. The API source-contract regression in `tests/commerce-security.test.ts` asserts that mapping and both role-loader calls. Commits: `14407ab` and `cc361e1`.
 
 The immutable snapshot requirement remains open. The query correction must not be treated as a substitute for capturing both validated vertical paths in the same fulfillment batch, or as permission for settlement to rebuild a later recipient set.
+
+
+## Implementation update — 2026-11-18
+
+The V2 vertical snapshot correction is now coded on the working branch:
+
+- Migration 0248 creates a dedicated `commission_referral_v2_vertical_evidence_snapshots` table. It is separate from the V3-only evidence table, binds the snapshot to the exact fulfilled order/allocation, merchant/customer principals, tree rule and V2 distribution policy, and rejects update/delete.
+- `referral-v2-vertical-evidence.ts` builds a canonical, SHA-256-bound insert plan from the two accepted-order role preflights and loads/verifies that exact snapshot later.
+- The standard V2 fulfillment branch appends the snapshot insert and a role-ancestry batch recheck to the same D1 batch as the order fulfillment transition.
+- V2 settlement preview now reads the persisted snapshot and fails closed if it is absent, duplicated, incorrectly bound, non-canonical or has a digest mismatch. It no longer rebuilds the V2 recipient paths from live referral edges.
+- V1 remains on its historical customer-only loader. The opt-in V3 flow and its separate table were not changed or enabled.
+
+Implementation commits: `b3e3e51`, `ef5d597`, `1a6d60d`, `511dc33`, `3b93ea5`, `6163bff`, `4039958`, `e32c1b0`.
+
+**Not yet proven:** no local Bun tests, migration execution against populated SQLite/D1, or authenticated API end-to-end lifecycle test has run. The critical race regression (edge held at fulfillment, verified later) and post-materialization mutation must still be tested on a populated database. CI must pass on the exact final HEAD before acceptance.
+
+**Historical safety:** no snapshot is synthesized for old fulfilled V2 orders from current graph state. Such rows have no fulfillment-time snapshot and are intentionally rejected by the new V2 preview until a separately approved evidence-resolution path exists. No historical financial or order data was modified.
