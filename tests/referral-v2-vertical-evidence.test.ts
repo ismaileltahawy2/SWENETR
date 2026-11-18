@@ -294,6 +294,10 @@ test("migration 0248 accepts edge provenance distinct from the order weighting r
     const count = db.query("SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots")
       .get() as { count: number };
     expect(count.count).toBe(1);
+    expect(() => db.query("UPDATE commission_referral_v2_vertical_evidence_snapshots SET snapshot_sha256=? WHERE allocation_id=?")
+      .run("f".repeat(64), "allocation-1")).toThrow("V2 vertical fulfillment evidence snapshots are immutable");
+    expect(() => db.query("DELETE FROM commission_referral_v2_vertical_evidence_snapshots WHERE allocation_id=?")
+      .run("allocation-1")).toThrow("V2 vertical fulfillment evidence snapshots are append-only");
   } finally {
     db.close();
   }
