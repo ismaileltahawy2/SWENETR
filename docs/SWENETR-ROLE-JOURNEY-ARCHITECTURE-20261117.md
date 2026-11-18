@@ -278,48 +278,30 @@ Required focused service-level acceptance tests:
 Status: schema/trigger constraints are source-tested; the server command end-to-end contract is NOT TEST-VERIFIED in the inspected test inventory.
 
 
-### 7.8 Critical commission/referral pool source-policy mismatch — 2026-11-18
+### 7.8 Owner-confirmed referral pools and eligibility — 2026-11-18
 
-**This is a policy reconciliation blocker. No financial code was changed.**
+**Owner clarification received 2026-11-18; this resolves the prior 20%-versus-40% referral-pool ambiguity.** The commission remains allocated as 50% project, 20% horizontal referral, 20% vertical referral, and 10% Association. The two referral mechanisms are independent pools; the earlier interpretation of a single 20% total referral pool was incorrect.
 
-Source observations:
-1. `src/lib/commerce/commission-allocation.ts` defines `FIXED_COMMISSION_RULE_VERSION = commission-split-v2-50-20-20-10` and assigns 50% project, 20% registration tree, 20% transaction referral, 10% Association.
-2. `src/lib/commerce/referral-channel-allocation.ts` V3 mechanism functions accept separate vertical and horizontal source pools and transfer an absent mechanism's pool to the sole remaining mechanism. They conserve the sum of the two input pools; they do not determine or reduce the total referral pool.
-3. The inspected fulfillment handler in `src/lib/api/commerce.functions.ts` calculates `baseAllocation` from the fixed 50/20/20/10 split. On V3 enrollment it records the original `baseAllocation.referralTreeShareMinor` and `baseAllocation.transactionReferralShareMinor` as the vertical/horizontal source pools. Thus V3 transfers can redistribute those pools but cannot convert a 40%-of-fee combined referral allocation into a 20%-of-fee combined referral allocation.
-4. The replay verifier and settlement evidence continue to validate the fixed split rule version and the source pools against the original 20% + 20% components.
-5. Existing tests explicitly assert conservation of the 50/20/20/10 split and the legacy two-channel 10% + 10%/full-sole-path behavior. These are valid for their declared historical rule versions but do not prove conformity with the later owner clarification.
+**Horizontal referral — 20% of the commission**
+- Applies to a transaction routed from one merchant to another, whether initiated by a merchant or by system rerouting to save the transaction.
+- The horizontal pool is shared equally among eligible merchant referrers/participants in that transaction's referral route.
+- A merchant or customer who is a party to the underlying transaction is not eligible to receive horizontal or vertical referral commission for that transaction.
+- Horizontal referral is transaction-route attribution, not a customer referral-code mechanism. There are no horizontal customer referrals.
 
-Policy conflict requiring owner confirmation:
-- Earlier persisted policy: 50% project / 20% registration tree / 20% transaction referral / 10% Association (40% total across the two referral components).
-- Later owner clarification: 20% total referral pool, divided into 10% customer path and 10% merchant path, with no horizontal customer referrals and transaction routing performed by merchants. The customer path is not the same thing as the merchant registration tree unless the owner explicitly says so.
-- Existing source and tests encode the earlier four-component split. The V3 "sole available mechanism" feature only reallocates its supplied inputs and does not resolve this total-pool discrepancy.
+**Vertical referral — 20% of the commission**
+- Split into two independent 10% pools, one associated with each transaction party's account/referral tree.
+- For each party's 10% pool, eligible ancestors are weighted root-to-nearest-executor as 1:2:4:8: the root receives weight 1; the next ancestor weight 2; then 4; and the first level above the transaction executor receives weight 8.
+- The customer or merchant who is a party to the transaction is excluded from receiving either vertical or horizontal referral commission for that transaction.
+- The policy therefore supersedes the earlier 1:2:4 target and rejects 4:2:1 for future activation. The 1:2:4:8 rule must receive a distinct immutable policy version.
 
-Required human decision before financial implementation:
-A. Confirm whether the new 20% total referral pool replaces the old 20% + 20% tree/transaction components, leaving 50% project and 10% Association unchanged (which implies a 20% residual component must be explicitly defined or removed and the full fee must still sum to 100%); OR
-B. Confirm that the old 50/20/20/10 four-component split remains authoritative and clarify how the later 10% customer + 10% merchant rule maps onto those existing components.
+**Implementation boundaries still requiring design, not owner-policy reinterpretation**
+1. Preserve all historical order/enrollment snapshots, settled rewards, ledger entries and replay behavior under their original versions; never rewrite them to 1:2:4:8.
+2. Inventory every snapshot writer, allocation reader, replay verifier and settlement consumer before implementing the new version.
+3. Specify deterministic behavior where a vertical tree has fewer than four eligible ancestors, where an ancestor is also a transaction party, or where one side has no eligible ancestor. Do not invent a fallback recipient or redirect an unallocated vertical pool to the horizontal pool (or vice versa) without an explicit policy.
+4. Specify deterministic behavior where no eligible horizontal referrer remains after excluding transaction parties; do not silently redirect that pool.
+5. Define integer minor-unit rounding and residual assignment for both equal horizontal shares and weighted vertical shares; prove exact conservation.
+6. Add unit, replay, idempotency and isolated D1 integration tests for new-version enrollment and settlement, while retaining historical-version replay tests.
 
-Do not guess a residual 20%, repurpose Association/project shares, edit commission writers, change migrations, reclassify reserves, or enable V3 settlement until this policy is resolved. Keep current financial records and rule-version snapshots immutable. The ambiguity is a stop condition for financial writers, not a reason to halt independent non-financial architecture review.
+The previous Section 7.8 stop condition on the total referral denominator is **RESOLVED by owner clarification**. Financial implementation is still gated by the edge-case, versioning, rounding, source-parity and test requirements above. No financial code, migration, reserve or ledger was changed in this documentation update.
 
-Status: SOURCE-OBSERVED / DOCUMENTED / OWNER DECISION REQUIRED. No test or settlement was executed.
-
-
-### 7.9 Registration-tree weighting source/policy mismatch — 2026-11-18
-
-**A second financial-policy gate; no writer or snapshot was changed.**
-
-Source observations:
-- `registration-referral-weighting.ts` preserves V1 as root-to-leaf weights 1:2:4 (child-double-parent) and defines V2 as 4:2:1 (parent-double-child).
-- The same module comments and `tests/registration-referral-weighting.test.ts` describe V2 as the owner-approved current rule and V1 as historical.
-- V3 enrollment migration `0166` accepts both persisted tree rule versions; settlement plans use the version stored on the order/enrollment snapshot.
-- The current tests prove both algorithms and preserve their version identities; they do not establish that V1 is the currently approved policy.
-
-Owner policy context already recorded in this project: the latest explicit correction requires 1:2:4 root-to-down weighting and rejects 4:2:1. Therefore the source's current V2 designation as owner-approved conflicts with the latest owner instruction. This is distinct from the total referral pool mismatch in Section 7.8.
-
-Required handling:
-1. Treat V1 (1:2:4) as the owner-policy target for future eligible registration-referral calculations, pending explicit confirmation that no later owner decision superseded it.
-2. Do not rewrite historical order/enrollment snapshots, V1/V2 records, settled rewards or existing ledger entries.
-3. Before changing any writer, inventory every creation/read/replay/settlement consumer of `referral_tree_rule_version`, confirm whether new orders currently snapshot V2, and design a new versioned migration/activation path that leaves old snapshots replayable.
-4. Add source-level and D1 integration tests proving new orders receive the owner-approved rule, old V2 snapshots replay under their original rule, and V3 settlement conserves each historical pool.
-5. This gate must be resolved together with Section 7.8 before changing the referral financial writers.
-
-Status: SOURCE-OBSERVED / POLICY-CONFLICT DOCUMENTED / FINANCIAL WRITER CHANGE BLOCKED.
+Status: OWNER POLICY CONFIRMED / SOURCE IMPLEMENTATION NOT YET VERIFIED / FINANCIAL WRITERS STILL BLOCKED.
