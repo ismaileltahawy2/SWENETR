@@ -39,3 +39,9 @@ The current replay/read-back verifier does compare a rebuilt materialization wit
 ## Scope and non-actions
 
 No source code, migration, order, allocation, reward, settlement, reserve, balance, payout, feature flag or production setting was changed in this review. No test suite or D1 operation was run. V3 remains disabled and is not proposed for activation. This is an evidence-integrity gate for the existing V2 lifecycle, not approval to change commission percentages or historical policy.
+
+## Additional fulfillment-preflight mismatch
+
+The same trace found a second, directly related mismatch in `loadOrderReferralChannelAvailability`: it maps the pre-fulfillment journey state `order_pending` to an order status of `pending`, then passes that value to `loadVerifiedReferralV3RoleAncestry`. The caller invokes this helper while `updateOrderStatus` is fulfilling an order whose persisted order status is `accepted`; the helper's own role-loader query requires an exact order-status match. Therefore the V2 role-bound ancestry preflight is returned as unverified at that point, even when the role-bound edges themselves are valid. The stockout journey session status `order_pending` must not be confused with the order status `accepted`.
+
+The correction must align the preflight query with the actual accepted order state, then capture the validated merchant/customer ancestry evidence in the same fulfillment batch. This query correction alone is not enough: it must not replace the required immutable snapshot or allow settlement to rebuild a later recipient set.
