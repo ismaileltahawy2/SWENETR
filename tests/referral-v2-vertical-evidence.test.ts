@@ -257,3 +257,44 @@ test("V2 snapshot rejects a cyclic path even when each edge is individually well
     merchantPath: cyclic,
   })).toBeNull();
 });
+
+test("migration 0248 accepts edge provenance distinct from the order weighting rule", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE users (id TEXT PRIMARY KEY);
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
+        customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_allocations (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL,
+        referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL,
+        referral_channel_rule_version TEXT NOT NULL
+      );
+    `);
+    db.exec("INSERT INTO users(id) VALUES ('merchant-1'),('customer-1')");
+    db.exec(`INSERT INTO orders(id,status,merchant_id,customer_user_id,referral_tree_rule_version,referral_distribution_policy_version)
+      VALUES ('order-1','fulfilled','merchant-1','customer-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels')`);
+    db.exec(`INSERT INTO commission_allocations(id,order_id,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version)
+      VALUES ('allocation-1','order-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','referral-channel-v2-full-share-to-sole-verified-path')`);
+    const migration = readFileSync(new URL("../migrations/0248_referral_v2_vertical_fulfillment_evidence.sql", import.meta.url), "utf8");
+    db.exec(migration);
+    const plan = await buildReferralV2VerticalEvidenceInsertPlan({
+      ...input,
+      customerPath: path("customer", "customer-1", "customer-parent"),
+    });
+    if (!plan) throw new Error("expected a valid snapshot with distinct edge provenance");
+    expect(JSON.parse(plan.expected.snapshot_json).treeRuleVersion)
+      .not.toBe(JSON.parse(plan.expected.snapshot_json).customerPath.edgeFactsRootToLeaf[0].ruleVersion);
+    db.prepare(plan.sql).run(...plan.values);
+    const count = db.query("SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots")
+      .get() as { count: number };
+    expect(count.count).toBe(1);
+  } finally {
+    db.close();
+  }
+});
