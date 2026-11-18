@@ -93,8 +93,8 @@ test("fails closed when the persisted ancestry read throws", async () => {
 });
 
 
-test("fails closed when ancestry exceeds the 64-edge safety bound", async () => {
-  const edges: Row[] = Array.from({ length: 65 }, (_, index) => row(
+test("fails closed at the operational read budget without truncating a long chain", async () => {
+  const edges: Row[] = Array.from({ length: 1025 }, (_, index) => row(
     `edge-${index}`,
     `user-${index + 1}`,
     index === 0 ? "customer" : `user-${index}`,
@@ -102,7 +102,7 @@ test("fails closed when ancestry exceeds the 64-edge safety bound", async () => 
   const calls: string[] = [];
   const result = await loadVerifiedReferralAncestry(reader(edges, calls), "customer");
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
-  expect(calls).toHaveLength(64);
+  expect(calls).toHaveLength(1025);
 });
 
 
