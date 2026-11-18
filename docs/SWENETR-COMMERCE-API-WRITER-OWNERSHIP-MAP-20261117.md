@@ -526,3 +526,10 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commit: 3adfc5ce30a618904d917fa51eac1892bac9766d.
 - NOT EXECUTED: no Bun/Wrangler/D1 run; this is static harness coverage only.
 - No migration, runtime behavior, commission allocation, or live ledger changed.
+### 13.3 — Migration 0136 append-only events and fulfillment evidence binding — 2026-11-18
+
+- Added final effective-body assertions for route journey event UPDATE and DELETE guards, requiring append-only rejection semantics.
+- Strengthened fulfilled-evidence body assertions for exact session terminal hop, session path hash, intent terminal hop, route identity, allocation/order binding, and the order-pending session precondition.
+- Commit: b2f001a46388565a9ea0951c43319fd4a1295f75.
+- NOT EXECUTED: no local Bun/Wrangler/D1 run and no assertion pass is claimed.
+- Test-harness-only change; no migration, runtime, commission, or ledger behavior changed.
