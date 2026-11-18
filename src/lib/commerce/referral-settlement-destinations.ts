@@ -1,5 +1,6 @@
 import type { ReferralSettlementPlan } from "./referral-settlement-plan";
 import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
+import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
 import {
   deriveHorizontalRouteReferrers,
   type StockoutJourneyHopAttributionInput,
@@ -19,6 +20,8 @@ export type ReferralSettlementDestinationInput = {
   ancestry: VerifiedReferralAncestry;
   /** Merchant ancestry is required whenever a consolidated merchant-path reward exists. */
   merchantAncestry?: VerifiedReferralAncestry;
+  merchantAncestryEvidence?: ReferralV3Evidence | null;
+  customerAncestryEvidence?: ReferralV3Evidence | null;
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
   plan: ReferralSettlementPlan;
 };
@@ -137,6 +140,8 @@ export function buildReferralSettlementDestinations(
       rootToLeafUserIds: rootToLeaf,
       edgeIdsRootToLeaf: edgeIds,
       ruleVersions,
+      merchantRoleEvidence: input.merchantAncestryEvidence ?? null,
+      customerRoleEvidence: input.customerAncestryEvidence ?? null,
     });
     return {
       beneficiaryUserId: share.userId,
