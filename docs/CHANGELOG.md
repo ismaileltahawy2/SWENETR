@@ -1,3 +1,13 @@
+## 2026-11-18 — V2 vertical referral fulfillment-evidence integrity gate
+
+- Source review found that V2 settlement preview rebuilds merchant/customer ancestry from current `referral_tree_edges` rather than reading a vertical evidence snapshot captured at fulfillment.
+- The immutable V3 evidence-snapshot table is scoped to V3 enrollment and is not a V2 substitute. Horizontal route and eligibility snapshots are persisted separately.
+- A held ancestry edge can be verified after fulfillment under the inspected status triggers; a first settlement preview may therefore include a path that was not verified at fulfillment. Existing read-back protects an already materialized settlement, not the initial evidence baseline.
+- Recorded the exact finding and forward-only correction in [Referral Settlement Evidence Integrity Gap](./REFERRAL-SETTLEMENT-EVIDENCE-INTEGRITY-GAP-20261118.md) and architecture inventory section 11.32.
+- Required correction: persist both V2 vertical paths in the atomic fulfillment write-set and bind preview/materialization/replay/audit to that immutable snapshot. Preserve V1 history; do not reuse or activate V3.
+- Commit: `b908f6d` (finding), `35599ea` (architecture inventory).
+- Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No runtime or financial state changed.
+
 ## 2026-11-18 — Order-principal exclusion in referral settlement evidence
 
 - Made the evidence validator require the exact order-principal exclusion list (executing merchant plus customer when present) before planning entitlements.
