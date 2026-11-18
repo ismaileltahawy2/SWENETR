@@ -28,3 +28,8 @@ This pure validator does not persist grants or nonce uniqueness, authenticate ag
 ## V2 scope consistency follow-up — 2026-11-18
 
 A follow-up regression review found that V2 previously checked a delegated capability against the grant's resources but not against the child task's narrowed resource list. The validator now rejects a child capability unless at least one child-scoped resource has a resource type registered for that capability (`capability_resource_mismatch`). Source commit: `9d5d7a6be9d572c12675429b0f20d8713fd8046f`; regression test commit: `6fbce28e8203e0441c5465650a5168c5a67bd32b`. This is a pure-contract hardening only; no persistence or dispatch is added. Test source was fetched after commit but not executed.
+
+
+## V2 child scope coverage completed — 2026-11-18
+
+The follow-up now checks both directions: every child capability has at least one compatible child-scoped resource, and every child-scoped resource is covered by at least one child capability. This rejects both orphan capability and orphan resource declarations using `capability_resource_mismatch`. Source commits `9d5d7a6`, `9b5ee28`; test commits `6fbce28`, `feafff9`. The regression tests were source-inspected but not executed. No persistence, revocation, child creation or dispatch was introduced.
