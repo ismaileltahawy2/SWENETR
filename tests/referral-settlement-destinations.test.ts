@@ -288,7 +288,7 @@ test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths
       verifiedRootToLeafUserIds: customerAncestry.rootToLeafUserIds,
       verifiedEligibleMerchantIds: [],
     });
-    const result = buildReferralSettlementDestinations({
+    const legacyInput = {
       orderId: "legacy-v1-order",
       allocationId: "legacy-v1-allocation",
       currency: "EGP",
@@ -299,12 +299,20 @@ test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths
       journeySessionId: null,
       journeySnapshotSha256: null,
       ancestry: customerAncestry,
-      merchantAncestry,
       fulfilledJourneyHops: [],
       plan,
+    } as const;
+    const historicalResult = buildReferralSettlementDestinations(legacyInput);
+    const resultWithAdditionalMerchantEvidence = buildReferralSettlementDestinations({
+      ...legacyInput,
+      merchantAncestry,
     });
 
-    expect(result.treeRewards.map((item) => [
+    expect(resultWithAdditionalMerchantEvidence.treeRewards).toEqual(historicalResult.treeRewards);
+    expect(resultWithAdditionalMerchantEvidence.transactionRewards).toEqual(historicalResult.transactionRewards);
+    expect(resultWithAdditionalMerchantEvidence.budgetSurplusDestinations).toEqual(historicalResult.budgetSurplusDestinations);
+    expect(resultWithAdditionalMerchantEvidence.totalReclassifiedMinor).toBe(historicalResult.totalReclassifiedMinor);
+    expect(resultWithAdditionalMerchantEvidence.treeRewards.map((item) => [
       item.beneficiaryUserId,
       JSON.parse(item.ancestrySnapshot).treePath,
       JSON.parse(item.attributionEvidence).treePath,
@@ -312,7 +320,7 @@ test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths
       ["legacy-customer-root", "customer", "customer"],
       ["legacy-customer-nearest", "customer", "customer"],
     ]);
-    expect(result.totalReclassifiedMinor).toBe(40);
+    expect(resultWithAdditionalMerchantEvidence.totalReclassifiedMinor).toBe(40);
   });
 
 });
