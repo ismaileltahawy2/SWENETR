@@ -84,6 +84,23 @@ describe("SWENETR AI task contracts", () => {
     expect(aiTaskEnvelopeSchema.safeParse(taskV2).success).toBe(false);
   });
 
+  test("applies V2 expiry and execute-intent approval/idempotency gates", () => {
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      expiresAt: "2026-11-13T09:59:00.000Z",
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      mode: "execute",
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      mode: "execute",
+      idempotencyKey: "stable-key-0001",
+      approvalRef: "approval-1",
+    }).success).toBe(true);
+  });
+
   test("rejects duplicate capabilities, duplicate resources and cross-tenant V2 scope", () => {
     expect(aiTaskEnvelopeV2Schema.safeParse({
       ...taskV2,
