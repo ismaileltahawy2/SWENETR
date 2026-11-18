@@ -1,5 +1,13 @@
 # SWENETR — Project Changelog
 
+## 2026-11-18 — Referral settlement policy snapshot binding
+
+- Corrected settlement evidence loading to dispatch legacy V1 and dual-role V2 ancestry from the immutable order policy snapshot.
+- Bound allocation policy snapshot to the order snapshot and persisted the same policy version in new settlement headers; retry/read-back now verifies it.
+- Added loader regression coverage for legacy NULL role-at-creation edges and a SQLite migration regression for V2 settlement headers.
+- Commits: `4331d4b`, `f8fe19c`, `b2de4be`, `8e8bd37`, `35b9faf`, `4198f6e`, `57d41af`, `6f03354`.
+- Verification: source and test files reviewed; no local Bun tests run. Exact-head CircleCI remains pending. No financial data or historical rows changed.
+
 ## 2026-11-17 — Agent control-plane lifecycle review
 
 - Added `SWENETR-AGENT-CONTROL-PLANE-LIFECYCLE-REVIEW-20261117.md` tracing identity/policy, mission runtime, effect authorization/verification, cancellation, no-approval authority and secret quarantine migration chains.
