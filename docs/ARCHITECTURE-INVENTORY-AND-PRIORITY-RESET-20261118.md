@@ -198,3 +198,16 @@ This does not exclude a separately deployed external worker. Its identity, trans
 ### 10.2 Agent RPC security-test coverage clarification — 2026-11-18
 
 Agent-focused unit/source-contract test files exist, but the inspected `scripts/test-http-rpc-security.mjs` call-site inventory and `scripts/verify-server-function-transport.mjs` target list do not include agent control-plane RPCs. This is a test-coverage gap, not a demonstrated vulnerability. Add isolated local Worker/D1 HTTP-RPC tests for owner/reviewer authorization, exact grant scope, cross-origin sensitive operations, one-time secret response handling and replay/concurrency before enabling operational agent workflows. No tests were run in this review.
+
+
+## 11. Role-to-UI journey discrepancy checkpoint — 2026-11-18
+
+The follow-up route-to-command review is recorded in [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md), Section 7.
+
+Source-observed GitHub-target gaps:
+- Supplier registration is selectable and accepted by `registerAccount`, but no supplier onboarding/verification/workspace journey is established; supplier login returns to the public root.
+- Customer account navigation exposes a link to the internal `/agent-approvals` reviewer surface. Server-side reviewer grants remain authoritative, but the customer navigation is incorrect.
+- `restockMerchantProduct` exists as a merchant-scoped, idempotent server command, but the inspected merchant dashboard does not import or expose it.
+- Customer account remains account/display-currency preferences only; order history/detail and return/dispute/refund remain absent.
+
+Priority: correct role navigation and supplier availability messaging; then expose the existing restock command through a policy-aligned merchant journey; then specify customer order history and post-order lifecycle. These are GitHub branch findings, not proof of Trade parity. No application code was changed.
