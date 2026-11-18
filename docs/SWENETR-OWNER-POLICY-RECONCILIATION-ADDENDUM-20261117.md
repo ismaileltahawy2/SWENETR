@@ -280,3 +280,22 @@ Sections 9 and 10 above preserve the source findings from their original inspect
 - **CODED:** source-contract test commit 38711bf; V2 migration-fixture clarification commits c5c5504 and 6fac255 (comment formatting), plus 3b63417 (explicit V2 fixture identifiers); legacy V1 facade comment corrected in a8d4a41.
 - **NOT EXECUTED:** neither test change has been run locally in this workflow.
 - **HISTORICAL SAFETY:** no existing V2 snapshot or ledger row was rewritten; no migration was edited or applied.
+## 16. Superseding owner confirmation — two independent referral pools (2026-11-18)
+
+This section supersedes the earlier 20%-total-referral-pool wording in sections 2, 3, 6 and 7. The final ordinary-sale commission remains 2.5% of gross sale value and is borne separately by the buyer. Its component split is **50% project / 20% vertical referral / 20% horizontal merchant transaction referral / 10% Association**.
+
+- The **vertical pool is 20% of the commission**. It is divided into 10% for the executing merchant's registration-ancestry tree and 10% for the purchasing customer's registration-ancestry tree. The customer is a purchaser, not a horizontal referrer; the customer-side vertical path rewards only verified ancestors of that customer, never the customer for sharing or suggesting products.
+- If one vertical role path is authoritatively absent and the other is verified-present, the absent path's 10% joins the other vertical role path, so that path receives the full vertical 20%. If both vertical paths are authoritatively absent, the vertical pool goes to SWENETR Budget Surplus. If either vertical path is unverified, hold the vertical pool; uncertainty is not absence and must not trigger fallback.
+- The **horizontal pool is a separate 20%** and is merchant-only. Eligible prior merchants on the actual stockout/reroute transaction path share it equally; the final executing merchant is excluded. Customer horizontal referrals do not exist.
+- The horizontal 20% and vertical 20% are independent. No missing/absent horizontal pool may be transferred to vertical, and no missing/absent vertical pool may be transferred to horizontal. Horizontal eligibility and route evidence remain separate from registration ancestry.
+- Exclude both transaction principals—the executing merchant and purchasing customer—from every referral beneficiary set, including cross-role candidate sets. The vertical beneficiary set contains only the verified ancestors on the exact role-bound chain; no siblings, cousins, or same-depth peers.
+- The three version namespaces must remain distinct: `orders.referral_tree_rule_version` selects geometric weighting; `orders.referral_distribution_policy_version` selects independent versus historical channel allocation; `referral_tree_edges.rule_version` records edge provenance. The current writer selects geometric V1 plus independent-channel distribution V2. Distribution-policy V2 does not mean geometric-weighting V2.
+- The V3 pure mechanism resolver has broad horizontal/vertical transfer behavior and must not be activated as the consolidated new-policy path. The existing order/allocation/settlement/replay path uses the independent-pool policy; preserve any historical V3 enrollment/snapshot replay without reinterpretation.
+
+### Current policy/source status
+
+- **OWNER POLICY RESOLVED:** 50/20/20/10 component split; vertical 20% with 10%/10% role subpaths and sole-present-role fallback; horizontal 20% independent and merchant-only; no cross-mechanism transfer.
+- **SOURCE-OBSERVED:** current `placeOrder` writes `REGISTRATION_TREE_RULE_V1` plus `REFERRAL_DISTRIBUTION_POLICY_V2`; standard V2 fulfillment captures both role-bound vertical paths in one immutable snapshot and the legacy settlement planner consumes both.
+- **REMAINING PRODUCT DECISION:** held/non-verified ancestry currently blocks standard V2 fulfillment. Whether a held edge should block sale completion or be captured as an immutable non-eligible boundary remains unresolved; do not change that behavior without owner approval.
+- **NOT EXECUTED:** the focused tests added in this work have not been run. CircleCI for the current code commits remains pending; GitHub Actions has no run.
+- **HISTORICAL SAFETY:** preserve all existing V1/V2 weighting snapshots and any V3 enrollments/settlements; no backfill, reclassification, payout or historical rewrite.
