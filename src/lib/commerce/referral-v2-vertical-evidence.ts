@@ -31,7 +31,7 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role): boolean {
+function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role, treeRuleVersion: RegistrationTreeRuleVersion): boolean {
   const evidence = path?.evidence;
   if (!evidence || evidence.state === "unverified" || evidence.orderId !== orderId
     || evidence.subjectId !== subjectId || evidence.authoritativeComplete !== true
@@ -60,15 +60,14 @@ function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjec
     && JSON.stringify(evidence.beneficiaryIds) === JSON.stringify(path.beneficiaryIdsRootToLeaf)
     && path.edgeFactsRootToLeaf.every((edge, index) =>
       clean(edge.id) && clean(edge.parentUserId) && clean(edge.childUserId)
-      && clean(edge.ruleVersion) && edge.parentRoleAtCreation === role
+      && clean(edge.ruleVersion) && edge.ruleVersion === treeRuleVersion && edge.parentRoleAtCreation === role
       && edge.childRoleAtCreation === role
       && edge.id === path.edgeIdsRootToLeaf[index]
       && edge.parentUserId === path.beneficiaryIdsRootToLeaf[index]
       && edge.parentUserId !== edge.childUserId
       && (index === 0 || edge.parentUserId === path.edgeFactsRootToLeaf[index - 1]?.childUserId))
     && path.edgeFactsRootToLeaf[path.edgeFactsRootToLeaf.length - 1]?.childUserId === subjectId
-    && JSON.stringify(path.ruleVersions)
-      === JSON.stringify([...new Set(path.edgeFactsRootToLeaf.map((edge) => edge.ruleVersion))]);
+    && JSON.stringify(path.ruleVersions) === JSON.stringify([treeRuleVersion]);
 }
 
 export const REFERRAL_V2_VERTICAL_EVIDENCE_INSERT_SQL = `INSERT INTO commission_referral_v2_vertical_evidence_snapshots(
@@ -90,8 +89,8 @@ export async function buildReferralV2VerticalEvidenceInsertPlan(input: {
   if (![input.orderId,input.allocationId,input.merchantId,input.customerId].every(clean)
     || !["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(input.treeRuleVersion)
     || input.distributionPolicyVersion !== "referral-distribution-v2-dual-vertical-independent-channels"
-    || !isValidPath(input.merchantPath,input.orderId,input.merchantId,"merchant")
-    || !isValidPath(input.customerPath,input.orderId,input.customerId,"customer")) return null;
+    || !isValidPath(input.merchantPath,input.orderId,input.merchantId,"merchant",input.treeRuleVersion)
+    || !isValidPath(input.customerPath,input.orderId,input.customerId,"customer",input.treeRuleVersion)) return null;
 
   const snapshot = {
     schemaVersion: "referral-v2-vertical-fulfillment-evidence-v1",
@@ -176,8 +175,8 @@ export async function loadReferralV2VerticalEvidenceSnapshot(
       || snapshot.treeRuleVersion !== input.treeRuleVersion
       || snapshot.distributionPolicyVersion !== input.distributionPolicyVersion
       || !snapshot.merchantPath || !snapshot.customerPath
-      || !isValidPath(snapshot.merchantPath,input.orderId,input.merchantId,"merchant")
-      || !isValidPath(snapshot.customerPath,input.orderId,input.customerId,"customer")) return null;
+      || !isValidPath(snapshot.merchantPath,input.orderId,input.merchantId,"merchant",input.treeRuleVersion)
+      || !isValidPath(snapshot.customerPath,input.orderId,input.customerId,"customer",input.treeRuleVersion)) return null;
 
     const bindEvidence = (path: ReferralV3RoleAncestryResult, role: Role, subjectId: string): ReferralV3RoleAncestryResult => {
       const evidence: ReferralV3Evidence = {
