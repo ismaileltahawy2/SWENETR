@@ -669,3 +669,11 @@ The owner audit already rebuilt the expected materialization from validated evid
 Correction: `verifyReferralSettlementMaterialization` now reads and compares those linkage columns against the expected settlement ID, allocation ID, reserve ID and order ID for every reclassification and both reward types. This applies to owner materialization replay and owner audit because both use the same verifier. Added a source-contract regression. No schema, policy, eligibility, ledger amount, reserve state or payout behavior changed.
 
 Commits: `7cd9027` (source), `d7878cf` (test). Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED.
+
+### 11.40 Exact allocation identity is now part of every settlement destination read-back — 2026-11-18
+
+A follow-up integrity pass found that the verifier filtered reward and referral-surplus rows by allocation ID but did not include the allocation ID in the selected/expected row shape. Filtering already detects a moved expected row as missing, but explicitly comparing the identity closes the projection gap and makes the persisted relationship auditable for all destination types rather than relying on the WHERE clause alone.
+
+Correction: tree rewards, horizontal rewards and referral budget-surplus rows now include `allocation_id` in both the database projection and exact expected materialization comparison. Reclassification rows already compare settlement/allocation/reserve identities. Added source-contract assertions for all three destination families. Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED. No policy, schema, historical or financial state changed.
+
+Commits: `e47f97e` (source), `01ae3cb` (test).
