@@ -2593,14 +2593,15 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     }
     const db = requireDb();
     const header = await db.prepare(
-      "SELECT id,status,referral_tree_rule_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
-    ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion}>();
+      "SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
+    ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string}>();
     if (!header) return { ok:false as const, reason:"settlement_not_found" as const };
     if (header.status !== "committed") return { ok:false as const, reason:"settlement_incomplete" as const };
 
     const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,true);
     if (!preview.ok) return preview;
-    if (header.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion) {
+    if (header.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion
+      || header.referral_distribution_policy_version !== preview.internal.source.order_referral_distribution_policy_version) {
       return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     }
     let expected: ReferralSettlementMaterialization;
@@ -2614,10 +2615,10 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     }
 
     const [committedHeader,reserve,reclassifications,treeRewards,transactionRewards,surplus] = await Promise.all([
-      db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at,referral_tree_rule_version
+      db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version
         FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
           id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
-          currency:string;status:string;committed_at:string|null;referral_tree_rule_version:RegistrationTreeRuleVersion;
+          currency:string;status:string;committed_at:string|null;referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string;
         }>(),
       db.prepare(`SELECT id,amount_minor,reason,status FROM commission_reserves
         WHERE id=? AND allocation_id=? AND bucket_key='referral'`).bind(preview.reserveId,preview.allocationId).first<{
@@ -2664,6 +2665,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
         reserveId:committedHeader.reserve_id,idempotencyKey:committedHeader.idempotency_key,
         currency:committedHeader.currency,status:committedHeader.status,committedAt:committedHeader.committed_at,
         referralTreeRuleVersion:committedHeader.referral_tree_rule_version,
+        referralDistributionPolicyVersion:committedHeader.referral_distribution_policy_version,
         evidenceSha256:preview.evidenceSha256,
         referralChannelRuleVersion:preview.internal.source.referral_channel_rule_version,
       },
