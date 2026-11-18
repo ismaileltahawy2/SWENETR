@@ -1378,3 +1378,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Added `tests/migration-order-contract.test.ts` (commits `ab0e7ba2dc511aae26d73c6e3796ebd06bd2adac`, `524f229ef4f75a7d2f5a207b57252b4d55377955`) to assert padded numeric migration prefixes and equality between SQLite lexical sort and Wrangler's numeric-prefix/lexical-tie order. This guards future migration naming drift. Source inspected; Bun test not run.
+
+
+- Hardened `validateAgentDelegationV2` so each capability retained by a child task must map to at least one resource type in that child's own resource scope; added a focused regression test for a child carrying an inventory capability while scoped only to an order. Source commit `9d5d7a6be9d572c12675429b0f20d8713fd8046f`; test commit `6fbce28e8203e0441c5465650a5168c5a67bd32b`. Both source files were re-fetched; Bun test not run. Details in `docs/SWENETR-MISSION-DELEGATION-PERSISTENCE-GAP-AUDIT-20261116.md`.
