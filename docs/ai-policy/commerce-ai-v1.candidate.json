@@ -28,7 +28,7 @@
   "limitations": [
     "This is a proposed snapshot, not an approved or activated release.",
     "The digest is an integrity/content digest, not a signature or approval proof.",
-    "The manifest must be independently recomputed and reviewed before use.",
+    "An independent Python standard-library SHA-256 recomputation matched the declared digest; the resolver golden-vector test source is authored but not executed. Owner review and approval are still required before use.",
     "No historical task rows or hosted policy records were inspected."
   ]
 }
