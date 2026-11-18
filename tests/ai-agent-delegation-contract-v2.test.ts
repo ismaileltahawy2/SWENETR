@@ -222,7 +222,7 @@ describe("AI agent delegation V2 contract", () => {
     )).toEqual({ accepted: false, reason: "capability_resource_mismatch" });
   });
 
-  test("rejects a child resource that is not covered by any child capability", async () => {
+  test("rejects a child resource outside a retained capability resource-type boundary", async () => {
     const parentWithInventory = {
       ...parent,
       resourceScope: [
