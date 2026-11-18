@@ -626,6 +626,8 @@ Reviewed HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`: CircleCI `ci/circleci:
 
 A targeted review found that the customer-edge trigger predicate still compared each captured `referral_tree_edges.rule_version` to the order's `tree_rule_version`. That contradicted the separately recorded version namespaces: edge `rule_version` is creation provenance, while the order field selects the registration weighting algorithm. The predicate now requires a non-empty text provenance value, matching the merchant-edge guard, without equating the two namespaces. A migration regression asserts the old equality predicate is absent and the non-empty provenance check is present.
 
-Commits: `25c2185` (migration guard), `5b34167` (regression test).
+Added a focused in-memory SQLite fixture that applies migration 0248 and inserts a customer path whose edge-provenance version differs from the order weighting version; the fixture is authored but not executed.
+
+Commits: `25c2185` (migration guard), `5b34167` (static regression), `43d3238` (SQLite trigger fixture), `e5fa5f8` (binding typing).
 
 Status: CODED / NOT TESTED. The full migration-chain test, Bun suite and exact-HEAD CI remain unexecuted or unaccepted; this correction is not a CI pass. No historical rows, order policy, edge provenance, commission allocation or financial balance changed.
