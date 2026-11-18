@@ -192,3 +192,5 @@ The golden vector's digest value was independently recomputed and matches the so
 
 The implementation sequence is now: (1) golden vector and compatibility anchors — source fixture and independent calculations complete; (2) V2 schema and digest with focused tests — source added, execution pending; (3) validate test/type/lint results and fix any defects; (4) immutable resolver design review and resolver tests; (5) only then consider active factory/read-prepare authorization integration.
 
+A strict-termination refinement was also applied to the V2 release-ID and digest regexes: they now require the absolute end of the input, not JavaScript's `$` behavior that can match before a final line terminator. Focused schema cases reject trailing LF on either field. This is part of canonical byte identity, not normalization.
+
