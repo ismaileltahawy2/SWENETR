@@ -245,3 +245,63 @@ test("legacy attribution rejects both order principals from every referral chann
     treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
   })).toThrow(/neither order principal/);
 });
+
+
+test("legacy attribution planner consolidates merchant and customer trees with independent 10% shares", () => {
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    ancestry: {
+      ok: true,
+      rootToLeafUserIds: ["customer-root", "customer-nearest"],
+      edgeIdsRootToLeaf: ["customer-edge-root", "customer-edge-nearest"],
+      ruleVersions: ["referral-tree-v1"],
+    },
+    merchantAncestry: {
+      ok: true,
+      rootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+      edgeIdsRootToLeaf: ["merchant-edge-root", "merchant-edge-nearest"],
+      ruleVersions: ["referral-tree-v1"],
+    },
+    fulfilledJourneyHops: [],
+    excludedPrincipalUserIds: ["merchant-executor", "customer-executor"],
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+  expect(plan.treeRewards.map((share) => [share.treePath, share.userId, share.amountMinor]))
+    .toEqual([
+      ["merchant", "merchant-root", 12],
+      ["merchant", "merchant-nearest", 23],
+      ["customer", "customer-root", 12],
+      ["customer", "customer-nearest", 23],
+    ]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(70);
+});
+
+test("legacy attribution planner assigns all vertical share to the sole present role path", () => {
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    ancestry: {
+      ok: true,
+      rootToLeafUserIds: ["customer-root", "customer-nearest"],
+      edgeIdsRootToLeaf: ["customer-edge-root", "customer-edge-nearest"],
+      ruleVersions: ["referral-tree-v1"],
+    },
+    merchantAncestry: {
+      ok: false,
+      reason: "no_referral_attribution",
+      rootToLeafUserIds: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+    },
+    fulfilledJourneyHops: [],
+    excludedPrincipalUserIds: ["merchant-executor", "customer-executor"],
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+  expect(plan.treeRewards.map((share) => [share.treePath, share.amountMinor]))
+    .toEqual([["customer", 23], ["customer", 47]]);
+  expect(plan.treeSurplusMinor).toBe(0);
+});
