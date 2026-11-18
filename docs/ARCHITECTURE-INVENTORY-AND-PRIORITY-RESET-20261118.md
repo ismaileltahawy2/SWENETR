@@ -177,3 +177,12 @@ The branch contains substantial implementation, but the maturity is uneven. The 
 5. Map the updateOrderStatus write-set into domain-owned command contracts while preserving its existing atomic D1 transaction boundary.
 6. Map agent capabilities to those command contracts; keep agent execution disabled where no adapter exists.
 7. Only after those gates, reconcile UI journeys and release prerequisites.
+
+
+## 10. Agent-to-domain authority boundary — 2026-11-18
+
+The source-backed control-plane and effect-authority review is recorded in [AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md](./AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md).
+
+The inspected agent control-plane API writes agent registry/capability/grant/approval/reviewer/audit/notification tables only; no direct commerce or finance write target was found in that file. Effect preparation and one-shot execution claim do not invoke a provider. The reconciliation path injects a read-only verifier and commits observed evidence; it is not a mutating provider adapter.
+
+**Architecture status:** governed task/effect preparation and verification infrastructure is source-observed; domain-specific commerce/finance adapters and command bridges are not established in the inspected agent source inventory. Keep unsupported effect capabilities disabled. This finding is scoped to the inspected source files and does not certify the entire repository or runtime.
