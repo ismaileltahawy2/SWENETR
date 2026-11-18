@@ -6572,3 +6572,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Reconfirmed the active source still snapshots V2 weighting and the legacy 50/20/20/10 component structure; the newer owner policy remains blocked pending reconciliation.
 - No application code, migration, schema, database, financial ledger, Trade source or production configuration changed. No Bun/Wrangler/D1 test was run.
 - Status: SOURCE-REVIEWED / DOCUMENTED only; not coded, tested or accepted.
+
+
+### 2026-11-18 — Agent-to-domain effect authority audit
+
+- Inspected the agent control-plane API, effect preparation, capability authorization, no-approval authorization, approved-effect read gate, one-shot execution claim, reconciliation, verified-effect commit, recovery and mission dispatch services.
+- The control-plane API exposes 27 functions; a bounded SQL write-target scan found only agent registry, capability, grant, approval, reviewer, audit and notification tables. No direct commerce/finance write target was found in that API file.
+- Confirmed from source comments and code paths that prepare/authorize/read/begin services do not invoke a provider; reconciliation injects a read-only verifier and commits observed evidence; abandoned attempts become outcome-unknown rather than automatically retrying.
+- Created `docs/AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md` with the required authority chain, adapter contract, domain ownership rule and activation gates.
+- No domain-specific commerce/finance adapter bridge was established in the inspected `src/lib/agents` inventory. This is a scoped source finding, not a whole-repository absence claim.
+- No task, adapter, provider operation, order, ledger, migration, production configuration or external effect was changed or executed. No Bun/Wrangler/D1 test or CI run was performed.
+- Status: SOURCE-OBSERVED / DOCUMENTED only; autonomous domain effects remain gated.
