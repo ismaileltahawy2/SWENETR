@@ -3,8 +3,8 @@ import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 
 type Role = "merchant" | "customer";
-type Statement = { bind(...values: unknown[]): Statement };
-export type ReferralV2VerticalEvidenceDb = { prepare(sql: string): Statement & { all<T>(): Promise<{ results?: T[] }> } };
+type Statement = { bind(...values: unknown[]): Statement; all<T>(): Promise<{ results?: T[] }> };
+export type ReferralV2VerticalEvidenceDb = { prepare(sql: string): Statement };
 
 export type ReferralV2VerticalEvidenceInsertPlan = {
   sql: string;
