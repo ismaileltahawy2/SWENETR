@@ -90,7 +90,7 @@ describe("verified registration referral ancestry", () => {
       rootToLeafUserIds: [],
       reason: "depth_limit_exceeded",
     });
-    expect(MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH).toBe(32);
+    expect(MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH).toBe(1024);
   });
 
   test("rejects malformed IDs and unsafe depth settings", () => {
@@ -99,7 +99,7 @@ describe("verified registration referral ancestry", () => {
       rootToLeafUserIds: [],
       reason: "invalid_input",
     });
-    expect(resolveVerifiedReferralAncestry("customer", [], 33)).toEqual({
+    expect(resolveVerifiedReferralAncestry("customer", [], 1025)).toEqual({
       ok: false,
       rootToLeafUserIds: [],
       reason: "invalid_input",
