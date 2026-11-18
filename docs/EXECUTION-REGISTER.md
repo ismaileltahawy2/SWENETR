@@ -6689,3 +6689,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Confirmed V3 enrollment/migration and V3 planner accept only V1/V2. V1 gives 1:2:4:8 only for exactly four ancestors; V2 is 4:2:1.
 - Documented that the current new-order policy conflicts with the owner's confirmed 1:2:4:8 direction. No simple V1 switch is safe until four-level cap versus extended geometric depth is defined.
 - No code, migration, order, allocation, reward, settlement, reserve or ledger changed. No tests were run.
+
+
+### 2026-11-18 — Owner resolves unbounded vertical weighting depth
+
+- Owner confirmed geometric doubling continues for every ancestor with no business/policy maximum: 1,2,4,8,16,32,64,... from root toward executor; executor is excluded. Applied independently to each party's 10% vertical pool.
+- Source audit found current fixed 64-depth guards in the weighting primitive and both ancestry loaders. These are implementation constraints, not approved policy; no silent truncation is permitted.
+- Future version requires exact BigInt powers/denominators/apportionment, complete ancestry and cycle/corruption detection, fail-closed behavior for incomplete ancestry, and documented operational resource limits.
+- A distinct immutable version is still required; preserve historical V1/V2 snapshots. Other gates remain: cross-exclude both transaction parties, confirm absent-path cross-pool behavior, choose horizontal residual handling, propagate version across all writers/readers/replay and add populated D1 tests.
+- No code, migration, order, allocation, reward, settlement, reserve or ledger changed. No tests run.
