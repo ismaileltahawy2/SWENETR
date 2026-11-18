@@ -169,6 +169,14 @@ describe("immutable policy release resolver", () => {
     invalidMode.capabilities[0].mode = "dispatch";
     expect(policyManifestV1Schema.safeParse(invalidMode).success).toBe(false);
 
+    const malformedCapabilityId = JSON.parse(record.manifestJson);
+    malformedCapabilityId.capabilities[0].id = "orders.customer.read own";
+    expect(policyManifestV1Schema.safeParse(malformedCapabilityId).success).toBe(false);
+
+    const malformedResourceType = JSON.parse(record.manifestJson);
+    malformedResourceType.capabilities[0].resourceTypes = ["customer-order"];
+    expect(policyManifestV1Schema.safeParse(malformedResourceType).success).toBe(false);
+
     const executionEnabled = JSON.parse(record.manifestJson);
     executionEnabled.capabilities[0].executionEnabled = true;
     expect(policyManifestV1Schema.safeParse(executionEnabled).success).toBe(false);
