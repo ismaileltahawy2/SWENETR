@@ -237,6 +237,24 @@ describe("immutable policy release resolver", () => {
     }
   });
 
+  test("rejects caller-forged successful resolution objects", () => {
+    const forged = {
+      ok: true as const,
+      release: {
+        identity: {
+          policyReleaseId: manifest.policyReleaseId,
+          policyManifestDigest: "sha256:" + "a".repeat(64),
+        },
+        manifest,
+        canonicalManifestJson: canonicalizePolicyManifestV1(manifest),
+      },
+    };
+    expect(resolvePolicyCapability(forged, "orders.customer.read-own")).toEqual({
+      ok: false,
+      reason: "release_unresolved",
+    });
+  });
+
   test("does not resolve a capability from any registry when release resolution failed", () => {
     const result = resolvePolicyCapability(
       { ok: false, reason: "release_not_found" },
