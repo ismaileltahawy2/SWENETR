@@ -591,8 +591,15 @@ Status: CODED / NOT TESTED. No Bun execution, populated SQLite/D1 migration run,
 #### 11.34 follow-up hardening
 
 - Snapshot capture now applies to every standard V2 fulfillment, including orders whose referral pool rounds to zero, so a later preview does not encounter a missing snapshot solely because of a zero-valued allocation.
-- Both path validators now require every captured edge's rule version to equal the order-bound tree-weighting rule, enforce unique identities and a continuous root-to-leaf chain, and reject malformed or incomplete path arrays.
-- Migration 0248 additionally checks role-at-creation and tree-rule facts inside each serialized edge object. The settlement loader validates the V2 snapshot without querying live `referral_tree_edges`.
+- Both path validators enforce unique identities and a continuous root-to-leaf chain. They preserve edge-provenance rule versions separately from the order-bound registration weighting rule: these are distinct version namespaces, so the captured ruleVersions list must match the edge facts, while the snapshot header binds the order's weighting rule.
+- Migration 0248 additionally checks role-at-creation facts and non-empty edge-provenance rule versions inside each serialized edge object. The settlement loader validates the V2 snapshot without querying live `referral_tree_edges`.
 - The separately enrolled V3 preview branch remains separate; no V3 feature flag or enrollment was enabled.
 - Additional commits: `011cb90` (DB reader typing), `7d90b64` (path validation), `92135cc` (tree-rule binding), `282b091` (SQL edge guards), `590074d` (rule mismatch test), `ca457c1` (no-live-graph loader test), `f948d4f` (capture all standard V2 fulfillments), `53deb6d` (preserve separately enrolled V3 preview branch).
 - A minimal SQLite/JSON1 fixture accepted the table/trigger shape, a valid absent-path insert, and the immutable/no-delete guards. This is not a full migration run against the project's populated schema.
+
+
+#### 11.34 correction — distinguish two referral rule namespaces
+
+A follow-up source review of migration 0066 and `registration-referral-weighting.ts` confirmed that `referral_tree_edges.rule_version` records edge-creation provenance (for example `referral-tree-v1-parent-half-child`), while `orders.referral_tree_rule_version` records the weighting algorithm (for example `registration-tree-v1-child-double-parent`). They are not interchangeable and must not be required to have equal values. The snapshot now preserves the edge provenance list and independently binds the order weighting rule. The application validator and migration guard were corrected accordingly.
+
+Correction commits: `fcebb19` (application validation), `caeee43` (SQL guard), `cd9f40f` (regression tests). The earlier equality constraint was removed; no order policy or edge provenance was rewritten.
