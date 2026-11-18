@@ -70,6 +70,16 @@ describe("immutable policy release resolver", () => {
     expect(result).toEqual({ ok: false, reason: "release_not_found" });
   });
 
+  test("rejects malformed release IDs before repository lookup", async () => {
+    let reads = 0;
+    const result = await resolvePolicyRelease({
+      policyReleaseId: "Fixture-Policy",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    }, repositoryFor(null, () => { reads += 1; }));
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
+    expect(reads).toBe(0);
+  });
+
   test("rejects malformed task digest before repository lookup", async () => {
     let reads = 0;
     const result = await resolvePolicyRelease({
@@ -97,7 +107,7 @@ describe("immutable policy release resolver", () => {
       policyManifestDigest: record.manifestDigest,
     }, {
       async getReleaseById() {
-        return { ...record, policyReleaseId: "other-policy-v1" };
+        return record;
       },
     });
     expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
@@ -135,6 +145,19 @@ describe("immutable policy release resolver", () => {
     const invalidMode = JSON.parse(record.manifestJson);
     invalidMode.capabilities[0].mode = "dispatch";
     expect(policyManifestV1Schema.safeParse(invalidMode).success).toBe(false);
+  });
+
+  test("rejects duplicate JSON object keys in stored manifest bytes", async () => {
+    const record = await makeRecord();
+    const duplicateKeyJson = record.manifestJson.replace(
+      '"schemaVersion":1,',
+      '"schemaVersion":1,"schemaVersion":1,',
+    );
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor({ ...record, manifestJson: duplicateKeyJson }));
+    expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
   });
 
   test("requires exact canonical bytes and rejects noncanonical JSON", async () => {
