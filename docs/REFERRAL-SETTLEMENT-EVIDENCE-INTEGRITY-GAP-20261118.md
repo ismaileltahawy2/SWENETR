@@ -64,3 +64,14 @@ Implementation commits: `b3e3e51`, `ef5d597`, `1a6d60d`, `511dc33`, `3b93ea5`, `
 **Not yet proven:** no local Bun tests, migration execution against populated SQLite/D1, or authenticated API end-to-end lifecycle test has run. The critical race regression (edge held at fulfillment, verified later) and post-materialization mutation must still be tested on a populated database. CI must pass on the exact final HEAD before acceptance.
 
 **Historical safety:** no snapshot is synthesized for old fulfilled V2 orders from current graph state. Such rows have no fulfillment-time snapshot and are intentionally rejected by the new V2 preview until a separately approved evidence-resolution path exists. No historical financial or order data was modified.
+
+
+### Follow-up validation hardening
+
+The snapshot is now captured for every standard V2 fulfillment, including zero-rounded referral pools. Both capture and load validate unique edge/beneficiary IDs, continuous root-to-leaf edge linkage, role-at-creation facts and exact equality between every edge's rule version and the order's tree-weighting rule. The migration also checks the serialized edge role/rule facts. The separately enrolled V3 preview branch remains separate.
+
+A minimal SQLite/JSON1 fixture accepted the migration's table/trigger structure, a valid authoritative-absence insert, and update/delete rejection. This is only a focused SQL fixture check, not application migration execution against the full project schema.
+
+Additional hardening commits: `011cb90`, `7d90b64`, `92135cc`, `282b091`, `590074d`, `ca457c1`, `f948d4f`, `53deb6d`, `326ebf8`.
+
+Remaining validation gate: run the Bun tests, apply migration 0248 to the project's populated SQLite/D1 test schema, and exercise held-at-fulfillment → verified-after-fulfillment plus post-materialization graph mutation through the authenticated API preview/materialize/replay/audit lifecycle. No successful test or CI result is claimed.
