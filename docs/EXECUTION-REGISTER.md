@@ -1611,3 +1611,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - AI approval preflight is followed by an immutable insert; migrations 0191 and 0201 recheck exact task lifecycle, tenant/requester/resource and action-manifest digest at the DB boundary. Migration 0188 separates approval consumption, which advances the execute task and writes its event atomically. Approval is not dispatch.
 - Remaining P0: merchant access purpose for customer contact/address; currency-definition release/precision provenance; exact D1 runtime/test proof for restock, reserve settlement and approval races.
 - No code, schema or migrations changed; no tests/builds were run.
+
+
+### Currency read-model historical/current-source reconciliation — 2026-11-18
+
+- Rechecked the 2026-11-09 currency presentation audit against the current branch.
+- Corrected its stale merchant-dashboard claim: the current helper groups fulfilled sales by currency and minor digits; it no longer emits the previously described single mixed-currency scalar.
+- Still open: release ID missing from grouping key, dashboard formatter divides by 100 and forces two digits, and customer contact/address visibility requires a purpose/role/retention contract.
+- Added a dated reconciliation addendum to `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`; historical evidence preserved, not erased.
+- No code or tests changed or run.
