@@ -1,0 +1,95 @@
+# Referral reserve settlement writer — vertical-path review (2026-11-18)
+
+## Scope and refs
+
+Read-only source review of the architecture branch `docs/core-architecture-boundary-map-20261114`. No runtime source, test, migration, financial rule, database, or branch topology was changed by this review.
+
+- Writer: `src/lib/commerce/referral-settlement-writer.ts`, blob `6e44d764b20c11b3fa6ba58dcdfed209bbb009e3`, 710 lines.
+- Attribution resolver: `src/lib/commerce/referral-settlement-attribution.ts`, blob `81a0220395795d176a98e46633052c8f40c15ce3`.
+- Snapshot builder: `src/lib/commerce/referral-settlement-snapshot.ts`, blob `5f6fa3a78e404bf2801f2b51bddc1422bf2b5838`.
+- Planner: `src/lib/commerce/referral-settlement-plan.ts`; bulk SQL contract: `src/lib/commerce/referral-settlement-sql.ts`, blob `2218138062f7a2c362ae0c703c089f2bd7fbb331`.
+- D1 acknowledgement helper: `src/lib/commerce/d1-batch-readback.ts`, blob `931d60d6ba0c476320bf547e6f2af3467cd0a3e4`.
+- SQLite writer tests: `tests/referral-settlement-writer-sqlite.test.ts`, blob `763fe1370ace3d3b0ea0c214e2dd1e16f208ad9e`, 514 lines and 10 named tests.
+- Main comparison HEAD: `bd7f6a834b3f740dc40969461a0b5c6925824135`. Compare result: `diverged`, main is 7,724 commits behind the architecture branch and the architecture branch is 60 commits behind main; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. Counts are a point-in-time topology observation only.
+
+## Writer contract and authorization boundary
+
+The exported writer accepts only a database handle, actor identity/role and allocation ID. It rejects missing identity, non-merchant role, and malformed allocation IDs. It then re-derives the allocation/order/route/ancestry facts from the database; callers cannot submit amounts, currency, beneficiaries, snapshots, route evidence, or destination IDs.
+
+The writer's order gate requires: order status `fulfilled`; order merchant equals `actor.id`; source currency equals verified attribution currency; currency minor digits is an integer from 0 through 4; and order referral-share minor units equal the verified allocation referral share and are a non-negative safe integer.
+
+The public server-function boundary `settleMyFulfilledReferralReserve` obtains the actor using `currentUser` from a `first-primary` D1 session and rejects non-merchants before calling the writer. The fulfillment flow calls the writer with its authenticated `user` after verifying the fulfilled order/allocation. This means the writer is not itself an authentication provider: any future caller must preserve the authenticated server-side actor boundary. The writer's seller/order ownership check is a second authorization guard.
+
+## Verified attribution and policy invariants
+
+1. Attribution is read-only and fail-closed. It verifies the allocation source facts and full held referral reserve, currency, component arithmetic, seller and route evidence. Invalid, ambiguous or incomplete evidence returns a typed failure; the resolver does not write.
+2. Customer ancestry is deliberately not loaded. Vertical ancestry is independently resolved for each relevant merchant; each referrer must itself have role `merchant`. Empty merchant ancestry is retained as evidence but is not an active path.
+3. Horizontal beneficiaries are distinct source/referring merchants from the persisted fulfilled stockout route. The terminal receiving/executing merchant is retained in route evidence but excluded from the beneficiary cohort unless it also sourced an earlier hop.
+4. Route evidence is checked against the order snapshot, chain, hop order, products, canonical identity, fulfillment evidence, exact legacy route identity, restock epoch and sales evidence. The current route must be present; the chain must be complete and sequential; the hop ceiling is three.
+5. The snapshot builder enforces schema version 2, stable property order, exact identity arrays, merchant ancestry coverage, no customer registration ancestry, distinct route evidence IDs, and the 53-beneficiary ancestry ceiling.
+6. The planner conserves the allocation referral share as vertical + horizontal. Merchant vertical paths are independent, split across active merchant ancestries, and weighted root-to-leaf 1:2:4:…; customer compatibility projections remain zero/empty. Unallocated path or minor-unit remainder goes to the specified referral Budget Surplus reason.
+7. Transaction rewards carry a deterministic first-outgoing-hop target or NULL for a terminal-only merchant. Route-role rows preserve the full evidence chain without creating extra monetary destinations.
+
+## Atomic write sequence and durable ledgers
+
+The writer creates deterministic IDs from allocation/path identities and prepares one D1 batch in this order:
+
+1. Insert the settlement header in `preparing`.
+2. Insert reserve reclassification rows for each held reward/surplus destination.
+3. Insert referral Budget Surplus entries.
+4. Insert held vertical tree rewards and held horizontal transaction rewards.
+5. Insert path-level vertical contribution rows and horizontal route-role evidence rows.
+6. Insert the actor audit event.
+7. Transition the settlement header from `preparing` to `committed`, using the audit timestamp as the canonical commit timestamp.
+
+The SQL builder is a closed table/column allowlist and rejects unknown tables or any column/order mismatch. JSON bulk payloads are bounded at 1.8 MB. The batch is designed around database guards: reclassification rows precede destination rows; reward insert guards require matching reclassification evidence; the horizontal reward AFTER INSERT trigger materializes its durable entitlement row; and the final settlement transition is blocked unless all conservation, destination, audit, path, route-role and entitlement checks pass.
+
+Relevant migration contracts inspected:
+
+- `0122_referral_reserve_reclassification_ledger.sql`: requires a fulfilled v2 allocation and its full held referral reserve; bounds each component and total reclassification; makes reclassification/header facts append-only; and blocks commit unless both components, all destinations and total held amounts reconcile exactly.
+- `0123_referral_reserve_net_pool_conservation.sql`: derives gross/consumed/pending reserve balances from immutable reclassifications and requires held rewards/surplus to have exact reserve reclassification.
+- `0137_referral_settlement_role_evidence_snapshot_v2.sql`, `0144_referral_settlement_seller_ancestry_snapshot_guard.sql`, and `0145_referral_settlement_multi_merchant_ancestry_guard.sql`: enforce versioned attribution and merchant ancestry snapshots.
+- `0143_referral_settlement_actor_audit_ledger.sql`: requires a matching preparing-to-committed audit event; audit rows are immutable and append-only.
+- `0148_referral_tree_path_contributions.sql`: validates beneficiary/path evidence and requires exact aggregate-to-path contribution equality at commit.
+- `0149_referral_settlement_v2_route_snapshot_guard.sql` and `0150_transaction_referral_target_and_route_roles.sql`: enforce route snapshot, target semantics and complete role evidence.
+- `0174_stockout_horizontal_entitlement_epoch_cap.sql` and `0176_horizontal_entitlement_exact_sales_guard.sql`: enforce the three-per-restock-epoch cap and exact route/restock/sales evidence. 0176 replaces the earlier guards with stronger exact identity and fulfilled-sales checks.
+- `0178_horizontal_entitlement_required_for_settlement_commit.sql`: second-line commit guard requires the exact durable entitlement for every horizontal reward.
+- `0180_referral_tree_reward_payout_disabled.sql`: payout remains disabled; settlement creates held destinations, not a payout.
+
+The reserve itself remains in `reserved` state. Reclassification makes its balance view report the full referral amount as consumed and zero pending; this is not a payout or reserve release. The writer's exact readback explicitly checks reserve status remains `reserved`, gross equals the allocation referral share, consumed equals gross, pending is zero, and held rewards plus referral Budget Surplus exactly account for the pool.
+
+## Retry, concurrency and rollback behavior
+
+- Stable allocation-derived settlement and destination identities make retries deterministic.
+- Existing settlement headers are accepted only when the idempotency key and complete exact readback match.
+- A batch rejection is treated as ambiguous, not proof of rollback. `executeD1BatchWithReadback` attempts a primary-session readback; a fully matching persisted settlement is accepted as a repeated success.
+- If exact readback fails, the writer performs a primary read for the settlement header. It rebuilds attribution at most once, and only when a successful read confirms no header exists. It never rebuilds after an ambiguous commit/header presence.
+- Expected change counts are checked, but exact persisted readback is authoritative before returning success.
+- Any missing/extra/mismatched destination, route-role, entitlement, path, audit or reserve fact fails closed.
+- The SQLite suite has 10 named cases: atomic no-attribution-to-surplus settlement and retry; confirmed pre-commit race rebuild; concurrent same-allocation attempts; audit-insert rollback; lost acknowledgement recovery; non-merchant/non-owner rejection; reward-insert rollback; merchant-only vertical ancestry/customer exclusion; full 53-position path; and rejection at 54 positions.
+
+## Two-stage fulfillment boundary
+
+The commerce fulfillment path first commits order fulfillment and commission allocation. Referral reserve settlement is a second atomic batch. If the second stage cannot be proven, the API reports the sale/commission as completed but `settlementPending`; it does not report referral settlement success. The merchant can retry through `settleMyFulfilledReferralReserve`. This is a deliberate held-reserve recovery boundary, not one distributed transaction spanning fulfillment and referral settlement.
+
+## Main-ref resolution
+
+The exact main HEAD from the compare response is `bd7f6a834b3f740dc40969461a0b5c6925824135`. At that exact SHA:
+
+- `tests/referral-settlement-writer-sqlite.test.ts` exists (blob `7462952983aaef8028e3a3d7a2e145a4b485e2ce`, 166 lines, four named tests) and imports `../src/lib/commerce/referral-settlement-writer`.
+- `src/lib/commerce/referral-settlement-writer.ts` returns NOT_FOUND at the same exact SHA.
+- The architecture branch has the imported source file and the expanded 10-test suite.
+
+This resolves the earlier uncertainty: the main test/source pairing is inconsistent at the inspected main HEAD. It is a confirmed missing-path/import mismatch in that ref; do not infer CI status without running the relevant suite. Do not copy the architecture file into main as a standalone fix: its imports, migrations and trigger contracts form a coupled financial vertical slice.
+
+## Acceptance gaps and next actions
+
+1. **P0 — migration lineage:** reconcile the complete migration filename sequence and trigger replacement dependencies across both refs. The migration catalog records duplicate numeric prefixes (including 0122 and 0123); the SQLite test harness applies all SQL files in lexicographic filename order. Confirm that the actual Wrangler/D1 migration runner and the deployed ledger produce the same intended ordering. No migration execution has been performed here.
+2. **P0 — exact-head execution:** run the named SQLite writer suite, complete Bun test suite, typecheck/build, Wrangler local D1 clean/replay/upgrade tests, and CI on the exact reviewed branch HEAD. None was executed in this review.
+3. **P0 — route/trigger adversarial cases:** preserve regression coverage for same-restock-epoch concurrency across different allocations, three-entitlement exhaustion, route identity mutation, missing AFTER INSERT entitlement trigger, partial/missing route-role evidence, and exact readback with extra rows. Confirm whether each is already covered by other migration tests; add tests only for verified gaps.
+4. **P0 — caller closure:** inventory every writer call site and verify each passes a first-primary database and a server-authenticated merchant actor. The current inspected API has the dedicated retry endpoint and fulfillment/recovery calls.
+5. **P0 — branch integration:** keep this writer, its attribution/snapshot/planner helpers, SQL contract, migration chain, and test suite as one coupled financial integration unit. No cherry-pick, file transfer, merge or branch rewrite is approved by this review.
+
+## Verification status
+
+Source and migration text were inspected through GitHub. The SQLite suite was read, not executed. No Bun, Wrangler, D1, CI, production, merge or deployment operation was run. All runtime and migration acceptance remains **untested in this review**.
