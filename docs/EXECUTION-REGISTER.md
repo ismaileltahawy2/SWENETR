@@ -1522,3 +1522,6 @@ Re-fetched the branch capability registry and `docs/ai-policy/commerce-ai-v1.can
 ### Candidate manifest executable source-parity regression — 2026-11-18
 
 Added a test to `tests/ai-policy-release-resolver.test.ts` that compares the complete nine-capability authorization projection from `AGENT_CAPABILITIES` against `commerce-ai-v1.candidate.json`, including ID, version, domain, mode, risk, scope, resource types, allowed roles and execution-enabled flag. It uses deterministic code-unit ordering. This makes source drift detectable in CI once tests run. Authored only; not executed.
+### Policy digest semantic test expansion — 2026-11-18
+
+Expanded `tests/ai-policy-release-resolver.test.ts` with canonical-byte sensitivity checks for capability ID, domain, mode, risk, scope, resource type and allowed role; display-only description text must not change canonical bytes; `executionEnabled: true` remains rejected by the manifest schema. This supplements candidate/source parity and ordering invariance. Authored, not executed.
