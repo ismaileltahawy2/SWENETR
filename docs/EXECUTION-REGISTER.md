@@ -1314,3 +1314,13 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 - Next work remains P0: semantic path-level branch ownership inventory; resolve governance/source-of-truth contradictions; then close migration 0207 exact-head Bun + Wrangler D1 clean/replay/upgrade verification, Worker/D1 auth/concurrency/rollback gaps, and policy-release resolution. Do not move into unrelated P2/P3 feature work while these gates remain open.
 - AI delegation V2 remains pure/non-dispatchable; no persisted grant writer, mission scheduler, agent dispatch or financial command is activated. Production D1, merge, deployment and publication remain outside this checkpoint.
 - Documentation update only. No runtime source, tests, migration, database, financial/commerce behavior, branch topology, merge or deployment changed.
+
+
+### Semantic branch overlap inventory — slice 1 — 2026-11-18
+
+- Compared exact-path blobs on `main` and `docs/core-architecture-boundary-map-20261114` for the commerce server API, referral settlement planner and planner tests.
+- Commerce API: `main` has 13 observed exported server functions (17,192 bytes; blob `dd37b744eea043724a91ccf9cfbbff91d38e6e98`); architecture has 36 (191,968 bytes; blob `2d787526d320582e9b404977b825fc8c76ab94d2`). The architecture version contains materially broader customer timeline, stockout, merchant, owner-accounting, TAHAWY and AI task paths. Whole-file replacement is unsafe.
+- Referral planner: architecture adds explicit verified merchant ancestry/path allocation and beneficiary aggregation types, and compatibility projections enforcing zero customer referral rewards. Planner tests: 16 observed on architecture vs 4 on main, with additional executor exclusion, merchant-only ancestry, exhausted cohort, 53-position depth, fallback and multi-path attribution cases. Blob SHAs and scope are recorded in `docs/BRANCH-SEMANTIC-OVERLAP-INVENTORY-SLICE1-20261118.md`.
+- Inspected architecture migration 0207 and local D1 harness paths; no Wrangler D1 execution or test execution is claimed. Full cross-branch migration sequence and writer/ledger call graph remain open.
+- Created source-backed discovery artifact `docs/BRANCH-SEMANTIC-OVERLAP-INVENTORY-SLICE1-20261118.md` (commit `6ceefc841b2be6f0a60a8da270409516b2a739a5`). No runtime source, tests, migrations, database, financial behavior, branch topology, merge or deployment changed.
+- Next: inspect referral writer/ledger call sites and continue endpoint-by-endpoint API/auth/tenant contract comparison. Keep critical financial transfers blocked pending semantic reconciliation and regression evidence.
