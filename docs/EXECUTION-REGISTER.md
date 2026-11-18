@@ -6616,3 +6616,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added the discrepancy analysis and ordered acceptance gates to Section 7 of `SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md`, and linked it from the inventory and execution order.
 - No code, schema, migration, database, source sync or production setting changed. No Bun/Wrangler/D1 test was run.
 - Status: SOURCE-OBSERVED / DOCUMENTED; all four journeys remain unaccepted.
+
+
+### 2026-11-18 — Checkout disclosure and currency activation review
+
+- Inspected the GitHub public order modal and confirmed it previews merchant subtotal, 2.5% buyer-paid commission and buyer payable total for EGP before the unpaid-order request is submitted.
+- Confirmed the UI labels the request as unpaid and states that no online payment is collected.
+- Inspected `placeOrder` and confirmed the server independently computes the EGP commission from current product price/quantity and rejects non-EGP orders before stock reservation.
+- Corrected the customer journey gap register: EGP commission disclosure is source-observed; runtime/UI acceptance evidence is still absent.
+- Recorded that foreign-currency display does not mean foreign-currency checkout. Transaction-currency commission support beyond EGP remains blocked pending precision, rounding, snapshot, conservation, replay and D1 test contracts.
+- No application code, ledger, migration or runtime setting changed; no tests were run.
