@@ -129,3 +129,16 @@ test("V2 settlement loader rejects a changed digest or duplicate snapshot rows",
     plan.expected, plan.expected,
   ]), args)).toBeNull();
 });
+
+
+test("V2 evidence migration binds snapshots to fulfilled V2 orders and prevents mutation", async () => {
+  const { readFileSync } = await import("node:fs");
+  const migration = readFileSync(new URL("../migrations/0248_referral_v2_vertical_fulfillment_evidence.sql", import.meta.url), "utf8");
+  expect(migration).toContain("commission_referral_v2_vertical_evidence_snapshots");
+  expect(migration).toContain("o.status='fulfilled'");
+  expect(migration).toContain("o.referral_distribution_policy_version=NEW.distribution_policy_version");
+  expect(migration).toContain("a.referral_channel_rule_version='referral-channel-v2-full-share-to-sole-verified-path'");
+  expect(migration).toContain("trg_referral_v2_vertical_evidence_immutable");
+  expect(migration).toContain("trg_referral_v2_vertical_evidence_no_delete");
+  expect(migration).not.toContain("commission_referral_v3_evidence_snapshots");
+});
