@@ -6515,3 +6515,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - Source/test/harness inspection only. No Bun command, Wrangler D1 replay, hosted D1 operation or CI run was executed in this checkpoint.
 - No source code, migration SQL, database, financial record or deployment configuration was changed. The next code change should be limited to the two focused regression fixtures above after confirming the existing test helpers and current migration chain behavior.
+
+
+
+#### CI observation for the 2026-11-18 documentation checkpoint
+
+- CircleCI `ci/circleci: verify` reported **failure** for documentation commit `b385fe04f0c855c7691a27f9fcb40c319a301078` (job URL: `https://app.circleci.com/workflow/bd5bb281-3f2b-4aeb-afab-f2989e6c45cb/job/85f4a0d7-48c8-43a0-9ba3-5389d6df7eb0`).
+- The job details were not accessible through the connected repository interface in this checkpoint; failure cause is therefore **unknown**, not attributed to the documentation change.
+- Do not mark CI green or rerun blindly. First retrieve the failed job's step/log output through an authorized CircleCI view, identify the failing step, and rerun only after classifying it as transient or a reproducible defect.
