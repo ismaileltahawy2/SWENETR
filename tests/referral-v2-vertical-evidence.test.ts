@@ -82,8 +82,10 @@ test("V2 vertical snapshot refuses unverified or cross-principal evidence", asyn
 test("V2 settlement loader reads only a valid immutable snapshot and returns both paths", async () => {
   const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
   if (!plan) throw new Error("expected a valid insert plan");
+  const observedSql: string[] = [];
   const db: ReferralV2VerticalEvidenceDb = {
-    prepare() {
+    prepare(sql: string) {
+      observedSql.push(sql);
       return {
         bind() { return this; },
         async all<T>() { return { results: [plan.expected] as T[] }; },
@@ -101,6 +103,9 @@ test("V2 settlement loader reads only a valid immutable snapshot and returns bot
   expect(loaded?.merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
   expect(loaded?.customer.evidence.state).toBe("verified_absent");
   expect(loaded?.merchant.evidence.source).toBe("referral_tree_edges.role_bound.merchant.fulfilled_order");
+  expect(observedSql).toHaveLength(1);
+  expect(observedSql[0]).toContain("commission_referral_v2_vertical_evidence_snapshots");
+  expect(observedSql[0]).not.toContain("FROM referral_tree_edges");
 });
 
 test("V2 settlement loader rejects a changed digest or duplicate snapshot rows", async () => {
