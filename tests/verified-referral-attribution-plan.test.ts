@@ -211,3 +211,37 @@ test("horizontal eligibility filter rejects duplicates and merchants outside the
     eligibleHorizontalMerchantIds: ["merchant-outsider"],
   })).toThrow(/unique subset/);
 });
+
+
+test("legacy attribution rejects both order principals from every referral channel", () => {
+  const base = {
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: true as const,
+      rootToLeafUserIds: ["root-user", "leaf-user"],
+      edgeIdsRootToLeaf: ["edge-root", "edge-leaf"],
+      ruleVersions: ["referral-tree-v1"],
+    },
+    fulfilledJourneyHops: journey,
+    excludedPrincipalUserIds: ["merchant-c", "customer-buyer"] as [string, string],
+  };
+  expect(() => buildVersionedVerifiedReferralAttributionPlan({
+    ...base,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  })).toThrow(/neither order principal/);
+
+  expect(() => buildVersionedVerifiedReferralAttributionPlan({
+    ...base,
+    ancestry: {
+      ok: true as const,
+      rootToLeafUserIds: ["root-user", "leaf-user"],
+      edgeIdsRootToLeaf: ["edge-root", "edge-leaf"],
+      ruleVersions: ["referral-tree-v1"],
+    },
+    fulfilledJourneyHops: journey,
+    excludedPrincipalUserIds: ["merchant-a", "customer-buyer"],
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  })).toThrow(/neither order principal/);
+});
