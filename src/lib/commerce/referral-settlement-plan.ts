@@ -18,7 +18,7 @@ export type ReferralSettlementPlanInput = {
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
   /** Historical single-chain input. New consolidated callers provide both role paths below. */
-  verifiedRootToLeafUserIds: readonly string[];
+  verifiedRootToLeafUserIds?: readonly string[];
   verifiedMerchantRootToLeafUserIds?: readonly string[];
   verifiedCustomerRootToLeafUserIds?: readonly string[];
   verifiedEligibleMerchantIds: readonly string[];
@@ -115,7 +115,7 @@ function buildReferralSettlementPlanForVersion(
     if (vertical.heldMinor !== 0) throw new Error("verified dual-path planner cannot silently settle unverified ancestry");
   } else {
     const treeDistribution = distributeRegistrationReferralMinor(
-      referralTreeShareMinor, verifiedRootToLeafUserIds, treeWeightingRuleVersion,
+      referralTreeShareMinor, verifiedRootToLeafUserIds = [], treeWeightingRuleVersion,
     );
     treeRewards = treeDistribution.shares.filter((share) => share.amountMinor > 0);
     treeSurplusMinor = treeDistribution.undistributedMinor;
