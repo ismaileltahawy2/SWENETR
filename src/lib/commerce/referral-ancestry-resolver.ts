@@ -37,6 +37,8 @@ const failed = (
   ruleVersions: [],
 });
 
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
+
 /**
  * Walk from the fulfilled customer's user ID toward older ancestors, then return
  * beneficiaries in the deterministic root-to-leaf order expected by the splitter.
@@ -74,6 +76,11 @@ export function resolveVerifiedReferralAncestry(
     const candidates = byChild.get(cursor) ?? [];
     if (candidates.length === 0) break;
     if (candidates.length !== 1) return failed("invalid_ancestry");
+    // This is an operational read/CPU budget, not a policy depth limit. A
+    // complete terminal query is still required after the final allowed edge.
+    if (leafToRoot.length >= MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES) {
+      return failed("invalid_ancestry");
+    }
 
     const edge = candidates[0];
     if (
