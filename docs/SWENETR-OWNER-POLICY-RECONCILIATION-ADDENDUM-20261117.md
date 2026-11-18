@@ -261,6 +261,6 @@ This section records the owner's explicit clarification from the 2026-11-18 work
 
 - **OWNER POLICY RESOLVED:** unbounded geometric sequence 1:2:4:8:...; no policy-defined depth cap.
 - **SOURCE-OBSERVED:** V1 implements the geometric sequence; new order creation writes V1; V2 remains a distinct historical rule; both V3 vertical role paths call the same weighting distributor; horizontal merchant rewards use equal division.
-- **CODED:** added a V3 settlement regression proving four-position geometric weighting on both existing vertical paths for minor units and TAHAWY. Commit: 66641be.
+- **CODED:** added V3 and legacy-planner regressions proving four-position geometric weighting on both existing vertical paths; V3 coverage includes minor units and TAHAWY. Commits: 66641be (V3), f1e8888 (legacy planner).
 - **NOT EXECUTED:** the new regression and existing Bun test files have not been run in this workflow. No test-pass claim is made.
 - **NO FINANCIAL OR HISTORICAL MUTATION:** no schema, migration, order snapshot, allocation, reserve, reward, settlement, balance, or payout was changed.
