@@ -1339,3 +1339,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Exact-head CI observation after the referral settlement review: commit `4a74d1b92d7a2eabec4820bcd22554256d00db51` (`docs: prioritize referral settlement acceptance gates`) reports `ci/circleci: verify = pending`; no GitHub Actions workflow runs were returned for that SHA. This is not a pass or failure. Recheck the eventual code/test integration candidate on its own exact HEAD.
+
+
+### Migration order and duplicate-prefix audit — 2026-11-18
+
+- Refreshed the current branch migration directory from GitHub Contents: 214 SQL files, range 0001–0207, missing prefixes 0054/0133/0142, and nine duplicate-prefix groups. The 2026-11-13 filename catalog is now historical, not a current manifest.
+- Compared same-prefix DDL object definitions. The only same-name trigger collision found is 0118's `trg_stockout_notification_identity_immutable`; 0119 explicitly drops/recreates it with the intended stockout-only scope. The remaining duplicate-prefix groups inspected use distinct object names.
+- Confirmed the SQLite writer fixture uses full-filename lexical `.sort()`; local D1 harness delegates migration application to Wrangler with `--local`, applies twice, and checks the migration ledger. The harness has no explicit isolated fresh-state/reset path, so clean replay and upgrade acceptance remain open.
+- Reviewed 0207 capability-registry parity migration and its upgrade/registry/SQL acceptance tests. This is source evidence only; no tests or migrations were run.
+- Detailed evidence and P0 acceptance gates: `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`. No runtime code, migration, database, financial behavior, merge or deployment changed.
