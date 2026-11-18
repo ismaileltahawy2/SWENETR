@@ -153,7 +153,6 @@ test("V2 settlement loader rejects a changed digest or duplicate snapshot rows",
 
 
 test("V2 evidence migration binds snapshots to fulfilled V2 orders and prevents mutation", async () => {
-  const { readFileSync } = await import("node:fs");
   const migration = readFileSync(new URL("../migrations/0248_referral_v2_vertical_fulfillment_evidence.sql", import.meta.url), "utf8");
   expect(migration).toContain("commission_referral_v2_vertical_evidence_snapshots");
   expect(migration).toContain("o.status='fulfilled'");
