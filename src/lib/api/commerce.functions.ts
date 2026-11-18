@@ -2285,6 +2285,9 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     journeySessionId: preview.journeySessionId,
     journeySnapshotSha256: internal.evidence.journey?.snapshotSha256 ?? null,
     ancestry: internal.attribution.ancestry,
+    merchantAncestry: internal.attribution.merchantAncestry,
+    merchantAncestryEvidence: internal.attribution.merchantAncestryEvidence,
+    customerAncestryEvidence: internal.attribution.customerAncestryEvidence,
     fulfilledJourneyHops: internal.attribution.fulfilledJourneyHops,
     plan: internal.plan,
   });
