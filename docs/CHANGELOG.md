@@ -3,9 +3,9 @@
 ## 2026-11-18 — Referral settlement policy snapshot binding
 
 - Corrected settlement evidence loading to dispatch legacy V1 and dual-role V2 ancestry from the immutable order policy snapshot.
-- Bound allocation policy snapshot to the order snapshot and persisted the same policy version in new settlement headers; retry/read-back now verifies it.
+- Bound allocation policy snapshot to the order snapshot and persisted the same policy version in new settlement headers; retry/read-back and owner audit now verify and expose it.
 - Added loader regression coverage for legacy NULL role-at-creation edges and a SQLite migration regression for V2 settlement headers.
-- Commits: `4331d4b`, `f8fe19c`, `b2de4be`, `8e8bd37`, `35b9faf`, `4198f6e`, `57d41af`, `6f03354`.
+- Commits: `4331d4b`, `f8fe19c`, `b2de4be`, `8e8bd37`, `35b9faf`, `4198f6e`, `57d41af`, `6f03354`, `2e9ccd9`, `14f35e2`.
 - Verification: source and test files reviewed; no local Bun tests run. Exact-head CircleCI remains pending. No financial data or historical rows changed.
 
 ## 2026-11-17 — Agent control-plane lifecycle review
