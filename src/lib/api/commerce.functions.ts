@@ -1457,6 +1457,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             AND a.rule_version=?
             AND a.referral_channel_rule_version=?
             AND a.referral_tree_rule_version=o.referral_tree_rule_version
+            AND a.referral_distribution_policy_version=o.referral_distribution_policy_version
             AND a.commission_tahawy=?
             AND a.project_share_tahawy=?
             AND a.referral_tree_share_tahawy=?
