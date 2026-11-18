@@ -1,3 +1,10 @@
+## 2026-11-18 — Referral residual and order-writer guard audit
+
+- Confirmed both current legacy and V3 horizontal allocators floor equal shares and route indivisible residual units to Budget Surplus; owner approval of that residual rule is not separately recorded.
+- Confirmed migration 0161 accepts V1/V2 order inserts and does not contain a V1-only insert trigger. The visible `placeOrder` handler is now source-tested for V1; no DB guard was added pending full cross-version/worker writer inventory and branch parity.
+- Added these items to the owner policy, rollout design, execution order and architecture inventory as explicit remaining gates.
+- Commits: cd1c771 (policy), 46c6459 (rollout), 722fe08 (execution order), de3f715 (inventory).
+
 ## 2026-11-18 — Referral pool and active lifecycle source-state reconciliation
 
 - Superseded the stale 20%-total-referral-pool wording: current owner policy is 20% vertical + 20% horizontal merchant-route, within the 50/20/20/10 commission split. Vertical 10%/10% role paths have within-vertical fallback only; horizontal and vertical pools never transfer between each other.
