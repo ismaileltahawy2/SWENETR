@@ -81,13 +81,13 @@ describe("durable AI task state ledger", () => {
 
   test("keeps the current task ledger explicitly V1-only and rejects V2 without writes", async () => {
     const { sqlite, db } = createDatabase();
-    const { policyVersion: _legacyPolicyVersion, ...v1Fields } = task;
-    const v2Task = {
-      ...v1Fields,
-      schemaVersion: 2 as const,
+    const v2Task: Record<string, unknown> = {
+      ...task,
+      schemaVersion: 2,
       policyReleaseId: "commerce-ai-v1",
       policyManifestDigest: "sha256:" + "a".repeat(64),
     };
+    delete v2Task.policyVersion;
     try {
       expect(await createAiTaskRun(db, { task: v2Task, now, actor })).toEqual({
         ok: false, reason: "invalid_task",
