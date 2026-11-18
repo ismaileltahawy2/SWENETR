@@ -564,3 +564,12 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - **NOT EXECUTED:** contract tests remain unrun in this environment. The commits establish source changes and test assertions, not passing runtime behavior.
 - No commission, referral allocation, ledger, migration or live data changed.
 - Follow-up contract assertion now also pins the three-fulfilled-sales predicate inside the journey-start hop writer, not only the public listing and intermediate append path. Test commit: `4230c0903d293e7e2d505ef4ae1c2a8b3429b525`.
+
+### 13.8 — Prevent order-placement bypass of journey resolution — 2026-11-18
+
+- Review of `placeOrder` found a legacy fallback: a request could submit `stockoutRouteId` without `journeyId`, and order placement would create a one-hop session/hop inline. That path bypassed `startStockoutRouteJourney`'s full path-resolution contract and its preflight checks for source product state, merchant role, open stockout episode, aggregate zero stock and prior fulfilled-sales eligibility. The migration's hop trigger validates route/session continuity but does not independently enforce every business eligibility predicate.
+- The current storefront already calls `startStockoutRouteJourney` and passes the returned `journeyId` before `placeOrder`. New stockout-route order requests now fail closed unless they include that verified journey. Existing idempotent retries are resolved before this guard, preserving replay handling for previously committed orders.
+- Added a source-contract assertion for the required journey gate.
+- Commits: API guard `d8f0dd921c4762356e6619397f5949da5c120fb3`; contract test `73e71de326ad54de3bc739f073fdd4b189e7482b`.
+- **NOT EXECUTED:** no focused Bun test or D1 integration test has been run. This is source-level hardening only; CI must validate the change.
+- This removes the new-request inline journey-creation path from the supported contract. No migration, financial allocation, commission policy, ledger or production data changed.
