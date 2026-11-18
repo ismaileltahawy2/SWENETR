@@ -66,12 +66,12 @@ export interface PolicyReleaseRecord {
 
 const policyReleaseIdentitySchema = z.object({
   policyReleaseId: policyReleaseIdSchema,
-  policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\\s\\S])/),
+  policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\s\S])/),
 }).strict();
 
 const policyReleaseRecordSchema = z.object({
   policyReleaseId: policyReleaseIdSchema,
-  manifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\\s\\S])/),
+  manifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\s\S])/),
   manifestJson: z.string().min(1).max(1_048_576),
 }).strict();
 
