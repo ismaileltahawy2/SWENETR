@@ -434,3 +434,77 @@ The prior section's proposed "build a disposable replay and query sqlite_master"
 - **STATIC TEST INVENTORY REVIEWED:** focused suite names and their declared test cases mapped above.
 - **NOT EXECUTED:** no Bun tests or local D1 harness run in this pass; no result is inferred from test definitions.
 - **NO RUNTIME OR POLICY CHANGE:** documentation only; no migration, API, financial allocation, snapshot, reserve, reward, route or TAHAWY state changed.
+
+## 13. Prioritized effective-trigger assertion backlog — 2026-11-18
+
+This section narrows the catalog gaps from Section 12 into source-grounded assertions. It is a test-hardening backlog, not a claim that the current database has been replayed or that these guards are absent.
+
+### P0 — Cross-ledger conservation after the 0121 table rebuild
+
+The current local harness checks several Association/referral trigger names, but the reviewed section of `scripts/test-d1-local.sh` does not assert the final SQL predicates for the complete 0121 cross-ledger cap family.
+
+Add final-catalog body assertions for these exact invariants:
+
+- `trg_budget_surplus_referral_cap`: sum of `referral_tree_rewards`, `transaction_referral_rewards`, referral `commission_reserves`, existing referral `budget_surplus_entries`, and the new entry must not exceed `commission_allocations.referral_share_minor`.
+- `trg_budget_surplus_association_cap`: Association rewards, Association reserves, existing Association surplus, and the new entry must not exceed `association_pool_minor`.
+- `trg_association_reward_pool_cap_update`: update calculation excludes `OLD.id`, includes Association reserves and surplus, then applies the allocation pool cap.
+- `trg_commission_reserve_bucket_cap_insert` and `..._update`: referral reserves include referral surplus in the same cap; update excludes the old reserve row.
+- `trg_referral_tree_reward_aggregate_share_cap_insert`, `trg_transaction_referral_reward_aggregate_share_cap_insert`, and both update counterparts: tree + transaction rewards + referral reserves + referral surplus are bounded by the aggregate referral share.
+
+These checks protect the replacement definitions that include Budget Surplus in the conservation equation. Checking trigger presence alone cannot detect an earlier body left installed by `IF NOT EXISTS`.
+
+### P0 — Association cash and TAHAWY eligibility parity after 0122
+
+The current harness checks both eligibility trigger names, but the inspected section does not compare their final SQL bodies. Add stable-predicate checks for both:
+
+- active Association membership;
+- merchant-owned active listing for the exact `canonical_product_id` on the fulfilled order;
+- verified canonical identity;
+- beneficiary differs from the executing merchant;
+- allocation/order/currency identity match;
+- fewer than three completed fulfilled sales of that exact canonical product rejects the reward.
+
+The cash trigger is `trg_association_reward_eligibility_insert`; the TAHAWY counterpart is `trg_association_reward_tahawy_eligibility_guard`. Do not collapse them into one assumed guard: they attach to different ledger tables and must both be asserted.
+
+### P1 — Complete 0136 route journey catalog
+
+The inspected local harness contains stockout route and notification guards, but no explicit final-catalog loop for the 0136 journey-session family. Add presence and body checks for:
+
+- `trg_stockout_route_chain_session_insert_guard`: a new session begins unresolved, without order/terminal/path snapshot, from a notified reusable route.
+- `trg_stockout_route_chain_hop_insert_guard`: same-session contiguous predecessor, exact merchant/product/canonical/year handoff, route snapshot equality, and no revisited product/merchant.
+- `trg_stockout_route_chain_hop_no_update` and `..._no_delete`: hops are append-only.
+- `trg_stockout_route_chain_session_update_guard`: only supported resolved→order_pending, order_pending→cancelled, and order_pending→fulfilled transitions; the latter two remain bound to the same order/terminal hop/path snapshot and the required order/allocation/evidence facts.
+- `trg_stockout_route_chain_session_no_delete`: sessions are append-only.
+- `trg_stockout_route_chain_event_insert_guard`, `..._no_update`, `..._no_delete`: event records must describe the persisted valid state transition and remain append-only.
+- `trg_stockout_route_intent_journey_insert_guard` and `..._immutable`: pending order, exact terminal hop, journey and path digest binding; journey attribution cannot be rewritten.
+- `trg_stockout_route_fulfilled_evidence_journey_insert_guard`: exact session/order/allocation/intent/terminal-hop/path-snapshot binding at fulfillment.
+
+Pair catalog checks with populated SQLite migration tests for legacy route intent/evidence preservation and behavioral tests for notification sequencing, reroute limits, contiguous hops, cancellation and fulfillment evidence. Existing `stockout-referral-routes-migration.test.ts` contains 41 named cases, including journey and legacy-preservation cases, but static test presence does not prove execution.
+
+### P1 — Allocation rebuild parity after 0133
+
+The 0133 replacement table installs a broad set of allocation guards. The current harness checks selected allocation guard names and selected immutable-body fragments; it does not yet establish complete parity for all 0133-installed guards. Add a canonical expected-name set and body assertions for:
+- accepted-order matching;
+- allocation identity and immutable financial facts;
+- terminal-status immutability and prohibition of terminal inserts;
+- current split-rule and 250bp policy enforcement;
+- referral component sum and immutable snapshots;
+- exact safe-integer amounts;
+- no unreviewed payout/reconciliation transitions.
+
+Do not assert the historical V1 split as the current new-write policy. The expected current policy marker remains the existing V2 snapshot contract until the separately documented owner-policy blockers are resolved; this backlog does not change policy.
+
+### Implementation order and acceptance
+
+1. Add final-catalog assertions to the existing local harness in the order P0 conservation → P0 Association eligibility → P1 route journey → P1 allocation parity.
+2. Keep assertions read-only against the local test-only D1 database. Query `sqlite_master` by exact trigger name and fail if the trigger is missing or its body lacks required stable predicates.
+3. Add populated-fixture tests only where catalog assertions cannot prove row preservation or a transition contract.
+4. Run the existing local harness and the focused suites only in an environment with Bun/Wrangler available. Record command, commit SHA, exit status and relevant output; no success is inferred from source.
+5. Keep all financial code, allocation policy, referral weighting snapshots, migrations and production data unchanged until the P0 owner-policy conflicts are resolved and characterization parity is demonstrated.
+
+### Status
+
+- **SOURCE-VERIFIED PREDICATES:** the trigger names and critical conditions above were read from migrations 0121, 0122, 0133 and 0136.
+- **HARNESS GAP:** the named body checks are proposed additions, not yet implemented in `scripts/test-d1-local.sh`.
+- **NO EXECUTION:** no Bun, Wrangler, SQLite, D1 or CI run was performed.
+- **NO RUNTIME CHANGE:** this is documentation only; no API, migration, financial policy, order, reserve, reward, route or TAHAWY record changed.
