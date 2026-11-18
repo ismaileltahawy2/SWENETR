@@ -482,3 +482,14 @@ The 38-export actor/authorization inventory has been extended by `docs/SWENETR-3
 ## 13. Current-source currency presentation correction — 2026-11-18
 
 The historical 2026-11-09 currency read-model audit contained one finding that is now superseded on the reviewed architecture branch: merchant dashboard fulfilled sales are currently grouped by currency and precision in `merchant-dashboard-queries.ts`, rather than returned as one mixed-currency scalar. The grouping still lacks immutable currency-definition release ID, and `dashboard.tsx` still formats minor units by dividing by 100 with two fractional digits. The dashboard also returns customer contact and delivery-address fields under merchant scope; their operational purpose, staff-role visibility and retention need an explicit contract. See the current-source reconciliation addendum in `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`.
+
+
+## 14. Financial read-model and DTO closure checkpoint — 2026-11-18
+
+Added `SWENETR-FINANCIAL-READ-MODEL-CURRENCY-AND-DTO-CLOSURE-20261118.md`. Current-source review confirms:
+- persisted dashboard/owner monetary displays already use precision-aware formatting;
+- merchant and owner aggregates still lack immutable currency-definition release identity;
+- owner Budget Surplus access remains server-side owner-only and fail-closed;
+- non-empty TAHAWY account summaries deliberately fail closed because the source book lacks trusted release identity;
+- merchant dashboard response includes phone/address not rendered by the current dashboard UI, requiring DTO consumer mapping and data minimization.
+No runtime or test execution is claimed.
