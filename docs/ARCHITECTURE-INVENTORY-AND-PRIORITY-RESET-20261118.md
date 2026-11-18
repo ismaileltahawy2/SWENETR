@@ -334,3 +334,16 @@ Correction committed on the existing branch:
 Commit: `4331d4b4488f80b57811ab51ca8e6c6a602485b0`.
 
 Verification boundary: source diff and branch head were re-read after commit. CI is pending; no test suite was run locally and no passing result is claimed. This change only dispatches evidence loading according to the persisted policy snapshot. It does not change any commission amount, financial writer, migration, settlement, reserve, ledger, or historical row. Next acceptance work: add an integration fixture covering a populated V1 legacy edge with NULL role-at-creation fields and a V2 dual-role order, then run the targeted tests and full verification workflow.
+
+
+### 11.15 Regression coverage for the V1/V2 ancestry boundary — 2026-11-18
+
+Added `tests/referral-settlement-ancestry-policy-dispatch.test.ts` to pin the key compatibility boundary:
+- The legacy customer ancestry reader accepts a verified historical edge whose role-at-creation columns are NULL, preserving the V1 migration contract.
+- The role-bound V2 reader rejects that same edge as unverified and returns no beneficiaries; it does not infer a historical role from current role data.
+
+Commits:
+- `f8fe19c4b7f20c3b4e8b8f26b71cbd3ab844da05` — initial regression fixture.
+- `b2de4be1cc36c66273852aee1b80e0353fc739ed` — complete the role-reader mock interface.
+
+Verification boundary: the test source and commit were re-read from the branch. The test has not been executed locally; CI remains the acceptance gate. This is loader-level regression coverage, not yet an end-to-end test of the API settlement-preview dispatcher or a financial settlement writer. The next step is to extend the populated SQLite integration coverage to exercise both persisted order policy snapshots through the same preview path.
