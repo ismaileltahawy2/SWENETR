@@ -136,3 +136,44 @@ The current source has one explicit new-order writer for the tree-weighting vers
 - **TESTS-EXIST:** dedicated migration and pure-helper test files were located and inspected.
 - **NOT EXECUTED IN THIS CHECKPOINT:** Bun tests, full migration replay, Worker/D1 integration, hosted D1 or CI.
 - **NO FINANCIAL OR RUNTIME CHANGE:** no weighting code, order row, allocation, reward, settlement, migration or feature flag was changed.
+
+
+## 11. Referral ancestry provenance, fulfillment capture and settlement replay boundary (2026-11-18)
+
+### Registration edge provenance
+
+- `migrations/0066_referral_tree_foundation_and_payout_gates.sql` defines one parent per child (`child_user_id UNIQUE`), immutable edge identity/facts (parent, child, referral-code snapshot, verification evidence, rule version, creation time), and a no-delete trigger. The edge `status` is deliberately not included in that immutable-facts trigger; it remains a review/reversal state, not immutable ancestry identity.
+- `migrations/0096_referral_tree_cycle_guard.sql` prevents insertion of cycles.
+- `migrations/0165_referral_tree_edge_role_at_creation_snapshots.sql` adds parent/child role-at-creation columns, requires them for new non-root edges to match the accounts at insertion, and makes those two role snapshots immutable. Legacy NULL role snapshots are not upgraded by inference.
+- The V3 ancestry loader additionally checks current roles against the required path role. Therefore a role change after edge creation does not rewrite the edge's historical role; it makes that path unverified for the role-bound V3 attribution query.
+
+### V3 fulfillment evidence capture
+
+- `loadVerifiedReferralV3RoleAncestry` reads the exact order/principal binding, verifies a complete one-parent chain, requires every edge to be `verified`, checks creation-time and current roles, rejects cycles/ambiguous parentage/depth overflow/read errors, and hashes canonical edge facts plus the terminal-root query result.
+- The accepted-order preflight is read-only. `buildReferralV3RoleAncestryBatchGuard` then rechecks captured merchant/customer edge facts, account roles, parent cardinality and terminal-root absence inside the caller-owned atomic fulfillment batch. A changed edge/status/role or newly attached ancestor causes the guard to fail closed.
+- `migrations/0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql` defines one evidence snapshot per enrollment/allocation/order. Its insert guard binds the three evidence paths to the fulfilled order and their exact approved sources. Update and delete are prohibited; snapshots are append-only.
+- `buildReferralV3AtomicFulfillmentBatch` orders allocation/enrollment before the order's accepted→fulfilled transition, then writes the immutable evidence snapshot, then runs the mandatory ancestry/route/eligibility/terminal guards in the same atomic batch. The dedicated test checks ordering and rollback when the final guard fails.
+- The evidence snapshot stores the three evidence payloads and a SHA-256 over the persisted JSON. This is the durable historical evidence boundary; the loader's digest alone is only a computed proof until the snapshot insert commits.
+
+### V3 settlement and retry semantics
+
+- `prepareReferralV3FulfillmentSettlement` currently reloads fulfilled-order evidence from source tables, attempts to persist the deterministic evidence snapshot, and requires the immutable writer's readback to match exactly. It then builds the cash and TAHAWY plans from that verified evidence and the enrollment's stored source pools/tree-rule version.
+- On a repeated preparation, the evidence writer accepts only an exact readback of the existing snapshot. If a source edge was reversed, a role changed, an ancestor was attached, or the evidence otherwise differs after the first snapshot, the newly reconstructed snapshot cannot match the append-only row and preparation fails closed. It does not silently overwrite the old snapshot or re-price the historical order.
+- The V3 settlement header binds `evidence_snapshot_id`, `evidence_snapshot_sha256`, the enrollment, allocation, order, source pools, policy version and canonical plan JSON. Its writer validates the plan hash and reads back exact header, reserve/hold, transfer and line rows on retry. A same-key but non-identical persisted result is rejected rather than treated as a successful replay.
+- The owner-only `prepareOwnerReferralV3Settlement` endpoint is separate from the older V1/V2 `materializeOwnerReferralEntitlements` path. Do not conflate their evidence sources or replay guarantees. The legacy preview/materializer reconstructs attribution from its legacy source readers; the V3 preparation path uses the dedicated immutable V3 evidence snapshot and V3 settlement ledger.
+- The V3 preparation boundary explicitly does not release the referral reserve, pay rewards, issue SWENETR or move live currency. It only persists evidence, holds (where applicable), and the held settlement plan.
+
+### Architecture findings and remaining assurance
+
+1. The edge's identity/provenance facts and role-at-creation values are immutable; the verification/reversal status remains mutable by design. V3 settlement is protected against post-capture status/role/path changes by exact snapshot readback, not by freezing every edge status forever.
+2. V3 has a strong two-stage consistency control: accepted-order preflight plus in-batch recheck, followed by durable immutable evidence capture. This prevents a time-of-check/time-of-use gap at fulfillment and prevents later source drift from being silently accepted during settlement preparation.
+3. The snapshot row's existence check in the older order-fulfillment replay branch is only a presence check. The dedicated V3 settlement preparation/readback path is what validates the exact serialized evidence and digest. Keep these responsibilities distinct; do not claim that the order replay branch alone validates snapshot contents.
+4. A remaining verification task is to prove the full end-to-end behavior with a populated SQLite/D1 integration fixture: commit fulfillment and evidence snapshot, mutate/reverse an ancestry edge or change a principal role, retry V3 settlement preparation, and assert it refuses the mismatch while preserving the original evidence row and creating no settlement/payout movement. Existing source and unit/integration test files provide partial coverage, but this exact cross-stage mutation/replay scenario was not established by the files inspected in this checkpoint.
+5. Review the authorized edge-status transition writers separately before any proposal to tighten status immutability. The current model intentionally permits reviewed reversal; changing it could conflict with audit/reversal semantics.
+
+### Evidence boundary
+
+- **SOURCE-TRACED:** edge immutability and role provenance, preflight loader, in-batch ancestry guard, atomic evidence snapshot, V3 preparation, evidence readback, and V3 settlement writer.
+- **TEST FILES LOCATED:** `tests/referral-v3-ancestry-batch-guard.test.ts`, `tests/referral-v3-atomic-fulfillment-batch.test.ts`, `tests/referral-v3-fulfilled-order-evidence.test.ts`, and `tests/referral-v3-settlement-writer.test.ts`.
+- **NOT EXECUTED:** no Bun test, SQLite full-suite run, D1 local/remote replay or CI run was performed in this checkpoint.
+- **NO RUNTIME/FINANCIAL CHANGE:** no source code, migration, edge status, order, allocation, snapshot, settlement, reserve or payout was modified.
