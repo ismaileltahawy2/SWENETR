@@ -113,6 +113,26 @@ describe("immutable policy release resolver", () => {
     expect(reads).toBe(0);
   });
 
+  test("rejects a task-pinned digest with a trailing line terminator before lookup", async () => {
+    let reads = 0;
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest + "\n",
+    }, repositoryFor(record, () => { reads += 1; }));
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
+    expect(reads).toBe(0);
+  });
+
+  test("rejects a stored release digest with a trailing line terminator", async () => {
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor({ ...record, manifestDigest: record.manifestDigest + "\n" }));
+    expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
+  });
+
   test("fails closed when the repository is unavailable", async () => {
     const result = await resolvePolicyRelease({
       policyReleaseId: manifest.policyReleaseId,
