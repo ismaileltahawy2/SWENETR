@@ -375,3 +375,15 @@ Extended the owner read-only settlement audit to load the settlement header's `r
 Commit: `2e9ccd978f74e2a7ea2c447cd2625e4929593ba5`.
 
 Verification: source diff reviewed from the branch. No local tests run; exact-head CI not yet confirmed. No financial records or balances changed.
+
+
+### 11.18 Distribution-policy migration guard coverage — 2026-11-18
+
+Expanded the populated SQLite regression fixture for migration 0247. It now also proves:
+- A persisted V2 order cannot be rewritten to the historical V1 distribution policy.
+- A commission allocation carrying V1 cannot be inserted against that V2 order.
+- The valid V2 allocation remains insertable and the V2 settlement header must explicitly persist V2.
+
+This tests the database-level chain of immutable policy identity across order → allocation → settlement, not merely the settlement's final header. It does not exercise the API preview dispatcher or materializer end-to-end, and it has not been executed locally.
+
+Commit: `54e39d210f60a4d7ddfeac0f4e282f1606acd95c`.
