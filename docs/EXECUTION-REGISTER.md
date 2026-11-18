@@ -1363,3 +1363,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Follow-up commit `29aec7777536d6a11e01d00813c2622df855c969` adjusted the local D1 wrapper so `--local --persist-to --config` are inserted after the database argument but before any `--command` SQL argument. This preserves the existing Wrangler argument ordering while retaining one isolated temp persistence directory. Still source-inspected only; no Bash/Bun/Wrangler execution.
+
+
+- Added fail-closed assertions in `scripts/test-d1-local.sh` (commit `4c419dff68238a428571c33b70e1c17117806408`) requiring the discovered Wrangler D1 command wrapper to include `--local`, exclude `--remote/--preview`, and include both `--persist-to "$D1_PERSIST_DIR"` and `--config "$CONFIG"`. Source inspected only; no shell execution or CI pass claimed.
