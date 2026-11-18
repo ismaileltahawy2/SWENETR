@@ -7,6 +7,7 @@ import {
   distributeTransactionReferralPool,
   type EqualReferralShare,
 } from "./referral-distribution";
+import { resolveReferralSubpathMinorShares } from "./referral-channel-allocation";
 
 export type ReferralSurplusReason =
   | "no_referral_attribution"
@@ -16,7 +17,10 @@ export type ReferralSettlementPlanInput = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
+  /** Historical single-chain input. New consolidated callers provide both role paths below. */
   verifiedRootToLeafUserIds: readonly string[];
+  verifiedMerchantRootToLeafUserIds?: readonly string[];
+  verifiedCustomerRootToLeafUserIds?: readonly string[];
   verifiedEligibleMerchantIds: readonly string[];
 };
 
@@ -35,6 +39,8 @@ export type ReferralSettlementPlan = {
     depthFromRoot: number;
     weight: bigint;
     amountMinor: number;
+    /** Present on consolidated dual-path plans; omitted on historical single-chain plans. */
+    treePath?: "merchant" | "customer";
   }>;
   transactionRewards: EqualReferralShare[];
   treeSurplusMinor: number;
@@ -75,16 +81,49 @@ function buildReferralSettlementPlanForVersion(
     throw new RangeError("referral subcomponents must exactly equal the aggregate referral share");
   }
 
-  const treeDistribution = distributeRegistrationReferralMinor(
-    referralTreeShareMinor, verifiedRootToLeafUserIds, treeWeightingRuleVersion,
-  );
+  const hasMerchantPath = input.verifiedMerchantRootToLeafUserIds !== undefined;
+  const hasCustomerPath = input.verifiedCustomerRootToLeafUserIds !== undefined;
+  if (hasMerchantPath !== hasCustomerPath) {
+    throw new TypeError("consolidated vertical settlement requires both merchant and customer ancestry inputs");
+  }
+
+  let treeRewards: ReferralSettlementPlan["treeRewards"];
+  let treeSurplusMinor: number;
+  if (hasMerchantPath && hasCustomerPath) {
+    const merchantIds = input.verifiedMerchantRootToLeafUserIds!;
+    const customerIds = input.verifiedCustomerRootToLeafUserIds!;
+    const vertical = resolveReferralSubpathMinorShares(
+      referralTreeShareMinor,
+      merchantIds.length > 0 ? "verified_present" : "verified_absent",
+      customerIds.length > 0 ? "verified_present" : "verified_absent",
+    );
+    const merchantDistribution = distributeRegistrationReferralMinor(
+      vertical.merchantShareMinor, merchantIds, treeWeightingRuleVersion,
+    );
+    const customerDistribution = distributeRegistrationReferralMinor(
+      vertical.customerShareMinor, customerIds, treeWeightingRuleVersion,
+    );
+    treeRewards = [
+      ...merchantDistribution.shares.filter((share) => share.amountMinor > 0)
+        .map((share) => ({ ...share, treePath: "merchant" as const })),
+      ...customerDistribution.shares.filter((share) => share.amountMinor > 0)
+        .map((share) => ({ ...share, treePath: "customer" as const })),
+    ];
+    treeSurplusMinor = vertical.surplusMinor
+      + merchantDistribution.undistributedMinor
+      + customerDistribution.undistributedMinor;
+    if (vertical.heldMinor !== 0) throw new Error("verified dual-path planner cannot silently settle unverified ancestry");
+  } else {
+    const treeDistribution = distributeRegistrationReferralMinor(
+      referralTreeShareMinor, verifiedRootToLeafUserIds, treeWeightingRuleVersion,
+    );
+    treeRewards = treeDistribution.shares.filter((share) => share.amountMinor > 0);
+    treeSurplusMinor = treeDistribution.undistributedMinor;
+  }
   const transactionDistribution = distributeTransactionReferralPool(
     transactionReferralShareMinor, verifiedEligibleMerchantIds,
   );
-
-  const treeRewards = treeDistribution.shares.filter((share) => share.amountMinor > 0);
   const transactionRewards = transactionDistribution.shares.filter((share) => share.amountMinor > 0);
-  const treeSurplusMinor = treeDistribution.undistributedMinor;
   const transactionSurplusMinor = transactionDistribution.undistributedMinor;
 
   const surplusReclassifications: ReferralSettlementPlan["surplusReclassifications"] = [];
