@@ -1400,3 +1400,14 @@ Resolved: weights continue doubling without a policy maximum depth (root-to-near
 ### Additional V3 ancestry guard — 2026-11-18
 
 The V3 ancestry batch guard rejects >64 edges and requires a policy-level redesign for unbounded geometric depth. It also needs an explicit invariant proving both order principals are excluded from every beneficiary list. The 64 cap is an implementation guard, not policy. No silent truncation; fail closed if complete ancestry cannot be established.
+
+
+### Superseding owner direction — consolidate the existing vertical-referral implementation — 2026-11-18
+
+This entry supersedes the earlier proposal to build a separate future weighting path. The owner instructed that the existing referral implementation be corrected and consolidated, not duplicated. The final vertical weights are root-to-nearest-executor 1,2,4,8,16,... with no policy depth cap; executor excluded. The 20% vertical pool is split into merchant-tree 10% and customer-tree 10%; if one role path is authoritatively absent, its 10% joins the other present role path; if both are absent, the vertical pool goes to SWENETR Budget Surplus; if either path is unverified, hold the vertical pool. The horizontal merchant-only 20% remains independent and must never be funded by or transfer value to/from the vertical pool.
+
+The common BigInt weighting primitive is now uncapped by policy. The old and V3 ancestry loaders and V3 batch guard now share a 1024-edge operational budget, require proof of a terminal edge query, and fail closed beyond the budget. This is not a business eligibility cap.
+
+Do not create another settlement route or duplicate ledger. Refactor the existing fulfillment/allocation/settlement/replay lifecycle to consume both role-bound vertical ancestry snapshots, apply the shared weighting primitive separately to each subpath, exclude both transaction principals from every beneficiary set, and persist/read back both subpath identities and amounts. Preserve every persisted historical order, allocation, enrollment, reward, and settlement version. Keep V3 broad-mechanism transfer behavior out of the consolidated new-policy path; historical V3 snapshots must not be reinterpreted.
+
+Current blocker is implementation integration, not missing owner policy: active order writer still snapshots tree V2 and the legacy attribution planner still carries one ancestry chain. Do not flip the order snapshot alone; integrate both 10% subpaths and the 20%/20% independent pools atomically through the existing writer first. Then update replay/read-back and isolated D1 tests. No financial writer or migration was changed in the current ancestry-budget slice.
