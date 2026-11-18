@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 const capabilityIdSchema = z.string().min(1).max(128)
   .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
@@ -62,6 +63,17 @@ export interface PolicyReleaseRecord {
   manifestDigest: string;
   manifestJson: string;
 }
+
+const policyReleaseIdentitySchema = z.object({
+  policyReleaseId: policyReleaseIdSchema,
+  policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+}).strict();
+
+const policyReleaseRecordSchema = z.object({
+  policyReleaseId: policyReleaseIdSchema,
+  manifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  manifestJson: z.string().min(1).max(1_048_576),
+}).strict();
 
 export interface PolicyReleaseRepository {
   getReleaseById(policyReleaseId: string): Promise<PolicyReleaseRecord | null>;
@@ -155,32 +167,32 @@ export async function resolvePolicyRelease(
   identity: PolicyReleaseIdentity,
   repository: PolicyReleaseRepository,
 ): Promise<PolicyReleaseResolution> {
-  if (!identity || typeof identity !== "object" || typeof identity.policyReleaseId !== "string") {
+  // Snapshot untrusted boundary objects before reading fields: never invoke
+  // caller/repository getters or trust inherited properties.
+  const identitySnapshot = snapshotPlainData(identity);
+  const parsedIdentity = policyReleaseIdentitySchema.safeParse(identitySnapshot);
+  if (!parsedIdentity.success) {
     return { ok: false, reason: "identity_mismatch" };
   }
-  if (!policyReleaseIdSchema.safeParse(identity.policyReleaseId).success) {
-    return { ok: false, reason: "identity_mismatch" };
-  }
-  if (typeof identity.policyManifestDigest !== "string" || !DIGEST_PATTERN.test(identity.policyManifestDigest) || identity.policyManifestDigest.trim() !== identity.policyManifestDigest) {
-    return { ok: false, reason: "digest_mismatch" };
-  }
+  const requested = parsedIdentity.data;
 
-  let record: PolicyReleaseRecord | null;
+  let rawRecord: PolicyReleaseRecord | null;
   try {
-    record = await repository.getReleaseById(identity.policyReleaseId);
+    rawRecord = await repository.getReleaseById(requested.policyReleaseId);
   } catch {
     return { ok: false, reason: "release_unavailable" };
   }
-  if (!record) return { ok: false, reason: "release_not_found" };
+  if (rawRecord === null) return { ok: false, reason: "release_not_found" };
 
-  if (record.policyReleaseId !== identity.policyReleaseId) {
+  const recordSnapshot = snapshotPlainData(rawRecord);
+  const parsedRecord = policyReleaseRecordSchema.safeParse(recordSnapshot);
+  if (!parsedRecord.success) return { ok: false, reason: "manifest_invalid" };
+  const record = parsedRecord.data;
+
+  if (record.policyReleaseId !== requested.policyReleaseId) {
     return { ok: false, reason: "identity_mismatch" };
   }
-  if (
-    record.manifestDigest !== identity.policyManifestDigest ||
-    !DIGEST_PATTERN.test(record.manifestDigest) ||
-    record.manifestDigest.trim() !== record.manifestDigest
-  ) {
+  if (record.manifestDigest !== requested.policyManifestDigest) {
     return { ok: false, reason: "digest_mismatch" };
   }
 
@@ -191,7 +203,7 @@ export async function resolvePolicyRelease(
     return { ok: false, reason: "manifest_invalid" };
   }
   const parsed = policyManifestV1Schema.safeParse(parsedJson);
-  if (!parsed.success || parsed.data.policyReleaseId !== identity.policyReleaseId) {
+  if (!parsed.success || parsed.data.policyReleaseId !== requested.policyReleaseId) {
     return { ok: false, reason: "manifest_invalid" };
   }
 
@@ -208,14 +220,14 @@ export async function resolvePolicyRelease(
   } catch {
     return { ok: false, reason: "release_unavailable" };
   }
-  if (recomputedDigest !== identity.policyManifestDigest) {
+  if (recomputedDigest !== requested.policyManifestDigest) {
     return { ok: false, reason: "digest_mismatch" };
   }
 
   const manifest = deepFreeze(parsed.data);
   const release = deepFreeze({
     identity: {
-      policyReleaseId: identity.policyReleaseId,
+      policyReleaseId: requested.policyReleaseId,
       policyManifestDigest: recomputedDigest,
     },
     manifest,
