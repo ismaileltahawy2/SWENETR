@@ -1467,3 +1467,8 @@ Added a separate strict `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` in `src/li
 
 Added `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md` after re-fetching the current registry, task factory, authorization, execution-plan, action-manifest, approval and task-bound-approval sources. It defines the exact server-only resolver/repository boundary, exact release-ID+digest matching, canonical manifest verification, no-fallback behavior, server-selected current pointer semantics, immutable cache rules, V1 historical compatibility, and integration/test gates. It explicitly records that the V2 task ledger/plan ledger remain V1-only and that `commerce-ai-v1` is still an unapproved candidate. No resolver source, persistence, route, migration, policy activation or dispatch was added. V2 focused tests/typecheck/lint/build remain unexecuted.
 
+ 
+### Task Ledger V2 persistence compatibility design — 2026-11-18
+
+Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md` after re-fetching the current task ledger source, plan ledger source, migrations 0186–0208 and task-state-ledger tests. Confirmed task ledger parses V1 only; the immutable `envelope_json` can carry V2 identity, but SQL triggers and the plan ledger are version-specific and plan migration 0192/0207/0208 require `policyVersion`. The design defines version-discriminated parsing, immutable V1 history, V2 exact release-pair binding, a preferred JSON-only initial task binding versus optional dedicated columns, complete SQL trigger inventory, separate plan V2 requirements, and test gates. No DDL, ledger source or database change. V2 tests and runtime validation remain pending.
+
