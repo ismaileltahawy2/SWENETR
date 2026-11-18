@@ -1376,3 +1376,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Added fail-closed local D1 harness assertions (commit `4c419dff68238a428571c33b70e1c17117806408`) so the Wrangler command wrapper must carry the run-isolated persistence directory and validated test-only config, in addition to `--local` and no remote/preview flags. Source review only; exact-head CI remains required.
+
+
+- Migration runner ordering is now cross-checked against the exact pinned Wrangler `4.151.1` implementation: numeric-prefix order with lexical tie-break. All current migration files have four zero-padded digits and the effective Wrangler order matches the SQLite fixture's lexical sort for all 214 names. No sort-algorithm mismatch remains; semantic dependency correctness and exact-head local D1 execution remain acceptance gates. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
