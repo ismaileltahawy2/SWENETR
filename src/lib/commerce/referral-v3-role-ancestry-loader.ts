@@ -1,4 +1,5 @@
 import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
 
 type ReferralRole = "customer" | "merchant";
 type ReferralV3AncestryRow = {
@@ -39,7 +40,6 @@ export type ReferralV3RoleAncestryResult = {
   edgeFactsRootToLeaf: ReferralV3RoleAncestryEdgeFact[];
 };
 
-const MAX_DEPTH = 64;
 const isCleanId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
 
@@ -113,7 +113,9 @@ export async function loadVerifiedReferralV3RoleAncestry(
     const visited = new Set<string>([subjectUserId]);
     let cursor = subjectUserId;
     let completed = false;
-    for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
+    // The policy is unbounded; this is a service resource budget. The extra
+    // terminal query proves completeness, otherwise evidence remains unverified.
+    for (let depth = 0; depth <= MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES; depth += 1) {
       const response = await db.prepare(
         "SELECT e.id,e.parent_user_id,e.child_user_id,e.status,e.rule_version,e.parent_role_at_creation,e.child_role_at_creation,p.role AS current_parent_role,c.role AS current_child_role FROM referral_tree_edges e LEFT JOIN users p ON p.id=e.parent_user_id JOIN users c ON c.id=e.child_user_id WHERE e.child_user_id=? LIMIT 2",
       ).bind(cursor).all<ReferralV3AncestryRow>();
@@ -123,6 +125,9 @@ export async function loadVerifiedReferralV3RoleAncestry(
         break;
       }
       if (response.results.length !== 1) return unverified(orderId, subjectUserId, requiredRole);
+      if (depth === MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES) {
+        return unverified(orderId, subjectUserId, requiredRole, leafToRoot.map((edge) => edge.id));
+      }
       const row = response.results[0];
       if (!row || !isCleanId(row.id) || !isCleanId(row.parent_user_id)
         || row.child_user_id !== cursor || row.child_role_at_creation !== requiredRole
