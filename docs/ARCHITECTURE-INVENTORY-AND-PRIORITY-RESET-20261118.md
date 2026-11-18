@@ -560,10 +560,12 @@ Required next implementation: persist a general immutable V2 order/allocation-bo
 Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No code, migration, order, allocation, reward, settlement, reserve, balance, payout or feature flag changed. Exact-head CircleCI remains pending; no GitHub Actions run is associated with the reviewed HEAD.
 
 
-### 11.33 V2 fulfillment preflight queries the wrong order state — 2026-11-18
+### 11.33 V2 fulfillment preflight order-state mismatch — 2026-11-18
 
-The fulfillment call to `loadOrderReferralChannelAvailability(..., "order_pending")` occurs while the order row is still `accepted`. The helper maps `order_pending` to the order status literal `pending` and passes it to `loadVerifiedReferralV3RoleAncestry`, whose query requires an exact `orders.status` match. The V2 merchant/customer ancestry preflight therefore fails closed as unverified even when the role-bound edges are valid. The stockout journey session state `order_pending` is distinct from the order state `accepted`.
+The fulfillment call to `loadOrderReferralChannelAvailability(..., "order_pending")` occurs while the order row is `accepted`. The helper previously mapped the journey-session state to order status `pending`, causing the role-bound loader to reject valid V2 merchant/customer ancestry. The source now maps this preflight to `accepted`, and a source-contract regression requires that mapping and both role-loader calls.
 
-The canonical evidence-gap record now includes this mismatch. Correction must query the accepted order state and persist the resulting two vertical paths in the same atomic fulfillment write-set. Fixing the status mapping alone does not close the missing immutable snapshot or authorize current-graph reconstruction during settlement.
+Commits: `14407ab` (source correction), `cc361e1` (regression test).
 
-Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No application source, migration or financial state changed.
+This fixes the order-state mismatch only. The missing immutable V2 fulfillment-time vertical snapshot remains open; settlement must not reconstruct the first entitlement path from current edges.
+
+Status: CODED / NOT TESTED. No local Bun run or exact-head passing CI is claimed. No migration or financial state changed.
