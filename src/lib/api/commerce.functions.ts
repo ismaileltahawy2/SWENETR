@@ -1899,6 +1899,7 @@ async function loadReferralSettlementPreviewEvidence(
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
       a.project_share_tahawy,a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.association_share_tahawy,a.rule_version,a.commission_rate_rule_version,a.referral_channel_rule_version,
       a.referral_tree_rule_version AS allocation_referral_tree_rule_version,
+      a.referral_distribution_policy_version AS allocation_referral_distribution_policy_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
       (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
       (SELECT COUNT(*) FROM referral_tree_rewards rr WHERE rr.allocation_id=a.id) AS existing_tree_reward_count,
@@ -1915,7 +1916,7 @@ async function loadReferralSettlementPreviewEvidence(
     WHERE o.id=?
   `).bind(orderId).first<{
     order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
-    order_currency:string;commission_basis_minor:number;order_referral_tree_rule_version:string;order_referral_distribution_policy_version:string;allocation_referral_tree_rule_version:string|null;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
+    order_currency:string;commission_basis_minor:number;order_referral_tree_rule_version:string;order_referral_distribution_policy_version:string;allocation_referral_tree_rule_version:string|null;allocation_referral_distribution_policy_version:string|null;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
@@ -1923,7 +1924,9 @@ async function loadReferralSettlementPreviewEvidence(
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (!["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(source.order_referral_tree_rule_version)
-    || source.allocation_referral_tree_rule_version !== source.order_referral_tree_rule_version) {
+    || source.allocation_referral_tree_rule_version !== source.order_referral_tree_rule_version
+    || source.allocation_referral_distribution_policy_version !== source.order_referral_distribution_policy_version
+    || ![REFERRAL_DISTRIBUTION_POLICY_V1,REFERRAL_DISTRIBUTION_POLICY_V2].includes(source.order_referral_distribution_policy_version)) {
     return { ok:false as const,reason:"allocation_mismatch" as const };
   }
   if (source.allocation_count !== 1 || !source.allocation_id) {
@@ -2416,10 +2419,10 @@ async function verifyReferralSettlementMaterialization(
   expected: ReferralSettlementMaterialization,
 ) {
   const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
-    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version
+    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version,referral_distribution_policy_version
       FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
         id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
-        currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;
+        currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;referral_distribution_policy_version:string;
       }>(),
     db.prepare(`SELECT id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
       FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
@@ -2448,6 +2451,7 @@ async function verifyReferralSettlementMaterialization(
     currency:preview.internal.source.allocation_currency ?? "",
     attribution_snapshot:expected.attributionSnapshot, status:"committed",
     referral_tree_rule_version:expected.treeWeightingRuleVersion,
+    referral_distribution_policy_version:preview.internal.source.order_referral_distribution_policy_version,
   };
   const expectedReclassifications = expected.reclassifications.map((item) => ({
     id:item.id,component_key:item.componentKey,destination_kind:item.destinationKind,
@@ -2490,14 +2494,15 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   }
   const db = requireDb();
   const existing = await db.prepare(
-    "SELECT id,status,referral_tree_rule_version FROM commission_referral_settlements WHERE order_id=?",
-  ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion}>();
+    "SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version FROM commission_referral_settlements WHERE order_id=?",
+  ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string}>();
   if (existing?.status === "preparing") {
     return { ok:false as const, reason:"settlement_incomplete" as const };
   }
   const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,Boolean(existing));
   if (!preview.ok) return preview;
-  if (existing && existing.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion) {
+  if (existing && (existing.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion
+    || existing.referral_distribution_policy_version !== preview.internal.source.order_referral_distribution_policy_version)) {
     return { ok:false as const, reason:"settlement_readback_mismatch" as const };
   }
   if (preview.internal.source.referral_share_minor === 0) {
@@ -2525,11 +2530,12 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
 
   const statements = [
     db.prepare(`INSERT INTO commission_referral_settlements
-      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version)
-      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?)`).bind(
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version)
+      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)`).bind(
         materialization.settlementId,preview.allocationId,preview.orderId,preview.reserveId,
         materialization.idempotencyKey,preview.internal.source.allocation_currency,
         materialization.attributionSnapshot,materialization.treeWeightingRuleVersion,
+        preview.internal.source.order_referral_distribution_policy_version,
       ),
     ...materialization.reclassifications.map((item) => db.prepare(`INSERT INTO commission_reserve_reclassifications
       (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
