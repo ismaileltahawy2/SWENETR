@@ -408,3 +408,14 @@ A source review of the fulfilled-order idempotent replay predicate found it comp
 Commit: `90ff6314ba76db19a8d58de9b918a082e1a42466`.
 
 Verification: source change committed; no local tests run. GitHub Actions rerun of run `44344234285` attempt 2 also failed, but the job-log endpoint returned BlobNotFound, so the failure cause remains unavailable. CircleCI status must be rechecked against the latest code SHA.
+
+
+### 11.21 Explicit regression coverage for V2 channel independence — 2026-11-18
+
+Added a policy-level truth-table regression test for `REFERRAL_DISTRIBUTION_POLICY_V2`. It exercises all combinations of tree availability, transaction availability, and evidence verification, asserting that the two persisted source pools remain unchanged and are never cross-transferred. The same matrix is applied to TAHAWY bigint pools. An unsafe combined minor-unit total is also rejected.
+
+This protects the defining V2 invariant independently from the historical V1 fallback tests and from the opt-in V3 transfer planner.
+
+Commit: `0e80f7b334a158765067d6e78edbb50234d5ec4f`.
+
+Verification: test added but not executed locally; CI remains the required execution evidence.
