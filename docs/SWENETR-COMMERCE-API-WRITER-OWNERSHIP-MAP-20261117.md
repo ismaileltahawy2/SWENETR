@@ -302,3 +302,43 @@ Acceptance: pending -> accepted -> order event -> fail-closed sentinel.
 - NOT IMPLEMENTED: no handler extraction or runtime behavior change.
 - NOT TESTED IN THIS PASS: no Bun, SQLite, D1 Worker, hosted D1 or CI run.
 - UNCHANGED: runtime source, SQL migrations, financial policy, order state, reserve, reward, surplus and TAHAWY records.
+
+## 10. Fulfillment write-boundary trigger contracts — 2026-11-18
+
+**Directly inspected migration bodies:** 0068, 0104, 0122, 0136, 0154, 0163, 0164 and 0166 on the working branch. This is a focused trigger-contract map for the fulfillment write-set, not the complete effective-trigger chronology of all 234 migrations.
+
+| Fulfillment operation | Migration guard / invariant | Consequence for extraction |
+|---|---|---|
+| Insert commission allocation | 0154 requires the new allocation to match the accepted order's immutable buyer-paid snapshot: policy/rate/payer/split versions, gross basis, currency, fee and buyer/seller totals. 0164 requires the versioned horizontal eligibility snapshot when rule v1 is selected. | Allocation writer must receive the exact authoritative order snapshot and complete eligibility snapshot. No caller-built partial allocation. |
+| Insert component accrual | 0068 requires allocation/order/currency/rule version and amount to match the exact component TAHAWY snapshot. Component rows are unique per allocation/component, immutable and undeletable. | Component accrual builder must consume allocation output, not recalculate or accept an independently supplied amount. |
+| Insert horizontal eligibility decision | 0164 checks snapshot fields against JSON, order still accepted, route session still order_pending, exact route hop and canonical identity, prior fulfilled sales, aggregate stock, current stockout episode, entitlement count/sequence and computed eligibility/reason. Decision rows are immutable and append-only. | Eligibility decision plans are order/route evidence, not advisory UI output. Preserve insertion before the order transition and preserve the guard's expected pre-transition state. |
+| Transition order to fulfilled | 0154 rejects fulfillment unless the allocation matches the order's immutable buyer-paid snapshot; legacy orders without required snapshots are blocked from accepted→fulfilled. Other order lifecycle guards are in earlier migrations and require full chronology review. | Keep allocation insertion before transition in the same atomic batch. Do not move the transition into an independent context write. |
+| Insert Association minor reward | 0122 rechecks fulfilled order, allocation/order/currency, active membership, exact canonical product, active non-deleted listing, verified canonical identity, seller exclusion and three completed exact-product sales. | Candidate lookup is not authorization. Reward statement remains after fulfillment transition and repeats eligibility facts. |
+| Insert Association TAHAWY reward | 0122 applies the corresponding exact-product, verified identity, active membership, fulfilled-order, seller-exclusion and three-sale gate. | Preserve post-transition ordering and separate TAHAWY source identity. |
+| Insert TAHAWY component accrual / surplus | 0068 binds component accrual to the allocation snapshot and keeps the TAHAWY surplus book separate; both are immutable/append-only. | No cross-ledger substitution; no generic shared writer that merges cash minor units and TAHAWY. |
+| Insert referral Budget Surplus | 0104 caps referral surplus against the same allocation-wide referral pool after counting tree rewards, transaction rewards, referral reserves and existing referral surplus. | Referral reward/reserve/surplus ordering and component source identity must remain intact; do not extract a surplus insert without its conservation guard. |
+| Bind route journey to order | 0136 establishes order-scoped journey sessions, immutable ordered hops, terminal path snapshot, route intent linkage and fulfilled evidence; its guards validate route/hop identity and state transitions. | Route is a separate evidence owner. The coordinator must use the exact journey/terminal-hop/path digest and cannot synthesize route completion from a reusable route edge. |
+| Enroll V3 evidence | 0166 requires a new accepted V2-split allocation, exact vertical/horizontal source pools, matching tree/horizontal rule versions and eligibility digest; evidence snapshot is bound to fulfilled order, merchant, customer and exactly three named evidence paths. Enrollment/evidence facts are immutable. | V3 is an optional existing composition path with legacy V2 source assumptions. Keep it disabled/held where policy is unresolved; never reinterpret V1/V2 snapshots. |
+
+### Statement ordering constraints derived from guards
+
+1. Allocation insert must precede component accrual inserts and the order transition.
+2. Horizontal eligibility decision inserts must occur while order is accepted and journey remains order_pending.
+3. Fulfillment transition must occur before route fulfilled evidence/session/event and before Association rewards whose triggers require a fulfilled order.
+4. Referral and Association reserves/rewards/surplus must remain in the same atomic batch as the order transition; trigger conservation depends on the complete allocation-wide set.
+5. The final fulfillment sentinel must remain after all statements it verifies, including any V3-expanded batch participants.
+6. Cancellation has a different guard contract: restore stock once, append order/route cancellation evidence and do not create commission allocation.
+
+### Trigger-map limitations
+
+- These are direct trigger facts from the named migration bodies. A trigger created with IF NOT EXISTS may be superseded or remain active because a later same-name declaration does not replace it; DROP/CREATE chronology must be checked before naming any one definition as the final effective guard.
+- This pass did not execute the migration chain, inspect sqlite_master after replay, or test D1 batch rollback. It does not claim the listed trigger names are the complete effective trigger set on a live database.
+- Before extracting a writer, complete the per-table effective-trigger chronology for orders, commission_allocations, commission_component_accruals, horizontal_referral_eligibility_decisions, Association reward tables, both Budget Surplus books and stockout journey/evidence tables.
+
+### Status
+
+- DIRECT SQL REVIEWED: the eight migration files named above.
+- SOURCE-MAPPED: trigger preconditions and required ordering dependencies for the fulfillment write-set.
+- OPEN: effective trigger replacement chronology and complete per-table constraint map.
+- NOT EXECUTED: no migration replay, Bun test, SQLite transaction test, Worker/D1 test, hosted D1 operation or CI run in this pass.
+- UNCHANGED: runtime code, migrations, order/ledger data, commission policy, V1/V2 snapshots and V3 activation state.
