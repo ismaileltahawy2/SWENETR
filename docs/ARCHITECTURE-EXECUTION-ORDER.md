@@ -1,10 +1,14 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-13  
+**Last reconciled:** 2026-11-18  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Current review branch:** `docs/parallel-development-engine-20261110` (source/test-verified checkpoint: `87814d76e1ca6d1752c16551c662a832eaa6962d`; later documentation-only commits must be revalidated on their own exact head). Historical branch and PR references below remain dated snapshots unless explicitly refreshed.  
+**Current review branch:** `docs/core-architecture-boundary-map-20261114`. The comprehensive inventory and current priority reset are recorded in `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md`. Historical branch, PR and CI references below remain dated snapshots and are not current execution pointers.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
+
+## Current controlling architecture checkpoint — 2026-11-18
+
+The comprehensive inventory linked above is the controlling dependency reset for the next architecture phase. Its Phase A–G sequence supersedes older immediate-next-task wording in historical sections below. Do not resume AI Mission DAG/policy-release expansion, broad test-matrix growth, new integrations or UI feature breadth until the core architecture and evidence gaps identified in that inventory are closed. Historical phase records remain preserved as dated evidence.
 
 ## Non-negotiable project guardrails
 
