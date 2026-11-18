@@ -271,6 +271,105 @@ for REQUIRED_SQL in 'commission_allocations a' 'i.journey_id = s.id' 'i.path_sna
   }
 done
 
+# 0133 allocation-table rebuild: verify the complete surviving trigger family.
+# This catches triggers lost during DROP/RENAME rebuilds, not just schema columns.
+for TRIGGER in \
+  trg_commission_allocations_financial_facts_immutable \
+  trg_commission_allocations_no_delete \
+  trg_commission_allocations_no_payout_insert \
+  trg_commission_allocations_no_payout_update \
+  trg_commission_allocation_matches_accepted_order \
+  trg_commission_allocations_identity_and_financial_facts_immutable_v2 \
+  trg_commission_allocations_terminal_status_immutable \
+  trg_commission_allocations_no_terminal_insert \
+  trg_commission_allocation_split_rule \
+  trg_commission_allocations_new_rows_require_current_policy \
+  trg_commission_v2_split_requires_250bp_rate \
+  trg_commission_allocations_currency_code_insert \
+  trg_commission_allocations_minor_amount_safe_insert \
+  trg_commission_v2_referral_components_match \
+  trg_commission_v2_referral_components_immutable \
+  trg_commission_allocations_amounts_exact_safe_integers \
+  trg_commission_allocations_referral_components_immutable \
+  trg_commission_allocations_no_unreviewed_payout \
+  trg_commission_allocations_legacy_payout_status_immutable \
+  trg_commission_allocations_no_direct_payout_insert \
+  trg_commission_allocations_no_unreviewed_reconciliation_update; do
+  ALLOCATION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ALLOCATION_TRIGGER_CHECK"
+  printf '%s' "$ALLOCATION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: rebuilt commission allocation guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_IDENTITY_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_identity_and_financial_facts_immutable_v2';")"
+for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' 'NEW.order_id IS NOT OLD.order_id' 'NEW.gross_minor IS NOT OLD.gross_minor' 'NEW.commission_rate_rule_version IS NOT OLD.commission_rate_rule_version' 'NEW.referral_share_minor IS NOT OLD.referral_share_minor'; do
+  printf '%s' "$ALLOCATION_IDENTITY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation identity/financial immutability guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_SPLIT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_split_rule';")"
+for REQUIRED_SQL in 'commission-split-v2-50-20-20-10' 'VALUES (0, 50), (1, 20), (2, 20), (3, 10)' 'NEW.referral_tree_share_minor = expected.tree_share' 'NEW.transaction_referral_share_minor = expected.transaction_share' 'NEW.association_pool_minor = expected.association_share'; do
+  printf '%s' "$ALLOCATION_SPLIT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: allocation split guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_CURRENT_POLICY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_new_rows_require_current_policy';")"
+for REQUIRED_SQL in "NEW.rule_version <> 'commission-split-v2-50-20-20-10'" '250bp'; do
+  printf '%s' "$ALLOCATION_CURRENT_POLICY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: current allocation policy guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ALLOCATION_PAYOUT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout';")"
+for REQUIRED_SQL in "NEW.status IN ('payable', 'paid')" 'NEW.status IS NOT OLD.status'; do
+  printf '%s' "$ALLOCATION_PAYOUT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: unreviewed payout guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# 0136 route journey event and intent guards: assert immutable append-only facts
+# and exact linkage to the pending/fulfilled order path.
+JOURNEY_EVENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
+for REQUIRED_SQL in 's.status = NEW.to_status' 's.order_id IS NEW.order_id' "NEW.from_status = 'resolved' AND NEW.to_status = 'order_pending'" "NEW.from_status = 'order_pending' AND NEW.to_status IN ('fulfilled','cancelled')"; do
+  printf '%s' "$JOURNEY_EVENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey event transition guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_stockout_route_chain_event_no_update trg_stockout_route_chain_event_no_delete trg_stockout_route_chain_hop_no_update trg_stockout_route_chain_hop_no_delete trg_stockout_route_chain_session_no_delete; do
+  APPEND_ONLY_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$APPEND_ONLY_TRIGGER_SQL"
+  printf '%s' "$APPEND_ONLY_TRIGGER_SQL" | grep -Fq 'RAISE(ABORT' || {
+    echo "D1 smoke check failed: append-only journey guard $TRIGGER lacks an abort action" >&2
+    exit 1
+  }
+done
+
+JOURNEY_INTENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_insert_guard';")"
+for REQUIRED_SQL in 's.status = 'resolved'' 'h.journey_id = s.id' 'h.route_id = NEW.route_id' 'o.status = 'pending'' 'o.idempotency_key = NEW.idempotency_key' 'length(NEW.path_snapshot_sha256) = 64'; do
+  printf '%s' "$JOURNEY_INTENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey intent insert guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+JOURNEY_INTENT_IMMUTABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_immutable';")"
+for REQUIRED_SQL in 'NEW.journey_id IS NOT OLD.journey_id' 'NEW.terminal_hop_id IS NOT OLD.terminal_hop_id' 'NEW.path_snapshot_sha256 IS NOT OLD.path_snapshot_sha256'; do
+  printf '%s' "$JOURNEY_INTENT_IMMUTABLE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey intent immutability guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # Commission-policy schema smoke checks. These run only against the local test D1.
 for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version referral_tree_rule_version; do
   COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
