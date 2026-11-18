@@ -1,3 +1,11 @@
+## 2026-11-18 — Order-principal exclusion in referral settlement evidence
+
+- Made the evidence validator require the exact order-principal exclusion list (executing merchant plus customer when present) before planning entitlements.
+- Rejects missing/partial/altered exclusions, principal re-entry into vertical ancestry, and malformed or duplicate ancestry identities.
+- Added direct validator regressions; production evidence loading already supplies the required principal identities.
+- Commits: `6f45128`, `7d8f238`, `68f181f`.
+- Status: CODED / NOT TESTED locally; exact-head CI remains pending. No financial or historical state changed.
+
 ## 2026-11-18 — Fail-closed referral settlement audit reconciliation
 
 - Extracted the owner audit's aggregate reserve/reclassification checks into a pure helper with safe-integer, overflow, component-identity, reserve-state, held-reward, and conservation guards.
