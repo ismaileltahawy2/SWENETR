@@ -11,7 +11,11 @@ D1_PERSIST_DIR="$(mktemp -d "${TMPDIR:-/tmp}/swenetr-d1-test.XXXXXX")"
 trap 'rm -rf -- "$D1_PERSIST_DIR"' EXIT
 
 wrangler_d1() {
-  bun run wrangler d1 "$@" --local --persist-to "$D1_PERSIST_DIR" --config "$CONFIG"
+  local group="$1"
+  local command="$2"
+  local database="$3"
+  shift 3
+  bun run wrangler d1 "$group" "$command" "$database" --local --persist-to "$D1_PERSIST_DIR" --config "$CONFIG" "$@"
 }
 
 # Fail closed if this harness is changed to point at a non-test database.
