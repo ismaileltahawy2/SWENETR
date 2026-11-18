@@ -3262,6 +3262,10 @@ test("migration 0245 preserves populated route notifications and their read stat
     db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
 
+    expect(() => db.query(
+      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-0245-populated'",
+    ).run()).toThrow(/both merchants have durable notifications/);
+
     const insertNotification = db.query(
       "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message,created_at,read_at) VALUES (?,?,?,?,?,?,?,?)",
     );
