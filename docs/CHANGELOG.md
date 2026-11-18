@@ -1,3 +1,8 @@
+## 2026-11-18 — V2 snapshot append-only trigger regression
+
+- Extended the SQLite migration fixture to attempt an actual snapshot UPDATE and DELETE after a valid insert; both operations must raise the migration's immutable/append-only errors.
+- Commit: `824d864`. Test authored, not executed.
+
 ## 2026-11-18 — Held vertical ancestry fulfillment trade-off documented
 
 - Source review confirms that a held/non-verified edge makes the role-bound ancestry unverified; the V2 snapshot builder rejects it and fulfillment exits before financial statements are committed.
