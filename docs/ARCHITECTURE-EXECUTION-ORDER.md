@@ -1317,3 +1317,18 @@ The replenishment controls are disabled for paused listings as an additional UI 
 ### Public storefront currency-precision contract — 2026-11-13
 
 A source-to-UI review found that the public catalog query correctly selected the recorded `currency_minor_digits` value and the storefront price renderer consumed it, but the homepage's local `Product` type omitted the field. The product model now explicitly carries nullable/optional precision so legacy-unknown rows remain representable without inventing a default. Added a regression contract test tying the catalog projection, storefront type, formatter call and unknown-precision behavior together. This is a type/UI contract correction only; no pricing, order snapshot, conversion, or financial writer behavior changed. Exact-head CI is required before marking the change tested.
+
+
+## Current lineage checkpoint — 2026-11-18
+
+The active working branch for this checkpoint is `docs/core-architecture-boundary-map-20261114`, not the historical branch named in the original plan header. The exact inspected parent HEAD was `d9b74c198c482e54aefb33419f5e0af7864e5818`; the documentation checkpoint commit is `19671f94a55d436e637b5d1ee61b7598937713d6`. Its CircleCI `ci/circleci: verify` status was observed as **pending** at inspection. Recheck status on the latest branch HEAD before relying on it.
+
+GitHub compare of `main` to the working branch reported `diverged`, 7,717 commits ahead and 60 behind, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. This is a historical comparison snapshot, not permission to merge/rebase or a semantic reconciliation. The canonical branch remains unresolved.
+
+**Next dependency-ordered work:**
+1. Complete a semantic, path-level ownership matrix for the critical overlapping domains: commerce API; referral settlement planner/writer and tests; migration history; AI task/policy registry; CI/adaptation checks; route/UI contracts.
+2. For each path, identify exact source and destination SHAs, invariant differences, dependencies, test coverage, migration implications, and a rollback note. Do not infer authority from file size or aggregate commit counts.
+3. Resolve repository governance/source-of-truth conflicts and update the master plan, execution register and defect index consistently.
+4. Only after the map is reviewed, create a disposable integration candidate and run exact-head regression/CI. No topology mutation on the working branches without owner approval.
+
+P0 remains ahead of P1–P4 feature expansion: local Worker/D1 verification, migration integrity, authorization and concurrency/rollback evidence. Migration 0207 exists on the inspected architecture line but is not considered accepted until Bun tests, Wrangler local D1 clean/replay/upgrade tests and exact-head CI are evidenced. AI delegation V2 remains a non-dispatchable contract; immutable policy-release resolution and durable grant/mission admission remain open. No production D1, financial activation, merge, deployment or public publication is authorized by this checkpoint.
