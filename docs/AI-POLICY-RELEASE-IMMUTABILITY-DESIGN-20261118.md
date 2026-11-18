@@ -156,3 +156,15 @@ A candidate manifest was materialized at `docs/ai-policy/commerce-ai-v1.candidat
 `sha256:a37d4c5ca196392ad43333e535dd746b207542d5a5f85e8d1effb20d5869847d`
 
 This is a draft derived from source, not an approved or activated release. It has not been independently recomputed by a second implementation, compared against a separately generated fixture, or loaded by a runtime resolver. No task or database row is bound to it. Approval and activation remain separate gates.
+
+
+## 11. Branch-local policy identifier inventory — AI test suite review
+
+A static pass over the branch's `tests/ai-*.test.ts` files and the relevant AI source modules found these identifier classes:
+
+- `commerce-ai-v1`: emitted by the active task factory; also used by factory, action-manifest, task-result recovery/replay and timeout fixtures.
+- `policy-v1`: common synthetic fixture value across task authorization, execution-plan, delegation, approval, task/action digest, task/result and ledger tests. It is not a production alias in the inspected AI source.
+- `policy-v3`: synthetic approval/task fixture in `ai-task-approval-authorization.test.ts`.
+- `policy-v2`: appears in negative mismatch cases, not as a positive runtime release selection in the inspected tests.
+
+This is a branch-local test/source inventory, not an inventory of persisted production task rows. It confirms that test fixtures need explicit fixture resolvers rather than being added as implicit production release aliases. The candidate `commerce-ai-v1` manifest remains unapproved.
