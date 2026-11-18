@@ -38,8 +38,34 @@ WHEN NEW.id <> 'referral-v2-vertical-evidence:' || NEW.allocation_id
   OR COALESCE(json_extract(NEW.snapshot_json,'$.customerPath.evidence.subjectId'),'') <> NEW.customer_user_id
   OR COALESCE(json_extract(NEW.snapshot_json,'$.merchantPath.evidence.authoritativeComplete'),0) <> 1
   OR COALESCE(json_extract(NEW.snapshot_json,'$.customerPath.evidence.authoritativeComplete'),0) <> 1
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.merchantPath.evidence.source'),'') <> 'referral_tree_edges.role_bound.merchant.accepted_preflight'
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.customerPath.evidence.source'),'') <> 'referral_tree_edges.role_bound.customer.accepted_preflight'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.evidence.evidenceIds'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.evidence.beneficiaryIds'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.evidence.beneficiaryIds'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.edgeFactsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.edgeFactsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.evidence.snapshotDigest'),'') <> 'text'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.evidence.snapshotDigest'),'') <> 'text'
+  OR length(json_extract(NEW.snapshot_json,'$.merchantPath.evidence.snapshotDigest')) <> 64
+  OR length(json_extract(NEW.snapshot_json,'$.customerPath.evidence.snapshotDigest')) <> 64
   OR COALESCE(json_extract(NEW.snapshot_json,'$.merchantPath.evidence.state'),'') NOT IN ('verified_present','verified_absent')
   OR COALESCE(json_extract(NEW.snapshot_json,'$.customerPath.evidence.state'),'') NOT IN ('verified_present','verified_absent')
+  OR (json_extract(NEW.snapshot_json,'$.merchantPath.evidence.state')='verified_present'
+    AND (json_array_length(NEW.snapshot_json,'$.merchantPath.evidence.evidenceIds')=0
+      OR json_array_length(NEW.snapshot_json,'$.merchantPath.evidence.beneficiaryIds')=0))
+  OR (json_extract(NEW.snapshot_json,'$.customerPath.evidence.state')='verified_present'
+    AND (json_array_length(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds')=0
+      OR json_array_length(NEW.snapshot_json,'$.customerPath.evidence.beneficiaryIds')=0))
+  OR (json_extract(NEW.snapshot_json,'$.merchantPath.evidence.state')='verified_absent'
+    AND (json_array_length(NEW.snapshot_json,'$.merchantPath.evidence.evidenceIds')<>1
+      OR json_array_length(NEW.snapshot_json,'$.merchantPath.evidence.beneficiaryIds')<>0
+      OR json_array_length(NEW.snapshot_json,'$.merchantPath.edgeFactsRootToLeaf')<>0))
+  OR (json_extract(NEW.snapshot_json,'$.customerPath.evidence.state')='verified_absent'
+    AND (json_array_length(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds')<>1
+      OR json_array_length(NEW.snapshot_json,'$.customerPath.evidence.beneficiaryIds')<>0
+      OR json_array_length(NEW.snapshot_json,'$.customerPath.edgeFactsRootToLeaf')<>0))
   OR NOT EXISTS (
     SELECT 1
     FROM commission_allocations a
