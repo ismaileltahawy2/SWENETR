@@ -211,3 +211,8 @@ Source-observed GitHub-target gaps:
 - Customer account remains account/display-currency preferences only; order history/detail and return/dispute/refund remain absent.
 
 Priority: correct role navigation and supplier availability messaging; then expose the existing restock command through a policy-aligned merchant journey; then specify customer order history and post-order lifecycle. These are GitHub branch findings, not proof of Trade parity. No application code was changed.
+
+
+### 11.1 Checkout disclosure and currency gate — 2026-11-18
+
+The GitHub public order modal source-previews EGP merchant subtotal, 2.5% buyer-paid commission and buyer payable total before the explicit unpaid-order request; it states that no online payment is collected. The server independently recalculates the fee and rejects non-EGP order placement before stock reservation. Therefore EGP disclosure is source-observed but not runtime-accepted, while non-EGP product display must not be mistaken for non-EGP checkout or commission support. Transaction-currency commission remains an unimplemented activation gate for additional currencies. See Section 7.6 of the role journey document.
