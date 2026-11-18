@@ -621,3 +621,11 @@ Added a Bun SQLite test that applies the complete ordered migration chain, verif
 #### 11.34 exact-HEAD CI status refresh
 
 Reviewed HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`: CircleCI `ci/circleci: verify` reports `failure` at its linked workflow/job; GitHub Actions has no run for this commit and GitHub check-runs returns zero entries. The connected GitHub status API exposes no failure summary or job log, so the failing step/root cause is unknown. This failure is not attributed to migration 0248 or the new tests without logs. No Bun runtime is installed in the current execution environment, so the suite could not be run locally. Implementation acceptance remains blocked pending CircleCI log access or a successful exact-HEAD run.
+
+### 11.35 Migration 0248 edge-provenance guard correction — 2026-11-18
+
+A targeted review found that the customer-edge trigger predicate still compared each captured `referral_tree_edges.rule_version` to the order's `tree_rule_version`. That contradicted the separately recorded version namespaces: edge `rule_version` is creation provenance, while the order field selects the registration weighting algorithm. The predicate now requires a non-empty text provenance value, matching the merchant-edge guard, without equating the two namespaces. A migration regression asserts the old equality predicate is absent and the non-empty provenance check is present.
+
+Commits: `25c2185` (migration guard), `5b34167` (regression test).
+
+Status: CODED / NOT TESTED. The full migration-chain test, Bun suite and exact-HEAD CI remain unexecuted or unaccepted; this correction is not a CI pass. No historical rows, order policy, edge provenance, commission allocation or financial balance changed.
