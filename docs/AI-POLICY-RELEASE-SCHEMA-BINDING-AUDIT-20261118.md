@@ -33,7 +33,7 @@ The candidate contains all nine registered capability entries and all nine autho
 
 `sha256:a37d4c5ca196392ad43333e535dd746b207542d5a5f85e8d1effb20d5869847d`
 
-This exactly matches the candidate's declared digest. This closes the *independent recomputation* item for this candidate snapshot only. It does not prove the candidate was approved, signed, persisted, activated, or loaded by a runtime resolver. No automated canonicalization test vector has yet been added or executed.
+This exactly matches the candidate's declared digest. This closes the *independent recomputation* item for this candidate snapshot only. It does not prove the candidate was approved, signed, persisted, activated, or loaded by an active route. The resolver test suite now contains an authored candidate golden-digest test, source-registry parity test, ordering invariance test, display-description invariance test and authorization-field sensitivity checks. These tests have not been executed.
 
 ## 3. Exact version-1 binding gaps
 
@@ -60,7 +60,7 @@ Source review confirms that the current action digest, execution plan, action ma
 
 ## 5. Ordered implementation dependency
 
-1. Freeze the canonical manifest contract and add executable golden vectors (including independent expected digest, ordering invariance, description-only invariance, and authorization-field sensitivity).
+1. Freeze the canonical manifest contract and maintain executable golden-vector/source-parity tests (authored; execution remains pending), including independent expected digest, ordering invariance, description-only invariance and authorization-field sensitivity.
 2. Define new task envelope schema and task action digest version together; preserve V1 parser and bytes.
 3. Implement a server-only immutable release resolver with unknown-ID/digest mismatch/no-fallback tests.
 4. Integrate the resolver into task factory and active task authorization/read-prepare routes as the first runtime slice.
@@ -70,8 +70,8 @@ Source review confirms that the current action digest, execution plan, action ma
 
 ## 6. Verification boundaries
 
-**Completed in this audit:** exact source inspection; candidate field completeness comparison; independent Python SHA-256 recomputation matching the declared digest.
+**Completed in this audit:** exact source inspection; candidate field completeness and nine-ID source parity comparison; independent Python SHA-256 recomputation matching the declared digest; resolver source implementation; authored golden-digest, source-parity, ordering, description-invariance and authorization-field-sensitivity tests.
 
-**Not performed:** Bun tests, TypeScript checks, canonicalization test implementation, runtime resolver, D1 migration/replay, hosted DB inspection, historical row inventory, policy approval/activation, dispatch, merge or deployment.
+**Not performed:** Bun tests, TypeScript checks, active-route resolver integration, D1 adapter or migration/replay, hosted DB inspection, historical row inventory, policy approval/activation, dispatch, merge or deployment.
 
 This audit supersedes the earlier statement in `AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md` that the candidate digest had not yet been independently recomputed. The candidate remains unapproved and inactive.
