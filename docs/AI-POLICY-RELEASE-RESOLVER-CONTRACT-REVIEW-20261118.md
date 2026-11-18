@@ -131,3 +131,7 @@ Tests authored for valid fixture resolution, the existing candidate golden diges
 
 **Verification status:** source and tests are committed, but Bun tests, TypeScript typecheck, lint, build and CI have not been observed passing. The candidate golden-digest test is an authored regression test, not an executed result. No D1 repository adapter, resolver cache, current pointer, factory/authorization integration, migration, approval, activation or dispatch was added.
 
+
+### Manifest identifier tightening — 2026-11-18
+
+The isolated resolver schema now constrains capability IDs to canonical lowercase dot/hyphen-separated identifiers and resource types to lowercase underscore-separated identifiers, in addition to the fixed domain/mode/risk/scope/role enums. Duplicate resource types and roles remain rejected. Focused test assertions now cover malformed capability/resource identifiers, duplicate scope values and attempts to set `executionEnabled: true`. These are authored tests only; no execution result is claimed.
