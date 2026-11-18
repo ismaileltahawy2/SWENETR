@@ -1479,3 +1479,10 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Added a regression test for inherited repository record properties. The resolver source and tests are committed; execution is not confirmed.
 - No D1 adapter, SQL, migration, cache, V2 ledger integration, task factory/auth integration, approval, activation or dispatch was added.
 - Next safe work: static review of V2 task-ledger trigger and immutable-envelope requirements, then prepare an isolated adapter test harness only after Bun execution is available. Owner decision on revocation of already-created/in-flight tasks remains open.
+### V2 task-ledger compatibility guard — 2026-11-18
+
+- Static review reconfirmed `createAiTaskRun` and `persistAiExecutionPlan` are V1-only; the former persists immutable `envelope_json` plus queued event in one batch, while the latter parses V1 and persists `policy_version`.
+- Inspected `0186_ai_task_state_ledger.sql` and `0192_ai_task_execution_plan_ledger.sql`: current SQL guards are V1-shaped; the task row has no dedicated release ID/digest columns. The task-ledger test harness applies `0205_ai_task_runs_start_queued.sql`.
+- Added a regression test proving the current V1-only task ledger rejects a V2-shaped envelope without inserting either task row or initial state event. This preserves an explicit fail-closed boundary until a separately reviewed V2 migration exists.
+- Added `docs/AI-TASK-LEDGER-V2-SOURCE-SQL-BOUNDARY-FINDINGS-20261118.md` with confirmed source/SQL boundaries and the next trigger-inventory gates.
+- Test authored, not executed. No DDL, task V2 persistence, plan V2, resolver integration, policy activation, dispatch or deployment.
