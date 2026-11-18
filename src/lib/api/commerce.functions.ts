@@ -1418,14 +1418,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           };
           expected = {
             ...baseExpected,
-            ...resolveReferralChannelMinorShares(
-              baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
+            ...resolveReferralDistributionMinorShares(
+              order.referral_distribution_policy_version,baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
             ),
           };
           expectedTahawy = {
             ...baseExpectedTahawy,
-            ...resolveReferralChannelTahawyShares(
-              baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
+            ...resolveReferralDistributionTahawyShares(
+              order.referral_distribution_policy_version,baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
             ),
           };
         }
@@ -1550,15 +1550,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       const allocation = {
         ...baseAllocation,
-        ...resolveReferralChannelMinorShares(
-          baseAllocation.referralTreeShareMinor,baseAllocation.transactionReferralShareMinor,channelAvailability,
+        ...resolveReferralDistributionMinorShares(
+          order.referral_distribution_policy_version,baseAllocation.referralTreeShareMinor,baseAllocation.transactionReferralShareMinor,channelAvailability,
         ),
       };
       const baseTahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
       const tahawyAllocation = {
         ...baseTahawyAllocation,
-        ...resolveReferralChannelTahawyShares(
-          baseTahawyAllocation.referralTreeTahawy,baseTahawyAllocation.transactionReferralTahawy,channelAvailability,
+        ...resolveReferralDistributionTahawyShares(
+          order.referral_distribution_policy_version,baseTahawyAllocation.referralTreeTahawy,baseTahawyAllocation.transactionReferralTahawy,channelAvailability,
         ),
       };
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
@@ -2123,12 +2123,12 @@ async function loadReferralSettlementPreviewEvidence(
     evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2
       && horizontalEligibility.evidenceVerified,
   };
-  const expectedReferralChannels = resolveReferralChannelMinorShares(
-    expectedCommission.referralTreeShareMinor,expectedCommission.transactionReferralShareMinor,channelAvailability,
+  const expectedReferralChannels = resolveReferralDistributionMinorShares(
+    source.order_referral_distribution_policy_version,expectedCommission.referralTreeShareMinor,expectedCommission.transactionReferralShareMinor,channelAvailability,
   );
   const expectedTahawyBase = splitCommissionTahawy(calculateCommissionTahawy(BigInt(source.commission_basis_minor)));
-  const expectedReferralTahawyChannels = resolveReferralChannelTahawyShares(
-    expectedTahawyBase.referralTreeTahawy,expectedTahawyBase.transactionReferralTahawy,channelAvailability,
+  const expectedReferralTahawyChannels = resolveReferralDistributionTahawyShares(
+    source.order_referral_distribution_policy_version,expectedTahawyBase.referralTreeTahawy,expectedTahawyBase.transactionReferralTahawy,channelAvailability,
   );
   if (source.referral_tree_share_minor !== expectedReferralChannels.referralTreeShareMinor
     || source.transaction_referral_share_minor !== expectedReferralChannels.transactionReferralShareMinor
