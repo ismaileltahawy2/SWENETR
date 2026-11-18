@@ -1,3 +1,9 @@
+## 2026-11-18 — Execution register updated with current referral source state
+
+- Added the current source-backed status to the execution register, superseding older entries that described one vertical path and a V2 geometric order writer.
+- Recorded current remaining gates: populated D1 lifecycle test, held-edge availability decision, horizontal residual policy confirmation, and cross-version writer inventory before a DB insert guard.
+- Commit: d763bad. Tests remain not executed; CircleCI pending; no financial data changed.
+
 ## 2026-11-18 — Referral residual and order-writer guard audit
 
 - Confirmed both current legacy and V3 horizontal allocators floor equal shares and route indivisible residual units to Budget Surplus; owner approval of that residual rule is not separately recorded.
