@@ -375,6 +375,22 @@ for REQUIRED_SQL in 'referral_tree_share_minor' 'transaction_referral_share_mino
   }
 done
 
+JOURNEY_HOP_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_hop_insert_guard';")"
+for REQUIRED_SQL in "s.status = 'resolved'" "r.route_status IN ('restock_notified','listing_hidden')" 'r.canonical_product_id = NEW.canonical_product_id' 'prior.hop_index = NEW.hop_index - 1' 'prior.receiving_product_id = NEW.original_product_id' 'prior.receiving_merchant_id = NEW.original_merchant_id' 'visited.journey_id = NEW.journey_id'; do
+  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey hop predecessor/route guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+JOURNEY_SESSION_UPDATE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';")"
+for REQUIRED_SQL in 'NEW.id IS NOT OLD.id' "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256' "o.status = 'pending'" "o.status = 'cancelled'" "o.status = 'fulfilled'" 'e.path_snapshot_sha256 = OLD.path_snapshot_sha256'; do
+  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey session transition/evidence guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 # 0136 route journey event and intent guards: assert immutable append-only facts
 # and exact linkage to the pending/fulfilled order path.
 JOURNEY_EVENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
