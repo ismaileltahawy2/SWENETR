@@ -6646,3 +6646,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Documented the exact discrepancy and explicit owner decision gate in Section 7.8 of the role journey architecture, with corresponding inventory and execution-order gates.
 - Financial code, migrations, ledger and reserves were not changed. No tests or settlements were run.
 - Status: SOURCE-OBSERVED / DOCUMENTED / OWNER DECISION REQUIRED. Financial implementation remains blocked; independent non-financial architecture review may continue.
+
+
+### 2026-11-18 — Registration-tree weighting policy mismatch
+
+- Inspected `registration-referral-weighting.ts`, `registration-referral-weighting.test.ts`, V3 settlement-plan source/tests and migration `0166`.
+- Confirmed V1 implements root-to-leaf 1:2:4; V2 implements 4:2:1. Source comments designate V2 as current owner-approved, while the latest owner correction recorded for SWENETR requires 1:2:4 and rejects 4:2:1.
+- Confirmed V3 enrollment allows both versions and settlement uses persisted version snapshots; historical replay must remain version-specific.
+- Documented the discrepancy and required future-order-only versioned activation in Section 7.9 of the role journey architecture, inventory and execution order.
+- No source, financial writer, migration, order snapshot or ledger was changed. No tests were run.
+- Status: SOURCE-OBSERVED / POLICY-CONFLICT DOCUMENTED / OWNER POLICY RECONCILIATION REQUIRED.
