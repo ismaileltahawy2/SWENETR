@@ -6635,3 +6635,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Inspected `tests/merchant-product-stockout-episodes-migration.test.ts` and `tests/stockout-route-storefront-contract.test.ts`. They cover migration/schema and route contracts, but the inspected files do not invoke the restock server command.
 - Added service-level acceptance cases for owner/role denial, payload mismatch, idempotent replay, concurrency, batch failure, episode closure and next episode sequence to Section 7.7 of the role journey document.
 - No code or database changed; no Bun/D1 test was run.
+
+
+### 2026-11-18 — Referral pool source/policy mismatch
+
+- Inspected `commission-allocation.ts`, `referral-channel-allocation.ts`, `referral-v3-fulfillment-settlement.ts`, the fulfillment handler in `commerce.functions.ts`, and relevant allocation/channel/V3 tests.
+- Confirmed fixed source rule `commission-split-v2-50-20-20-10`: project 50%, registration tree 20%, transaction referral 20%, Association 10%.
+- Confirmed fulfillment enrolls V3 using the original 20% tree and 20% transaction source components; V3 mechanism transfer preserves the sum of its inputs and does not reduce the combined referral share.
+- Compared source behavior with the later owner clarification that the total referral pool is 20%, split 10% customer path + 10% merchant path, with no horizontal customer referrals. These bases are not reconciled by current V3 code.
+- Documented the exact discrepancy and explicit owner decision gate in Section 7.8 of the role journey architecture, with corresponding inventory and execution-order gates.
+- Financial code, migrations, ledger and reserves were not changed. No tests or settlements were run.
+- Status: SOURCE-OBSERVED / DOCUMENTED / OWNER DECISION REQUIRED. Financial implementation remains blocked; independent non-financial architecture review may continue.
