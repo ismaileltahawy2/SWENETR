@@ -32,18 +32,26 @@ async function sha256Hex(value: string): Promise<string> {
 }
 
 function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role): boolean {
-  const evidence = path.evidence;
+  const evidence = path?.evidence;
   if (!evidence || evidence.state === "unverified" || evidence.orderId !== orderId
     || evidence.subjectId !== subjectId || evidence.authoritativeComplete !== true
     || evidence.source !== `referral_tree_edges.role_bound.${role}.accepted_preflight`
     || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "")
+    || !Array.isArray(evidence.evidenceIds) || !Array.isArray(evidence.beneficiaryIds)
+    || evidence.evidenceIds.some((id) => !clean(id))
+    || evidence.beneficiaryIds.some((id) => !clean(id))
+    || new Set(evidence.evidenceIds).size !== evidence.evidenceIds.length
+    || new Set(evidence.beneficiaryIds).size !== evidence.beneficiaryIds.length
     || !Array.isArray(path.edgeFactsRootToLeaf) || !Array.isArray(path.edgeIdsRootToLeaf)
     || !Array.isArray(path.beneficiaryIdsRootToLeaf) || !Array.isArray(path.ruleVersions)
     || path.edgeFactsRootToLeaf.length !== path.edgeIdsRootToLeaf.length
     || path.edgeFactsRootToLeaf.length !== path.beneficiaryIdsRootToLeaf.length
-    || path.edgeFactsRootToLeaf.length > 1024) return false;
+    || path.edgeFactsRootToLeaf.length > 1024
+    || new Set(path.edgeIdsRootToLeaf).size !== path.edgeIdsRootToLeaf.length
+    || new Set(path.beneficiaryIdsRootToLeaf).size !== path.beneficiaryIdsRootToLeaf.length) return false;
   if (path.edgeFactsRootToLeaf.length === 0) {
     return evidence.state === "verified_absent" && evidence.beneficiaryIds.length === 0
+      && path.edgeIdsRootToLeaf.length === 0 && path.ruleVersions.length === 0
       && evidence.evidenceIds.length === 1
       && evidence.evidenceIds[0] === `query:referral_tree_edges:child=${subjectId}`;
   }
@@ -56,8 +64,11 @@ function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjec
       && edge.childRoleAtCreation === role
       && edge.id === path.edgeIdsRootToLeaf[index]
       && edge.parentUserId === path.beneficiaryIdsRootToLeaf[index]
+      && edge.parentUserId !== edge.childUserId
       && (index === 0 || edge.parentUserId === path.edgeFactsRootToLeaf[index - 1]?.childUserId))
-    && path.edgeFactsRootToLeaf[path.edgeFactsRootToLeaf.length - 1]?.childUserId === subjectId;
+    && path.edgeFactsRootToLeaf[path.edgeFactsRootToLeaf.length - 1]?.childUserId === subjectId
+    && JSON.stringify(path.ruleVersions)
+      === JSON.stringify([...new Set(path.edgeFactsRootToLeaf.map((edge) => edge.ruleVersion))]);
 }
 
 export const REFERRAL_V2_VERTICAL_EVIDENCE_INSERT_SQL = `INSERT INTO commission_referral_v2_vertical_evidence_snapshots(
