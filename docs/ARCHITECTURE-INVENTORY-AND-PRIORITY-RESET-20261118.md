@@ -221,3 +221,8 @@ The GitHub public order modal source-previews EGP merchant subtotal, 2.5% buyer-
 ### 11.2 Restock command acceptance gap — 2026-11-18
 
 The restock command updates merchant-owned stock and appends its immutable restock event in one D1 batch; migration 0162 closes the matching open stockout episode via an AFTER INSERT trigger. The inspected migration test covers schema/episode constraints, not the full server command. The inspected test inventory did not show a service-level invocation of `restockMerchantProduct`. Require focused owner-denial, payload mismatch, same-key replay, concurrent identical request, batch failure, event/episode close and next-episode tests before exposing the action in the dashboard. See Section 7.7 of the role journey document.
+
+
+### 11.3 Financial policy stop condition — referral pool denominator mismatch
+
+A critical source-to-owner-policy mismatch is now documented in Section 7.8 of the role journey architecture. The fixed commission source allocates 20% to registration-tree referrals plus 20% to transaction referrals (40% combined). The later owner clarification describes a 20% total referral pool split into customer and merchant paths, with no horizontal customer referrals. V3's sole-available-mechanism logic only transfers its input pools; fulfillment currently supplies the old 20% + 20% source pools. Therefore V3 does not resolve the denominator conflict. Financial writers, migrations, reserve reclassification and V3 activation are blocked until the owner clarifies whether the newer 20% total replaces the old referral components and how the full commission remains conserved. No financial code was changed.
