@@ -1,3 +1,10 @@
+## 2026-11-18 — Correct V2 fulfillment ancestry preflight order state
+
+- Corrected `loadOrderReferralChannelAvailability` to query the accepted order state during the pre-fulfillment `order_pending` journey phase. The previous mapping queried `orders.status='pending'` while the order was already `accepted`, causing both V2 role-bound ancestry preflight reads to fail closed.
+- Added a source-contract regression asserting the accepted-state mapping and both merchant/customer role-loader calls.
+- Commits: `14407ab` (source), `cc361e1` (test), `cdc4d99` (architecture record).
+- Status: CODED / NOT TESTED; no local Bun execution or passing exact-head CI is claimed. The separate immutable V2 fulfillment-time ancestry snapshot gap remains open.
+
 ## 2026-11-18 — V2 fulfillment ancestry preflight state mismatch
 
 - Follow-up trace found that the V2 role-ancestry preflight maps journey state `order_pending` to order status `pending`, although the fulfillment handler calls it while the order row is `accepted`.
