@@ -563,3 +563,4 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commits: listing sales-threshold parity `9aebba8dcf5374f24651df1ff03107a5142d3aac`; its contract assertion `36e7d20ffb0a6d68b82e3e84937f031b7a77a700`; active-source parity `2e83008041ccd8e163ca931b69986bb67bbf34a6`; contract assertion `7013137e7e124a9fc1c5dc38a53dc967e0490c2d`.
 - **NOT EXECUTED:** contract tests remain unrun in this environment. The commits establish source changes and test assertions, not passing runtime behavior.
 - No commission, referral allocation, ledger, migration or live data changed.
+- Follow-up contract assertion now also pins the three-fulfilled-sales predicate inside the journey-start hop writer, not only the public listing and intermediate append path. Test commit: `4230c0903d293e7e2d505ef4ae1c2a8b3429b525`.
