@@ -1640,3 +1640,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - The dashboard query selects `orders.*`, including customer phone and delivery address; the UI currently displays customer name only. Phone/address therefore enter the response payload without visible use in this dashboard route. This is a data-minimization concern pending full consumer mapping, not a proven authorization bypass.
 - Existing test files cover SQL scoping, SQLite execution and precision formatting, but were not executed in this session.
 - Added a corrective addendum to `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`; prior audit history retained and explicitly superseded where inaccurate.
+
+
+### Financial read-model and DTO closure — 2026-11-18
+
+- Added `docs/SWENETR-FINANCIAL-READ-MODEL-CURRENCY-AND-DTO-CLOSURE-20261118.md`.
+- Corrected dashboard display assessment: persisted product/order/sales amounts already use `formatMinorCurrency` with stored precision. The local two-digit EGP formatter belongs only to the what-if calculator.
+- Confirmed the merchant dashboard response still includes customer phone and delivery address through `orders.*`, although this dashboard UI renders customer name only. The general DTO therefore over-returns sensitive fields; map all consumers before separating fulfillment-only data.
+- Confirmed owner Budget Surplus access is fail-closed and owner-only, but totals group only by currency + bucket + precision; immutable release identity is missing. TAHAWY surplus amounts remain exact decimal strings.
+- Confirmed non-empty TAHAWY account books intentionally fail closed because persisted rows do not contain trusted currency-definition release IDs. The pure summarizer requires that ID; do not synthesize it.
+- Existing related test files were inspected but not executed. No source, tests, schema, migrations, financial rows or runtime state changed.
