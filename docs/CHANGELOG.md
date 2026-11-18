@@ -1,3 +1,8 @@
+## 2026-11-18 — Legacy referral facade documentation alignment
+
+- Clarified that unversioned compatibility exports remain pinned to V1, while new order/reward settlement code must use the persisted weighting version.
+- Commit: a8d4a41. No algorithm or runtime behavior changed.
+
 ## 2026-11-18 — Explicit V2 migration fixture naming
 
 - Renamed the migration test's V2-only fixture identities so they cannot be mistaken for the current order writer's V1 output.
