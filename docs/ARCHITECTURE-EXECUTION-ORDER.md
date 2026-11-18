@@ -1340,6 +1340,13 @@ The architecture writer and its full financial dependency chain have now been re
 
 The settlement batch is atomic and commits only held reward/surplus destinations with exact reserve reclassification, route/path evidence and actor audit. A reserve remains in `reserved` state; no payout is enabled. Fulfillment and referral settlement are separate stages, and an unverified second stage must remain explicitly pending and retryable.
 
-**Acceptance order:** (1) reconcile the duplicate migration numeric prefixes and confirm Wrangler/D1 runner order against the lexically sorted SQLite test bootstrap; (2) close caller inventory for first-primary/server-authenticated merchant identity; (3) verify adversarial cross-allocation entitlement races, missing entitlement-trigger behavior and exact evidence cardinality; (4) run writer SQLite tests, full Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI. None of these execution gates is marked passed by the source review.
+**Acceptance order:** (1) complete fresh isolated local D1 clean/replay and previous-checkpoint upgrade proof; the static duplicate-prefix audit is recorded in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`, with the 0118 collision traced to its 0119 repair; (2) close caller inventory for first-primary/server-authenticated merchant identity; (3) verify adversarial cross-allocation entitlement races, missing entitlement-trigger behavior and exact evidence cardinality; (4) run writer SQLite tests, full Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI. None of these execution gates is marked passed by the source review.
 
 Main at exact HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` contains a writer test that imports a source path absent at that SHA. This branch difference is evidence for coupled semantic integration, not permission to copy files or merge branches. No migration, production D1, payout, merge, deployment or public publication is authorized.
+
+
+### P0 — migration-order audit completed at source level — 2026-11-18
+
+Current branch directory has 214 SQL migrations through 0207. Nine duplicate-prefix groups were inspected for DDL object-name collisions; 0118 has one intermediate duplicate trigger definition and 0119 explicitly replaces it with the intended scoped guards. Other reviewed pairs use distinct object names. The old 2026-11-13 filename catalog is historical and must not be used as the current manifest.
+
+The SQLite fixture sorts full filenames. The local D1 harness delegates apply to Wrangler with `--local`, applies twice and checks the ledger, but does not explicitly isolate/reset local persistence. Therefore clean replay, upgrade from an evidence-backed prior checkpoint, and actual Wrangler ledger/order remain unverified. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`. No tests or migrations were executed.
