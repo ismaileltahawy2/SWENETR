@@ -168,3 +168,14 @@ A static pass over the branch's `tests/ai-*.test.ts` files and the relevant AI s
 - `policy-v2`: appears in negative mismatch cases, not as a positive runtime release selection in the inspected tests.
 
 This is a branch-local test/source inventory, not an inventory of persisted production task rows. It confirms that test fixtures need explicit fixture resolvers rather than being added as implicit production release aliases. The candidate `commerce-ai-v1` manifest remains unapproved.
+
+
+## 12. Independent candidate digest verification — 2026-11-18
+
+The candidate manifest was independently reconstructed and hashed with a separate Python standard-library implementation. The recomputation used the nine exact capability entries, locale-independent sorting of capability IDs/resource types/roles, compact UTF-8 JSON, and the declared domain prefix `SWENETR-AI-POLICY-RELEASE\\nv1\\n`.
+
+The independently computed digest exactly matches:
+
+`sha256:a37d4c5ca196392ad43333e535dd746b207542d5a5f85e8d1effb20d5869847d`
+
+This supersedes the earlier sentence in Section 10 saying independent recomputation was pending. The candidate remains unapproved, inactive and not loaded by a runtime resolver. No automated test vector was added or executed. See `docs/AI-POLICY-RELEASE-SCHEMA-BINDING-AUDIT-20261118.md` for the full source-field comparison and versioned artifact-binding matrix.
