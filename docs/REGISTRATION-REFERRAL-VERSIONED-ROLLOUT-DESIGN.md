@@ -265,3 +265,28 @@ The owner explicitly directed that the existing path be corrected and all vertic
 The final geometric policy is already represented by the existing V1 arithmetic: root-to-nearest ancestor weights 1,2,4,8,16,... for every finite complete chain, executor excluded. No new weighting algorithm or parallel settlement route is required. Persisted V2 snapshots remain historical and must continue to replay using their original 4:2:1 behavior. The active new-order snapshot remains unchanged until both role-bound vertical paths are integrated end-to-end; do not flip the order writer alone.
 
 The existing V3 planner already accepts merchant and customer vertical ancestry subpaths, while the active legacy attribution/settlement path still loads one ancestry chain. The required work is to consolidate the V3 dual-subpath evidence and allocation semantics into the existing lifecycle and ledger/replay contract, not activate V3 as a second live route. Both order principals must be excluded from every vertical and horizontal beneficiary set. The common BigInt primitive and operational ancestry guards have been updated, and focused tests have been edited but not run. No financial writer, migration, reserve, reward, or historical row was changed in this slice.
+## 19. Current consolidated-path source audit — 2026-11-18
+
+This section supersedes the implementation-status claims in sections 14–18 that the active writer still selects geometric V2 or that the active legacy path carries only one vertical ancestry. The current branch source now contains the following integrated behavior:
+
+1. `placeOrder` snapshots `REGISTRATION_TREE_RULE_V1` (the final unbounded geometric sequence) and `REFERRAL_DISTRIBUTION_POLICY_V2` (the independent vertical/horizontal pool policy). These are separate version namespaces. `REGISTRATION_TREE_RULE_V2` remains supported only for already-persisted reverse-weighted historical snapshots.
+2. Standard V2 fulfillment preflight loads both role-bound paths: merchant ancestry and customer ancestry. It builds one `commission_referral_v2_vertical_evidence_snapshots` row bound to the exact order, allocation, principals, tree rule and distribution policy, and adds an in-batch guard that rechecks both paths before the atomic fulfillment batch commits.
+3. Standard V2 preview and fulfilled-order replay load that immutable two-path snapshot. They do not rebuild standard V2 vertical beneficiaries from the mutable live graph. The separately enrolled V3 path remains separate and is not the active consolidated settlement route.
+4. The existing `buildVersionedVerifiedReferralAttributionPlan` and `buildVersionedReferralSettlementPlan` consume the customer and merchant ancestry together. Both use the shared BigInt weighting primitive independently for each role path. Destination construction retains `treePath` and role-bound evidence in each reward's ancestry/attribution snapshot; horizontal merchant rewards remain a separate equal-share destination.
+5. The settlement materializer and exact read-back verifier preserve order/allocation/reserve/settlement linkage and compare the expected destination rows. No second ledger or parallel settlement route is required.
+
+### Confirmed pool policy and version semantics
+
+- Ordinary commission remains 2.5% of gross sale value, split 50% project / 20% vertical / 20% horizontal merchant route / 10% Association.
+- The vertical 20% is split 10% merchant ancestry + 10% customer ancestry when both are verified-present. An authoritatively absent role path gives its 10% to the other verified-present vertical role path; both absent routes the vertical pool to Budget Surplus; either unverified path holds the vertical pool.
+- The horizontal 20% is independent, merchant-only and equally divided among eligible prior route merchants. The executing merchant is excluded. No transfer between horizontal and vertical pools.
+- Geometric weights are V1 `1:2:4:8:16:...`, with no policy depth cap. The shared 1024-edge loader budget is operational only; overflow is unverified/fail-closed, never truncated.
+- Do not activate the V3 broad-mechanism transfer resolver as the consolidated policy path. Preserve historical V3 replay independently.
+
+### Regression and remaining gates
+
+- Added four-ancestor parity regressions for both vertical role paths in the legacy and V3 pure planners; V3 coverage includes minor units and TAHAWY. Added a source-contract test that current order placement writes geometric V1, and clarified the migration test's explicit V2 compatibility fixture.
+- These tests are authored but not executed. CircleCI for the current code commits is pending; GitHub Actions has no run.
+- The loader/snapshot/plan/materialization/read-back chain is source-traced, but a complete populated D1 end-to-end test from fulfillment through first preview, materialization, retry replay and owner audit remains outstanding.
+- Held ancestry remains an explicit owner decision gate: current verified-only behavior blocks fulfillment when either role-bound chain is held/unverified. Do not alter it without owner approval.
+- No financial writer, migration, reserve, reward, settlement, balance or payout behavior was changed in this audit slice.
