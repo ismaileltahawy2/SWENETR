@@ -8,14 +8,14 @@ import {
 } from "../src/lib/commerce/registration-referral-weighting";
 
 describe("versioned registration-referral weighting", () => {
-  test("preserves historical v1 child-double-parent weights 1:2:4", () => {
+  test("applies final vertical v1 weights 1:2:4", () => {
     const result = distributeRegistrationReferralMinor(700, ["root", "middle", "nearest"], REGISTRATION_TREE_RULE_V1);
     expect(result.shares.map((row) => row.weight)).toEqual([1n, 2n, 4n]);
     expect(result.shares.map((row) => row.amountMinor)).toEqual([100, 200, 400]);
     expect(result.undistributedMinor).toBe(0);
   });
 
-  test("implements approved v2 parent-double-child weights 4:2:1", () => {
+  test("preserves historical v2 reverse weights 4:2:1", () => {
     const result = distributeRegistrationReferralMinor(700, ["root", "middle", "nearest"], REGISTRATION_TREE_RULE_V2);
     expect(result.shares.map((row) => row.weight)).toEqual([4n, 2n, 1n]);
     expect(result.shares.map((row) => row.amountMinor)).toEqual([400, 200, 100]);
@@ -59,7 +59,7 @@ describe("versioned registration-referral weighting", () => {
     expect(deep.shares.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(65);
   });
 
-  test("retains legacy and approved algorithms as distinct immutable identifiers", () => {
+  test("retains final and historical algorithms as distinct immutable identifiers", () => {
     expect(REGISTRATION_TREE_RULE_V1).not.toBe(REGISTRATION_TREE_RULE_V2);
   });
 });
