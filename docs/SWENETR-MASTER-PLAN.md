@@ -1694,3 +1694,8 @@ This is configuration evidence only. The latest exact branch HEAD at the time of
 ### 2026-11-18 — D1 harness contract test synchronized
 
 The local D1 smoke harness now uses one isolated per-run Wrangler persistence directory and fail-closed config/persistence assertions. The existing `tests/ai-d1-smoke-contract.test.ts` had an old assertion for the former direct command shape; it is now synchronized to the wrapper contract (commit `7e59330a2350c654bc3ade87cae7498fb673adba`). The test was inspected but not run. Exact-head CircleCI remains pending at the last recorded check.
+
+
+### 2026-11-18 — Delegation V2 scope consistency hardening
+
+The V2 pure delegation validator now rejects child-task capability/resource combinations that are internally inconsistent. Every capability retained by a child must permit every resource type in that child's narrowed resource scope, matching the current task authorization helper's capability/resource evaluation. Regression cases cover an unsupported capability and a resource outside the retained capability's resource-type boundary. Relevant source commits: `9d5d7a6`, `9b5ee28`, `63ddfec`; tests: `6fbce28`, `feafff9`, `977e522`. The implementation remains pure and returns `dispatchable: false`; no grant persistence, revocation, child-task admission, scheduler, or dispatch is enabled. Source and tests were fetched after the latest changes; Bun execution has not been performed. Latest inspected branch HEAD `33ca0c363fc14d6bcd7a452a9e082bc61b720f1a` has CircleCI status pending, not passed.
