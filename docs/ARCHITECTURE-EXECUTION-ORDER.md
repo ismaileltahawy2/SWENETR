@@ -1332,3 +1332,14 @@ GitHub compare of `main` to the working branch reported `diverged`, 7,717 commit
 4. Only after the map is reviewed, create a disposable integration candidate and run exact-head regression/CI. No topology mutation on the working branches without owner approval.
 
 P0 remains ahead of P1–P4 feature expansion: local Worker/D1 verification, migration integrity, authorization and concurrency/rollback evidence. Migration 0207 exists on the inspected architecture line but is not considered accepted until Bun tests, Wrangler local D1 clean/replay/upgrade tests and exact-head CI are evidenced. AI delegation V2 remains a non-dispatchable contract; immutable policy-release resolution and durable grant/mission admission remain open. No production D1, financial activation, merge, deployment or public publication is authorized by this checkpoint.
+
+
+### P0 — referral reserve settlement vertical-path acceptance — 2026-11-18
+
+The architecture writer and its full financial dependency chain have now been reviewed and mapped in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`. Preserve the writer, verified attribution resolver, immutable snapshot/planner, closed bulk SQL contract, D1 exact-readback helper, SQLite tests and migration trigger chain as one coupled integration unit. Do not transplant the writer file alone.
+
+The settlement batch is atomic and commits only held reward/surplus destinations with exact reserve reclassification, route/path evidence and actor audit. A reserve remains in `reserved` state; no payout is enabled. Fulfillment and referral settlement are separate stages, and an unverified second stage must remain explicitly pending and retryable.
+
+**Acceptance order:** (1) reconcile the duplicate migration numeric prefixes and confirm Wrangler/D1 runner order against the lexically sorted SQLite test bootstrap; (2) close caller inventory for first-primary/server-authenticated merchant identity; (3) verify adversarial cross-allocation entitlement races, missing entitlement-trigger behavior and exact evidence cardinality; (4) run writer SQLite tests, full Bun suite, typecheck/build, Wrangler local D1 clean/replay/upgrade and exact-head CI. None of these execution gates is marked passed by the source review.
+
+Main at exact HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` contains a writer test that imports a source path absent at that SHA. This branch difference is evidence for coupled semantic integration, not permission to copy files or merge branches. No migration, production D1, payout, merge, deployment or public publication is authorized.
