@@ -256,3 +256,23 @@ Important limitation:
 - Before enabling additional currencies, define each currency's minor-unit precision, rounding policy, maximum safe amount, snapshot schema, commission allocation conservation, display/settlement semantics and migration/replay behavior. Add currency-specific property and D1 tests before activation.
 
 Status: EGP buyer-fee disclosure is SOURCE-OBSERVED / NOT RUNTIME-ACCEPTED; non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
+
+
+### 7.7 Restock command test boundary
+
+Further source trace:
+- The `restockMerchantProduct` command conditionally updates the merchant-owned product stock and inserts the immutable `merchant_product_restock_events` row in one D1 batch. It validates a positive bounded integer quantity, owner identity and a UUID idempotency key; duplicate and concurrent exact retries are read back by the same key.
+- Migration `0162_merchant_product_stockout_episodes_and_restock_events.sql` adds an AFTER INSERT trigger that closes the matching open merchant/product stockout episode only when a restock event is inserted. The episode update guard requires the linked event and only allows one open → closed transition.
+- The inspected `tests/merchant-product-stockout-episodes-migration.test.ts` covers migration/schema and episode constraints; the inspected stockout storefront contract test covers route exposure and journey linking. Neither inspected test file invokes `restockMerchantProduct` or proves the command's full stock-update/event/idempotency/concurrency/episode-close behavior.
+
+Required focused service-level acceptance tests:
+1. Exact owner can add a positive quantity and receives the resulting stock and event ID.
+2. Non-owner, non-merchant, paused/deleted product and invalid quantity fail without stock/event mutation.
+3. Repeating the same key and same payload is read-only/idempotent; same key with different merchant/product/quantity rejects.
+4. Two concurrent identical requests increment stock exactly once and return the same committed event.
+5. Batch failure or zero-row conditional update does not report success and does not leave a stock/event partial write.
+6. Restock event closes exactly the matching open episode through the migration trigger; no open episode remains open after successful canonical restock.
+7. Products without verified canonical identity may receive stock only under the explicit non-episode path; no unrelated episode is closed.
+8. A subsequent depletion opens the next episode number, not a reused prior episode.
+
+Status: schema/trigger constraints are source-tested; the server command end-to-end contract is NOT TEST-VERIFIED in the inspected test inventory.
