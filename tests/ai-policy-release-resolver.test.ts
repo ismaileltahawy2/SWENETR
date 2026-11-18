@@ -54,7 +54,7 @@ describe("immutable policy release resolver", () => {
   test("recomputes the frozen commerce-ai-v1 candidate golden digest without activating it", async () => {
     const parsed = policyManifestV1Schema.parse(candidatePolicy.manifest);
     const canonical = canonicalizePolicyManifestV1(parsed);
-    const input = "SWENETR-AI-POLICY-RELEASE\\nv1\\n" + canonical;
+    const input = "SWENETR-AI-POLICY-RELEASE\nv1\n" + canonical;
     const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
     const hex = Array.from(new Uint8Array(bytes), (value) =>
       value.toString(16).padStart(2, "0"),
