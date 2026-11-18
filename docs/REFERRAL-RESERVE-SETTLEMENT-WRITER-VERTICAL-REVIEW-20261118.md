@@ -93,3 +93,17 @@ This resolves the earlier uncertainty: the main test/source pairing is inconsist
 ## Verification status
 
 Source and migration text were inspected through GitHub. The SQLite suite was read, not executed. No Bun, Wrangler, D1, CI, production, merge or deployment operation was run. All runtime and migration acceptance remains **untested in this review**.
+
+
+## Caller inventory follow-up — 2026-11-18
+
+The writer symbol is imported once in `src/lib/api/commerce.functions.ts`. Four direct invocation sites occur inside two authenticated merchant server-function flows:
+
+1. `updateOrderStatus` idempotent replay path: after a primary-session read proves the order is already fulfilled and its commission/route ledger is complete, it retries the held referral settlement. A failed or thrown settlement remains `settlementPending`; the fulfilled order is not rolled back or falsely reported as settled.
+2. `updateOrderStatus` fulfillment batch ambiguous-ack recovery callback: `executeFulfillmentBatchWithRecovery` calls the settlement callback only after the fulfillment batch rejects and a first-primary readback proves the complete order/commission/route evidence. If readback is absent, incomplete or unavailable, it does not call the writer.
+3. `updateOrderStatus` normal successful batch path: after the batch succeeds and the expected allocation/fulfillment transition result counts are checked, it calls the writer once. Failure is returned as pending while preserving the completed order/commission.
+4. `settleMyFulfilledReferralReserve` dedicated retry endpoint: validates allocation ID only, opens `first-primary`, resolves `currentUser`, rejects unauthenticated and non-merchant actors, then calls the writer. Amounts, route facts and destinations are not accepted from the browser.
+
+Both server-function flows establish `requireDb().withSession("first-primary")` and derive the actor with `currentUser(db)`; the fulfillment handler rejects non-merchants before the call sites. The writer still does not enforce the session type itself, so any new caller must preserve this server-side boundary. Candidate helper/server files `fulfillment-batch-recovery.ts`, `referral-settlement-atomic-batch.ts`, and `src/server.ts` contain no direct writer symbol references in the inspected branch.
+
+**Disposition:** no caller-authentication gap was identified in the inspected direct call sites. The future-caller rule remains an explicit invariant; this source review is not a substitute for runtime authorization tests. No source code was changed and no tests were executed.
