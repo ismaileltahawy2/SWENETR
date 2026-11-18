@@ -15,6 +15,11 @@ The future server-only adapter exposes one operation:
 - Input: one canonical `policyReleaseId`.
 - Output: either `null` or one record containing exactly `policyReleaseId`, `manifestDigest`, and `manifestJson`.
 - The returned row must come from one consistent database read.
+
+- The durable schema must enforce a unique constraint on `policy_release_id`; the adapter must not rely on application convention alone.
+- The adapter should execute one exact-key statement and inspect a bounded maximum of two rows (for example, `LIMIT 2` with a multi-row result API). Zero rows means absent, one means the candidate record, and two means an integrity violation. Do not use a single-row `.first()`/equivalent that silently hides duplicate identities.
+- The resolver-facing adapter returns a record only after the cardinality check; a duplicate-row condition must throw/fail closed and be observable in server diagnostics without returning manifest content.
+- The same statement/read snapshot must supply the ID, digest and canonical JSON bytes; do not fetch these fields in separate queries that can observe different snapshots.
 - A duplicate identity is a database integrity failure, never “pick first”.
 - The adapter must not return approval state, current-pointer state, or mutable registry data as if they were manifest content.
 - The resolver independently validates exact object shape, canonical JSON bytes, schema, release identity and recomputed digest.
