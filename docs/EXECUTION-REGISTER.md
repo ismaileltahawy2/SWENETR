@@ -1369,3 +1369,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Verified migration ordering against the exact pinned Wrangler `4.151.1` source: D1 migration discovery sorts by leading numeric prefix and lexical tie-break. All 214 repository filenames use four zero-padded digits, and the resulting Wrangler order matches the SQLite fixture's lexical `.sort()` exactly (214/214). Thus no ordering-algorithm divergence exists for the current filename set; semantic migration dependencies and actual D1 execution remain unverified. Details in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+- Corrected stale master-plan CI note: current `.circleci/config.yml` explicitly includes the architecture branch in the Cloudflare/ledger allow-list. It runs Worker build, transport verification and HTTP-RPC security in the conditional block; transport verification also runs unconditionally later. The 2026-11-14 statement that this branch skipped those checks is superseded by the 2026-11-18 correction appended to `docs/SWENETR-MASTER-PLAN.md`. Current exact HEAD status at inspection was pending; no pass claimed.
