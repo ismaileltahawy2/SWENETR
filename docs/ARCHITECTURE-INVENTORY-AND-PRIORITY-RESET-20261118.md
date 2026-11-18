@@ -510,3 +510,13 @@ Extended `tests/referral-reserve-reclassification-migration.test.ts` to call thi
 This is writer-level integration coverage for both success and failure paths. A successful batch writes two component reclassifications into one Budget Surplus destination, commits the settlement header, and proves the full 400-minor-unit reserve is accounted for while remaining reserved. A failing batch proves rollback. A repeated invocation of the same production writer is also rejected by immutable settlement identity, and the test confirms that the header, reclassification rows, surplus destination, and reserve-balance view remain unchanged after the duplicate attempt. The authenticated API handler, populated evidence loader, idempotent replay, and owner audit/read-back are still not exercised end-to-end. Bun execution remains unverified in this session; CI is required. No migration, commission policy, reserve balance, payout state, or historical snapshot was changed.
 
 Relevant commits: `8788bec`, `e57e6cc`, `72b55fb`, `f10bcac`, `fe68d4d`, `823b2f8`, `31db3f8`.
+
+
+### 11.29 Replay and owner-audit contract regression — 2026-11-18
+
+Added focused security-contract tests in `tests/commerce-security.test.ts` for the actual owner API source paths. The replay test locks down owner authorization, rejection of an incomplete `preparing` settlement, reuse of the full materialization read-back verifier for committed repeats, and the held-only financial boundary. The audit test locks down owner authorization, evidence reload, full destination verification, reserve conservation, reserved status, and the absence of write/batch operations in the audit handler.
+
+These are source-contract tests around the server-function orchestration; they do not invoke authenticated server functions against a live D1 binding. Combined with the populated SQLite production-writer success/failure/duplicate tests, they cover writer behavior and API orchestration contracts separately, not as one end-to-end server invocation.
+
+Test commit: `15b84da8afd49fdfba5df0c27f60a2e53d4766b0`.
+Status: CODED / NOT TESTED locally; CircleCI remains the execution gate.
