@@ -9,7 +9,7 @@ const smokeScript = readFileSync(
 );
 const migrationDirectory = join(import.meta.dir, "../migrations");
 const aiMigrationSql = readdirSync(migrationDirectory)
-  .filter((name) => /^0(18[5-9]|19\d|20[0-7])_.*\.sql$/.test(name))
+  .filter((name) => /^0(18[5-9]|19\d|20[0-8])_.*\.sql$/.test(name))
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .join("\\n");
 
