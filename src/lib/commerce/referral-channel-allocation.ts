@@ -3,6 +3,55 @@ export const REFERRAL_CHANNEL_RULE_VERSION_V2 = "referral-channel-v2-full-share-
 /** Current owner-approved rule: transfer an authoritatively absent broad-path pool to the sole remaining mechanism. */
 export const REFERRAL_CHANNEL_RULE_VERSION_V3 = "referral-channel-v3-sole-available-mechanism-transfer";
 
+/** Order-bound policy versions distinguish the historical single-tree/channel fallback from the final dual-tree independent pools. */
+export const REFERRAL_DISTRIBUTION_POLICY_V1 = "referral-distribution-v1-customer-tree-channel-fallback" as const;
+export const REFERRAL_DISTRIBUTION_POLICY_V2 = "referral-distribution-v2-dual-vertical-independent-channels" as const;
+export type ReferralDistributionPolicyVersion =
+  | typeof REFERRAL_DISTRIBUTION_POLICY_V1
+  | typeof REFERRAL_DISTRIBUTION_POLICY_V2;
+
+
+export function resolveReferralDistributionMinorShares(
+  policyVersion: ReferralDistributionPolicyVersion,
+  referralTreeShareMinor: number,
+  transactionReferralShareMinor: number,
+  availability: ReferralChannelAvailability,
+) {
+  if (policyVersion === REFERRAL_DISTRIBUTION_POLICY_V2) {
+    if (!Number.isSafeInteger(referralTreeShareMinor) || referralTreeShareMinor < 0
+      || !Number.isSafeInteger(transactionReferralShareMinor) || transactionReferralShareMinor < 0
+      || !Number.isSafeInteger(referralTreeShareMinor + transactionReferralShareMinor)) {
+      throw new RangeError("independent referral pools must be non-negative safe integers");
+    }
+    // The vertical and horizontal 20% pools are independent. Missing vertical
+    // beneficiaries are resolved inside the two vertical role paths only.
+    return { referralTreeShareMinor, transactionReferralShareMinor };
+  }
+  if (policyVersion === REFERRAL_DISTRIBUTION_POLICY_V1) {
+    return resolveReferralChannelMinorShares(referralTreeShareMinor, transactionReferralShareMinor, availability);
+  }
+  throw new TypeError("unknown referral distribution policy version");
+}
+
+export function resolveReferralDistributionTahawyShares(
+  policyVersion: ReferralDistributionPolicyVersion,
+  referralTreeShareTahawy: bigint,
+  transactionReferralShareTahawy: bigint,
+  availability: ReferralChannelAvailability,
+) {
+  if (policyVersion === REFERRAL_DISTRIBUTION_POLICY_V2) {
+    if (typeof referralTreeShareTahawy !== "bigint" || referralTreeShareTahawy < 0n
+      || typeof transactionReferralShareTahawy !== "bigint" || transactionReferralShareTahawy < 0n) {
+      throw new RangeError("independent TAHAWY referral pools must be non-negative bigints");
+    }
+    return { referralTreeShareTahawy, transactionReferralShareTahawy };
+  }
+  if (policyVersion === REFERRAL_DISTRIBUTION_POLICY_V1) {
+    return resolveReferralChannelTahawyShares(referralTreeShareTahawy, transactionReferralShareTahawy, availability);
+  }
+  throw new TypeError("unknown referral distribution policy version");
+}
+
 export type ReferralChannelAvailability = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
