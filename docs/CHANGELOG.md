@@ -1,3 +1,11 @@
+## 2026-11-18 — V2 fulfilled retry replay bound to immutable vertical evidence
+
+- Corrected standard V2 fulfilled-order replay so vertical merchant/customer attribution is loaded from the exact immutable fulfillment snapshot, not reconstructed from current referral edges.
+- Retry path distinguishes separately enrolled V3 allocations before selecting evidence source; V1 remains unchanged. Horizontal route/eligibility checks remain independent.
+- Added a source-contract regression for the V2 replay snapshot lookup and handoff. Authored, not executed.
+- Commits: `c63aa08` (source), `51dd72f` (test), `1cb56e9` (architecture inventory).
+- Status: CODED / NOT TESTED. No Bun or exact-HEAD CI pass is claimed; no financial or historical state changed.
+
 ## 2026-11-18 — V2 snapshot append-only trigger regression
 
 - Extended the SQLite migration fixture to attempt an actual snapshot UPDATE and DELETE after a valid insert; both operations must raise the migration's immutable/append-only errors.
