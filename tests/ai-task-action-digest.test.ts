@@ -99,7 +99,7 @@ describe("AI task action digest", () => {
     expect(getterCalls).toBe(0);
   });
 
-  test("rejects accessor-backed task input without invoking getters", async () =>
+  test("rejects accessor-backed task input without invoking getters", async () => {
     let getterCalls = 0;
     const hostileTask = Object.defineProperty({ ...task }, "taskId", {
       enumerable: true,
