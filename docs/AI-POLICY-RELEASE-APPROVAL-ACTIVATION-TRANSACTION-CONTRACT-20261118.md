@@ -81,16 +81,17 @@ Revocation appends an irreversible event and atomically prevents the revoked rel
 
 The task factory reads one current-pointer snapshot containing `(releaseId, digest, pointerVersion)`. Because release content is immutable, a subsequent exact-ID resolver read can safely retrieve that same content even if the pointer changes immediately afterward.
 
-However, before the task row and initial queued event commit, the task-ledger transaction must recheck that the pinned release remains eligible for new task creation under the then-current lifecycle policy. The task must still persist the original pair it resolved; it must never substitute a newly current release mid-request.
+The pointer snapshot is the selection authorization for that in-flight creation attempt. A later activation or deactivation that changes the pointer does not rewrite the selected pair or invalidate an already-started creation attempt. This avoids nondeterministic retries caused solely by a concurrent pointer switch. Revocation is different: it is an explicit integrity/safety stop and must block task persistence if committed before the task-ledger transaction.
 
 Consequences:
-- Pointer change after snapshot does not rewrite the selected pair.
-- If the old release is merely deactivated after snapshot, the transaction's explicit eligibility rule decides whether creation may complete; default proposed rule is to reject new persistence if no longer current.
-- If the old release is revoked before task persistence, reject creation.
+- Pointer change after snapshot does not rewrite the selected pair; the task pins the exact pair from the snapshot.
+- Deactivation or activation affects pointer snapshots taken after its transaction commits; it does not invalidate a prior in-flight snapshot.
+- If the pinned release is revoked before task persistence, reject creation atomically.
+- If the pinned release is rejected or lacks its required approval evidence, reject creation.
 - A later pointer change after task persistence does not change the task's pair.
 - Authorization of a persisted task resolves its pinned pair and does not read the current pointer.
 
-The proposed default above is a design constraint for new task creation only, not a decision about already-created tasks. It requires atomic enforcement in the task-ledger SQL transaction, not a best-effort application precheck.
+The task-ledger transaction must atomically recheck immutable release existence, exact digest, approval evidence and absence of a revocation event. It does not recheck that the release is still the current pointer. This is a proposed new-task creation rule only, not a decision about already-created tasks. It requires atomic enforcement in the task-ledger SQL transaction, not a best-effort application precheck.
 
 ## 7. Required idempotency and race tests
 
@@ -104,7 +105,7 @@ The proposed default above is a design constraint for new task creation only, no
 8. Lost acknowledgement after commit: exact event/pointer readback resolves outcome without duplicate activation.
 9. Deactivation and activation races: pointer version serializes the winner.
 10. Revocation of current release: pointer cannot remain on revoked identity.
-11. Task factory reads pointer A, pointer switches to B before resolver read: task still pins A if A remains eligible.
+11. Task factory reads pointer A, pointer switches to B before resolver read: task still pins A from its immutable snapshot, provided A remains approved and is not revoked.
 12. Release A is revoked before task-ledger commit: task insert fails atomically.
 13. Release B becomes current after task A is persisted: task A authorization still resolves A and never reads pointer.
 14. Direct SQL attempts to forge approval, activation or current pointer without required event/authority evidence are rejected by constraints/triggers.
