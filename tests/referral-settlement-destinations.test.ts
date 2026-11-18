@@ -267,4 +267,52 @@ test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths
   expect(result.totalReclassifiedMinor).toBe(100);
 });
 
+
+  test("keeps historical customer-only destination attribution when merchant ancestry is also available", () => {
+    const customerAncestry: VerifiedReferralAncestry = {
+      ok: true,
+      rootToLeafUserIds: ["legacy-customer-root", "legacy-customer-nearest"],
+      edgeIdsRootToLeaf: ["legacy-customer-edge-1", "legacy-customer-edge-2"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    };
+    const merchantAncestry: VerifiedReferralAncestry = {
+      ok: true,
+      rootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+      edgeIdsRootToLeaf: ["merchant-edge-1", "merchant-edge-2"],
+      ruleVersions: ["referral-tree-v1-parent-half-child"],
+    };
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 40,
+      referralTreeShareMinor: 40,
+      transactionReferralShareMinor: 0,
+      verifiedRootToLeafUserIds: customerAncestry.rootToLeafUserIds,
+      verifiedEligibleMerchantIds: [],
+    });
+    const result = buildReferralSettlementDestinations({
+      orderId: "legacy-v1-order",
+      allocationId: "legacy-v1-allocation",
+      currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "legacy-customer-executor",
+      executingMerchantId: "merchant-executor",
+      evidenceSha256: digest,
+      journeySessionId: null,
+      journeySnapshotSha256: null,
+      ancestry: customerAncestry,
+      merchantAncestry,
+      fulfilledJourneyHops: [],
+      plan,
+    });
+
+    expect(result.treeRewards.map((item) => [
+      item.beneficiaryUserId,
+      JSON.parse(item.ancestrySnapshot).treePath,
+      JSON.parse(item.attributionEvidence).treePath,
+    ])).toEqual([
+      ["legacy-customer-root", "customer", "customer"],
+      ["legacy-customer-nearest", "customer", "customer"],
+    ]);
+    expect(result.totalReclassifiedMinor).toBe(40);
+  });
+
 });
