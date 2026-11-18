@@ -6490,3 +6490,28 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 6. **P1 — journey traceability:** complete the merchant restock journey and public stockout journey consent/identity trace before expanding UI or external notifications.
 
 **Verification boundary:** No Bun suite, Worker RPC, local/hosted D1 replay, browser E2E or production operation was executed in this checkpoint. No application code, migration, financial record, Trade source, Network source or deployment configuration was changed. This entry is documentation-only.
+
+
+
+### 2026-11-18 — Migration 0245/0246 evidence refinement
+
+**Scope:** Static cross-check of migration SQL, test fixtures and the isolated Wrangler D1 harness. This refines (does not replace) the 2026-11-17 migration ownership map.
+
+#### 0245 — general notification table rebuild
+
+- Confirmed source: `migrations/0245_general_notifications_with_scoped_stockout_audit.sql`. It copies all notification identity/content/timestamps into a replacement table, enforces that stockout notifications have a route and general notifications do not, recreates the inbox index and scoped stockout immutability/delete guards, and restores the route-status two-notification guard.
+- The migration's own `PRAGMA foreign_key_check` is not a fail-on-row assertion. However, `scripts/test-d1-local.sh` separately queries `pragma_foreign_key_check` after the full local D1 migration chain and fails unless the result is clean. Do not describe this final D1 check as absent.
+- The remaining gap is **populated pre-0245 compatibility**: the inspected `tests/schema.test.ts` suite intentionally applies only migrations before 0133, while the full-chain commission fixture applies all migrations but seeds no pre-existing notification rows and does not assert their preservation across 0245. The D1 harness applies a fresh empty database and checks final trigger bodies/FK state, not row-copy fidelity from a populated legacy notification table.
+- Required P1 fixture: seed both route-scoped stockout notifications and unrelated general notifications (including read timestamps) before 0245; apply 0245; assert exact row preservation, inbox index, both route recipients, allowed general read-state updates, rejected route identity/content/delete changes, and route status cannot advance without both durable notifications.
+
+#### 0246 — held destination must be new evidence
+
+- Confirmed source: `migrations/0246_referral_reclassification_requires_existing_held_destination.sql`. The insert guard requires a preparing settlement, matching fulfilled-source lineage, held referral reserve, V2 split rule, exact component cap and a destination identifier that does not already exist in the corresponding reward/surplus table.
+- Existing full-chain SQLite tests cover fulfilled V2 source, component caps, reserve conservation, settlement commit, atomic rollback, destination amount mismatch and idempotency replay.
+- The inspected tests do **not** directly seed a pre-existing `referral_tree_rewards`, `transaction_referral_rewards` or `budget_surplus_entries` row with the proposed destination ID and then assert that a new reclassification using that ID is rejected. This leaves the specific 0246 anti-reuse predicate without a direct regression.
+- Required P1 regression: for each supported destination kind, seed an otherwise valid pre-existing destination row with the proposed `destination_id`; assert the reclassification insert fails and that settlement, reserve balance and destination rows remain unchanged. Retain a positive control where a fresh destination ID is predeclared and the exact matching destination is subsequently inserted.
+
+#### Verification boundary
+
+- Source/test/harness inspection only. No Bun command, Wrangler D1 replay, hosted D1 operation or CI run was executed in this checkpoint.
+- No source code, migration SQL, database, financial record or deployment configuration was changed. The next code change should be limited to the two focused regression fixtures above after confirming the existing test helpers and current migration chain behavior.
