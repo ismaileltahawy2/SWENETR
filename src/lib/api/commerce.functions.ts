@@ -2094,6 +2094,7 @@ async function loadReferralSettlementPreviewEvidence(
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
     transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
     treeWeightingRuleVersion:source.order_referral_tree_rule_version as RegistrationTreeRuleVersion,
+    excludedPrincipalUserIds:[source.executing_merchant_id,source.customer_user_id] as [string,string],
     ancestry,fulfilledJourneyHops,
     ...(horizontalEligibility.horizontalReferralRuleVersion===HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
       ? {eligibleHorizontalMerchantIds:horizontalEligibility.horizontalReferralEligibilityDecisions
