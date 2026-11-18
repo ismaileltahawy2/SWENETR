@@ -169,3 +169,6 @@ Re-fetched the current `capability-registry.ts` and `commerce-ai-v1.candidate.js
 ### Executable candidate-to-source field-parity guard — 2026-11-18
 
 Added a resolver test that projects every authorization-relevant field from `AGENT_CAPABILITIES`, sorts capability IDs/resource types/roles with the same locale-independent code-unit comparator, and compares the complete projection to the frozen candidate manifest. This complements the golden digest check: a future registry change now makes the candidate snapshot test fail rather than silently leaving the review artifact stale. The test is authored and not executed.
+### Authorization-field digest sensitivity and display-metadata invariance — 2026-11-18
+
+Added tests that change capability ID, domain, mode, risk, scope, resource type and allowed role one at a time and require canonical bytes to change. A display-only `description` addition is excluded from the canonical projection, while `executionEnabled: true` remains schema-invalid. This covers the declared authorization-field sensitivity and display-metadata invariance rules at the canonical-byte layer. Tests are authored, not executed.
