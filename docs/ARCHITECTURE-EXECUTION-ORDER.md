@@ -1528,3 +1528,7 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Tightened both task-pinned and stored-record SHA-256 schema validators to reject a final line terminator. JavaScript `$` alone can match before a final newline; the resolver now uses an absolute-end assertion.
 - Added regression tests for final-LF task digests (rejected before repository lookup) and final-LF stored digests (rejected as malformed record data).
 - This closes a canonical-identity parser edge case only; resolver remains isolated and tests remain unexecuted.
+### Policy repository duplicate-row guard — 2026-11-18
+
+- Tightened the future D1 adapter contract: enforce a unique release-ID constraint and inspect bounded cardinality (0/1/2) in one exact-key statement. A single-row `.first()` is insufficient because it can hide duplicate identities.
+- ID, digest and canonical manifest bytes must come from the same read snapshot; duplicate rows fail closed and remain observable. No adapter or DDL was implemented.
