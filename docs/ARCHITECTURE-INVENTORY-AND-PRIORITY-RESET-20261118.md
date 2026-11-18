@@ -347,3 +347,22 @@ Commits:
 - `b2de4be1cc36c66273852aee1b80e0353fc739ed` — complete the role-reader mock interface.
 
 Verification boundary: the test source and commit were re-read from the branch. The test has not been executed locally; CI remains the acceptance gate. This is loader-level regression coverage, not yet an end-to-end test of the API settlement-preview dispatcher or a financial settlement writer. The next step is to extend the populated SQLite integration coverage to exercise both persisted order policy snapshots through the same preview path.
+
+
+### 11.16 Settlement materialization must persist the immutable distribution-policy snapshot — 2026-11-18
+
+A second source/schema audit found a concrete V2 settlement blocker: migration 0247 adds `commission_referral_settlements.referral_distribution_policy_version`, defaults historical rows to V1, and enforces that every new settlement header matches both its order and allocation snapshots. The active materializer omitted this column from its INSERT. Consequently, a V2 order would attempt to create a settlement header defaulted to V1 and be rejected by the database trigger. The materializer's read-back also did not compare the settlement distribution-policy snapshot, and its source query did not compare the allocation policy snapshot with the order snapshot.
+
+Correction committed on the existing branch:
+- Load the allocation's distribution-policy snapshot and fail closed unless it exactly matches the immutable order snapshot and the order policy is a known V1 or V2 value.
+- Persist the exact order policy version when inserting the settlement header; do not rely on the migration's historical V1 default for new rows.
+- Include the policy version in existing-settlement lookup and materialization read-back verification, so retry cannot silently accept a header from another policy version.
+- Add a populated SQLite migration regression test proving a V2 settlement cannot fall back to the V1 default, succeeds only when it explicitly carries V2, and cannot later mutate that snapshot.
+
+Commits:
+- `8e8bd37b5713c1b2790c8583bba9146c423c7c90` — settlement source/header policy binding and read-back.
+- `35b9faf392681141129688ea5e596ab3f3ec2b29` — explicit known-policy validation.
+- `4198f6e0cc6856be760f8386ff575ff10f949e33` — SQLite migration regression fixture.
+- `57d41af511d2c53d9b8b565573c4cf6225ea7db4` — migration filename matcher correction.
+
+Verification boundary: source and test files were re-read from the branch. The SQLite test has not been executed locally. CircleCI for the latest commit is pending. No order/allocation/settlement records, balances, reserve amounts, reward destinations, or historical snapshots were changed. This is a code/schema compatibility correction, not evidence that full V1/V2 settlement integration is accepted. Next: run the targeted migration and ancestry tests, then full Bun test, typecheck, lint, and adapted-check workflows; inspect any failures before further implementation.
