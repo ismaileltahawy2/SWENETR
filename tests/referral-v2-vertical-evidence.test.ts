@@ -222,6 +222,73 @@ test("migration 0248 applies after the complete migration chain and installs V2 
 });
 
 
+test("V2 settlement recipients remain bound to fulfillment snapshot after live referral graph changes", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE users (id TEXT PRIMARY KEY);
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
+        customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_allocations (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL,
+        referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL,
+        referral_channel_rule_version TEXT NOT NULL
+      );
+      CREATE TABLE referral_tree_edges (
+        id TEXT PRIMARY KEY, parent_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL
+      );
+    `);
+    db.exec("INSERT INTO users(id) VALUES ('merchant-1'),('merchant-parent'),('merchant-replacement'),('customer-1')");
+    db.exec(`INSERT INTO orders(id,status,merchant_id,customer_user_id,referral_tree_rule_version,referral_distribution_policy_version)
+      VALUES ('order-1','fulfilled','merchant-1','customer-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels')`);
+    db.exec(`INSERT INTO commission_allocations(id,order_id,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version)
+      VALUES ('allocation-1','order-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','referral-channel-v2-full-share-to-sole-verified-path')`);
+    db.exec("INSERT INTO referral_tree_edges(id,parent_user_id,child_user_id) VALUES ('edge-merchant','merchant-parent','merchant-1')");
+    const migration = readFileSync(new URL("../migrations/0248_referral_v2_vertical_fulfillment_evidence.sql", import.meta.url), "utf8");
+    db.exec(migration);
+    const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+    if (!plan) throw new Error("expected a valid fulfillment evidence snapshot");
+    db.prepare(plan.sql).run(...(plan.values as never[]));
+
+    // The live graph changes after fulfillment and before the first settlement read.
+    db.query("UPDATE referral_tree_edges SET parent_user_id='merchant-replacement' WHERE id='edge-merchant'").run();
+    const liveParent = db.query("SELECT parent_user_id FROM referral_tree_edges WHERE child_user_id='merchant-1'")
+      .get() as {parent_user_id:string};
+    expect(liveParent.parent_user_id).toBe("merchant-replacement");
+
+    const adapter: ReferralV2VerticalEvidenceDb = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...values) as T[] };
+              },
+            };
+          },
+        };
+      },
+    };
+    const loaded = await loadReferralV2VerticalEvidenceSnapshot(adapter, {
+      orderId: input.orderId,
+      allocationId: input.allocationId,
+      merchantId: input.merchantId,
+      customerId: input.customerId,
+      treeRuleVersion: input.treeRuleVersion,
+      distributionPolicyVersion: input.distributionPolicyVersion,
+    });
+    expect(loaded?.merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
+    expect(loaded?.customer.evidence.state).toBe("verified_absent");
+  } finally {
+    db.close();
+  }
+});
+
 test("V2 snapshot rejects a cyclic path even when each edge is individually well formed", async () => {
   const cyclic = {
     ...input.merchantPath,
