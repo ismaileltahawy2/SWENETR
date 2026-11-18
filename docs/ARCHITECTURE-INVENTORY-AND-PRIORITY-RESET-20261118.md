@@ -366,3 +366,12 @@ Commits:
 - `57d41af511d2c53d9b8b565573c4cf6225ea7db4` — migration filename matcher correction.
 
 Verification boundary: source and test files were re-read from the branch. The SQLite test has not been executed locally. CircleCI for the latest commit is pending. No order/allocation/settlement records, balances, reserve amounts, reward destinations, or historical snapshots were changed. This is a code/schema compatibility correction, not evidence that full V1/V2 settlement integration is accepted. Next: run the targeted migration and ancestry tests, then full Bun test, typecheck, lint, and adapted-check workflows; inspect any failures before further implementation.
+
+
+### 11.17 Settlement audit endpoint exposes and verifies the policy snapshot — 2026-11-18
+
+Extended the owner read-only settlement audit to load the settlement header's `referral_distribution_policy_version`, compare it with the immutable order policy snapshot before reconciliation, and return the persisted policy version in its settlement summary. This closes the remaining audit-surface gap after 11.16: a settlement can no longer pass the owner audit while its header's distribution policy differs from the order/allocation policy, and the audit result explicitly identifies the version it checked.
+
+Commit: `2e9ccd978f74e2a7ea2c447cd2625e4929593ba5`.
+
+Verification: source diff reviewed from the branch. No local tests run; exact-head CI not yet confirmed. No financial records or balances changed.
