@@ -1447,3 +1447,8 @@ Created `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md`. Decisio
 ### Policy manifest and V2 design audit correction — 2026-11-18
 
 Corrected the policy candidate audit's field count: the capability contract has nine authorization-relevant fields, not eight. Independent SHA-256 recomputation remains confirmed for the candidate snapshot only; the candidate is not approved or active. Latest design files: `docs/AI-POLICY-RELEASE-SCHEMA-BINDING-AUDIT-20261118.md` and `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md`.
+
+### AI Task Action Digest V2 — independent golden vector 001 — 2026-11-18
+
+Added `docs/AI-TASK-ACTION-DIGEST-V2-GOLDEN-VECTOR-001-20261118.md`. The synthetic V2 fixture freezes the canonical projection, domain-separated byte input and expected SHA-256 value `7de2d0e3…0ece96`; it covers sorted capability IDs, preserved resource order, null normalization and correlation-ID omission. The digest was independently calculated with Python standard-library SHA-256 (742-byte canonical JSON; 769-byte complete input). The fixture's release pair is synthetic and is not the candidate manifest digest or an approved policy binding. No TypeScript source, test, migration or runtime behavior changed; no Bun test or CI pass is claimed. Next: add the V2 schema and digest implementation together with executable tests using this vector, while retaining the existing V1 implementation unchanged.
+
