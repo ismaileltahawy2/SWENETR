@@ -1689,3 +1689,8 @@ The 2026-11-14 Pass 11 note above stated that `docs/core-architecture-boundary-m
 At the current inspected branch ref, `.circleci/config.yml` explicitly includes `docs/core-architecture-boundary-map-20261114` in the case allow-list at line 85. On this branch CircleCI therefore runs `bun run build:cloudflare`, `bun run check:server-transport`, and `bun run test:http-rpc-security` in the conditional block. The configuration also runs `bun run check:server-transport` unconditionally later, followed by AI client/server boundary verification. All branches run UI/adaptation checks, lint, typecheck, Smarter Testing, complete `bun run test`, `bun run test:d1:local`, PDSE verifiers, and production build.
 
 This is configuration evidence only. The latest exact branch HEAD at the time of this correction is `77f7046a56c25f4dbd866e01f96c35ea84a9c084`, whose CircleCI combined status is still `pending`; no test pass is claimed. Recheck the final candidate SHA after code changes.
+
+
+### 2026-11-18 — D1 harness contract test synchronized
+
+The local D1 smoke harness now uses one isolated per-run Wrangler persistence directory and fail-closed config/persistence assertions. The existing `tests/ai-d1-smoke-contract.test.ts` had an old assertion for the former direct command shape; it is now synchronized to the wrapper contract (commit `7e59330a2350c654bc3ade87cae7498fb673adba`). The test was inspected but not run. Exact-head CircleCI remains pending at the last recorded check.
