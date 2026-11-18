@@ -1,3 +1,10 @@
+## 2026-11-18 — Byte-stable V1 destination compatibility regression
+
+- Strengthened the legacy V1 test to compare complete destination payloads with and without additional merchant ancestry evidence.
+- Confirms serialized ancestry/attribution snapshots, horizontal rewards, Budget Surplus destinations, and conserved totals remain identical.
+- Test commit: `0a4fe0d3b55c92a9ed2503f444b7ddc3548196d0`.
+- Status: CODED / NOT TESTED locally; exact-head CI is the execution gate.
+
 ## 2026-11-18 — Historical V1 destination compatibility regression
 
 - Added a destination-projection regression proving that legacy customer-only referral plans retain customer-path snapshots even when merchant ancestry is also present.
