@@ -1,3 +1,10 @@
+## 2026-11-18 — Duplicate settlement batch protection
+
+- Extended the populated SQLite success-path test to invoke the production writer a second time with the same settlement identity.
+- The duplicate batch must fail atomically; the test verifies that no duplicate settlement header, reclassification rows, or Budget Surplus destination is created and that reserve accounting remains unchanged.
+- Test commit: `31db3f8`.
+- Status: CODED / NOT TESTED locally; CI remains required.
+
 ## 2026-11-18 — Settlement writer success and rollback coverage
 
 - Added a populated SQLite success-path test for the shared production settlement writer: it writes both referral components into one Budget Surplus destination, commits the settlement header, and reconciles the full 400-minor-unit reserve while keeping it reserved.
