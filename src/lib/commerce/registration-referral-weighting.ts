@@ -1,8 +1,8 @@
 /**
  * Versioned geometric weights for registration-referral ancestry only.
  *
- * v1 preserves the historical child-double-parent interpretation (1:2:4).
- * v2 implements the owner-approved parent-double-child interpretation (4:2:1).
+ * v1 is the final vertical policy: root-to-nearest weights 1:2:4:8,... .
+ * v2 is retained only for historical snapshots with reverse weights 4:2:1.
  * Horizontal transaction referrals must never call this module.
  */
 export const REGISTRATION_TREE_RULE_V1 = "registration-tree-v1-child-double-parent" as const;
