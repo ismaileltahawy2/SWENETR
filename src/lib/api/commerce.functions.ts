@@ -1099,17 +1099,20 @@ async function loadOrderReferralChannelAvailability(
   executingMerchantId: string,
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
+  verticalEvidenceSnapshot?: { merchant: ReferralV3RoleAncestryResult; customer: ReferralV3RoleAncestryResult },
 ): Promise<ReferralChannelAvailabilityEvidence> {
   const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";
   let merchantAncestry = resolveOrderReferralAncestry(executingMerchantId, []);
   let customerAncestry = resolveOrderReferralAncestry(order.customer_user_id, []);
   if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
-    const [merchantRolePath, customerRolePath] = await Promise.all([
-      loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus),
-      order.customer_user_id
-        ? loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)
-        : Promise.resolve(null),
-    ]);
+    const [merchantRolePath, customerRolePath] = verticalEvidenceSnapshot
+      ? [verticalEvidenceSnapshot.merchant, verticalEvidenceSnapshot.customer]
+      : await Promise.all([
+          loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus),
+          order.customer_user_id
+            ? loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)
+            : Promise.resolve(null),
+        ]);
     merchantAncestry = merchantRolePath
       ? toVerifiedRoleAncestry(merchantRolePath)
       : resolveOrderReferralAncestry(null, []);
@@ -1370,20 +1373,40 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || replayAllocation.referral_tree_rule_version !== order.referral_tree_rule_version) {
           return { ok:false as const, message:"إصدار توزيع الإحالة غير معروف؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
+        const replayV3Enrollment = await db.prepare(
+          "SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 2",
+        ).bind(replayAllocation.id,order.id).all<{id:string}>();
+        if (!Array.isArray(replayV3Enrollment.results) || replayV3Enrollment.results.length > 1) {
+          return { ok:false as const, message:"سجل اشتراك V3 غير حاسم؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+        }
+        const replayVerticalSnapshot = order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
+          && replayV3Enrollment.results.length === 0
+          ? await loadReferralV2VerticalEvidenceSnapshot(db, {
+              orderId:order.id,allocationId:replayAllocation.id,merchantId:user.id,
+              customerId:order.customer_user_id ?? "",treeRuleVersion:order.referral_tree_rule_version,
+              distributionPolicyVersion:REFERRAL_DISTRIBUTION_POLICY_V2,
+            })
+          : null;
+        if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
+          && replayV3Enrollment.results.length === 0 && !replayVerticalSnapshot) {
+          return { ok:false as const, message:"لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+        }
         const channelAvailability = await loadOrderReferralChannelAvailability(
-          db,order,user.id,"fulfilled",replayAllocation.id,
+          db,order,user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
         );
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
         }
         const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
-        const v3Enrollment = await db.prepare(
-          "SELECT policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256 FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 1",
-        ).bind(replayAllocation.id,order.id).first<{
-          policy_version:string;currency:string;vertical_source_pool_minor:number;horizontal_source_pool_minor:number;
-          vertical_source_pool_tahawy:string;horizontal_source_pool_tahawy:string;tree_weighting_rule_version:string;
-          horizontal_referral_rule_version:string;horizontal_eligibility_snapshot_sha256:string;
-        }>();
+        const v3Enrollment = replayV3Enrollment.results.length === 1
+          ? await db.prepare(
+              "SELECT policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256 FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 1",
+            ).bind(replayAllocation.id,order.id).first<{
+              policy_version:string;currency:string;vertical_source_pool_minor:number;horizontal_source_pool_minor:number;
+              vertical_source_pool_tahawy:string;horizontal_source_pool_tahawy:string;tree_weighting_rule_version:string;
+              horizontal_referral_rule_version:string;horizontal_eligibility_snapshot_sha256:string;
+            }>()
+          : null;
         let expected: typeof baseExpected;
         let expectedTahawy: typeof baseExpectedTahawy;
         if (v3Enrollment) {
