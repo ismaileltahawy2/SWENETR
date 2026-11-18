@@ -61,6 +61,7 @@ function setup(taskInput = task) {
     "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
     "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
     "migrations/0207_ai_execution_plan_capability_registry_parity.sql",
+    "migrations/0208_ai_execution_plan_dependency_cycle_guard.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
@@ -229,6 +230,27 @@ describe("AI declarative execution plan", () => {
         plan.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify({ ...plan, unexpected: true }), plan.createdAt,
       )).toThrow("plan content mismatch");
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("database accepts an acyclic multi-step dependency graph", async () => {
+    const { sqlite } = setup();
+    try {
+      const plan = await makePlan({ steps: [
+        { ...planBase.steps[0], stepId: "root", dependsOn: [] },
+        { ...planBase.steps[0], stepId: "child", dependsOn: ["root"] },
+      ] });
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      expect(() => sqlInsert.run(
+        plan.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(plan), plan.createdAt,
+      )).not.toThrow();
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_execution_plans").get())
+        .toEqual({ count: 1 });
     } finally {
       sqlite.close();
     }
@@ -480,18 +502,17 @@ describe("AI declarative execution plan", () => {
         duplicateSteps.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify(duplicateSteps), plan.createdAt,
       )).toThrow("duplicate step identifier");
-      const cyclicPlan = {
-        ...plan,
+      const cyclicPlan = await makePlan({
         planId: "88888888-8888-4888-8888-888888888888",
         steps: [
           { ...plan.steps[0], stepId: "a", dependsOn: ["b"] },
           { ...plan.steps[0], stepId: "b", dependsOn: ["a"] },
         ],
-      };
+      });
       expect(() => sqlInsert.run(
         cyclicPlan.planId, task.taskId, task.tenantId, task.policyVersion,
-        plan.planDigest, JSON.stringify(cyclicPlan), plan.createdAt,
-      )).toThrow("scope violation");
+        cyclicPlan.planDigest, JSON.stringify(cyclicPlan), cyclicPlan.createdAt,
+      )).toThrow("plan content mismatch");
       expect(() => sqlite.query("UPDATE ai_task_execution_plans SET policy_version='forged'").run())
         .toThrow("immutable");
       expect(() => sqlite.query("DELETE FROM ai_task_execution_plans").run())
