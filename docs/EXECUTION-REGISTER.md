@@ -6537,3 +6537,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The repository's `.circleci/config.yml` defines the failing `verify` job as a multi-stage pipeline: Bun install, frozen dependency install, UI/adaptation checks, lint, typecheck, Smarter Testing, full Bun tests, local D1 migration smoke test, conditional Cloudflare diagnostics, and production build. A single `ci/circleci: verify` failure does not identify which stage failed.
 - GitHub Actions workflow-run lookup for the relevant commits returned no associated PR-triggered runs. The failing status target is a CircleCI-hosted job; its page is inaccessible from the available inspection path, and no CircleCI log connector is available. The root cause therefore remains unknown. Do not rerun blindly or attribute the failure to the new tests.
 - The 0246 regression currently covers Budget Surplus cross-component ID reuse. The two reward-table orphan-destination predicates remain untested directly; the prior uniqueness argument was insufficient because a destination row may pre-exist without a corresponding reclassification ledger tuple.
+#### 2026-11-18 — Exact CircleCI status evidence
+
+- GitHub's commit-status API exposes three separate status records with the same context name (`ci/circleci: verify`) on each recent commit: two pending records and one failed record. This is not a single unambiguous status event.
+- For `786e7eecff2b2327c90d7e1235fb1855306cb5ef`, the failed status supplied CircleCI failure-report run ID `55b69565-9f41-4701-84da-90ef2712eb2f`.
+- For `5f67849b99656c65d6f275fde4892311b14b5c18`, the failed status supplied CircleCI failure-report run ID `b499c872-5c6a-4ae4-a5a4-e72b6572d5c0`.
+- For `e24c7cb7f5660b1e5bcbe68a2620d7b327e8b82a`, the failed status supplied CircleCI failure-report run ID `a958d0c2-0196-44ad-b20a-0ce535934d2b`.
+- For current HEAD `c2c8e62acead01d1ddd43dd9b5f5b705ef153fba`, the failed status supplied CircleCI failure-report run ID `47dc89c1-b55e-4ef8-aa07-e08f5cef856e`; two other records remained pending at observation time.
+- These IDs are diagnostic handles, not root-cause evidence. The CircleCI job pages and failure-report output remain inaccessible through available tools; no conclusion about test failure, build failure, or credit exhaustion is justified.
