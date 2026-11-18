@@ -1100,11 +1100,12 @@ async function loadOrderReferralChannelAvailability(
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
   verticalEvidenceSnapshot?: { merchant: ReferralV3RoleAncestryResult; customer: ReferralV3RoleAncestryResult },
+  skipVerticalEvidence = false,
 ): Promise<ReferralChannelAvailabilityEvidence> {
   const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";
   let merchantAncestry = resolveOrderReferralAncestry(executingMerchantId, []);
   let customerAncestry = resolveOrderReferralAncestry(order.customer_user_id, []);
-  if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
+  if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2 && !skipVerticalEvidence) {
     const [merchantRolePath, customerRolePath] = verticalEvidenceSnapshot
       ? [verticalEvidenceSnapshot.merchant, verticalEvidenceSnapshot.customer]
       : await Promise.all([
@@ -1393,6 +1394,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         const channelAvailability = await loadOrderReferralChannelAvailability(
           db,order,user.id,"fulfilled",replayAllocation.id,replayVerticalSnapshot ?? undefined,
+          replayV3Enrollment.results.length === 1,
         );
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
