@@ -170,7 +170,7 @@ done
 
 ASSOCIATION_TAHAWY_ELIGIBILITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_eligibility_guard';")"
 printf '%s\n' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL"
-for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'a.currency = NEW.currency' 'completed.status = \'fulfilled\'' ' < 3'; do
+for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'a.currency = NEW.currency' "completed.status = 'fulfilled'" ' < 3'; do
   printf '%s' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY Association eligibility guard is missing $REQUIRED_SQL" >&2
     exit 1
