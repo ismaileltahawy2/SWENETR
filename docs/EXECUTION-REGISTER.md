@@ -1390,3 +1390,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Tightened V2 child scope check to require every retained child capability to permit every resource type in the child scope, matching the nested capability/resource evaluation in active `authorizeAiTask`. Removed redundant reverse-coverage check. Source `63ddfec`, test `977e522`. Bun test not run.
+
+
+- Corrected the SQL execution-plan dependency-cycle guard with forward-only migration `0208_ai_execution_plan_dependency_cycle_guard.sql` (`930f208e`). The prior 0192/0207 recursive CTE mixed the outer step alias with each root row and suppressed repeated nodes before cycle detection. Added SQLite regression coverage for valid acyclic dependencies and real two-node cycles (`923c37c`); updated D1 smoke migration inventory (`3163fcf`). Source re-fetched. Isolated CTE behavior checked with SQLite 3.46.1; Bun, full migrations, Wrangler D1 and CI not run. See `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
