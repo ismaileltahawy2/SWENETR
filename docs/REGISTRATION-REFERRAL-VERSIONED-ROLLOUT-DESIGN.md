@@ -224,3 +224,35 @@ Create a distinct immutable weighting rule version and propagate it through new-
 ## 17. Additional ancestry guard audit — 2026-11-18
 
 The V3 ancestry batch guard contains its own explicit >64-edge rejection. Together with the 64-step V3 role loader and weighting primitive, the current path cannot implement the owner's unbounded policy. The guard's principal map enforces role-consistent identities across merchant/customer paths, but the inspected conditions do not establish cross-exclusion of both order principals from every beneficiary set. The new version must make the exclusion explicit and test it at evidence creation, batch guard, settlement planning and persisted replay. No code was changed.
+
+
+## 18. Owner direction: consolidate the existing vertical-referral path — 2026-11-18
+
+The owner has explicitly rejected creating another standalone referral path followed by a separate round of tests. The implementation direction is now to consolidate the existing legacy settlement path and the already-existing V3 vertical subpath logic behind the current shared referral policy, then apply the final owner rules through the existing order/fulfillment/replay lifecycle. Do not add a parallel settlement route or duplicate ledger.
+
+### Canonical vertical arithmetic
+
+- The final vertical sequence remains root-to-nearest-executor weights 1, 2, 4, 8, 16, 32, ... for every complete finite chain. The executor is excluded.
+- The existing V1 geometric formula is mathematically identical to this rule for every finite depth. Keep V1 available for historical snapshots; V2's reverse weighting remains unchanged for historical orders already bound to it.
+- The common `registration-referral-weighting.ts` primitive is the sole arithmetic implementation for the legacy compatibility facade, legacy settlement planner, and V3 planner. Horizontal merchant-route allocation remains outside this module.
+- The pure weighting primitive no longer imposes a 64-edge policy/implementation cap. BigInt powers, numerators, denominators, and largest-remainder allocation remain exact.
+
+### Complete-chain operational guard
+
+- A shared `MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES = 1024` is now used by the legacy loader, V3 role loader, pure ancestry resolver, and V3 batch guard.
+- This is a service resource budget, not a business eligibility limit. Loaders require an additional terminal query to prove completion; a chain that exceeds the budget is unverified and cannot produce a partial payout.
+- Cycle detection, duplicate-parent detection, role binding, and fail-closed handling remain mandatory.
+
+### Integration status and non-regression boundary
+
+- Source edits in this sequence updated the common arithmetic primitive, the legacy and V3 ancestry guards, and focused tests. These edits do not activate a new financial policy version.
+- The active order writer still snapshots `registration-tree-v2-parent-double-child`; the existing legacy attribution path still carries one registration ancestry chain. It therefore does not yet implement the final two independent vertical subpaths (merchant 10% and customer 10%) in the active writer.
+- The V3 planner already models the two vertical subpaths and delegates both to the common arithmetic primitive, but its broad-mechanism pool-transfer behavior is a separate policy concern. The final policy keeps the vertical 20% and horizontal 20% pools independent; no vertical-to-horizontal or horizontal-to-vertical transfer may be introduced into the consolidated path.
+- For the vertical pool itself, preserve the confirmed rule: split 10%/10% when both role paths are present; if one role path is authoritatively absent, the full vertical 20% goes to the other present path; if both are absent, route the unassigned vertical pool to SWENETR Budget Surplus; if either path is unverified, hold the vertical pool rather than treating uncertainty as absence.
+- Exclude both transaction principals (executing merchant and purchasing customer) from every referral beneficiary set, including cross-role candidate sets. Keep horizontal customer referrals disabled.
+- Do not change persisted V1/V2/V3 order, allocation, enrollment, reward, settlement, or replay snapshots. Do not rewrite settled amounts. Do not change financial writers, reserves, or migrations until the consolidated existing writer can persist and replay both vertical subpaths atomically.
+
+### Verification status
+
+- The focused tests were updated to cover a 65-level geometric chain and the shared 1024-edge operational guard. The repository test suite has not been run in this environment.
+- GitHub Actions check `verify` for the current source-edit sequence reported failure without step details; CircleCI status was pending at the last status read. Treat all code edits in this section as CODED / NOT TESTED, not accepted.
