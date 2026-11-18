@@ -160,6 +160,8 @@ test("V2 evidence migration binds snapshots to fulfilled V2 orders and prevents 
   expect(migration).toContain("a.referral_channel_rule_version='referral-channel-v2-full-share-to-sole-verified-path'");
   expect(migration).toContain("trg_referral_v2_vertical_evidence_immutable");
   expect(migration).toContain("trg_referral_v2_vertical_evidence_no_delete");
+  expect(migration).toContain("length(trim(json_extract(edge.value,'$.ruleVersion')))=0");
+  expect(migration).not.toContain("json_extract(edge.value,'$.ruleVersion')<>NEW.tree_rule_version");
   expect(migration).not.toContain("commission_referral_v3_evidence_snapshots");
 });
 
