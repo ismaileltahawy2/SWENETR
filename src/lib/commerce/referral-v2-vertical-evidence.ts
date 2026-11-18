@@ -67,6 +67,10 @@ function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjec
       && edge.parentUserId !== edge.childUserId
       && (index === 0 || edge.parentUserId === path.edgeFactsRootToLeaf[index - 1]?.childUserId))
     && path.edgeFactsRootToLeaf[path.edgeFactsRootToLeaf.length - 1]?.childUserId === subjectId
+    && new Set([
+      path.edgeFactsRootToLeaf[0]!.parentUserId,
+      ...path.edgeFactsRootToLeaf.map((edge) => edge.childUserId),
+    ]).size === path.edgeFactsRootToLeaf.length + 1
     && JSON.stringify(path.ruleVersions)
       === JSON.stringify([...new Set(path.edgeFactsRootToLeaf.map((edge) => edge.ruleVersion))]);
 }
