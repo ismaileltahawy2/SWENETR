@@ -211,6 +211,10 @@ test("migration 0248 applies after the complete migration chain and installs V2 
     ).get() as {sql:string};
     expect(table.sql).toContain("UNIQUE");
     expect(table.sql).toContain("json_valid(snapshot_json)");
+    const snapshotCount = db.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots",
+    ).get() as {count:number};
+    expect(snapshotCount.count).toBe(0);
   } finally {
     db.close();
   }
