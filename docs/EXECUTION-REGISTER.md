@@ -1503,3 +1503,6 @@ Latest commits in this follow-through: `8380aa69c2799b98b89dafbb27770386548c222f
 ### Policy-release resolver exact-digest parser hardening — 2026-11-18
 
 Static regex review found JavaScript `$` end-anchor behavior could admit a final line terminator in task-pinned and stored-record SHA-256 values. Updated both resolver schemas to enforce absolute end-of-input and removed an unused duplicate pattern. Added negative tests proving a final-LF task digest is rejected before repository lookup and a final-LF stored digest is rejected as malformed record data. This is source/test authoring only; Bun tests, typecheck, lint, build and CI remain unverified. No D1 adapter, runtime authorization integration, migration, release approval/activation or dispatch.
+### Policy repository duplicate-row integrity requirement — 2026-11-18
+
+Refined `docs/AI-POLICY-RELEASE-REPOSITORY-ADAPTER-CONTRACT-20261118.md`: future D1 lookup must have a unique release-ID constraint and inspect bounded cardinality in one exact-key statement. A `.first()`-only read is not sufficient because it can conceal duplicate identity rows. Release ID, digest and canonical manifest bytes must be read from one snapshot; duplicates fail closed and must remain observable. No adapter or DDL was implemented.
