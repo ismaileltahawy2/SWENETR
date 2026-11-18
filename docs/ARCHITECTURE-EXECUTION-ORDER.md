@@ -1403,3 +1403,8 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Keep execution-plan resource identity collision-safe across all validation layers. The TypeScript lookup now uses JSON tuple keys and has a regression for colon-containing IDs. Verify focused Bun test and SQLite persistence parity before acceptance. Source `32107bae`, test `37561412`.
+
+
+## P0 — AI delegation V2 persistence boundary — 2026-11-18
+
+Source-level review is recorded in `docs/AI-DELEGATION-PERSISTENCE-BOUNDARY-AUDIT-20261118.md`. V2 remains a pure admission validator and explicitly non-dispatchable. The reviewed contract models a raw nonce (included in the grant digest input) and a revocation reference that is not resolved by the validator; this is not evidence of current raw-nonce persistence. The task envelope's `parentTaskId` is not relational integrity, and the reviewed task factory/state ledger does not create a durable grant or parent-child relation. Complete the bounded migration 0185–0208 and call-site/test inventory before proposing a schema. Proposed invariants: same-tenant relational parent-child link, authenticated principal binding, digest-only unique nonce consumption, durable append-only revocation evidence, parent-version snapshot, and atomic idempotent grant + child + initial event. Do not invent a mission FK without a verified mission ledger. No schema/runtime/dispatch/financial implementation is authorized by this review. Bun/Wrangler tests were not run; CircleCI for `30187b923931be654b2c41dbf16af213e051036d` was pending.
