@@ -16,6 +16,7 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
+import { loadVerifiedReferralV3RoleAncestry, type ReferralV3RoleAncestryResult } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildVersionedVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { REGISTRATION_TREE_RULE_V2, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
@@ -762,6 +763,26 @@ type HorizontalReferralEligibilityDecision = {
   reason: HorizontalReferralEligibilityReason;
   snapshotJson: string;
 };
+function toVerifiedRoleAncestry(
+  result: ReferralV3RoleAncestryResult,
+): ReturnType<typeof resolveOrderReferralAncestry> {
+  if (result.evidence.state === "unverified") {
+    return {
+      ok: false, reason: "invalid_ancestry",
+      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+    };
+  }
+  if (result.evidence.state === "verified_absent") {
+    return resolveOrderReferralAncestry(result.evidence.subjectId, []);
+  }
+  return {
+    ok: true,
+    rootToLeafUserIds: result.beneficiaryIdsRootToLeaf,
+    edgeIdsRootToLeaf: result.edgeIdsRootToLeaf,
+    ruleVersions: result.ruleVersions,
+  };
+}
+
 type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
