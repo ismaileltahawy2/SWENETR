@@ -247,6 +247,39 @@ describe("immutable policy release resolver", () => {
     expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
   });
 
+  test("authorization-field changes alter canonical bytes while display-only descriptions do not", () => {
+    const baseline = canonicalizePolicyManifestV1(manifest);
+    const capability = manifest.capabilities[0];
+    const variants = [
+      { ...capability, id: "orders.customer.read-other" },
+      { ...capability, domain: "inventory" as const },
+      { ...capability, mode: "prepare" as const },
+      { ...capability, risk: "material" as const },
+      { ...capability, scope: "public" as const },
+      { ...capability, resourceTypes: ["customer_order_archive"] },
+      { ...capability, allowedRoles: ["merchant" as const] },
+    ];
+    for (const changed of variants) {
+      expect(canonicalizePolicyManifestV1({
+        ...manifest,
+        capabilities: [changed],
+      })).not.toBe(baseline);
+    }
+
+    const withDisplayDescription = {
+      ...manifest,
+      capabilities: [{
+        ...capability,
+        description: "Display-only wording does not alter authorization.",
+      }],
+    } as unknown as typeof manifest;
+    expect(canonicalizePolicyManifestV1(withDisplayDescription)).toBe(baseline);
+    expect(policyManifestV1Schema.safeParse({
+      ...manifest,
+      capabilities: [{ ...capability, executionEnabled: true }],
+    }).success).toBe(false);
+  });
+
   test("canonicalization is independent of capability and set ordering", () => {
     const reversed = {
       ...manifest,
