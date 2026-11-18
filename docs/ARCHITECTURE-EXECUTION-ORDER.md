@@ -1391,3 +1391,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - V2 child capability/resource scope is now checked bidirectionally: each child capability must match a child resource and each child resource must be covered by a child capability. Added denial coverage for both mismatch directions. Commits `9d5d7a6`, `9b5ee28`, `6fbce28`, `feafff9`. Run focused Bun tests and exact-head CircleCI before acceptance; no dispatch/persistence enabled.
+
+
+- Main branch reconciliation: exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` has a writer SQLite test importing a source file absent from the full main tree, while the package test glob includes that test. Treat as a high-priority static source/test mismatch to resolve in a future branch-integration plan; do not copy the architecture writer alone. No test execution or branch transfer performed. See semantic overlap inventory.
