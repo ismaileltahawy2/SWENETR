@@ -277,3 +277,17 @@ The final vertical rule is geometric doubling from root to nearest executor: 1,2
 The shared weighting primitive and ancestry safety guards have been updated: arithmetic is BigInt and no longer imposes a 64-depth cap; the loaders/resolver/batch guard share a 1024-edge operational budget, require a terminal query and fail closed if complete ancestry cannot be established. This operational ceiling is not a policy depth limit.
 
 The active order writer still snapshots tree V2 and the legacy settlement planner still accepts only one ancestry chain. Do not change the new-order version field alone. The next implementation step is to fold the already-existing merchant/customer vertical evidence and subpath distribution into the current fulfillment/allocation/settlement/replay lifecycle, preserving the existing ledgers and historical version snapshots. Keep broad vertical↔horizontal transfer out of the consolidated policy path. No financial writer, migration, reserve, or historical ledger was changed in the current code slice. Tests have been updated but not run; CI is failing and requires diagnosis before acceptance.
+
+
+### 11.11 Consolidation implementation slice — 2026-11-18
+
+The owner’s instruction is to refactor the existing path and consolidate the vertical commission policy, not create another independent settlement route. This implementation slice did **not** activate the new policy or change financial snapshots.
+
+Source changes now in the working branch:
+- The common registration weighting primitive remains the single BigInt arithmetic source for the legacy compatibility facade and V3 planner. V1 computes root-to-nearest weights 1,2,4,8,... for every finite chain; V2 remains available only to honor persisted historical V2 snapshots.
+- New-order snapshot selection intentionally remains V2 for now. It must not be switched to V1 until both merchant-side and customer-side vertical ancestry are loaded, evidenced, allocated, written, and replayed atomically through the existing lifecycle.
+- Both the legacy attribution planner and the existing V3 settlement planner now reject either order principal if that identity appears in any available vertical or horizontal beneficiary list. The legacy API passes the executing merchant and purchasing customer as the exclusion pair.
+- The old pure ancestry resolver now enforces the same 1024-edge operational budget as the loaders and V3 batch guard. It fails closed beyond the budget; this remains an operational limit, not a policy limit.
+- Focused tests were added/updated for deep finite-chain arithmetic, complete-chain budget rejection, and cross-principal exclusion. Tests have **not** been executed; no test result is claimed.
+
+Still open: the active legacy settlement path loads only one vertical ancestry chain. The existing V3 planner already models merchant and customer subpaths, but is not yet consolidated into the legacy fulfillment/allocation/settlement/replay writer. Do not enable V3 or switch the order snapshot until this integration and read-back proof are complete. No migrations, financial writers, reserves, reward ledgers, or historical rows were changed in this slice.
