@@ -477,3 +477,14 @@ This specifically protects the V2 `dual-vertical-independent-channels` policy fr
 Commit: `3357814c979b1e820071a7bbea9a8043eca08c68`.
 
 Verification: source was re-read after commit; no local Bun execution is claimed. Exact-head CI remains pending.
+
+
+### 11.26 Historical V1 destination compatibility regression — 2026-11-18
+
+Added a compatibility regression in `tests/referral-settlement-destinations.test.ts` proving that a historical customer-only referral plan continues to emit customer-path ancestry snapshots even when a verified merchant ancestry is also available to the current process. This protects the order-bound V1 distribution policy from accidentally consuming V2 merchant-path evidence during a replay or read-back.
+
+The test verifies that both reward rows retain `treePath: "customer"` in ancestry and attribution snapshots and that the historical referral amount remains conserved. No historical policy snapshot is rewritten; no migration or financial writer changed.
+
+Commit: `04b4ed53ea20f9fd14f7d1cb743f7f855be8596e`.
+
+Verification boundary: committed test source was re-read; not executed locally. CI remains the required execution gate.
