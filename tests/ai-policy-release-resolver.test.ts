@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import candidatePolicy from "../docs/ai-policy/commerce-ai-v1.candidate.json";
+import { AGENT_CAPABILITIES } from "../src/lib/ai/capability-registry";
 import {
   canonicalizePolicyManifestV1,
   policyManifestV1Schema,
@@ -51,6 +52,24 @@ function repositoryFor(record: PolicyReleaseRecord | null, onRead?: () => void) 
 }
 
 describe("immutable policy release resolver", () => {
+  test("candidate manifest exactly snapshots every authorization field in the source registry", () => {
+    const compare = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+    const sourceCapabilities = Object.values(AGENT_CAPABILITIES)
+      .map((entry) => ({
+        id: entry.id,
+        version: entry.version,
+        domain: entry.domain,
+        mode: entry.mode,
+        risk: entry.risk,
+        scope: entry.scope,
+        resourceTypes: [...entry.resourceTypes].sort(compare),
+        allowedRoles: [...entry.allowedRoles].sort(compare),
+        executionEnabled: entry.executionEnabled,
+      }))
+      .sort((left, right) => compare(left.id, right.id));
+    expect(candidatePolicy.manifest.capabilities).toEqual(sourceCapabilities);
+  });
+
   test("recomputes the frozen commerce-ai-v1 candidate golden digest without activating it", async () => {
     const parsed = policyManifestV1Schema.parse(candidatePolicy.manifest);
     const canonical = canonicalizePolicyManifestV1(parsed);
