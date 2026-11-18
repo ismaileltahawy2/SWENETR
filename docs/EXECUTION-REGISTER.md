@@ -6545,3 +6545,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - For `e24c7cb7f5660b1e5bcbe68a2620d7b327e8b82a`, the failed status supplied CircleCI failure-report run ID `a958d0c2-0196-44ad-b20a-0ce535934d2b`.
 - For current HEAD `c2c8e62acead01d1ddd43dd9b5f5b705ef153fba`, the failed status supplied CircleCI failure-report run ID `47dc89c1-b55e-4ef8-aa07-e08f5cef856e`; two other records remained pending at observation time.
 - These IDs are diagnostic handles, not root-cause evidence. The CircleCI job pages and failure-report output remain inaccessible through available tools; no conclusion about test failure, build failure, or credit exhaustion is justified.
+
+#### 2026-11-18 — Regression assertions tightened
+
+- Extended the populated 0245 migration fixture with a negative control: attempting to move the route to `restock_notified` before both merchant notifications exist must abort; the positive transition remains after both durable notifications are inserted.
+- Extended the 0246 cross-component destination-ID reuse regression to assert that the rejected attempt leaves the second settlement in `preparing`, creates no reclassification row, and leaves its reserve balance unchanged.
+- Test commit: `eda7640afe3e80ea6b0fa79354bf46c288aab151`. CircleCI `ci/circleci: verify` is **pending** for this exact HEAD at the time of this entry. Neither regression is marked runtime-passed; no local Bun/D1 execution was available in this checkpoint.
