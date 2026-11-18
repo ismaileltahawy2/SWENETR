@@ -6705,3 +6705,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Additional source read confirmed the V3 ancestry batch guard explicitly rejects paths over 64 edges.
 - Its inspected role-principal map checks role consistency but does not by itself prove both transaction parties are cross-excluded from all beneficiary lists.
 - Added these requirements to the implementation gate. No code changes or tests run.
+
+
+### 2026-11-18 — Consolidate existing vertical referral path (owner instruction)
+
+- Owner explicitly rejected creating a separate referral route and testing it in isolation; direction is to correct and consolidate the existing fulfillment/settlement/replay path.
+- Final policy: independent 20% horizontal merchant-route pool and 20% vertical account-tree pool; vertical is 10% merchant ancestry + 10% customer ancestry. If one vertical role path is authoritatively absent, its 10% is reassigned to the other present vertical path; if both are absent, the vertical pool goes to Budget Surplus; if either is unverified, hold the vertical pool. No cross-transfer between vertical and horizontal mechanisms. Exclude both transaction principals from all beneficiary sets.
+- Final vertical weights are root-to-nearest-executor 1,2,4,8,16,... for every finite complete ancestry; executor excluded. Existing V1 geometric arithmetic already represents this sequence; V2 reverse weighting remains historical and must not be reinterpreted.
+- Code updated: removed the pure weighting primitive's fixed 64-depth cap; introduced one shared 1024-edge operational read budget for the old loader, V3 role loader, ancestry resolver and V3 batch guard; loaders require a terminal query and fail closed when the budget is exceeded. Focused tests were updated for 65-level arithmetic and the new operational budget.
+- No order writer, allocation writer, financial ledger, reserve, migration, settlement activation, or historical snapshot was changed. Active order writer still selects tree V2 and the legacy settlement path still loads one vertical ancestry; dual 10% integration remains incomplete.
+- Verification: test suite not run. GitHub status for latest commit is failure on CircleCI verify; job details were not available from the GitHub connection. Status: CODED / NOT TESTED / CI FAILURE UNDIAGNOSED.
