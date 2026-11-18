@@ -238,7 +238,7 @@ done
 # Assert both variants include the referral-surplus offset and all allocation buckets.
 for TRIGGER in trg_commission_reserve_bucket_cap_insert trg_commission_reserve_bucket_cap_update; do
   RESERVE_BUCKET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$RESERVE_BUCKET_CAP_SQL"
+  printf '%s\n' "$RESERVE_BUCKET_CAP_SQL"
   for REQUIRED_SQL in 'NEW.bucket_key' 'budget_surplus_entries' 'NEW.amount_minor' 'referral_share_minor' 'association_pool_minor' 'project_share_minor'; do
     printf '%s' "$RESERVE_BUCKET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: reserve bucket cap $TRIGGER is missing $REQUIRED_SQL" >&2
@@ -248,7 +248,7 @@ for TRIGGER in trg_commission_reserve_bucket_cap_insert trg_commission_reserve_b
 done
 
 RESERVE_BUCKET_UPDATE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserve_bucket_cap_update';")"
-printf '%s\\n' "$RESERVE_BUCKET_UPDATE_SQL"
+printf '%s\n' "$RESERVE_BUCKET_UPDATE_SQL"
 printf '%s' "$RESERVE_BUCKET_UPDATE_SQL" | grep -Fq 'id<>OLD.id' || {
   echo "D1 smoke check failed: reserve bucket update cap does not exclude its prior row" >&2
   exit 1
@@ -257,7 +257,7 @@ printf '%s' "$RESERVE_BUCKET_UPDATE_SQL" | grep -Fq 'id<>OLD.id' || {
 # 0133 rebuilt commission_allocations trigger family: assert the complete final catalog.
 for TRIGGER in trg_commission_allocations_financial_facts_immutable trg_commission_allocations_no_delete trg_commission_allocations_no_payout_insert trg_commission_allocations_no_payout_update trg_commission_allocation_matches_accepted_order trg_commission_allocations_identity_and_financial_facts_immutable_v2 trg_commission_allocations_terminal_status_immutable trg_commission_allocations_no_terminal_insert trg_commission_allocation_split_rule trg_commission_allocations_new_rows_require_current_policy trg_commission_v2_split_requires_250bp_rate trg_commission_allocations_currency_code_insert trg_commission_allocations_minor_amount_safe_insert trg_commission_v2_referral_components_match trg_commission_v2_referral_components_immutable trg_commission_allocations_amounts_exact_safe_integers trg_commission_allocations_referral_components_immutable trg_commission_allocations_no_unreviewed_payout trg_commission_allocations_legacy_payout_status_immutable trg_commission_allocations_no_direct_payout_insert trg_commission_allocations_no_unreviewed_reconciliation_update; do
   ALLOCATION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ALLOCATION_TRIGGER_CHECK"
+  printf '%s\n' "$ALLOCATION_TRIGGER_CHECK"
   printf '%s' "$ALLOCATION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: rebuilt allocation trigger $TRIGGER is missing" >&2
     exit 1
@@ -290,7 +290,7 @@ done
 
 # Session creation starts unresolved and cannot smuggle order or snapshot state.
 JOURNEY_SESSION_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_insert_guard';")"
-printf '%s\\n' "$JOURNEY_SESSION_INSERT_SQL"
+printf '%s\n' "$JOURNEY_SESSION_INSERT_SQL"
 for REQUIRED_SQL in "NEW.status <> 'resolved'" 'NEW.order_id IS NOT NULL' 'NEW.terminal_hop_id IS NOT NULL' 'NEW.path_snapshot_sha256 IS NOT NULL' "r.route_status IN ('restock_notified','listing_hidden')"; do
   printf '%s' "$JOURNEY_SESSION_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey session insert guard is missing $REQUIRED_SQL" >&2
@@ -312,7 +312,7 @@ for SPEC in 'trg_stockout_route_chain_hop_no_update|journey hops are immutable' 
   TRIGGER="${SPEC%%|*}"
   EXPECTED="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$BODY"
+  printf '%s\n' "$BODY"
   printf '%s' "$BODY" | grep -Fq "$EXPECTED" || {
     echo "D1 smoke check failed: journey hop guard $TRIGGER does not enforce immutability" >&2
     exit 1
@@ -498,7 +498,7 @@ for SPEC in 'trg_stockout_route_chain_event_no_update|journey events are append-
   TRIGGER="${SPEC%%|*}"
   EXPECTED="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$BODY"
+  printf '%s\n' "$BODY"
   printf '%s' "$BODY" | grep -Fq "$EXPECTED" || {
     echo "D1 smoke check failed: journey event guard $TRIGGER does not enforce append-only records" >&2
     exit 1
