@@ -266,3 +266,14 @@ The owner confirmed that the vertical weighting sequence continues doubling for 
 ### 11.9 V3 ancestry batch-guard depth and party-exclusion follow-up — 2026-11-18
 
 The V3 ancestry batch guard also hard-rejects paths longer than 64 edges. This confirms the 64 cap is enforced at multiple stages, not only in the loader and weighting primitive. Its role-principal map validates role consistency for ancestry identities but does not, from the inspected guard conditions, prove the owner's stronger requirement that both transaction-party IDs be removed from every merchant/customer vertical and horizontal beneficiary list. Add explicit cross-party exclusion invariants and tests. No source changed.
+
+
+### 11.10 Superseding implementation direction — one consolidated vertical-referral path — 2026-11-18
+
+The owner directed that the existing referral path be corrected and consolidated rather than creating another independent route. This supersedes the earlier proposed separate weighting-path rollout, but does not authorize rewriting historical snapshots.
+
+The final vertical rule is geometric doubling from root to nearest executor: 1,2,4,8,16,..., with no policy maximum and with the executor excluded. The 20% vertical pool is split into 10% merchant ancestry and 10% customer ancestry. If one role path is authoritatively absent, its 10% is added to the other present vertical path; if both are absent, the unassigned vertical pool goes to SWENETR Budget Surplus; if either is unverified, hold the vertical pool. The horizontal merchant-only 20% is an independent pool; neither pool may transfer to the other. Both transaction principals must be excluded from every vertical and horizontal beneficiary set.
+
+The shared weighting primitive and ancestry safety guards have been updated: arithmetic is BigInt and no longer imposes a 64-depth cap; the loaders/resolver/batch guard share a 1024-edge operational budget, require a terminal query and fail closed if complete ancestry cannot be established. This operational ceiling is not a policy depth limit.
+
+The active order writer still snapshots tree V2 and the legacy settlement planner still accepts only one ancestry chain. Do not change the new-order version field alone. The next implementation step is to fold the already-existing merchant/customer vertical evidence and subpath distribution into the current fulfillment/allocation/settlement/replay lifecycle, preserving the existing ledgers and historical version snapshots. Keep broad vertical↔horizontal transfer out of the consolidated policy path. No financial writer, migration, reserve, or historical ledger was changed in the current code slice. Tests have been updated but not run; CI is failing and requires diagnosis before acceptance.
