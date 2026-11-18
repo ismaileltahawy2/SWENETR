@@ -1620,3 +1620,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Still open: release ID missing from grouping key, dashboard formatter divides by 100 and forces two digits, and customer contact/address visibility requires a purpose/role/retention contract.
 - Added a dated reconciliation addendum to `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`; historical evidence preserved, not erased.
 - No code or tests changed or run.
+
+
+### Exact-head checkpoint after delegated-writer and currency reconciliation — 2026-11-18
+
+- Exact HEAD before this register-only update: `f59dd5cdaad64d545ac3f435be8bd4369ac91051`.
+- `main` comparison: diverged; architecture branch 8,009 ahead / 60 behind; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- Exact-head CircleCI status: `ci/circleci: verify = pending`. Pending is not pass; no workflow was manually dispatched.
+- New evidence: 38-export direct SQL/delegated-writer map; delegated query/writer boundary review; current-source reconciliation of the historical currency presentation audit.
+- The merchant dashboard sales aggregate is grouped by currency + minor digits in the current helper, correcting the older mixed-currency scalar finding. Release ID remains absent and dashboard formatting still divides by 100; merchant customer-contact purpose remains unresolved.
+- No tests, typecheck, lint, build, D1 replay, runtime source changes, migrations, merge, deployment or public release were performed.
