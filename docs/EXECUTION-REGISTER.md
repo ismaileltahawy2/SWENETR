@@ -1519,3 +1519,6 @@ Added `docs/AI-POLICY-RELEASE-FACTORY-AUTHORIZATION-INTEGRATION-PLAN-20261118.md
 ### Candidate manifest parity and evidence-status correction — 2026-11-18
 
 Re-fetched the branch capability registry and `docs/ai-policy/commerce-ai-v1.candidate.json`; all nine capability IDs match exactly, with no missing or extra IDs. Updated candidate metadata so it no longer says independent recomputation is still pending: the Python standard-library SHA-256 recomputation already matched the declared digest. The resolver golden-vector test remains authored but unexecuted; owner approval is still absent and the candidate is not active.
+### Candidate manifest executable source-parity regression — 2026-11-18
+
+Added a test to `tests/ai-policy-release-resolver.test.ts` that compares the complete nine-capability authorization projection from `AGENT_CAPABILITIES` against `commerce-ai-v1.candidate.json`, including ID, version, domain, mode, risk, scope, resource types, allowed roles and execution-enabled flag. It uses deterministic code-unit ordering. This makes source drift detectable in CI once tests run. Authored only; not executed.
