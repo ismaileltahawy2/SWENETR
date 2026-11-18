@@ -1,3 +1,10 @@
+## 2026-11-18 — V2 independent-pool absence regression
+
+- Added a planner-to-destination regression where both vertical role paths are absent but horizontal prior merchants qualify.
+- Confirms the V2 vertical pool remains in referral Budget Surplus and is not transferred to the horizontal channel; horizontal rewards remain separately conserved.
+- Commit: `3357814c979b1e820071a7bbea9a8043eca08c68`.
+- Status: CODED / NOT TESTED locally; exact-head CI pending.
+
 ## 2026-11-18 — Combined referral destination projection coverage
 
 - Added a composition-level regression that runs merchant/customer vertical ancestry and the independent horizontal stockout route through the versioned attribution planner and settlement destination projection.
