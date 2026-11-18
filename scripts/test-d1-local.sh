@@ -288,6 +288,28 @@ for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_
   }
 done
 
+# 0120 route/order evidence protections must survive the later journey-column extension.
+for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
+  EVIDENCE_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EVIDENCE_TRIGGER_SQL"
+  printf '%s' "$EVIDENCE_TRIGGER_SQL" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: foundational route evidence trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+for SPEC in 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_id|NEW.order_id IS NOT OLD.order_id|NEW.canonical_product_id IS NOT OLD.canonical_product_id' 'trg_stockout_route_fulfilled_evidence_valid_insert|a.id = NEW.allocation_id|o.status = '"'"'fulfilled'"'"'|i.id = NEW.route_intent_id' 'trg_stockout_route_fulfilled_evidence_immutable|fulfilled route evidence is immutable' 'trg_stockout_route_fulfilled_evidence_no_delete|fulfilled route evidence is append-only'; do
+  TRIGGER="${SPEC%%|*}"
+  REQUIRED="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  while [ -n "$REQUIRED" ]; do
+    TOKEN="${REQUIRED%%|*}"
+    printf '%s' "$BODY" | grep -Fq "$TOKEN" || {
+      echo "D1 smoke check failed: foundational route evidence guard $TRIGGER is missing $TOKEN" >&2
+      exit 1
+    }
+    if [ "$REQUIRED" = "$TOKEN" ]; then REQUIRED=""; else REQUIRED="${REQUIRED#*|}"; fi
+  done
+done
 # 0136 table-level uniqueness and bounds: enforce a single linear chain with at most four hops.
 for SPEC in 'stockout_route_chain_hops|UNIQUE (journey_id, hop_index)|UNIQUE (journey_id, route_id)|UNIQUE (journey_id, predecessor_hop_id)|CHECK (hop_index BETWEEN 1 AND 4)' 'stockout_route_chain_sessions|idempotency_key TEXT NOT NULL UNIQUE|order_id TEXT UNIQUE|length(path_snapshot_sha256) = 64' 'stockout_route_chain_events|idempotency_key TEXT NOT NULL UNIQUE'; do
   TABLE="${SPEC%%|*}"
