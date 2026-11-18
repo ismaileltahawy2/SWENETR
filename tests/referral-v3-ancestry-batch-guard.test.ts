@@ -267,13 +267,13 @@ test("batch ancestry guard rejects evidence IDs or beneficiaries that diverge fr
 });
 
 
-test("batch ancestry guard rejects paths deeper than the loader's bounded maximum", () => {
+test("batch ancestry guard rejects paths beyond the operational evidence budget", () => {
   const { sqlite, adapter } = createDb();
   try {
-    const edges = Array.from({ length: 65 }, (_, index) => ({
+    const edges = Array.from({ length: 1025 }, (_, index) => ({
       id: `deep-edge-${index}`,
       parent: `merchant-node-${index}`,
-      child: index === 64 ? "merchant-leaf" : `merchant-node-${index + 1}`,
+      child: index === 1024 ? "merchant-leaf" : `merchant-node-${index + 1}`, 
     })).reverse();
     const deepMerchant = makePath({
       orderId: "order-a", subjectId: "merchant-leaf", role: "merchant", edges,
