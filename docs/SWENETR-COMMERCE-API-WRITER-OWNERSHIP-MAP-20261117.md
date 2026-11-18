@@ -394,3 +394,43 @@ Acceptance: pending -> accepted -> order event -> fail-closed sentinel.
 - **EFFECTIVE CATALOG NOT VERIFIED:** no full migration replay or sqlite_master inspection was performed in this pass.
 - **NO RUNTIME CHANGE:** no source, migration, database, policy, snapshot, reserve, reward, surplus or TAHAWY record was changed.
 - **NO TEST CLAIM:** no Bun, SQLite, D1 Worker, hosted D1 or CI test was run.
+
+## 12. Existing effective-catalog harness and trigger-to-test coverage — 2026-11-18
+
+The prior section's proposed "build a disposable replay and query sqlite_master" step is **partly already implemented** in `scripts/test-d1-local.sh`. This corrects the execution plan: do not create a duplicate replay harness.
+
+### What the existing D1 harness already proves when it is actually run
+
+- Applies the checked-in migration chain twice against Wrangler's explicitly local, test-only D1 database; the second application is expected to be a no-op.
+- Compares the actual `d1_migrations` ledger with every checked-in migration filename, catching missing, extra, renamed or skipped migration records.
+- Runs a final `pragma_foreign_key_check` assertion and fails if any violations remain.
+- Queries `sqlite_master` after migration application for a substantial named-trigger inventory, including buyer-paid order snapshots, commission allocation, horizontal eligibility/stockout episode, referral settlement, Association/commission, V3 legacy-writer blocking and V3 TAHAWY hold guards.
+- Checks selected trigger SQL bodies, not just names. Existing examples include terminal reserve status, allocation identity/financial immutability, stockout notification identity/audit immutability, V3 legacy reserve locking, V3 settlement commit conservation, TAHAWY-only hold binding/commit, and reversal-source consistency.
+
+**Important:** this is source inspection of the harness, not evidence that the harness passed. No local D1 run was performed in this review.
+
+### Trigger-to-test map (static source inventory)
+
+| Boundary | Existing focused evidence | Remaining precision gap |
+|---|---|---|
+| Buyer-paid order snapshot / allocation match (0153–0154) | `buyer-paid-commission-order-snapshot-migration.test.ts` (9 named tests); D1 harness checks six snapshot trigger names | Harness presence check is not a substitute for the focused populated-upgrade and rejection tests actually running. |
+| Commission allocation, reserve, split and aggregate conservation | `commission-reserve-terminal-states.test.ts` (contains explicit tests for terminal status, exact 50/20/20/10 split, caps, replay and migrations 0245/0246); D1 harness checks selected names and exact SQL fragments | No claim of executed coverage. Harness does not enumerate every trigger created by 0133 or assert every replacement body. |
+| Association exact-product eligibility and TAHAWY pool | `association-tahawy-pool-guard.test.ts` (15 named tests); `commission-reserve-terminal-states.test.ts`; `stockout-referral-routes-migration.test.ts` covers 0122 destination contracts | D1 harness checks eligibility trigger names, but the inspected checks do not assert the full exact-product/three-sale SQL body for both cash and TAHAWY guards. |
+| Horizontal merchant entitlement / stockout episode | `horizontal-referral-eligibility-ledger-guards.test.ts` (4 tests); `merchant-product-stockout-episodes-migration.test.ts` (8 tests) | Tests cover episode sequencing and entitlement behavior; no evidence yet that every final installed trigger body is asserted by the D1 harness. |
+| Stockout route notification, intent, journey and fulfillment evidence | `stockout-referral-routes-migration.test.ts` (41 named tests); `stockout-route-journey-snapshot.test.ts` (2 serialization tests) | The D1 harness checks several route/notification names, but does not comprehensively assert all 0136 chain session/hop/event/intent/evidence guards or every exact body. |
+| Referral V3 evidence, settlement and TAHAWY hold | Focused suites include `referral-v3-fulfilled-order-evidence.test.ts`, `referral-v3-fulfillment-settlement-sqlite.integration.test.ts`, `referral-v3-settlement-writer.test.ts`, `referral-v3-tahawy-only-settlement.test.ts`; D1 harness checks a broad V3 trigger inventory and selected bodies | Test names/source establish intended coverage only; execution and complete effective-catalog parity remain unverified. |
+
+### Corrections to the next-step plan
+
+1. Reuse `scripts/test-d1-local.sh`; do not create another migration replay mechanism.
+2. First expand its final-catalog assertions only where the current inventory is incomplete: especially the complete post-0133 allocation trigger set, 0121 cross-ledger conservation replacements, 0122 cash/TAHAWY Association eligibility bodies, and 0136 route chain session/hop/event/evidence triggers.
+3. For each asserted trigger, compare exact normalized SQL body or stable critical predicates, not merely trigger name. Keep the script local-only and retain its existing fail-closed test database checks.
+4. Pair each new catalog assertion with a focused populated-fixture migration test where row preservation or transition behavior is material. Existing 0245/0246 tests in `commission-reserve-terminal-states.test.ts` are examples of the stronger pattern.
+5. Once the inventory is complete and the harness has actually passed, freeze the trigger-to-writer contract and proceed to pure planner extraction without changing SQL write ordering or financial behavior.
+
+### Status
+
+- **HARNESS SOURCE REVIEWED:** the local replay, migration-ledger parity, final foreign-key assertion, and selected effective-trigger catalog/body checks already exist.
+- **STATIC TEST INVENTORY REVIEWED:** focused suite names and their declared test cases mapped above.
+- **NOT EXECUTED:** no Bun tests or local D1 harness run in this pass; no result is inferred from test definitions.
+- **NO RUNTIME OR POLICY CHANGE:** documentation only; no migration, API, financial allocation, snapshot, reserve, reward, route or TAHAWY state changed.
