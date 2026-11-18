@@ -93,6 +93,7 @@ export type PolicyCapabilityResolution =
 
 const POLICY_DIGEST_DOMAIN = "SWENETR-AI-POLICY-RELEASE\nv1\n";
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
+const verifiedReleaseObjects = new WeakSet<object>();
 
 function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
@@ -218,14 +219,17 @@ export async function resolvePolicyRelease(
     manifest,
     canonicalManifestJson,
   });
-  return { ok: true, release };
+  verifiedReleaseObjects.add(release);
+  return Object.freeze({ ok: true as const, release });
 }
 
 export function resolvePolicyCapability(
   resolution: PolicyReleaseResolution,
   capabilityId: string,
 ): PolicyCapabilityResolution {
-  if (!resolution.ok) return { ok: false, reason: "release_unresolved" };
+  if (!resolution.ok || !verifiedReleaseObjects.has(resolution.release)) {
+    return { ok: false, reason: "release_unresolved" };
+  }
   const capability = resolution.release.manifest.capabilities.find(
     (entry) => entry.id === capabilityId,
   );
