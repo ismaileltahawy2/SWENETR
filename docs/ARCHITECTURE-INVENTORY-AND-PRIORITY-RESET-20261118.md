@@ -449,3 +449,18 @@ CI evidence rechecked against exact branch HEAD `50f87d465ccf4d725141ce4dc169e2e
 - No local Bun test, typecheck, lint, D1 migration test, or build is claimed. Status remains CODED / NOT TESTED pending readable CI execution evidence.
 
 No commission rates, pool amounts, financial rows, balances, historical policy snapshots, or feature flags were changed.
+
+
+### 11.24 Combined dual-vertical and horizontal destination-projection regression — 2026-11-18
+
+Added a composition-level regression in `tests/referral-settlement-destinations.test.ts` that passes both verified role-bound vertical ancestries and the persisted horizontal route through the versioned attribution planner and destination projection together.
+
+The fixture verifies:
+- The vertical pool remains 70 minor units and is split between merchant and customer ancestry paths; each path then applies the persisted geometric tree weighting independently.
+- The horizontal pool remains 30 minor units and is divided equally between the two eligible prior route merchants.
+- Merchant and customer order principals are excluded from all beneficiary channels.
+- Destination projection preserves the separate 70/30 source components and accounts for the full 100-unit referral envelope.
+
+Commit: `023afdfebdf3ebae66e51a5507bd620e6c42d6d9`.
+
+Verification boundary: test source was re-read from the branch. It has not been executed locally; exact-head CI is the execution gate. This is a pure planner-to-destination composition test, not the missing populated-database API preview → materializer → replay → owner-read-back lifecycle test. No migration, financial writer, reserve, ledger, policy snapshot, commission rate, or historical record was changed.
