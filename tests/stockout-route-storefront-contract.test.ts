@@ -43,6 +43,8 @@ test("journey APIs isolate each traversal and restrict downstream appends to the
   expect(api).toContain("source.owner_id !== actor.id");
   expect(api).toContain("source.stock !== 0");
   expect(api).toContain("source.fulfilled_sales < 3");
+  expect(api).toContain("eligible.merchant_id=origin.owner_id");
+  expect(api).toContain("eligible.status='fulfilled' AND eligible.canonical_product_id=origin.canonical_product_id)>=3");
   expect(api).toContain("prior.receiving_product_id=r.original_product_id");
   expect(api).toContain("prior.receiving_merchant_id=r.original_merchant_id");
   expect(api).toContain("append_idempotency_key");
