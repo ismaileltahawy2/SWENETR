@@ -290,7 +290,7 @@ test("migration 0248 accepts edge provenance distinct from the order weighting r
     if (!plan) throw new Error("expected a valid snapshot with distinct edge provenance");
     expect(JSON.parse(plan.expected.snapshot_json).treeRuleVersion)
       .not.toBe(JSON.parse(plan.expected.snapshot_json).customerPath.edgeFactsRootToLeaf[0].ruleVersion);
-    db.prepare(plan.sql).run(...plan.values);
+    db.prepare(plan.sql).run(...(plan.values as never[]));
     const count = db.query("SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots")
       .get() as { count: number };
     expect(count.count).toBe(1);
