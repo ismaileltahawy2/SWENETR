@@ -11,7 +11,8 @@ export type RegistrationTreeRuleVersion =
   | typeof REGISTRATION_TREE_RULE_V1
   | typeof REGISTRATION_TREE_RULE_V2;
 
-const MAX_REGISTRATION_ANCESTRY_DEPTH = 64;
+/** Operational loader budget only; the weighting policy itself has no depth cap. */
+export const MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES = 1024;
 
 export type RegistrationTreeShare = {
   userId: string;
@@ -31,9 +32,6 @@ function validateInputs(
   if (ruleVersion !== REGISTRATION_TREE_RULE_V1 && ruleVersion !== REGISTRATION_TREE_RULE_V2) {
     throw new TypeError("unsupported registration tree weighting version");
   }
-  if (rootToLeafUserIds.length > MAX_REGISTRATION_ANCESTRY_DEPTH) {
-    throw new RangeError("registration ancestry exceeds the verified maximum depth");
-  }
   if (rootToLeafUserIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())) {
     throw new TypeError("participant ids must be non-empty trimmed strings");
   }
@@ -48,8 +46,7 @@ export function registrationTreeWeights(
   ruleVersion: RegistrationTreeRuleVersion,
 ): bigint {
   if (!Number.isInteger(depth) || !Number.isInteger(ancestryLength)
-    || ancestryLength < 1 || ancestryLength > MAX_REGISTRATION_ANCESTRY_DEPTH
-    || depth < 0 || depth >= ancestryLength) {
+    || ancestryLength < 1 || depth < 0 || depth >= ancestryLength) {
     throw new RangeError("invalid registration ancestry depth");
   }
   if (ruleVersion === REGISTRATION_TREE_RULE_V1) return 1n << BigInt(depth);
