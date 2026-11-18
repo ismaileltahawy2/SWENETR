@@ -1360,3 +1360,6 @@ Before broad UI expansion, close the source-observed route-to-role gaps in Secti
 ### Multi-currency checkout/commission activation gate — 2026-11-18
 
 Current GitHub source supports the buyer-paid 2.5% preview and unpaid-order request only for EGP. Server-side order placement rejects non-EGP products before reserving stock. FX display is presentation-only and does not establish foreign-currency checkout. Before adding another transaction currency, approve minor-unit precision, rounding, safe bounds, immutable order/commission snapshots, allocation conservation, replay/migration semantics and currency-specific D1 tests. Keep non-EGP checkout disabled until these gates pass.
+
+
+Before exposing restock in the merchant dashboard, test the existing `restockMerchantProduct` server command against migrated local D1: owner and role denial, invalid payload, immutable event, idempotent replay, concurrent duplicate, batch failure, matching stockout episode closure and next-episode sequence. Migration-level trigger tests do not prove the command's end-to-end behavior. See Section 7.7 of the role journey document.
