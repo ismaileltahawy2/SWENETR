@@ -541,3 +541,20 @@ Added focused tests for omitted/partial principal exclusions, customer re-entry 
 
 Relevant commits: `6f45128` (validator), `7d8f238` (tests), `68f181f` (type-safe missing-evidence fixture).
 Status: CODED / NOT TESTED locally. Exact-head CI remains pending; no live D1/API end-to-end result is claimed. No policy, rate, reserve, ledger, payout, migration, or historical snapshot changed.
+
+
+### 11.32 V2 vertical ancestry is rebuilt from live edges instead of fulfillment-time evidence — 2026-11-18
+
+A focused review of `loadReferralSettlementPreviewEvidence`, `loadVerifiedReferralV3RoleAncestry`, migrations 0066/0087/0088/0165/0166 and the horizontal evidence loader found a remaining attribution-integrity gap:
+
+- The active V2 preview reloads merchant and customer vertical ancestry from current `referral_tree_edges` rows each time. It does not read a V2 order-bound vertical evidence snapshot captured in the fulfillment transaction.
+- The immutable `commission_referral_v3_evidence_snapshots` table is explicitly V3-enrollment-only and is not read by V2 preview; it cannot be treated as a V2 snapshot.
+- Edge identity and role-at-creation facts are immutable, and malformed/current-role-mismatched paths fail closed. However, the inspected edge triggers make only already-rejected/reversed statuses terminal. A held edge can be verified after fulfillment, and the V2 loader will then include it in a newly built path.
+- Therefore, the first settlement preview/materialization can use a beneficiary path that differs from the graph state at fulfillment. The later replay/read-back comparison protects an already materialized settlement from changed destinations, but it does not pin the first materialization to fulfillment-time ancestry.
+- Horizontal route and eligibility evidence already have persisted fulfillment-time snapshots; this finding is specifically about the two vertical registration ancestry paths.
+
+Canonical finding and required correction: [Referral Settlement Evidence Integrity Gap](./REFERRAL-SETTLEMENT-EVIDENCE-INTEGRITY-GAP-20261118.md).
+
+Required next implementation: persist a general immutable V2 order/allocation-bound snapshot for both vertical paths inside the existing atomic fulfillment write-set; bind it to order/allocation/principals/policy/tree rule; make preview, materializer, replay and owner audit verify that same snapshot rather than reconstructing recipients from current edges. Preserve V1 history and do not reuse or activate the V3-only table. Add a populated DB regression for held-at-fulfillment → verified-before-preview and the full API lifecycle.
+
+Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No code, migration, order, allocation, reward, settlement, reserve, balance, payout or feature flag changed. Exact-head CircleCI remains pending; no GitHub Actions run is associated with the reviewed HEAD.
