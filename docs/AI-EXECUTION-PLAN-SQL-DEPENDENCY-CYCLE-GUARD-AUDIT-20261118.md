@@ -39,3 +39,10 @@ Updated `tests/ai-d1-smoke-contract.test.ts` (commit `3163fcbb9b5c06f147bfe7b656
 - The recursive CTE logic was exercised separately against SQLite 3.46.1 with an acyclic edge, a two-node cycle, and identifiers containing a vertical bar. The acyclic graph produced no cycle row; both cyclic graphs produced cycle rows.
 - The full Bun test suite, the focused Bun test, the complete migration chain, Wrangler local D1 replay, and CircleCI were not executed by this review. Do not mark this correction tested end-to-end until those gates pass.
 - This is a database guard correction only. It does not enable plan dispatch, agent execution, financial actions, or production writes.
+
+
+## Follow-up: collision-safe resource identity in TypeScript plan validation — 2026-11-18
+
+A related source review found that `validateAiExecutionPlan` keyed task resources as `${type}:${id}`. Because task resource identifiers are bounded strings and may contain a colon, distinct tuples can collide (for example `["merchant_order","x:y"]` and `["merchant_order:x","y"]`). The validator could then compare a plan step's expected version against the wrong resource row. The database guard uses separate type/id comparisons, so this was a TypeScript/SQLite validation-parity defect rather than evidence of a database bypass.
+
+Changed the lookup to a JSON tuple key `JSON.stringify([type,id])` in source commit `32107bae69cfc1248b57a693c89b33932dfc2dc5`. Added a regression case in test commit `37561412101a9f5323bc596dfefaff2185bce573` proving that the forged expected version is rejected as `resource_version_mismatch`. Source and test were committed but not executed; Bun and exact-head CI remain outstanding.
