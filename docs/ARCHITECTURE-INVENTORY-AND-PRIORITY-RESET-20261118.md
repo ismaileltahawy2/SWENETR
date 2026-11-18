@@ -140,3 +140,40 @@ All domain maps, API writer maps, schema ownership maps, role journeys, agent ar
 7. Any eventual adoption plan must be forward-only, separately reviewed, synthetic-data tested and approved; no production data export or live D1 write is part of this parity pass.
 
 **Status:** source hierarchy recorded; selected path/hash parity is documented in the parity register; complete semantic parity, schema compatibility, current live Trade revision and target-adoption decision remain OPEN. No source sync, deployment, migration or production operation was performed by this checkpoint.
+
+
+## 9. Domain readiness crosswalk — source evidence versus acceptance
+
+| Domain | GitHub source evidence | Current architectural gap | Status at this checkpoint |
+|---|---|---|---|
+| Identity & access | Account/session APIs, role guards, agent workload identities and capability grants | One canonical identity/role/tenant contract across Trade and GitHub is not established; Trade parity remains open | SOURCE-OBSERVED on GitHub; NOT PARITY-VERIFIED |
+| Merchant/business/supplier | Merchant/product APIs and dashboard | Supplier/business onboarding, document verification and supplier lifecycle APIs are not established | PARTIAL; supplier journey PLANNED / NOT PROVEN |
+| Product/catalog | Product APIs, canonical product identity helpers and migrations | Exact screen-to-command, moderation lifecycle and parity mapping remain incomplete | SOURCE-OBSERVED; journey acceptance OPEN |
+| Inventory/stockout | Restock command, stockout eligibility, journey sessions/hops and recent placeOrder journey-ID guard | Focused Bun/D1 execution of latest guard is not evidenced; full user-facing recovery and Trade parity remain open | CODED / SOURCE-HARDENED; NOT TESTED at latest checkpoint |
+| Orders/fulfillment | placeOrder/updateOrderStatus, immutable snapshots, idempotency, lifecycle events | updateOrderStatus remains a high-coupling orchestrator; command decomposition must preserve one atomic transaction boundary | SOURCE-OBSERVED; architecture extraction design OPEN |
+| Commission | 2.5% owner direction in addendum; historical 50/20/20/10 snapshots and buyer-paid order snapshots in source | New 100% allocation arithmetic conflicts with latest 20% total referral-pool direction | BLOCKED P0 |
+| Registration referral | Versioned V1/V2 tree helpers, order snapshots and settlement consumers | Confirmed 1:2:4 three-level direction conflicts with active V2 writer 4:2:1; fourth ancestor coefficient unresolved | BLOCKED P0 |
+| Horizontal merchant referral | Route journey, merchant eligibility, exact product, three-sale threshold and max-three episode rules | Existing V2 and V3 financial integration differ; cross-pool transfer policy conflict remains | SOURCE-OBSERVED; FINANCIAL ACTIVATION BLOCKED |
+| Merchant Association | Exact canonical-product eligibility and reward schema/helpers | Full user-facing entitlement lifecycle and current allocation-policy reconciliation remain open | PARTIAL; no full journey acceptance |
+| Reserves/settlement | Reserve lifecycle, held destination guards, owner previews and V3 planner/evidence helpers | V3 planner is not wired into active commerce writer; 0246 orphan destination anti-reuse coverage remains incomplete | BLOCKED for V3; V2 historical/source path retained |
+| TAHAWY | Aggregation book, hold, claim and compensation workflows | Legal/denomination/operational activation gates remain; no live-currency conversion or payout is implied | SOURCE-OBSERVED; ACTIVATION DEFERRED |
+| Budget Surplus | Separate owner ledger/read path and migration guards | Must preserve exact unearned/remainder reason/source linkage; no user wallet semantics | PARTIAL; owner read surface exists |
+| FX display | Read-only CBE source/parser/display helpers and currency preference API | Customer-facing quote activation and source-rights/licensing review are not proven | IMPLEMENTATION PRIMITIVES; DISPLAY ACTIVATION GATED |
+| Agent control plane | Registry, grants, tasks, leases, effect intents, approvals, verification and secret quarantine | Domain-specific server-only commerce/finance command adapters are not complete; scheduler/cleanup activation gated | CONTROL PLANE SOURCE-OBSERVED; DOMAIN EFFECTS NOT ENABLED |
+| Notifications | In-app notification rows, scoped stockout audit and read APIs | External email/SMS/push delivery connectors and delivery proof are absent | IN-APP PARTIAL; EXTERNAL DELIVERY NOT CONNECTED |
+| Owner operations | Developer route, Budget Surplus view, policy exception and agent/reviewer screens | Unified owner control-center IA, policy conflict view, complete audit/reconciliation and release controls remain incomplete | PARTIAL |
+| Release/runtime | Worker build/test scripts, D1 harness, CircleCI/GitHub configuration | Hosted D1 acceptance, production binding parity, legal/accounting review, root-key restore drill and explicit release gate remain | BLOCKED / NOT ACCEPTED |
+
+### 9.1 Architecture interpretation
+
+The branch contains substantial implementation, but the maturity is uneven. The highest risk is not absence of code; it is the gap between isolated source modules and a single accepted end-to-end domain contract. Therefore the next work should focus on proving cross-context invariants and source parity, not adding new product features or agents.
+
+### 9.2 Immediate next execution slice
+
+1. Keep the Trade↔GitHub source-parity A0 gate ahead of any source adoption or release activity.
+2. Resolve commission/referral policy arithmetic and exact evidence mapping before changing writers.
+3. Resolve registration-tree weighting/cardinality before changing order snapshots.
+4. Close targeted tests for the stockout journey-ID guard and 0245/0246 migration fixtures; do not launch the entire broad suite until the exact CI failure is diagnosed.
+5. Map the updateOrderStatus write-set into domain-owned command contracts while preserving its existing atomic D1 transaction boundary.
+6. Map agent capabilities to those command contracts; keep agent execution disabled where no adapter exists.
+7. Only after those gates, reconcile UI journeys and release prerequisites.
