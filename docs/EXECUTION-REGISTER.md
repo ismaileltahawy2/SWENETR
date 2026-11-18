@@ -1366,3 +1366,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Added fail-closed assertions in `scripts/test-d1-local.sh` (commit `4c419dff68238a428571c33b70e1c17117806408`) requiring the discovered Wrangler D1 command wrapper to include `--local`, exclude `--remote/--preview`, and include both `--persist-to "$D1_PERSIST_DIR"` and `--config "$CONFIG"`. Source inspected only; no shell execution or CI pass claimed.
+
+
+- Verified migration ordering against the exact pinned Wrangler `4.151.1` source: D1 migration discovery sorts by leading numeric prefix and lexical tie-break. All 214 repository filenames use four zero-padded digits, and the resulting Wrangler order matches the SQLite fixture's lexical `.sort()` exactly (214/214). Thus no ordering-algorithm divergence exists for the current filename set; semantic migration dependencies and actual D1 execution remain unverified. Details in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
