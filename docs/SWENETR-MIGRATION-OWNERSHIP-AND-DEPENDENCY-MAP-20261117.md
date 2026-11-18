@@ -166,3 +166,10 @@ The Bun SQLite migration helper `tests/helpers/apply-test-migration.ts` has a sp
 Focused SQL review found three duplicate-name `CREATE TRIGGER IF NOT EXISTS` collisions: 0005→0034 allocation immutability, 0014→0040 reserve terminal status, and the two 0118 notification migrations. The 0035 V2 allocation guard and explicit 0119/0133/0245 replacements were reviewed as part of their effective final state. The detailed evidence and limitations are in `SWENETR-HIGH-RISK-TRIGGER-LINEAGE-REVIEW-20261117.md`.
 
 The first declaration inventory did not consistently capture bare `DROP TRIGGER` statements. The follow-up corrected the review method, but a machine-generated effective-trigger graph across all 234 migrations is still outstanding.
+
+### 2026-11-18 — Migration 0136 schema-level chain invariants
+
+- Cross-checked the journey DDL against the order writer and attribution snapshot code. The hop table enforces one row per journey/index, one use of each route per journey, and one successor per predecessor; `hop_index` is bounded to 1–4 (initial route plus at most three reroutes). Session and event idempotency keys are unique; journey session order binding is unique.
+- Added D1 harness assertions against the effective `sqlite_master` table definitions for these schema-level constraints, complementing trigger-body checks. This catches a migration replay/rebuild that accidentally loses UNIQUE/CHECK constraints even if trigger names survive.
+- Harness commit: c742521906d5ccb11ee9dda7c8bbf081709c9ab9.
+- Static source assertions only; the local D1 harness has not been executed in this environment.
