@@ -1433,3 +1433,8 @@ Updated the canonical Mission DAG reconciliation to state that immutable policy 
 ### Candidate `commerce-ai-v1` manifest snapshot created — not approved or active — 2026-11-18
 
 Created `docs/ai-policy/commerce-ai-v1.candidate.json` from the exact inspected capability-registry blob. It captures all nine registered capabilities and a proposed domain-separated SHA-256 candidate digest `a37d4c5c…5869847d`. The artifact is explicitly marked candidate/not-approved/not-active; no runtime resolver consumes it and no task/database row is bound to it. Independent digest recomputation, canonicalization review and owner approval remain outstanding. This is documentation evidence only.
+
+
+### AI policy identifier inventory completed across AI tests — 2026-11-18
+
+Static inspection of the branch's `tests/ai-*.test.ts` suite classified `commerce-ai-v1` as the active factory identifier and fixture value; `policy-v1` and `policy-v3` as synthetic positive test fixtures; and `policy-v2` as a negative mismatch fixture. No production alias for `policy-v1` or `policy-v3` was found in the inspected AI source. This does not reveal persisted production task rows. Fixture resolvers must be injected explicitly; do not create implicit production aliases. Full test execution remains outstanding.
