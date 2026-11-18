@@ -1490,3 +1490,5 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. It separ
 
 - Hardened capability lookup against structurally forged success objects: only release objects issued by a successful resolver call are accepted (module-private WeakSet); added a negative test. Not executed yet.
 
+- Additional resolver hardening: strict capability/resource identifier grammars, malformed runtime identity rejection, read/prepare-only manifest modes, and resolver-issued proof required for capability lookup. Test assertions added; no test execution confirmed.
+
