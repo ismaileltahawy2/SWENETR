@@ -1503,3 +1503,10 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Updated `scripts/test-d1-local.sh` to identify the final installed execution-plan SQL guard as 0208 (not 0207) and assert the corrected visited-path cycle detector remains present in the final trigger SQL.
 - Escaped the `$` in the SQLite JSON path token for Bash double-quoted argument handling.
 - Updated the trigger inventory with this harness boundary. The script remains unexecuted; no local D1 instance or migration replay was run.
+### Approval / action-manifest V2 persistence boundary — 2026-11-18
+
+- Added `docs/AI-APPROVAL-ACTION-MANIFEST-V2-PERSISTENCE-AUDIT-20261118.md` after inspecting the manifest, approval-evidence and atomic task-advance code plus migrations 0185, 0188, 0191 and 0201.
+- Confirmed the active V1 path reloads persisted task, manifest and approval evidence, revalidates the manifest digest, and uses one-time consumption to atomically advance the task. It remains non-dispatching.
+- Confirmed each current application consumer parses V1 and SQL guards bind `policyVersion`; no approval/manifest/consumption row currently stores or verifies immutable policy release ID+digest.
+- Added regression tests asserting V2-shaped tasks and approval evidence are rejected by existing V1 manifest/approval contracts. These tests are authored, not executed.
+- V2 must add separately versioned manifest, approval and consumption contracts/guards, exact release-registry verification, and preserve V1 rows/triggers. Revocation semantics for in-flight tasks remain an owner decision.
