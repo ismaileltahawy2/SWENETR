@@ -249,6 +249,7 @@ describe("immutable policy release resolver", () => {
 
   test("authorization-field changes alter canonical bytes while display-only descriptions do not", () => {
     const baseline = canonicalizePolicyManifestV1(manifest);
+    expect(canonicalizePolicyManifestV1({ ...manifest, policyReleaseId: "fixture-policy-v2" })).not.toBe(baseline);
     const capability = manifest.capabilities[0];
     const variants = [
       { ...capability, id: "orders.customer.read-other" },
@@ -278,6 +279,7 @@ describe("immutable policy release resolver", () => {
       ...manifest,
       capabilities: [{ ...capability, executionEnabled: true }],
     }).success).toBe(false);
+    expect(policyManifestV1Schema.safeParse({ ...manifest, schemaVersion: 2 }).success).toBe(false);
   });
 
   test("canonicalization is independent of capability and set ordering", () => {
