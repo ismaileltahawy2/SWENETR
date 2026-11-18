@@ -1575,8 +1575,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
-      // Calculate the gross fee independently; then assign the complete referral
-      // pool to the only verified path when exactly one of the two paths exists.
+      // Preserve the independent vertical and horizontal commission pools.
+      // Sole-present-path fallback is applied only between the two vertical role paths.
       const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
       const baseAllocation = calculateFixedCommissionComponents(commissionMinor);
       const channelAvailability = await loadOrderReferralChannelAvailability(
