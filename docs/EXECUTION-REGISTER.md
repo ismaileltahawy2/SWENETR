@@ -1602,3 +1602,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Identified the key distinction between inline DML and delegated writes: replenishment quantity is changed by migration 0172's trigger after immutable restock-event insertion; held referral reserve settlement, FX conversion and AI approval are delegated to their respective writer/ledger helpers.
 - Confirmed the primary inline multi-owner transactions remain `placeOrder`, `updateOrderStatus` and `createStockoutReferral`; no refactor is authorized until each transaction's owner contracts, triggers and recovery guarantees are proven.
 - Next evidence pass: helper SQL/actor predicates/idempotency/readback; read-model DTO source predicates; then migration linkage. No source code or tests changed; no tests run.
+
+
+### Delegated query/writer boundary review — 2026-11-18
+
+- Added `docs/SWENETR-DELEGATED-QUERY-AND-WRITER-BOUNDARY-REVIEW-20261118.md` after inspecting eight delegated helpers and AI approval/state migrations.
+- Confirmed the restock path inserts an immutable event; migration 0172 trigger owns the product quantity mutation. Held referral reserve processing is a separate atomic held-reclassification writer with exact multi-family readback, not payout. FX conversion requires a fulfilled order snapshot and exact immutable reuse, but target currency precision still comes from a mutable runtime helper. Customer order queries repeat account ownership predicates and allow-list customer-visible lifecycle events. Merchant dashboard queries are merchant-scoped but include customer name/phone/address, requiring a purpose/role/retention contract. Public catalog and stockout route discovery remain read-only projections.
+- AI approval preflight is followed by an immutable insert; migrations 0191 and 0201 recheck exact task lifecycle, tenant/requester/resource and action-manifest digest at the DB boundary. Migration 0188 separates approval consumption, which advances the execute task and writes its event atomically. Approval is not dispatch.
+- Remaining P0: merchant access purpose for customer contact/address; currency-definition release/precision provenance; exact D1 runtime/test proof for restock, reserve settlement and approval races.
+- No code, schema or migrations changed; no tests/builds were run.
