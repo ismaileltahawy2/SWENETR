@@ -477,3 +477,8 @@ The original comparison in Section 3.1 was captured before the inventory and fol
 ## 12. Second-pass server write ownership evidence — 2026-11-18
 
 The 38-export actor/authorization inventory has been extended by `docs/SWENETR-38-SERVER-EXPORT-DIRECT-SQL-AND-DELEGATED-WRITE-MAP-20261118.md`. This source-level pass distinguishes inline SQL from delegated persistence. It records the main cross-context write coordinators and explicitly identifies helper-owned paths for inventory restock, held referral reserve settlement, FX valuation and AI approval. The next closure step is not more feature work: it is exact helper predicate/transaction/readback inspection, then read-model DTO and migration linkage. No code/test/DDL/runtime changes are implied.
+
+
+## 13. Current-source currency presentation correction — 2026-11-18
+
+The historical 2026-11-09 currency read-model audit contained one finding that is now superseded on the reviewed architecture branch: merchant dashboard fulfilled sales are currently grouped by currency and precision in `merchant-dashboard-queries.ts`, rather than returned as one mixed-currency scalar. The grouping still lacks immutable currency-definition release ID, and `dashboard.tsx` still formats minor units by dividing by 100 with two fractional digits. The dashboard also returns customer contact and delivery-address fields under merchant scope; their operational purpose, staff-role visibility and retention need an explicit contract. See the current-source reconciliation addendum in `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`.
