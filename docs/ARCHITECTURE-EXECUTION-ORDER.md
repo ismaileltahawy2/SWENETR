@@ -1552,3 +1552,7 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Added canonical-byte sensitivity tests for capability ID, domain, mode, risk, scope, resource type and allowed role changes.
 - Added an invariant that display-only `description` text does not alter canonical bytes; `executionEnabled: true` remains schema-rejected.
 - These tests complement ordering invariance and candidate/source parity checks. They remain unexecuted.
+### Policy schema audit evidence reconciliation — 2026-11-18
+
+- Reconciled the schema-binding audit with the actual authored test suite: golden candidate digest, exact registry parity, ordering invariance, description invariance and authorization-field sensitivity are now represented in tests.
+- These are authored tests only; execution is pending. The pure resolver exists but is not connected to active task creation/authorization routes.
