@@ -896,3 +896,26 @@ test("V2 fulfillment ancestry preflight queries the accepted order state, not th
   expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus)');
   expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)');
 });
+
+
+test("V2 fulfillment captures immutable merchant and customer ancestry in the same atomic batch", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("buildReferralV2VerticalEvidenceInsertPlan");
+  expect(handler).toContain("loadVerifiedReferralV3RoleAncestry(db, order.id, user.id, \"merchant\", \"accepted\")");
+  expect(handler).toContain("loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, \"customer\", \"accepted\")");
+  expect(handler).toContain("buildReferralV3RoleAncestryBatchGuard");
+  expect(handler).toContain("referralV2VerticalEvidencePlan.sql");
+  expect(handler).toContain("commission_referral_v2_vertical_evidence_snapshots");
+  expect(handler).toContain("statements.splice(fulfillmentTransitionResultIndex + 1");
+});
+
+test("V2 settlement preview consumes the immutable fulfillment snapshot, not live referral edges", () => {
+  const start = api.indexOf("async function loadReferralSettlementPreviewEvidence");
+  const end = api.indexOf("async function buildReferralSettlementMaterialization", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("loadReferralV2VerticalEvidenceSnapshot");
+  expect(handler).toContain("V2 fulfillment-time vertical evidence snapshot is missing or invalid");
+  expect(handler).not.toContain("loadVerifiedReferralV3RoleAncestry(db, source.order_id");
+});
