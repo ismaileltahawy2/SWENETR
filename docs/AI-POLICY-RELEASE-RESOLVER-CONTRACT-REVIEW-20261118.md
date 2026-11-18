@@ -145,4 +145,12 @@ Capability lookup now additionally requires the exact release object to be prese
 ### Resolver input and execution-mode hardening — 2026-11-18
 
 Further tightened the resolver boundary: release IDs, capability IDs and resource types have explicit canonical grammars; malformed runtime identity objects fail closed; policy manifests accept only `read` or `prepare` modes and require `executionEnabled: false`. A module-private verified-object set prevents capability lookup from accepting caller-forged resolution objects. Tests cover these negative cases. This remains a pure isolated resolver; no active route or repository adapter consumes it.
+### Resolver boundary snapshot hardening — 2026-11-18
 
+Static review identified that the resolver previously read task identity and repository record properties directly. Although the TypeScript interfaces describe plain records, runtime callers can supply accessors or inherited properties; direct property reads could invoke untrusted getters before schema validation.
+
+- The resolver now snapshots both identity and repository record through the existing snapshotPlainData utility before reading fields.
+- Strict schemas validate the exact identity pair and exact persisted-record shape after snapshotting.
+- Accessor-backed identity and record fixtures are covered by negative tests that assert getters are never invoked.
+- Malformed identity returns identity_mismatch; malformed repository records return manifest_invalid.
+- This is source/test authoring only. Bun tests, typecheck, lint, build and CI have not been observed passing. No runtime authorization integration, D1 adapter, migration, release approval or activation was added.
