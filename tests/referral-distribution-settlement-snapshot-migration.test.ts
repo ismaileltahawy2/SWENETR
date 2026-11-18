@@ -118,7 +118,7 @@ test("V2 settlement header must persist the same immutable distribution policy a
       "legacy-policy-allocation", "legacy-policy-order", "commission:legacy-policy-order", "EGP", 40_000, 1_000,
       "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
       "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
-      "referral-channel-v1-customer-tree-merchant-transaction",
+      "referral-channel-v1-fixed-10-10",
     );
     expect(db.query("SELECT referral_distribution_policy_version FROM commission_allocations WHERE id='legacy-policy-allocation'").get())
       .toEqual({ referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback" });
