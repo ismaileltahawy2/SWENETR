@@ -1554,3 +1554,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Migration audit statically inventories 214 SQL migration files through 0207 and duplicate prefixes; Wrangler fresh-local replay remains unexecuted.
 - Next ordered work: (1) complete context/aggregate/table/command owner registry without forcing unresolved context choices; (2) complete the 38-export actor/resource/authorization matrix; (3) reconcile generated route tree only after an exact canonical build can be run. No implementation or new test suites in this pass.
 - No schema, migration, source runtime, financial writer, AI dispatch, merge, deployment or public publication was changed. All listed tests remain authored/source evidence unless exact execution is separately recorded.
+
+
+### Complete server-export actor/authorization inventory — 2026-11-18
+
+- Added `docs/SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`, covering all 38 `createServerFn` exports in `src/lib/api/commerce.functions.ts` (29 core + 9 AI-support) with exact declaration line anchors, method, actor/access class, resource/write boundary and remaining gap.
+- Exact source blob inspected: `2d787526d320582e9b404977b825fc8c76ab94d2`, 2,957 lines. The matrix is static evidence, not a complete SQL/helper/trigger review or runtime security acceptance.
+- Key boundary: owner identity (`SWENETR_OWNER_USER_ID`) and admin/reviewer identity (`SWENETR_ADMIN_USER_ID`) are separate; current human authorization is predominantly session + coarse role + endpoint-specific ownership. Multi-business membership, staff delegation, tenant/location grants, step-up and global revocation remain target gaps.
+- Public checkout is unauthenticated-capable with optional customer association; it is not a payment/commission collection proof. Reserve reclassification and TAHAWY claims are not payout or issuance.
+- Next work: line-level SQL/helper/trigger review for each export, then map generated transport IDs after a canonical build. Do not implement a universal authorization evaluator or modify handlers before those evidence gates.
+- No tests were run; no source, schema, migrations, financial writers, AI dispatch, branch integration or deployment changed.
