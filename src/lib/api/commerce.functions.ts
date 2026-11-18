@@ -29,6 +29,7 @@ import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
+import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
@@ -2594,13 +2595,14 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     const treeRows = treeRewards.results ?? [];
     const transactionRows = transactionRewards.results ?? [];
     const surplusRows = surplus.results ?? [];
-    const reclassifiedMinor = reclassificationRows.reduce((sum,row)=>sum+row.amount_minor,0);
-    const treeHeld = treeRows.every(row=>row.status==="held");
-    const transactionHeld = transactionRows.every(row=>row.status==="held");
-    const conserved = reserve.amount_minor===preview.internal.source.referral_share_minor
-      && reclassifiedMinor===reserve.amount_minor
-      && treeHeld && transactionHeld && reserve.status==="reserved";
-    if (!conserved) return { ok:false as const, reason:"settlement_conservation_mismatch" as const };
+    const reconciliation = reconcileHeldReferralSettlement({
+      expectedReferralShareMinor: preview.internal.source.referral_share_minor,
+      reserve,
+      reclassifications: reclassificationRows,
+      treeRewards: treeRows,
+      transactionRewards: transactionRows,
+    });
+    if (!reconciliation) return { ok:false as const, reason:"settlement_conservation_mismatch" as const };
 
     return {
       ok:true as const,
@@ -2617,11 +2619,8 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
       reserve:{id:reserve.id,amountMinor:reserve.amount_minor,reason:reserve.reason,status:reserve.status},
       reconciliation:{
         expectedReferralShareMinor:preview.internal.source.referral_share_minor,
-        reclassifiedMinor,conserved,
-        byComponent:{
-          referralTree:reclassificationRows.filter(row=>row.component_key==="referral_tree").reduce((sum,row)=>sum+row.amount_minor,0),
-          transactionReferral:reclassificationRows.filter(row=>row.component_key==="transaction_referral").reduce((sum,row)=>sum+row.amount_minor,0),
-        },
+        reclassifiedMinor:reconciliation.reclassifiedMinor,conserved:reconciliation.conserved,
+        byComponent:reconciliation.byComponent,
       },
       destinations:{
         treeRewards:treeRows,transactionRewards:transactionRows,budgetSurplus:surplusRows,
