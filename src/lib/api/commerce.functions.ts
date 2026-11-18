@@ -2051,6 +2051,27 @@ async function loadReferralSettlementPreviewEvidence(
       }>(),
     (async () => {
       if (source.order_referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
+        const v3EnrollmentRows = await db.prepare(
+          "SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 2",
+        ).bind(source.allocation_id!,source.order_id).all<{id:string}>();
+        if (!Array.isArray(v3EnrollmentRows.results) || v3EnrollmentRows.results.length > 1) {
+          throw new TypeError("V3 enrollment identity is ambiguous");
+        }
+        if (v3EnrollmentRows.results.length === 1) {
+          // Preserve the separately gated V3 path; the V2 snapshot is required only
+          // for standard V2 allocations that were not enrolled in the opt-in V3 flow.
+          if (!source.customer_user_id) throw new TypeError("V3 evidence requires the order customer principal");
+          const [merchantResult, customerResult] = await Promise.all([
+            loadVerifiedReferralV3RoleAncestry(db,source.order_id,source.executing_merchant_id,"merchant","fulfilled"),
+            loadVerifiedReferralV3RoleAncestry(db,source.order_id,source.customer_user_id,"customer","fulfilled"),
+          ]);
+          return {
+            merchantResult,
+            customerResult,
+            merchant: merchantResult ? toVerifiedRoleAncestry(merchantResult) : resolveOrderReferralAncestry(null,[]),
+            customer: customerResult ? toVerifiedRoleAncestry(customerResult) : resolveOrderReferralAncestry(null,[]),
+          };
+        }
         if (!source.customer_user_id) throw new TypeError("V2 vertical evidence snapshot requires the order customer principal");
         const snapshot = await loadReferralV2VerticalEvidenceSnapshot(db, {
           orderId: source.order_id,
