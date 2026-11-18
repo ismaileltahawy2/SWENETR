@@ -59,3 +59,27 @@ For new-order design, the owner-corrected direction is that each eligible descen
 - **SOURCE CONFLICT OPEN:** current source and older policy files still encode separate vertical/horizontal 20% components and versioned 4:2:1 logic.
 - **NOT IMPLEMENTED BY THIS DOCUMENT:** no code, schema, migration, payout, reserve or production setting changed.
 - **NOT TESTED:** no test or CI run was triggered by this addendum.
+
+
+## 8. Source-level crosswalk — latest 20% pool versus current V3 model (2026-11-18)
+
+Direct source inspection confirms that the unresolved policy conflict is structural, not just a percentage constant:
+
+| Source | Observed current contract | Why it does not yet prove the latest owner policy |
+|---|---|---|
+| `src/lib/commerce/referral-v3-order-evidence.ts` | Exactly three evidence paths: `vertical_merchant`, `vertical_customer`, and `horizontal_merchant`. Horizontal customer evidence is rejected. | The latest owner direction names two 10% beneficiary paths (customer-side and merchant-side); the source has three attribution subpaths and does not define their final mapping into those two shares. |
+| `src/lib/commerce/referral-v3-settlement-plan.ts` | Accepts separate `verticalPoolMinor` and `horizontalPoolMinor`; splits the vertical mechanism between merchant and customer ancestry, while horizontal is merchant-only and equally divided among verified route merchants. | This is a vertical-versus-horizontal pool model. It is not yet an explicit customer-10% / merchant-10% model, and must not be relabelled as one without a policy mapping. |
+| `src/lib/commerce/referral-channel-allocation.ts` | V3 pool resolution and vertical subpath resolution determine transfers based on evidence state. | The exact interaction between the latest 10% customer-side / 10% merchant-side paths and legacy mechanism-level fallback remains undefined. |
+| `tests/referral-channel-rule-version-migration.test.ts` | Tests the three-path V3 model, including vertical merchant/customer ancestry and merchant-only horizontal routing. | These tests validate the current three-path contract, not the latest owner-directed 10%/10% pool mapping. |
+| `migrations/0246_referral_reclassification_requires_existing_held_destination.sql` | Still requires `commission-split-v2-50-20-20-10` and the two legacy component keys `referral_tree` / `transaction_referral`. | A new allocation model requires a new forward-only version and compatible settlement/destination constraints; do not weaken or bypass 0246. |
+
+### P0 architecture decision boundary
+
+Before changing allocation, V3 planner, settlement, reserve, or migration code, the owner-approved model must explicitly answer:
+
+1. Does the customer-side 10% consist only of verified vertical customer registration ancestry?
+2. Does the merchant-side 10% combine vertical merchant ancestry and horizontal merchant route participants, and if so, how is that 10% divided or made available between those two evidence sources?
+3. Is fallback permitted only between the customer-side and merchant-side 10% paths, or also between vertical and horizontal mechanisms inside the merchant-side path?
+4. When a path is unverified rather than authoritatively absent, does its share remain held without fallback? The current fail-closed evidence model says yes; preserve that distinction.
+
+Until those answers are versioned, preserve historical V1/V2 allocations and the current V3 three-path implementation as source facts. Do not change percentages, reclassify existing component columns, enable a new writer, or reinterpret historical orders.
