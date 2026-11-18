@@ -1379,3 +1379,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Migration runner ordering is now cross-checked against the exact pinned Wrangler `4.151.1` implementation: numeric-prefix order with lexical tie-break. All current migration files have four zero-padded digits and the effective Wrangler order matches the SQLite fixture's lexical sort for all 214 names. No sort-algorithm mismatch remains; semantic dependency correctness and exact-head local D1 execution remain acceptance gates. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+- Synchronized the existing D1 smoke-contract test with the isolated harness in commit `7e59330a2350c654bc3ade87cae7498fb673adba`. It now checks temporary persistence, cleanup, centralized wrapper flags and fail-closed guards rather than the obsolete direct-call argument shape. Run the focused test and full CI at exact HEAD; no test pass is claimed.
