@@ -677,3 +677,9 @@ A follow-up integrity pass found that the verifier filtered reward and referral-
 Correction: tree rewards, horizontal rewards and referral budget-surplus rows now include `allocation_id` in both the database projection and exact expected materialization comparison. Reclassification rows already compare settlement/allocation/reserve identities. Added source-contract assertions for all three destination families. Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED. No policy, schema, historical or financial state changed.
 
 Commits: `e47f97e` (source), `01ae3cb` (test).
+
+### 11.41 V2 settlement attribution is regression-tested against post-fulfillment graph mutation — 2026-11-18
+
+The V2 settlement loader was already source-bound to the immutable migration-0248 snapshot and did not query live `referral_tree_edges`. A database-backed regression now exercises the important timing boundary: create a fulfilled V2 order/allocation, persist the fulfillment-time snapshot, mutate the live merchant referral edge before the first settlement read, and load the settlement evidence through the real SQLite-backed loader adapter. The test asserts that the original fulfillment-time beneficiary remains the loaded beneficiary even though the current graph now points to a different parent. It also asserts that the customer path's authoritative absence remains unchanged.
+
+This closes the specific post-fulfillment graph-mutation regression at the snapshot-loader/database boundary. It does not yet constitute an end-to-end materialization/replay/owner-audit test, and the new test has been authored but not executed. Status: CODED / DB-LEVEL REGRESSION ADDED / NOT TESTED. No production schema, policy, historical record, ledger, reserve, payout or balance changed. Commit: `f7915f7`.
