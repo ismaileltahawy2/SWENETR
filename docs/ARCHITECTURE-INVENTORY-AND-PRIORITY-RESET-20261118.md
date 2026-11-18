@@ -661,3 +661,11 @@ A second replay audit found a narrow race/integrity gap: the retry branch first 
 Correction: when the identity query finds exactly one V3 enrollment but the full policy-row read cannot retrieve it, replay now stops fail-closed before selecting expected shares or accepting channel evidence. Added a source-contract regression for that missing-read condition. V1/V2/V3 policy semantics and financial records are unchanged.
 
 Commits: `a7a7097` (source), `7c545ea` (test). Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED.
+
+### 11.39 Settlement read-back now binds destination rows to the exact settlement, reserve and order — 2026-11-18
+
+The owner audit already rebuilt the expected materialization from validated evidence and compared destination contents, but the read-back projection omitted linkage columns on reclassification rows (`settlement_id`, `allocation_id`, `reserve_id`) and order identity on reward rows. That meant a row with matching amounts/beneficiary/snapshot fields but altered linkage could evade the exact JSON read-back comparison, even though aggregate conservation still passed.
+
+Correction: `verifyReferralSettlementMaterialization` now reads and compares those linkage columns against the expected settlement ID, allocation ID, reserve ID and order ID for every reclassification and both reward types. This applies to owner materialization replay and owner audit because both use the same verifier. Added a source-contract regression. No schema, policy, eligibility, ledger amount, reserve state or payout behavior changed.
+
+Commits: `7cd9027` (source), `d7878cf` (test). Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED.
