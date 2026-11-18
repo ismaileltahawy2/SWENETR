@@ -1482,3 +1482,9 @@ Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md` afte
 Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resolver.test.ts`. This isolated source slice verifies exact release ID+digest against an injected repository, strict schema V1, unique capability/scope fields, fixed canonical projection, domain-separated SHA-256, exact canonical JSON bytes, duplicate-key rejection, deep-frozen results and capability resolution only inside a verified release. It deliberately imports no static capability registry and has no current/latest pointer or fallback. Tests cover fail-closed repository, identity, schema and digest errors; candidate golden digest; execution-disabled enforcement; canonical ordering; and failed-resolution denial. These tests are authored but not executed. Bun, typecheck, lint, build and CI remain unverified. No D1 adapter, factory/authorization integration, migration, candidate approval/activation or dispatch.
 
 - Tightened immutable manifest parsing: capability IDs must be lowercase dot/hyphen-separated tokens; resource types must be lowercase underscore-separated tokens; duplicate IDs/scopes and `executionEnabled: true` are rejected. Added corresponding assertions to the resolver test file. Still unexecuted pending Bun/CI availability.
+
+ 
+### Immutable policy-release registry persistence design — 2026-11-18
+
+Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. It separates append-only manifest content, append-only owner approval evidence, append-only lifecycle events and the mutable current pointer. It defines the exact ID+digest activation transaction, task-factory single-snapshot rule, no-pointer reads for existing tasks, V1 historical isolation, Mission DAG separation and D1 integrity/replay test gates. The revocation effect on already-created/in-flight tasks is explicitly left for owner decision. No DDL or runtime behavior changed.
+
