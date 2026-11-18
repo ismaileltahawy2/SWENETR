@@ -6583,3 +6583,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - No domain-specific commerce/finance adapter bridge was established in the inspected `src/lib/agents` inventory. This is a scoped source finding, not a whole-repository absence claim.
 - No task, adapter, provider operation, order, ledger, migration, production configuration or external effect was changed or executed. No Bun/Wrangler/D1 test or CI run was performed.
 - Status: SOURCE-OBSERVED / DOCUMENTED only; autonomous domain effects remain gated.
+
+
+### 2026-11-18 — Agent task-delivery/runtime follow-up
+
+- Inspected dispatch, claim, execution-start, task-completion, ready-task scheduling and Worker scheduled entrypoint source.
+- Confirmed dispatch/claim/start/complete primitives persist state and evidence; they do not execute task handlers.
+- Confirmed the inspected `src/server.ts` scheduled handler invokes only opt-in mission recovery and secret-quarantine cleanup, not ready-task dispatch or worker execution.
+- The inspected `src/routes/` inventory has no explicit workload task-poll/claim/heartbeat/complete transport route. A separately deployed external worker remains possible but is not documented or verified here.
+- Extended `docs/AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md` with the worker-delivery gap and acceptance contract.
+- No worker was contacted, no task was dispatched or executed, and no external effect or domain data was changed. No runtime test or CI run was performed.
+- Status: SOURCE-OBSERVED; end-to-end worker runtime NOT ESTABLISHED.
