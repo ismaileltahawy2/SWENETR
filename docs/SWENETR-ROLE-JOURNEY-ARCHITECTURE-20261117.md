@@ -334,3 +334,14 @@ A targeted read of migration `0161_registration_tree_weighting_version_snapshots
 - Therefore the current new-order writer selects 4:2:1, directly conflicting with the owner's confirmed 1:2:4:8 direction. V1 happens to yield 1:2:4:8 at exactly four ancestors but is not equivalent for all chain lengths. Do not simply switch new orders to V1 or relabel old V2 records; first define the four-level/longer-chain semantics and create a distinct future policy version with a complete migration/writer/reader/replay path.
 
 No application code, migration, order, allocation, reward, settlement, reserve or ledger was changed. No tests were run.
+
+
+### 7.10 Owner decision — unbounded geometric ancestry weights — 2026-11-18
+
+The owner has resolved the remaining chain-depth question: **weights continue doubling for every ancestor, with no business/policy maximum number of levels**. For root-to-nearest-executor order, weights are (1,2,4,8,16,32,64,…), i.e. weight at depth (d) is (2^d). The first ancestor above the executor has weight 8 when four ancestors exist; if the chain is deeper, each additional ancestor farther toward the root receives the next lower power of two. The transaction executor remains excluded. The same weighting rule applies independently to each party's 10% vertical pool.
+
+This is a policy-level unbounded rule, not permission to truncate ancestry. Current source has operational caps of 64 in both `registration-referral-weighting.ts` and ancestry loaders; those caps are not the owner's policy and must be reconciled in implementation. The future implementation must support every finite valid ancestry chain within explicitly documented platform resource limits, detect cycles/corrupt edges, fail closed on incomplete ancestry rather than silently settle a truncated tree, and use exact BigInt arithmetic for powers, total weights, products and largest-remainder apportionment. Database traversal, response payload, execution-time and integer/storage constraints must be designed and tested; never silently clip a chain to a fixed business depth.
+
+A distinct immutable rule version is still required because current V1/V2 identifiers have historical meanings. Preserve historical V1/V2 snapshots and settlements. Update order writer, migration checks, allocation, V3 enrollment, settlement planners, evidence/replay and tests together before activating the new rule. Other previously documented gates remain: both transaction-party IDs must be excluded from every referral beneficiary set; cross-pool absent-path transfer must be reconciled with the two independent 20% pools; and horizontal remainder treatment must be deterministic and conserved.
+
+Status: OWNER POLICY CONFIRMED / IMPLEMENTATION NOT YET ACTIVE / NO CODE OR FINANCIAL DATA CHANGED.
