@@ -37,6 +37,9 @@ function roleBoundReader(): ReferralV3AncestryReader {
       return {
         bind(...values: unknown[]) {
           return {
+            async first<T>() {
+              return null as T | null;
+            },
             async all<T>() {
               if (sql.includes("FROM orders")) return { results: [{ id: "order-legacy" }] as T[] };
               if (sql.includes("FROM users")) return { results: [{ id: "customer-leaf", role: "customer" }] as T[] };
