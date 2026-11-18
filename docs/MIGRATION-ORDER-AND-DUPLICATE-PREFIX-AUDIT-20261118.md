@@ -26,7 +26,7 @@ This refresh supersedes the older filename catalog's 213-file / 0206 endpoint fo
 - `package.json` maps `test:d1:local` to `bash scripts/test-d1-local.sh`.
 - `wrangler.d1-test.jsonc` binds D1 name `swenetr-d1-test-only`, zero UUID placeholder, and `migrations_dir: "migrations"`.
 - `scripts/test-d1-local.sh` invokes Wrangler `d1 migrations apply` twice with `--local`, lists migrations, reads `d1_migrations`, and checks that each checked-in migration filename appears in the ledger. Every D1 command in this script is constrained to `--local`; the script rejects remote/preview flags.
-- The script does **not** explicitly create a fresh isolated persistence directory or reset a prior local D1 state. A second apply verifies idempotent no-op behavior against the same local database; it is not by itself a clean replay or an upgrade-from-prior-schema test.
+- The script was subsequently hardened in commit `63279a3835abee88767aa289972ad57792fc6f7d`: all D1 commands now pass through one wrapper that supplies `--local --persist-to <fresh mktemp directory> --config wrangler.d1-test.jsonc`; an EXIT trap removes only that run-owned directory. The first apply now starts from isolated empty local persistence, the second apply checks no-op replay against the same database, and all schema/ledger queries use that same state. This is a source-level change only; it has not been executed. An upgrade from a prior accepted checkpoint is still separate and must use an evidence-backed checkpoint rather than an invented migration prefix.
 - No Wrangler migration command was executed during this review. Therefore actual D1 runner ordering and the resulting ledger are still runtime-unverified; do not state that the 214 migrations were applied.
 
 ## Duplicate-prefix semantic review
@@ -68,7 +68,7 @@ This is good source-level regression design. It does not establish that the test
 
 ## P0 acceptance gates
 
-1. **Fresh local D1 isolation:** add or document a Wrangler-supported isolated local persistence mechanism, then prove a clean first apply and a second no-op apply without deleting shared developer state.
+1. **Fresh local D1 isolation:** implemented in the harness by a run-owned temporary `--persist-to` directory and cleanup trap. Verify with the exact-head CircleCI run; no local D1 run is claimed here.
 2. **Upgrade path:** apply the previous accepted migration checkpoint to a fresh isolated local DB, then apply the current chain and verify the exact `d1_migrations` ledger plus critical schema objects. Do not invent or assume the previous deployed checkpoint; obtain it from the actual target environment's migration ledger before an upgrade simulation.
 3. **Exact-chain parity:** run the full migration-backed SQLite tests and `bun run test:d1:local` at the exact reviewed branch HEAD; capture output and commit SHA. Neither was run here.
 4. **Final-schema assertion:** retain regression assertions for the 0118→0119 notification trigger replacement and 0207 AI capability-map replacement.
@@ -86,3 +86,10 @@ Read-only inspection of the repository directory, SQL files, test source, packag
 - Exact commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` (`docs: append migration order review`) currently reports `ci/circleci: verify = pending`. No GitHub Actions workflow runs were returned for that SHA. This is not a passing result.
 
 The branch CI configuration provides a path to run the needed suites, but the pending status does not prove any job has completed. The migration and writer tests remain unverified until the exact candidate commit reports completed checks with inspectable results.
+
+
+## Isolated local D1 harness change — 2026-11-18
+
+Commit `63279a3835abee88767aa289972ad57792fc6f7d` updates `scripts/test-d1-local.sh` so every Wrangler D1 command goes through `wrangler_d1()`, which appends `--local --persist-to "$D1_PERSIST_DIR" --config "$CONFIG"`. The directory is created by `mktemp -d` and removed by an EXIT trap. All 30 D1 invocations share the same run-local persistence directory; the initial migration apply is isolated from previous developer state and the second apply checks replay/no-op behavior against that same test database. Cloudflare's Wrangler docs explicitly support `--persist-to` for local D1 `migrations apply`, `migrations list`, and `execute` commands (https://developers.cloudflare.com/d1/wrangler-commands/).
+
+The source update was inspected after commit. It was not run through Bash, Bun or Wrangler in this review, so syntax/runtime behavior and the full migration replay remain pending CI evidence. No production/preview D1 target is used; the config remains the test-only zero-UUID binding.
