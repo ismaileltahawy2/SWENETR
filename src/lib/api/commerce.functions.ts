@@ -39,7 +39,7 @@ import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; created_at: string };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: string; created_at: string };
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
@@ -1091,24 +1091,32 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
 
 async function loadOrderReferralChannelAvailability(
   db: ReturnType<typeof requireDb>,
-  order: { id:string; product_id:string; canonical_product_id:string|null; customer_user_id:string|null },
+  order: { id:string; product_id:string; canonical_product_id:string|null; customer_user_id:string|null; referral_distribution_policy_version:string },
   executingMerchantId: string,
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
 ): Promise<ReferralChannelAvailabilityEvidence> {
   const orderStatus = expectedJourneyStatus === "order_pending" ? "pending" : "fulfilled";
-  const [merchantRolePath, customerRolePath] = await Promise.all([
-    loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus),
-    order.customer_user_id
-      ? loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)
-      : Promise.resolve(null),
-  ]);
-  const merchantAncestry = merchantRolePath
-    ? toVerifiedRoleAncestry(merchantRolePath)
-    : resolveOrderReferralAncestry(null, []);
-  const customerAncestry = customerRolePath
-    ? toVerifiedRoleAncestry(customerRolePath)
-    : resolveOrderReferralAncestry(null, []);
+  let merchantAncestry = resolveOrderReferralAncestry(executingMerchantId, []);
+  let customerAncestry = resolveOrderReferralAncestry(order.customer_user_id, []);
+  if (order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
+    const [merchantRolePath, customerRolePath] = await Promise.all([
+      loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus),
+      order.customer_user_id
+        ? loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)
+        : Promise.resolve(null),
+    ]);
+    merchantAncestry = merchantRolePath
+      ? toVerifiedRoleAncestry(merchantRolePath)
+      : resolveOrderReferralAncestry(null, []);
+    customerAncestry = customerRolePath
+      ? toVerifiedRoleAncestry(customerRolePath)
+      : resolveOrderReferralAncestry(null, []);
+  } else if (order.customer_user_id) {
+    customerAncestry = await loadVerifiedReferralAncestry(db, order.customer_user_id);
+  } else {
+    customerAncestry = resolveOrderReferralAncestry(null, []);
+  }
   const ancestryValid = (merchantAncestry.ok || merchantAncestry.reason === "no_referral_attribution")
     && (customerAncestry.ok || customerAncestry.reason === "no_referral_attribution");
   const treeAvailable = (merchantAncestry.ok && merchantAncestry.rootToLeafUserIds.length > 0)
