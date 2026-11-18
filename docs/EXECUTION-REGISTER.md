@@ -1381,3 +1381,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Hardened `validateAgentDelegationV2` so each capability retained by a child task must map to at least one resource type in that child's own resource scope; added a focused regression test for a child carrying an inventory capability while scoped only to an order. Source commit `9d5d7a6be9d572c12675429b0f20d8713fd8046f`; test commit `6fbce28e8203e0441c5465650a5168c5a67bd32b`. Both source files were re-fetched; Bun test not run. Details in `docs/SWENETR-MISSION-DELEGATION-PERSISTENCE-GAP-AUDIT-20261116.md`.
+
+
+- Extended V2 child scope validation in commit `9b5ee286ed3b2173231d6422b2b1a4e0bd5ee64a`: every child resource must be covered by at least one registered child capability, complementing the prior check that every child capability has a compatible child resource. Regression test `feafff9d557294c930f8915f209a347374652d83` covers orphan resource rejection. Together with `9d5d7a6` and `6fbce28`, both mismatch directions are guarded. Source inspected; Bun tests not run.
