@@ -1630,3 +1630,13 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - New evidence: 38-export direct SQL/delegated-writer map; delegated query/writer boundary review; current-source reconciliation of the historical currency presentation audit.
 - The merchant dashboard sales aggregate is grouped by currency + minor digits in the current helper, correcting the older mixed-currency scalar finding. Release ID remains absent and dashboard formatting still divides by 100; merchant customer-contact purpose remains unresolved.
 - No tests, typecheck, lint, build, D1 replay, runtime source changes, migrations, merge, deployment or public release were performed.
+
+
+### Dashboard persisted display and customer DTO correction — 2026-11-18
+
+- Reopened current `dashboard.tsx`, `merchant-dashboard-queries.ts`, and related tests after the prior currency presentation checkpoint.
+- Corrected the earlier overstatement: persisted dashboard sales, product prices and order totals use `formatMinorCurrency` with stored currency precision. The local fixed-two-digit EGP formatter is used only for the what-if calculator, not persisted records.
+- Confirmed the real remaining currency issue is missing immutable definition-release identity in product/order/dashboard aggregate tuples.
+- The dashboard query selects `orders.*`, including customer phone and delivery address; the UI currently displays customer name only. Phone/address therefore enter the response payload without visible use in this dashboard route. This is a data-minimization concern pending full consumer mapping, not a proven authorization bypass.
+- Existing test files cover SQL scoping, SQLite execution and precision formatting, but were not executed in this session.
+- Added a corrective addendum to `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`; prior audit history retained and explicitly superseded where inaccurate.
