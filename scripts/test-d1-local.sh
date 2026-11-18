@@ -288,6 +288,37 @@ for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_
   }
 done
 
+# Session creation starts unresolved and cannot smuggle order or snapshot state.
+JOURNEY_SESSION_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_insert_guard';")"
+printf '%s\\n' "$JOURNEY_SESSION_INSERT_SQL"
+for REQUIRED_SQL in "NEW.status <> 'resolved'" 'NEW.order_id IS NOT NULL' 'NEW.terminal_hop_id IS NOT NULL' 'NEW.path_snapshot_sha256 IS NOT NULL' "r.route_status IN ('restock_notified','listing_hidden')"; do
+  printf '%s' "$JOURNEY_SESSION_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey session insert guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# Event rows must describe only a persisted, permitted transition and match the session's current state/order.
+JOURNEY_EVENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_event_insert_guard';")"
+for REQUIRED_SQL in 's.status = NEW.to_status' 's.order_id IS NEW.order_id' "NEW.from_status IS NULL AND NEW.to_status = 'resolved'" "NEW.from_status = 'resolved' AND NEW.to_status = 'order_pending'" "NEW.from_status = 'order_pending' AND NEW.to_status IN ('fulfilled','cancelled')"; do
+  printf '%s' "$JOURNEY_EVENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey event transition guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# Hop records are immutable and deletion is prohibited.
+for SPEC in 'trg_stockout_route_chain_hop_no_update|journey hops are immutable' 'trg_stockout_route_chain_hop_no_delete|journey hops are append-only'; do
+  TRIGGER="${SPEC%%|*}"
+  EXPECTED="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$BODY"
+  printf '%s' "$BODY" | grep -Fq "$EXPECTED" || {
+    echo "D1 smoke check failed: journey hop guard $TRIGGER does not enforce immutability" >&2
+    exit 1
+  }
+done
+
 JOURNEY_HOP_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_hop_insert_guard';")"
 printf '%s\n' "$JOURNEY_HOP_INSERT_SQL"
 for REQUIRED_SQL in 'prior.hop_index = NEW.hop_index - 1' 'prior.receiving_product_id = NEW.original_product_id' 'visited.journey_id = NEW.journey_id'; do
