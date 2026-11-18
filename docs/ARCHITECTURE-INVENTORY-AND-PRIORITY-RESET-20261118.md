@@ -520,3 +520,13 @@ These are source-contract tests around the server-function orchestration; they d
 
 Test commit: `15b84da8afd49fdfba5df0c27f60a2e53d4766b0`.
 Status: CODED / NOT TESTED locally; CircleCI remains the execution gate.
+
+
+### 11.30 Fail-closed held-settlement audit reconciliation — 2026-11-18
+
+Extracted the owner audit's aggregate conservation check into `src/lib/commerce/referral-settlement-audit.ts`. The helper independently validates safe-integer expected/reserve/reclassification amounts, reserve amount equality, reserved reserve state, held reward states, known component identities, overflow-safe component sums, and exact aggregate conservation. It returns component subtotals without transferring value between the tree and transaction components. The API still performs the full immutable materialization read-back comparison before calling this helper; the helper is not a replacement for destination/snapshot verification.
+
+Added unit coverage for valid independent component totals and rejection of reserve mismatch, under/over reclassification, released reserve, non-held rewards, unsafe totals, overflow, and unknown component identities. Updated the API source-contract test to require the extracted helper.
+
+Relevant commits: `37daf61`, `bd0e737`, `6f2d8fd`, `40d02c6`.
+Status: CODED / NOT TESTED locally; CI execution remains required.
