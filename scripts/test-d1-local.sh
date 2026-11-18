@@ -291,7 +291,7 @@ done
 # 0120 route/order evidence protections must survive the later journey-column extension.
 for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_intent_immutable trg_stockout_route_intent_no_delete trg_stockout_route_fulfilled_evidence_valid_insert trg_stockout_route_fulfilled_evidence_immutable trg_stockout_route_fulfilled_evidence_no_delete; do
   EVIDENCE_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$EVIDENCE_TRIGGER_SQL"
+  printf '%s\n' "$EVIDENCE_TRIGGER_SQL"
   printf '%s' "$EVIDENCE_TRIGGER_SQL" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: foundational route evidence trigger $TRIGGER is missing" >&2
     exit 1
