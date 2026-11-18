@@ -11,7 +11,11 @@ function compareLikeWrangler(left: string, right: string): number {
   const leftPrefix = Number.parseInt(left.split("_")[0] ?? "", 10);
   const rightPrefix = Number.parseInt(right.split("_")[0] ?? "", 10);
 
-  if (Number.isFinite(leftPrefix) && Number.isFinite(rightPrefix) && leftPrefix !== rightPrefix) {
+  if (
+    Number.isFinite(leftPrefix) &&
+    Number.isFinite(rightPrefix) &&
+    leftPrefix !== rightPrefix
+  ) {
     return leftPrefix - rightPrefix;
   }
   if (Number.isFinite(leftPrefix) && !Number.isFinite(rightPrefix)) return -1;
