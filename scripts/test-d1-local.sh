@@ -297,7 +297,7 @@ for TRIGGER in trg_stockout_route_intent_verified_insert trg_stockout_route_inte
     exit 1
   }
 done
-for SPEC in 'trg_stockout_route_intent_verified_insert|o.status = '"'"'pending'"'"'|o.idempotency_key = NEW.idempotency_key|r.route_id' 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_id|NEW.order_id IS NOT OLD.order_id|NEW.canonical_product_id IS NOT OLD.canonical_product_id' 'trg_stockout_route_intent_no_delete|stockout route order intents are append-only' 'trg_stockout_route_fulfilled_evidence_valid_insert|a.id = NEW.allocation_id|o.status = '"'"'fulfilled'"'"'|i.id = NEW.route_intent_id' 'trg_stockout_route_fulfilled_evidence_immutable|fulfilled route evidence is immutable' 'trg_stockout_route_fulfilled_evidence_no_delete|fulfilled route evidence is append-only'; do
+for SPEC in 'trg_stockout_route_intent_verified_insert|o.status = '"'"'pending'"'"'|o.idempotency_key = NEW.idempotency_key|r.id = NEW.route_id' 'trg_stockout_route_intent_immutable|NEW.route_id IS NOT OLD.route_id|NEW.order_id IS NOT OLD.order_id|NEW.canonical_product_id IS NOT OLD.canonical_product_id' 'trg_stockout_route_intent_no_delete|stockout route order intents are append-only' 'trg_stockout_route_fulfilled_evidence_valid_insert|a.id = NEW.allocation_id|o.status = '"'"'fulfilled'"'"'|i.id = NEW.route_intent_id' 'trg_stockout_route_fulfilled_evidence_immutable|fulfilled route evidence is immutable' 'trg_stockout_route_fulfilled_evidence_no_delete|fulfilled route evidence is append-only'; do
   TRIGGER="${SPEC%%|*}"
   REQUIRED="${SPEC#*|}"
   BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
