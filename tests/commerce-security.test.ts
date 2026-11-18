@@ -872,8 +872,10 @@ test("settlement read-back binds every reclassification and reward to its origin
   const end = api.indexOf("/**", start);
   const verifier = api.slice(start, end);
   expect(verifier).toContain("settlement_id,allocation_id,reserve_id");
-  expect(verifier).toContain("id,order_id,beneficiary_user_id");
-  expect(verifier).toContain("id,order_id,beneficiary_merchant_id");
+  expect(verifier).toContain("id,allocation_id,order_id,beneficiary_user_id");
+  expect(verifier).toContain("id,allocation_id,order_id,beneficiary_merchant_id");
+  expect(verifier).toContain("id,allocation_id,bucket_key,amount_minor");
+  expect(verifier).toContain("allocation_id:preview.allocationId");
   expect(verifier).toContain("settlement_id:expected.settlementId");
   expect(verifier).toContain("reserve_id:preview.reserveId");
   expect(verifier).toContain("order_id:preview.orderId");
