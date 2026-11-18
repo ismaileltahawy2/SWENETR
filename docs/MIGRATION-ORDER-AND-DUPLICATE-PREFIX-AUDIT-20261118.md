@@ -122,3 +122,8 @@ Added `tests/migration-order-contract.test.ts` (implementation commit `ab0e7ba2d
 ## AI execution-plan dependency cycle guard correction — 2026-11-18
 
 Review of the persisted plan content guard found a recursive CTE defect: its anchor selected the current outer `step` identifier instead of the iterated `root` identifier, and its recursive predicate suppressed repeated nodes before recording a cycle. A valid dependency edge could therefore be rejected, while multi-node cycles were not reliably surfaced. Migration `0208_ai_execution_plan_dependency_cycle_guard.sql` replaces the content guard with a root-correct recursive walk using a JSON-array path and explicit cycle flag. Regression coverage now checks valid acyclic insertion and two-node cycle rejection; the cycle fixture derives its own digest instead of reusing a stale digest. The D1 smoke test inventory includes 0208. The CTE was separately exercised on SQLite 3.46.1; no Bun test, full migration replay, Wrangler D1 run, or CI success is claimed. Full audit: `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+## Migration inventory addendum — 2026-11-18
+
+The earlier count of 214 migration files was the verified inventory before the new forward-only `0208_ai_execution_plan_dependency_cycle_guard.sql` was added. The branch now includes this 0208 migration after 0207; the 214-file count remains a historical baseline, not the current total. Migration 0208's behavior and outstanding verification gates are recorded in `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
