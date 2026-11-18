@@ -161,7 +161,7 @@ done
 # checks below cannot detect stale trigger bodies left by CREATE IF NOT EXISTS.
 ASSOCIATION_CASH_ELIGIBILITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_eligibility_insert';")"
 printf '%s\n' "$ASSOCIATION_CASH_ELIGIBILITY_SQL"
-for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'completed.status = 'fulfilled' ' < 3'; do
+for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" "completed.status = 'fulfilled'" ' < 3'; do
   printf '%s' "$ASSOCIATION_CASH_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: cash Association eligibility guard is missing $REQUIRED_SQL" >&2
     exit 1
