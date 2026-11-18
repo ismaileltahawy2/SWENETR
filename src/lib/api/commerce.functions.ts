@@ -2507,19 +2507,19 @@ async function verifyReferralSettlementMaterialization(
         id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
         currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;referral_distribution_policy_version:string;
       }>(),
-    db.prepare(`SELECT id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
+    db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
       FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
+        id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
         destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
       }>(),
-    db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status
+    db.prepare(`SELECT id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status
       FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
+        id:string;order_id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
         rule_version:string;referral_tree_rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
       }>(),
-    db.prepare(`SELECT id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
+    db.prepare(`SELECT id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
       FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
+        id:string;order_id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
         rule_version:string;eligibility_snapshot:string;status:string;
       }>(),
     db.prepare(`SELECT id,bucket_key,amount_minor,currency,reason,idempotency_key
@@ -2537,18 +2537,19 @@ async function verifyReferralSettlementMaterialization(
     referral_distribution_policy_version:preview.internal.source.order_referral_distribution_policy_version,
   };
   const expectedReclassifications = expected.reclassifications.map((item) => ({
-    id:item.id,component_key:item.componentKey,destination_kind:item.destinationKind,
+    id:item.id,settlement_id:expected.settlementId,allocation_id:preview.allocationId,reserve_id:preview.reserveId,
+    component_key:item.componentKey,destination_kind:item.destinationKind,
     destination_id:item.destinationId,amount_minor:item.amountMinor,currency:item.currency,
     idempotency_key:item.idempotencyKey,
   })).sort((a,b)=>a.id.localeCompare(b.id));
   const expectedTreeRewards = expected.treeRewards.map((item) => ({
-    id:item.id,beneficiary_user_id:item.beneficiaryUserId,child_user_id:item.childUserId,
+    id:item.id,order_id:preview.orderId,beneficiary_user_id:item.beneficiaryUserId,child_user_id:item.childUserId,
     depth_from_root:item.depthFromRoot,amount_minor:item.amountMinor,currency:item.currency,
     rule_version:item.ruleVersion,referral_tree_rule_version:item.referralTreeRuleVersion,ancestry_snapshot:item.ancestrySnapshot,
     attribution_evidence:item.attributionEvidence,status:"held",
   })).sort((a,b)=>a.id.localeCompare(b.id));
   const expectedTransactionRewards = expected.transactionRewards.map((item) => ({
-    id:item.id,beneficiary_merchant_id:item.beneficiaryMerchantId,referred_to_merchant_id:item.referredToMerchantId,
+    id:item.id,order_id:preview.orderId,beneficiary_merchant_id:item.beneficiaryMerchantId,referred_to_merchant_id:item.referredToMerchantId,
     amount_minor:item.amountMinor,currency:item.currency,rule_version:item.ruleVersion,
     eligibility_snapshot:item.eligibilitySnapshot,status:"held",
   })).sort((a,b)=>a.id.localeCompare(b.id));
