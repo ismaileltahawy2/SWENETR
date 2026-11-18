@@ -521,6 +521,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
   let routeIntent: { id: string; original_product_id: string; original_merchant_id: string; receiving_product_id: string; receiving_merchant_id: string; canonical_product_id: string; manufacturing_year: string; route_status: string } | null = null;
+  if (data.stockoutRouteId && !data.journeyId) {
+    return { ok: false as const, message: "يجب إنشاء رحلة موثقة والتحقق من جميع مراحل المسار قبل ربطه بالطلب." };
+  }
   if (data.journeyId && !data.stockoutRouteId) {
     return { ok: false as const, message: "يجب تحديد المسار الأول للرحلة." };
   }
