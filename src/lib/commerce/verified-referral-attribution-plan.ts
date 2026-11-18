@@ -20,7 +20,7 @@ export type VerifiedReferralAttributionInput = {
   /** Persisted fulfillment-time eligibility filter; omitted only for legacy allocations. */
   eligibleHorizontalMerchantIds?: readonly string[];
   /** Both order principals, excluded from every referral beneficiary channel. */
-  excludedPrincipalUserIds?: readonly [string, string];
+  excludedPrincipalUserIds?: readonly string[];
 };
 
 export type VersionedVerifiedReferralAttributionInput = VerifiedReferralAttributionInput & {
@@ -60,9 +60,10 @@ function buildVerifiedReferralAttributionPlanForVersion(
   const verifiedEligibleMerchantIds = horizontalReferrers.map((item) => item.merchantId);
   if (input.excludedPrincipalUserIds !== undefined) {
     const excluded = input.excludedPrincipalUserIds;
-    if (excluded.length !== 2 || excluded.some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)
-      || new Set(excluded).size !== 2) {
-      throw new TypeError("both distinct order principals are required for cross-channel exclusion");
+    if (excluded.length < 1 || excluded.length > 2
+      || excluded.some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)
+      || new Set(excluded).size !== excluded.length) {
+      throw new TypeError("available order principals must be distinct valid identities for cross-channel exclusion");
     }
     const excludedSet = new Set(excluded);
     if (rootToLeafUserIds.some((id) => excludedSet.has(id))
