@@ -511,3 +511,11 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - **REMAINING HARNESS GAP:** review the assertions as a complete shell script and run the migration-backed harness in an available Bun/Wrangler environment; expand populated-fixture coverage for trigger behavior rather than catalog text alone. The 0121 referral aggregate trigger family is covered by `2f80c42f48286e9d21fbd93e3ad25053bb73a796`. None of the new catalog assertions has yet been executed against a migrated D1 instance.
 - **NO LOCAL EXECUTION:** Bun/Wrangler/D1 harness and focused suites were not run. CircleCI status for the latest branch commit is pending, not passed.
 - **NO RUNTIME CHANGE:** this is documentation only; no API, migration, financial policy, order, reserve, reward, route or TAHAWY record changed.
+
+### 13.1 — Referral reserve bucket-cap body assertions — 2026-11-18
+
+- Source-reviewed migration 0121_budget_surplus_referral_remainder_reason.sql and confirmed that trg_commission_reserve_bucket_cap_insert and _update are distinct from the aggregate referral reward/reserve caps.
+- Extended scripts/test-d1-local.sh to assert both final trigger bodies include the allocation bucket limits, the referral Budget Surplus offset, and the new amount; the update assertion also requires exclusion of OLD.id.
+- Commit: 32a0c575e75ffca3691ad1c8cc8ade1531a6925b.
+- NOT EXECUTED: no Bun/Wrangler/D1 run; no claim that the assertions pass against a migrated catalog.
+- NO RUNTIME OR POLICY CHANGE: test harness only; no migrations, business rules, ledgers, or production data changed.
