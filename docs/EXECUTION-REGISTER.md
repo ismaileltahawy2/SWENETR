@@ -1375,3 +1375,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Updated `tests/ai-d1-smoke-contract.test.ts` in commit `7e59330a2350c654bc3ade87cae7498fb673adba` to match the isolated D1 wrapper: fresh temp persistence directory, EXIT cleanup, `--local --persist-to --config`, no remote/preview flags, and required fail-closed guard strings. This corrects the old test assertion that expected the pre-wrapper direct command. Source inspected; test not run.
+
+
+- Added `tests/migration-order-contract.test.ts` (commits `ab0e7ba2dc511aae26d73c6e3796ebd06bd2adac`, `524f229ef4f75a7d2f5a207b57252b4d55377955`) to assert padded numeric migration prefixes and equality between SQLite lexical sort and Wrangler's numeric-prefix/lexical-tie order. This guards future migration naming drift. Source inspected; Bun test not run.
