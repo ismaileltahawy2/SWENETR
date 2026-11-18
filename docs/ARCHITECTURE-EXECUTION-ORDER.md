@@ -1400,3 +1400,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - P0 database-boundary correction: replace the flawed execution-plan recursive dependency CTE via migration 0208. Verify direct SQLite insertion accepts a valid DAG and rejects a multi-node cycle; then run the focused Bun test, full migration replay and exact-head CI. No dispatcher or runtime execution is enabled. Audit: `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
+
+
+- Keep execution-plan resource identity collision-safe across all validation layers. The TypeScript lookup now uses JSON tuple keys and has a regression for colon-containing IDs. Verify focused Bun test and SQLite persistence parity before acceptance. Source `32107bae`, test `37561412`.
