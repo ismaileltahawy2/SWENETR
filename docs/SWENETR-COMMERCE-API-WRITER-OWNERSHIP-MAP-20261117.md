@@ -195,3 +195,110 @@ This section converts the domain map in §7 into a reviewable contract. It is a 
 - **NOT IMPLEMENTED:** typed plan interfaces, domain transaction participants, extracted SQL writers and coordinator refactor.
 - **NOT TESTED:** no test execution or runtime transaction rehearsal is claimed for this specification.
 - **UNCHANGED:** runtime source, migrations, database state, commission/referral policy and financial ledgers.
+
+## 9. updateOrderStatus observed write-set and dependency graph — 2026-11-18
+
+**Source pin:** src/lib/api/commerce.functions.ts blob 226c50f671495775b0522baedd7f6f2c93bd870d, working branch fix/commission-reserve-terminal-states; updateOrderStatus occupies 525 source lines beginning at line 1236 in that blob. Static source trace only, not runtime instrumentation.
+
+### Entry branches and authority
+
+- Request accepts orderId and status ∈ accepted | fulfilled | cancelled. Principal is loaded from session and must have merchant role. Merchant ownership is repeated in SQL predicates.
+- accepted: one D1 batch conditionally updates orders from pending to accepted, appends the accepted order_events row, then runs a NULL-order sentinel that forces a constraint failure unless the exact event and accepted state exist.
+- cancelled: one D1 batch conditionally changes orders from pending/accepted to cancelled, restores products.stock once from cancelled order quantity, appends cancellation event, updates any bound stockout_route_chain_sessions, appends route cancellation event, and ends with a NULL-order sentinel checking exact cancellation and route terminal evidence. No commission allocation is created in this branch.
+- fulfilled: preflight/readback occurs before the write batch; accepted-to-fulfilled is committed with allocation and applicable dependent records in one D1 batch. Already-fulfilled requests take a read-only evidence/reconciliation branch and never recreate ledger rows.
+
+### Fulfillment read/preparation dependencies
+
+1. Read order by (orderId, merchantId), including price, currency, quantity, canonical product, customer identity, commission snapshot fields and referral_tree_rule_version.
+2. Validate buyer-paid commission snapshot with hasValidBuyerPaidCommissionOrderSnapshot; invalid/missing snapshot stops before writes.
+3. For replay, load allocation, route/referral availability, optional V3 enrollment/evidence snapshot, then reconcile allocation components, four held component accruals, referral reserve/reward/surplus conservation, Association minor/TAHAWY recipients and route fulfillment evidence.
+4. For new fulfillment, calculate existing 2.5% gross commission, fixed 50/20/20/10 components and TAHAWY split; load loadOrderReferralChannelAvailability (verified registration ancestry, route intent/session/hops/evidence, orphan counts and horizontal eligibility snapshot).
+5. If V3 fulfillment is enabled, load merchant/customer ancestry and route preflights; all must be authoritative-complete. The V3 batch builder receives the allocation insert, pre-transition statements, transition statement, post-transition statements and immutable route/evidence IDs.
+6. Association candidate discovery reads verified canonical identity, active merchant membership, active/non-deleted exact-canonical product and at least three completed same-product sales. The pure distributor excludes the executing seller and divides integer minor units equally; write statements repeat eligibility predicates.
+
+### Observed fulfillment write-set (direct SQL targets)
+
+| Write target | Observed operation | Ordering / guard evidence |
+|---|---|---|
+| commission_allocations | Insert one per-order allocation and policy/evidence snapshots | First statement; requires same order still accepted, same merchant, same gross basis/canonical identity/referral code, and no prior allocation. Idempotency identity commission:<orderId>. |
+| horizontal_referral_eligibility_decisions | Insert per-merchant route eligibility decisions | Inserted before fulfillment transition; schema guards recheck sales, stock, stockout episode and entitlement limits. |
+| commission_component_accruals | Insert four held TAHAWY component accruals: project, referral_tree, transaction_referral, Association | Inserted before fulfillment transition; binds allocation, order, currency, rule version and deterministic component idempotency key. |
+| orders | accepted → fulfilled | Conditional transition requires merchant, accepted state and just-created allocation. Handler tracks its result index explicitly. |
+| stockout_route_fulfilled_evidence | Insert immutable order/allocation/route/path evidence | Post-transition; only if route intent matches order product, canonical identity, receiving merchant and allocation. |
+| stockout_route_chain_sessions | order_pending → fulfilled | Requires matching persisted route evidence, terminal hop and path snapshot digest. |
+| stockout_route_chain_events | Append fulfilled journey event | Requires fulfilled order/session and matching immutable evidence; stable key journey-fulfilled:<orderId>. |
+| commission_reserves | Hold referral component amount | Inserted only when referral share is positive; no payout/release in this command. |
+| association_pool_rewards | Insert held minor-currency Association rewards | Candidate discovery is advisory; SQL repeats active membership, exact canonical product, verified identity, active listing, seller exclusion and three completed sales. |
+| association_reward_tahawy | Insert held equal-floor TAHAWY Association recipient rows | Repeats product/membership/identity/sales predicates; zero-value rows are skipped. |
+| budget_surplus_tahawy_entries | Insert Association TAHAWY fractional remainder | Only after expected reward count is present; separate component identity and reason. |
+| budget_surplus_entries | Insert Association minor-unit remainder or no-eligible-recipient amount | Requires expected reward count and computes remainder from persisted allocation/rewards; identity-review state can suppress posting. |
+| order_events | Append commission_allocated and final fulfillment guard sentinel | Commission event requires allocation. Final sentinel verifies fulfilled order, exact allocation/event counts, horizontal decisions, referral/Association conservation, four component accruals, route evidence and TAHAWY recipient/remainder counts. |
+
+### Additional read-only replay dependencies
+
+commission_referral_reserve_balances, referral_tree_rewards, transaction_referral_rewards, commission_referral_v3_policy_enrollments, commission_referral_v3_evidence_snapshots, stockout_route_order_intents, stockout_route_chain_sessions, stockout_route_chain_events, stockout_route_fulfilled_evidence, association_pool_rewards, association_reward_tahawy, and budget_surplus_tahawy_entries are read during replay/conservation checks. Their appearance in this handler does not mean this command writes them all.
+
+### Dependency graph
+
+```text
+authenticated merchant + order snapshot
+              |
+              v
+commission snapshot validation
+              |
+              v
+registration ancestry + route/session/hops + horizontal eligibility evidence
+              |
+              +----> optional V3 authoritative preflights
+              |
+              v
+commission + TAHAWY pure calculations
+              |
+              +----> canonical identity / Association candidate discovery
+              |
+              v
+allocation insert
+              |
+              +----> horizontal eligibility decisions
+              +----> four held component accruals
+              |
+              v
+orders accepted -> fulfilled
+              |
+              +----> route fulfilled evidence -> route session -> route event
+              +----> referral reserve hold
+              +----> Association minor rewards / TAHAWY rewards / remainder
+              +----> commission_allocated event
+              |
+              v
+final fail-closed sentinel + one D1 batch result checks
+              |
+              v
+post-commit affected-row checks
+
+Already-fulfilled replay: snapshot -> read-only allocation/evidence/conservation checks -> same result or fail closed.
+Cancellation: order cancellation -> one-time stock restoration -> order event -> route cancellation evidence -> fail-closed sentinel.
+Acceptance: pending -> accepted -> order event -> fail-closed sentinel.
+```
+
+### Extraction boundary decisions
+
+- First safe pure candidates are already separate modules: calculateCommissionMinor / calculateFixedCommissionComponents / distributeAssociationPool in commission-allocation.ts; resolveReferralChannelMinorShares and TAHAWY equivalent in referral-channel-allocation.ts; and existing horizontal eligibility and route attribution helpers. These are pure calculations/evidence transformations, not domain transaction writers.
+- loadOrderReferralChannelAvailability is a read/preparation boundary inside commerce.functions.ts today; it reads referral ancestry and route evidence and invokes horizontal eligibility evidence resolution. Candidate for a read-only Referral/Route application service only after its complete result contract and query ownership are separately captured.
+- allocationInsertSql, horizontal-decision inserts, component-accrual inserts, route evidence/event inserts, reserve insert, Association reward/remainder inserts and final sentinel are inline statement builders today. They are not extracted domain writers.
+- Optional V3 batch builder is a distinct existing composition seam. Its insertion order and transition index must be preserved exactly; do not assume it is equivalent to the legacy statement array without comparing generated batches.
+- Keep cancellation and acceptance as separate state-machine commands in the characterization matrix. Do not refactor them as part of the first fulfillment extraction.
+
+### Open evidence gaps
+
+- Static trace does not prove D1 transaction behavior under concurrent Worker requests; local SQLite evidence and D1 concurrency evidence remain distinct.
+- Affected-row checks after db.batch explicitly inspect allocation insert and fulfillment transition. The rest relies on SQL constraints, sentinel predicates and replay/readback contracts; characterize each expected row count before moving statements.
+- Full helper implementations and all triggers participating in listed tables still need a joined per-table trigger/constraint map before any SQL statement is moved.
+- The success path returns after checking allocation and transition result indexes; the detailed full replay audit is on the already-fulfilled path. Do not describe this as comprehensive post-commit readback of every new reward row on first fulfillment.
+
+### Status
+
+- SOURCE-MAPPED: entry branches, principal/ownership predicates, direct write targets, read dependencies and statement dependency sequence.
+- NOT IMPLEMENTED: no handler extraction or runtime behavior change.
+- NOT TESTED IN THIS PASS: no Bun, SQLite, D1 Worker, hosted D1 or CI run.
+- UNCHANGED: runtime source, SQL migrations, financial policy, order state, reserve, reward, surplus and TAHAWY records.
