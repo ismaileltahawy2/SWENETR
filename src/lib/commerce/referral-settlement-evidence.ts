@@ -59,7 +59,7 @@ export type ReferralSettlementEvidenceBundle = {
 
 export type ValidatedReferralSettlementEvidence =
   | { ok: true; orderId: string; allocationId: string; reserveId: string | null; journeySessionId: string | null; ruleVersion: string; treeWeightingRuleVersion: RegistrationTreeRuleVersion }
-  | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "component_accrual_mismatch" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" };
+  | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "component_accrual_mismatch" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" | "attribution_mismatch" };
 
 const fail = (reason: Exclude<ValidatedReferralSettlementEvidence, { ok: true }>["reason"]): ValidatedReferralSettlementEvidence => ({ ok: false, reason });
 
@@ -79,6 +79,45 @@ export function validateReferralSettlementEvidence(
   if (!["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(order.referralTreeRuleVersion)
     || allocation.referralTreeRuleVersion !== order.referralTreeRuleVersion
     || attribution.treeWeightingRuleVersion !== order.referralTreeRuleVersion) return fail("allocation_mismatch");
+
+  // Principal exclusion is part of the evidence contract, not merely a planner
+  // convenience. A missing or altered exclusion list must never permit either
+  // order principal to re-enter a beneficiary path during replay or audit.
+  const expectedExcludedPrincipals = [
+    order.executingMerchantId,
+    ...(order.customerUserId ? [order.customerUserId] : []),
+  ];
+  const excludedPrincipals = attribution.excludedPrincipalUserIds;
+  if (!Array.isArray(excludedPrincipals)
+    || excludedPrincipals.length !== expectedExcludedPrincipals.length
+    || new Set(excludedPrincipals).size !== excludedPrincipals.length
+    || excludedPrincipals.some((id, index) => id !== expectedExcludedPrincipals[index])) {
+    return fail("attribution_mismatch");
+  }
+  const ancestryPaths = [attribution.ancestry,
+    ...(attribution.merchantAncestry === undefined ? [] : [attribution.merchantAncestry])];
+  for (const path of ancestryPaths) {
+    if (!path || typeof path !== "object" || typeof path.ok !== "boolean") {
+      return fail("attribution_mismatch");
+    }
+    if (path.ok) {
+      if (!Array.isArray(path.rootToLeafUserIds) || !Array.isArray(path.edgeIdsRootToLeaf)
+        || path.rootToLeafUserIds.length === 0
+        || path.rootToLeafUserIds.length !== path.edgeIdsRootToLeaf.length
+        || path.rootToLeafUserIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())
+        || path.edgeIdsRootToLeaf.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())
+        || new Set(path.rootToLeafUserIds).size !== path.rootToLeafUserIds.length
+        || new Set(path.edgeIdsRootToLeaf).size !== path.edgeIdsRootToLeaf.length
+        || path.rootToLeafUserIds.some((id) => excludedPrincipals.includes(id))) {
+        return fail("attribution_mismatch");
+      }
+    } else if (path.reason !== "no_referral_attribution"
+      || path.rootToLeafUserIds.length !== 0
+      || path.edgeIdsRootToLeaf.length !== 0
+      || path.ruleVersions.length !== 0) {
+      return fail("attribution_mismatch");
+    }
+  }
 
   const expectedComponents = new Map([
     ["project", { minor: allocation.projectShareMinor, tahawy: allocation.projectShareTahawy }],
