@@ -1342,3 +1342,8 @@ The source-backed `updateOrderStatus` command boundary and safe extraction contr
 ### Agent-to-domain authority gate — 2026-11-18
 
 Before enabling autonomous commerce or financial effects, apply [AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md](./AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md). Agent identity, capability authorization, approval, effect intent, execution claim and verifier evidence are separate stages; none alone authorizes a business ledger write. Every active effect requires a typed server-only command owned by the target bounded context, exact tenant/resource scope, idempotent transaction boundary, independent evidence, recovery semantics and tests. Keep effects disabled when the bridge is absent.
+
+
+### Agent task runtime delivery proof — 2026-11-18
+
+Before claiming that the agent platform executes tasks, identify and verify the worker runtime and its authenticated dispatch transport. The current source-observed dispatch/claim/start/complete services persist lifecycle state; the inspected Worker scheduled entrypoint runs recovery and secret-quarantine cleanup, not task dispatch or execution. Follow Section 9 of [AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md](./AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md). If an external worker exists, document its deployment/repository/version/owner and prove delivery, lease fencing, result validation, cancellation, crash recovery and replay. Do not build a duplicate worker until the external-runtime question is resolved.
