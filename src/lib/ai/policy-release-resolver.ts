@@ -12,7 +12,7 @@ const capabilitySchema = z.object({
   id: capabilityIdSchema,
   version: z.literal(1),
   domain: z.enum(["catalog", "merchants", "orders", "inventory", "supplier", "platform"]),
-  mode: z.enum(["read", "prepare", "execute"]),
+  mode: z.enum(["read", "prepare"]),
   risk: z.enum(["low", "material", "critical"]),
   scope: z.enum(["public", "same_tenant"]),
   resourceTypes: z.array(resourceTypeSchema).min(1).max(32),
