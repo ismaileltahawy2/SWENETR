@@ -1532,3 +1532,10 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Tightened the future D1 adapter contract: enforce a unique release-ID constraint and inspect bounded cardinality (0/1/2) in one exact-key statement. A single-row `.first()` is insufficient because it can hide duplicate identities.
 - ID, digest and canonical manifest bytes must come from the same read snapshot; duplicate rows fail closed and remain observable. No adapter or DDL was implemented.
+### Factory and active authorization integration plan — 2026-11-18
+
+- Added `docs/AI-POLICY-RELEASE-FACTORY-AUTHORIZATION-INTEGRATION-PLAN-20261118.md`, mapped to the exact current read and supplier-prepare call chains.
+- Confirmed the existing factory and authorization preflight are synchronous V1 paths, while immutable release resolution is asynchronous. V2 therefore requires a separate async factory/authorization path; do not smuggle repository reads into synchronous helpers.
+- Task creation reads one trusted active-release snapshot and stamps the exact release pair. Authorization resolves only the task-pinned pair; it must not reread the current pointer. Existing identity, tenant, role, resource ownership, expiry and read/prepare-only checks remain independent.
+- V2 task persistence is blocked until the task ledger and SQL can atomically bind the exact release pair. Replay/recovery and owner/admin readback must use the stored pair, never the active pointer.
+- Explicit gates remain: owner approval/rejection of the candidate manifest digest; owner decision on revocation semantics; immutable release registry and duplicate-safe adapter; V2 task ledger; route integration and end-to-end test evidence. No runtime/DDL change was made.
