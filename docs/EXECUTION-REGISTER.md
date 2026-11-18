@@ -1575,3 +1575,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Latest documentation additions: comprehensive architecture inventory/priority reset; core architecture evidence matrix; context-registry reconciliation; 38-server-export actor/authorization matrix.
 - The four route-source modules absent from the checked-in generated route tree remain unverified until a canonical build/route generation is run.
 - No Bun test, typecheck, lint, build, Wrangler D1 replay, hosted D1 verification, runtime refactor, migration, financial action, AI dispatch, merge or deployment was performed.
+
+
+### Governance conflict correction — 2026-11-18
+
+- Re-read root `AGENTS.md`, `README.md`, and the current release-gate section of `SWENETR-MASTER-PLAN.md`.
+- Root `AGENTS.md` already contains a top-level SWENETR scope notice that explicitly labels the inherited scroll-scrub/Higgsfield instructions as historical scaffold notes and not authoritative for SWENETR. The apparent conflict is resolved by that notice; retain it and do not delete scaffold files without a dependency review.
+- README and Master Plan are aligned: source migration is incomplete and the current repository is not deployable; the earlier builder deployment is historical and unauthenticated paths were observed.
+- Corrected the comprehensive inventory and architecture governance document so these are not misreported as open contradictions.
+- No source/runtime, schema, migration, tests, finance, AI dispatch or deployment behavior changed.
