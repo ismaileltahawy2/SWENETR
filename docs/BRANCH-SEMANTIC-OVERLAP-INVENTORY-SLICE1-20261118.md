@@ -62,3 +62,28 @@ The migration path is not yet reconciled against `main` in this slice. Do not co
 ## 6. Disposition
 
 This is a source-backed discovery artifact, not a merge recommendation. No source, test, migration, database, branch topology, financial behavior, deployment, or public access was changed. No tests were executed. Continue the next semantic slice with the commerce API's endpoint groups and the referral writer/ledger call graph; keep all financial attribution differences blocked from automatic transfer.
+
+
+## 7. Referral reserve writer and transactional test coverage — follow-up
+
+The architecture branch contains `src/lib/commerce/referral-settlement-writer.ts` (blob `6e44d764b20c11b3fa6ba58dcdfed209bbb009e3`, 33,068 bytes) exporting `settleHeldReferralReserve`. Its observed dependencies include `executeD1BatchWithReadback`, verified attribution loading, and bulk settlement SQL construction. The writer's full control flow still requires a focused line-by-line review before any behavior is called accepted.
+
+The SQLite writer test comparison is materially different:
+
+| Ref | Blob SHA | Bytes | Named test cases observed |
+|---|---|---:|---:|
+| `main` | `7462952983aaef8028e3a3d7a2e145a4b485e2ce` | 7,919 | 4 |
+| Architecture | `763fe1370ace3d3b0ea0c214e2dd1e16f208ad9e` | 25,866 | 10 |
+
+Both observed suites cover atomic settlement to private Budget Surplus, same-key idempotency, rollback after a final audit insert failure, lost-ack readback, and rejection of non-merchant/non-owner actors. Architecture-only named cases additionally cover a confirmed pre-commit race and attribution rebuild, concurrent same-allocation attempts, reward-insert rollback, merchant-ancestry-only vertical rewards (customer ancestry ignored), full 53-beneficiary path materialization, and rejection at 54 beneficiaries.
+
+**Risk: critical.** These are writer/ledger correctness controls, not cosmetic test differences. Any selective integration must preserve atomic conservation, stable idempotency, exact readback after ambiguous acknowledgement, actor/ownership authorization, race handling, and all-or-nothing reward projection. No test was run in this review.
+
+A current-ref lookup of `src/lib/commerce/referral-settlement-writer.ts` on `main` returned NOT_FOUND, while the `main` writer test file references that import. This is an unresolved path/ref observation, not proof that the main branch is broken; resolve the exact main HEAD and file tree before drawing a source-completeness conclusion.
+
+## 8. Updated next slice
+
+1. Inspect the full architecture writer and its SQL builder/attribution loader as one vertical path, including every statement, guard, retry branch, and post-commit readback.
+2. Resolve the main-ref writer path observation against its exact branch HEAD and compare its writer implementation and migration dependencies if present.
+3. Map the writer's source tables, reserve states, destination ledgers, audit rows, and rollback constraints to migration definitions on both refs.
+4. Only then prepare a per-invariant transfer map. No code or financial behavior transfer is authorized by this inventory.
