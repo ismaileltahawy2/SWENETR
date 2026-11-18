@@ -1,3 +1,11 @@
+## 2026-11-18 — Fail-closed referral settlement audit reconciliation
+
+- Extracted the owner audit's aggregate reserve/reclassification checks into a pure helper with safe-integer, overflow, component-identity, reserve-state, held-reward, and conservation guards.
+- Added focused tests for valid component subtotals and invalid/corrupted audit inputs.
+- The API continues to verify the complete immutable settlement header and destination snapshots before aggregate reconciliation.
+- Commits: `37daf61`, `bd0e737`, `6f2d8fd`, `40d02c6`.
+- Status: CODED / NOT TESTED locally; CI remains required.
+
 ## 2026-11-18 — Referral settlement replay and owner-audit contracts
 
 - Added security-contract tests for owner-only settlement replay, incomplete-settlement rejection, committed-repeat read-back verification, and held-only financial boundaries.
