@@ -1,4 +1,5 @@
 import {
+  MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES,
   resolveVerifiedReferralAncestry,
   type ReferralTreeEdgeFact,
   type VerifiedReferralAncestry,
@@ -21,8 +22,6 @@ export type ReferralEdgeReader = {
   prepare(sql: string): D1Statement;
 };
 
-const MAX_ANCESTRY_DEPTH = 64;
-
 /**
  * Loads only the requested customer's persisted ancestry chain, including all
  * statuses. A missing or invalid sentinel edge fails closed; this function never
@@ -44,7 +43,9 @@ export async function loadVerifiedReferralAncestry(
   const visited = new Set<string>([saleCustomerUserId]);
   let cursor = saleCustomerUserId;
 
-  for (let depth = 0; depth < MAX_ANCESTRY_DEPTH; depth += 1) {
+  // One additional terminal query proves the chain is complete. A longer chain
+  // fails closed at the operational budget; it is never silently truncated.
+  for (let depth = 0; depth <= MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES; depth += 1) {
     let rows: ReferralEdgeRow[];
     try {
       const response = await db.prepare(
@@ -82,6 +83,13 @@ export async function loadVerifiedReferralAncestry(
         rootToLeafUserIds: [],
         edgeIdsRootToLeaf: [],
         ruleVersions: [],
+      };
+    }
+
+    if (depth === MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES) {
+      return {
+        ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [], ruleVersions: [],
       };
     }
 
