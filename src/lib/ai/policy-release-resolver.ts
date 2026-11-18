@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const nonEmpty = z.string().min(1).max(128);
-const policyReleaseIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\s\\S])/).max(128);
+const policyReleaseIdSchema = z.string().min(1).max(128).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine((value) => value.trim() === value);
 const roleSchema = z.enum(["customer", "merchant", "supplier"]);
 const capabilitySchema = z.object({
   id: nonEmpty,
@@ -86,7 +86,7 @@ export type PolicyCapabilityResolution =
   | { ok: false; reason: "release_unresolved" | "capability_not_found" };
 
 const POLICY_DIGEST_DOMAIN = "SWENETR-AI-POLICY-RELEASE\nv1\n";
-const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}(?![\\s\\S])/;
+const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 
 function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
