@@ -657,3 +657,55 @@ test("V3 rejects either order principal from every vertical and horizontal benef
     horizontalPoolTahawy: 90n,
   })).toThrow(/neither order principal/);
 });
+
+test("V3 applies the unbounded 1:2:4:8 geometric policy to every existing vertical role path", () => {
+  const orderEvidence = evidence();
+  const merchantIds = ["m-root", "m-level-2", "m-level-3", "m-nearest"];
+  const customerIds = ["c-root", "c-level-2", "c-level-3", "c-nearest"];
+  orderEvidence.verticalMerchant = {
+    ...orderEvidence.verticalMerchant,
+    evidenceIds: ["m-edge-1", "m-edge-2", "m-edge-3", "m-edge-4"],
+    beneficiaryIds: merchantIds,
+  };
+  orderEvidence.verticalCustomer = {
+    ...orderEvidence.verticalCustomer,
+    evidenceIds: ["c-edge-1", "c-edge-2", "c-edge-3", "c-edge-4"],
+    beneficiaryIds: customerIds,
+  };
+  const merchantRecipients = merchantIds.map((id, depthFromRoot) => ({ id, depthFromRoot }));
+  const customerRecipients = customerIds.map((id, depthFromRoot) => ({ id, depthFromRoot }));
+
+  const minor = buildReferralV3SettlementPlan({
+    orderEvidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients: merchantRecipients,
+    verticalCustomerRecipients: customerRecipients,
+    horizontalMerchantRecipients: [],
+    verticalPoolMinor: 3000,
+    horizontalPoolMinor: 0,
+  });
+  expect(minor.lines.filter((line) => line.subpath === "vertical_merchant")
+    .map((line) => [line.depthFromRoot, line.amountMinor]))
+    .toEqual([[0, 100], [1, 200], [2, 400], [3, 800]]);
+  expect(minor.lines.filter((line) => line.subpath === "vertical_customer")
+    .map((line) => [line.depthFromRoot, line.amountMinor]))
+    .toEqual([[0, 100], [1, 200], [2, 400], [3, 800]]);
+  expect(minor.totalAccountedMinor).toBe(3000);
+
+  const tahawy = buildReferralV3SettlementPlanTahawy({
+    orderEvidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients: merchantRecipients,
+    verticalCustomerRecipients: customerRecipients,
+    horizontalMerchantRecipients: [],
+    verticalPoolTahawy: 3000n,
+    horizontalPoolTahawy: 0n,
+  });
+  expect(tahawy.lines.filter((line) => line.subpath === "vertical_merchant")
+    .map((line) => [line.depthFromRoot, line.amountTahawy]))
+    .toEqual([[0, "100"], [1, "200"], [2, "400"], [3, "800"]]);
+  expect(tahawy.lines.filter((line) => line.subpath === "vertical_customer")
+    .map((line) => [line.depthFromRoot, line.amountTahawy]))
+    .toEqual([[0, "100"], [1, "200"], [2, "400"], [3, "800"]]);
+  expect(tahawy.totalAccountedTahawy).toBe("3000");
+});
