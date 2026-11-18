@@ -91,7 +91,7 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
-  test("rejects unknown fields rather than silently accepting privilege-bearing extras", () =>
+  test("rejects unknown fields rather than silently accepting privilege-bearing extras", () => {
     expect(aiTaskEnvelopeSchema.safeParse({ ...task, isOwner: true }).success).toBe(false);
   });
 
