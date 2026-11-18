@@ -98,3 +98,12 @@ The current script adds fail-closed source guards requiring every discovered Wra
 ## Current CI observation after harness guard hardening
 
 Exact branch HEAD at the time of this review is `5bb96ecbfe0bd934bc0aa9d115e89652b971def3` before the latest harness-guard commit. Its combined status is `ci/circleci: verify = pending`; GitHub Actions returned no workflow runs. The new harness-guard commit has not yet been checked for CI status. Do not treat pending as a pass.
+
+
+## Wrangler ordering implementation cross-check — 2026-11-18
+
+The repository pins Wrangler `4.151.1` in `package.json` and `bun.lock`. The exact upstream source at tag `wrangler@4.151.1`, `packages/workers-utils/src/d1-migrations.ts`, shows that `getD1MigrationFiles()` returns paths sorted by `compareMigrationPaths()`. The comparator orders by leading numeric prefix and uses lexical order as a tie-breaker for equal prefixes. This is distinct from the older filesystem-enumeration behavior described in workers-sdk issue #13568, which was fixed in Wrangler 4.80.0 and later.
+
+All 214 current SWENETR migration filenames have exactly four zero-padded numeric prefix digits. A direct comparison of the current directory names shows that Wrangler's numeric-prefix-plus-lexical-tie ordering produces exactly the same sequence as the SQLite fixture's full-filename lexical `.sort()` (214/214 equal; no mismatches). Therefore the duplicate numeric prefixes do not create a runner-vs-fixture ordering divergence in this repository's current filename set. The remaining risk is semantic dependency correctness and actual D1 execution, not an ordering-algorithm mismatch.
+
+Evidence: upstream pinned source URL: https://github.com/cloudflare/workers-sdk/blob/wrangler%404.151.1/packages/workers-utils/src/d1-migrations.ts ; issue/fix history: https://github.com/cloudflare/workers-sdk/issues/13568 . The current repository pin and filename set were inspected directly. No migration runner was executed.
