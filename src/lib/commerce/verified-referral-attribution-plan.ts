@@ -14,7 +14,10 @@ export type VerifiedReferralAttributionInput = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
+  /** Customer-side ancestry retained under the legacy property name. */
   ancestry: VerifiedReferralAncestry;
+  /** Optional merchant-side ancestry activates the consolidated dual-vertical planner. */
+  merchantAncestry?: VerifiedReferralAncestry;
   /** Ordered facts loaded from the same fulfilled order's persisted journey. */
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
   /** Persisted fulfillment-time eligibility filter; omitted only for legacy allocations. */
@@ -42,6 +45,17 @@ function buildVerifiedReferralAttributionPlanForVersion(
   const rootToLeafUserIds = input.ancestry.ok
     ? input.ancestry.rootToLeafUserIds
     : [];
+  let merchantRootToLeafUserIds: readonly string[] | undefined;
+  if (input.merchantAncestry !== undefined) {
+    if (!input.merchantAncestry || typeof input.merchantAncestry !== "object"
+      || typeof input.merchantAncestry.ok !== "boolean"
+      || (!input.merchantAncestry.ok && input.merchantAncestry.reason !== "no_referral_attribution")) {
+      throw new TypeError("merchant-side ancestry is unverified or invalid and cannot be settled");
+    }
+    merchantRootToLeafUserIds = input.merchantAncestry.ok
+      ? input.merchantAncestry.rootToLeafUserIds
+      : [];
+  }
   // Ordinary fulfilled orders have no stockout journey. An empty persisted-hop
   // set means no horizontal beneficiaries; a non-empty set must pass the full
   // ordered-chain validator.
@@ -67,6 +81,7 @@ function buildVerifiedReferralAttributionPlanForVersion(
     }
     const excludedSet = new Set(excluded);
     if (rootToLeafUserIds.some((id) => excludedSet.has(id))
+      || (merchantRootToLeafUserIds ?? []).some((id) => excludedSet.has(id))
       || verifiedEligibleMerchantIds.some((id) => excludedSet.has(id))) {
       throw new TypeError("neither order principal may receive a vertical or horizontal referral reward");
     }
@@ -76,7 +91,12 @@ function buildVerifiedReferralAttributionPlanForVersion(
     allocationReferralShareMinor: input.allocationReferralShareMinor,
     referralTreeShareMinor: input.referralTreeShareMinor,
     transactionReferralShareMinor: input.transactionReferralShareMinor,
-    verifiedRootToLeafUserIds: rootToLeafUserIds,
+    ...(merchantRootToLeafUserIds === undefined
+      ? { verifiedRootToLeafUserIds: rootToLeafUserIds }
+      : {
+          verifiedMerchantRootToLeafUserIds: merchantRootToLeafUserIds,
+          verifiedCustomerRootToLeafUserIds: rootToLeafUserIds,
+        }),
     verifiedEligibleMerchantIds,
     treeWeightingRuleVersion,
   };
