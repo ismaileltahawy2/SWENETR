@@ -181,3 +181,62 @@ A journey is not ACCEPTED until:
 7. Convert each missing journey into an ordered roadmap item with evidence and approval gates.
 
 **No route, role, integration, payment, payout, provider action, public release or production configuration was activated by this document.**
+
+
+## 7. Follow-up route-to-journey discrepancy review — 2026-11-18
+
+**Scope:** source inspection of `src/routes/login.tsx`, `src/routes/account.tsx`, `src/routes/dashboard.tsx`, `src/routes/index.tsx` and `src/lib/api/commerce.functions.ts` on the GitHub development branch. This is not Trade parity evidence.
+
+### 7.1 Supplier registration is enabled before a supplier journey exists
+
+Observed:
+- `login.tsx` offers Customer, Merchant and Supplier as selectable registration roles.
+- `registerAccount` accepts all three roles and persists the selected role in `users.role`.
+- Successful supplier registration redirects to `/`; subsequent login also redirects supplier accounts to `/`.
+- The inspected route inventory has no supplier workspace, supplier onboarding, business/document verification, supplier offer management, sourcing request or supplier fulfillment journey.
+- The role journey specification already marks supplier/business as PLANNED / NOT PROVEN.
+
+Risk/impact: the UI accepts a supplier role without explaining that supplier operations are not yet available. This creates a misleading account expectation; it is not evidence of unauthorized data access.
+
+Required target behavior:
+1. Until supplier onboarding and operational routes are accepted, label supplier registration as planned/not yet available or gate it explicitly; do not silently create an operational-looking supplier account.
+2. If supplier registration is intentionally retained for early identity capture, provide a clear pending/unverified status and a non-operational landing page.
+3. Do not grant merchant commands or merchant dashboard access to supplier accounts.
+4. Define document requirements, verification authority, beneficial-owner handling, supplier lifecycle and sourcing contracts before enabling supplier operations.
+
+### 7.2 Customer account links to an internal reviewer surface
+
+Observed:
+- `account.tsx` customer navigation includes a direct link to `/agent-approvals`.
+- The agent approval/reviewer route is an internal reviewer surface with separate reviewer-grant authorization; it is not part of the customer account journey.
+
+Risk/impact: this is a role-navigation/IA mismatch. The server-side reviewer authorization remains authoritative; the visible link alone does not grant review access.
+
+Required target behavior: remove the reviewer link from customer navigation. Expose reviewer navigation only from an authenticated reviewer/owner workspace after the route's server-derived reviewer authorization has succeeded.
+
+### 7.3 Restock command exists but merchant dashboard does not expose it
+
+Observed:
+- `commerce.functions.ts` exports `restockMerchantProduct`, which validates merchant ownership, quantity, idempotency and writes a restock event while updating stock/closing the stockout episode.
+- `dashboard.tsx` imports neither `restockMerchantProduct` nor a restock action, and its inspected UI source has no restock operation.
+- The merchant dashboard imports product create/delete, order status, stockout referrals, notification and route history functions.
+
+Risk/impact: the domain command exists but the observed merchant UI does not expose the corresponding restock journey. A merchant may be unable to close a stockout episode through the current dashboard even though the server command exists.
+
+Required target behavior: add an explicit restock flow only after its command contract is checked against the stockout route policy, with positive integer quantity, fresh idempotency key per intentional action, visible before/after stock, restock event and route episode outcome. Do not implement stock adjustment by reusing product creation or direct client-side stock edits.
+
+### 7.4 Customer account remains preferences-only
+
+Confirmed: `account.tsx` reads account identity and display-currency preference, saves that preference and logs out. It does not import an order-history/detail query, return/dispute/refund command or customer order-status reader. The earlier customer journey gap remains open.
+
+### 7.5 Prioritized UI/role gap order
+
+| Priority | Gap | Safe next action | Acceptance evidence |
+|---|---|---|---|
+| P1 | Customer sees internal reviewer navigation | Remove link from customer account; reviewer nav only in authorized internal surface | Route/UI test plus unauthorized reviewer transport test |
+| P1 | Supplier registration has no operational journey | Explicitly gate or label as pending; retain no implied supplier functionality | Registration/redirect tests and supplier lifecycle specification |
+| P1 | Restock command is not reachable from merchant dashboard | Design and wire explicit restock UX to existing command | Merchant ownership, idempotency, stock/route episode and audit tests |
+| P1 | Customer order history/detail absent | Define customer-owned query and UI states | Ownership, privacy, pagination, order status and replay tests |
+| P2 | Store OS/POS and channel management absent | Keep out of current capability claims; design after inventory/order contracts | Cross-channel stock/order consistency contract |
+
+**No code change is made by this review.** The route files are GitHub development-target evidence only; do not port these changes to the primary Trade source before source parity and adoption approval.
