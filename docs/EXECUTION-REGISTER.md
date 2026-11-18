@@ -1593,3 +1593,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - CircleCI `ci/circleci: verify` was `pending` on that exact HEAD. This is not a pass.
 - Current completed documentation work includes the comprehensive inventory, evidence matrix, provisional context registry reconciliation, all-38 export authorization matrix, and correction of the resolved AGENTS/README/Master Plan scope issue.
 - No tests, typecheck, lint, build, Wrangler D1 replay, hosted D1 verification, source/runtime changes, migration, merge, deployment or public release were performed.
+
+
+### 38-export direct SQL and delegated writer map — 2026-11-18
+
+- Added `docs/SWENETR-38-SERVER-EXPORT-DIRECT-SQL-AND-DELEGATED-WRITE-MAP-20261118.md`.
+- Re-scanned all 38 exported server-function bodies in source blob `2d787526d320582e9b404977b825fc8c76ab94d2`; recorded direct read/write table references and delegated query/writer owners.
+- Identified the key distinction between inline DML and delegated writes: replenishment quantity is changed by migration 0172's trigger after immutable restock-event insertion; held referral reserve settlement, FX conversion and AI approval are delegated to their respective writer/ledger helpers.
+- Confirmed the primary inline multi-owner transactions remain `placeOrder`, `updateOrderStatus` and `createStockoutReferral`; no refactor is authorized until each transaction's owner contracts, triggers and recovery guarantees are proven.
+- Next evidence pass: helper SQL/actor predicates/idempotency/readback; read-model DTO source predicates; then migration linkage. No source code or tests changed; no tests run.
