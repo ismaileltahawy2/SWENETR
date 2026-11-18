@@ -1488,3 +1488,5 @@ Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resol
 
 Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. It separates append-only manifest content, append-only owner approval evidence, append-only lifecycle events and the mutable current pointer. It defines the exact ID+digest activation transaction, task-factory single-snapshot rule, no-pointer reads for existing tasks, V1 historical isolation, Mission DAG separation and D1 integrity/replay test gates. The revocation effect on already-created/in-flight tasks is explicitly left for owner decision. No DDL or runtime behavior changed.
 
+- Hardened capability lookup against structurally forged success objects: only release objects issued by a successful resolver call are accepted (module-private WeakSet); added a negative test. Not executed yet.
+
