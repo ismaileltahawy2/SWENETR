@@ -3,6 +3,7 @@ import {
   agentDelegationEnvelopeSchema,
   aiTaskEnvelopeSchema,
   aiTaskEnvelopeV2Schema,
+  aiTaskEnvelopeVersionedSchema,
   canTransitionAiTask,
   isTerminalAiTaskState,
 } from "../src/lib/ai/task-contract";
@@ -68,6 +69,14 @@ describe("SWENETR AI task contracts", () => {
     const { policyReleaseId: _release, ...missingRelease } = taskV2;
     expect(aiTaskEnvelopeV2Schema.safeParse(missingRelease).success).toBe(false);
     expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, privileged: true }).success).toBe(false);
+  });
+
+  test("versioned parser accepts exact V1 and V2 envelopes and rejects unsupported versions", () => {
+    expect(aiTaskEnvelopeVersionedSchema.safeParse(task).success).toBe(true);
+    expect(aiTaskEnvelopeVersionedSchema.safeParse(taskV2).success).toBe(true);
+    expect(aiTaskEnvelopeVersionedSchema.safeParse({ ...taskV2, schemaVersion: 3 }).success).toBe(false);
+    expect(aiTaskEnvelopeVersionedSchema.safeParse({ ...taskV2, schemaVersion: "2" }).success).toBe(false);
+    expect(aiTaskEnvelopeVersionedSchema.safeParse({ ...taskV2, policyVersion: "policy-v1" }).success).toBe(false);
   });
 
   test("preserves V1 parsing without coercion when V2 is introduced", () => {
