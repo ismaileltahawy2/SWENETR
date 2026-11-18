@@ -1095,11 +1095,23 @@ async function loadOrderReferralChannelAvailability(
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
 ): Promise<ReferralChannelAvailabilityEvidence> {
-  const ancestry = order.customer_user_id
-    ? await loadVerifiedReferralAncestry(db,order.customer_user_id)
-    : resolveOrderReferralAncestry(null,[]);
-  const ancestryValid = ancestry.ok || ancestry.reason === "no_referral_attribution";
-  const treeAvailable = ancestry.ok && ancestry.rootToLeafUserIds.length > 0;
+  const orderStatus = expectedJourneyStatus === "order_pending" ? "pending" : "fulfilled";
+  const [merchantRolePath, customerRolePath] = await Promise.all([
+    loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus),
+    order.customer_user_id
+      ? loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)
+      : Promise.resolve(null),
+  ]);
+  const merchantAncestry = merchantRolePath
+    ? toVerifiedRoleAncestry(merchantRolePath)
+    : resolveOrderReferralAncestry(null, []);
+  const customerAncestry = customerRolePath
+    ? toVerifiedRoleAncestry(customerRolePath)
+    : resolveOrderReferralAncestry(null, []);
+  const ancestryValid = (merchantAncestry.ok || merchantAncestry.reason === "no_referral_attribution")
+    && (customerAncestry.ok || customerAncestry.reason === "no_referral_attribution");
+  const treeAvailable = (merchantAncestry.ok && merchantAncestry.rootToLeafUserIds.length > 0)
+    || (customerAncestry.ok && customerAncestry.rootToLeafUserIds.length > 0);
   const [intentResult,orphanResult] = await Promise.all([
     db.prepare(`SELECT i.id AS intent_id,i.route_id AS intent_route_id,i.order_id,i.journey_id,
         i.terminal_hop_id AS intent_terminal_hop_id,i.path_snapshot_sha256 AS intent_snapshot_sha256,
