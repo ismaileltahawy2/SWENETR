@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
-function createMigratedDatabase() {
+function createMigratedDatabase(stopBeforeMigration?: string) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
@@ -13,6 +13,7 @@ function createMigratedDatabase() {
     .sort();
 
   for (const file of files) {
+    if (file === stopBeforeMigration) break;
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
@@ -3237,6 +3238,79 @@ test("migration 0246 rejects reusing an existing Budget Surplus destination acro
     expect(db.query(
       "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-0246-reuse-attempt'",
     ).get()).toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("migration 0245 preserves populated route notifications and their read state", () => {
+  const db = createMigratedDatabase("0245_general_notifications_with_scoped_stockout_audit.sql");
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-0245-receiver", "0245 Receiving Merchant", "0245-receiver@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
+      .run("canonical-0245-product", "0245 Brand", "0245 Model", "new", "0245-brand-model-new", "verified", "2026-11-18T00:00:00Z");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
+      .run("product-0245-origin", "merchant-reserve-test", "0245 Origin", 1000, 0, "canonical-0245-product", "active");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
+      .run("product-0245-receiver", "merchant-0245-receiver", "0245 Receiver", 1000, 5, "canonical-0245-product", "active");
+    db.query("INSERT INTO stockout_referral_routes (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("route-0245-populated", "product-0245-origin", "merchant-reserve-test", "product-0245-receiver", "merchant-0245-receiver", "canonical-0245-product", "2026", 3, 1, 0, 1, "route-key-0245-populated");
+
+    const insertNotification = db.query(
+      "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message,created_at,read_at) VALUES (?,?,?,?,?,?,?,?)",
+    );
+    insertNotification.run("notification-0245-origin", "merchant-reserve-test", "stockout_referral", "route-0245-populated", "Origin notice", "Stockout route created", "2026-11-18T09:00:00Z", "2026-11-18T09:05:00Z");
+    insertNotification.run("notification-0245-receiver", "merchant-0245-receiver", "stockout_referral", "route-0245-populated", "Receiver notice", "A route was referred to your store", "2026-11-18T09:00:00Z", null);
+
+    const migration = readFileSync(
+      join(new URL("../migrations/", import.meta.url).pathname, "0245_general_notifications_with_scoped_stockout_audit.sql"),
+      "utf8",
+    );
+    applyTestMigration(db, "0245_general_notifications_with_scoped_stockout_audit.sql", migration);
+
+    expect(db.query(
+      "SELECT id,user_id,kind,route_id,title,message,created_at,read_at FROM user_notifications ORDER BY id",
+    ).all()).toEqual([
+      {
+        id: "notification-0245-origin",
+        user_id: "merchant-reserve-test",
+        kind: "stockout_referral",
+        route_id: "route-0245-populated",
+        title: "Origin notice",
+        message: "Stockout route created",
+        created_at: "2026-11-18T09:00:00Z",
+        read_at: "2026-11-18T09:05:00Z",
+      },
+      {
+        id: "notification-0245-receiver",
+        user_id: "merchant-0245-receiver",
+        kind: "stockout_referral",
+        route_id: "route-0245-populated",
+        title: "Receiver notice",
+        message: "A route was referred to your store",
+        created_at: "2026-11-18T09:00:00Z",
+        read_at: null,
+      },
+    ]);
+
+    db.query("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message,created_at) VALUES (?,?,?,?,?,?,?)")
+      .run("notification-0245-general", "customer-reserve-test", "order_update", null, "Order update", "Your order changed", "2026-11-18T09:10:00Z");
+    db.query("UPDATE user_notifications SET read_at='2026-11-18T09:11:00Z' WHERE id='notification-0245-general'").run();
+    expect(db.query("SELECT kind,route_id,read_at FROM user_notifications WHERE id='notification-0245-general'").get())
+      .toEqual({ kind: "order_update", route_id: null, read_at: "2026-11-18T09:11:00Z" });
+
+    expect(() => db.query("UPDATE user_notifications SET message='tampered' WHERE id='notification-0245-origin'").run())
+      .toThrow(/stockout notification audit/);
+    expect(() => db.query("DELETE FROM user_notifications WHERE id='notification-0245-origin'").run())
+      .toThrow(/stockout notification audit/);
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_user_notifications_inbox'").get())
+      .toEqual({ name: "idx_user_notifications_inbox" });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-0245-populated'").run();
+    expect(db.query("SELECT route_status FROM stockout_referral_routes WHERE id='route-0245-populated'").get())
+      .toEqual({ route_status: "restock_notified" });
   } finally {
     db.close();
   }
