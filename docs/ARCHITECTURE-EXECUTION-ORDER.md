@@ -17,8 +17,8 @@ The comprehensive inventory, core evidence matrix and context-registry reconcili
 3. Close monetary read-model provenance: merchant sales and owner Budget Surplus totals group by currency + precision (and bucket where applicable), but source/descendant contexts still lack immutable definition release ID. Persisted dashboard and owner totals already use the precision-aware formatter; do not re-open formatting as a current defect. Preserve unknown legacy contexts and do not infer release IDs.
 4. Keep non-empty TAHAWY account read fail-closed until trusted release IDs can be proven for historical source rows; the pure summarizer already requires the full tuple.
 5. Map dashboard response DTO consumers and minimize unused customer phone/address fields. The current dashboard UI renders customer name but not phone/address; the query still returns all three through `orders.*`.
-5. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
-6. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
+6. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
+7. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
 
 ## Non-negotiable project guardrails
 
