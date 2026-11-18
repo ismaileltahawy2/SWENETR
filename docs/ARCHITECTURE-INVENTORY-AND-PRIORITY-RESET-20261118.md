@@ -530,3 +530,14 @@ Added unit coverage for valid independent component totals and rejection of rese
 
 Relevant commits: `37daf61`, `bd0e737`, `6f2d8fd`, `40d02c6`, `3684df8`.
 Status: CODED / NOT TESTED locally; CI execution remains required.
+
+
+
+### 11.31 Explicit order-principal exclusion in settlement evidence — 2026-11-18
+
+Strengthened `validateReferralSettlementEvidence` so the evidence contract itself requires an exact, ordered exclusion list containing the executing merchant and, when present, the customer. The validator now rejects a missing, incomplete, duplicated, or altered principal-exclusion list before building the entitlement plan. It also rejects verified ancestry that is malformed, repeats beneficiary/edge identities, or contains either excluded order principal.
+
+Added focused tests for omitted/partial principal exclusions, customer re-entry into a vertical beneficiary chain, and duplicate ancestry identities. Production evidence loading already supplies the exact order principals; this change makes that invariant explicit at the validation boundary instead of relying only on downstream planner checks.
+
+Relevant commits: `6f45128` (validator), `7d8f238` (tests), `68f181f` (type-safe missing-evidence fixture).
+Status: CODED / NOT TESTED locally. Exact-head CI remains pending; no live D1/API end-to-end result is claimed. No policy, rate, reserve, ledger, payout, migration, or historical snapshot changed.
