@@ -19,6 +19,8 @@ export type VerifiedReferralAttributionInput = {
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
   /** Persisted fulfillment-time eligibility filter; omitted only for legacy allocations. */
   eligibleHorizontalMerchantIds?: readonly string[];
+  /** Both order principals, excluded from every referral beneficiary channel. */
+  excludedPrincipalUserIds?: readonly [string, string];
 };
 
 export type VersionedVerifiedReferralAttributionInput = VerifiedReferralAttributionInput & {
@@ -56,6 +58,18 @@ function buildVerifiedReferralAttributionPlanForVersion(
     horizontalReferrers = horizontalReferrers.filter((referrer) => eligibleIds.has(referrer.merchantId));
   }
   const verifiedEligibleMerchantIds = horizontalReferrers.map((item) => item.merchantId);
+  if (input.excludedPrincipalUserIds !== undefined) {
+    const excluded = input.excludedPrincipalUserIds;
+    if (excluded.length !== 2 || excluded.some((id) => typeof id !== "string" || !id.trim() || id.trim() !== id)
+      || new Set(excluded).size !== 2) {
+      throw new TypeError("both distinct order principals are required for cross-channel exclusion");
+    }
+    const excludedSet = new Set(excluded);
+    if (rootToLeafUserIds.some((id) => excludedSet.has(id))
+      || verifiedEligibleMerchantIds.some((id) => excludedSet.has(id))) {
+      throw new TypeError("neither order principal may receive a vertical or horizontal referral reward");
+    }
+  }
 
   const versionedInput: VersionedReferralSettlementPlanInput = {
     allocationReferralShareMinor: input.allocationReferralShareMinor,
