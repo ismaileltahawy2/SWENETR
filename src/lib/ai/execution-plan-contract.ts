@@ -104,13 +104,16 @@ export async function validateAiExecutionPlan(
     return { accepted: false, reason: "plan_outside_task_window" };
   }
 
-  const resources = new Map(task.resourceScope.map((resource) => [`${resource.type}:${resource.id}`, resource]));
+  const resourceLookupKey = (type: string, id: string): string => JSON.stringify([type, id]);
+  const resources = new Map(task.resourceScope.map((resource) => [
+    resourceLookupKey(resource.type, resource.id), resource,
+  ]));
   const taskCapabilities = new Set(task.capabilityIds);
   const steps = new Map(plan.steps.map((step) => [step.stepId, step]));
   if (steps.size !== plan.steps.length) return { accepted: false, reason: "invalid_plan" };
 
   for (const step of plan.steps) {
-    const resource = resources.get(`${step.resourceType}:${step.resourceId}`);
+    const resource = resources.get(resourceLookupKey(step.resourceType, step.resourceId));
     if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
     const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === step.capabilityId);
     if (!capability) return { accepted: false, reason: "unknown_capability" };
