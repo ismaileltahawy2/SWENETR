@@ -75,7 +75,7 @@ test("held referral settlement audit rejects unknown component identities", () =
   expect(reconcileHeldReferralSettlement({
     ...valid,
     reclassifications: [
-      { component_key: "other" as "referral_tree", amount_minor: 400 },
+      { component_key: "other" as unknown as "referral_tree", amount_minor: 400 },
     ],
   })).toBeNull();
 });
