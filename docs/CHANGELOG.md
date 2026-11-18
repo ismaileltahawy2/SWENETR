@@ -1,3 +1,9 @@
+## 2026-11-18 — Exact-HEAD CI failure gate
+
+- Refreshed CI on HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`: CircleCI verify reports `failure`; no GitHub Actions run and no GitHub check-run details are available. The connected status endpoint does not expose the failure summary/log, so root cause is unknown and is not attributed to a particular code change.
+- Bun is unavailable in the current execution environment. New tests remain unexecuted locally; implementation acceptance is blocked until logs are inspected or exact-HEAD CI passes.
+- Recorded in architecture inventory section 11.34. No additional source or financial state changed.
+
 ## 2026-11-18 — V2 snapshot ancestry cycle guard
 
 - Added a structural cycle check over the complete root-to-leaf identity sequence and a regression proving cyclic ancestry is rejected.
