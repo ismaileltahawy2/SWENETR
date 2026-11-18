@@ -218,3 +218,40 @@ test("migration 0248 applies after the complete migration chain and installs V2 
     db.close();
   }
 });
+
+
+test("V2 snapshot rejects a cyclic path even when each edge is individually well formed", async () => {
+  const cyclic = {
+    ...input.merchantPath,
+    edgeFactsRootToLeaf: [
+      {
+        id: "edge-root",
+        parentUserId: "merchant-1",
+        childUserId: "merchant-parent",
+        ruleVersion: "referral-tree-v1-parent-half-child",
+        parentRoleAtCreation: "merchant",
+        childRoleAtCreation: "merchant",
+      },
+      {
+        id: "edge-cycle",
+        parentUserId: "merchant-parent",
+        childUserId: "merchant-1",
+        ruleVersion: "referral-tree-v1-parent-half-child",
+        parentRoleAtCreation: "merchant",
+        childRoleAtCreation: "merchant",
+      },
+    ],
+    edgeIdsRootToLeaf: ["edge-root","edge-cycle"],
+    beneficiaryIdsRootToLeaf: ["merchant-1","merchant-parent"],
+    ruleVersions: ["referral-tree-v1-parent-half-child"],
+    evidence: {
+      ...input.merchantPath.evidence,
+      evidenceIds: ["edge-root","edge-cycle"],
+      beneficiaryIds: ["merchant-1","merchant-parent"],
+    },
+  };
+  expect(await buildReferralV2VerticalEvidenceInsertPlan({
+    ...input,
+    merchantPath: cyclic,
+  })).toBeNull();
+});
