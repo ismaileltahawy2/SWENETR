@@ -337,6 +337,21 @@ for REQUIRED_SQL in "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "
   }
 done
 
+# The state machine may cancel only before allocation, and may fulfill only with exact order/allocation/evidence linkage.
+for REQUIRED_SQL in "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id = OLD.order_id)' "e.event_type = 'cancelled'" 'JOIN commission_allocations a ON a.order_id = o.id' 'JOIN stockout_route_fulfilled_evidence e ON e.order_id = o.id' "o.status = 'fulfilled'" 'e.journey_id = OLD.id' 'e.terminal_hop_id = OLD.terminal_hop_id' 'e.path_snapshot_sha256 = OLD.path_snapshot_sha256'; do
+  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey state transition guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# A hop cannot revisit a product or merchant already present in this journey.
+for REQUIRED_SQL in 'visited.original_product_id = NEW.receiving_product_id' 'visited.receiving_product_id = NEW.receiving_product_id' 'visited.original_merchant_id = NEW.receiving_merchant_id' 'visited.receiving_merchant_id = NEW.receiving_merchant_id' 'prior.manufacturing_year = NEW.manufacturing_year'; do
+  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: journey hop cycle/continuity guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
 JOURNEY_EVIDENCE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_fulfilled_evidence_journey_insert_guard';")"
 printf '%s\n' "$JOURNEY_EVIDENCE_SQL"
 for REQUIRED_SQL in 'commission_allocations a' 'i.journey_id = s.id' 'i.path_snapshot_sha256 = NEW.path_snapshot_sha256' "o.status = 'fulfilled'"; do
