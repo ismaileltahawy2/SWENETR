@@ -27,6 +27,7 @@ The immutable policy-release resolver is currently an isolated pure component, n
 
 - `tests/ai-task-result-replay.test.ts`: exact V2-shaped task envelope is rejected by result replay and idempotency replay.
 - `tests/ai-task-result-recovery.test.ts`: a persisted V2-shaped envelope is rejected by recovery as `invalid_persisted_task` before state changes.
+- `tests/ai-task-authorization.test.ts`: the active V1 authorization preflight rejects a release-bound V2 envelope as `invalid_task` until exact release resolution is integrated.
 - Earlier commits added equivalent V1-only guards for action-manifest validation and approval evidence.
 - These are authored tests, not executed evidence.
 
