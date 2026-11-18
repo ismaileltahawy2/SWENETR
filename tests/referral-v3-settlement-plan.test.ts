@@ -613,3 +613,47 @@ test("V3 minor and TAHAWY settlement plans conserve every three-path evidence-st
     }
   }
 });
+
+
+test("V3 rejects either order principal from every vertical and horizontal beneficiary set", () => {
+  const badMerchantPath = {
+    ...evidence(),
+    verticalMerchant: {
+      ...evidence().verticalMerchant,
+      beneficiaryIds: ["customer-buyer", "m-middle", "m-nearest"],
+    },
+  };
+  expect(() => buildReferralV3SettlementPlan({
+    orderEvidence: badMerchantPath,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients: [
+      { id: "customer-buyer", depthFromRoot: 0 },
+      { id: "m-middle", depthFromRoot: 1 },
+      { id: "m-nearest", depthFromRoot: 2 },
+    ],
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  })).toThrow(/neither order principal/);
+
+  const badHorizontalPath = {
+    ...evidence(),
+    horizontalMerchant: {
+      ...evidence().horizontalMerchant,
+      beneficiaryIds: ["merchant-executor", "prior-merchant-b"],
+    },
+  };
+  expect(() => buildReferralV3SettlementPlanTahawy({
+    orderEvidence: badHorizontalPath,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients: [
+      { id: "merchant-executor" },
+      { id: "prior-merchant-b" },
+    ],
+    verticalPoolTahawy: 700n,
+    horizontalPoolTahawy: 90n,
+  })).toThrow(/neither order principal/);
+});
