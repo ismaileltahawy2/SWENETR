@@ -128,3 +128,16 @@ The repository has durable task lifecycle and dispatch/lease primitives, but the
 7. Test dispatch delivery, duplicate delivery, lost claim response, expired lease, stale worker, cancellation race, worker crash, outcome-unknown and exact result replay.
 
 **Status:** durable lifecycle/dispatch primitives are source-observed; end-to-end worker transport and task-handler runtime are NOT ESTABLISHED by the inspected repository entrypoint/routes. No external worker was contacted or tested.
+
+
+## 10. Security-test coverage boundary — source-observed
+
+The repository contains agent-focused unit/source-contract tests, including `agent-control-plane-api-contract.test.ts`, `agent-capability-authorization-runtime.test.ts`, workload/verifier credential tests, lease-fencing tests and effect/mission lifecycle tests. Their existence is not evidence that they have passed in this review.
+
+The inspected `scripts/test-http-rpc-security.mjs` derives and exercises built server-function IDs for commerce, referral, TAHAWY and owner-finance functions. A source scan of its `findRpcId(...)` call sites found no agent control-plane functions such as `createAgentDraft`, `issueAgentCapabilityGrant`, `decideOwnerAgentEffectApproval`, `decideHumanAgentEffectApproval` or `revokeAgentWorkloadCredential`.
+
+The inspected `scripts/verify-server-function-transport.mjs` target list likewise covers selected account/commerce/TAHAWY functions, not agent control-plane RPCs.
+
+**Gap:** static source-contract coverage exists, but built Worker HTTP-RPC transport/security coverage for the agent control-plane functions was not found in these two inspected scripts. Add isolated local Worker/D1 tests for unauthenticated, non-owner, wrong reviewer grant, wrong tenant/resource/operation, expired/revoked grant, cross-origin sensitive mutation, cache-control on one-time secret delivery, and replay/concurrency boundaries before enabling operational agent workflows.
+
+This is a test-coverage gap, not a demonstrated vulnerability. Framework-level protections or other tests may exist outside the inspected scripts. No test was executed as part of this source review.
