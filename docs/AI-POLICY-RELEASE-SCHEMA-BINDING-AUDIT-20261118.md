@@ -27,7 +27,7 @@ The current `AgentCapability` interface contains exactly these authorization-rel
 - `id`, `version`, `domain`, `mode`, `risk`, `scope`
 - `resourceTypes`, `allowedRoles`, `executionEnabled`
 
-The candidate contains all nine registered capability entries and all eight fields above. The source-only `description` field is excluded by the candidate's declared canonicalization as non-authoritative display metadata. No additional `allowedActions`, `maxItems` or `constraints` field exists in the inspected interface or registry entries.
+The candidate contains all nine registered capability entries and all nine authorization-relevant fields listed above. The source-only `description` field is excluded by the candidate's declared canonicalization as non-authoritative display metadata. No additional `allowedActions`, `maxItems` or `constraints` field exists in the inspected interface or registry entries.
 
 **Independent digest recomputation completed:** a separate Python standard-library implementation rebuilt the canonical manifest from the nine exact capability values, sorted capability IDs/resource types/roles using the specified order, serialized compact UTF-8 JSON, prepended `SWENETR-AI-POLICY-RELEASE\nv1\n`, and computed SHA-256. Result:
 
