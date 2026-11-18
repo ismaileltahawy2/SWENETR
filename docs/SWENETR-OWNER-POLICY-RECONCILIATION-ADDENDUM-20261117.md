@@ -245,3 +245,22 @@ The current source establishes immutable edge identity and terminal-state protec
 - **NOT ESTABLISHED:** reviewer identity/grant, status transition command, append-only edge review ledger, complete post-settlement reversal/compensation workflow.
 - **NOT EXECUTED:** no runtime tests, migration replay, hosted D1 operation or CI success is claimed for this audit.
 - **NO SOURCE CHANGE:** no referral edge, order, evidence snapshot, settlement, reserve, reward, or financial record was modified.
+## 14. Owner clarification — unbounded geometric vertical weighting (2026-11-18)
+
+This section records the owner's explicit clarification from the 2026-11-18 working session and supersedes the unresolved fourth-position wording in sections 4 and 9 for **new-policy design**.
+
+- The vertical registration-referral weights continue doubling at every descendant position: root-to-nearest **1:2:4:8:16:32:...**. The sequence has no policy-defined maximum depth and does not stop after the third or fourth eligible ancestor.
+- Apply the same geometric rule to every existing vertical role path in the consolidated settlement flow. Merchant-side and customer-side vertical ancestry remain separately evidenced and separately identified, but they must use the same weighting algorithm and version semantics. Do not fork or create a new vertical distribution implementation for one role path.
+- The executing order principals remain excluded. Only verified ancestors on the exact root-to-leaf ancestry chain participate; siblings, cousins, and horizontal route merchants are not assigned vertical weights.
+- Horizontal merchant-route referral remains a separate mechanism: eligible prior route merchants share that mechanism's pool equally, and the executing merchant is excluded. Horizontal distribution must not call or inherit the geometric vertical weighting helper.
+- The current source already represents the final geometric formula in REGISTRATION_TREE_RULE_V1: 1n << BigInt(depth). New order creation snapshots V1. V2 (4:2:1 for a three-position chain) remains available only to validate and replay historical snapshots; do not relabel, rewrite, or recalculate existing V2 orders, allocations, rewards, or settlements.
+- The ancestry readers currently impose a **1024-edge operational query budget** and fail closed if a longer chain cannot be completely verified. This is a resource-safety boundary, not a policy limit on the geometric sequence: no chain may be silently truncated, and no recipient may be assigned a fabricated or capped weight. Any future change to the operational budget must preserve complete-chain verification, cycle detection, and fail-closed behavior.
+- Pure-helper tests already exercise 65 positions and the exact 1025th-position bigint weight. A new V3 regression now exercises the four-position sequence through both merchant and customer vertical paths in minor-currency and TAHAWY planning. These tests are authored; execution status must be checked independently.
+
+### Implementation and evidence status
+
+- **OWNER POLICY RESOLVED:** unbounded geometric sequence 1:2:4:8:...; no policy-defined depth cap.
+- **SOURCE-OBSERVED:** V1 implements the geometric sequence; new order creation writes V1; V2 remains a distinct historical rule; both V3 vertical role paths call the same weighting distributor; horizontal merchant rewards use equal division.
+- **CODED:** added a V3 settlement regression proving four-position geometric weighting on both existing vertical paths for minor units and TAHAWY. Commit: 66641be.
+- **NOT EXECUTED:** the new regression and existing Bun test files have not been run in this workflow. No test-pass claim is made.
+- **NO FINANCIAL OR HISTORICAL MUTATION:** no schema, migration, order snapshot, allocation, reserve, reward, settlement, balance, or payout was changed.
