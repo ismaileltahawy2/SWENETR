@@ -254,6 +254,30 @@ printf '%s' "$RESERVE_BUCKET_UPDATE_SQL" | grep -Fq 'id<>OLD.id' || {
   exit 1
 }
 
+# 0133 rebuilt commission_allocations trigger family: assert the complete final catalog.
+for TRIGGER in trg_commission_allocations_financial_facts_immutable trg_commission_allocations_no_delete trg_commission_allocations_no_payout_insert trg_commission_allocations_no_payout_update trg_commission_allocation_matches_accepted_order trg_commission_allocations_identity_and_financial_facts_immutable_v2 trg_commission_allocations_terminal_status_immutable trg_commission_allocations_no_terminal_insert trg_commission_allocation_split_rule trg_commission_allocations_new_rows_require_current_policy trg_commission_v2_split_requires_250bp_rate trg_commission_allocations_currency_code_insert trg_commission_allocations_minor_amount_safe_insert trg_commission_v2_referral_components_match trg_commission_v2_referral_components_immutable trg_commission_allocations_amounts_exact_safe_integers trg_commission_allocations_referral_components_immutable trg_commission_allocations_no_unreviewed_payout trg_commission_allocations_legacy_payout_status_immutable trg_commission_allocations_no_direct_payout_insert trg_commission_allocations_no_unreviewed_reconciliation_update; do
+  ALLOCATION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ALLOCATION_TRIGGER_CHECK"
+  printf '%s' "$ALLOCATION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: rebuilt allocation trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# Critical 0133 trigger bodies: immutable financial facts and disabled unreviewed payouts/reconciliation.
+for SPEC in 'trg_commission_allocations_financial_facts_immutable|gross_minor|commission_rate_rule_version|association_pool_minor' 'trg_commission_allocations_no_unreviewed_payout|payable|paid' 'trg_commission_allocations_no_unreviewed_reconciliation_update|cancelled|reversed' 'trg_commission_allocation_split_rule|commission-split-v2-50-20-20-10|referral_tree_share_minor|transaction_referral_share_minor'; do
+  TRIGGER="${SPEC%%|*}"
+  REQUIRED="${SPEC#*|}"
+  BODY="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  while [ -n "$REQUIRED" ]; do
+    TOKEN="${REQUIRED%%|*}"
+    printf '%s' "$BODY" | grep -Fq "$TOKEN" || {
+      echo "D1 smoke check failed: allocation trigger $TRIGGER is missing $TOKEN" >&2
+      exit 1
+    }
+    if [ "$REQUIRED" = "$TOKEN" ]; then REQUIRED=""; else REQUIRED="${REQUIRED#*|}"; fi
+  done
+done
 # 0136 route journey trigger family must survive the complete migration replay.
 for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_chain_hop_insert_guard trg_stockout_route_chain_hop_no_update trg_stockout_route_chain_hop_no_delete trg_stockout_route_chain_session_update_guard trg_stockout_route_chain_session_no_delete trg_stockout_route_chain_event_insert_guard trg_stockout_route_chain_event_no_update trg_stockout_route_chain_event_no_delete trg_stockout_route_intent_journey_insert_guard trg_stockout_route_intent_journey_immutable trg_stockout_route_fulfilled_evidence_journey_insert_guard; do
   JOURNEY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
