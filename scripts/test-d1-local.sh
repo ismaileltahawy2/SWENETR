@@ -288,6 +288,20 @@ for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_
   }
 done
 
+# 0136 table-level uniqueness and bounds: enforce a single linear chain with at most four hops.
+for SPEC in 'stockout_route_chain_hops|UNIQUE (journey_id, hop_index)|UNIQUE (journey_id, route_id)|UNIQUE (journey_id, predecessor_hop_id)|CHECK (hop_index BETWEEN 1 AND 4)' 'stockout_route_chain_sessions|idempotency_key TEXT NOT NULL UNIQUE|order_id TEXT UNIQUE|length(path_snapshot_sha256) = 64' 'stockout_route_chain_events|idempotency_key TEXT NOT NULL UNIQUE'; do
+  TABLE="${SPEC%%|*}"
+  REQUIRED="${SPEC#*|}"
+  TABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  while [ -n "$REQUIRED" ]; do
+    TOKEN="${REQUIRED%%|*}"
+    printf '%s' "$TABLE_SQL" | grep -Fq "$TOKEN" || {
+      echo "D1 smoke check failed: journey table $TABLE is missing invariant $TOKEN" >&2
+      exit 1
+    }
+    if [ "$REQUIRED" = "$TOKEN" ]; then REQUIRED=""; else REQUIRED="${REQUIRED#*|}"; fi
+  done
+done
 # Session creation starts unresolved and cannot smuggle order or snapshot state.
 JOURNEY_SESSION_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_insert_guard';")"
 printf '%s\n' "$JOURNEY_SESSION_INSERT_SQL"
