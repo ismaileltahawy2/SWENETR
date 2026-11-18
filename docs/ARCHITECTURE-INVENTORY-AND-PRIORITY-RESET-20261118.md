@@ -261,3 +261,8 @@ Target-branch source confirms `commerce.functions.ts` writes `REGISTRATION_TREE_
 ### 11.8 Owner resolves ancestry depth — unbounded geometric weights — 2026-11-18
 
 The owner confirmed that the vertical weighting sequence continues doubling for every additional ancestor without a policy depth cap: root-to-nearest-executor weights are (1,2,4,8,16,32,64,…), equivalently (2^{depthFromRoot}). The executor is excluded. This applies independently to each 10% vertical party pool. Current code's MAX_REGISTRATION_ANCESTRY_DEPTH=64 and both loader MAX_DEPTH=64 are implementation guards, not the approved policy; they must be replaced/reconciled so no chain is silently truncated. Implement exact BigInt arithmetic and fail closed on cycle, corrupt or incomplete ancestry. A distinct immutable rule version is required; preserve all historical V1/V2 records. Other gates remain: exclude both transaction parties from every beneficiary set, decide cross-pool absent-path disposition, settle horizontal residual policy, and complete populated migration/replay/D1 tests. No code or financial data changed.
+
+
+### 11.9 V3 ancestry batch-guard depth and party-exclusion follow-up — 2026-11-18
+
+The V3 ancestry batch guard also hard-rejects paths longer than 64 edges. This confirms the 64 cap is enforced at multiple stages, not only in the loader and weighting primitive. Its role-principal map validates role consistency for ancestry identities but does not, from the inspected guard conditions, prove the owner's stronger requirement that both transaction-party IDs be removed from every merchant/customer vertical and horizontal beneficiary list. Add explicit cross-party exclusion invariants and tests. No source changed.
