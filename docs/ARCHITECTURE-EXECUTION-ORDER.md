@@ -1382,3 +1382,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Synchronized the existing D1 smoke-contract test with the isolated harness in commit `7e59330a2350c654bc3ade87cae7498fb673adba`. It now checks temporary persistence, cleanup, centralized wrapper flags and fail-closed guards rather than the obsolete direct-call argument shape. Run the focused test and full CI at exact HEAD; no test pass is claimed.
+
+
+- Added a dedicated migration ordering contract test in `tests/migration-order-contract.test.ts`: all migration names must use padded numeric prefixes, and SQLite lexical order must equal the pinned Wrangler numeric-prefix/lexical-tie comparator. This is a source-level guard only until executed in Bun/CircleCI.
