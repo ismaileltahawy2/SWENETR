@@ -126,3 +126,24 @@ Do not add these tables or columns yet. The exact relation to existing task enve
 ## 9. Explicit exclusions
 
 No source code, migration, task envelope, policy activation, permission, role, dispatch, scheduler, execute path, commerce/financial behavior, production database, deployment, merge or publication is changed or authorized by this document.
+
+
+## 4.1 Approval and action-integrity propagation — additional source findings
+
+A follow-up inspected `task-action-digest.ts`, `approval-contract.ts`, `task-approval-authorization.ts`, `task-bound-approval.ts`, `action-manifest-ledger.ts` and `approval-evidence-ledger.ts`:
+
+- The task action digest currently includes `policyVersion` as a string, but no immutable manifest digest.
+- Human approval evidence schema v1 and `evaluateHumanApproval` compare only `policyVersion` strings.
+- Task-bound approval helpers pass the task's policy-version string into the approval evaluator.
+- Action-manifest persistence stores `policy_version`; manifest validation checks string equality and resolves the capability from the current registry.
+- Approval persistence revalidates the action manifest, then writes `policy_version` into the approval record. It does not resolve a historical immutable policy release.
+
+Therefore the resolver integration must extend beyond the five main validators:
+
+1. A new task-envelope/action-digest version must bind the immutable policy release ID **and** manifest digest. Preserve existing schema-v1 task action digest bytes.
+2. A new action-manifest schema/version must bind the same release ID/digest; keep v1 parsing and historical digest interpretation unchanged.
+3. A new approval-evidence schema/version and approval ledger projection must bind the release ID/digest and the action digest. Keep v1 evidence read-only and do not silently reinterpret its `policyVersion` string.
+4. Task-bound approval preflight must resolve the release pinned by the task and require the approval evidence to match the exact same release/digest.
+5. Approval/action-manifest records remain evidence only; this extension does not authorize command execution.
+
+The active read/prepare route is still the first integration slice. The action-manifest and approval paths are downstream design alignment gates; current source explicitly keeps action manifests non-dispatchable.
