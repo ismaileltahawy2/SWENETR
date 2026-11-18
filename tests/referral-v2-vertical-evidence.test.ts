@@ -1,0 +1,131 @@
+import { expect, test } from "bun:test";
+import {
+  buildReferralV2VerticalEvidenceInsertPlan,
+  loadReferralV2VerticalEvidenceSnapshot,
+  type ReferralV2VerticalEvidenceDb,
+} from "../src/lib/commerce/referral-v2-vertical-evidence";
+import type { ReferralV3RoleAncestryResult } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function path(role: "merchant" | "customer", subjectId: string, parentId: string | null): ReferralV3RoleAncestryResult {
+  const edgeFactsRootToLeaf = parentId ? [{
+    id: `edge-${role}`,
+    parentUserId: parentId,
+    childUserId: subjectId,
+    ruleVersion: "registration-tree-v1-child-double-parent",
+    parentRoleAtCreation: role,
+    childRoleAtCreation: role,
+  }] : [];
+  const edgeIdsRootToLeaf = edgeFactsRootToLeaf.map((edge) => edge.id);
+  const beneficiaryIdsRootToLeaf = edgeFactsRootToLeaf.map((edge) => edge.parentUserId);
+  return {
+    evidence: {
+      state: parentId ? "verified_present" : "verified_absent",
+      orderId: "order-1",
+      subjectId,
+      source: `referral_tree_edges.role_bound.${role}.accepted_preflight`,
+      evidenceIds: parentId ? edgeIdsRootToLeaf : [`query:referral_tree_edges:child=${subjectId}`],
+      beneficiaryIds: beneficiaryIdsRootToLeaf,
+      snapshotDigest: "a".repeat(64),
+      authoritativeComplete: true,
+    },
+    beneficiaryIdsRootToLeaf,
+    edgeIdsRootToLeaf,
+    ruleVersions: parentId ? ["registration-tree-v1-child-double-parent"] : [],
+    edgeFactsRootToLeaf,
+  };
+}
+
+const input = {
+  orderId: "order-1",
+  allocationId: "allocation-1",
+  merchantId: "merchant-1",
+  customerId: "customer-1",
+  treeRuleVersion: "registration-tree-v1-child-double-parent" as const,
+  distributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels" as const,
+  merchantPath: path("merchant", "merchant-1", "merchant-parent"),
+  customerPath: path("customer", "customer-1", null),
+};
+
+test("V2 vertical snapshot binds both role-specific paths and exact order/allocation policy", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  expect(plan).not.toBeNull();
+  expect(plan?.expected.id).toBe("referral-v2-vertical-evidence:allocation-1");
+  expect(plan?.expected.distribution_policy_version).toBe(input.distributionPolicyVersion);
+  const snapshot = JSON.parse(plan!.expected.snapshot_json);
+  expect(snapshot.merchantPath.evidence.beneficiaryIds).toEqual(["merchant-parent"]);
+  expect(snapshot.customerPath.evidence.state).toBe("verified_absent");
+  expect(plan?.expected.snapshot_sha256).toBe(await sha256Hex(plan!.expected.snapshot_json));
+});
+
+test("V2 vertical snapshot refuses unverified or cross-principal evidence", async () => {
+  const unverified = {
+    ...input,
+    customerPath: {
+      ...input.customerPath,
+      evidence: { ...input.customerPath.evidence, state: "unverified", authoritativeComplete: false, snapshotDigest: null },
+    },
+  } as unknown as typeof input;
+  expect(await buildReferralV2VerticalEvidenceInsertPlan(unverified)).toBeNull();
+
+  const wrongSubject = {
+    ...input,
+    merchantPath: path("merchant", "other-merchant", "merchant-parent"),
+  };
+  expect(await buildReferralV2VerticalEvidenceInsertPlan(wrongSubject)).toBeNull();
+});
+
+test("V2 settlement loader reads only a valid immutable snapshot and returns both paths", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  if (!plan) throw new Error("expected a valid insert plan");
+  const db: ReferralV2VerticalEvidenceDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [plan.expected] as T[] }; },
+      };
+    },
+  };
+  const loaded = await loadReferralV2VerticalEvidenceSnapshot(db, {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  });
+  expect(loaded?.merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
+  expect(loaded?.customer.evidence.state).toBe("verified_absent");
+  expect(loaded?.merchant.evidence.source).toBe("referral_tree_edges.role_bound.merchant.fulfilled_order");
+});
+
+test("V2 settlement loader rejects a changed digest or duplicate snapshot rows", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  if (!plan) throw new Error("expected a valid insert plan");
+  const makeDb = (rows: unknown[]): ReferralV2VerticalEvidenceDb => ({
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: rows as T[] }; },
+      };
+    },
+  });
+  const args = {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  };
+  expect(await loadReferralV2VerticalEvidenceSnapshot(makeDb([
+    { ...plan.expected, snapshot_sha256: "f".repeat(64) },
+  ]), args)).toBeNull();
+  expect(await loadReferralV2VerticalEvidenceSnapshot(makeDb([
+    plan.expected, plan.expected,
+  ]), args)).toBeNull();
+});
