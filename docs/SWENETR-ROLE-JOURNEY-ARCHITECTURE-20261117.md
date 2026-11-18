@@ -345,3 +345,8 @@ This is a policy-level unbounded rule, not permission to truncate ancestry. Curr
 A distinct immutable rule version is still required because current V1/V2 identifiers have historical meanings. Preserve historical V1/V2 snapshots and settlements. Update order writer, migration checks, allocation, V3 enrollment, settlement planners, evidence/replay and tests together before activating the new rule. Other previously documented gates remain: both transaction-party IDs must be excluded from every referral beneficiary set; cross-pool absent-path transfer must be reconciled with the two independent 20% pools; and horizontal remainder treatment must be deterministic and conserved.
 
 Status: OWNER POLICY CONFIRMED / IMPLEMENTATION NOT YET ACTIVE / NO CODE OR FINANCIAL DATA CHANGED.
+
+
+### 7.11 Additional source guard finding — 2026-11-18
+
+The V3 ancestry batch guard independently rejects any ancestry path with more than 64 edges (`edgeFactsRootToLeaf.length > 64`). This is a third explicit fixed-depth guard in the settlement path, in addition to the 64-step loaders and weighting primitive. It must be removed/replaced by a complete-chain strategy with bounded operational resource handling that fails closed rather than truncating. The V3 evidence validator binds each subpath to its own order principal, but the batch guard must also be proven to exclude both transaction-party IDs from all beneficiary sets, not merely prevent a principal from receiving rewards from its own subpath. No source changes or tests were made.
