@@ -1,0 +1,107 @@
+# SWENETR — 38 Server Export Actor & Authorization Matrix
+
+**Review date:** 2026-11-18  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Source file:** `src/lib/api/commerce.functions.ts`  
+**Source blob at review:** `2d787526d320582e9b404977b825fc8c76ab94d2`  
+**Source line count:** 2,957  
+**Export inventory:** 38 functions (29 core + 9 AI-support)  
+**Related artifacts:** `SWENETR-IDENTITY-AUTHORIZATION-SOURCE-MATRIX-20261113.md`, `SWENETR-SERVER-FUNCTION-BOUNDARY-INVENTORY-20261114.md`, `SWENETR-SERVER-FUNCTION-DIRECT-CALLER-INVENTORY-20261114.md`, `SWENETR-TANSTACK-ROUTE-AND-SERVER-TRANSPORT-BOUNDARY-AUDIT-20261114.md`.
+
+## 1. Purpose and evidence limit
+
+This document expands the previous partial identity matrix to every exported `createServerFn` declaration in the reviewed source blob. It records the observed principal class, access boundary and operation category. It is a static source inventory, not a penetration test, complete SQL predicate audit, runtime HTTP proof or authorization acceptance.
+
+The line numbers below refer to the exact source blob above. They must be refreshed if the file changes. The current model is primarily session + coarse account role + handler-specific ownership/privileged binding. It is not the proposed multi-business membership, scoped staff, universal policy decision point or verified-entity model.
+
+## 2. Complete export matrix
+
+| # | Export (source line) | Method | Actor / access class observed | Protected resource / write boundary | Remaining closure item |
+|---:|---|---|---|---|---|
+| 1 | `registerAccount` (114) | POST | Public registration; role input constrained to customer/merchant/supplier | Creates account and initial session; optional referral ancestry is validated server-side | Business verification, membership lifecycle and abuse/rate-limit acceptance |
+| 2 | `loginAccount` (153) | POST | Public credential authentication; rate-limited by IP and account/IP | Creates session after credential verification | MFA/step-up, device/session inventory and global revocation policy |
+| 3 | `logoutAccount` (180) | POST | Current cookie/session holder | Deletes current token's session row | Explicitly not global device/session revocation; expiry and concurrent logout acceptance |
+| 4 | `getAccount` (186) | GET | Current authenticated session via `currentUser` | Returns own account projection | DTO minimization, membership selection and stale-session behavior |
+| 5 | `listProducts` (187) | GET | Public | Public catalog projection | Query-specific privacy, hidden/deleted listing and currency snapshot correctness |
+| 6 | `listPublicStockoutRouteOptions` (191) | GET | Public | Read-only route discovery | Ensure output is discovery only; never grants route/stock authority |
+| 7 | `createProduct` (196) | POST | Authenticated user with role `merchant` | Listing insert bound to authenticated `owner_id`; canonical identity helper used | Product/listing/stock are not separate physical aggregates; create path writes identity/listing/initial stock non-atomically per inventory |
+| 8 | `replenishMerchantProductStock` (217) | POST | Authenticated merchant | Owner-scoped product; idempotency key and durable restock event; trigger applies quantity | Verify all trigger/readback and concurrency conditions at exact Worker/D1 runtime |
+| 9 | `deleteMerchantProduct` (301) | POST | Authenticated merchant | Soft-delete update includes product ID + authenticated owner ID | No full listing lifecycle/reactivation or delegated staff scope |
+| 10 | `listPublicMerchants` (309) | GET | Public | Bounded merchant display projection | Privacy and aggregation regression coverage |
+| 11 | `placeOrder` (312) | POST | Public checkout; optional current customer session is attached only when role is customer | Server derives seller/price/currency/precision/stock; idempotency key; guarded batch for stock/order/event/route evidence | Public checkout abuse, contact-data privacy, D1 concurrency and exact ambiguous-ack readback |
+| 12 | `getMyCustomerOrders` (495) | GET | Authenticated customer role | Customer account-scoped order projection | Cross-customer isolation, page/limit and DTO minimization |
+| 13 | `getMyCustomerOrderTimeline` (505) | GET | Authenticated customer role | Timeline is scoped to own order | Cross-customer IDOR and disclosure matrix for all event types |
+| 14 | `readAiCommerceResource` (524) | POST | Authenticated human principal; required role, order ID, tenant/resource scope and `authorizeAiTask` preflight | Allow-listed read adapter; task/request idempotency and resource owner mapping | Prove all resource types and tenant/owner maps; no general application authorization engine |
+| 15 | `prepareAiSupplierWorkspace` (835) | POST | Authenticated supplier role; human principal must match current actor; `authorizeAiTask` | AI task preparation only; not supplier offer/inventory/order write | Supplier verification/tenant membership and no accidental commercial authority |
+| 16 | `getMerchantDashboard` (1065) | GET | Authenticated merchant role | Merchant-scoped products/orders/dashboard projection | DTO minimization for customer contact/delivery fields and currency-safe aggregation |
+| 17 | `updateOrderStatus` (1072) | POST | Authenticated merchant role | Order read/update constrained by order ID + `merchant_id`; server state machine; cancellation/fulfillment and downstream finance coordination | Full actor/transition matrix, terminal replay, D1 atomicity and downstream source-family recovery |
+| 18 | `createOrderReportingConversion` (1494) | POST | Authenticated merchant role | Fulfilled order must belong to same merchant; reporting-only conversion | Confirm currency provenance and ensure no path can be represented as settlement |
+| 19 | `reviewCanonicalProductIdentity` (1560) | POST | Privileged reviewer; configured `SWENETR_ADMIN_USER_ID` binding | Compare-and-set canonical identity review plus actor-attributed immutable event | Admin identity lifecycle, separation from owner authority and missing direct UI route |
+| 20 | `submitPublicMessage` (1600) | POST | Public | Contact/suggestion insert with bounded validated input and abuse controls | IP/rate-limit behavior, spam resistance, retention/privacy and public-write isolation |
+| 21 | `getPublicStats` (1611) | GET | Public | Aggregate counters only | Ensure counts and caching disclose no private/account-level data |
+| 22 | `getOwnerBudgetSurplusLedger` (1621) | GET | Authenticated actor plus exact configured `SWENETR_OWNER_USER_ID` check | Owner-only Budget Surplus read projection | Full currency-definition provenance, least-privilege DTO and independent assurance |
+| 23 | `updateOwnerProjectShareException` (1686) | POST | Authenticated exact configured owner | Versioned/idempotent owner policy metadata update and audit event; not a money movement | Dual-control/independent approval and policy effective-time contract |
+| 24 | `getMyTahawyAggregationLedgerStatus` (1788) | GET | Authenticated account actor | Actor-scoped TAHAWY source/claim status | Exact owner/beneficiary relation and currency-release lineage; no direct UI route |
+| 25 | `recordMyTahawyAggregationChoice` (1843) | POST | Authenticated account actor; source and paired Association evidence revalidated server-side | Idempotent claim/source consumption and paired Association checks; no issuance or live-currency settlement | Concurrent claims, exact readback, partial compensation and no direct UI route |
+| 26 | `createStockoutReferral` (2035) | POST | Authenticated merchant role | Source merchant/product ownership, eligible receiving merchant/product, canonical identity, prior sales, stock, route sequence, cap and idempotency | Cross-merchant adversarial cases and exact restock epoch/reward lineage |
+| 27 | `listStockoutReferralCandidates` (2345) | POST | Authenticated merchant role | Source product must belong to actor; candidate seller/product constrained by route eligibility | Candidate privacy and read/write race with route creation |
+| 28 | `listMyStockoutReferrals` (2444) | GET | Authenticated merchant role | Route history limited to origin/recipient participation | Full route participant visibility and cross-merchant isolation |
+| 29 | `listMyNotifications` (2491) | GET | Authenticated current account | Notifications filtered by actor identity | Tenant/membership future scope and notification privacy |
+| 30 | `markMyNotificationRead` (2508) | POST | Authenticated current account | Notification update is actor-owned | Cross-account IDOR and replay semantics |
+| 31 | `settleMyFulfilledReferralReserve` (2527) | POST | Authenticated merchant role | Actor supplies allocation ID; server derives route/allocation facts; held reserve reclassification only | No direct UI route; exact source-family readback and clarify "settle" naming is not payout |
+| 32 | `approveAiTask` (2543) | POST | Authenticated configured admin principal; exact admin binding | Records approval evidence for bounded task/action digest | Approver/action separation, revocation and approval replay/expiry acceptance |
+| 33 | `listMyAiTaskRuns` (2624) | GET | Authenticated task owner | Actor-scoped task-run list | Tenant and membership scope evolution |
+| 34 | `listMyAiTaskStateEvents` (2660) | GET | Authenticated task owner | State events scoped to actor-owned task | Event disclosure classification and replay consistency |
+| 35 | `getMyAiTaskResult` (2676) | GET | Authenticated task owner | Result retrieval tied to actor-owned task and task evidence | Result privacy, exact replay/readback and versioned policy release integration |
+| 36 | `listPendingAiTaskApprovals` (2729) | GET | Authenticated configured admin principal | Privileged approval queue | Separation of duties and least-privilege queue projection |
+| 37 | `getAiTaskAudit` (2787) | GET | Authenticated configured admin principal | Privileged AI task audit read | Audit actor/tenant scope, sensitive input minimization and independent review |
+| 38 | `listRecentAiTasks` (2908) | GET | Authenticated configured admin principal | Privileged recent-task operational read | Scope/retention and safe operational projection |
+
+## 3. Export categories
+
+| Category | Count | Members |
+|---|---:|---|
+| Public reads | 4 | `listProducts`, `listPublicStockoutRouteOptions`, `listPublicMerchants`, `getPublicStats` |
+| Public writes/auth entry | 3 | `registerAccount`, `loginAccount`, `submitPublicMessage` |
+| Current-session account operations | 2 | `logoutAccount`, `getAccount` |
+| Merchant operations | 10 | `createProduct`, `replenishMerchantProductStock`, `deleteMerchantProduct`, `getMerchantDashboard`, `updateOrderStatus`, `createOrderReportingConversion`, `createStockoutReferral`, `listStockoutReferralCandidates`, `listMyStockoutReferrals`, `settleMyFulfilledReferralReserve` |
+| Customer operations | 3 | `placeOrder`, `getMyCustomerOrders`, `getMyCustomerOrderTimeline` (placement is public checkout with optional customer association) |
+| Privileged reviewer/owner | 4 | `reviewCanonicalProductIdentity`, `getOwnerBudgetSurplusLedger`, `updateOwnerProjectShareException`, `approveAiTask` (admin is a distinct privileged binding, not the owner ID) |
+| Account TAHAWY | 2 | `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice` |
+| Account notifications | 2 | `listMyNotifications`, `markMyNotificationRead` |
+| AI actor/admin reads and preflight | 8 | `readAiCommerceResource`, `prepareAiSupplierWorkspace`, `listMyAiTaskRuns`, `listMyAiTaskStateEvents`, `getMyAiTaskResult`, `listPendingAiTaskApprovals`, `getAiTaskAudit`, `listRecentAiTasks` |
+| AI approval write | 1 | `approveAiTask` is already counted in privileged reviewer/owner above; category totals overlap by authority, not additive |
+| **Total exports** | **38** | 29 core + 9 AI-support |
+
+## 4. Cross-cutting controls and unresolved issues
+
+### Observed controls
+- All 38 handlers use server-side validation or a typed no-input contract; this is input validation, not authorization.
+- Authenticated handlers generally use `currentUser` over a `first-primary` D1 session.
+- Merchant resources use merchant role and/or explicit owner/merchant predicates.
+- Customer order reads use customer role and account-scoped predicates.
+- Owner and admin are separate configured identity bindings: `SWENETR_OWNER_USER_ID` and `SWENETR_ADMIN_USER_ID`.
+- AI task operations apply separate actor/tenant/resource/capability/approval checks; they do not confer commerce authority.
+- Public reads are bounded projections; public writes are limited to registration/login/contact and checkout paths.
+
+### Closure gaps
+1. The table is based on direct handler inspection and the existing boundary inventory. It does not enumerate every SQL statement, trigger, nested helper, D1 binding choice or return DTO for all 38 exports.
+2. No single typed principal model distinguishes human account, business membership, owner, reviewer/admin, service principal and agent principal across every handler.
+3. The current role model cannot represent multiple businesses, staff delegation, location scopes, verification level, membership revocation or step-up.
+4. Direct RPC/HTTP transport coverage is six functions, not all 38. Build output has not been inspected on the current head.
+5. The checked-in generated route tree is known to omit four route source modules in the inspected snapshot; canonical route generation/build is required before treating those pages as reachable.
+6. Several sensitive functions have no direct route caller in the bounded route scan: reporting conversion, canonical identity review, TAHAWY status/choice and held referral reserve reclassification.
+7. No cross-tenant/cross-business/cross-customer adversarial acceptance suite has been run on the exact current head.
+8. Test files listed in other inventories are authored source only unless an exact successful run is recorded. This review ran no tests.
+
+## 5. Required next closure sequence
+
+1. Convert the 38-row map into a line-level authorization evidence worksheet with exact SQL predicates, D1 session/consistency choice, helper calls, triggers and test anchors for each export. Do not introduce a universal authorization evaluator yet.
+2. Resolve whether the configured admin principal is a reviewer-only identity, an admin role, or a membership-backed permission; preserve its distinction from owner.
+3. Define the launch identity model: person, business, membership, role/capability, tenant/location scope, session and revocation.
+4. Map each export to generated route/transport IDs after a canonical build; until then keep reachability status unresolved.
+5. Select one low-risk read-only operation for any future authorization extraction only after its caller, DTO and exact behavior are fully mapped. No handler refactor is approved here.
+
+## 6. Explicit non-authorization
+
+This document authorizes no role/membership schema, permission evaluator, runtime handler refactor, financial action, D1 migration, production write, AI dispatch, branch merge, deployment or public release. Existing source behavior remains unchanged.
