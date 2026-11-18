@@ -22,7 +22,8 @@ import { REGISTRATION_TREE_RULE_V2, type RegistrationTreeRuleVersion } from "../
 import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
 import {
   REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
-  resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
+  REFERRAL_DISTRIBUTION_POLICY_V1,REFERRAL_DISTRIBUTION_POLICY_V2,
+  resolveReferralDistributionMinorShares,resolveReferralDistributionTahawyShares,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
