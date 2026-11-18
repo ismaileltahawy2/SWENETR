@@ -17,7 +17,9 @@ export type ReferralAncestryResolution =
   | { ok: false; rootToLeafUserIds: []; reason: "invalid_input" | "duplicate_child_edge" | "unverified_edge" | "cycle_detected" | "depth_limit_exceeded" };
 
 /** Operational safety budget, not a business-rule cap on referral depth. */
-export const MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH = 1024;
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
+
+export const MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH = MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES;
 
 /**
  * Resolves the verified ancestors of a child, oldest ancestor first and the
