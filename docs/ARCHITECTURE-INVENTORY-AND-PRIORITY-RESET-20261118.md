@@ -501,12 +501,12 @@ Test commit: `0a4fe0d3b55c92a9ed2503f444b7ddc3548196d0`.
 Verification boundary: source was updated and re-read; no local Bun execution is claimed. Exact-head CI remains the execution gate. No production code, migration, policy snapshot, reserve, ledger, or financial balance changed.
 
 
-### 11.28 Atomic rollback regression for held referral reserve materialization — 2026-11-18
+### 11.28 Shared production writer and atomic rollback regression — 2026-11-18
 
-Extended `tests/referral-reserve-reclassification-migration.test.ts` with a populated SQLite transaction test mirroring the atomic contract required by the production D1 batch writer. The test inserts a preparing settlement header, then deliberately attempts a referral-tree reclassification above that component's 500-minor-unit cap (501). The trigger rejects the late statement; the transaction must roll back the earlier header as well, leave no reclassification row, and preserve the source reserve as `reserved` at 1,000 minor units.
+Extracted the exact SQL batch used by `materializeOwnerReferralEntitlements` into `src/lib/commerce/referral-settlement-writer.ts`; the owner API now calls this shared production writer rather than assembling its own inline statement array. The helper receives only server-derived allocation/order/reserve/currency/policy context and the already-built materialization; it does not accept beneficiary IDs from the client.
 
-This covers the database atomicity boundary for a failed late materialization statement. It does not yet execute the owner API handler, preview loader, idempotent replay, or owner read-back end-to-end; those remain the next integration-coverage gap.
+Extended `tests/referral-reserve-reclassification-migration.test.ts` to call this same production writer through a SQLite-backed D1 adapter. The test deliberately attempts a referral-tree reclassification above that component's 500-minor-unit cap (501). The trigger rejects the late statement; the batch transaction must roll back the earlier preparing header as well, leave no reclassification row, and preserve the source reserve as `reserved` at 1,000 minor units. The test now exercises the production writer's actual statement construction and ordering, rather than a hand-written SQL analogue.
 
-Test commit: `a0555571f6fa81dd3af2b32bad3e22c6f8f40cb8`.
+This is writer-level integration coverage. The authenticated API handler, populated evidence loader, idempotent replay, and owner audit/read-back are still not exercised end-to-end. Bun execution remains unverified in this session; CI is required. No migration, commission policy, reserve balance, payout state, or historical snapshot was changed.
 
-Verification boundary: test source committed and re-read; Bun execution not available in this session. CI is required. No production writer, migration, policy, reserve balance, or payout behavior changed.
+Relevant commits: `8788bec`, `e57e6cc`, `72b55fb`, `f10bcac`, `fe68d4d`.
