@@ -33,3 +33,10 @@ A follow-up regression review found that V2 previously checked a delegated capab
 ## V2 child scope coverage completed — 2026-11-18
 
 The follow-up now checks both directions: every child capability has at least one compatible child-scoped resource, and every child-scoped resource is covered by at least one child capability. This rejects both orphan capability and orphan resource declarations using `capability_resource_mismatch`. Source commits `9d5d7a6`, `9b5ee28`; test commits `6fbce28`, `feafff9`. The regression tests were source-inspected but not executed. No persistence, revocation, child creation or dispatch was introduced.
+
+
+### Child capability/resource rule tightened to match active authorization semantics — 2026-11-18
+
+A further cross-check of `src/lib/ai/task-authorization.ts` shows `authorizeAiTask` evaluates every declared capability against every resource in the task's scope (nested capability/resource loops). The V2 child contract was therefore tightened beyond simple one-to-one coverage: each capability retained by the child must permit every resource type in the child's narrowed resource scope. This conservative all-pairs rule avoids accepting a child envelope that V2 considers valid but the existing task authorization path would reject. The reverse “every resource is covered by at least one capability” check is logically implied by the all-pairs rule and non-empty schema arrays, so it was removed to avoid duplicate checks.
+
+Source commit: `63ddfec2a9adea84dc208994c97c0e3bfc647d4c`; test naming/coverage commit: `977e522c1ae92059b4b4c4e47ed1743e5b20a2b5`. The orphan-resource regression case now explicitly describes a resource outside a retained capability's allowed resource-type boundary. Tests remain unexecuted; exact-head CI is pending.
