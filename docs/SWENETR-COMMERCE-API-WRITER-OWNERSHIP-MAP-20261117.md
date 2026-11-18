@@ -96,3 +96,47 @@ This is an orchestrator hotspot, not a reason to split the atomic transaction pr
 - **P0 HOTSPOT:** `updateOrderStatus` is a cross-context financial/fulfillment orchestrator; preserve atomicity and explicit ownership.
 - **NOT TESTED:** no Bun, D1, concurrency or integration test was run for this inventory.
 - **NO CHANGE:** no application code, schema, database, deployment, Trade/Network source or financial state was modified.
+
+## 7. Fulfillment orchestration boundary audit (2026-11-18)
+
+### Observed transaction shape
+
+updateOrderStatus currently owns the accepted-to-fulfilled transition in src/lib/api/commerce.functions.ts. Before the write batch it loads and validates the order, derives the commission allocation, verifies route evidence, optionally loads Referral V3 preflights, calculates Association candidates and creates deterministic evidence identities. It then assembles one ordered D1 batch containing the allocation, horizontal eligibility decisions, component accruals, order fulfillment transition, route fulfillment evidence/events, referral reserve hold, Association reward/TAHAWY rows and surplus/remainder handling, with V3 evidence/hold preparation integrated in the same orchestration path where enabled.
+
+The source explicitly makes candidate discovery advisory and repeats critical eligibility predicates at the write boundary. It also preserves a single atomic batch rather than making financial work best-effort after order fulfillment. The already-fulfilled replay path performs extensive readback/conservation checks and fails closed when it cannot prove the allocation, component accruals, reserves/rewards/surplus, Association distribution or route evidence.
+
+### Domain ownership map for this command
+
+| Concern inside fulfillment | Owning bounded context | Current observed boundary | Target contract (not yet implemented) |
+|---|---|---|---|
+| Accepted/fulfilled order state and order event | Order / Fulfillment | Orchestrated directly by updateOrderStatus; DB transition guards enforce legal state. | prepareFulfillment(orderId, actor) + commitFulfillment(plan); Order owns final transition and event. |
+| Stock and inventory consumption/restoration | Inventory | Order creation/cancellation and fulfillment coordinate stock facts; this pass did not establish a standalone inventory adapter. | prepareInventoryConsumption(orderSnapshot); Inventory validates and contributes statements/results to the same transaction boundary. |
+| Stockout journey completion evidence | Route | Route intent, fulfilled evidence, journey status and event are written in the fulfillment batch. | prepareRouteFulfillment(orderId, allocationIdentity); Route owns path evidence and terminal journey transition. |
+| Commission rate/components/allocation/reserve | Commission / Finance | updateOrderStatus derives amounts and directly writes allocation, accruals and referral hold. | prepareCommissionAllocation(orderSnapshot, policySnapshot); Commission owns conservation, reserve and component identities. |
+| Horizontal referral eligibility and attribution evidence | Referral | Loader computes evidence; batch persists decisions; allocation snapshots route eligibility. | prepareTransactionReferral(orderSnapshot, routeSnapshot); Referral owns participant eligibility and immutable evidence. |
+| Vertical registration ancestry / V3 evidence | Referral | V3 preflight reads authoritative ancestry; atomic fulfillment writer persists enrollment/evidence as part of orchestration. | prepareRegistrationReferralEvidence(orderSnapshot); Referral owns ancestry evidence and versioned weighting inputs. |
+| Association beneficiary discovery and reward | Association | API discovers candidates, helper distributes pool, SQL rechecks identity/membership/product/three-sale predicates and writes held rewards. | prepareAssociationAllocation(orderSnapshot, canonicalIdentity); Association owns exact-match eligibility, beneficiary set and remainder. |
+| TAHAWY component precision and held source rows | TAHAWY / Finance | Same fulfillment flow calculates exact units and inserts held component/Association TAHAWY rows. | prepareTahawyAccruals(allocationPlan); TAHAWY owns source-bound precision and hold ledger. |
+| Agent execution / approvals | Agent control plane | No agent domain adapter is established; agents are prohibited from direct commerce/finance writes. | Agents may request a domain-owned prepared plan only; no direct commit authority for fulfillment or financial effects. |
+
+### Architecture decision
+
+Do not split this transaction into sequential independent writes or post-fulfillment callbacks. The correct next design is a single transaction coordinator with domain-owned preparation and validation contracts. Each bounded context should return a typed immutable plan (expected source facts, policy version, idempotency identity, ordered SQL statements or an equivalent transaction participant, and exact postconditions). The coordinator validates plan compatibility, preserves the existing D1 atomic batch, commits once, then performs authoritative readback. No context may silently change another context's ledger.
+
+The first extraction should be read-only/pure preparation boundaries, not a broad rewrite: Commission allocation plan; Referral route/ancestry plan; Association eligibility/distribution plan; then Route and TAHAWY transaction participants. Order remains the transaction coordinator until a proven alternative transaction mechanism exists. A future adapter must accept authenticated principal/context from the server, never caller-supplied owner/merchant/beneficiary identities.
+
+### Priority and blockers
+
+1. P0 — Policy gate: reconcile the latest 20% referral pool / 10% customer-side + 10% merchant-side direction against the existing 20% tree + 20% transaction allocation. Do not change the live source pool math while unresolved.
+2. P0 — Weighting gate: resolve the exact four-ancestor vertical weighting schedule before changing the order snapshot version. Preserve existing V1/V2 snapshots.
+3. P0 — Fulfillment contract: specify command input/output and transaction-participant shape, including all preconditions, rollback behavior, idempotency and replay readback.
+4. P1 — Pure extraction: move deterministic calculations and candidate/evidence planning behind domain-owned modules without changing SQL effects or policy values; compare exact generated plans against current behavior.
+5. P1 — Transaction ownership: move each table's write construction to its owning context while retaining one D1 batch and database guards.
+6. P1 — Agent boundary: only after domain commands exist, add server-only, scoped adapters. Agent capabilities remain read/prepare unless a separate owner approval authorizes a specific reversible write.
+
+### Evidence and non-claims
+
+- SOURCE-OBSERVED: updateOrderStatus performs cross-domain preflight and constructs a single ordered D1 batch; candidate discovery is rechecked at write boundaries; fulfilled replay has explicit readback/conservation checks.
+- ARCHITECTURE PROPOSAL: domain-owned typed preparation/transaction participants coordinated atomically; no adapters or extracted writers are claimed to exist.
+- NOT EXECUTED: no Bun tests, SQLite/D1 replay, concurrency test, hosted D1 run or CI success is claimed for this audit.
+- NO SOURCE CHANGE: no runtime code, SQL migration, order, allocation, reserve, reward, TAHAWY entry or other financial state was modified.
