@@ -136,15 +136,15 @@ test("0161 preserves historical v1 and explicit V2 snapshot compatibility with e
       .toEqual({ referral_tree_rule_version: legacy });
 
     // Explicit V2 compatibility fixture: current placeOrder writes V1; this verifies that a persisted V2 snapshot remains readable and internally consistent.
-    insertOrder(db, "tree-new-order", "registration-tree-v2-parent-double-child");
-    expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-new-order'").get())
+    insertOrder(db, "tree-explicit-v2-order", "registration-tree-v2-parent-double-child");
+    expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-explicit-v2-order'").get())
       .toEqual({ referral_tree_rule_version: "registration-tree-v2-parent-double-child" });
     // A pre-rollout worker omitting the new version field receives the v1 safety
     // default and is rejected against a v2 order rather than mislabeling v1 math.
-    expect(() => insertAllocation(db, "tree-new-order", "tree-stale-writer-allocation"))
+    expect(() => insertAllocation(db, "tree-explicit-v2-order", "tree-stale-writer-allocation"))
       .toThrow(/commission allocation tree weighting version must match its order snapshot/);
-    insertAllocation(db, "tree-new-order", "tree-new-allocation", true);
-    expect(db.query("SELECT referral_tree_rule_version FROM commission_allocations WHERE id='tree-new-allocation'").get())
+    insertAllocation(db, "tree-explicit-v2-order", "tree-explicit-v2-allocation", true);
+    expect(db.query("SELECT referral_tree_rule_version FROM commission_allocations WHERE id='tree-explicit-v2-allocation'").get())
       .toEqual({ referral_tree_rule_version: "registration-tree-v2-parent-double-child" });
 
     expect(() => db.query(`INSERT INTO commission_allocations
@@ -153,7 +153,7 @@ test("0161 preserves historical v1 and explicit V2 snapshot compatibility with e
        transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,rule_version,
        referral_channel_rule_version,referral_tree_rule_version)
-      VALUES ('tree-wrong-version-allocation','tree-new-order','commission:tree-wrong-version','EGP',8000,200,
+      VALUES ('tree-wrong-version-allocation','tree-explicit-v2-order','commission:tree-wrong-version','EGP',8000,200,
        'commission-rate-v2-250bp',100,80,20,40,40,'20000000000','10000000000','4000000000',
        '4000000000','2000000000','commission-tahawy-v1-50-20-20-10',
        'commission-split-v2-50-20-20-10','referral-channel-v2-full-share-to-sole-verified-path',
@@ -162,35 +162,35 @@ test("0161 preserves historical v1 and explicit V2 snapshot compatibility with e
     expect(() => db.query(`INSERT INTO referral_tree_rewards
       (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,
        rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version)
-      VALUES ('tree-wrong-version-reward','tree-new-allocation','tree-new-order','tree-child','tree-customer',
+      VALUES ('tree-wrong-version-reward','tree-explicit-v2-allocation','tree-explicit-v2-order','tree-child','tree-customer',
        0,10,'EGP','commission-split-v2-50-20-20-10','{}','{}','registration-tree-v1-child-double-parent')`).run())
       .toThrow(/registration tree reward weighting version must match its allocation/);
     expect(() => db.query(`INSERT INTO referral_tree_rewards
       (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,
        rule_version,ancestry_snapshot,attribution_evidence)
-      VALUES ('tree-stale-writer-reward','tree-new-allocation','tree-new-order','tree-child','tree-customer',
+      VALUES ('tree-stale-writer-reward','tree-explicit-v2-allocation','tree-explicit-v2-order','tree-child','tree-customer',
        0,10,'EGP','commission-split-v2-50-20-20-10','{}','{}')`).run())
       .toThrow(/registration tree reward weighting version must match its allocation/);
     db.query(`INSERT INTO referral_tree_rewards
       (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,
        rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version)
-      VALUES ('tree-new-v2-reward','tree-new-allocation','tree-new-order','tree-child','tree-customer',
+      VALUES ('tree-explicit-v2-reward','tree-explicit-v2-allocation','tree-explicit-v2-order','tree-child','tree-customer',
        0,10,'EGP','commission-split-v2-50-20-20-10','{}','{}','registration-tree-v2-parent-double-child')`).run();
 
-    insertOrder(db, "tree-new-settlement-order", "registration-tree-v2-parent-double-child");
-    insertAllocation(db, "tree-new-settlement-order", "tree-new-settlement-allocation", true);
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='tree-new-settlement-order'").run();
+    insertOrder(db, "tree-explicit-v2-settlement-order", "registration-tree-v2-parent-double-child");
+    insertAllocation(db, "tree-explicit-v2-settlement-order", "tree-explicit-v2-settlement-allocation", true);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='tree-explicit-v2-settlement-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("tree-new-settlement-reserve", "tree-new-settlement-allocation", "referral", 80, "held_for_review");
+      .run("tree-explicit-v2-settlement-reserve", "tree-explicit-v2-settlement-allocation", "referral", 80, "held_for_review");
     expect(() => db.query(`INSERT INTO commission_referral_settlements
       (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status)
-      VALUES ('tree-stale-writer-settlement','tree-new-settlement-allocation','tree-new-settlement-order',
-        'tree-new-settlement-reserve','tree-stale-settlement-key','EGP','{}','preparing')`).run())
+      VALUES ('tree-stale-writer-settlement','tree-explicit-v2-settlement-allocation','tree-explicit-v2-settlement-order',
+        'tree-explicit-v2-settlement-reserve','tree-stale-settlement-key','EGP','{}','preparing')`).run())
       .toThrow(/referral settlement weighting version must match order and allocation snapshots/);
     db.query(`INSERT INTO commission_referral_settlements
       (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version)
-      VALUES ('tree-new-v2-settlement','tree-new-settlement-allocation','tree-new-settlement-order',
-        'tree-new-settlement-reserve','tree-new-v2-settlement-key','EGP','{}','preparing',
+      VALUES ('tree-explicit-v2-settlement','tree-explicit-v2-settlement-allocation','tree-explicit-v2-settlement-order',
+        'tree-explicit-v2-settlement-reserve','tree-explicit-v2-settlement-key','EGP','{}','preparing',
         'registration-tree-v2-parent-double-child')`).run();
 
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
