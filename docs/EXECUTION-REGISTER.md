@@ -6726,3 +6726,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Applied the common 1024-edge operational ancestry budget to the pure legacy resolver as well as the existing loaders and V3 batch guard. Incomplete/over-budget ancestry fails closed; 1024 is not a business-policy cap.
 - Updated focused tests for deep geometric arithmetic, resolver budget rejection, and cross-principal exclusion. Tests were not run in this environment. No migration, financial writer activation, reserve, reward ledger, or historical record was changed.
 - Remaining blocker: the active legacy planner still loads one vertical ancestry chain. The existing V3 planner supports merchant/customer subpaths but has not yet been folded into the existing legacy writer/replay/read-back lifecycle. Do not enable V3 or change the order snapshot until that consolidation is complete.
+
+
+### 2026-11-18 — Further source/schema blockers for dual vertical integration
+
+- Active legacy order-channel loading and settlement preview load only customer ancestry; merchant ancestry is not yet captured in the existing lifecycle.
+- Legacy ancestry loading does not validate migration 0165 role-at-creation snapshots. NULL-role historical edges must not be assumed to belong to either merchant or customer ancestry.
+- Migration 0167's V3 settlement-line table still has depth_from_root BETWEEN 0 AND 64; the shared 1024 operational loader budget does not remove this persistence constraint. A forward-only migration and populated upgrade test are required before deeper lines can be persisted.
+- These findings are implementation/schema gates. No old migration was edited and no financial writer or order snapshot was changed.
