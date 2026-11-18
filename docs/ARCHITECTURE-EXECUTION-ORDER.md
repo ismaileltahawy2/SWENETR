@@ -1360,3 +1360,8 @@ CircleCI is the configured pipeline for the architecture branch and includes com
 ### P0 — referral settlement caller boundary reviewed — 2026-11-18
 
 The direct writer import and four invocation sites in `src/lib/api/commerce.functions.ts` were inspected. All are inside merchant server functions using a first-primary D1 session and server-derived `currentUser`; the ambiguous-ack recovery callback runs only after complete primary readback. No direct call was found in the inspected recovery helper, settlement batch helper or server entrypoint. Preserve first-primary and authenticated merchant identity as a required invariant for every future caller. This closes the source-inspection portion of caller review only; runtime tests remain pending. See the caller inventory in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
+
+
+### P0 — existing horizontal-entitlement adversarial coverage confirmed — 2026-11-18
+
+Do not treat cross-allocation cap/replanning or missing entitlement-materializer behavior as absent tests: `tests/referral-settlement-attribution-sqlite.test.ts` already covers competing allocation consumption and replan, the three-per-restock-epoch cap across allocations, fourth-entitlement rejection, and rollback when the AFTER INSERT entitlement writer is missing. These tests remain unexecuted. Review only the narrower question of true parallel writer races across two distinct allocations sharing one epoch; confirm D1 concurrency semantics before adding tests. Updated evidence is in `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
