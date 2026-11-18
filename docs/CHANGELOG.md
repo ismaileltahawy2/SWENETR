@@ -1,3 +1,11 @@
+## 2026-11-18 — V2 fulfillment ancestry preflight state mismatch
+
+- Follow-up trace found that the V2 role-ancestry preflight maps journey state `order_pending` to order status `pending`, although the fulfillment handler calls it while the order row is `accepted`.
+- The role loader therefore rejects valid merchant/customer ancestry at the preflight boundary. Journey-session status and order status are separate state machines.
+- Added the mismatch and required correction to the canonical evidence-integrity gap and architecture inventory section 11.33.
+- Commit: `1e9e682` (canonical finding), `f3a2b6d` (architecture inventory).
+- Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No source code or financial state changed.
+
 ## 2026-11-18 — V2 vertical referral fulfillment-evidence integrity gate
 
 - Source review found that V2 settlement preview rebuilds merchant/customer ancestry from current `referral_tree_edges` rather than reading a vertical evidence snapshot captured at fulfillment.
