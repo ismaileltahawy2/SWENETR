@@ -1978,9 +1978,17 @@ async function loadReferralSettlementPreviewEvidence(
         path_snapshot_sha256:string|null;fulfilled_event_count:number;evidence_route_id:string|null;evidence_route_intent_id:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
-    source.customer_user_id
-      ? loadVerifiedReferralAncestry(db, source.customer_user_id)
-      : Promise.resolve(resolveOrderReferralAncestry(null, [])),
+    Promise.all([
+      loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.executing_merchant_id, "merchant", "fulfilled"),
+      source.customer_user_id
+        ? loadVerifiedReferralV3RoleAncestry(db, source.order_id, source.customer_user_id, "customer", "fulfilled")
+        : Promise.resolve(null),
+    ]).then(([merchantResult, customerResult]) => ({
+      merchantResult,
+      customerResult,
+      merchant: merchantResult ? toVerifiedRoleAncestry(merchantResult) : resolveOrderReferralAncestry(null, []),
+      customer: customerResult ? toVerifiedRoleAncestry(customerResult) : resolveOrderReferralAncestry(null, []),
+    })),
   ]);
 
   const accrualRows = accrualResult.results ?? [];
@@ -2085,9 +2093,13 @@ async function loadReferralSettlementPreviewEvidence(
     };
   }
 
-  const ancestry = loadedAncestry;
+  const ancestry = loadedAncestry.customer;
+  const merchantAncestry = loadedAncestry.merchant;
   if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
     return { ok:false as const,reason:ancestry.reason };
+  }
+  if (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution") {
+    return { ok:false as const,reason:merchantAncestry.reason };
   }
   const horizontalReferrers = fulfilledJourneyHops.length>0
     ? deriveHorizontalRouteReferrers(fulfilledJourneyHops) : [];
@@ -2104,7 +2116,8 @@ async function loadReferralSettlementPreviewEvidence(
     return {ok:false as const,reason:"journey_mismatch" as const};
   }
   const channelAvailability = {
-    treeAvailable:ancestry.ok && ancestry.rootToLeafUserIds.length>0,
+    treeAvailable:(ancestry.ok && ancestry.rootToLeafUserIds.length>0)
+      || (merchantAncestry.ok && merchantAncestry.rootToLeafUserIds.length>0),
     transactionAvailable:fulfilledJourneyHops.length>0,
     evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2
       && horizontalEligibility.evidenceVerified,
@@ -2128,7 +2141,10 @@ async function loadReferralSettlementPreviewEvidence(
     transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
     treeWeightingRuleVersion:source.order_referral_tree_rule_version as RegistrationTreeRuleVersion,
     excludedPrincipalUserIds:[source.executing_merchant_id,...(source.customer_user_id?[source.customer_user_id]:[])],
-    ancestry,fulfilledJourneyHops,
+    ancestry,merchantAncestry,
+    merchantAncestryEvidence:loadedAncestry.merchantResult?.evidence ?? null,
+    customerAncestryEvidence:loadedAncestry.customerResult?.evidence ?? null,
+    fulfilledJourneyHops,
     ...(horizontalEligibility.horizontalReferralRuleVersion===HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
       ? {eligibleHorizontalMerchantIds:horizontalEligibility.horizontalReferralEligibilityDecisions
           .filter((decision)=>decision.eligible).map((decision)=>decision.merchantId)}
