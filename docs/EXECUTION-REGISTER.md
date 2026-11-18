@@ -1424,3 +1424,7 @@ Created `docs/AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md` after exact-bra
 ### Policy release impact inventory extended to action digests and approvals — 2026-11-18
 
 A follow-up source pass inspected task-action digest, approval contract/preflight, action-manifest ledger and approval-evidence ledger. These currently bind policy by string only: task action digest includes `policyVersion`; approval schema/evaluator compare `policyVersion`; action manifest stores and compares `policy_version`; approval persistence writes the same string. No immutable release digest is resolved on those paths. The policy-release design was extended: new versioned task/action-manifest/approval evidence must bind release ID + manifest digest, preserving schema-v1 bytes and interpretation. No source or migration changed; these remain design requirements, not implemented controls.
+
+### Mission DAG ↔ Policy Release integration boundary recorded — 2026-11-18
+
+Updated the canonical Mission DAG reconciliation to state that immutable policy releases are a separate shared authorization subsystem, not a sixth Mission DAG table. Mission, root/child task, grant and plan records must bind to the same release ID + manifest digest; mismatches reject admission. The five-table Mission DAG model remains unchanged. Policy release binding and nonce digest-only persistence are independent blocking gates before D3 DDL.
