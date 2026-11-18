@@ -46,14 +46,17 @@ describe("versioned registration-referral weighting", () => {
     });
   });
 
-  test("rejects malformed identities, invalid pools, unknown versions, and excessive depth", () => {
+  test("rejects malformed identities and invalid pools while allowing deep finite chains", () => {
     expect(() => distributeRegistrationReferralMinor(-1, ["root"], REGISTRATION_TREE_RULE_V2)).toThrow(RangeError);
     expect(() => distributeRegistrationReferralMinor(1.5, ["root"], REGISTRATION_TREE_RULE_V2)).toThrow(RangeError);
     expect(() => distributeRegistrationReferralMinor(1, ["root", "root"], REGISTRATION_TREE_RULE_V2)).toThrow(TypeError);
     expect(() => distributeRegistrationReferralMinor(1, [" "], REGISTRATION_TREE_RULE_V2)).toThrow(TypeError);
     expect(() => distributeRegistrationReferralMinor(1, ["root"], "unknown" as never)).toThrow(TypeError);
     expect(() => registrationTreeWeights(0, 1, "unknown" as never)).toThrow(TypeError);
-    expect(() => distributeRegistrationReferralMinor(1, Array.from({ length: 65 }, (_, i) => `u${i}`), REGISTRATION_TREE_RULE_V2)).toThrow(RangeError);
+    const deep = distributeRegistrationReferralMinor(65, Array.from({ length: 65 }, (_, i) => `u${i}`), REGISTRATION_TREE_RULE_V1);
+    expect(deep.shares).toHaveLength(65);
+    expect(deep.shares[64]?.weight).toBe(1n << 64n);
+    expect(deep.shares.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(65);
   });
 
   test("retains legacy and approved algorithms as distinct immutable identifiers", () => {
