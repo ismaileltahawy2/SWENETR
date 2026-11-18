@@ -1370,3 +1370,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 ### P0 — isolated local D1 harness implemented — 2026-11-18
 
 `scripts/test-d1-local.sh` now allocates a fresh run-owned persistence directory and passes it to every Wrangler D1 local command via `--persist-to`; cleanup is scoped to that temporary directory. This removes reliance on pre-existing local D1 state for the first apply and retains the second apply as a replay/no-op check. Next gate is to execute the harness on exact HEAD and then add an upgrade simulation only from a real accepted migration checkpoint. No tests have yet been run for this change.
+
+
+- Local D1 harness wrapper argument-order follow-up: `29aec7777536d6a11e01d00813c2622df855c969` places `--local --persist-to --config` before the remaining SQL command arguments while keeping all calls on the same fresh run-owned persistence directory. Source review only; CI execution remains required.
