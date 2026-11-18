@@ -15,7 +15,7 @@ function createMigratedDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
   }
