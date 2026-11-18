@@ -220,7 +220,7 @@ test("legacy attribution rejects both order principals from every referral chann
     transactionReferralShareMinor: 20,
     ancestry: {
       ok: true as const,
-      rootToLeafUserIds: ["root-user", "leaf-user"],
+      rootToLeafUserIds: ["merchant-c", "leaf-user"],
       edgeIdsRootToLeaf: ["edge-root", "edge-leaf"],
       ruleVersions: ["referral-tree-v1"],
     },
