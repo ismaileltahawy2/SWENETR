@@ -18,7 +18,7 @@ import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-reso
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3RoleAncestryResult } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildVersionedVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
-import { REGISTRATION_TREE_RULE_V2, type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
+import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
 import {
   REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
