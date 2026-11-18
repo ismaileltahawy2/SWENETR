@@ -15,7 +15,10 @@ export type ReferralSettlementDestinationInput = {
   evidenceSha256: string;
   journeySessionId: string | null;
   journeySnapshotSha256: string | null;
+  /** Customer ancestry remains the compatibility field for historical plans. */
   ancestry: VerifiedReferralAncestry;
+  /** Merchant ancestry is required whenever a consolidated merchant-path reward exists. */
+  merchantAncestry?: VerifiedReferralAncestry;
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
   plan: ReferralSettlementPlan;
 };
@@ -82,27 +85,38 @@ export function buildReferralSettlementDestinations(
   if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
     throw new TypeError("invalid or unverified ancestry cannot create referral destinations");
   }
-  const rootToLeaf = ancestry.ok ? ancestry.rootToLeafUserIds : [];
-  const edgeIds = ancestry.ok ? ancestry.edgeIdsRootToLeaf : [];
-  const ancestryRuleVersions = ancestry.ok ? ancestry.ruleVersions : [];
-  if (
-    rootToLeaf.length !== edgeIds.length
-    || (rootToLeaf.length > 0 && !input.customerUserId)
-    || (rootToLeaf.length > 0 && ancestryRuleVersions.length === 0)
-    || new Set(rootToLeaf).size !== rootToLeaf.length
-  ) {
-    throw new TypeError("registration ancestry snapshot is incomplete or duplicated");
+  const customerRootToLeaf = ancestry.ok ? ancestry.rootToLeafUserIds : [];
+  const customerEdgeIds = ancestry.ok ? ancestry.edgeIdsRootToLeaf : [];
+  const customerRuleVersions = ancestry.ok ? ancestry.ruleVersions : [];
+  const merchantAncestry = input.merchantAncestry;
+  if (merchantAncestry !== undefined
+    && (!merchantAncestry || typeof merchantAncestry !== "object" || typeof merchantAncestry.ok !== "boolean"
+      || (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution"))) {
+    throw new TypeError("merchant-side ancestry is invalid or unverified");
   }
-
-  const ancestrySnapshot = JSON.stringify({
-    version: "referral-ancestry-snapshot-v1",
-    customerUserId: input.customerUserId,
-    rootToLeafUserIds: rootToLeaf,
-    edgeIdsRootToLeaf: edgeIds,
-    ruleVersions: ancestryRuleVersions,
-  });
+  const merchantRootToLeaf = merchantAncestry?.ok ? merchantAncestry.rootToLeafUserIds : [];
+  const merchantEdgeIds = merchantAncestry?.ok ? merchantAncestry.edgeIdsRootToLeaf : [];
+  const merchantRuleVersions = merchantAncestry?.ok ? merchantAncestry.ruleVersions : [];
+  const validatePath = (root: readonly string[], edges: readonly string[], versions: readonly string[], principal: string | null, label: string) => {
+    if (root.length !== edges.length
+      || (root.length > 0 && !principal)
+      || (root.length > 0 && versions.length === 0)
+      || new Set(root).size !== root.length) {
+      throw new TypeError(`${label} ancestry snapshot is incomplete or duplicated`);
+    }
+  };
+  validatePath(customerRootToLeaf, customerEdgeIds, customerRuleVersions, input.customerUserId, "customer");
+  validatePath(merchantRootToLeaf, merchantEdgeIds, merchantRuleVersions, input.executingMerchantId, "merchant");
   const treeRewards = input.plan.treeRewards.map((share) => {
-    const childUserId = rootToLeaf[share.depthFromRoot + 1] ?? input.customerUserId;
+    const treePath = share.treePath ?? "customer";
+    const rootToLeaf = treePath === "merchant" ? merchantRootToLeaf : customerRootToLeaf;
+    const edgeIds = treePath === "merchant" ? merchantEdgeIds : customerEdgeIds;
+    const ruleVersions = treePath === "merchant" ? merchantRuleVersions : customerRuleVersions;
+    const principalId = treePath === "merchant" ? input.executingMerchantId : input.customerUserId;
+    if (treePath === "merchant" && merchantAncestry === undefined) {
+      throw new TypeError("merchant-path tree reward has no merchant ancestry evidence");
+    }
+    const childUserId = rootToLeaf[share.depthFromRoot + 1] ?? principalId;
     if (
       !Number.isSafeInteger(share.amountMinor)
       || share.amountMinor <= 0
@@ -113,8 +127,17 @@ export function buildReferralSettlementDestinations(
       || !childUserId.trim()
       || childUserId === share.userId
     ) {
-      throw new TypeError("tree reward beneficiary/child does not match verified ancestry");
+      throw new TypeError("tree reward beneficiary/child does not match verified role-bound ancestry");
     }
+    const ancestrySnapshot = JSON.stringify({
+      version: "referral-ancestry-snapshot-v2",
+      treePath,
+      customerUserId: input.customerUserId,
+      executingMerchantId: input.executingMerchantId,
+      rootToLeafUserIds: rootToLeaf,
+      edgeIdsRootToLeaf: edgeIds,
+      ruleVersions,
+    });
     return {
       beneficiaryUserId: share.userId,
       childUserId,
@@ -123,7 +146,8 @@ export function buildReferralSettlementDestinations(
       amountMinor: share.amountMinor,
       ancestrySnapshot,
       attributionEvidence: JSON.stringify({
-        version: "referral-tree-attribution-v1",
+        version: "referral-tree-attribution-v2",
+        treePath,
         orderId: input.orderId,
         allocationId: input.allocationId,
         evidenceSha256: input.evidenceSha256,
