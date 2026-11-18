@@ -9,6 +9,7 @@ import {
 } from "./stockout-route-referral-attribution";
 import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
 import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "./registration-referral-weighting";
+import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
 
 export type VerifiedReferralAttributionInput = {
   allocationReferralShareMinor: number;
@@ -18,6 +19,9 @@ export type VerifiedReferralAttributionInput = {
   ancestry: VerifiedReferralAncestry;
   /** Optional merchant-side ancestry activates the consolidated dual-vertical planner. */
   merchantAncestry?: VerifiedReferralAncestry;
+  /** Role-bound immutable evidence retained in the settlement attribution snapshot. */
+  merchantAncestryEvidence?: ReferralV3Evidence | null;
+  customerAncestryEvidence?: ReferralV3Evidence | null;
   /** Ordered facts loaded from the same fulfilled order's persisted journey. */
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
   /** Persisted fulfillment-time eligibility filter; omitted only for legacy allocations. */
