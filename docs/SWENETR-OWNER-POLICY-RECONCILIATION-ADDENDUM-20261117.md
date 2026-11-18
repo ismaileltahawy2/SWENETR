@@ -264,3 +264,19 @@ This section records the owner's explicit clarification from the 2026-11-18 work
 - **CODED:** added V3 and legacy-planner regressions proving four-position geometric weighting on both existing vertical paths; V3 coverage includes minor units and TAHAWY. Commits: 66641be (V3), f1e8888 (legacy planner).
 - **NOT EXECUTED:** the new regression and existing Bun test files have not been run in this workflow. No test-pass claim is made.
 - **NO FINANCIAL OR HISTORICAL MUTATION:** no schema, migration, order snapshot, allocation, reserve, reward, settlement, balance, or payout was changed.
+## 15. Correction — current order writer and V2 migration fixture (2026-11-18)
+
+Sections 9 and 10 above preserve the source findings from their original inspection point, but their statements that the current order writer selects V2 are superseded by the later branch source now inspected.
+
+- The current `placeOrder` INSERT binds `REGISTRATION_TREE_RULE_V1` and `REFERRAL_DISTRIBUTION_POLICY_V2`. New orders therefore snapshot the final geometric 1:2:4:8:... vertical rule.
+- Fulfillment copies the order's stored weighting version into the allocation; settlement preview, materialization, replay and database guards continue to require exact version linkage. No current-order flow should substitute V2.
+- V2 remains supported because existing V2 orders, allocations, rewards and settlements must be replayed with their original 4:2:1 semantics. The migration regression's manually inserted V2 row is now explicitly labelled a V2 compatibility fixture, not evidence that current `placeOrder` creates V2 orders.
+- Migration 0161's original comment saying the then-current writer selected V2 is historical migration text. It is intentionally not edited; the current source and this dated correction govern present interpretation.
+- Added a source-contract regression requiring the `placeOrder` handler to bind V1 and not V2, while retaining the migration-level V2 compatibility assertions.
+
+### Corrected evidence status
+
+- **SOURCE-OBSERVED:** current `placeOrder` writes V1; order→allocation→settlement version linkage remains snapshot-bound.
+- **CODED:** source-contract test commit 38711bf; V2 migration-fixture clarification commit c5c5504.
+- **NOT EXECUTED:** neither test change has been run locally in this workflow.
+- **HISTORICAL SAFETY:** no existing V2 snapshot or ledger row was rewritten; no migration was edited or applied.
