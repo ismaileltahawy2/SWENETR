@@ -1429,3 +1429,7 @@ Follow `docs/AI-POLICY-RELEASE-IMMUTABILITY-DESIGN-20261118.md`. Freeze and revi
 ### Policy-release propagation includes task action digests and approval evidence — 2026-11-18
 
 Extend the immutable release resolver design through `task-action-digest`, action-manifest persistence/validation, approval evidence schema/evaluator, and task-bound approval preflight. New versioned artifacts bind policy release ID + manifest digest; preserve all schema-v1 canonical bytes and historical interpretation. Approval and action-manifest records remain evidence only and stay non-dispatchable. Active factory → authorization/read/prepare route remains the first implementation slice.
+
+### P0 — Freeze V1 task bytes; introduce V2 policy-bound task and digest contracts — 2026-11-18
+
+Use `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md` as the versioning contract. Add separate V2 schema/type and digest implementation; do not widen the existing V1 inferred type or change V1 canonical JSON/digest bytes. V2 must bind the server-selected immutable release ID and manifest digest, with a domain-separated digest. Preserve V1 resource-scope ordering and other historical projection semantics. Add V1 regression fixtures and V2 golden vectors before runtime changes. Then integrate the immutable resolver into the active factory and read/prepare authorization path; align plan, action-manifest, approval and delegation evidence before durable Mission DAG schema work. No DDL or policy activation until nonce-at-rest, D1 atomicity and migration-order gates are resolved.
