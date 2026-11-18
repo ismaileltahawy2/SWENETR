@@ -1,0 +1,41 @@
+# SWENETR — Referral Settlement Evidence Integrity Gap
+**Review date:** 2026-11-18  
+**Reviewed branch:** `fix/commission-reserve-terminal-states`  
+**Reviewed HEAD:** `77fef15c0d514c3cd1bf976271a703e4d55c6ff4`  
+**Classification:** SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED
+
+## Finding
+
+The active V2 settlement preview reconstructs vertical merchant/customer ancestry from the current `referral_tree_edges` rows when the owner requests a preview, materialization, replay, or audit. In `loadReferralSettlementPreviewEvidence`, the V2 branch calls `loadVerifiedReferralV3RoleAncestry` for both transaction principals. The loader checks the current edge status, immutable role-at-creation fields, current account roles, path completeness, duplicates and cycles, but it does not load an order-bound V2 ancestry snapshot captured at fulfillment.
+
+The existing immutable table `commission_referral_v3_evidence_snapshots` is not a V2 substitute: migration 0166 explicitly scopes it to the V3 policy version and requires a V3 enrollment. V2 preview does not read that table. The horizontal route is different: its journey/path digest and fulfillment-time eligibility decisions are persisted and revalidated by the horizontal evidence loader.
+
+## Why this matters
+
+A referral edge's parent/child identities, rule version, creation timestamp and role-at-creation snapshots are protected, but the inspected migrations do not make the `referral_tree_edges.status` field immutable while it is `held` or `verified`. Migrations 0087 and 0088 make only already-`reversed` and already-`rejected` statuses terminal. The V2 role loader accepts only current `verified` edges.
+
+Consequently, an edge that was `held` at order fulfillment and is reviewed to `verified` before the first V2 settlement preview can enter the newly reconstructed beneficiary path. The preview has no fulfillment-time V2 snapshot against which to reject that change. This is a potential time-of-check/time-of-use attribution drift; it is not evidence that a production row has been altered or that a payout occurred.
+
+The current replay/read-back verifier does compare a rebuilt materialization with persisted destinations, so a change after an initial settlement should be detected as a mismatch. That protection does not solve the first-settlement case: the first materialization can be built from a later graph state.
+
+## Existing protections confirmed
+
+- Order and allocation distribution-policy versions are compared and migration 0247 protects their immutable relationship.
+- V2 dispatch uses separate merchant-role and customer-role ancestry loaders; legacy V1 continues to use its historical customer-only loader.
+- Role-at-creation values are required for new edges and are immutable under migration 0165. Current role mismatch fails closed.
+- The role-bound loader rejects non-verified, duplicate, malformed, cyclic, incomplete and over-budget ancestry.
+- Horizontal route evidence is tied to the fulfilled order/allocation and immutable journey snapshot; eligibility decisions are persisted and append-only.
+- Settlement replay and owner audit rebuild and compare the complete expected destination materialization before aggregate reserve reconciliation.
+
+## Required architecture correction
+
+1. Add a general immutable, order/allocation-bound vertical ancestry evidence snapshot for the existing V2 lifecycle, captured in the same atomic fulfillment write-set that transitions the order to `fulfilled`. It must contain both merchant and customer paths, including authoritative absence, edge IDs, beneficiary IDs, role-at-creation facts, rule versions, canonical evidence material and a digest.
+2. Bind that snapshot to the exact order, allocation, executing merchant, customer, tree-weighting rule version and distribution-policy version with database constraints/triggers. Do not reuse the V3-only table or label a V2 record as V3.
+3. Make V2 preview, first materialization, committed replay and owner audit consume and verify that persisted snapshot. They must not reconstruct a new recipient path from current referral edges.
+4. Preserve fail-closed semantics: an absent snapshot, unverified ancestry, incomplete path, digest mismatch, principal overlap or policy mismatch blocks V2 materialization. Do not infer or backfill a historical fulfillment-time snapshot from today's graph.
+5. Keep V1 historical replay byte-stable and separate. Do not rewrite historical order/allocation versions, financial rows, reserve balances or prior destination records.
+6. Add populated SQLite/D1 tests for held-at-fulfillment then verified-before-preview, edge/status mutation after materialization, role changes, verified absence, duplicate/cyclic edges, both vertical paths and the full API preview → materialize → replay → owner-audit lifecycle.
+
+## Scope and non-actions
+
+No source code, migration, order, allocation, reward, settlement, reserve, balance, payout, feature flag or production setting was changed in this review. No test suite or D1 operation was run. V3 remains disabled and is not proposed for activation. This is an evidence-integrity gate for the existing V2 lifecycle, not approval to change commission percentages or historical policy.
