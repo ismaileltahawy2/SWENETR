@@ -519,3 +519,10 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Commit: 32a0c575e75ffca3691ad1c8cc8ade1531a6925b.
 - NOT EXECUTED: no Bun/Wrangler/D1 run; no claim that the assertions pass against a migrated catalog.
 - NO RUNTIME OR POLICY CHANGE: test harness only; no migrations, business rules, ledgers, or production data changed.
+### 13.2 — Migration 0133 rebuilt allocation trigger catalog — 2026-11-18
+
+- Added a final-catalog existence assertion for all 21 triggers created by migration 0133 after the commission_allocations rebuild.
+- Added focused body assertions for financial-fact immutability, disabled unreviewed payout transitions, disabled unreviewed cancellation/reversal, and the versioned 50/20/20/10 split rule.
+- Commit: 3adfc5ce30a618904d917fa51eac1892bac9766d.
+- NOT EXECUTED: no Bun/Wrangler/D1 run; this is static harness coverage only.
+- No migration, runtime behavior, commission allocation, or live ledger changed.
