@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
+import { buildReferralSettlementPlan, buildVersionedReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
 
 test("settlement plan conserves tree and transaction pools and books equal-share remainder", () => {
   const plan = buildReferralSettlementPlan({
@@ -116,7 +116,7 @@ test("settlement planner conserves small aggregate referral pools across missing
 
 
 test("existing settlement planner consolidates merchant and customer vertical trees under the final weights", () => {
-  const plan = buildReferralSettlementPlan({
+  const plan = buildVersionedReferralSettlementPlan({
     allocationReferralShareMinor: 70,
     referralTreeShareMinor: 70,
     transactionReferralShareMinor: 0,
@@ -137,7 +137,7 @@ test("existing settlement planner consolidates merchant and customer vertical tr
 });
 
 test("existing settlement planner gives the full vertical pool to the sole present role path", () => {
-  const plan = buildReferralSettlementPlan({
+  const plan = buildVersionedReferralSettlementPlan({
     allocationReferralShareMinor: 70,
     referralTreeShareMinor: 70,
     transactionReferralShareMinor: 0,
@@ -153,7 +153,7 @@ test("existing settlement planner gives the full vertical pool to the sole prese
 });
 
 test("existing settlement planner sends the vertical pool to Budget Surplus when both role paths are absent", () => {
-  const plan = buildReferralSettlementPlan({
+  const plan = buildVersionedReferralSettlementPlan({
     allocationReferralShareMinor: 70,
     referralTreeShareMinor: 70,
     transactionReferralShareMinor: 0,
@@ -168,7 +168,7 @@ test("existing settlement planner sends the vertical pool to Budget Surplus when
 });
 
 test("existing settlement planner refuses a partially supplied dual ancestry", () => {
-  expect(() => buildReferralSettlementPlan({
+  expect(() => buildVersionedReferralSettlementPlan({
     allocationReferralShareMinor: 10,
     referralTreeShareMinor: 10,
     transactionReferralShareMinor: 0,
