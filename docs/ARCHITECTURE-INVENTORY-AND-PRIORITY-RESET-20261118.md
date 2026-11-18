@@ -643,3 +643,13 @@ Evidence reviewed: `src/lib/commerce/referral-v3-role-ancestry-loader.ts` (held/
 Status: VERIFIED BY SOURCE REVIEW / NOT RUNTIME TESTED. This note records a known operational trade-off and a decision gate; it is not a code change.
 
 Follow-up test coverage now attempts actual UPDATE and DELETE operations after inserting a valid SQLite snapshot, asserting that both append-only triggers abort the mutation. Test authored; not executed. Commit: `824d864`.
+
+### 11.37 Fulfilled V2 retry replay now consumes the fulfillment-time vertical snapshot — 2026-11-18
+
+A control-flow audit found that the fulfilled-order retry branch still called `loadOrderReferralChannelAvailability` without an evidence override. For standard V2 allocations this rebuilt merchant/customer vertical ancestry from live `referral_tree_edges`, even though first settlement preview already used migration-0248's immutable snapshot. A changed or newly verified edge could therefore make the retry path disagree with the original fulfillment evidence.
+
+Correction: `loadOrderReferralChannelAvailability` now accepts an optional, already-verified vertical snapshot. The fulfilled-order retry branch first resolves whether the allocation belongs to the separately gated V3 enrollment path; standard V2 retries load and validate the V2 snapshot bound to the exact order/allocation/principals/policy/tree rule and pass it into the channel-availability calculation. Missing/invalid V2 snapshot fails closed. V3 retains its distinct evidence path; V1 is unchanged. Horizontal route and eligibility validation remain independently evaluated.
+
+Added a source-contract regression proving the standard V2 retry path loads the immutable snapshot and passes it to channel availability. Commits: `c63aa08` (source), `51dd72f` (test).
+
+Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED. No Bun execution or passing CI is claimed. No policy, historical row, ledger, reserve, payout or balance changed.
