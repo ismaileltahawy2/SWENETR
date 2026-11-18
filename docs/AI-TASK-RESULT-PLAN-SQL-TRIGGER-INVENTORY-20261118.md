@@ -71,3 +71,8 @@ Migration files were statically read from the branch. This inventory is source e
 - `tests/migration-order-contract.test.ts` checks zero-padded numeric prefixes and deterministic ordering. This is a source-level ordering contract; it does not execute every migration against a clean D1 database or a production-like upgrade snapshot.
 - `package.json` exposes `bun run test`, `bun run typecheck`, `bun run lint`, `bun run build`, and `bun run test:d1:local`. `test` is `bun test tests/*.test.ts`; `build` includes UI checks, route generation, TypeScript and Vite build. These commands were inspected, not run.
 - `wrangler.d1-test.jsonc` declares a test-only D1 binding and `migrations_dir: migrations`; its configured database ID is all zeros. No Wrangler command was run and no remote/local D1 was accessed.
+### Local D1 smoke-harness hardening
+
+`scripts/test-d1-local.sh` already checks the final migrated AI tables and named guards, then inspects capability and resource mappings in the installed plan triggers. Its comments/check messages referred to 0207 even though 0208 replaces the content guard afterward. The harness now identifies 0208 as the final guard and additionally checks for the corrected visited-path cycle detector (`json_insert` path tracking and explicit `cycle=1` rejection). The SQL path token's `$` is escaped for Bash double-quoted argument handling.
+
+This is a source-level harness improvement only. The script was not executed; no local D1 was created and no migration was applied.
