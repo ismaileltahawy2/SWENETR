@@ -319,3 +319,18 @@ Current boundary:
 - The existing V3 planner's broad mechanism-pool transfer helper must not be used to transfer value between the final independent vertical and horizontal pools. The final policy only reallocates the two 10% subpaths within the vertical 20% pool.
 
 Verification: three source/test commits are present on the branch. No test command was run in this environment and no passing CI result was established. Status is CODED / NOT TESTED. No financial data changed.
+
+
+### 11.14 Settlement ancestry dispatch must follow the immutable distribution snapshot — 2026-11-18
+
+A source audit of `loadReferralSettlementPreviewEvidence` found that it loaded role-bound merchant and customer ancestry for every order, even though migration 0247 explicitly backfills historical orders to `referral-distribution-v1-customer-tree-channel-fallback` and reserves `referral-distribution-v2-dual-vertical-independent-channels` for orders that snapshot the dual-role policy. This could cause historical V1 orders whose legacy edges lack role-at-creation snapshots to become un-settleable under the new role-bound loader. The query also referenced `source.order_referral_distribution_policy_version` without selecting that field or declaring it in the typed result.
+
+Correction committed on the existing branch:
+- Select `orders.referral_distribution_policy_version` as `order_referral_distribution_policy_version` and include it in the typed source row.
+- For immutable V1 orders, load the historical customer ancestry through `loadVerifiedReferralAncestry`; do not require a merchant-role ancestry or promote legacy NULL role snapshots.
+- For immutable V2 orders, load both merchant and customer role-bound ancestries and require the existing fail-closed verification path.
+- Reject unknown policy versions rather than guessing a loader or reinterpreting a snapshot.
+
+Commit: `4331d4b4488f80b57811ab51ca8e6c6a602485b0`.
+
+Verification boundary: source diff and branch head were re-read after commit. CI is pending; no test suite was run locally and no passing result is claimed. This change only dispatches evidence loading according to the persisted policy snapshot. It does not change any commission amount, financial writer, migration, settlement, reserve, ledger, or historical row. Next acceptance work: add an integration fixture covering a populated V1 legacy edge with NULL role-at-creation fields and a V2 dual-role order, then run the targeted tests and full verification workflow.
