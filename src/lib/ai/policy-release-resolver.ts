@@ -1,16 +1,22 @@
 import { z } from "zod";
 
 const nonEmpty = z.string().min(1).max(128);
+const capabilityIdSchema = z.string().min(1).max(128)
+  .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
+  .refine((value) => value.trim() === value);
+const resourceTypeSchema = z.string().min(1).max(128)
+  .regex(/^[a-z][a-z0-9_]*$/)
+  .refine((value) => value.trim() === value);
 const policyReleaseIdSchema = z.string().min(1).max(128).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine((value) => value.trim() === value);
 const roleSchema = z.enum(["customer", "merchant", "supplier"]);
 const capabilitySchema = z.object({
-  id: nonEmpty,
+  id: capabilityIdSchema,
   version: z.literal(1),
   domain: z.enum(["catalog", "merchants", "orders", "inventory", "supplier", "platform"]),
   mode: z.enum(["read", "prepare", "execute"]),
   risk: z.enum(["low", "material", "critical"]),
   scope: z.enum(["public", "same_tenant"]),
-  resourceTypes: z.array(nonEmpty).min(1).max(32),
+  resourceTypes: z.array(resourceTypeSchema).min(1).max(32),
   allowedRoles: z.array(roleSchema).min(1).max(3),
   executionEnabled: z.literal(false),
 }).strict();
