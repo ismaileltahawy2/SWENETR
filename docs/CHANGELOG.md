@@ -1,3 +1,9 @@
+## 2026-11-18 — Legacy referral planner parity regression
+
+- Added a four-ancestor regression to the existing consolidated legacy planner, verifying the same 1:2:4:8 weights independently for merchant and customer vertical ancestry.
+- Commit: f1e8888. Test authored, not executed.
+- The V3 counterpart is recorded under commit 66641be. No production or historical financial state changed.
+
 ## 2026-11-18 — Unbounded geometric weighting unified across vertical role paths
 
 - Recorded the owner's explicit rule: vertical weights continue root-to-nearest as 1:2:4:8:16:... with no policy-defined maximum depth.
