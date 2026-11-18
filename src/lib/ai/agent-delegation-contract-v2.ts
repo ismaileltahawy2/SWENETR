@@ -231,6 +231,15 @@ export async function validateAgentDelegationV2(
       return { accepted: false, reason: "capability_resource_mismatch" };
     }
   }
+  for (const resource of child.resourceScope) {
+    const coveredByChildCapability = [...childCapabilities].some((capabilityId) => {
+      const capability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === capabilityId);
+      return capability?.resourceTypes.includes(resource.type) === true;
+    });
+    if (!coveredByChildCapability) {
+      return { accepted: false, reason: "capability_resource_mismatch" };
+    }
+  }
 
   const { grantDigest, ...unsignedGrant } = grant;
   const expectedDigest = await deriveAgentDelegationGrantV2Digest(unsignedGrant);
