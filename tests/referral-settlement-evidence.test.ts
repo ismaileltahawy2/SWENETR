@@ -184,7 +184,8 @@ test("requires matching immutable order, allocation, and algorithm versions", ()
 
 
 test("requires the exact order principals to remain excluded from all vertical beneficiary paths", () => {
-  const { excludedPrincipalUserIds: _excluded, ...withoutExclusion } = base.attribution;
+  const withoutExclusion = { ...base.attribution };
+  delete withoutExclusion.excludedPrincipalUserIds;
   expect(validateReferralSettlementEvidence({
     ...base,
     attribution: withoutExclusion,
