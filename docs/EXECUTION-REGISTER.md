@@ -6715,3 +6715,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Code updated: removed the pure weighting primitive's fixed 64-depth cap; introduced one shared 1024-edge operational read budget for the old loader, V3 role loader, ancestry resolver and V3 batch guard; loaders require a terminal query and fail closed when the budget is exceeded. Focused tests were updated for 65-level arithmetic and the new operational budget.
 - No order writer, allocation writer, financial ledger, reserve, migration, settlement activation, or historical snapshot was changed. Active order writer still selects tree V2 and the legacy settlement path still loads one vertical ancestry; dual 10% integration remains incomplete.
 - Verification: test suite not run. GitHub status for latest commit is failure on CircleCI verify; job details were not available from the GitHub connection. Status: CODED / NOT TESTED / CI FAILURE UNDIAGNOSED.
+
+
+### 2026-11-18 — Existing-path consolidation: source changes and remaining integration
+
+- Reaffirmed: no new standalone vertical-referral settlement route; consolidate the current order/allocation/fulfillment/settlement/replay path.
+- Shared geometric BigInt weighting remains the common arithmetic primitive. V1 matches final root-to-nearest 1,2,4,8,...; V2 remains a historical snapshot algorithm and must not be rewritten.
+- The order-placement writer is deliberately still selecting V2. Switching new orders to V1 before both merchant and customer ancestry subpaths are integrated would create an incomplete financial path, so the attempted isolated flip was reverted in the same work sequence.
+- Added cross-principal exclusion to both the legacy attribution planner and the existing V3 planner; the legacy API now supplies the executing merchant and purchasing customer for this validation.
+- Applied the common 1024-edge operational ancestry budget to the pure legacy resolver as well as the existing loaders and V3 batch guard. Incomplete/over-budget ancestry fails closed; 1024 is not a business-policy cap.
+- Updated focused tests for deep geometric arithmetic, resolver budget rejection, and cross-principal exclusion. Tests were not run in this environment. No migration, financial writer activation, reserve, reward ledger, or historical record was changed.
+- Remaining blocker: the active legacy planner still loads one vertical ancestry chain. The existing V3 planner supports merchant/customer subpaths but has not yet been folded into the existing legacy writer/replay/read-back lifecycle. Do not enable V3 or change the order snapshot until that consolidation is complete.
