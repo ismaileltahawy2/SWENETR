@@ -1395,3 +1395,8 @@ The active new-order insert explicitly selects V2 (4:2:1); V1 is the migration's
 ### Unbounded vertical ancestry weighting — owner decision 2026-11-18
 
 Resolved: weights continue doubling without a policy maximum depth (root-to-nearest executor: 1,2,4,8,16,32,64,...; weight=2^depthFromRoot). Executor excluded. Do not interpret the current 64-level source/loader guards as policy caps or silently truncate a deeper chain. New immutable rule version required; exact BigInt arithmetic, complete ancestry/cycle validation and documented platform resource handling are required. Preserve old V1/V2 snapshots. Remaining financial activation gates: both-party exclusion across every path, absent-mechanism pool transfer disposition, horizontal remainder handling, writer/reader/replay propagation and isolated D1 tests.
+
+
+### Additional V3 ancestry guard — 2026-11-18
+
+The V3 ancestry batch guard rejects >64 edges and requires a policy-level redesign for unbounded geometric depth. It also needs an explicit invariant proving both order principals are excluded from every beneficiary list. The 64 cap is an implementation guard, not policy. No silent truncation; fail closed if complete ancestry cannot be established.
