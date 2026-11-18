@@ -1355,3 +1355,8 @@ Agent-control-plane unit/source-contract tests do not replace built Worker trans
 ### Role/UI journey consistency gate — 2026-11-18
 
 Before broad UI expansion, close the source-observed route-to-role gaps in Section 7 of [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md): customer navigation must not expose internal reviewer navigation; supplier registration must be clearly gated/pending until its onboarding and verification lifecycle exists; merchant restock must be reachable only through the existing merchant-owned idempotent restock command; customer order history/detail must use customer-owned read contracts. Keep these as GitHub-target changes until Trade↔GitHub parity and adoption are established.
+
+
+### Multi-currency checkout/commission activation gate — 2026-11-18
+
+Current GitHub source supports the buyer-paid 2.5% preview and unpaid-order request only for EGP. Server-side order placement rejects non-EGP products before reserving stock. FX display is presentation-only and does not establish foreign-currency checkout. Before adding another transaction currency, approve minor-unit precision, rounding, safe bounds, immutable order/commission snapshots, allocation conservation, replay/migration semantics and currency-specific D1 tests. Keep non-EGP checkout disabled until these gates pass.
