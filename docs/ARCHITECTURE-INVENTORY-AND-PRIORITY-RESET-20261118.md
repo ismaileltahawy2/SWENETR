@@ -238,3 +238,16 @@ The current source labels V2 (4:2:1 root-to-leaf) as the owner-approved rule and
 The owner clarified that referral allocation is 40% total, not 20%: horizontal transaction-route merchant referral receives 20%, and vertical account-tree referral receives 20%, split into 10% for each transaction party's account tree. Horizontal shares are equal among eligible merchant referrers/participants. Vertical shares use root-to-nearest-executor weights 1:2:4:8 (nearest ancestor weight 8; root weight 1). Neither transaction party (merchant or customer) may receive horizontal or vertical referral commission on that transaction. There are no horizontal customer referrals. This resolves the earlier denominator mismatch against the fixed 50/20/20/10 commission split.
 
 The source still needs a distinct version for 1:2:4:8 and a full inventory of snapshot writers/readers/replay consumers. Preserve all historical versions and settled records. Before financial code changes, define short-tree/party-overlap/no-eligible-recipient behavior, no-recipient pool disposition, minor-unit rounding and residual assignment, then add conservation and D1 integration tests. Do not move unallocated shares between horizontal and vertical pools by assumption. No financial code, migrations, ledger or reserves were changed.
+
+
+### 11.6 Referral source-to-policy implementation gaps — 2026-11-18
+
+Follow-up source inspection after the owner's clarification identified concrete differences between the confirmed policy and current V3 code:
+
+- The current vertical allocator is geometric V1: (2^{depth}). It gives 1:2:4:8 only when exactly four eligible ancestors are present; it extends to 1:2:4:8:16 at five levels. V2 reverses the weights. Migration 0166/enrollment writer accept only V1/V2. Owner must define whether the chain is capped at four or the doubling sequence continues.
+- Current V3 vertical behavior gives half to each party's ancestry when both are present, the full vertical pool to the sole present path when the other is absent, Budget Surplus when both are absent, and holds when either is unverified.
+- Current V3 also transfers between the broad vertical and horizontal pools when one mechanism is authoritatively absent. The owner's two independent 20% pools are confirmed, but cross-pool transfer disposition was not explicitly reconfirmed.
+- Current recipient validation excludes only each subpath's own principal; it does not establish that both merchant and customer transaction parties are excluded from every vertical and horizontal beneficiary set.
+- Current V3 horizontal allocation floors equal shares and sends residual minor units to Budget Surplus; the legacy compatibility splitter returns the remainder as undistributed. A single explicit residual rule is required.
+
+No financial code, migrations, reserves, ledger or payout changed. Treat these as blockers for financial activation, not as evidence that existing historical records are invalid.
