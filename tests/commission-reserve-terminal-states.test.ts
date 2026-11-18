@@ -3157,3 +3157,87 @@ test("referral reserve destination mismatch rolls back the reclassification and 
     db.close();
   }
 });
+
+
+test("migration 0246 rejects reusing an existing Budget Surplus destination across referral components", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertOrder = db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    const insertAllocation = db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'referral-channel-v2-full-share-to-sole-verified-path')",
+    );
+    const insertReserve = db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    );
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)",
+    );
+    const insertReclassification = db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+
+    for (const suffix of ["existing-destination", "reuse-attempt"]) {
+      const orderId = `order-0246-${suffix}`;
+      const allocationId = `allocation-0246-${suffix}`;
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "0246 Fixture", "0000000000", "Disposable 0246 fixture", 1, 1000, 1000, "fulfilled");
+      insertAllocation.run(allocationId, orderId, `commission:0246:${suffix}`, "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+      insertReserve.run(`reserve-0246-${suffix}`, allocationId, "referral", 4, "held_for_review");
+      insertSettlement.run(`settlement-0246-${suffix}`, allocationId, orderId, `reserve-0246-${suffix}`, `settlement-key-0246-${suffix}`, "EGP", `{"source":"${suffix}"}`);
+    }
+
+    insertReclassification.run(
+      "reclass-0246-existing-tree",
+      "settlement-0246-existing-destination",
+      "allocation-0246-existing-destination",
+      "reserve-0246-existing-destination",
+      "referral_tree",
+      "budget_surplus",
+      "surplus-0246-shared-destination",
+      2,
+      "EGP",
+      "reclass-key-0246-existing-tree",
+    );
+    db.query(
+      "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "surplus-0246-shared-destination",
+      "allocation-0246-existing-destination",
+      "referral",
+      2,
+      "EGP",
+      "no_referral_attribution",
+      "surplus-key-0246-existing-destination",
+    );
+
+    expect(() => insertReclassification.run(
+      "reclass-0246-reuse-transaction",
+      "settlement-0246-reuse-attempt",
+      "allocation-0246-reuse-attempt",
+      "reserve-0246-reuse-attempt",
+      "transaction_referral",
+      "budget_surplus",
+      "surplus-0246-shared-destination",
+      2,
+      "EGP",
+      "reclass-key-0246-reuse-transaction",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE destination_id='surplus-0246-shared-destination'",
+    ).get()).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT allocation_id,amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-0246-shared-destination'",
+    ).get()).toEqual({
+      allocation_id: "allocation-0246-existing-destination",
+      amount_minor: 2,
+      reason: "no_referral_attribution",
+    });
+    expect(db.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-0246-reuse-attempt'",
+    ).get()).toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
