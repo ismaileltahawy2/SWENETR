@@ -6604,3 +6604,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added a scoped test-coverage gap and required local Worker/D1 HTTP-RPC test cases to `docs/AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md`.
 - This is not a demonstrated vulnerability; framework-level protections or other tests may exist outside the inspected scripts.
 - No test was executed, no endpoint was called, and no application/security configuration changed.
+
+
+### 2026-11-18 — Role-to-UI journey discrepancy review
+
+- Inspected GitHub branch route and API source: `login.tsx`, `account.tsx`, `dashboard.tsx`, `index.tsx`, and `commerce.functions.ts`.
+- Confirmed supplier is offered as a registration role and accepted by the server, while no supplier onboarding/verification/workspace journey is established; supplier accounts redirect to the public root.
+- Confirmed customer account navigation links to `/agent-approvals`, an internal reviewer surface with separate reviewer-grant authorization. This is a navigation mismatch, not a demonstrated authorization bypass.
+- Confirmed `restockMerchantProduct` exists with merchant ownership/idempotency controls but is not imported or exposed by the inspected merchant dashboard.
+- Confirmed customer account provides identity/display-currency preference only; order history/detail and return/dispute/refund journeys remain absent.
+- Added the discrepancy analysis and ordered acceptance gates to Section 7 of `SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md`, and linked it from the inventory and execution order.
+- No code, schema, migration, database, source sync or production setting changed. No Bun/Wrangler/D1 test was run.
+- Status: SOURCE-OBSERVED / DOCUMENTED; all four journeys remain unaccepted.
