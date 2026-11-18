@@ -83,3 +83,22 @@ Before changing allocation, V3 planner, settlement, reserve, or migration code, 
 4. When a path is unverified rather than authoritatively absent, does its share remain held without fallback? The current fail-closed evidence model says yes; preserve that distinction.
 
 Until those answers are versioned, preserve historical V1/V2 allocations and the current V3 three-path implementation as source facts. Do not change percentages, reclassify existing component columns, enable a new writer, or reinterpret historical orders.
+
+
+## 9. Source-level crosswalk — registration-tree weighting (2026-11-18)
+
+Direct inspection found a second P0 policy/source mismatch:
+
+| Source | Observed behavior | Policy implication |
+|---|---|---|
+| `src/lib/commerce/registration-referral-weighting.ts` | V1 uses weights `1, 2, 4, ...` from root to leaf; V2 uses `4, 2, 1, ...` for three levels (parent-double-child). | The owner's confirmed three-position direction (root 1, next 2, nearest 4) matches V1, not V2. |
+| `src/lib/api/commerce.functions.ts` | New order creation explicitly writes `REGISTRATION_TREE_RULE_V2` into `orders.referral_tree_rule_version`. Fulfillment and settlement copy and validate that immutable snapshot. | New orders currently select the reverse direction from the confirmed three-position policy. |
+| `migrations/0161_registration_tree_weighting_version_snapshots.sql` | Historical rows default to V1; schema accepts only V1 and V2; migration comment says current order writer explicitly snapshots V2. | Existing V1/V2 rows must remain immutable. A new policy rollout must choose a safe forward-only version and preserve replay compatibility. |
+| `src/lib/commerce/referral-v3-settlement-plan.ts` | V3 accepts only V1/V2 and delegates to the versioned weighting helper. | Changing only the helper or the UI would not be sufficient; order creation, snapshots, settlement materialization, replay validation and migration constraints must agree. |
+
+### P0 weighting boundary
+
+- The explicitly confirmed three-position ratio is root-to-leaf **1:2:4**. V2's **4:2:1** is contrary to that direction for new-policy design.
+- The user's four-eligible-ancestor example establishes ordering (A lowest, then B, then C, D highest) but does not establish the exact numeric weight for D relative to C. Do not infer `1:2:4:8`, a cap, or any other fourth coefficient.
+- Do not rewrite historical V2 snapshots or settlement rows. Before enabling new order writes, decide whether to use a separately versioned rule that exactly represents the approved depth/cardinality behavior, or whether the four-ancestor chain must remain held until its fourth weight is confirmed.
+- This is a source-observed blocker, not a claim that a production payout or live balance was affected. No weighting code, migration, order snapshot or settlement was changed in this checkpoint.
