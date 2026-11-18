@@ -234,6 +234,26 @@ for TRIGGER in trg_referral_tree_reward_aggregate_share_cap_update trg_transacti
   }
 done
 
+# The reserve bucket-level cap is a separate guard from the aggregate reward cap.
+# Assert both variants include the referral-surplus offset and all allocation buckets.
+for TRIGGER in trg_commission_reserve_bucket_cap_insert trg_commission_reserve_bucket_cap_update; do
+  RESERVE_BUCKET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$RESERVE_BUCKET_CAP_SQL"
+  for REQUIRED_SQL in 'NEW.bucket_key' 'budget_surplus_entries' 'NEW.amount_minor' 'referral_share_minor' 'association_pool_minor' 'project_share_minor'; do
+    printf '%s' "$RESERVE_BUCKET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: reserve bucket cap $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
+RESERVE_BUCKET_UPDATE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserve_bucket_cap_update';")"
+printf '%s\\n' "$RESERVE_BUCKET_UPDATE_SQL"
+printf '%s' "$RESERVE_BUCKET_UPDATE_SQL" | grep -Fq 'id<>OLD.id' || {
+  echo "D1 smoke check failed: reserve bucket update cap does not exclude its prior row" >&2
+  exit 1
+}
+
 # 0136 route journey trigger family must survive the complete migration replay.
 for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_chain_hop_insert_guard trg_stockout_route_chain_hop_no_update trg_stockout_route_chain_hop_no_delete trg_stockout_route_chain_session_update_guard trg_stockout_route_chain_session_no_delete trg_stockout_route_chain_event_insert_guard trg_stockout_route_chain_event_no_update trg_stockout_route_chain_event_no_delete trg_stockout_route_intent_journey_insert_guard trg_stockout_route_intent_journey_immutable trg_stockout_route_fulfilled_evidence_journey_insert_guard; do
   JOURNEY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
