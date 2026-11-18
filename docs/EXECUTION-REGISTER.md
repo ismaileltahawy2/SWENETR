@@ -1428,3 +1428,8 @@ A follow-up source pass inspected task-action digest, approval contract/prefligh
 ### Mission DAG ↔ Policy Release integration boundary recorded — 2026-11-18
 
 Updated the canonical Mission DAG reconciliation to state that immutable policy releases are a separate shared authorization subsystem, not a sixth Mission DAG table. Mission, root/child task, grant and plan records must bind to the same release ID + manifest digest; mismatches reject admission. The five-table Mission DAG model remains unchanged. Policy release binding and nonce digest-only persistence are independent blocking gates before D3 DDL.
+
+
+### Candidate `commerce-ai-v1` manifest snapshot created — not approved or active — 2026-11-18
+
+Created `docs/ai-policy/commerce-ai-v1.candidate.json` from the exact inspected capability-registry blob. It captures all nine registered capabilities and a proposed domain-separated SHA-256 candidate digest `a37d4c5c…5869847d`. The artifact is explicitly marked candidate/not-approved/not-active; no runtime resolver consumes it and no task/database row is bound to it. Independent digest recomputation, canonicalization review and owner approval remain outstanding. This is documentation evidence only.
