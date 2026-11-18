@@ -1407,6 +1407,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               horizontal_referral_rule_version:string;horizontal_eligibility_snapshot_sha256:string;
             }>()
           : null;
+        if (replayV3Enrollment.results.length === 1 && !v3Enrollment) {
+          return { ok:false as const, message:"تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+        }
         let expected: typeof baseExpected;
         let expectedTahawy: typeof baseExpectedTahawy;
         if (v3Enrollment) {
