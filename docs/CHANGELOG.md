@@ -1,3 +1,8 @@
+## 2026-11-18 — Migration-fixture comment formatting correction
+
+- Corrected the explicit V2 compatibility fixture comment so the test source contains a real line break rather than a literal escape sequence.
+- Commit: 6fac255. Test remains authored / not executed.
+
 ## 2026-11-18 — Corrected current order-writer weighting evidence
 
 - Source inspection confirms current `placeOrder` snapshots V1 (the final unbounded geometric rule); older references to a current V2 writer were stale. V2 remains supported only as a distinct persisted historical snapshot.
