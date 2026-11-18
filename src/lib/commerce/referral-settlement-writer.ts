@@ -54,7 +54,7 @@ export type ReferralSettlementMaterializationWriteContext = {
 };
 
 /**
- * Executes the exact V2 held-entitlement write batch used by the owner API.
+ * Executes the exact held-referral-entitlement write batch used by the owner API.
  * D1 batch is atomic: a rejected statement must not leave a preparing header
  * or any earlier destination/reclassification rows committed.
  */
