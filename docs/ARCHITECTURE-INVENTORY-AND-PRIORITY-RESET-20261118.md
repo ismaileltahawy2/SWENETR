@@ -464,3 +464,16 @@ The fixture verifies:
 Commit: `023afdfebdf3ebae66e51a5507bd620e6c42d6d9`.
 
 Verification boundary: test source was re-read from the branch. It has not been executed locally; exact-head CI is the execution gate. This is a pure planner-to-destination composition test, not the missing populated-database API preview → materializer → replay → owner-read-back lifecycle test. No migration, financial writer, reserve, ledger, policy snapshot, commission rate, or historical record was changed.
+
+
+### 11.25 V2 independent-pool absence regression — 2026-11-18
+
+Added a second composition-level regression in `tests/referral-settlement-destinations.test.ts` for the asymmetric case where both vertical role paths are authoritatively absent while the horizontal stockout route has two eligible prior merchants.
+
+The test asserts that V2 does not transfer the 70-unit vertical pool into the 30-unit horizontal pool: the vertical component is fully assigned to the correctly reasoned referral Budget Surplus destination, the horizontal component is paid only as held reward destinations to the two prior merchants, the executing merchant and customer remain excluded, and the aggregate remains conserved at 100 units.
+
+This specifically protects the V2 `dual-vertical-independent-channels` policy from accidental V3-style broad-mechanism fallback. It does not change V1 historical fallback or enable V3.
+
+Commit: `3357814c979b1e820071a7bbea9a8043eca08c68`.
+
+Verification: source was re-read after commit; no local Bun execution is claimed. Exact-head CI remains pending.
