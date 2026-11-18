@@ -231,3 +231,10 @@ A critical source-to-owner-policy mismatch is now documented in Section 7.8 of t
 ### 11.4 Registration tree weighting conflict
 
 The current source labels V2 (4:2:1 root-to-leaf) as the owner-approved rule and V1 (1:2:4) as historical. The latest owner correction recorded for this project requires 1:2:4 and rejects 4:2:1. Both versions are accepted by V3 enrollment and historical snapshots are versioned, so do not rewrite old records. Inventory all order snapshot writers and settlement/replay readers, then design a new activation path for future orders only. Resolve together with Section 11.3 before any referral financial writer changes. See Section 7.9 of the role journey architecture.
+
+
+### 11.5 Owner confirmation — independent horizontal and vertical referral pools — 2026-11-18
+
+The owner clarified that referral allocation is 40% total, not 20%: horizontal transaction-route merchant referral receives 20%, and vertical account-tree referral receives 20%, split into 10% for each transaction party's account tree. Horizontal shares are equal among eligible merchant referrers/participants. Vertical shares use root-to-nearest-executor weights 1:2:4:8 (nearest ancestor weight 8; root weight 1). Neither transaction party (merchant or customer) may receive horizontal or vertical referral commission on that transaction. There are no horizontal customer referrals. This resolves the earlier denominator mismatch against the fixed 50/20/20/10 commission split.
+
+The source still needs a distinct version for 1:2:4:8 and a full inventory of snapshot writers/readers/replay consumers. Preserve all historical versions and settled records. Before financial code changes, define short-tree/party-overlap/no-eligible-recipient behavior, no-recipient pool disposition, minor-unit rounding and residual assignment, then add conservation and D1 integration tests. Do not move unallocated shares between horizontal and vertical pools by assumption. No financial code, migrations, ledger or reserves were changed.
