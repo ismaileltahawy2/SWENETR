@@ -867,6 +867,19 @@ test("held referral settlement replay is owner-only and verifies every persisted
   expect(handler).toContain("financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false}");
 });
 
+test("settlement read-back binds every reclassification and reward to its original order and reserve", () => {
+  const start = api.indexOf("async function verifyReferralSettlementMaterialization");
+  const end = api.indexOf("/**", start);
+  const verifier = api.slice(start, end);
+  expect(verifier).toContain("settlement_id,allocation_id,reserve_id");
+  expect(verifier).toContain("id,order_id,beneficiary_user_id");
+  expect(verifier).toContain("id,order_id,beneficiary_merchant_id");
+  expect(verifier).toContain("settlement_id:expected.settlementId");
+  expect(verifier).toContain("reserve_id:preview.reserveId");
+  expect(verifier).toContain("order_id:preview.orderId");
+});
+
+
 test("owner referral settlement audit is read-only and checks reserve conservation", () => {
   const start = api.indexOf("export const getOwnerReferralSettlementAudit");
   const end = api.indexOf("export const ", start + 1);
