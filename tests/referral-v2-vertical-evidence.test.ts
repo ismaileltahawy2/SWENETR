@@ -1,3 +1,7 @@
+import { Database } from "bun:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import { expect, test } from "bun:test";
 import {
   buildReferralV2VerticalEvidenceInsertPlan,
@@ -5,6 +9,18 @@ import {
   type ReferralV2VerticalEvidenceDb,
 } from "../src/lib/commerce/referral-v2-vertical-evidence";
 import type { ReferralV3RoleAncestryResult } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+
+
+function createMigratedDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
+  }
+  return db;
+}
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -168,4 +184,34 @@ test("V2 snapshot rejects a rule-version list that disagrees with captured edge 
     },
   };
   expect(await buildReferralV2VerticalEvidenceInsertPlan(mismatched)).toBeNull();
+});
+
+
+test("migration 0248 applies after the complete migration chain and installs V2 append-only guards", () => {
+  const db = createMigratedDatabase();
+  try {
+    const objects = db.query(
+      "SELECT type,name FROM sqlite_schema WHERE name IN (?,?,?)",
+    ).all(
+      "commission_referral_v2_vertical_evidence_snapshots",
+      "trg_referral_v2_vertical_evidence_insert_guard",
+      "trg_referral_v2_vertical_evidence_immutable",
+    ) as Array<{type:string;name:string}>;
+    expect(new Set(objects.map((row) => row.name))).toEqual(new Set([
+      "commission_referral_v2_vertical_evidence_snapshots",
+      "trg_referral_v2_vertical_evidence_insert_guard",
+      "trg_referral_v2_vertical_evidence_immutable",
+    ]));
+    const deleteGuard = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name=?",
+    ).get("trg_referral_v2_vertical_evidence_no_delete") as {name:string} | null;
+    expect(deleteGuard?.name).toBe("trg_referral_v2_vertical_evidence_no_delete");
+    const table = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots'",
+    ).get() as {sql:string};
+    expect(table.sql).toContain("UNIQUE");
+    expect(table.sql).toContain("json_valid(snapshot_json)");
+  } finally {
+    db.close();
+  }
 });
