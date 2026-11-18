@@ -1460,3 +1460,8 @@ Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md`. Sta
 
 - Added a version-discriminated `aiTaskEnvelopeVersionedSchema` / `AnyAiTaskEnvelope` parser and focused schema tests. This is an additive parsing surface only; V1-only ledgers/validators remain unchanged. A standalone Node.js check confirmed strict regex rejection and recomputed the V2 vector (716/742 bytes, expected SHA-256). Bun, typecheck and CI remain pending. Do not connect the versioned parser to persistence until the resolver and version-specific ledger contract are implemented.
 
+ 
+### P0 — Isolated immutable policy resolver source/test slice (2026-11-18)
+
+Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resolver.test.ts`. The resolver accepts only an exact task-pinned release ID+digest, reads through an injected repository, validates a strict immutable manifest, recomputes the canonical digest, requires exact canonical bytes, rejects duplicate JSON keys, freezes the verified result and resolves capabilities only from that release. It has no static-registry import, current pointer or fallback. Test coverage has been authored for the candidate golden vector and fail-closed/error cases, including enabled-execution rejection. **Not yet run:** Bun, typecheck, lint, build or CI. Next: obtain a passing focused test/typecheck gate, then review an authoritative repository adapter and current-release pointer as separate interfaces. Do not integrate factory/authorization or add DDL until those gates and immutable-release approval are satisfied.
+
