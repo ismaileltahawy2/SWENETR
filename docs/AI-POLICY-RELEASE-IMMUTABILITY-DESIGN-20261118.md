@@ -147,3 +147,12 @@ Therefore the resolver integration must extend beyond the five main validators:
 5. Approval/action-manifest records remain evidence only; this extension does not authorize command execution.
 
 The active read/prepare route is still the first integration slice. The action-manifest and approval paths are downstream design alignment gates; current source explicitly keeps action manifests non-dispatchable.
+
+
+## 10. Candidate manifest snapshot — review artifact only
+
+A candidate manifest was materialized at `docs/ai-policy/commerce-ai-v1.candidate.json` from the inspected capability registry blob `56127b8c378c244fc23e16a0dd0a276be5948246`. It contains all nine currently registered capabilities and excludes descriptive text from the authorization digest. Under the proposed canonicalization/domain separation, the candidate digest is:
+
+`sha256:a37d4c5ca196392ad43333e535dd746b207542d5a5f85e8d1effb20d5869847d`
+
+This is a draft derived from source, not an approved or activated release. It has not been independently recomputed by a second implementation, compared against a separately generated fixture, or loaded by a runtime resolver. No task or database row is bound to it. Approval and activation remain separate gates.
