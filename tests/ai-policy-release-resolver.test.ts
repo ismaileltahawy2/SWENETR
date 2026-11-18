@@ -145,6 +145,14 @@ describe("immutable policy release resolver", () => {
     const invalidMode = JSON.parse(record.manifestJson);
     invalidMode.capabilities[0].mode = "dispatch";
     expect(policyManifestV1Schema.safeParse(invalidMode).success).toBe(false);
+
+    const executionEnabled = JSON.parse(record.manifestJson);
+    executionEnabled.capabilities[0].executionEnabled = true;
+    expect(policyManifestV1Schema.safeParse(executionEnabled).success).toBe(false);
+
+    const duplicateResourceTypes = JSON.parse(record.manifestJson);
+    duplicateResourceTypes.capabilities[0].resourceTypes.push("customer_order");
+    expect(policyManifestV1Schema.safeParse(duplicateResourceTypes).success).toBe(false);
   });
 
   test("rejects duplicate JSON object keys in stored manifest bytes", async () => {
