@@ -69,7 +69,8 @@ WHEN NEW.id <> 'referral-v2-vertical-evidence:' || NEW.allocation_id
   OR EXISTS (
     SELECT 1 FROM json_each(NEW.snapshot_json,'$.merchantPath.edgeFactsRootToLeaf') edge
     WHERE edge.type<>'object'
-      OR COALESCE(json_extract(edge.value,'$.ruleVersion'),'')<>NEW.tree_rule_version
+      OR COALESCE(json_type(edge.value,'$.ruleVersion'),'')<>'text'
+      OR length(trim(json_extract(edge.value,'$.ruleVersion')))=0
       OR COALESCE(json_extract(edge.value,'$.parentRoleAtCreation'),'')<>'merchant'
       OR COALESCE(json_extract(edge.value,'$.childRoleAtCreation'),'')<>'merchant'
       OR COALESCE(json_type(edge.value,'$.id'),'')<>'text'
