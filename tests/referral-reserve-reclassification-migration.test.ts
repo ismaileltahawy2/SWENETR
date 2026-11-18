@@ -703,6 +703,30 @@ test("referral settlement cannot commit before both referral components are full
     )).toThrow(/source, component cap, or destination identity is invalid/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='post-commit-reclassification'").get() as { count: number }).count)
       .toBe(0);
+
+    // Mirror the atomic semantics required by the D1 batch writer: if a late
+    // reclassification statement fails, the preparing header and every prior
+    // statement in the same batch must roll back together.
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("atomic-failure-reserve", "settlement-other-allocation", "referral", 1_000, "held_for_review");
+    const atomicBatch = db.transaction(() => {
+      db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("atomic-failure-settlement", "settlement-other-allocation", "settlement-other-order",
+          "atomic-failure-reserve", "atomic-failure-settlement-key", "EGP",
+          "atomic-failure-attribution", "preparing", null);
+      db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("atomic-failure-reclassification", "atomic-failure-settlement",
+          "settlement-other-allocation", "atomic-failure-reserve", "referral_tree",
+          "budget_surplus", "atomic-failure-surplus", 501, "EGP",
+          "atomic-failure-reclassification-key");
+    });
+    expect(() => atomicBatch()).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='atomic-failure-settlement'").get() as { count: number }).count)
+      .toBe(0);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='atomic-failure-reclassification'").get() as { count: number }).count)
+      .toBe(0);
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='atomic-failure-reserve'").get())
+      .toEqual({ status: "reserved", amount_minor: 1_000 });
   } finally {
     db.close();
   }
