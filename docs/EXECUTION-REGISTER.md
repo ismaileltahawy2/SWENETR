@@ -1564,3 +1564,14 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Public checkout is unauthenticated-capable with optional customer association; it is not a payment/commission collection proof. Reserve reclassification and TAHAWY claims are not payout or issuance.
 - Next work: line-level SQL/helper/trigger review for each export, then map generated transport IDs after a canonical build. Do not implement a universal authorization evaluator or modify handlers before those evidence gates.
 - No tests were run; no source, schema, migrations, financial writers, AI dispatch, branch integration or deployment changed.
+
+
+### Exact architecture branch checkpoint after inventory work — 2026-11-18
+
+- Exact HEAD: `6a35e235a5e65c767ed7c02cfbd004e3251aede7`.
+- `main` HEAD: `bd7f6a834b3f740dc40969461a0b5c6925824135`.
+- Refreshed compare: diverged, architecture branch 7,990 ahead / 60 behind; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- Exact-head CircleCI combined status: `ci/circleci: verify = pending`. Pending is not pass; no retry was initiated.
+- Latest documentation additions: comprehensive architecture inventory/priority reset; core architecture evidence matrix; context-registry reconciliation; 38-server-export actor/authorization matrix.
+- The four route-source modules absent from the checked-in generated route tree remain unverified until a canonical build/route generation is run.
+- No Bun test, typecheck, lint, build, Wrangler D1 replay, hosted D1 verification, runtime refactor, migration, financial action, AI dispatch, merge or deployment was performed.
