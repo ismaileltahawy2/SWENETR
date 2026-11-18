@@ -71,7 +71,7 @@ export async function deriveAiTaskActionDigestV2(task: AiTaskEnvelopeV2): Promis
     createdAt: safeTask.createdAt,
     expiresAt: safeTask.expiresAt,
   });
-  const input = `SWENETR-AI-TASK-ACTION\\nv2\\n${canonical}`;
+  const input = `SWENETR-AI-TASK-ACTION\nv2\n${canonical}`;
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   const hex = Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("");
   return `sha256:${hex}`;
