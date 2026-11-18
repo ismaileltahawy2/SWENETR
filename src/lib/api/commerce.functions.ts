@@ -1624,7 +1624,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         id: uuid(),
         decision,
       }));
-      const allocationInsertSql = "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,referral_tree_rule_version,referral_channel_rule_version,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)";
+      const allocationInsertSql = "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ? AND referral_distribution_policy_version=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)";
       const allocationInsertValues = [
         allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,
         fulfillmentAllocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,fulfillmentAllocation.projectShareMinor,
@@ -1633,10 +1633,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         fulfillmentTahawyAllocation.projectTahawy.toString(),fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
         fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),fulfillmentTahawyAllocation.associationTahawy.toString(),
         TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.referral_tree_rule_version,
-        REFERRAL_CHANNEL_RULE_VERSION_V2,channelAvailability.horizontalReferralRuleVersion,
+        order.referral_distribution_policy_version,REFERRAL_CHANNEL_RULE_VERSION_V2,channelAvailability.horizontalReferralRuleVersion,
         channelAvailability.horizontalReferralEligibilitySnapshotJson,
         channelAvailability.horizontalReferralEligibilitySnapshotSha256,order.id,user.id,
-        order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id,
+        order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,
+        order.referral_distribution_policy_version,order.id,
       ];
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
