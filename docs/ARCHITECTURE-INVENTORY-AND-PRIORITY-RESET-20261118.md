@@ -395,4 +395,7 @@ Extended the migration 0247 SQLite fixture with a second, pre-policy-version ord
 
 Verification status: the exact-head GitHub Actions run `44344039611` completed with failure, while CircleCI status remained pending at the last status query. The GitHub job response exposed no step details, so the failure cause is not yet attributable to this test. No local Bun execution is available in this pass. Treat all added tests as unverified until a readable failing log or a passing run is obtained.
 
-Commit: `18afcb911e6a99b345b48799150e15f4a90895d1`.
+Commit: `18afcb911e6a99b345b48799150e15f4a90895d1`; fixture canonicalization: `50f5a2405cab60df7668e32159e84497aca64bfb`.
+
+
+Follow-up fixture review found and corrected a non-canonical historical channel-rule literal in the new legacy V1 allocation seed. It now uses the source-defined `referral-channel-v1-fixed-10-10`. This was a test-fixture correction only; exact-head GitHub Actions run `44344234285` also concluded failure without exposing step details, and CircleCI remained pending. Do not infer that the corrected fixture passes until the run logs or a green run are available.
