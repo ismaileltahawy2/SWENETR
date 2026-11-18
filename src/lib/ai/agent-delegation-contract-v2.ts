@@ -227,16 +227,7 @@ export async function validateAgentDelegationV2(
       return { accepted: false, reason: "risk_escalation" };
     }
     if (childCapabilities.has(capabilityId)
-      && !child.resourceScope.some((resource) => capability.resourceTypes.includes(resource.type))) {
-      return { accepted: false, reason: "capability_resource_mismatch" };
-    }
-  }
-  for (const resource of child.resourceScope) {
-    const coveredByChildCapability = [...childCapabilities].some((capabilityId) => {
-      const capability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === capabilityId);
-      return capability?.resourceTypes.includes(resource.type) === true;
-    });
-    if (!coveredByChildCapability) {
+      && !child.resourceScope.every((resource) => capability.resourceTypes.includes(resource.type))) {
       return { accepted: false, reason: "capability_resource_mismatch" };
     }
   }
