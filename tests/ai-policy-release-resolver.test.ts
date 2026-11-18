@@ -255,6 +255,35 @@ describe("immutable policy release resolver", () => {
     });
   });
 
+  test("rejects accessor-backed task identities without invoking getters", async () => {
+    let getterCalls = 0;
+    const identity = Object.defineProperties({}, {
+      policyReleaseId: { enumerable: true, get() { getterCalls += 1; return manifest.policyReleaseId; } },
+      policyManifestDigest: { enumerable: true, get() { getterCalls += 1; return "sha256:" + "a".repeat(64); } },
+    }) as { policyReleaseId: string; policyManifestDigest: string };
+    const result = await resolvePolicyRelease(identity, repositoryFor(null));
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
+    expect(getterCalls).toBe(0);
+  });
+
+  test("rejects accessor-backed repository records without invoking getters", async () => {
+    const valid = await makeRecord();
+    let getterCalls = 0;
+    const record = Object.defineProperties({}, {
+      policyReleaseId: { enumerable: true, value: valid.policyReleaseId },
+      manifestDigest: { enumerable: true, value: valid.manifestDigest },
+      manifestJson: { enumerable: true, get() { getterCalls += 1; return valid.manifestJson; } },
+    }) as PolicyReleaseRecord;
+    const result = await resolvePolicyRelease({
+      policyReleaseId: valid.policyReleaseId,
+      policyManifestDigest: valid.manifestDigest,
+    }, {
+      async getReleaseById() { return record; },
+    });
+    expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
+    expect(getterCalls).toBe(0);
+  });
+
   test("does not resolve a capability from any registry when release resolution failed", () => {
     const result = resolvePolicyCapability(
       { ok: false, reason: "release_not_found" },
