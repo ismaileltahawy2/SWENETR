@@ -1312,3 +1312,8 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 - Cancellation remains a fenced lifecycle: source revision → invalidation → execution fence → current quiescence snapshot → finalization. No direct deletion shortcut is permitted.
 - Add a full-chain migration regression for 0186→0216→0217→0222 to verify that dropping the eleven obsolete invalidation triggers does not remove upstream no-update/no-delete protections.
 - Keep scheduled secret cleanup disabled until hosted D1 batch semantics, secret-store operation timeout/lease behavior, and the authoritative scheduler/deployment contract are verified.
+
+
+## Architecture inventory checkpoint — 2026-11-18
+
+The branch-specific architecture inventory and dependency reset is recorded in [ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md](ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md). It consolidates the current domain map, source-of-truth hierarchy, P0 blockers, and ordered gates without claiming runtime or test completion. Treat that checkpoint as a navigation/index layer; this execution plan, the governance document, owner policy addenda, and the Execution Register retain their respective authority.
