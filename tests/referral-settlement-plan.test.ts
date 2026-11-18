@@ -177,3 +177,24 @@ test("existing settlement planner refuses a partially supplied dual ancestry", (
     treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
   })).toThrow(/both merchant and customer ancestry/);
 });
+test("legacy consolidated planner applies the same unbounded 1:2:4:8 weights to both vertical role paths", () => {
+  const merchantIds = ["merchant-root", "merchant-level-2", "merchant-level-3", "merchant-nearest"];
+  const customerIds = ["customer-root", "customer-level-2", "customer-level-3", "customer-nearest"];
+  const plan = buildVersionedReferralSettlementPlan({
+    allocationReferralShareMinor: 3000,
+    referralTreeShareMinor: 3000,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantRootToLeafUserIds: merchantIds,
+    verifiedCustomerRootToLeafUserIds: customerIds,
+    verifiedEligibleMerchantIds: [],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards.filter((share) => share.treePath === "merchant")
+    .map((share) => [share.depthFromRoot, share.weight, share.amountMinor]))
+    .toEqual([[0, 1n, 100], [1, 2n, 200], [2, 4n, 400], [3, 8n, 800]]);
+  expect(plan.treeRewards.filter((share) => share.treePath === "customer")
+    .map((share) => [share.depthFromRoot, share.weight, share.amountMinor]))
+    .toEqual([[0, 1n, 100], [1, 2n, 200], [2, 4n, 400], [3, 8n, 800]]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(3000);
+});
