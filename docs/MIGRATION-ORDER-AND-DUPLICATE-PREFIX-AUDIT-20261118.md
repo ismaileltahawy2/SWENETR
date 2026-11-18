@@ -1,0 +1,79 @@
+# Migration ordering and duplicate-prefix audit — 2026-11-18
+
+## Scope and exact inventory
+
+The migration directory was enumerated directly from the GitHub Contents API at the architecture branch ref `docs/core-architecture-boundary-map-20261114`; the returned directory entries were filtered to files matching `^\\d+_.*\\.sql$`.
+
+- Current directory count: **214 SQL migration files**.
+- First/last filename: `0001_init.sql` / `0207_ai_execution_plan_capability_registry_parity.sql`.
+- Missing numeric prefixes in the 0001–0207 range: `0054`, `0133`, `0142`. Missing numbers alone are not evidence of a broken chain.
+- Duplicate-prefix groups (9 groups; 10 extra files beyond one file per prefix):
+  - 0116: `0116_stockout_receiver_must_be_merchant.sql`, `0116_tahawy_aggregation_source_reservation.sql`
+  - 0117: `0117_stockout_route_notification_status_guard.sql`, `0117_tahawy_claim_requires_fulfilled_order.sql`
+  - 0118: `0118_association_tahawy_floor_remainder_surplus.sql`, `0118_stockout_notification_identity_immutable.sql`, `0118_stockout_notifications_are_append_only.sql`
+  - 0119: `0119_scope_notification_audit_guards.sql`, `0119_tahawy_aggregation_source_amount_required.sql`
+  - 0122: `0122_association_requires_three_fulfilled_sales.sql`, `0122_referral_reserve_reclassification_ledger.sql`
+  - 0123: `0123_referral_reserve_net_pool_conservation.sql`, `0123_stockout_route_requires_real_sales.sql`
+  - 0180: `0180_association_requires_in_stock_matching_product.sql`, `0180_referral_tree_reward_payout_disabled.sql`
+  - 0201: `0201_ai_action_manifest_ledger.sql`, `0201_ai_completed_read_requires_output.sql`
+  - 0202: `0202_ai_completed_read_requires_exact_evidence.sql`, `0202_stockout_route_hop_requires_three_fulfilled_sales.sql`
+
+This refresh supersedes the older filename catalog's 213-file / 0206 endpoint for the current branch. The older catalog is a historical artifact; do not treat it as the current directory manifest.
+
+## Ordering contract evidenced in source
+
+- `tests/referral-settlement-writer-sqlite.test.ts` creates an in-memory SQLite database and loads every migration using `readdirSync(...).filter(/^\\d+_.*\\.sql$/).sort()`. This establishes full-filename lexical ordering in that test bootstrap, not numeric-prefix-only ordering.
+- `package.json` maps `test:d1:local` to `bash scripts/test-d1-local.sh`.
+- `wrangler.d1-test.jsonc` binds D1 name `swenetr-d1-test-only`, zero UUID placeholder, and `migrations_dir: "migrations"`.
+- `scripts/test-d1-local.sh` invokes Wrangler `d1 migrations apply` twice with `--local`, lists migrations, reads `d1_migrations`, and checks that each checked-in migration filename appears in the ledger. Every D1 command in this script is constrained to `--local`; the script rejects remote/preview flags.
+- The script does **not** explicitly create a fresh isolated persistence directory or reset a prior local D1 state. A second apply verifies idempotent no-op behavior against the same local database; it is not by itself a clean replay or an upgrade-from-prior-schema test.
+- No Wrangler migration command was executed during this review. Therefore actual D1 runner ordering and the resulting ledger are still runtime-unverified; do not state that the 214 migrations were applied.
+
+## Duplicate-prefix semantic review
+
+### 0116 and 0117
+
+The two files in each group create different named triggers. No duplicate DDL object name was found in the inspected definitions.
+
+### 0118 collision and 0119 repair
+
+The two stockout notification files both declare `trg_stockout_notification_identity_immutable` with `CREATE TRIGGER IF NOT EXISTS`.
+
+- The first 0118 file protects only `user_id`, `kind`, and `route_id`.
+- The second 0118 file attempts to create a broader all-column immutability trigger and a no-delete trigger. Because the identity trigger name already exists, `IF NOT EXISTS` leaves the narrower trigger in place at this point in the chain.
+- `0119_scope_notification_audit_guards.sql` explicitly drops both names and recreates the intended guards scoped to `kind='stockout_referral'` and non-null `route_id`. It preserves read-state updates while preventing identity/content rewrites and deletion for stockout route audit notifications.
+- `tests/stockout-referral-routes-migration.test.ts` asserts that route notification recipient/route identity cannot be rewritten, stockout notifications cannot be deleted, and `read_at` can be updated. It also exercises the route's durable recipient notification contract.
+
+**Disposition:** the intermediate 0118 name collision is real, but the later 0119 migration explicitly repairs the final trigger definition. The inspected final-chain source and tests agree; no additional migration or renumbering is justified by this evidence.
+
+### 0119, 0122, 0123, 0180, 0201 and 0202
+
+The inspected DDL definitions in each same-prefix group use distinct trigger/table/view/index names. No same-name collision was found in these groups. This is a definition-name check, not a full semantic proof of every SQL statement or dependency.
+
+## Migration 0207 — forward-only AI capability parity repair
+
+Current last migration is `0207_ai_execution_plan_capability_registry_parity.sql` (blob `674ef0b3585daa54a4080096b6e8a272a57ba4f5`, 5,449 bytes). It drops and recreates only:
+
+- `trg_ai_execution_plan_content_guard`
+- `trg_ai_execution_plan_capability_resource_guard`
+
+The purpose is to align SQL-enforced capability/operation/resource mappings with the TypeScript capability registry. The source registry currently declares nine capabilities, all `read` or `prepare`, with `executionEnabled: false`; the SQL mapping includes those nine identifiers and their operation/resource types.
+
+`tests/ai-execution-plan.test.ts` contains:
+- a migration-upgrade test that applies 0186, 0187, 0192, 0195, 0196, 0197, then 0207, and asserts the two trigger definitions now include capabilities previously missing from the SQL maps;
+- a registry parity test that checks every TypeScript capability ID/mode/resource type appears in 0207;
+- database acceptance tests for every registered capability and rejection tests for unknown capabilities, wrong operations, out-of-scope resources and mismatched capability/resource types.
+
+This is good source-level regression design. It does not establish that the test ran or that the full 214-file migration chain succeeds under Wrangler.
+
+## P0 acceptance gates
+
+1. **Fresh local D1 isolation:** add or document a Wrangler-supported isolated local persistence mechanism, then prove a clean first apply and a second no-op apply without deleting shared developer state.
+2. **Upgrade path:** apply the previous accepted migration checkpoint to a fresh isolated local DB, then apply the current chain and verify the exact `d1_migrations` ledger plus critical schema objects. Do not invent or assume the previous deployed checkpoint; obtain it from the actual target environment's migration ledger before an upgrade simulation.
+3. **Exact-chain parity:** run the full migration-backed SQLite tests and `bun run test:d1:local` at the exact reviewed branch HEAD; capture output and commit SHA. Neither was run here.
+4. **Final-schema assertion:** retain regression assertions for the 0118→0119 notification trigger replacement and 0207 AI capability-map replacement.
+5. **Deployment provenance:** compare actual target D1 migration ledgers before any release. The source branch's local-only test config is not deployment evidence.
+
+## Verification and safety boundary
+
+Read-only inspection of the repository directory, SQL files, test source, package script and Wrangler test config was completed. No SQL was executed, no D1 database was queried, no Bun/Wrangler test was run, and no migration, runtime code, branch topology, production data, financial behavior, merge or deployment was changed.
