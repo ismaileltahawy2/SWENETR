@@ -631,3 +631,13 @@ Added a focused in-memory SQLite fixture that applies migration 0248 and inserts
 Commits: `25c2185` (migration guard), `5b34167` (static regression), `43d3238` (SQLite trigger fixture), `e5fa5f8` (binding typing).
 
 Status: CODED / NOT TESTED. The full migration-chain test, Bun suite and exact-HEAD CI remain unexecuted or unaccepted; this correction is not a CI pass. No historical rows, order policy, edge provenance, commission allocation or financial balance changed.
+
+### 11.36 V2 fulfillment behavior when a vertical edge is held — 2026-11-18
+
+A follow-up control-flow review confirms that the role-bound ancestry loader treats any non-verified edge encountered on the subject-to-root chain (including `held`) as `unverified`. The V2 snapshot builder rejects unverified paths, and the fulfillment handler returns before creating financial statements when either path cannot produce a complete snapshot. Therefore a held edge cannot become a newly eligible recipient between fulfillment and first settlement preview: the order is not fulfilled through this V2 path while that ancestry is unresolved.
+
+This is a fail-closed availability consequence, not a change to eligibility policy. The current code does not snapshot a held edge as an excluded boundary and continue fulfillment. Whether pending/held ancestry should block sale completion or be recorded as an immutable non-eligible boundary is a product/policy decision; no behavior was changed pending that decision. Existing verified-only eligibility and all financial rules remain untouched.
+
+Evidence reviewed: `src/lib/commerce/referral-v3-role-ancestry-loader.ts` (held/non-verified edge returns unverified), `src/lib/commerce/referral-v2-vertical-evidence.ts` (rejects unverified path), and `src/lib/api/commerce.functions.ts` (aborts fulfillment if snapshot plan is null).
+
+Status: VERIFIED BY SOURCE REVIEW / NOT RUNTIME TESTED. This note records a known operational trade-off and a decision gate; it is not a code change.
