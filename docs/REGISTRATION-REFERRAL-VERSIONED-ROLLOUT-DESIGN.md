@@ -190,3 +190,16 @@ The application now copies the order snapshot into the fulfillment allocation. F
 Added `tests/registration-tree-weighting-version-migration.test.ts` for historical backfill, new-v2 defaults, exact order/allocation/reward/settlement immutability, and mismatched-version rejection. The local D1 smoke script now checks the new columns and guards.
 
 **Scope boundary:** this does not activate payout, release reserves, change commission percentages, change horizontal referral distribution, or alter old financial amounts. The new v2 weighting applies only to orders created after migration 0161; pre-existing orders remain v1 even if fulfilled or materialized later.
+
+
+## 14. Superseding owner policy confirmation — 2026-11-18
+
+This section supersedes the former proposed V2 owner policy (4:2:1) and the earlier 1:2:4-only target for future referral policy. The owner has now confirmed two independent commission referral pools: 20% horizontal merchant transaction-route referral and 20% vertical account-tree referral. The total commission split remains 50% project / 20% horizontal / 20% vertical / 10% Association.
+
+The horizontal pool is shared equally among eligible merchant referrers/participants in the transaction route. The vertical pool is split into 10% for the merchant account tree and 10% for the customer account tree. Each vertical 10% uses root-to-nearest-executor weights 1:2:4:8, with weight 8 assigned to the first ancestor above the transaction executor and weight 1 to the root. Neither transaction party may receive horizontal or vertical referral commission for that transaction; there are no horizontal customer referrals.
+
+The old V1 implementation computes (2^{depth}), so it matches 1:2:4:8 only for exactly four ancestors and extends the sequence for longer chains. The owner has not yet specified whether the new rule is capped at four eligible ancestors or continues geometrically beyond four. The current V3 enrollment accepts only V1/V2; no new policy version has been activated. Do not relabel historical V1/V2 rows or rewrite old order, allocation, reward, or settlement snapshots.
+
+The current V3 cross-mechanism fallback (moving one absent mechanism's pool to the other mechanism) also requires explicit confirmation against the owner's independently stated 20% + 20% pools. Current code's own-principal exclusion is insufficient to prove that both transaction parties are excluded from every beneficiary list. Horizontal minor-unit remainder handling and historical compatibility behavior must be reconciled.
+
+Implementation remains blocked pending the chain-depth rule, absent-path pool disposition, both-party exclusion design, deterministic rounding/remainder rule, full snapshot writer/reader inventory, populated migration tests, replay tests, and isolated D1 integration tests. This is a policy/source reconciliation addendum only; no production behavior changed.
