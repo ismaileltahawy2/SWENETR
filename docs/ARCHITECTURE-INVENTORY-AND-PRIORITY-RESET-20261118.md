@@ -226,3 +226,8 @@ The restock command updates merchant-owned stock and appends its immutable resto
 ### 11.3 Financial policy stop condition — referral pool denominator mismatch
 
 A critical source-to-owner-policy mismatch is now documented in Section 7.8 of the role journey architecture. The fixed commission source allocates 20% to registration-tree referrals plus 20% to transaction referrals (40% combined). The later owner clarification describes a 20% total referral pool split into customer and merchant paths, with no horizontal customer referrals. V3's sole-available-mechanism logic only transfers its input pools; fulfillment currently supplies the old 20% + 20% source pools. Therefore V3 does not resolve the denominator conflict. Financial writers, migrations, reserve reclassification and V3 activation are blocked until the owner clarifies whether the newer 20% total replaces the old referral components and how the full commission remains conserved. No financial code was changed.
+
+
+### 11.4 Registration tree weighting conflict
+
+The current source labels V2 (4:2:1 root-to-leaf) as the owner-approved rule and V1 (1:2:4) as historical. The latest owner correction recorded for this project requires 1:2:4 and rejects 4:2:1. Both versions are accepted by V3 enrollment and historical snapshots are versioned, so do not rewrite old records. Inventory all order snapshot writers and settlement/replay readers, then design a new activation path for future orders only. Resolve together with Section 11.3 before any referral financial writer changes. See Section 7.9 of the role journey architecture.
