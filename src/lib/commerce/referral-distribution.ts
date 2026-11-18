@@ -5,9 +5,9 @@ import {
 } from "./registration-referral-weighting";
 
 /**
- * Compatibility facade for existing callers. Until order-bound version
- * propagation is complete, these legacy exports deliberately select v1.
- * New order/reward code must select its persisted rule version explicitly.
+ * Compatibility facade for legacy callers that do not carry an order-bound
+ * version. These exports remain pinned to v1; new order/reward settlement code
+ * must use the persisted version through the versioned weighting planner.
  */
 function assertPool(poolMinor: number): void {
   if (!Number.isSafeInteger(poolMinor) || poolMinor < 0) {
