@@ -105,3 +105,38 @@ Never promote a status without its evidence. This checkpoint itself is documenta
 ## 7. Next checkpoint
 
 Continue with a source-backed crosswalk of the master architecture domains against their authoritative contracts, schema/migrations, API writers, tests and current evidence. Prioritize the P0 policy blockers above; do not expand into unrelated feature implementation or broad test campaigns while these architecture gates remain unresolved.
+
+
+## 8. Critical source-authority and parity correction — 2026-11-18
+
+The owner-designated source hierarchy is governed by `SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md` and must be read before interpreting any GitHub architecture item as the active Trade implementation:
+
+1. **SWENETR Trade** is the original and primary Higgsfield project/source for approved development.
+2. **SWENETR Network** is the backup copy, not a co-primary source and must not overwrite Trade.
+3. The two unpublished prototypes `swenetr-marketplace` and `swenetr` remain outside this work scope.
+4. GitHub `ismaileltahawy2/SWENETR` is an advanced development repository/target; it is not proven to be a mirror of Trade and is not automatically authorized as a replacement source.
+
+### 8.1 Verified divergence facts from the parity register
+
+- The inspected Trade checkout revision was `7ae6d363287fcc5c0c81b4484eb39532dc918ba7`; the parity register records a compact Trade commerce API and five Trade migration files.
+- The GitHub development branch contains a materially expanded commerce API, 234 migration files, expanded tests, agent control-plane services and additional owner/reviewer routes.
+- The recorded path/blob comparison covered 182 Trade paths and 809 GitHub paths across source, tests, migrations and docs: 173 shared paths, 158 identical blobs, 15 changed shared blobs, 9 Trade-only paths and 636 GitHub-only paths.
+- The 15 changed shared files include commerce API, server bindings, route/UI files, server entrypoint, stylesheet, master plan and tests.
+- Migration filename identity is unsafe: Trade `0005_integrity_guards.sql` is not GitHub `0005_merchant_association_pool.sql`; the two `0005` files have different purposes. Trade `0002` and GitHub `0002` differ in content, even though the recorded semantic diff described the difference as demo seed rows.
+- Trade and GitHub have separate D1 histories. GitHub migration count or local test evidence must never be treated as proof of Trade's applied schema, production data state, or runtime behavior.
+
+### 8.2 Required interpretation of this inventory
+
+All domain maps, API writer maps, schema ownership maps, role journeys, agent architecture and migration inventories in this GitHub branch are **GitHub-target evidence only**, unless a separate parity record explicitly proves the same artifact and behavior in Trade. The previous section's repository hierarchy is therefore refined: GitHub is the current architecture-analysis and development workstream, while Trade remains the owner-designated primary source.
+
+### 8.3 A0 work order — do not bypass
+
+1. Preserve all source trees and branch histories; do not sync, merge, rebase, replay or transplant migrations.
+2. Complete semantic review of the 15 changed shared files and map the 9 Trade-only paths and 636 GitHub-only paths to their business purpose.
+3. Complete route-to-role-journey parity: each Trade route/action must map to a verified target contract or an explicit non-parity/gap record.
+4. Complete schema-object parity for tables, columns, indexes, triggers, constraints, foreign keys and migration runner semantics. Filename comparison alone is insufficient.
+5. Compare the exact current Trade checkout revision and its source configuration before any later adoption decision; do not assume the 2026-11-17 snapshot remains current.
+6. Obtain an explicit owner decision on whether GitHub is the future target, a parallel development line, or a source for selectively reviewed modules only. This decision is not inferred by this document.
+7. Any eventual adoption plan must be forward-only, separately reviewed, synthetic-data tested and approved; no production data export or live D1 write is part of this parity pass.
+
+**Status:** source hierarchy recorded; selected path/hash parity is documented in the parity register; complete semantic parity, schema compatibility, current live Trade revision and target-adoption decision remain OPEN. No source sync, deployment, migration or production operation was performed by this checkpoint.
