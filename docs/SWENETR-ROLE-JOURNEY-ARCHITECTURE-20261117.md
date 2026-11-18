@@ -66,7 +66,7 @@ Therefore:
 **Order identity nuance:** `placeOrder` permits guest/public order submission. When a server-derived session belongs to a customer, the order may be linked to that customer; a session is not mandatory for checkout. The GitHub `/account` route currently handles account identity and display-currency preference only; it does not provide order history/detail. The primary Trade checkout also supports guest orders and has no `/account` route at all.
 
 
-**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; explicit commission disclosure/confirmation review; traceable customer-owned referral/entitlement view if policy permits it.
+**Gaps to close:** authenticated customer order history/detail; a complete post-order status view; return/dispute/refund journey; customer consent and route explanation; traceable customer-owned referral/entitlement view if policy permits it. Commission disclosure is already source-observed in the GitHub order modal for EGP: it previews merchant subtotal, 2.5% buyer-paid commission and buyer payable total before the explicit unpaid-order request. This remains subject to runtime/UI acceptance tests.
 
 ### 3.2 Merchant
 
@@ -240,3 +240,19 @@ Confirmed: `account.tsx` reads account identity and display-currency preference,
 | P2 | Store OS/POS and channel management absent | Keep out of current capability claims; design after inventory/order contracts | Cross-channel stock/order consistency contract |
 
 **No code change is made by this review.** The route files are GitHub development-target evidence only; do not port these changes to the primary Trade source before source parity and adoption approval.
+
+
+### 7.6 Commission disclosure and currency activation boundary
+
+Observed positive control:
+- The GitHub public order modal computes a preview from the selected merchant-listed EGP price and quantity.
+- Before submission, it displays merchant subtotal, SWENETR 2.5% commission paid by the buyer, and buyer payable total.
+- The submit action is explicitly labeled as an unpaid order request; the UI states that no online payment is collected.
+- The server independently recomputes the amount from the persisted product price and quantity, verifies the commission basis, and rejects non-EGP order placement before stock reservation.
+
+Important limitation:
+- The current server source rejects all order placement for currencies other than EGP with a precision/commission activation message. This is stricter than merely omitting a fee preview: foreign-currency products may be listed/displayed, but cannot currently be ordered through this path.
+- The user-approved long-term direction that commission is calculated/paid in the transaction currency is therefore not yet implemented for non-EGP currencies. Do not treat FX display support as foreign-currency checkout or commission support.
+- Before enabling additional currencies, define each currency's minor-unit precision, rounding policy, maximum safe amount, snapshot schema, commission allocation conservation, display/settlement semantics and migration/replay behavior. Add currency-specific property and D1 tests before activation.
+
+Status: EGP buyer-fee disclosure is SOURCE-OBSERVED / NOT RUNTIME-ACCEPTED; non-EGP order/commission support is BLOCKED / NOT IMPLEMENTED in the inspected path.
