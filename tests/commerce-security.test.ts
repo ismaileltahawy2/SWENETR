@@ -954,3 +954,12 @@ test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attr
   expect(handler).toContain("replayV3Enrollment.results.length === 1 && !v3Enrollment");
   expect(handler).toContain("تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص");
 });
+test("new order placement snapshots the final V1 geometric weighting rule", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const updateOrderStatus", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("REGISTRATION_TREE_RULE_V1");
+  expect(handler).toContain("referral_tree_rule_version");
+  expect(handler).not.toContain("REGISTRATION_TREE_RULE_V2");
+});
