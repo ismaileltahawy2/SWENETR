@@ -6656,3 +6656,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Documented the discrepancy and required future-order-only versioned activation in Section 7.9 of the role journey architecture, inventory and execution order.
 - No source, financial writer, migration, order snapshot or ledger was changed. No tests were run.
 - Status: SOURCE-OBSERVED / POLICY-CONFLICT DOCUMENTED / OWNER POLICY RECONCILIATION REQUIRED.
+
+
+### 2026-11-18 — Owner confirmation of horizontal and vertical referral policy
+
+- Owner clarified that the referral allocation is 40% total, consisting of two independent pools: 20% horizontal transaction-route merchant referral and 20% vertical account-tree referral.
+- Horizontal 20% is shared equally among eligible merchant referrers/participants in the transaction route. There are no horizontal customer referrals.
+- Vertical 20% is split into 10% for each transaction party's account tree; each 10% uses root-to-nearest-executor weights 1:2:4:8, with weight 8 assigned to the first ancestor above the executor and weight 1 to the root.
+- Neither the merchant nor customer who is a party to the transaction may receive horizontal or vertical referral commission on that transaction.
+- This resolves the previously documented denominator conflict: the total remains 50% project / 20% horizontal / 20% vertical / 10% Association.
+- Remaining gates: distinct immutable version for 1:2:4:8; preserve historical snapshots and replay; define short-tree, party-overlap, no-recipient and unallocated-pool behavior; define minor-unit rounding/residual assignment; add conservation and isolated D1 integration tests.
+- No application code, financial writer, migration, reserve or ledger was changed. No tests were run.
+- Status: OWNER POLICY CONFIRMED / DOCUMENTED / IMPLEMENTATION GATED.
