@@ -1543,3 +1543,7 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Re-fetched the live capability registry and candidate manifest from the branch; the nine registered capability IDs match the nine candidate IDs exactly, with no missing or extra identifiers.
 - Updated candidate metadata to reflect the already-completed independent Python SHA-256 recomputation. The resolver golden-vector test remains unexecuted, and the candidate remains unapproved/inactive.
+### Candidate manifest executable source-parity guard — 2026-11-18
+
+- Added a resolver test projecting every authorization-relevant field from `AGENT_CAPABILITIES` and comparing it with the frozen candidate manifest using locale-independent ordering.
+- The guard detects stale candidate content after registry edits, complementing the SHA-256 golden vector. The test is authored but unexecuted.
