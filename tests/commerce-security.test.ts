@@ -852,3 +852,32 @@ test("TAHAWY aggregation idempotent replay does not report a compensated claim a
   expect(handler).toContain('source.status !== "held"');
   expect(handler.match(/NOT EXISTS \(SELECT 1 FROM tahawy_aggregation_book_entries reversal/g)).toHaveLength(2);
 });
+
+
+test("held referral settlement replay is owner-only and verifies every persisted destination", () => {
+  const start = api.indexOf("export const materializeOwnerReferralEntitlements");
+  const end = api.indexOf("export const getOwnerReferralSettlementAudit", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain('if (existing?.status === "preparing")');
+  expect(handler).toContain("if (existing)");
+  expect(handler).toContain("verifyReferralSettlementMaterialization(db,preview,materialization)");
+  expect(handler).toContain("created:false, repeated:true");
+  expect(handler).toContain("writeReferralSettlementMaterialization(db,");
+  expect(handler).toContain("financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false}");
+});
+
+test("owner referral settlement audit is read-only and checks reserve conservation", () => {
+  const start = api.indexOf("export const getOwnerReferralSettlementAudit");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("loadReferralSettlementPreviewEvidence(db,data.orderId,true)");
+  expect(handler).toContain("verifyReferralSettlementMaterialization(db,preview,expected)");
+  expect(handler).toContain("reclassifiedMinor===reserve.amount_minor");
+  expect(handler).toContain('reserve.status==="reserved"');
+  expect(handler).toContain("readOnly:true");
+  expect(handler).toContain("reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false");
+  expect(handler).not.toContain(".run()");
+  expect(handler).not.toContain("db.batch(");
+});
