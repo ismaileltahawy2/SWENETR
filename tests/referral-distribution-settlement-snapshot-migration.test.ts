@@ -89,6 +89,54 @@ test("V2 settlement header must persist the same immutable distribution policy a
       .toEqual({ referral_distribution_policy_version: "referral-distribution-v2-dual-vertical-independent-channels" });
     expect(() => db.query("UPDATE commission_referral_settlements SET referral_distribution_policy_version='referral-distribution-v1-customer-tree-channel-fallback' WHERE id='policy-settlement-v2'").run())
       .toThrow(/settlement referral distribution policy snapshot is immutable/);
+
+    // A pre-policy-version order/allocation/settlement is represented by the
+    // migration's V1 default at every layer; it must remain readable as V1.
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+       commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+       commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+       seller_commission_minor,buyer_payable_total_minor,seller_net_minor)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',1,
+       'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+       'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
+       'buyer','commission-split-v2-50-20-20-10',1000,1000,0,41000,40000)`).run(
+      "legacy-policy-order", "policy-product", "policy-merchant", "Legacy Buyer", "0000000001",
+      "Legacy fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+    );
+    expect(db.query("SELECT referral_distribution_policy_version FROM orders WHERE id='legacy-policy-order'").get())
+      .toEqual({ referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback" });
+
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       referral_tree_rule_version,referral_channel_rule_version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "legacy-policy-allocation", "legacy-policy-order", "commission:legacy-policy-order", "EGP", 40_000, 1_000,
+      "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+      "commission-split-v2-50-20-20-10", "registration-tree-v1-child-double-parent",
+      "referral-channel-v1-customer-tree-merchant-transaction",
+    );
+    expect(db.query("SELECT referral_distribution_policy_version FROM commission_allocations WHERE id='legacy-policy-allocation'").get())
+      .toEqual({ referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback" });
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-policy-order'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("legacy-policy-reserve", "legacy-policy-allocation", "referral", 400, "held_for_review");
+    db.query(`INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,
+       status,committed_at,referral_tree_rule_version)
+      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?)`).run(
+      "legacy-policy-settlement", "legacy-policy-allocation", "legacy-policy-order", "legacy-policy-reserve",
+      "legacy-policy-settlement-key", "EGP", "legacy-fixture",
+      "registration-tree-v1-child-double-parent",
+    );
+    expect(db.query("SELECT referral_distribution_policy_version FROM commission_referral_settlements WHERE id='legacy-policy-settlement'").get())
+      .toEqual({ referral_distribution_policy_version: "referral-distribution-v1-customer-tree-channel-fallback" });
+
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
