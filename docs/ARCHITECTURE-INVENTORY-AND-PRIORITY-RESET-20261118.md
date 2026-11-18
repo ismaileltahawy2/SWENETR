@@ -302,3 +302,20 @@ A deeper source/schema pass identified three further blockers before the dual ve
 3. Migration 0167_referral_v3_settlement_plan_ledger.sql constrains commission_referral_v3_settlement_lines.depth_from_root to 0..64. The new 1024-edge loader budget and unbounded BigInt arithmetic therefore do not make the V3 persistence schema deep-chain capable. A forward-only schema migration and populated upgrade test would be needed before any V3 line deeper than 64 can persist. Do not edit old migrations or bypass this constraint.
 
 These are source/schema blockers, not owner-policy questions. Keep the active order snapshot and financial writers unchanged until both role-bound paths, path provenance, persistence constraints, replay, and read-back validation are integrated in the existing lifecycle.
+
+
+### 11.13 Vertical-policy alignment and source audit — 2026-11-18
+
+The existing shared arithmetic remains the final vertical rule: V1 is root-to-nearest 1,2,4,8,... using BigInt; historical V2 remains reverse-weighted only for orders that already carry that immutable snapshot. This work did not change any order snapshot, migration, financial writer, ledger, reserve, settlement, or historical record.
+
+Changes committed to `fix/commission-reserve-terminal-states`:
+- Removed an unused V2 weighting import from the active commerce API module; it did not control the order snapshot.
+- Updated the V3 mechanism-matrix tests to pass the final V1 vertical rule instead of historical V2. Existing expected values in that matrix use one recipient per vertical path, so the change aligns the tested policy identifier without changing those one-recipient amounts.
+- Added a pure-arithmetic assertion that V1 computes the weight at depth 1024 exactly as `1n << 1024n`. This proves the weighting primitive itself has no 64/1024 policy-depth cap; it does not prove that a 1025-edge ancestry can be loaded or settled.
+
+Current boundary:
+- The two ancestry loaders still enforce a 1024-edge operational resource budget and fail closed beyond it after requiring a terminal completeness query. This is deliberately distinct from the unbounded geometric weighting policy. Removing the service guard without a bounded-query/continuation and resource-control design would risk unbounded database work; do not remove it as a cosmetic change.
+- The active order writer and dual-role V3 evidence/settlement integration remain separate from this test-alignment slice. Do not activate a new order policy version or modify financial writes until both merchant and customer vertical paths are proven end-to-end through allocation, persistence, settlement, replay, and read-back.
+- The existing V3 planner's broad mechanism-pool transfer helper must not be used to transfer value between the final independent vertical and horizontal pools. The final policy only reallocates the two 10% subpaths within the vertical 20% pool.
+
+Verification: three source/test commits are present on the branch. No test command was run in this environment and no passing CI result was established. Status is CODED / NOT TESTED. No financial data changed.
