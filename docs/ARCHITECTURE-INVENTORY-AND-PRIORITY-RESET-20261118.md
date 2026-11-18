@@ -608,3 +608,11 @@ Correction commits: `fcebb19` (application validation), `caeee43` (SQL guard), `
 #### 11.34 migration-chain regression added
 
 Added a Bun SQLite test that applies the complete ordered migration chain, verifies the V2 snapshot table and all three insert/immutability/delete guards are installed, and asserts the migration leaves the new table empty (no historical backfill). This test is authored but has not yet been executed. Commits: `5d248a0`, `902d3b7`, `02f203e`.
+
+
+#### 11.34 ancestry cycle rejection and final typing/test cleanup
+
+- The V2 snapshot validator now rejects a repeated user identity anywhere in a root-to-leaf path, including a cycle that otherwise has individually well-formed edges.
+- Added a cycle regression test; corrected the migration test helper to use the numbered SQL filename pattern and reused the static file reader.
+- Commits: `67aec92`, `8e7d4c6`, `33f0d22`, `74e0643`.
+- All added Bun tests remain authored but unexecuted pending CI/local runtime.
