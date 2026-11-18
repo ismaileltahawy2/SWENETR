@@ -173,3 +173,9 @@ The first declaration inventory did not consistently capture bare `DROP TRIGGER`
 - Added D1 harness assertions against the effective `sqlite_master` table definitions for these schema-level constraints, complementing trigger-body checks. This catches a migration replay/rebuild that accidentally loses UNIQUE/CHECK constraints even if trigger names survive.
 - Harness commit: c742521906d5ccb11ee9dda7c8bbf081709c9ab9.
 - Static source assertions only; the local D1 harness has not been executed in this environment.
+### 2026-11-18 — Preserve 0120 route/order evidence guards through 0136
+
+- Extended the D1 harness to require the foundational 0120 pending-intent identity/immutability/no-delete triggers and fulfilled-evidence allocation validation/immutability/no-delete triggers in the final effective catalog.
+- Added body assertions for the route-intent identity fields and fulfilled-order/allocation/intent binding. This specifically protects the original evidence boundary while 0136 adds journey attribution columns and its narrower journey-field immutability trigger.
+- Harness update commit: 17c4c2e5c37b79a2a5be45558f8be4fb26843c30.
+- Static migration/harness review only; no database replay or test execution is claimed.
