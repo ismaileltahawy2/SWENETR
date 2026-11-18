@@ -1581,9 +1581,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       let referralV2VerticalEvidencePlan: Awaited<ReturnType<typeof buildReferralV2VerticalEvidenceInsertPlan>> | null = null;
       let referralV2VerticalAncestryGuard: ReturnType<typeof buildReferralV3RoleAncestryBatchGuard> = null;
       if (!referralV3FulfillmentEnabled
-        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
-        && (allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor > 0
-          || tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy > 0n)) {
+        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
         if (!order.customer_user_id) {
           return { ok:false as const, message:"لا يمكن تثبيت لقطة الإحالة الرأسية لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
         }
