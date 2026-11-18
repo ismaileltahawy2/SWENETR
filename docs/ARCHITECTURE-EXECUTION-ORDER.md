@@ -1539,3 +1539,7 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Task creation reads one trusted active-release snapshot and stamps the exact release pair. Authorization resolves only the task-pinned pair; it must not reread the current pointer. Existing identity, tenant, role, resource ownership, expiry and read/prepare-only checks remain independent.
 - V2 task persistence is blocked until the task ledger and SQL can atomically bind the exact release pair. Replay/recovery and owner/admin readback must use the stored pair, never the active pointer.
 - Explicit gates remain: owner approval/rejection of the candidate manifest digest; owner decision on revocation semantics; immutable release registry and duplicate-safe adapter; V2 task ledger; route integration and end-to-end test evidence. No runtime/DDL change was made.
+### Candidate manifest source-parity recheck — 2026-11-18
+
+- Re-fetched the live capability registry and candidate manifest from the branch; the nine registered capability IDs match the nine candidate IDs exactly, with no missing or extra identifiers.
+- Updated candidate metadata to reflect the already-completed independent Python SHA-256 recomputation. The resolver golden-vector test remains unexecuted, and the candidate remains unapproved/inactive.
