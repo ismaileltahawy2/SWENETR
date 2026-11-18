@@ -1528,3 +1528,6 @@ Expanded `tests/ai-policy-release-resolver.test.ts` with canonical-byte sensitiv
 ### Policy schema audit evidence reconciliation — 2026-11-18
 
 Updated `docs/AI-POLICY-RELEASE-SCHEMA-BINDING-AUDIT-20261118.md` to remove stale statements that no canonicalization tests existed. The resolver suite now has authored (not executed) tests for the candidate golden digest, exact source-registry parity, ordering invariance, display-description invariance and authorization-field sensitivity. The pure resolver source exists but is not integrated into active routes. Bun/typecheck, active-route integration, D1 adapter/migrations, hosted data inspection, approval/activation and dispatch remain unperformed.
+### Release identity canonicalization guard — 2026-11-18
+
+Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-level `policyReleaseId` changes canonical bytes and unsupported manifest schema versions are rejected. This completes explicit source-level test coverage for release identity/schema version plus capability authorization fields. Authored, not executed.
