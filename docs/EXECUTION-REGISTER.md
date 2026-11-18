@@ -1351,3 +1351,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - CI coverage inspection: CircleCI includes `docs/core-architecture-boundary-map-20261114` and runs full Bun tests plus local D1 migration smoke test; GitHub Actions branch filters omit this architecture branch and ignore docs-only pushes. Exact migration-audit commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` reports `ci/circleci: verify = pending`; no workflow run was returned from GitHub Actions. CI not passed. See `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+- Referral settlement caller review: one writer import and four direct call sites were inspected in `src/lib/api/commerce.functions.ts` (idempotent fulfillment replay, ambiguous-ack recovery after complete first-primary readback, normal fulfillment success, and dedicated retry endpoint). Both server functions use first-primary and derive the merchant actor from `currentUser`; no direct call was found in the inspected recovery helper, settlement batch helper or server entrypoint. New callers must preserve this contract. Details appended to `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`. Source-only; no tests executed.
