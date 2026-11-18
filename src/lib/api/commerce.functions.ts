@@ -1926,7 +1926,8 @@ async function loadReferralSettlementPreviewEvidence(
   if (!["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(source.order_referral_tree_rule_version)
     || source.allocation_referral_tree_rule_version !== source.order_referral_tree_rule_version
     || source.allocation_referral_distribution_policy_version !== source.order_referral_distribution_policy_version
-    || ![REFERRAL_DISTRIBUTION_POLICY_V1,REFERRAL_DISTRIBUTION_POLICY_V2].includes(source.order_referral_distribution_policy_version)) {
+    || (source.order_referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V1
+      && source.order_referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V2)) {
     return { ok:false as const,reason:"allocation_mismatch" as const };
   }
   if (source.allocation_count !== 1 || !source.allocation_id) {
