@@ -13,7 +13,7 @@ The comprehensive inventory, core evidence matrix and context-registry reconcili
 ## Immediate Phase A closure queue — 2026-11-18
 
 1. Reconcile the context/aggregate registry without forcing unresolved Supplier, Governance & Trust, Independent Assurance, notification, attribution or TAHAWY boundaries; keep provisional IDs non-runtime until owner approval.
-2. Complete the actor × export × resource × authorization evidence matrix for all 38 server exports using `SWENETR-38-SERVER-EXPORT-ACTOR-AUTHORIZATION-MATRIX-20261118.md`. The first static pass is complete; the next pass is exact SQL/helper/trigger/DTO/test evidence per export. Do not introduce a universal authorization framework or modify handlers during evidence closure.
+2. Complete actor/authorization and write ownership evidence for all 38 server exports. Static actor matrix and direct SQL/delegated-writer map are complete; next pass is helper SQL/actor predicates/idempotency/readback, read-model DTO predicates and migration linkage. Do not introduce a universal authorization framework or modify handlers during evidence closure.
 3. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
 4. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
 
