@@ -304,7 +304,7 @@ for TRIGGER in trg_ai_task_runs_identity_immutable trg_ai_task_runs_state_transi
   }
 done
 
-# Assert the actual 0207 trigger SQL contains every current capability mapping.
+# Assert the final 0208 trigger SQL contains every current capability mapping.
 # Presence-only checks above are insufficient: an older trigger body could survive
 # while retaining the same trigger name.
 AI_CAPABILITY_SQL_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_execution_plan_content_guard';")"
@@ -320,7 +320,7 @@ for EXPECTED_MAPPING in \
   "WHEN 'supplier.workspace.prepare' THEN 'prepare'"; do
   printf '%s\n' "$AI_CAPABILITY_SQL_CHECK"
   printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "$EXPECTED_MAPPING" || {
-    echo "D1 smoke check failed: 0207 content guard is missing exact capability/operation mapping $EXPECTED_MAPPING" >&2
+    echo "D1 smoke check failed: 0208 content guard is missing exact capability/operation mapping $EXPECTED_MAPPING" >&2
     exit 1
   }
 done
@@ -338,7 +338,18 @@ for EXPECTED_RESOURCE_MAPPING in \
   "WHEN 'supplier.workspace.prepare' THEN 'supplier_workspace'"; do
   printf '%s\n' "$AI_RESOURCE_SQL_CHECK"
   printf '%s' "$AI_RESOURCE_SQL_CHECK" | grep -Fq "$EXPECTED_RESOURCE_MAPPING" || {
-    echo "D1 smoke check failed: 0207 resource guard is missing exact capability/resource mapping $EXPECTED_RESOURCE_MAPPING" >&2
+    echo "D1 smoke check failed: 0208 resource guard is missing exact capability/resource mapping $EXPECTED_RESOURCE_MAPPING" >&2
     exit 1
   }
 done
+
+# Confirm the final 0208 content guard retains the corrected visited-path cycle detector.
+printf '%s\n' "$AI_CAPABILITY_SQL_CHECK"
+printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "json_insert(walk.path,'$[#]',dependency.value)" || {
+  echo "D1 smoke check failed: final 0208 dependency-cycle guard is missing visited-path tracking" >&2
+  exit 1
+}
+printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "SELECT 1 FROM dependency_walk WHERE cycle=1" || {
+  echo "D1 smoke check failed: final 0208 dependency-cycle guard is missing cycle rejection" >&2
+  exit 1
+}
