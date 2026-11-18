@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const nonEmpty = z.string().min(1).max(128);
+const policyReleaseIdSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\s\\S])/).max(128);
 const roleSchema = z.enum(["customer", "merchant", "supplier"]);
 const capabilitySchema = z.object({
   id: nonEmpty,
@@ -16,7 +17,7 @@ const capabilitySchema = z.object({
 
 export const policyManifestV1Schema = z.object({
   schemaVersion: z.literal(1),
-  policyReleaseId: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\s\\S])/).max(128),
+  policyReleaseId: policyReleaseIdSchema,
   capabilities: z.array(capabilitySchema).min(1).max(256),
 }).strict().superRefine((manifest, context) => {
   const ids = manifest.capabilities.map((entry) => entry.id);
@@ -148,6 +149,9 @@ export async function resolvePolicyRelease(
   identity: PolicyReleaseIdentity,
   repository: PolicyReleaseRepository,
 ): Promise<PolicyReleaseResolution> {
+  if (!policyReleaseIdSchema.safeParse(identity.policyReleaseId).success) {
+    return { ok: false, reason: "identity_mismatch" };
+  }
   if (!DIGEST_PATTERN.test(identity.policyManifestDigest)) {
     return { ok: false, reason: "digest_mismatch" };
   }
