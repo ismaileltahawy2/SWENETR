@@ -66,12 +66,12 @@ export interface PolicyReleaseRecord {
 
 const policyReleaseIdentitySchema = z.object({
   policyReleaseId: policyReleaseIdSchema,
-  policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  policyManifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\\s\\S])/),
 }).strict();
 
 const policyReleaseRecordSchema = z.object({
   policyReleaseId: policyReleaseIdSchema,
-  manifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  manifestDigest: z.string().regex(/^sha256:[a-f0-9]{64}(?![\\s\\S])/),
   manifestJson: z.string().min(1).max(1_048_576),
 }).strict();
 
@@ -103,7 +103,6 @@ export type PolicyCapabilityResolution =
   | { ok: false; reason: "release_unresolved" | "capability_not_found" };
 
 const POLICY_DIGEST_DOMAIN = "SWENETR-AI-POLICY-RELEASE\nv1\n";
-const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 const verifiedReleaseObjects = new WeakSet<object>();
 
 function compareCodeUnits(left: string, right: string): number {
