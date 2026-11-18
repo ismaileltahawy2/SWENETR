@@ -77,3 +77,12 @@ This is good source-level regression design. It does not establish that the test
 ## Verification and safety boundary
 
 Read-only inspection of the repository directory, SQL files, test source, package script and Wrangler test config was completed. No SQL was executed, no D1 database was queried, no Bun/Wrangler test was run, and no migration, runtime code, branch topology, production data, financial behavior, merge or deployment was changed.
+
+
+## CI coverage and exact-head observation
+
+- CircleCI `.circleci/config.yml` includes this architecture branch in the Cloudflare build case and runs adaptation checks, lint, typecheck, the complete `bun run test` suite, `bun run test:d1:local`, Cloudflare build/HTTP-RPC security checks for listed branches, production build, server transport verification, and AI server-only bundle isolation.
+- GitHub Actions `.github/workflows/verify.yml` does not list this architecture branch in its push or pull-request branch filters; its push trigger also ignores `docs/**`. Therefore it is not the expected CI source for documentation-only commits on this branch.
+- Exact commit `722ef8ac5c78d60cd21dc07d5e0d7bcff2819130` (`docs: append migration order review`) currently reports `ci/circleci: verify = pending`. No GitHub Actions workflow runs were returned for that SHA. This is not a passing result.
+
+The branch CI configuration provides a path to run the needed suites, but the pending status does not prove any job has completed. The migration and writer tests remain unverified until the exact candidate commit reports completed checks with inspectable results.
