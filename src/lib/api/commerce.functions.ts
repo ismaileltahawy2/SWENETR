@@ -28,6 +28,7 @@ import {
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
+import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
@@ -2265,33 +2266,6 @@ async function loadReferralSettlementPreviewEvidence(
   }
 }
 
-type ReferralSettlementMaterialization = {
-  settlementId: string;
-  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
-  idempotencyKey: string;
-  attributionSnapshot: string;
-  reclassifications: Array<{
-    id: string; componentKey: "referral_tree" | "transaction_referral";
-    destinationKind: "referral_tree_reward" | "transaction_referral_reward" | "budget_surplus";
-    destinationId: string; amountMinor: number; currency: string; idempotencyKey: string;
-  }>;
-  treeRewards: Array<{
-    id: string; beneficiaryUserId: string; childUserId: string; depthFromRoot: number;
-    amountMinor: number; currency: string; ruleVersion: string;
-    referralTreeRuleVersion: RegistrationTreeRuleVersion;
-    ancestrySnapshot: string; attributionEvidence: string;
-  }>;
-  transactionRewards: Array<{
-    id: string; beneficiaryMerchantId: string; referredToMerchantId: string;
-    amountMinor: number; currency: string; ruleVersion: string; eligibilitySnapshot: string;
-  }>;
-  surplusDestinations: Array<{
-    id: string; amountMinor: number; currency: string;
-    reason: "no_referral_attribution" | "referral_minor_unit_remainder";
-    idempotencyKey: string;
-  }>;
-};
-
 async function buildReferralSettlementMaterialization(preview: Awaited<ReturnType<typeof loadReferralSettlementPreviewEvidence>>) {
   if (!preview.ok || !preview.internal || !preview.reserveId) {
     throw new Error("validated referral settlement evidence and reserve are required");
@@ -2530,45 +2504,15 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
       financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
   }
 
-  const statements = [
-    db.prepare(`INSERT INTO commission_referral_settlements
-      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version)
-      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?,?)`).bind(
-        materialization.settlementId,preview.allocationId,preview.orderId,preview.reserveId,
-        materialization.idempotencyKey,preview.internal.source.allocation_currency,
-        materialization.attributionSnapshot,materialization.treeWeightingRuleVersion,
-        preview.internal.source.order_referral_distribution_policy_version,
-      ),
-    ...materialization.reclassifications.map((item) => db.prepare(`INSERT INTO commission_reserve_reclassifications
-      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(
-        item.id,materialization.settlementId,preview.allocationId,preview.reserveId,
-        item.componentKey,item.destinationKind,item.destinationId,item.amountMinor,item.currency,item.idempotencyKey,
-      )),
-    ...materialization.treeRewards.map((item) => db.prepare(`INSERT INTO referral_tree_rewards
-      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
-        item.id,preview.allocationId,preview.orderId,item.beneficiaryUserId,item.childUserId,
-        item.depthFromRoot,item.amountMinor,item.currency,item.ruleVersion,item.ancestrySnapshot,item.attributionEvidence,item.referralTreeRuleVersion,
-      )),
-    ...materialization.transactionRewards.map((item) => db.prepare(`INSERT INTO transaction_referral_rewards
-      (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot)
-      VALUES (?,?,?,?,?,?,?,?,?)`).bind(
-        item.id,preview.allocationId,preview.orderId,item.beneficiaryMerchantId,item.referredToMerchantId,
-        item.amountMinor,item.currency,item.ruleVersion,item.eligibilitySnapshot,
-      )),
-    ...materialization.surplusDestinations.map((item) => db.prepare(`INSERT INTO budget_surplus_entries
-      (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-      VALUES (?,?,'referral',?,?,?,?)`).bind(
-        item.id,preview.allocationId,item.amountMinor,item.currency,item.reason,item.idempotencyKey,
-      )),
-    db.prepare(`UPDATE commission_referral_settlements
-      SET status='committed',committed_at=datetime('now')
-      WHERE id=? AND status='preparing'`).bind(materialization.settlementId),
-  ];
   let batchFailed = false;
   try {
-    await db.batch(statements);
+    await writeReferralSettlementMaterialization(db, {
+      allocationId: preview.allocationId,
+      orderId: preview.orderId,
+      reserveId: preview.reserveId,
+      currency: preview.internal.source.allocation_currency ?? "",
+      referralDistributionPolicyVersion: preview.internal.source.order_referral_distribution_policy_version,
+    }, materialization);
   } catch {
     // A competing request or a lost acknowledgement may have committed first.
     batchFailed = true;
