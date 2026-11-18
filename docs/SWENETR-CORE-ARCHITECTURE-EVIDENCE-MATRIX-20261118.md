@@ -51,8 +51,9 @@ No status in this matrix means “accepted”, “deployed” or “production v
 4. **Current source model has structural compromises.** Product listing and stock coexist in `products`; the target aggregate separation is conceptual until an approved migration path exists.
 5. **UI coverage is narrower than the product vision.** Supplier is an AI task-preparation surface, and owner/developer is not a complete owner operating console.
 6. **Tests are distributed and mixed in depth.** Unit, SQLite, migration, route and UI tests coexist; none should be represented as equivalent to Worker/D1 integration or production acceptance.
-7. **Migration chain is statically inventoried but runtime-unverified.** The migration audit identifies 214 SQL files and local-only harness safeguards; no Wrangler command was run for this matrix.
-8. **AI control-plane work is downstream.** It should not outrank unresolved commerce authority, money lineage, migration/runtime proof or user journeys.
+7. **Generated route tree and route source are inconsistent in the inspected snapshot.** The checked-in `src/routeTree.gen.ts` omits four route modules present in source (`/developer`, `/admin/approvals`, `/admin/ai-tasks/`, `/admin/ai-tasks/$taskId`). The transport audit states that the canonical build regenerates the route tree, but no build was run. Therefore these route files are not yet proof of generated or deployed reachability.
+8. **Migration chain is statically inventoried but runtime-unverified.** The migration audit identifies 214 SQL files and local-only harness safeguards; no Wrangler command was run for this matrix.
+9. **AI control-plane work is downstream.** It should not outrank unresolved commerce authority, money lineage, migration/runtime proof or user journeys.
 
 ## 4. Gap closure queue — no new test suites in this pass
 
