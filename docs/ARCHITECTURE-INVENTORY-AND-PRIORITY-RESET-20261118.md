@@ -528,5 +528,5 @@ Extracted the owner audit's aggregate conservation check into `src/lib/commerce/
 
 Added unit coverage for valid independent component totals and rejection of reserve mismatch, under/over reclassification, released reserve, non-held rewards, unsafe totals, overflow, and unknown component identities. Updated the API source-contract test to require the extracted helper.
 
-Relevant commits: `37daf61`, `bd0e737`, `6f2d8fd`, `40d02c6`.
+Relevant commits: `37daf61`, `bd0e737`, `6f2d8fd`, `40d02c6`, `3684df8`.
 Status: CODED / NOT TESTED locally; CI execution remains required.
