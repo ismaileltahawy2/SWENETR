@@ -1350,3 +1350,8 @@ Before claiming that the agent platform executes tasks, identify and verify the 
 
 
 Agent-control-plane unit/source-contract tests do not replace built Worker transport tests. The inspected HTTP-RPC and server-transport harness target lists omit agent control-plane functions. Before operational activation, add isolated local Worker/D1 transport tests for authentication, owner/reviewer grants, tenant/resource/operation scope, sensitive cross-origin mutations, one-time secret delivery and replay/concurrency. See Section 10 of [AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md](./AGENT-DOMAIN-EFFECT-AUTHORITY-BOUNDARY-20261118.md). This is a coverage gap, not a confirmed vulnerability.
+
+
+### Role/UI journey consistency gate — 2026-11-18
+
+Before broad UI expansion, close the source-observed route-to-role gaps in Section 7 of [SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md](./SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md): customer navigation must not expose internal reviewer navigation; supplier registration must be clearly gated/pending until its onboarding and verification lifecycle exists; merchant restock must be reachable only through the existing merchant-owned idempotent restock command; customer order history/detail must use customer-owned read contracts. Keep these as GitHub-target changes until Trade↔GitHub parity and adoption are established.
