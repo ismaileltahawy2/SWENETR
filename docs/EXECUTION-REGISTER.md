@@ -1360,3 +1360,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Hardened `scripts/test-d1-local.sh` in commit `63279a3835abee88767aa289972ad57792fc6f7d`: all D1 calls now use a single wrapper with `--local --persist-to` pointing at a fresh `mktemp -d` directory, and an EXIT trap cleans only that run-owned directory. The first apply is now isolated; the second apply remains the no-op replay check. Source inspected after write; Bash/Bun/Wrangler were not run. Upgrade-from-prior-checkpoint remains open. Details in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
+
+
+- Follow-up commit `29aec7777536d6a11e01d00813c2622df855c969` adjusted the local D1 wrapper so `--local --persist-to --config` are inserted after the database argument but before any `--command` SQL argument. This preserves the existing Wrangler argument ordering while retaining one isolated temp persistence directory. Still source-inspected only; no Bash/Bun/Wrangler execution.
