@@ -32,6 +32,7 @@ const base: ReferralSettlementEvidenceBundle = {
   attribution: {
     allocationReferralShareMinor: 40, referralTreeShareMinor: 20, transactionReferralShareMinor: 20,
     treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    excludedPrincipalUserIds: ["merchant-c", "customer-1"],
     ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
     fulfilledJourneyHops: [
       { hopIndex: 1, originalProductId: "p1", originalMerchantId: "m1", receivingProductId: "p2", receivingMerchantId: "m2", canonicalProductId: "c1", manufacturingYear: "2024", routeStatus: "restock_notified" },
@@ -179,4 +180,45 @@ test("requires matching immutable order, allocation, and algorithm versions", ()
     ...base,
     attribution: { ...base.attribution, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2 },
   })).toEqual({ ok: false, reason: "allocation_mismatch" });
+});
+
+
+test("requires the exact order principals to remain excluded from all vertical beneficiary paths", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: { ...base.attribution, excludedPrincipalUserIds: undefined },
+  })).toEqual({ ok: false, reason: "attribution_mismatch" });
+
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: { ...base.attribution, excludedPrincipalUserIds: ["merchant-c"] },
+  })).toEqual({ ok: false, reason: "attribution_mismatch" });
+
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: {
+      ...base.attribution,
+      ancestry: {
+        ok: true,
+        rootToLeafUserIds: ["customer-1"],
+        edgeIdsRootToLeaf: ["edge-customer"],
+        ruleVersions: ["registration-tree-v1-parent-half-child"],
+      },
+    },
+  })).toEqual({ ok: false, reason: "attribution_mismatch" });
+});
+
+test("rejects malformed verified ancestry before it can be included in an evidence snapshot", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: {
+      ...base.attribution,
+      ancestry: {
+        ok: true,
+        rootToLeafUserIds: ["merchant-a", "merchant-a"],
+        edgeIdsRootToLeaf: ["edge-a", "edge-b"],
+        ruleVersions: ["registration-tree-v1-parent-half-child"],
+      },
+    },
+  })).toEqual({ ok: false, reason: "attribution_mismatch" });
 });
