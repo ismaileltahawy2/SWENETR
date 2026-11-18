@@ -1373,3 +1373,10 @@ Do not modify commission allocation, referral writers, reserve reclassification,
 ### Registration tree weighting activation gate
 
 Current source calls V2 4:2:1 owner-approved and V1 1:2:4 historical; the latest owner correction recorded for this project requires 1:2:4. Do not alter persisted order/enrollment snapshots or settlement replay. First map all new-order snapshot writers and readers, then introduce a versioned future-order activation while preserving historical replay. Resolve this with the total referral-pool decision before financial writer changes; see Section 7.9 of the role journey architecture.
+
+
+### Referral policy owner confirmation and remaining implementation gates — 2026-11-18
+
+The owner confirmed two independent pools within the 2.5% gross-sale commission: 20% horizontal transaction-route merchant referral (equal shares among eligible merchant referrers/participants) and 20% vertical referral (10% for each transaction party's account tree, weighted root-to-nearest-executor 1:2:4:8; nearest ancestor gets weight 8). Neither transaction party may receive either referral commission. No horizontal customer referrals exist. This confirms the 50/20/20/10 total commission split and resolves the previous total-referral-pool ambiguity.
+
+Before touching financial writers or migrations: inventory all snapshot writers and replay consumers; introduce a new immutable 1:2:4:8 rule version for future eligible orders only; preserve historical snapshots; define short-tree, party-overlap, no-eligible-recipient and unallocated-pool disposition; define minor-unit rounding/residual assignment; and prove conservation with unit and isolated D1 integration tests. Do not redirect one pool into the other without explicit owner policy. See Section 7.8 of the role journey architecture.
