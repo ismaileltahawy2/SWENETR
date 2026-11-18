@@ -1,3 +1,10 @@
+## 2026-11-18 — Historical V1 destination compatibility regression
+
+- Added a destination-projection regression proving that legacy customer-only referral plans retain customer-path snapshots even when merchant ancestry is also present.
+- This protects historical V1 replay/read-back from accidentally incorporating V2 merchant-path recipients.
+- Commit: `04b4ed53ea20f9fd14f7d1cb743f7f855be8596e`.
+- Status: CODED / NOT TESTED locally; CI is the execution gate.
+
 ## 2026-11-18 — V2 independent-pool absence regression
 
 - Added a planner-to-destination regression where both vertical role paths are absent but horizontal prior merchants qualify.
