@@ -1438,3 +1438,12 @@ Created `docs/ai-policy/commerce-ai-v1.candidate.json` from the exact inspected 
 ### AI policy identifier inventory completed across AI tests — 2026-11-18
 
 Static inspection of the branch's `tests/ai-*.test.ts` suite classified `commerce-ai-v1` as the active factory identifier and fixture value; `policy-v1` and `policy-v3` as synthetic positive test fixtures; and `policy-v2` as a negative mismatch fixture. No production alias for `policy-v1` or `policy-v3` was found in the inspected AI source. This does not reveal persisted production task rows. Fixture resolvers must be injected explicitly; do not create implicit production aliases. Full test execution remains outstanding.
+
+
+### AI Task Envelope V2 and Action Digest V2 compatibility contract — 2026-11-18
+
+Created `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md`. Decision: add a separately named strict V2 task schema/type and separately named V2 digest function; preserve `aiTaskEnvelopeSchema`, `AiTaskEnvelope`, V1 serialized envelopes and V1 digest bytes unchanged. V2 binds server-selected `policyReleaseId` + `policyManifestDigest`, with a domain-separated V2 digest. The design explicitly preserves V1 resource-scope ordering, sorted capability IDs, optional-value normalization and omission of correlationId. It also defines downstream plan/action-manifest/approval/delegation release-pair equality, tests and staged integration. No source, test, migration, route or runtime behavior changed; no Bun/typecheck/CI execution is claimed.
+
+### Policy manifest and V2 design audit correction — 2026-11-18
+
+Corrected the policy candidate audit's field count: the capability contract has nine authorization-relevant fields, not eight. Independent SHA-256 recomputation remains confirmed for the candidate snapshot only; the candidate is not approved or active. Latest design files: `docs/AI-POLICY-RELEASE-SCHEMA-BINDING-AUDIT-20261118.md` and `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md`.
