@@ -9,7 +9,7 @@
 
 The core architecture baseline describes 15 logical bounded contexts. The aggregate catalogs and related documents use a slightly different grouping: Governance & Trust appears as an owner of approval evidence and as a logical plane, while supplier workspace and independent assurance are split or grouped differently across documents. The aggregate reconciliation explicitly warns against treating a numeric context count as an invariant before a canonical registry exists.
 
-This document resolves terminology and records the remaining decisions. It does **not** declare a final context count, authorize code/schema changes, or turn target contexts into implemented modules.
+This document resolves terminology and records the remaining decisions. The source JSON `schemas/swenetr-core-bounded-context-registry-v1.json` contains **16** candidate context records; the core architecture baseline's table contains **15** contexts. Their union produces the **17 provisional rows** below because the baseline includes Read Models & Experience while the JSON registry includes Governance & Trust as a context. This is a reconciliation count only, not an approved architecture invariant. It does **not** authorize code/schema changes or turn target contexts into implemented modules.
 
 ## 2. Normalized candidate registry
 
@@ -38,6 +38,8 @@ The following is a normalized working registry using stable provisional IDs. IDs
 **Important:** This table deliberately does not force the count to 15. It exposes the grouping differences. CTX-13 is a candidate governance context or a cross-cutting capability owned by explicit contexts; CTX-03 and CTX-17 may be separate contexts or bounded subdomains within broader contexts. Until these choices are approved, all IDs remain provisional and no numeric context count is an invariant.
 
 ## 3. Cross-document reconciliation
+
+The JSON registry is version 0.1.0 with 16 context records and 50 untyped dependency declarations. The separate dependency-cycle audit reports 12 reciprocal pairs and two non-trivial strongly connected components (a 10-node commerce/identity/financial cluster and a Governance & Trust ↔ Independent Assurance pair). Those cycles belong to the untyped conceptual dependency arrays; they do not prove source import cycles and must not be used as an extraction/topological order. A future registry revision must classify each edge as query_contract, command_request, event_evidence, workflow_coordination, policy_authorization, shared_kernel or conceptual_relation, with source evidence and transaction semantics.
 
 | Source document | Existing grouping | Reconciliation |
 |---|---|---|
