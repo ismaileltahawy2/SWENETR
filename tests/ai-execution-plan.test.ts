@@ -139,6 +139,26 @@ describe("AI declarative execution plan", () => {
       .toEqual({ accepted: false, reason: "resource_out_of_scope" });
   });
 
+  test("uses collision-safe resource identity when validating expected versions", async () => {
+    const collidingTask = {
+      ...task,
+      resourceScope: [
+        { type: "merchant_order", id: "x:y", tenantId: "tenant-1", expectedVersion: "v4" },
+        { type: "merchant_order:x", id: "y", tenantId: "tenant-1", expectedVersion: "v5" },
+      ],
+    };
+    const forgedPlan = await makePlan({
+      steps: [{
+        ...planBase.steps[0],
+        resourceType: "merchant_order",
+        resourceId: "x:y",
+        expectedVersion: "v5",
+      }],
+    });
+    expect(await validateAiExecutionPlan(collidingTask, forgedPlan))
+      .toEqual({ accepted: false, reason: "resource_version_mismatch" });
+  });
+
   test("rejects execute tasks, capabilities outside the task grant, and stale resource versions", async () => {
     const executeTask = { ...task, mode: "execute" as const, idempotencyKey: "execute-request-1", approvalRef: "approval-1" };
     expect(await validateAiExecutionPlan(executeTask, await makePlan()))
