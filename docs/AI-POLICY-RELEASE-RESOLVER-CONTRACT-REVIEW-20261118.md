@@ -160,3 +160,6 @@ A further source-level review compared the resolver's digest domain separator wi
 ### Resolver digest end-anchor hardening — 2026-11-18
 
 A separate regex-boundary review found that the resolver's task-identity and stored-record digest schemas used JavaScript `$` end anchors without an absolute-end assertion. JavaScript permits `$` to match before a final line terminator, so a digest ending in LF could pass the shape check despite the exact-identity contract. Both schemas now use a strict absolute-end negative lookahead; the unused duplicate digest-pattern constant was removed. Added tests require a task-pinned digest with final LF to fail before repository lookup and a stored digest with final LF to fail as malformed record data. Source/tests are authored; no test execution is claimed.
+### Malformed task-digest failure assertion alignment — 2026-11-18
+
+Follow-up review aligned the pre-lookup malformed-digest test with the resolver's typed failure contract: both malformed release identity fields and malformed digest syntax are rejected by the combined identity schema before repository access, so the expected result is `identity_mismatch` (not `digest_mismatch`, which is reserved for a syntactically valid requested digest that does not match stored/recomputed content). This corrects the test expectation only; resolver behavior is unchanged.
