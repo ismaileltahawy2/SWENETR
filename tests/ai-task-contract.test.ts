@@ -55,10 +55,10 @@ describe("SWENETR AI task contracts", () => {
   test("rejects malformed or non-canonical V2 policy release bindings", () => {
     expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: "Commerce-AI-v1" }).success).toBe(false);
     expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: " commerce-ai-v1" }).success).toBe(false);
-    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: "commerce-ai-v1\\n" }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: "commerce-ai-v1\n" }).success).toBe(false);
     expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: "sha256:" + "A".repeat(64) }).success).toBe(false);
     expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: "sha256:abc" }).success).toBe(false);
-    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: taskV2.policyManifestDigest + "\\n" }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: taskV2.policyManifestDigest + "\n" }).success).toBe(false);
   });
 
   test("rejects V1 policy fields and mixed or unknown V2 fields", () => {
