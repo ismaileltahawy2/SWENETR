@@ -1,11 +1,10 @@
 import { z } from "zod";
 
-const nonEmpty = z.string().min(1).max(128);
 const capabilityIdSchema = z.string().min(1).max(128)
   .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
   .refine((value) => value.trim() === value);
 const resourceTypeSchema = z.string().min(1).max(128)
-  .regex(/^[a-z][a-z0-9_]*$/)
+  .regex(/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/)
   .refine((value) => value.trim() === value);
 const policyReleaseIdSchema = z.string().min(1).max(128).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine((value) => value.trim() === value);
 const roleSchema = z.enum(["customer", "merchant", "supplier"]);
@@ -156,10 +155,13 @@ export async function resolvePolicyRelease(
   identity: PolicyReleaseIdentity,
   repository: PolicyReleaseRepository,
 ): Promise<PolicyReleaseResolution> {
+  if (!identity || typeof identity !== "object" || typeof identity.policyReleaseId !== "string") {
+    return { ok: false, reason: "identity_mismatch" };
+  }
   if (!policyReleaseIdSchema.safeParse(identity.policyReleaseId).success) {
     return { ok: false, reason: "identity_mismatch" };
   }
-  if (!DIGEST_PATTERN.test(identity.policyManifestDigest) || identity.policyManifestDigest.trim() !== identity.policyManifestDigest) {
+  if (typeof identity.policyManifestDigest !== "string" || !DIGEST_PATTERN.test(identity.policyManifestDigest) || identity.policyManifestDigest.trim() !== identity.policyManifestDigest) {
     return { ok: false, reason: "digest_mismatch" };
   }
 
