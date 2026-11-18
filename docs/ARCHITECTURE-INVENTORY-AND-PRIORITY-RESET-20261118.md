@@ -251,3 +251,8 @@ Follow-up source inspection after the owner's clarification identified concrete 
 - Current V3 horizontal allocation floors equal shares and sends residual minor units to Budget Surplus; the legacy compatibility splitter returns the remainder as undistributed. A single explicit residual rule is required.
 
 No financial code, migrations, reserves, ledger or payout changed. Treat these as blockers for financial activation, not as evidence that existing historical records are invalid.
+
+
+### 11.7 Confirmed new-order snapshot mismatch — 2026-11-18
+
+Target-branch source confirms `commerce.functions.ts` writes `REGISTRATION_TREE_RULE_V2` on new orders. Migration 0161 defaults omitted versions to historical V1; fulfillment copies the order version into allocation; legacy evidence/replay checks equality; explicit legacy planners dispatch on the persisted version. The V3 enrollment writer/migration 0166 and V3 planner accept only V1/V2. V1 gives 1:2:4:8 only at exactly four ancestors; V2 is 4:2:1. Thus new orders currently snapshot a rule that conflicts with the owner-confirmed 1:2:4:8. Do not switch to V1 by guess or rewrite historical V2 snapshots. Define chain depth semantics, add a distinct future version, and update every writer, guard, enrollment, planner, replay and test consumer together.
