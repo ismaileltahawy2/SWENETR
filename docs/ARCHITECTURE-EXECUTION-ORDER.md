@@ -1471,3 +1471,5 @@ Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resol
 
 Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four concerns are separated: immutable manifest registry, append-only approval evidence, append-only lifecycle events and a mutable current pointer used only by trusted new-task creation. Existing task authorization resolves only its task-pinned ID+digest. The design includes activation CAS, D1 constraints, V1 historical isolation, task/plan provenance and Mission DAG separation. Revocation semantics for already-created/in-flight tasks are an explicit owner decision; no silent assumption is permitted. No DDL, migration or runtime integration.
 
+- Resolver hardening now rejects malformed runtime identities, noncanonical capability/resource identifiers and any `execute` mode; only `read`/`prepare` with `executionEnabled: false` are accepted. Capability lookup requires a resolver-issued verified object. Tests are authored but not executed.
+
