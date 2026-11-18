@@ -1448,3 +1448,8 @@ The separate strict `aiTaskEnvelopeV2Schema` / `AiTaskEnvelopeV2` and domain-sep
 
 - V2 canonical-field hardening: release ID and SHA-256 digest patterns require absolute input termination and reject trailing LF; explicit schema cases were added. This prevents final-line-terminator acceptance by JavaScript regex end anchors. Execution remains pending.
 
+ 
+### P0 — Immutable policy-release resolver contract reviewed (2026-11-18)
+
+Added `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`. This review rechecked the current static capability registry and its factory, authorization, plan, action-manifest and approval consumers. It specifies exact ID+digest resolution, canonical manifest recomputation, strict fail-closed errors, no static-registry fallback, no latest lookup for existing tasks, server-only current-pointer resolution for new tasks, test-only fixture resolvers and V1 historical isolation. It also confirms task/plan ledgers still parse V1 only. Next: validate the V2 schema/digest slice first, then implement and test the pure resolver with synthetic fixtures only. Active factory/authorization integration remains blocked until a reviewed immutable release is approved and the resolver/test gates pass. No runtime, DDL, activation or dispatch is authorized.
+
