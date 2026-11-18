@@ -919,3 +919,15 @@ test("V2 settlement preview consumes the immutable fulfillment snapshot, not liv
   expect(handler).toContain("V2 fulfillment-time vertical evidence snapshot is missing or invalid");
   expect(handler).not.toContain("loadVerifiedReferralV3RoleAncestry(db, source.order_id");
 });
+
+
+test("fulfilled V2 retry replay uses the immutable V2 snapshot for vertical attribution", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("replayV3Enrollment");
+  expect(handler).toContain("replayVerticalSnapshot = order.referral_distribution_policy_version");
+  expect(handler).toContain("loadReferralV2VerticalEvidenceSnapshot(db");
+  expect(handler).toContain("replayAllocation.id,replayVerticalSnapshot ?? undefined");
+  expect(handler).toContain("لقطة أدلة V2 الرأسية غير موجودة أو غير صالحة");
+});
