@@ -99,3 +99,32 @@ Before enabling any agent-driven commerce or financial effect:
 ## 8. Explicit non-claims
 
 This review did not execute a worker, task, adapter, provider operation, browser automation, payment, order mutation, ledger write, migration, deployment or scheduled job. No Bun/Wrangler/D1 test or CI run was performed. No external adapter was enabled. The review is source-observed documentation only.
+
+
+## 9. Task-delivery and worker-runtime gap — additional source trace
+
+### Observed execution primitives
+
+- `dispatchAgentTask` persists policy-checked/dispatched task state and a dispatch record; its module explicitly says it never executes work.
+- `claimAgentTask` atomically claims a dispatch and issues a lease; its module explicitly says it never executes the task or performs external effects.
+- `startAgentTask` persists the claimed → running boundary. It is a state transition, not a task interpreter.
+- `completeAgentTask` validates and persists a caller-supplied task result; it does not execute effects or infer external outcome safety.
+- `dispatchReadyMissionTasks` finds dependency-ready tasks and calls the policy-gated dispatcher. It persists dispatches and synchronizes mission aggregates; it is not a worker runtime.
+- The inspected `src/server.ts` scheduled handler invokes only opt-in mission recovery and secret-quarantine cleanup. It does not invoke ready-task dispatch, claim, task execution or a provider adapter.
+- The inspected `src/routes/` inventory contains owner/agent UI routes but no explicit workload task-poll/claim/heartbeat/complete transport route. This is a source-tree observation only; an independently deployed external worker or transport could exist outside this repository.
+
+### Architecture consequence
+
+The repository has durable task lifecycle and dispatch/lease primitives, but the inspected application entrypoint does not establish the complete operational path that delivers a dispatch to a running worker, authenticates that worker over a defined transport, executes a registered task handler, and returns a validated result. Do not label the agent platform autonomous or operationally executing tasks based on persisted dispatch/lease state alone.
+
+### Required runtime contract before activation
+
+1. Identify the actual worker deployment/runtime and its owner; if external, document its repository, version, identity, deployment boundary and operational owner.
+2. Define the authenticated transport from dispatch record to workload (polling, queue, webhook or other explicit mechanism); no implicit assumption that D1 rows execute themselves.
+3. Bind task type and schema version to a registered, reviewed handler. Reject unknown task types and untrusted handler selection.
+4. Define heartbeat/lease renewal, cancellation/quiescence, deadline, crash recovery, backpressure and dead-letter behavior.
+5. Ensure worker completion is accepted only from the exact workload, current lease generation/token, task/dispatch and registered output schema.
+6. Keep task execution separate from external effects; effects still require the authority chain in Sections 4–8 and a domain-owned command.
+7. Test dispatch delivery, duplicate delivery, lost claim response, expired lease, stale worker, cancellation race, worker crash, outcome-unknown and exact result replay.
+
+**Status:** durable lifecycle/dispatch primitives are source-observed; end-to-end worker transport and task-handler runtime are NOT ESTABLISHED by the inspected repository entrypoint/routes. No external worker was contacted or tested.
