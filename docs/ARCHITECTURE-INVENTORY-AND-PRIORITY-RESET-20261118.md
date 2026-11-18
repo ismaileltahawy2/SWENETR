@@ -419,3 +419,12 @@ This protects the defining V2 invariant independently from the historical V1 fal
 Commit: `0e80f7b334a158765067d6e78edbb50234d5ec4f`.
 
 Verification: test added but not executed locally; CI remains the required execution evidence.
+
+
+### 11.22 CI state after V2 regression-test commit — 2026-11-18
+
+The V2 independent-pool regression tests were committed in source commit `0e80f7b334a158765067d6e78edbb50234d5ec4f`. GitHub Actions run `44345093018` completed with failure. The latest combined commit status on branch HEAD `145bd313f8df97c2c32cad364d84a68fde8a1d95` reports CircleCI `ci/circleci: verify = failure`, job `d60fc721-9951-4931-bc99-0ebdd3c2e474`.
+
+The GitHub job-log endpoint returned `BlobNotFound`; the CircleCI browser inspection could not start because the connected browser automation wallet had insufficient balance. Therefore the failing step and root cause remain unknown. Do not attribute the failures to the new tests or change code speculatively. The next safe step is to obtain the CircleCI job step output or run the exact verification commands in a working checkout, then fix only the evidenced failure.
+
+No local test execution is claimed.
