@@ -47,7 +47,7 @@
 3. Result rows are task-linked and their evidence is checked against `envelope_json.resourceScope`; they do not independently store policy provenance. That relationship can be retained for V2 only if the immutable task envelope itself is release-verified.
 4. Result trigger `0190` requires `schemaVersion=1`. A V2 result contract therefore needs its own explicit version branch; changing the task envelope alone does not make results V2-compatible.
 5. Plan SQL has multiple independently installed guards, including two later replacement migrations (`0207`, `0208`). Any future plan V2 migration must replace the final active guards, not merely patch `0192`.
-6. Migration numbering is not unique in this branch: `0201` and `0202` each have two distinct files (AI and commerce). Never identify migrations by numeric prefix alone; use full filename and verify the Wrangler migration registry/order.
+6. Migration numbering is not unique in this branch: `0201` and `0202` each have two distinct files (AI and commerce). `tests/migration-order-contract.test.ts` explicitly checks padded prefixes and that lexical filename order equals the repository's Wrangler-like numeric-prefix comparator (ties break lexically). Use full filenames when reasoning about individual migrations; do not assume the numeric prefix uniquely identifies one file.
 7. The task-ledger test harness applies task/result migrations through `0206`; it does not by itself establish the final plan SQL state. The execution-plan test harness and migration configuration must be reviewed separately before claiming a complete SQL replay.
 8. `0208` changes the recursive cycle check; preserve its corrected path/visited semantics when designing plan V2. Do not copy the earlier 0192/0207 recursive query.
 
@@ -63,3 +63,11 @@
 ## 6. Verification limits
 
 Migration files were statically read from the branch. This inventory is source evidence, not proof of successful migration replay. Bun, SQLite test harnesses, Wrangler migration ordering, D1 behavior and CI remain unverified in this work session. No DDL, runtime code, production data or dispatch behavior changed.
+## 7. Test harness and repository command evidence
+
+- `tests/ai-task-state-ledger.test.ts` applies `0186`, `0187`, result migrations `0189`, `0190`, `0193`, `0198`–`0206` (including the task start-queued guard) in an in-memory SQLite database. It exercises task insert, state transition races, event matching, result evidence, success/timeout and immutability. It does not apply the execution-plan migrations.
+- `tests/ai-execution-plan.test.ts` applies `0186`, `0187`, `0192`, `0195`–`0197`, `0207` and `0208` in an in-memory SQLite database. It exercises plan persistence, direct SQL scope/capability/resource-version rejection, strict shape, immutability, registry parity and cyclic dependency rejection using the final 0208 trigger.
+- The plan test includes a focused forward-upgrade check that installs 0192/0196/0197 first, then applies 0207 and inspects replacement trigger SQL. The general plan setup then includes 0208.
+- `tests/migration-order-contract.test.ts` checks zero-padded numeric prefixes and deterministic ordering. This is a source-level ordering contract; it does not execute every migration against a clean D1 database or a production-like upgrade snapshot.
+- `package.json` exposes `bun run test`, `bun run typecheck`, `bun run lint`, `bun run build`, and `bun run test:d1:local`. `test` is `bun test tests/*.test.ts`; `build` includes UI checks, route generation, TypeScript and Vite build. These commands were inspected, not run.
+- `wrangler.d1-test.jsonc` declares a test-only D1 binding and `migrations_dir: migrations`; its configured database ID is all zeros. No Wrangler command was run and no remote/local D1 was accessed.
