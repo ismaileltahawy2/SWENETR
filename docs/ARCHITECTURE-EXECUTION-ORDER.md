@@ -1394,3 +1394,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Main branch reconciliation: exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135` has a writer SQLite test importing a source file absent from the full main tree, while the package test glob includes that test. Treat as a high-priority static source/test mismatch to resolve in a future branch-integration plan; do not copy the architecture writer alone. No test execution or branch transfer performed. See semantic overlap inventory.
+
+
+- V2 child capability/resource invariant now follows the active authorization semantics: each retained capability must accept every child-scoped resource type. This deliberately conservative all-pairs rule is guarded by tests for an unsupported child resource and an unsupported child capability. Source `63ddfec`, test `977e522`; run focused Bun tests and exact-head CI before acceptance.
