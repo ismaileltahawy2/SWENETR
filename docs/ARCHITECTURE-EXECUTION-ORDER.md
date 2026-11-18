@@ -1397,3 +1397,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - V2 child capability/resource invariant now follows the active authorization semantics: each retained capability must accept every child-scoped resource type. This deliberately conservative all-pairs rule is guarded by tests for an unsupported child resource and an unsupported child capability. Source `63ddfec`, test `977e522`; run focused Bun tests and exact-head CI before acceptance.
+
+
+- P0 database-boundary correction: replace the flawed execution-plan recursive dependency CTE via migration 0208. Verify direct SQLite insertion accepts a valid DAG and rejects a multi-node cycle; then run the focused Bun test, full migration replay and exact-head CI. No dispatcher or runtime execution is enabled. Audit: `docs/AI-EXECUTION-PLAN-SQL-DEPENDENCY-CYCLE-GUARD-AUDIT-20261118.md`.
