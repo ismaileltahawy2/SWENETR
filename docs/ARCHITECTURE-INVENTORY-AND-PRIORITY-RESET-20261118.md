@@ -499,3 +499,14 @@ This closes a narrower gap in the prior assertion: preserving only `treePath: "c
 Test commit: `0a4fe0d3b55c92a9ed2503f444b7ddc3548196d0`.
 
 Verification boundary: source was updated and re-read; no local Bun execution is claimed. Exact-head CI remains the execution gate. No production code, migration, policy snapshot, reserve, ledger, or financial balance changed.
+
+
+### 11.28 Atomic rollback regression for held referral reserve materialization — 2026-11-18
+
+Extended `tests/referral-reserve-reclassification-migration.test.ts` with a populated SQLite transaction test mirroring the atomic contract required by the production D1 batch writer. The test inserts a preparing settlement header, then deliberately attempts a referral-tree reclassification above that component's 500-minor-unit cap (501). The trigger rejects the late statement; the transaction must roll back the earlier header as well, leave no reclassification row, and preserve the source reserve as `reserved` at 1,000 minor units.
+
+This covers the database atomicity boundary for a failed late materialization statement. It does not yet execute the owner API handler, preview loader, idempotent replay, or owner read-back end-to-end; those remain the next integration-coverage gap.
+
+Test commit: `a0555571f6fa81dd3af2b32bad3e22c6f8f40cb8`.
+
+Verification boundary: test source committed and re-read; Bun execution not available in this session. CI is required. No production writer, migration, policy, reserve balance, or payout behavior changed.
