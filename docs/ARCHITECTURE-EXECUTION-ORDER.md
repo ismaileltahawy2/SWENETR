@@ -1438,3 +1438,7 @@ Use `docs/AI-TASK-ENVELOPE-V2-AND-ACTION-DIGEST-DESIGN-20261118.md` as the versi
 
 Before implementing Task Envelope V2 or its digest function, freeze an independently calculated golden vector. `docs/AI-TASK-ACTION-DIGEST-V2-GOLDEN-VECTOR-001-20261118.md` records the synthetic envelope, exact compact canonical JSON, domain-separated UTF-8 input and expected SHA-256. The fixture explicitly preserves V1 projection semantics where intended: resource order, sorted capability IDs, null normalization and correlation-ID omission. The release pair is test-only and must not be treated as policy approval or production identity. Next implementation slice: add the strict V2 schema/type and V2 digest function with executable schema, golden-vector and V1 regression tests in the same reviewable source/test change. Resolver and route integration remain blocked until those tests and immutable-release resolver gates are satisfied. No source, tests, migrations or runtime behavior changed in this documentation step.
 
+### V1 digest regression anchor — required with V2 implementation (2026-11-18)
+
+The golden-vector document now also pins the existing V1 digest fixture at `sha256:338fdf80…d47932b8`, derived from the current V1 canonical projection. The current digest test checks repeatability and output shape but not a fixed expected value. Add this V1 regression assertion in the same test change as the V2 golden-vector test; do not refactor or modify the V1 projection/function. The anchor is independently calculated but not yet executed or asserted.
+
