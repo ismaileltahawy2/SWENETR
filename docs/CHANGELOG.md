@@ -15,7 +15,7 @@
 
 - Added a SQLite-backed regression that persists the immutable fulfillment-time V2 snapshot, reverses the live merchant referral edge before the first settlement read, applies the existing terminal-status guard, and proves the settlement loader still returns the original fulfillment-time beneficiary.
 - The regression also checks that the customer's verified-absent path remains unchanged.
-- Commits: `f7915f7` (initial database-backed test), `4dac532` (reversal-state regression), `386a4a3` and the follow-up architecture update.
+- Commits: `f7915f7` (initial database-backed test), `4dac532` (reversal-state regression), `386a4a3`, `28b20d8` (architecture updates).
 - Status: CODED / DB-LEVEL TEST AUTHORED / NOT EXECUTED. This is a loader-boundary regression, not yet an end-to-end materialization/replay/owner-audit integration test. No production or financial state changed.
 
 ## 2026-11-18 — Exact allocation identity in settlement destination read-back
