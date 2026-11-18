@@ -1523,3 +1523,8 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Static byte-level review found the candidate manifest golden-vector test used a double-escaped domain separator, hashing literal `\\n` text instead of newline bytes.
 - Corrected the test input to match the resolver's exact domain prefix. The candidate manifest and expected digest were not altered.
 - Recorded the finding in `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`. This is an authored-source correction only; the test remains unexecuted and CI is not a pass.
+### Policy resolver exact-digest boundary hardening — 2026-11-18
+
+- Tightened both task-pinned and stored-record SHA-256 schema validators to reject a final line terminator. JavaScript `$` alone can match before a final newline; the resolver now uses an absolute-end assertion.
+- Added regression tests for final-LF task digests (rejected before repository lookup) and final-LF stored digests (rejected as malformed record data).
+- This closes a canonical-identity parser edge case only; resolver remains isolated and tests remain unexecuted.
