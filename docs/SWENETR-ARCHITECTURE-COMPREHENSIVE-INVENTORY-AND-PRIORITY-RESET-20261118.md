@@ -459,3 +459,15 @@ This review does not claim that the full architecture is complete, all source fi
 No migration, production database write, financial activation, payout, reserve release, AI dispatch, branch merge/rebase, deployment, public publication or paid dependency is authorized by this document.
 
 The official founding milestone remains **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
+
+
+## 11. Follow-up evidence checkpoint — 2026-11-18
+
+The original comparison in Section 3.1 was captured before the inventory and follow-up evidence documents were committed. A refreshed compare after the documentation-only work shows:
+
+- `main`: `bd7f6a834b3f740dc40969461a0b5c6925824135`.
+- Architecture branch HEAD at this checkpoint: `6a35e235a5e65c767ed7c02cfbd004e3251aede7`.
+- Compare status: `diverged`; architecture branch **7,990 ahead / 60 behind**; merge base unchanged at `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- Exact-head combined status: `ci/circleci: verify = pending` for `6a35e235a5e65c767ed7c02cfbd004e3251aede7`.
+- Additional evidence artifacts now linked from the execution register: core architecture evidence matrix, context registry reconciliation, and all-38 server-export actor/authorization matrix.
+- These commits were documentation-only. No tests were run and no source/runtime, schema, migration, financial, AI-dispatch, merge or deployment behavior was changed.
