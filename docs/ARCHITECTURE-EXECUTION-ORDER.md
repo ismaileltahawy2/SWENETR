@@ -1373,3 +1373,6 @@ Do not treat cross-allocation cap/replanning or missing entitlement-materializer
 
 
 - Local D1 harness wrapper argument-order follow-up: `29aec7777536d6a11e01d00813c2622df855c969` places `--local --persist-to --config` before the remaining SQL command arguments while keeping all calls on the same fresh run-owned persistence directory. Source review only; CI execution remains required.
+
+
+- Added fail-closed local D1 harness assertions (commit `4c419dff68238a428571c33b70e1c17117806408`) so the Wrangler command wrapper must carry the run-isolated persistence directory and validated test-only config, in addition to `--local` and no remote/preview flags. Source review only; exact-head CI remains required.
