@@ -1,3 +1,9 @@
+## 2026-11-18 — V2 evidence migration-chain regression
+
+- Added a Bun SQLite test to apply the full ordered migration chain and assert migration 0248 installs its table and insert/update/delete guards without backfilling historical rows.
+- The test is authored but not yet run. Also corrected the migration test's numbered-file matcher.
+- Commits: `5d248a0`, `902d3b7`, `02f203e`, `8655eee`.
+
 ## 2026-11-18 — Separate edge-provenance and weighting-rule versions
 
 - Corrected the V2 snapshot validator and migration guard after confirming that `referral_tree_edges.rule_version` records edge-creation provenance, while `orders.referral_tree_rule_version` selects the weighting algorithm. They must not be compared for equality.
