@@ -691,3 +691,9 @@ A deeper replay-path audit found that a V3-enrolled allocation could still pass 
 Correction: the shared helper now supports an explicit vertical-evidence skip for this narrow V3 replay case. The V3 enrollment identity determines that skip; the V2 snapshot remains mandatory for standard V2 replay; initial pre-fulfillment evaluation continues to use the current accepted ancestry evidence. Horizontal route/eligibility validation remains active. Added source-contract assertions for the V3 skip and standard V2 snapshot handoff.
 
 Commits: `c10cd8a` (source), `e488df5` (test). Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED. No allocation, policy, schema, financial or historical state changed.
+
+### 11.43 Owner audit regression enforces exact destination read-back before conservation reconciliation — 2026-11-18
+
+Extended the owner-audit source-contract test to assert execution ordering: the audit must rebuild the expected materialization, complete the shared exact read-back verifier, and only then call the aggregate held-reserve conservation reconciler. This prevents a future refactor from treating aggregate conservation as a substitute for destination identity and linkage verification.
+
+Commit: `e5734eb` (test). Status: TEST AUTHORED / NOT EXECUTED. No runtime, schema or financial-state change.
