@@ -216,7 +216,7 @@ for TRIGGER in \
   trg_referral_reserve_aggregate_share_cap_insert \
   trg_referral_reserve_aggregate_share_cap_update; do
   REFERRAL_AGGREGATE_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$REFERRAL_AGGREGATE_CAP_SQL"
+  printf '%s\n' "$REFERRAL_AGGREGATE_CAP_SQL"
   for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_reserves' 'budget_surplus_entries' 'referral_share_minor' 'NEW.amount_minor'; do
     printf '%s' "$REFERRAL_AGGREGATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: referral aggregate cap $TRIGGER is missing $REQUIRED_SQL" >&2
@@ -227,7 +227,7 @@ done
 
 for TRIGGER in trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_referral_reserve_aggregate_share_cap_update; do
   REFERRAL_UPDATE_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$REFERRAL_UPDATE_CAP_SQL"
+  printf '%s\n' "$REFERRAL_UPDATE_CAP_SQL"
   printf '%s' "$REFERRAL_UPDATE_CAP_SQL" | grep -Fq 'OLD.id' || {
     echo "D1 smoke check failed: referral aggregate update cap $TRIGGER does not exclude its prior row" >&2
     exit 1
@@ -296,7 +296,7 @@ for TRIGGER in \
   trg_commission_allocations_no_direct_payout_insert \
   trg_commission_allocations_no_unreviewed_reconciliation_update; do
   ALLOCATION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$ALLOCATION_TRIGGER_CHECK"
+  printf '%s\n' "$ALLOCATION_TRIGGER_CHECK"
   printf '%s' "$ALLOCATION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: rebuilt commission allocation guard $TRIGGER is missing" >&2
     exit 1
@@ -347,7 +347,7 @@ done
 
 for TRIGGER in trg_stockout_route_chain_event_no_update trg_stockout_route_chain_event_no_delete trg_stockout_route_chain_hop_no_update trg_stockout_route_chain_hop_no_delete trg_stockout_route_chain_session_no_delete; do
   APPEND_ONLY_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$APPEND_ONLY_TRIGGER_SQL"
+  printf '%s\n' "$APPEND_ONLY_TRIGGER_SQL"
   printf '%s' "$APPEND_ONLY_TRIGGER_SQL" | grep -Fq 'RAISE(ABORT' || {
     echo "D1 smoke check failed: append-only journey guard $TRIGGER lacks an abort action" >&2
     exit 1
@@ -355,7 +355,7 @@ for TRIGGER in trg_stockout_route_chain_event_no_update trg_stockout_route_chain
 done
 
 JOURNEY_INTENT_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_intent_journey_insert_guard';")"
-for REQUIRED_SQL in 's.status = 'resolved'' 'h.journey_id = s.id' 'h.route_id = NEW.route_id' 'o.status = 'pending'' 'o.idempotency_key = NEW.idempotency_key' 'length(NEW.path_snapshot_sha256) = 64'; do
+for REQUIRED_SQL in "s.status = 'resolved'" 'h.journey_id = s.id' 'h.route_id = NEW.route_id' "o.status = 'pending'" 'o.idempotency_key = NEW.idempotency_key' 'length(NEW.path_snapshot_sha256) = 64'; do
   printf '%s' "$JOURNEY_INTENT_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: journey intent insert guard is missing $REQUIRED_SQL" >&2
     exit 1
