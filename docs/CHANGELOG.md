@@ -1,3 +1,11 @@
+## 2026-11-18 — Corrected current order-writer weighting evidence
+
+- Source inspection confirms current `placeOrder` snapshots V1 (the final unbounded geometric rule); older references to a current V2 writer were stale. V2 remains supported only as a distinct persisted historical snapshot.
+- Clarified that migration 0161's V2-writer comment is historical text and left the migration unchanged. The migration test's explicit V2 fixture is now labelled compatibility coverage.
+- Added a source-contract regression that requires V1 in new order placement and rejects a V2 selection in that handler.
+- Commits: 38711bf (source-contract test), c5c5504 (migration-test clarification), 0e5550e (policy correction).
+- Status: CODED / TEST AUTHORED / NOT EXECUTED. No historical snapshots, schema, reserves, rewards or settlements changed.
+
 ## 2026-11-18 — Legacy referral planner parity regression
 
 - Added a four-ancestor regression to the existing consolidated legacy planner, verifying the same 1:2:4:8 weights independently for merchant and customer vertical ancestry.
