@@ -166,7 +166,7 @@ describe("immutable policy release resolver", () => {
     expect(policyManifestV1Schema.safeParse(duplicate).success).toBe(false);
 
     const invalidMode = JSON.parse(record.manifestJson);
-    invalidMode.capabilities[0].mode = "dispatch";
+    invalidMode.capabilities[0].mode = "execute";
     expect(policyManifestV1Schema.safeParse(invalidMode).success).toBe(false);
 
     const malformedCapabilityId = JSON.parse(record.manifestJson);
