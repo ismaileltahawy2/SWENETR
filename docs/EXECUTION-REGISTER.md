@@ -1327,3 +1327,12 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Referral reserve writer follow-up: architecture writer `settleHeldReferralReserve` is 33,068 bytes and uses verified attribution loading, D1 batch readback and bulk settlement SQL. SQLite writer tests are 10 cases on the architecture ref vs 4 on main; architecture-only cases cover race rebuild, concurrent idempotency, reward rollback, merchant-only vertical ancestry and 53/54 ancestry limits. Current main writer path lookup returned NOT_FOUND despite its test import; this remains an unresolved ref/path observation, not a confirmed defect. Full evidence and next inspection sequence are in `docs/BRANCH-SEMANTIC-OVERLAP-INVENTORY-SLICE1-20261118.md`. No test or code execution occurred.
+
+
+### Referral reserve settlement vertical review — 2026-11-18
+
+- Completed a source-backed review of the 710-line architecture referral settlement writer and its attribution, snapshot, planner, SQL, D1 readback, API caller and migration guard dependencies. Detailed operation/invariant map: `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`.
+- Confirmed one atomic D1 batch for preparing header, reclassifications, held reward/surplus destinations, path/route evidence, audit and committed transition. Exact primary readback resolves lost acknowledgements; rebuild is permitted only after a successful primary read confirms no settlement header. The reserve remains reserved and destinations remain held; no payout is activated.
+- Confirmed two-stage order fulfillment/referral settlement behavior: if the referral batch is not verified, the sale/commission remain committed and the API reports settlement pending for retry.
+- Resolved main path observation at exact main HEAD `bd7f6a834b3f740dc40969461a0b5c6925824135`: the four-case SQLite writer test imports a writer source path that is NOT_FOUND at the same SHA. This is a source/test path mismatch, not an observed CI failure. Architecture has the writer and ten named cases.
+- P0 follow-up: migration prefix/order reconciliation (including duplicate 0122/0123 prefixes), caller auth/session closure, adversarial entitlement race/trigger drift tests, exact-head Bun + Wrangler local D1 + CI. No tests, migrations, runtime code, database, merge or deployment were executed or changed.
