@@ -1317,3 +1317,18 @@ The 15-path semantic review, 40-export writer inventory and core schema ownershi
 ## Architecture inventory checkpoint — 2026-11-18
 
 The branch-specific architecture inventory and dependency reset is recorded in [ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md](ARCHITECTURE-INVENTORY-AND-PRIORITY-RESET-20261118.md). It consolidates the current domain map, source-of-truth hierarchy, P0 blockers, and ordered gates without claiming runtime or test completion. Treat that checkpoint as a navigation/index layer; this execution plan, the governance document, owner policy addenda, and the Execution Register retain their respective authority.
+
+
+## Priority amendment — source authority and domain readiness (2026-11-18)
+
+Before interpreting the GitHub branch as the primary product implementation, apply the owner-designated source hierarchy in `SWENETR-AUTHORITATIVE-SOURCE-AND-PARITY-REGISTER-20261117.md`: Trade is primary, Network is backup, and GitHub is an advanced development target whose parity is not established.
+
+**Execution order refinement:**
+1. Source authority and Trade↔GitHub semantic parity are A0 prerequisites to any adoption, migration, deployment or production claim.
+2. Reconcile owner-approved commission/referral arithmetic and registration-tree weighting before any financial writer or snapshot changes.
+3. Complete the focused migration and order-journey runtime gates, including populated 0245/0246 fixtures and the required stockout journey ID.
+4. Define bounded-context command contracts for the high-coupling `updateOrderStatus` transaction without splitting its atomic write boundary prematurely.
+5. Bind agent capabilities only to implemented, authorized domain commands; keep unsupported effects disabled.
+6. Complete role-journey and UI gaps only after their domain commands, authorization and evidence contracts are stable.
+
+The 2026-11-18 architecture inventory is the navigation and readiness index. It does not supersede the detailed owner policy addendum, migration map, API writer map, source parity register, or this execution queue.
