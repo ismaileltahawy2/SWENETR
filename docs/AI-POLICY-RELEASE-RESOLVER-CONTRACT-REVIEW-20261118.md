@@ -163,3 +163,6 @@ A separate regex-boundary review found that the resolver's task-identity and sto
 ### Malformed task-digest failure assertion alignment — 2026-11-18
 
 Follow-up review aligned the pre-lookup malformed-digest test with the resolver's typed failure contract: both malformed release identity fields and malformed digest syntax are rejected by the combined identity schema before repository access, so the expected result is `identity_mismatch` (not `digest_mismatch`, which is reserved for a syntactically valid requested digest that does not match stored/recomputed content). This corrects the test expectation only; resolver behavior is unchanged.
+### Candidate source-identifier parity recheck — 2026-11-18
+
+Re-fetched the current `capability-registry.ts` and `commerce-ai-v1.candidate.json` from this branch. A static identifier inventory found exactly nine registered capability IDs and exactly the same nine IDs in the candidate manifest, with no missing or extra IDs. The candidate remains a source-derived review artifact, not approval evidence. Its metadata now records the independent Python SHA-256 match and distinguishes that from the still-unexecuted resolver golden-vector test.
