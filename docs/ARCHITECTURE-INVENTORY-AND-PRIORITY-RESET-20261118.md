@@ -291,3 +291,14 @@ Source changes now in the working branch:
 - Focused tests were added/updated for deep finite-chain arithmetic, complete-chain budget rejection, and cross-principal exclusion. Tests have **not** been executed; no test result is claimed.
 
 Still open: the active legacy settlement path loads only one vertical ancestry chain. The existing V3 planner already models merchant and customer subpaths, but is not yet consolidated into the legacy fulfillment/allocation/settlement/replay writer. Do not enable V3 or switch the order snapshot until this integration and read-back proof are complete. No migrations, financial writers, reserves, reward ledgers, or historical rows were changed in this slice.
+
+
+### 11.12 Additional integration blockers found in the existing path — 2026-11-18
+
+A deeper source/schema pass identified three further blockers before the dual vertical path can be consolidated:
+
+1. The active legacy order-channel loader and settlement preview currently load only the customer ancestry. The merchant ancestry is not yet part of the legacy allocation/settlement evidence.
+2. Migration 0165 introduced immutable role-at-creation columns, but the legacy loader does not verify them. Older edges with NULL role snapshots cannot safely be promoted into a merchant/customer role-bound path; the integrated loader must fail closed on such edges.
+3. Migration 0167_referral_v3_settlement_plan_ledger.sql constrains commission_referral_v3_settlement_lines.depth_from_root to 0..64. The new 1024-edge loader budget and unbounded BigInt arithmetic therefore do not make the V3 persistence schema deep-chain capable. A forward-only schema migration and populated upgrade test would be needed before any V3 line deeper than 64 can persist. Do not edit old migrations or bypass this constraint.
+
+These are source/schema blockers, not owner-policy questions. Keep the active order snapshot and financial writers unchanged until both role-bound paths, path provenance, persistence constraints, replay, and read-back validation are integrated in the existing lifecycle.
