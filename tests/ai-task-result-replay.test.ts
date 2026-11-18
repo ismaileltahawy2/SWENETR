@@ -45,6 +45,32 @@ describe("AI task result replay", () => {
     if (decision.replayed) expect(decision.result.output).toEqual(result.output);
   });
 
+  test("rejects release-bound V2 envelopes until replay consumers support them", () => {
+    const v2Task = {
+      ...task,
+      schemaVersion: 2,
+      policyReleaseId: "commerce-ai-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    };
+    delete (v2Task as Record<string, unknown>).policyVersion;
+    expect(evaluateAiTaskResultReplay({
+      ...input,
+      requestedTask: v2Task,
+      storedTask: v2Task,
+    })).toEqual({ replayed: false, reason: "invalid_task" });
+    expect(evaluateAiTaskIdempotencyReplay({
+      request: {
+        idempotencyKey: task.idempotencyKey,
+        capabilityId: task.capabilityIds[0],
+        principalId: task.principal.id,
+        tenantId: task.tenantId,
+      },
+      storedTask: v2Task,
+      storedResult: result,
+      state: "succeeded",
+    })).toEqual({ replayed: false, reason: "invalid_request" });
+  });
+
   test("rejects accessor-backed task input without invoking its getter", () => {
     let getterCalls = 0;
     const hostileTask = Object.defineProperty({ ...task }, "taskId", {
