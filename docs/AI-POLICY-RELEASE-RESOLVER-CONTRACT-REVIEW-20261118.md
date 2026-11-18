@@ -111,3 +111,23 @@ Active integration may be proposed only when all of the following are evidenced 
 ## 9. Evidence boundary
 
 This document records a static source review and an implementation contract. It is not a runtime resolver, test result, approval, migration plan approval or permission to activate `commerce-ai-v1`.
+
+ 
+## 10. First isolated implementation slice (2026-11-18)
+
+Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resolver.test.ts`.
+
+The source slice now provides:
+- Strict schema V1 for immutable policy manifests, including exact capability field allow-list, unique capability IDs, unique resource types/roles, and `executionEnabled: false` only.
+- Locale-independent UTF-16 code-unit ordering and explicit fixed-field canonical projection.
+- Domain-separated SHA-256 recomputation over canonical UTF-8 bytes.
+- Exact task-pinned release ID + digest lookup through an injected repository interface.
+- Fail-closed outcomes for missing/unavailable rows, malformed identities, invalid manifest bytes, ID mismatch and digest mismatch.
+- Exact canonical-byte equality, which rejects noncanonical JSON and duplicate JSON object keys.
+- Deep-frozen resolution output and capability lookup only within the verified release.
+- No import of `AGENT_CAPABILITIES`, no current-release pointer, no latest alias and no fallback.
+
+Tests authored for valid fixture resolution, the existing candidate golden digest, missing/unavailable release, malformed identity/digest, ID mismatch, stored/recomputed digest mismatch, strict schema, unknown fields, duplicate IDs/keys/scopes, noncanonical bytes, ordering invariance, disabled execution, frozen output and failed-resolution capability denial.
+
+**Verification status:** source and tests are committed, but Bun tests, TypeScript typecheck, lint, build and CI have not been observed passing. The candidate golden-digest test is an authored regression test, not an executed result. No D1 repository adapter, resolver cache, current pointer, factory/authorization integration, migration, approval, activation or dispatch was added.
+
