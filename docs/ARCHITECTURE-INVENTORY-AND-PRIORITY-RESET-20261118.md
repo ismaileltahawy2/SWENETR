@@ -428,3 +428,24 @@ The V2 independent-pool regression tests were committed in source commit `0e80f7
 The GitHub job-log endpoint returned `BlobNotFound`; the CircleCI browser inspection could not start because the connected browser automation wallet had insufficient balance. Therefore the failing step and root cause remain unknown. Do not attribute the failures to the new tests or change code speculatively. The next safe step is to obtain the CircleCI job step output or run the exact verification commands in a working checkout, then fix only the evidenced failure.
 
 No local test execution is claimed.
+
+
+
+### 11.23 Integrated V2 referral-settlement source audit — 2026-11-18
+
+A focused source audit traced the current V2 policy from order placement through settlement planning:
+
+- New orders explicitly snapshot `referral-distribution-v2-dual-vertical-independent-channels`.
+- Fulfillment and settlement evidence dispatch V2 to both merchant-role and customer-role ancestry loaders. V1 remains on the historical customer-only loader; legacy NULL role-at-creation edges are not promoted into V2 evidence.
+- The V2 channel resolver preserves the vertical registration-tree source pool and horizontal transaction-referral source pool independently. The settlement attribution planner receives both vertical ancestry paths, excludes both order principals from all reward channels, and derives horizontal merchant recipients only from the persisted stockout journey plus its eligibility snapshot.
+- The consolidated vertical planner divides its vertical source pool between the verified merchant and customer ancestry paths, sends the whole vertical pool to a sole present path, and sends it to surplus only when both paths are authoritatively absent. Unverified ancestry fails closed. The horizontal source pool remains separately accounted and is not transferred into or out of the vertical pool.
+- Existing focused tests cover the V2 channel truth table, dual-role planner arithmetic, sole-present vertical path, and V1/V2 role-snapshot compatibility. Migration 0247 tests separately cover immutable order → allocation → settlement policy identity.
+
+Acceptance gap retained: no single populated-database integration test currently exercises an actual V2 order snapshot through the API settlement-preview dispatcher, materializer, idempotent replay, and owner read-back as one lifecycle. The existing tests are component-level and the SQLite migration fixture is schema/trigger-level; neither proves that complete API lifecycle end-to-end. Add that integration fixture before treating V2 settlement as fully accepted.
+
+CI evidence rechecked against exact branch HEAD `50f87d465ccf4d725141ce4dc169e2eb8fcba34b`:
+- GitHub Actions run `44345093018` failed on source SHA `0e80f7b334a158765067d6e78edbb50234d5ec4f`. Its job metadata reports zero steps and runner_id `0`; the run lasted approximately three seconds and the logs endpoint returned no readable content. This does not identify a source-code failure or prove that any test executed.
+- CircleCI `ci/circleci: verify` remains `pending` on exact branch HEAD `50f87d4`; do not reuse the failure reported for the separate intermediate SHA `145bd31` as the current-head result.
+- No local Bun test, typecheck, lint, D1 migration test, or build is claimed. Status remains CODED / NOT TESTED pending readable CI execution evidence.
+
+No commission rates, pool amounts, financial rows, balances, historical policy snapshots, or feature flags were changed.
