@@ -1,7 +1,7 @@
 {
   "recordStatus": "candidate-not-approved-not-active",
   "hashAlgorithm": "SHA-256",
-  "digestDomain": "SWENETR-AI-POLICY-RELEASE\\nv1\\n",
+  "digestDomain": "SWENETR-AI-POLICY-RELEASE\nv1\n",
   "canonicalization": "UTF-8 JSON; fixed schema field order; capabilities sorted by id using locale-independent UTF-16 code-unit order; resourceTypes and allowedRoles sorted by the same comparator; compact JSON separators; descriptions excluded as non-authoritative metadata",
   "manifest": {
     "schemaVersion": 1,
