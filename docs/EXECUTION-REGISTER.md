@@ -1525,3 +1525,6 @@ Added a test to `tests/ai-policy-release-resolver.test.ts` that compares the com
 ### Policy digest semantic test expansion — 2026-11-18
 
 Expanded `tests/ai-policy-release-resolver.test.ts` with canonical-byte sensitivity checks for capability ID, domain, mode, risk, scope, resource type and allowed role; display-only description text must not change canonical bytes; `executionEnabled: true` remains rejected by the manifest schema. This supplements candidate/source parity and ordering invariance. Authored, not executed.
+### Policy schema audit evidence reconciliation — 2026-11-18
+
+Updated `docs/AI-POLICY-RELEASE-SCHEMA-BINDING-AUDIT-20261118.md` to remove stale statements that no canonicalization tests existed. The resolver suite now has authored (not executed) tests for the candidate golden digest, exact source-registry parity, ordering invariance, display-description invariance and authorization-field sensitivity. The pure resolver source exists but is not integrated into active routes. Bun/typecheck, active-route integration, D1 adapter/migrations, hosted data inspection, approval/activation and dispatch remain unperformed.
