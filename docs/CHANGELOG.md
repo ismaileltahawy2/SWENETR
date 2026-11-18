@@ -5,8 +5,8 @@
 - Corrected settlement evidence loading to dispatch legacy V1 and dual-role V2 ancestry from the immutable order policy snapshot.
 - Bound allocation policy snapshot to the order snapshot and persisted the same policy version in new settlement headers; retry/read-back and owner audit now verify and expose it. Migration regression coverage also checks order immutability and rejects an allocation whose policy differs from its order.
 - Added loader regression coverage for legacy NULL role-at-creation edges and a SQLite migration regression for V2 settlement headers.
-- Commits: `4331d4b`, `f8fe19c`, `b2de4be`, `8e8bd37`, `35b9faf`, `4198f6e`, `57d41af`, `6f03354`, `2e9ccd9`, `14f35e2`, `54e39d2`, `ad7957d`, `18afcb9`, `0fb81bf`.
-- Verification: source and test files reviewed; no local Bun tests run. The migration fixture now covers both historical V1 defaults and explicit V2 snapshots across order, allocation and settlement. Exact-head GitHub Actions run `44344039611` failed without step details; CircleCI remained pending at the last status query. No local Bun tests are claimed. No financial data or historical rows changed.
+- Commits: `4331d4b`, `f8fe19c`, `b2de4be`, `8e8bd37`, `35b9faf`, `4198f6e`, `57d41af`, `6f03354`, `2e9ccd9`, `14f35e2`, `54e39d2`, `ad7957d`, `18afcb9`, `0fb81bf`, `50f5a24`, `1eea187`.
+- Verification: source and test files reviewed; no local Bun tests run. The migration fixture now covers both historical V1 defaults and explicit V2 snapshots across order, allocation and settlement, using the canonical historical channel-rule constant. Exact-head GitHub Actions runs `44344039611` and `44344234285` failed without step details; CircleCI remained pending at the last status query. No local Bun tests are claimed. No financial data or historical rows changed.
 
 ## 2026-11-17 — Agent control-plane lifecycle review
 
