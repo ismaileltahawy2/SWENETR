@@ -558,3 +558,12 @@ Canonical finding and required correction: [Referral Settlement Evidence Integri
 Required next implementation: persist a general immutable V2 order/allocation-bound snapshot for both vertical paths inside the existing atomic fulfillment write-set; bind it to order/allocation/principals/policy/tree rule; make preview, materializer, replay and owner audit verify that same snapshot rather than reconstructing recipients from current edges. Preserve V1 history and do not reuse or activate the V3-only table. Add a populated DB regression for held-at-fulfillment → verified-before-preview and the full API lifecycle.
 
 Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No code, migration, order, allocation, reward, settlement, reserve, balance, payout or feature flag changed. Exact-head CircleCI remains pending; no GitHub Actions run is associated with the reviewed HEAD.
+
+
+### 11.33 V2 fulfillment preflight queries the wrong order state — 2026-11-18
+
+The fulfillment call to `loadOrderReferralChannelAvailability(..., "order_pending")` occurs while the order row is still `accepted`. The helper maps `order_pending` to the order status literal `pending` and passes it to `loadVerifiedReferralV3RoleAncestry`, whose query requires an exact `orders.status` match. The V2 merchant/customer ancestry preflight therefore fails closed as unverified even when the role-bound edges are valid. The stockout journey session state `order_pending` is distinct from the order state `accepted`.
+
+The canonical evidence-gap record now includes this mismatch. Correction must query the accepted order state and persist the resulting two vertical paths in the same atomic fulfillment write-set. Fixing the status mapping alone does not close the missing immutable snapshot or authorize current-graph reconstruction during settlement.
+
+Status: SOURCE-OBSERVED / IMPLEMENTATION GATE / NOT TESTED. No application source, migration or financial state changed.
