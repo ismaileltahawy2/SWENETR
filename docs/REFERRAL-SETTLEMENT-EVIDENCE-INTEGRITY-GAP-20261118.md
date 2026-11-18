@@ -88,3 +88,8 @@ A full-chain Bun SQLite migration test has also been added. It applies the order
 
 
 The V2 snapshot validator also rejects cyclic identity chains, not merely malformed individual edges. A regression test covers a cycle with otherwise valid edge facts. Commits: `33f0d22`, `74e0643`, `f7eb19f`, `ea6e3df`. The test remains unexecuted.
+
+
+### Exact-HEAD CI gate
+
+At reviewed HEAD `a264c875dd72d4cd27b2c073ab2b9e41a2039c44`, CircleCI verify reports failure. The connected status endpoint does not expose the failing step or job log; GitHub Actions and GitHub check-runs provide no alternative run details. The cause is unknown and is not assigned to migration 0248 or the new tests without evidence. Bun is not installed in the current execution environment. The code remains unaccepted until the CircleCI failure is inspected or an exact-HEAD run passes.
