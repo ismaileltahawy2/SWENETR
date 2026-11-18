@@ -1518,3 +1518,8 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Added tests that reject V2 envelopes in task authorization, replay/idempotency replay and persisted-result recovery. Together with the prior manifest/approval guards, this records the current V1-only boundary. Tests remain unexecuted.
 - V2 integration sequence: exact version-aware task loader and release resolution; release-bound authorization; separately versioned result/plan/manifest/approval/consumption/replay/recovery; then owner/admin readback and audit. No V1 fallback or silent current-registry merge.
 - Release revocation behavior for pending, approved, consumed and in-flight tasks remains an explicit owner decision.
+### Policy-release golden-vector correction — 2026-11-18
+
+- Static byte-level review found the candidate manifest golden-vector test used a double-escaped domain separator, hashing literal `\\n` text instead of newline bytes.
+- Corrected the test input to match the resolver's exact domain prefix. The candidate manifest and expected digest were not altered.
+- Recorded the finding in `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`. This is an authored-source correction only; the test remains unexecuted and CI is not a pass.
