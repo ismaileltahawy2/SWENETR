@@ -1,3 +1,11 @@
+## 2026-11-18 — V2 vertical snapshot validation hardening
+
+- Standard V2 fulfillment now snapshots both vertical paths for every fulfilled V2 order, including zero-rounded referral pools.
+- Snapshot construction/loading validates unique and continuous edge identities, both role-at-creation facts, and exact agreement between each edge rule version and the order's tree-weighting rule. The migration insert guard also checks serialized role/rule facts.
+- V2 settlement snapshot loading queries the immutable V2 snapshot table only; it does not query current referral edges. The separately enrolled V3 preview path remains distinct.
+- Commits: `011cb90`, `7d90b64`, `92135cc`, `282b091`, `590074d`, `ca457c1`, `f948d4f`, `53deb6d`, `326ebf8`.
+- Minimal SQLite/JSON1 fixture checks accepted the migration table/trigger shape, valid absence evidence and append-only guards. Full migration-on-project-schema, Bun tests and authenticated API lifecycle remain untested.
+
 ## 2026-11-18 — Immutable V2 vertical fulfillment evidence
 
 - Added a dedicated V2 order/allocation-bound vertical evidence snapshot; it is not the V3 enrollment/snapshot table.
