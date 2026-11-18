@@ -6562,3 +6562,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Confirmed supplier onboarding, customer order-history/disputes, unified owner control center, domain-specific agent adapters and external delivery/payment/shipping integrations are not established as complete journeys.
 - No code, SQL migration, database, financial ledger, source sync, deployment or production setting changed. This checkpoint is documentation-only.
 - No Bun/Wrangler/D1 test or CI run was executed. Status remains DOCUMENTED / SOURCE-OBSERVED only; no tested or accepted status is inferred.
+
+
+### 2026-11-18 — updateOrderStatus atomic command-boundary review
+
+- Inspected `src/lib/api/commerce.functions.ts` at blob `70d5eb1147b6116e817c2e0baad6491e8bbabc81` and mapped the cancellation, acceptance, fulfillment, replay, route-evidence, component-accrual, Association, reserve and feature-gated V3 statement-plan responsibilities.
+- Created `docs/UPDATE-ORDER-STATUS-ATOMIC-COMMAND-BOUNDARY-20261118.md` with the observed sequence, domain ownership boundaries, required invariants and future extraction acceptance gates.
+- Confirmed the recommended direction is a thin coordinator plus typed planners and one transaction assembler; do not split the current mandatory fulfillment write-set across independent D1 batches.
+- Reconfirmed the active source still snapshots V2 weighting and the legacy 50/20/20/10 component structure; the newer owner policy remains blocked pending reconciliation.
+- No application code, migration, schema, database, financial ledger, Trade source or production configuration changed. No Bun/Wrangler/D1 test was run.
+- Status: SOURCE-REVIEWED / DOCUMENTED only; not coded, tested or accepted.
