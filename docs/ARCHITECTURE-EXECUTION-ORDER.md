@@ -1492,3 +1492,9 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Confirmed V2 requires separate explicit SQL branches for task envelope, result schema (0190 is V1-only), and execution plan; it cannot be enabled by changing the task insert alone.
 - Recorded two operational cautions: migration numeric prefixes 0201/0202 are duplicated across different files, and the task-ledger test harness does not establish the final execution-plan migration state.
 - Inventory is static source review only. No migration replay, DDL, runtime V2 support, dispatch or production write occurred.
+### Test-harness coverage map — 2026-11-18
+
+- Extended `docs/AI-TASK-RESULT-PLAN-SQL-TRIGGER-INVENTORY-20261118.md` with exact test harness coverage: task/result SQLite harness through 0206; execution-plan harness through 0208; focused 0207 forward-upgrade check; and migration-order contract scope.
+- Inspected `package.json`: `bun run test`, `typecheck`, `lint`, `build`, and `test:d1:local` are available scripts. Script presence is not execution evidence; none was run during this review.
+- Inspected `wrangler.d1-test.jsonc`: test-only D1 binding is configured with zero UUID placeholder and `migrations_dir: migrations`; no Wrangler or D1 command was run.
+- Next gate remains actual isolated test execution and full clean/upgrade migration replay before any V2 DDL.
