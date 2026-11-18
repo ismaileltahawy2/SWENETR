@@ -82,3 +82,6 @@ Remaining validation gate: run the Bun tests, apply migration 0248 to the projec
 The edge-creation provenance field `referral_tree_edges.rule_version` is distinct from the order's `referral_tree_rule_version`, which selects the weighting algorithm. The snapshot preserves and validates the edge provenance list against its edge facts, while binding the weighting rule separately in its header and row. An initial equality check between these distinct namespaces was removed after reviewing migration 0066 and the weighting module. No historical edge or order rule was changed.
 
 Correction commits: `fcebb19`, `caeee43`, `cd9f40f`, `97f766f`, `02dc076`.
+
+
+A full-chain Bun SQLite migration test has also been added. It applies the ordered project migrations, verifies the V2 snapshot table and insert/update/delete guards, and asserts that migration 0248 leaves the new table empty. It is authored but not yet executed. Commits: `5d248a0`, `902d3b7`, `02f203e`, `8655eee`, `b833c9a`.
