@@ -884,3 +884,15 @@ test("owner referral settlement audit is read-only and checks reserve conservati
   expect(handler).not.toContain(".run()");
   expect(handler).not.toContain("db.batch(");
 });
+
+
+test("V2 fulfillment ancestry preflight queries the accepted order state, not the route-session state", () => {
+  const start = api.indexOf("async function loadOrderReferralChannelAvailability");
+  const end = api.indexOf("export const updateOrderStatus", start);
+  const helper = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(helper).toContain('const orderStatus = expectedJourneyStatus === "order_pending" ? "accepted" : "fulfilled";');
+  expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, executingMerchantId, "merchant", orderStatus)');
+  expect(helper).toContain('loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", orderStatus)');
+});
