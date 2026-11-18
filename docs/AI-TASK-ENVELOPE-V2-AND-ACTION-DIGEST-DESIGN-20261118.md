@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-18  
 **Branch:** `docs/core-architecture-boundary-map-20261114`  
-**Status:** Architecture contract proposal only. No source, migration, route, policy activation or runtime authorization changes.
+**Status:** Architecture contract with first V2 schema/digest source slice added; resolver, route integration, persistence and runtime authorization remain unimplemented.
 
 ## 1. Decision
 
@@ -176,3 +176,19 @@ The first runtime slice, once separately authorized by the implementation queue,
 **Not verified:** persisted V1 task population, hosted ledger state, V2 implementation, resolver behavior, test execution, D1 replay or live D1 concurrency.
 
 No runtime behavior, schema, permissions, task dispatch, financial action, production database, merge or deployment is changed by this design.
+
+## 9. Implementation reconciliation — 2026-11-18
+
+The first source/test slice has now been added:
+
+- `src/lib/ai/task-contract.ts`: separate strict `aiTaskEnvelopeV2Schema` and `AiTaskEnvelopeV2`; the V1 schema and inferred type remain unchanged.
+- `src/lib/ai/task-action-digest.ts`: separate domain-separated `deriveAiTaskActionDigestV2`; the V1 digest function body and projection remain unchanged.
+- `tests/ai-task-contract.test.ts`: V2 policy-pair syntax, strict mixed-version rejection, V1/V2 parser separation, duplicate capability/resource and tenant-scope cases.
+- `tests/ai-task-action-digest.test.ts`: fixed V1 regression value, V2 golden vector, capability-order invariance, resource-order sensitivity, policy-pair binding, correlation-ID omission and accessor rejection.
+
+The golden vector's digest value was independently recomputed and matches the source fixture. Its corrected byte lengths are 716 bytes for canonical JSON and 742 bytes for the complete domain-separated input. The V1 fixture is 499 bytes and its expected digest was independently recomputed.
+
+**Not yet verified:** Bun execution, TypeScript typecheck, lint, full suite, build and CI. The V2 digest function accepts a typed envelope like the existing V1 function; callers must parse with `aiTaskEnvelopeV2Schema` at their trust boundary. No version-discriminating parser, factory integration, resolver, downstream contract migration, DDL, policy activation or dispatch was added. The synthetic release pair in tests is not a real release identity or approval.
+
+The implementation sequence is now: (1) golden vector and compatibility anchors — source fixture and independent calculations complete; (2) V2 schema and digest with focused tests — source added, execution pending; (3) validate test/type/lint results and fix any defects; (4) immutable resolver design review and resolver tests; (5) only then consider active factory/read-prepare authorization integration.
+
