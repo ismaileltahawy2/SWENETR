@@ -1,3 +1,10 @@
+## 2026-11-18 — Exact allocation identity in settlement destination read-back
+
+- Added `allocation_id` to exact read-back projections and expected rows for vertical rewards, horizontal rewards and referral budget-surplus entries.
+- Reclassification rows continue to verify settlement/allocation/reserve identity. Source-contract regression extended; not executed.
+- Commits: `e47f97e` (source), `01ae3cb` (test), `03acbda` (architecture inventory).
+- Status: CODED / NOT TESTED. No financial or historical state changed.
+
 ## 2026-11-18 — Settlement read-back verifies original linkage identities
 
 - Exact materialization read-back now includes settlement/allocation/reserve linkage for reclassification rows and order linkage for tree and horizontal reward rows.
