@@ -6626,3 +6626,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Corrected the customer journey gap register: EGP commission disclosure is source-observed; runtime/UI acceptance evidence is still absent.
 - Recorded that foreign-currency display does not mean foreign-currency checkout. Transaction-currency commission support beyond EGP remains blocked pending precision, rounding, snapshot, conservation, replay and D1 test contracts.
 - No application code, ledger, migration or runtime setting changed; no tests were run.
+
+
+### 2026-11-18 — Restock command source and test-boundary follow-up
+
+- Traced `restockMerchantProduct`: merchant-owned conditional stock increment and immutable restock event are composed in one D1 batch; same-key retries are reconciled by reading the committed event.
+- Inspected migration `0162_merchant_product_stockout_episodes_and_restock_events.sql`: an AFTER INSERT restock-event trigger closes the matching open merchant/product episode; the episode guard permits only the linked one-time open → closed transition.
+- Inspected `tests/merchant-product-stockout-episodes-migration.test.ts` and `tests/stockout-route-storefront-contract.test.ts`. They cover migration/schema and route contracts, but the inspected files do not invoke the restock server command.
+- Added service-level acceptance cases for owner/role denial, payload mismatch, idempotent replay, concurrency, batch failure, episode closure and next episode sequence to Section 7.7 of the role journey document.
+- No code or database changed; no Bun/D1 test was run.
