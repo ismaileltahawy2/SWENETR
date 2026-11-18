@@ -109,3 +109,15 @@ test("unrelated malformed legacy edge does not poison a separate valid ancestry 
     edgeIdsRootToLeaf: ["e1"],
   });
 });
+
+
+test("pure ancestry resolver rejects a chain beyond the shared operational budget", () => {
+  const edges = Array.from({ length: 1025 }, (_, index) =>
+    edge(`deep-${index}`, `node-${index}`, index === 0 ? "leaf" : `node-${index - 1}`),
+  );
+  expect(resolveVerifiedReferralAncestry("leaf", edges)).toMatchObject({
+    ok: false,
+    reason: "invalid_ancestry",
+    rootToLeafUserIds: [],
+  });
+});
