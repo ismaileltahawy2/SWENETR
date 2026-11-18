@@ -505,7 +505,7 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 ### Status
 
 - **SOURCE-VERIFIED PREDICATES:** the trigger names and critical conditions above were read from migrations 0121, 0122, 0133 and 0136.
-- **HARNESS UPDATE COMMITTED:** `scripts/test-d1-local.sh` now checks both 0122 Association cash/TAHAWY eligibility bodies, selected 0121 referral/Association cross-ledger cap bodies, and the 0136 route-journey trigger family plus key hop/session/fulfilled-evidence predicates. Commit: `3dd2f50fb21c9fa0394ed48c86bbd394a963a29d`; shell-quoting correction: `858a423d824ada8868e7b1b8bdfa1cf5bd1d385b`.
+- **HARNESS UPDATE COMMITTED:** `scripts/test-d1-local.sh` checks both 0122 Association cash/TAHAWY eligibility bodies, selected 0121 referral/Association cross-ledger cap bodies, and the 0136 route-journey trigger family plus key hop/session/fulfilled-evidence predicates. Initial harness commit: `3dd2f50fb21c9fa0394ed48c86bbd394a963a29d`; TAHAWY shell-quoting correction: `858a423d824ada8868e7b1b8bdfa1cf5bd1d385b`; cash Association predicate quoting correction after source review: `997f3152d6f284353b3613b008630435987caac5`.
 - **REMAINING HARNESS GAP:** 0121 referral reserve insert/update and tree/transaction reward aggregate cap bodies, the full 0133 allocation guard body set, and several 0136 event/intent immutability body predicates still need explicit assertions. The current change is a targeted first slice, not full parity.
 - **NO LOCAL EXECUTION:** Bun/Wrangler/D1 harness and focused suites were not run. CircleCI status for the latest branch commit is pending, not passed.
 - **NO RUNTIME CHANGE:** this is documentation only; no API, migration, financial policy, order, reserve, reward, route or TAHAWY record changed.
