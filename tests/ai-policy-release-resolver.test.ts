@@ -1,0 +1,185 @@
+import { describe, expect, test } from "bun:test";
+import {
+  canonicalizePolicyManifestV1,
+  policyManifestV1Schema,
+  resolvePolicyCapability,
+  resolvePolicyRelease,
+  type PolicyReleaseRecord,
+} from "../src/lib/ai/policy-release-resolver";
+
+const manifest = {
+  schemaVersion: 1 as const,
+  policyReleaseId: "fixture-policy-v1",
+  capabilities: [
+    {
+      id: "orders.customer.read-own",
+      version: 1 as const,
+      domain: "orders" as const,
+      mode: "read" as const,
+      risk: "low" as const,
+      scope: "same_tenant" as const,
+      resourceTypes: ["customer_order"],
+      allowedRoles: ["customer" as const],
+      executionEnabled: false as const,
+    },
+  ],
+};
+
+async function makeRecord(): Promise<PolicyReleaseRecord> {
+  const canonical = canonicalizePolicyManifestV1(manifest);
+  const input = "SWENETR-AI-POLICY-RELEASE\nv1\n" + canonical;
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  const hex = Array.from(new Uint8Array(bytes), (value) =>
+    value.toString(16).padStart(2, "0"),
+  ).join("");
+  return {
+    policyReleaseId: manifest.policyReleaseId,
+    manifestDigest: `sha256:${hex}`,
+    manifestJson: canonical,
+  };
+}
+
+function repositoryFor(record: PolicyReleaseRecord | null, onRead?: () => void) {
+  return {
+    async getReleaseById(id: string) {
+      onRead?.();
+      if (record?.policyReleaseId !== id) return null;
+      return record;
+    },
+  };
+}
+
+describe("immutable policy release resolver", () => {
+  test("accepts an exact immutable release ID and recomputed digest", async () => {
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor(record));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.release.manifest.policyReleaseId).toBe("fixture-policy-v1");
+    expect(result.release.canonicalManifestJson).toBe(record.manifestJson);
+  });
+
+  test("fails closed when the exact release ID is absent", async () => {
+    const result = await resolvePolicyRelease({
+      policyReleaseId: "missing-policy-v1",
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    }, repositoryFor(null));
+    expect(result).toEqual({ ok: false, reason: "release_not_found" });
+  });
+
+  test("rejects malformed task digest before repository lookup", async () => {
+    let reads = 0;
+    const result = await resolvePolicyRelease({
+      policyReleaseId: manifest.policyReleaseId,
+      policyManifestDigest: "SHA256:" + "a".repeat(64),
+    }, repositoryFor(null, () => { reads += 1; }));
+    expect(result).toEqual({ ok: false, reason: "digest_mismatch" });
+    expect(reads).toBe(0);
+  });
+
+  test("fails closed when the repository is unavailable", async () => {
+    const result = await resolvePolicyRelease({
+      policyReleaseId: manifest.policyReleaseId,
+      policyManifestDigest: "sha256:" + "a".repeat(64),
+    }, {
+      async getReleaseById() { throw new Error("storage unavailable"); },
+    });
+    expect(result).toEqual({ ok: false, reason: "release_unavailable" });
+  });
+
+  test("rejects a repository row whose release ID does not match the requested ID", async () => {
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: "other-policy-v1",
+      policyManifestDigest: record.manifestDigest,
+    }, {
+      async getReleaseById() {
+        return { ...record, policyReleaseId: "other-policy-v1" };
+      },
+    });
+    expect(result).toEqual({ ok: false, reason: "identity_mismatch" });
+  });
+
+  test("rejects stored digest mismatch and recomputed digest mismatch", async () => {
+    const record = await makeRecord();
+    const storedMismatch = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: "sha256:" + "b".repeat(64),
+    }, repositoryFor(record));
+    expect(storedMismatch).toEqual({ ok: false, reason: "digest_mismatch" });
+
+    const tampered = {
+      ...record,
+      manifestJson: record.manifestJson.replace("orders.customer.read-own", "orders.customer.read-other"),
+    };
+    const recomputedMismatch = await resolvePolicyRelease({
+      policyReleaseId: tampered.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor(tampered));
+    expect(recomputedMismatch).toEqual({ ok: false, reason: "digest_mismatch" });
+  });
+
+  test("rejects invalid schemas, unknown fields and duplicate capability IDs", async () => {
+    const record = await makeRecord();
+    const unknownField = JSON.parse(record.manifestJson);
+    unknownField.isOwner = true;
+    expect(policyManifestV1Schema.safeParse(unknownField).success).toBe(false);
+
+    const duplicate = JSON.parse(record.manifestJson);
+    duplicate.capabilities.push({ ...duplicate.capabilities[0] });
+    expect(policyManifestV1Schema.safeParse(duplicate).success).toBe(false);
+
+    const invalidMode = JSON.parse(record.manifestJson);
+    invalidMode.capabilities[0].mode = "dispatch";
+    expect(policyManifestV1Schema.safeParse(invalidMode).success).toBe(false);
+  });
+
+  test("requires exact canonical bytes and rejects noncanonical JSON", async () => {
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor({ ...record, manifestJson: JSON.stringify(JSON.parse(record.manifestJson), null, 2) }));
+    expect(result).toEqual({ ok: false, reason: "manifest_invalid" });
+  });
+
+  test("canonicalization is independent of capability and set ordering", () => {
+    const reversed = {
+      ...manifest,
+      capabilities: [...manifest.capabilities].reverse().map((entry) => ({
+        ...entry,
+        resourceTypes: [...entry.resourceTypes].reverse(),
+        allowedRoles: [...entry.allowedRoles].reverse(),
+      })),
+    };
+    expect(canonicalizePolicyManifestV1(reversed)).toBe(canonicalizePolicyManifestV1(manifest));
+  });
+
+  test("returns deeply frozen release data and resolves only capabilities in that release", async () => {
+    const record = await makeRecord();
+    const result = await resolvePolicyRelease({
+      policyReleaseId: record.policyReleaseId,
+      policyManifestDigest: record.manifestDigest,
+    }, repositoryFor(record));
+    const found = resolvePolicyCapability(result, "orders.customer.read-own");
+    const missing = resolvePolicyCapability(result, "orders.customer.execute");
+    expect(found.ok).toBe(true);
+    expect(missing).toEqual({ ok: false, reason: "capability_not_found" });
+    if (result.ok) {
+      expect(Object.isFrozen(result.release)).toBe(true);
+      expect(Object.isFrozen(result.release.manifest.capabilities)).toBe(true);
+      expect(Object.isFrozen(result.release.manifest.capabilities[0])).toBe(true);
+    }
+  });
+
+  test("does not resolve a capability from any registry when release resolution failed", () => {
+    const result = resolvePolicyCapability(
+      { ok: false, reason: "release_not_found" },
+      "orders.customer.read-own",
+    );
+    expect(result).toEqual({ ok: false, reason: "release_unresolved" });
+  });
+});
