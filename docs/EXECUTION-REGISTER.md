@@ -1650,3 +1650,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Confirmed owner Budget Surplus access is fail-closed and owner-only, but totals group only by currency + bucket + precision; immutable release identity is missing. TAHAWY surplus amounts remain exact decimal strings.
 - Confirmed non-empty TAHAWY account books intentionally fail closed because persisted rows do not contain trusted currency-definition release IDs. The pure summarizer requires that ID; do not synthesize it.
 - Existing related test files were inspected but not executed. No source, tests, schema, migrations, financial rows or runtime state changed.
+
+
+### Exact-head checkpoint — financial read-model and DTO closure — 2026-11-18
+
+- Exact HEAD before this register-only update: `dd10b8a6ece6e8df4071cd105b874e5b41b923c0`.
+- Branch comparison with `main`: diverged; 8,018 commits ahead / 60 behind; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- Exact-head CircleCI `ci/circleci: verify`: `pending`. Pending is not a pass; no manual rerun was triggered.
+- Current-source corrections are documented: persisted dashboard/owner monetary displays are precision-aware; release identity is still absent from financial lineage and grouping; non-empty TAHAWY book reads intentionally fail closed; dashboard API response includes phone/address fields not used by the current dashboard UI.
+- No tests, typecheck, lint, build, D1 replay, runtime code, migration, merge, deployment or public release was executed/performed in this batch.
