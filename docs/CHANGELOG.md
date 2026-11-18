@@ -1,3 +1,8 @@
+## 2026-11-18 — Explicit V2 migration fixture naming
+
+- Renamed the migration test's V2-only fixture identities so they cannot be mistaken for the current order writer's V1 output.
+- Commit: 3b63417. Historical V2 snapshot compatibility remains covered; no production data or migration changed.
+
 ## 2026-11-18 — Migration-fixture comment formatting correction
 
 - Corrected the explicit V2 compatibility fixture comment so the test source contains a real line break rather than a literal escape sequence.
