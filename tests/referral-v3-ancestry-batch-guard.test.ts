@@ -273,7 +273,7 @@ test("batch ancestry guard rejects paths beyond the operational evidence budget"
     const edges = Array.from({ length: 1025 }, (_, index) => ({
       id: `deep-edge-${index}`,
       parent: `merchant-node-${index}`,
-      child: index === 1024 ? "merchant-leaf" : `merchant-node-${index + 1}`, 
+      child: index === 1024 ? "merchant-leaf" : `merchant-node-${index + 1}`,
     })).reverse();
     const deepMerchant = makePath({
       orderId: "order-a", subjectId: "merchant-leaf", role: "merchant", edges,
