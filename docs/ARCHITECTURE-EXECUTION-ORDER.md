@@ -1510,3 +1510,11 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 - Confirmed each current application consumer parses V1 and SQL guards bind `policyVersion`; no approval/manifest/consumption row currently stores or verifies immutable policy release ID+digest.
 - Added regression tests asserting V2-shaped tasks and approval evidence are rejected by existing V1 manifest/approval contracts. These tests are authored, not executed.
 - V2 must add separately versioned manifest, approval and consumption contracts/guards, exact release-registry verification, and preserve V1 rows/triggers. Revocation semantics for in-flight tasks remain an owner decision.
+### Task authorization, replay, recovery and readback V2 boundary — 2026-11-18
+
+- Added `docs/AI-TASK-READBACK-REPLAY-AUTHORIZATION-V2-AUDIT-20261118.md` after inspecting the active commerce route and task authorization, result, replay, recovery, owner readback and admin audit paths.
+- Confirmed `authorizeAiTask` and the active route/task factory still use V1 envelopes plus the current static capability registry; the immutable release resolver is not wired into active authorization.
+- Owner result readback, admin pending-approval queue, admin task audit and recent-task index all parse V1. V2-shaped tasks fail closed or are omitted; no mixed-version audit projection exists yet.
+- Added tests that reject V2 envelopes in replay/idempotency replay and persisted-result recovery. Together with the prior manifest/approval guards, this records the current V1-only boundary. Tests remain unexecuted.
+- V2 integration sequence: exact version-aware task loader and release resolution; release-bound authorization; separately versioned result/plan/manifest/approval/consumption/replay/recovery; then owner/admin readback and audit. No V1 fallback or silent current-registry merge.
+- Release revocation behavior for pending, approved, consumed and in-flight tasks remains an explicit owner decision.
