@@ -104,3 +104,12 @@ The script was source-edited only. It has **not** been executed, and no local/re
 ### Additional D1 effective-trigger assertions
 
 The local-only D1 harness now also checks the final stockout notification audit-field guard for both old/new route-linked stockout classification and immutable message content. These checks remain source-edited but unexecuted; no CI or local test success is claimed.
+
+## 10. Stockout journey schema and evidence-boundary assertions (2026-11-18)
+
+`scripts/test-d1-local.sh` now contains additional post-migration assertions for:
+- Journey session/hop/event table constraints: non-empty unique idempotency keys, one ordered hop per journey, unique route/predecessor, unique append key, maximum four hops, valid snapshot JSON, and a 64-character lowercase hexadecimal snapshot digest.
+- The final effective 0136 session/event/hop transition and append-only guards, including cancellation-before-allocation and fulfillment bound to the same order, allocation, journey, terminal hop and snapshot digest.
+- The foundational 0120 route-intent and fulfilled-evidence triggers, including pending-order/route/idempotency binding, immutable intent identity, fulfilled order/allocation/intent binding and no-delete guards.
+
+**Evidence classification:** these are static assertions added to the local D1 harness; they have not been executed. They do not establish a successful migration replay, D1 transaction behavior, or end-to-end fulfillment. Current branch CI status must be checked on the exact head SHA; `pending` is not a pass.
