@@ -540,3 +540,10 @@ Do not assert the historical V1 split as the current new-write policy. The expec
 - Added body-level checks that journey hops reject UPDATE and DELETE.
 - Commit: 139764c8d26b3d69d58737f520580161384b5305.
 - NOT EXECUTED: these remain static SQL-body assertions in the harness; no local D1/Bun execution or CI pass is claimed.
+### 13.5 — Migration 0136 journey table constraints and 0120 evidence lineage — 2026-11-18
+
+- Extended the local D1 harness beyond trigger names/bodies to assert journey table-level constraints: ordered hop uniqueness, route and predecessor uniqueness, unique append keys, four-hop bound, non-empty unique event/session idempotency, valid snapshot JSON and lowercase SHA-256 shape.
+- Added final-catalog body checks for migration 0120's pending route-intent identity/idempotency validation, immutable intent identity, append-only intent deletion guard, and fulfilled evidence binding to the matching fulfilled order, allocation and route intent.
+- Commits: `8644a5a86fec3c5f36cf8955f8cf8321c893138b`, `970edc6f48ef8eb0a56f86e459b3d5a319fb5066`.
+- **NOT EXECUTED:** source-level harness additions only. No local Bun/Wrangler/D1 execution and no CI pass is claimed; current CI is pending on the branch head.
+- No runtime, migration, financial policy, ledger or production data changed.
