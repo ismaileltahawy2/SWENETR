@@ -60,14 +60,15 @@ function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjec
     && JSON.stringify(evidence.beneficiaryIds) === JSON.stringify(path.beneficiaryIdsRootToLeaf)
     && path.edgeFactsRootToLeaf.every((edge, index) =>
       clean(edge.id) && clean(edge.parentUserId) && clean(edge.childUserId)
-      && clean(edge.ruleVersion) && edge.ruleVersion === treeRuleVersion && edge.parentRoleAtCreation === role
+      && clean(edge.ruleVersion) && edge.parentRoleAtCreation === role
       && edge.childRoleAtCreation === role
       && edge.id === path.edgeIdsRootToLeaf[index]
       && edge.parentUserId === path.beneficiaryIdsRootToLeaf[index]
       && edge.parentUserId !== edge.childUserId
       && (index === 0 || edge.parentUserId === path.edgeFactsRootToLeaf[index - 1]?.childUserId))
     && path.edgeFactsRootToLeaf[path.edgeFactsRootToLeaf.length - 1]?.childUserId === subjectId
-    && JSON.stringify(path.ruleVersions) === JSON.stringify([treeRuleVersion]);
+    && JSON.stringify(path.ruleVersions)
+      === JSON.stringify([...new Set(path.edgeFactsRootToLeaf.map((edge) => edge.ruleVersion))]);
 }
 
 export const REFERRAL_V2_VERTICAL_EVIDENCE_INSERT_SQL = `INSERT INTO commission_referral_v2_vertical_evidence_snapshots(
