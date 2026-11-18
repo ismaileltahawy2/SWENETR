@@ -1,3 +1,10 @@
+## 2026-11-18 — Atomic referral reserve rollback regression
+
+- Added a populated SQLite transaction regression: an over-cap late reclassification aborts and rolls back the preparing settlement header, leaves no ledger row, and preserves the held reserve.
+- This validates DB transaction rollback semantics, not the complete owner API lifecycle.
+- Test commit: `a0555571f6fa81dd3af2b32bad3e22c6f8f40cb8`.
+- Status: CODED / NOT TESTED locally; CI remains the execution gate.
+
 ## 2026-11-18 — Byte-stable V1 destination compatibility regression
 
 - Strengthened the legacy V1 test to compare complete destination payloads with and without additional merchant ancestry evidence.
