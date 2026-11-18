@@ -1357,3 +1357,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Test-gap refinement: existing `referral-settlement-attribution-sqlite.test.ts` already source-covers competing allocation consumption/replanning, the three-per-epoch cap across independent allocations, rejection of a fourth entitlement, and atomic refusal when the horizontal entitlement AFTER INSERT materializer is missing. These tests were inspected but not run. The only unresolved test-design question is whether to add a true parallel writer race for two different allocations sharing the same epoch; confirm D1 concurrency semantics before adding duplicate coverage.
+
+
+- Hardened `scripts/test-d1-local.sh` in commit `63279a3835abee88767aa289972ad57792fc6f7d`: all D1 calls now use a single wrapper with `--local --persist-to` pointing at a fresh `mktemp -d` directory, and an EXIT trap cleans only that run-owned directory. The first apply is now isolated; the second apply remains the no-op replay check. Source inspected after write; Bash/Bun/Wrangler were not run. Upgrade-from-prior-checkpoint remains open. Details in `docs/MIGRATION-ORDER-AND-DUPLICATE-PREFIX-AUDIT-20261118.md`.
