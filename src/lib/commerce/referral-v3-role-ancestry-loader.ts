@@ -84,11 +84,11 @@ export async function loadVerifiedReferralV3RoleAncestry(
   orderId: string,
   subjectUserId: string,
   requiredRole: ReferralRole,
-  expectedOrderStatus: "accepted" | "fulfilled" = "fulfilled",
+  expectedOrderStatus: "pending" | "accepted" | "fulfilled" = "fulfilled",
 ): Promise<ReferralV3RoleAncestryResult> {
   if (!isCleanId(orderId) || !isCleanId(subjectUserId)
     || (requiredRole !== "customer" && requiredRole !== "merchant")
-    || (expectedOrderStatus !== "accepted" && expectedOrderStatus !== "fulfilled")) {
+    || (expectedOrderStatus !== "pending" && expectedOrderStatus !== "accepted" && expectedOrderStatus !== "fulfilled")) {
     return unverified(orderId, subjectUserId, requiredRole);
   }
 
