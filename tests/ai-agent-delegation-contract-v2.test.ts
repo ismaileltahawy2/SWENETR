@@ -222,6 +222,32 @@ describe("AI agent delegation V2 contract", () => {
     )).toEqual({ accepted: false, reason: "capability_resource_mismatch" });
   });
 
+  test("rejects a child resource that is not covered by any child capability", async () => {
+    const parentWithInventory = {
+      ...parent,
+      resourceScope: [
+        ...parent.resourceScope,
+        { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+    };
+    const grant = await makeGrant({
+      resources: [
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v2" },
+        { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+    });
+    const childWithUncoveredResource = {
+      ...child,
+      resourceScope: [
+        ...child.resourceScope,
+        { type: "merchant_inventory", id: "inventory-1", tenantId: "tenant-1", expectedVersion: "v4" },
+      ],
+    };
+    expect(await validateAgentDelegationV2(
+      parentWithInventory, grant, childWithUncoveredResource, context,
+    )).toEqual({ accepted: false, reason: "capability_resource_mismatch" });
+  });
+
   test("rejects mode and risk ceilings that exceed the parent or registered capability", async () => {
     const mode = await makeGrant({ modeCeiling: "prepare" });
     expect(await validateAgentDelegationV2(parent, mode, child, context))
