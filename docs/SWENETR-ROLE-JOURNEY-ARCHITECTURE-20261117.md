@@ -301,3 +301,25 @@ B. Confirm that the old 50/20/20/10 four-component split remains authoritative a
 Do not guess a residual 20%, repurpose Association/project shares, edit commission writers, change migrations, reclassify reserves, or enable V3 settlement until this policy is resolved. Keep current financial records and rule-version snapshots immutable. The ambiguity is a stop condition for financial writers, not a reason to halt independent non-financial architecture review.
 
 Status: SOURCE-OBSERVED / DOCUMENTED / OWNER DECISION REQUIRED. No test or settlement was executed.
+
+
+### 7.9 Registration-tree weighting source/policy mismatch — 2026-11-18
+
+**A second financial-policy gate; no writer or snapshot was changed.**
+
+Source observations:
+- `registration-referral-weighting.ts` preserves V1 as root-to-leaf weights 1:2:4 (child-double-parent) and defines V2 as 4:2:1 (parent-double-child).
+- The same module comments and `tests/registration-referral-weighting.test.ts` describe V2 as the owner-approved current rule and V1 as historical.
+- V3 enrollment migration `0166` accepts both persisted tree rule versions; settlement plans use the version stored on the order/enrollment snapshot.
+- The current tests prove both algorithms and preserve their version identities; they do not establish that V1 is the currently approved policy.
+
+Owner policy context already recorded in this project: the latest explicit correction requires 1:2:4 root-to-down weighting and rejects 4:2:1. Therefore the source's current V2 designation as owner-approved conflicts with the latest owner instruction. This is distinct from the total referral pool mismatch in Section 7.8.
+
+Required handling:
+1. Treat V1 (1:2:4) as the owner-policy target for future eligible registration-referral calculations, pending explicit confirmation that no later owner decision superseded it.
+2. Do not rewrite historical order/enrollment snapshots, V1/V2 records, settled rewards or existing ledger entries.
+3. Before changing any writer, inventory every creation/read/replay/settlement consumer of `referral_tree_rule_version`, confirm whether new orders currently snapshot V2, and design a new versioned migration/activation path that leaves old snapshots replayable.
+4. Add source-level and D1 integration tests proving new orders receive the owner-approved rule, old V2 snapshots replay under their original rule, and V3 settlement conserves each historical pool.
+5. This gate must be resolved together with Section 7.8 before changing the referral financial writers.
+
+Status: SOURCE-OBSERVED / POLICY-CONFLICT DOCUMENTED / FINANCIAL WRITER CHANGE BLOCKED.
