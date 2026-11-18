@@ -154,6 +154,93 @@ for REQUIRED_SQL in "OLD.kind='stockout_referral'" "NEW.kind='stockout_referral'
     echo "D1 smoke check failed: stockout audit reclassification guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
+
+done
+
+# Verify the final effective SQL bodies for Association eligibility. Name-only
+# checks below cannot detect stale trigger bodies left by CREATE IF NOT EXISTS.
+ASSOCIATION_CASH_ELIGIBILITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_eligibility_insert';")"
+printf '%s\n' "$ASSOCIATION_CASH_ELIGIBILITY_SQL"
+for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'completed.status = 'fulfilled' ' < 3'; do
+  printf '%s' "$ASSOCIATION_CASH_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: cash Association eligibility guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ASSOCIATION_TAHAWY_ELIGIBILITY_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_eligibility_guard';")"
+printf '%s\n' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL"
+for REQUIRED_SQL in "m.status = 'active'" 'p.canonical_product_id = o.canonical_product_id' "c.verification_status = 'verified'" "o.status = 'fulfilled'" 'a.currency = NEW.currency' 'completed.status = \'fulfilled\'' ' < 3'; do
+  printf '%s' "$ASSOCIATION_TAHAWY_ELIGIBILITY_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: TAHAWY Association eligibility guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# 0121 cross-ledger conservation: assert the replacement bodies include every
+# competing ledger so a stale pre-rebuild cap cannot silently survive.
+BUDGET_REFERRAL_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_referral_cap';")"
+printf '%s\n' "$BUDGET_REFERRAL_CAP_SQL"
+for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' "bucket_key='referral'" 'referral_share_minor'; do
+  printf '%s' "$BUDGET_REFERRAL_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: Budget Surplus referral cap is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+BUDGET_ASSOCIATION_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_association_cap';")"
+printf '%s\n' "$BUDGET_ASSOCIATION_CAP_SQL"
+for REQUIRED_SQL in 'association_pool_rewards' "bucket_key='association'" 'association_pool_minor'; do
+  printf '%s' "$BUDGET_ASSOCIATION_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: Budget Surplus Association cap is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+ASSOCIATION_UPDATE_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap_update';")"
+printf '%s\n' "$ASSOCIATION_UPDATE_CAP_SQL"
+for REQUIRED_SQL in 'r.id <> OLD.id' 'commission_reserves' 'budget_surplus_entries' 'association_pool_minor'; do
+  printf '%s' "$ASSOCIATION_UPDATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: Association update cap is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+# 0136 route journey trigger family must survive the complete migration replay.
+for TRIGGER in trg_stockout_route_chain_session_insert_guard trg_stockout_route_chain_hop_insert_guard trg_stockout_route_chain_hop_no_update trg_stockout_route_chain_hop_no_delete trg_stockout_route_chain_session_update_guard trg_stockout_route_chain_session_no_delete trg_stockout_route_chain_event_insert_guard trg_stockout_route_chain_event_no_update trg_stockout_route_chain_event_no_delete trg_stockout_route_intent_journey_insert_guard trg_stockout_route_intent_journey_immutable trg_stockout_route_fulfilled_evidence_journey_insert_guard; do
+  JOURNEY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$JOURNEY_TRIGGER_CHECK"
+  printf '%s' "$JOURNEY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: route journey guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+JOURNEY_HOP_INSERT_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_hop_insert_guard';")"
+printf '%s\n' "$JOURNEY_HOP_INSERT_SQL"
+for REQUIRED_SQL in 'prior.hop_index = NEW.hop_index - 1' 'prior.receiving_product_id = NEW.original_product_id' 'visited.journey_id = NEW.journey_id'; do
+  printf '%s' "$JOURNEY_HOP_INSERT_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route journey hop guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+JOURNEY_SESSION_UPDATE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_chain_session_update_guard';")"
+printf '%s\n' "$JOURNEY_SESSION_UPDATE_SQL"
+for REQUIRED_SQL in "OLD.status = 'resolved' AND NEW.status = 'order_pending'" "OLD.status = 'order_pending' AND NEW.status = 'cancelled'" "OLD.status = 'order_pending' AND NEW.status = 'fulfilled'" 'NEW.path_snapshot_sha256 IS OLD.path_snapshot_sha256'; do
+  printf '%s' "$JOURNEY_SESSION_UPDATE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route journey session transition guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+JOURNEY_EVIDENCE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_route_fulfilled_evidence_journey_insert_guard';")"
+printf '%s\n' "$JOURNEY_EVIDENCE_SQL"
+for REQUIRED_SQL in 'commission_allocations a' 'i.journey_id = s.id' 'i.path_snapshot_sha256 = NEW.path_snapshot_sha256' "o.status = 'fulfilled'"; do
+  printf '%s' "$JOURNEY_EVIDENCE_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: route fulfilled evidence guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
 done
 
 # Commission-policy schema smoke checks. These run only against the local test D1.
