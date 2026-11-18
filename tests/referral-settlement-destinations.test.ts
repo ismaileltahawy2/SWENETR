@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
+import { buildReferralSettlementPlan, buildVersionedReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
 import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
 import type { VerifiedReferralAncestry } from "../src/lib/commerce/referral-ancestry-resolver";
 import type { StockoutJourneyHopAttributionInput } from "../src/lib/commerce/stockout-route-referral-attribution";
@@ -123,7 +123,7 @@ describe("referral settlement destination projection", () => {
   });
 
   test("persists merchant/customer path provenance in existing reward snapshots", () => {
-    const plan = buildReferralSettlementPlan({
+    const plan = buildVersionedReferralSettlementPlan({
       allocationReferralShareMinor: 70,
       referralTreeShareMinor: 70,
       transactionReferralShareMinor: 0,
