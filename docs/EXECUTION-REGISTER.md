@@ -1354,3 +1354,6 @@ Pass 27 verification status: CircleCI `ci/circleci: verify` succeeded on exact t
 
 
 - Referral settlement caller review: one writer import and four direct call sites were inspected in `src/lib/api/commerce.functions.ts` (idempotent fulfillment replay, ambiguous-ack recovery after complete first-primary readback, normal fulfillment success, and dedicated retry endpoint). Both server functions use first-primary and derive the merchant actor from `currentUser`; no direct call was found in the inspected recovery helper, settlement batch helper or server entrypoint. New callers must preserve this contract. Details appended to `docs/REFERRAL-RESERVE-SETTLEMENT-WRITER-VERTICAL-REVIEW-20261118.md`. Source-only; no tests executed.
+
+
+- Test-gap refinement: existing `referral-settlement-attribution-sqlite.test.ts` already source-covers competing allocation consumption/replanning, the three-per-epoch cap across independent allocations, rejection of a fourth entitlement, and atomic refusal when the horizontal entitlement AFTER INSERT materializer is missing. These tests were inspected but not run. The only unresolved test-design question is whether to add a true parallel writer race for two different allocations sharing the same epoch; confirm D1 concurrency semantics before adding duplicate coverage.
