@@ -193,3 +193,8 @@ The inspected agent control-plane API writes agent registry/capability/grant/app
 A follow-up source trace of `dispatchAgentTask`, `claimAgentTask`, `startAgentTask`, `completeAgentTask`, `dispatchReadyMissionTasks` and `src/server.ts` found durable dispatch/lease/state primitives but no complete task-delivery/runtime path in the inspected application entrypoint. The scheduled handler invokes opt-in mission recovery and secret-quarantine cleanup only; it does not dispatch or execute ready tasks. The inspected file-based route inventory contains no explicit workload task-poll/claim/heartbeat/complete transport route.
 
 This does not exclude a separately deployed external worker. Its identity, transport, handler registry, deployment and operational ownership are not established by this repository review. Until documented and verified, agent task runtime readiness remains **NOT ESTABLISHED**; do not describe the platform as autonomously executing tasks.
+
+
+### 10.2 Agent RPC security-test coverage clarification — 2026-11-18
+
+Agent-focused unit/source-contract test files exist, but the inspected `scripts/test-http-rpc-security.mjs` call-site inventory and `scripts/verify-server-function-transport.mjs` target list do not include agent control-plane RPCs. This is a test-coverage gap, not a demonstrated vulnerability. Add isolated local Worker/D1 HTTP-RPC tests for owner/reviewer authorization, exact grant scope, cross-origin sensitive operations, one-time secret response handling and replay/concurrency before enabling operational agent workflows. No tests were run in this review.
