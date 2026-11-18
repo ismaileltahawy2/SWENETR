@@ -1,3 +1,4 @@
+import { MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES } from "./registration-referral-weighting";
 import type {
   ReferralV3RoleAncestryResult,
   ReferralV3RoleAncestryEdgeFact,
@@ -76,7 +77,7 @@ export function buildReferralV3RoleAncestryBatchGuard(
       || !Array.isArray(evidence.beneficiaryIds)
       || edgeFactsRootToLeaf.length !== path.result.edgeIdsRootToLeaf.length
       || edgeFactsRootToLeaf.length !== path.result.beneficiaryIdsRootToLeaf.length
-      || edgeFactsRootToLeaf.length > 64
+      || edgeFactsRootToLeaf.length > MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES
       || evidence.snapshotDigest === null
       || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)
       || (edgeFactsRootToLeaf.length === 0
