@@ -1,3 +1,12 @@
+## 2026-11-18 — Unbounded geometric weighting unified across vertical role paths
+
+- Recorded the owner's explicit rule: vertical weights continue root-to-nearest as 1:2:4:8:16:... with no policy-defined maximum depth.
+- Confirmed the existing V1 helper is the final geometric algorithm and new-order writer; V2 remains historical-only. Both V3 vertical role paths use the same helper, while horizontal merchant-route rewards remain equal-share and separate.
+- Clarified that the 1024-edge ancestry-loader budget is an operational fail-closed resource boundary, not a policy depth cap; no chain may be truncated.
+- Added a V3 regression covering four eligible ancestors on both merchant and customer vertical paths in minor units and TAHAWY.
+- Commits: 66641be (test), 8eb1cfb (policy record).
+- Status: CODED / TEST AUTHORED / NOT EXECUTED. No migration, historical snapshot, reserve, reward, settlement, balance or payout changed.
+
 ## 2026-11-18 — Owner audit must verify exact destinations before aggregate reconciliation
 
 - Extended the owner-audit regression to assert that exact settlement materialization read-back precedes held-reserve conservation reconciliation.
