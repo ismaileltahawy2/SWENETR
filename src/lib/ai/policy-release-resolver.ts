@@ -152,7 +152,7 @@ export async function resolvePolicyRelease(
   if (!policyReleaseIdSchema.safeParse(identity.policyReleaseId).success) {
     return { ok: false, reason: "identity_mismatch" };
   }
-  if (!DIGEST_PATTERN.test(identity.policyManifestDigest)) {
+  if (!DIGEST_PATTERN.test(identity.policyManifestDigest) || identity.policyManifestDigest.trim() !== identity.policyManifestDigest) {
     return { ok: false, reason: "digest_mismatch" };
   }
 
@@ -169,7 +169,8 @@ export async function resolvePolicyRelease(
   }
   if (
     record.manifestDigest !== identity.policyManifestDigest ||
-    !DIGEST_PATTERN.test(record.manifestDigest)
+    !DIGEST_PATTERN.test(record.manifestDigest) ||
+    record.manifestDigest.trim() !== record.manifestDigest
   ) {
     return { ok: false, reason: "digest_mismatch" };
   }
