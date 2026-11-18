@@ -653,3 +653,11 @@ Correction: `loadOrderReferralChannelAvailability` now accepts an optional, alre
 Added a source-contract regression proving the standard V2 retry path loads the immutable snapshot and passes it to channel availability. Commits: `c63aa08` (source), `51dd72f` (test).
 
 Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED. No Bun execution or passing CI is claimed. No policy, historical row, ledger, reserve, payout or balance changed.
+
+### 11.38 V3 replay enrollment read-back is fail-closed — 2026-11-18
+
+A second replay audit found a narrow race/integrity gap: the retry branch first counted the V3 enrollment row, then loaded its full policy fields in a separate query. If the second read returned no row after the first read found exactly one, the code could fall through to the standard allocation branch instead of rejecting the inconsistent evidence state. The V2 snapshot override was intentionally absent for V3, so this fallback could also allow the V2-aware channel helper to consult its live role-ancestry loader.
+
+Correction: when the identity query finds exactly one V3 enrollment but the full policy-row read cannot retrieve it, replay now stops fail-closed before selecting expected shares or accepting channel evidence. Added a source-contract regression for that missing-read condition. V1/V2/V3 policy semantics and financial records are unchanged.
+
+Commits: `a7a7097` (source), `7c545ea` (test). Status: CODED / SOURCE-CONTRACT ADDED / NOT TESTED.
