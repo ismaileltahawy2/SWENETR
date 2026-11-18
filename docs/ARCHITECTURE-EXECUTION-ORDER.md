@@ -1420,3 +1420,8 @@ The implementation must remain on the existing order/allocation/settlement/repla
 Completed source slice: common BigInt weighting remains shared; legacy and V3 planners now cross-exclude both order principals from their beneficiary sets; the pure ancestry resolver shares the 1024-edge fail-closed operational budget. Focused tests were updated but not run.
 
 Next dependency-ordered work: (1) load complete, role-bound merchant and customer ancestry on the existing order lifecycle; (2) persist both subpath evidence snapshots with the existing allocation; (3) split the existing 20% vertical pool into 10% + 10%, with the confirmed sole-present-path fallback and absent/unverified handling; (4) combine both reward sets under the existing ledger contract without losing role-path provenance; (5) update idempotent writer, replay, and read-back validation; (6) only then select V1 for new orders. Preserve V2 historical rows and do not alter horizontal 20% or move funds between horizontal and vertical channels.
+
+
+### Newly confirmed schema/source blockers — 2026-11-18
+
+The active legacy channel loader and settlement preview still load only customer ancestry; merchant ancestry is not yet in that lifecycle. The legacy loader also does not enforce migration 0165's role-at-creation snapshots, so legacy NULL-role edges cannot be accepted as merchant/customer evidence. Finally, migration 0167 still constrains persisted V3 depth_from_root to 0..64 despite the 1024 operational loader budget. Add a forward-only migration and populated upgrade coverage before deep V3 lines are eligible for persistence. Do not edit historical migrations, weaken the guard, or change order snapshots before the consolidated existing writer/replay/read-back path is complete.
