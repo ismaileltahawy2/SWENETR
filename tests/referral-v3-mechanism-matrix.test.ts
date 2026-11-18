@@ -3,7 +3,7 @@ import {
   buildReferralV3SettlementPlan,
   buildReferralV3SettlementPlanTahawy,
 } from "../src/lib/commerce/referral-v3-settlement-plan";
-import { REGISTRATION_TREE_RULE_V2 } from "../src/lib/commerce/registration-referral-weighting";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 import type { ReferralV3Evidence, ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import {
   resolveReferralMechanismPoolsV3Minor,
@@ -129,7 +129,7 @@ for (const item of cases) {
       ? [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }] : [];
     const expected = expectedLines[`${item.vertical}|${item.horizontal}`];
     const minor = buildReferralV3SettlementPlan({
-      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchantRecipients, verticalCustomerRecipients, horizontalMerchantRecipients,
       verticalPoolMinor: 10, horizontalPoolMinor: 10,
     });
@@ -142,7 +142,7 @@ for (const item of cases) {
     expect(minor.totalAccountedMinor).toBe(20);
 
     const tahawy = buildReferralV3SettlementPlanTahawy({
-      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchantRecipients, verticalCustomerRecipients, horizontalMerchantRecipients,
       verticalPoolTahawy: 10n, horizontalPoolTahawy: 10n,
     });
@@ -183,7 +183,7 @@ test("V3 settlement sends the full vertical pool to the merchant subpath when th
   };
   const minor = buildReferralV3SettlementPlan({
     orderEvidence,
-    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalMerchantRecipients: [{ id: "merchant-parent", depthFromRoot: 0 }],
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }],
@@ -204,7 +204,7 @@ test("V3 settlement sends the full vertical pool to the merchant subpath when th
 
   const tahawy = buildReferralV3SettlementPlanTahawy({
     orderEvidence,
-    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalMerchantRecipients: [{ id: "merchant-parent", depthFromRoot: 0 }],
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }],
