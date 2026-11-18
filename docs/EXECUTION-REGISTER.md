@@ -6668,3 +6668,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Remaining gates: distinct immutable version for 1:2:4:8; preserve historical snapshots and replay; define short-tree, party-overlap, no-recipient and unallocated-pool behavior; define minor-unit rounding/residual assignment; add conservation and isolated D1 integration tests.
 - No application code, financial writer, migration, reserve or ledger was changed. No tests were run.
 - Status: OWNER POLICY CONFIRMED / DOCUMENTED / IMPLEMENTATION GATED.
+
+
+### 2026-11-18 — Referral V3 source audit after owner policy clarification
+
+- Inspected the weighting primitive, V3 settlement planner, V3 channel allocation, enrollment writer, fulfilled-order evidence loader, evidence validator, and migrations 0165/0166.
+- Confirmed V1 is (2^{depth}): exactly four ancestors produce 1:2:4:8, while five produce 1:2:4:8:16; V2 reverses the sequence. Enrollment currently accepts only V1/V2.
+- Confirmed V3 splits vertical 50/50 when both merchant/customer paths are present, transfers the full vertical pool to the sole present path if the other is absent, sends it to Budget Surplus if both are absent, and holds it if either is unverified.
+- Confirmed V3 also transfers between the broad vertical and horizontal pools when one mechanism is authoritatively absent; owner confirmation of independent 20% pools did not explicitly restate this fallback.
+- Confirmed inspected recipient validation excludes a subpath's own principal but does not prove cross-exclusion of both transaction-party IDs from every beneficiary set.
+- Confirmed V3 equal horizontal shares send integer residual to Budget Surplus, while legacy compatibility code reports residual as undistributed.
+- Documented these source-policy gaps and blocked financial activation pending chain-depth, fallback, both-party exclusion, rounding, snapshot/replay, and D1 test contracts.
+- No code, migration, financial record, reserve or payout changed; no tests were run.
