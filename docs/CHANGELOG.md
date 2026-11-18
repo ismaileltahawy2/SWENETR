@@ -1,3 +1,10 @@
+## 2026-11-18 — V3 replay skips unrelated live V2 vertical ancestry reads
+
+- V3-enrolled fulfilled-order replay now explicitly skips the shared helper's V2 role-ancestry lookup; standard V2 replay still requires and passes the immutable fulfillment snapshot.
+- Horizontal route and eligibility checks remain active. Added a source-contract regression for both branches.
+- Commits: `c10cd8a` (source), `e488df5` (test), `555b7a8` (architecture inventory).
+- Status: CODED / NOT TESTED. No policy, schema or financial state changed.
+
 ## 2026-11-18 — V2 settlement recipients remain stable after live referral-graph mutation
 
 - Added a SQLite-backed regression that persists the immutable fulfillment-time V2 snapshot, reverses the live merchant referral edge before the first settlement read, applies the existing terminal-status guard, and proves the settlement loader still returns the original fulfillment-time beneficiary.
