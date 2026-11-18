@@ -1,3 +1,10 @@
+## 2026-11-18 — V2 settlement recipients remain stable after live referral-graph mutation
+
+- Added a SQLite-backed regression that persists the immutable fulfillment-time V2 snapshot, changes the live merchant referral edge before the first settlement read, and proves the settlement loader still returns the original fulfillment-time beneficiary.
+- The regression also checks that the customer's verified-absent path remains unchanged.
+- Commits: `f7915f7` (database-backed test), `386a4a3` (architecture inventory).
+- Status: CODED / DB-LEVEL TEST AUTHORED / NOT EXECUTED. This is a loader-boundary regression, not yet an end-to-end materialization/replay/owner-audit integration test. No production or financial state changed.
+
 ## 2026-11-18 — Exact allocation identity in settlement destination read-back
 
 - Added `allocation_id` to exact read-back projections and expected rows for vertical rewards, horizontal rewards and referral budget-surplus entries.
