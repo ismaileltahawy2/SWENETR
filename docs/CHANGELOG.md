@@ -1,3 +1,10 @@
+## 2026-11-18 — Combined referral destination projection coverage
+
+- Added a composition-level regression that runs merchant/customer vertical ancestry and the independent horizontal stockout route through the versioned attribution planner and settlement destination projection.
+- The fixture asserts the independent 70/30 pools, geometric distribution within each vertical role path, equal horizontal merchant shares, exclusion of both order principals, and conservation of the complete referral envelope.
+- Commit: `023afdfebdf3ebae66e51a5507bd620e6c42d6d9`.
+- Status: CODED / NOT TESTED locally. This does not replace the pending full API/database settlement lifecycle integration test.
+
 # SWENETR — Project Changelog
 
 ## 2026-11-18 — Referral settlement policy snapshot binding
