@@ -113,3 +113,67 @@ test("settlement planner conserves small aggregate referral pools across missing
     }
   }
 });
+
+
+test("existing settlement planner consolidates merchant and customer vertical trees under the final weights", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantRootToLeafUserIds: ["merchant-root", "merchant-nearest"],
+    verifiedCustomerRootToLeafUserIds: ["customer-root", "customer-nearest"],
+    verifiedEligibleMerchantIds: [],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards.map((share) => [share.treePath, share.userId, share.weight, share.amountMinor]))
+    .toEqual([
+      ["merchant", "merchant-root", 1n, 12],
+      ["merchant", "merchant-nearest", 2n, 23],
+      ["customer", "customer-root", 1n, 12],
+      ["customer", "customer-nearest", 2n, 23],
+    ]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(70);
+});
+
+test("existing settlement planner gives the full vertical pool to the sole present role path", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantRootToLeafUserIds: [],
+    verifiedCustomerRootToLeafUserIds: ["customer-root", "customer-nearest"],
+    verifiedEligibleMerchantIds: [],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards.map((share) => [share.treePath, share.amountMinor]))
+    .toEqual([["customer", 23], ["customer", 47]]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(70);
+});
+
+test("existing settlement planner sends the vertical pool to Budget Surplus when both role paths are absent", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantRootToLeafUserIds: [],
+    verifiedCustomerRootToLeafUserIds: [],
+    verifiedEligibleMerchantIds: [],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(70);
+  expect(plan.totalReclassifiedMinor).toBe(70);
+});
+
+test("existing settlement planner refuses a partially supplied dual ancestry", () => {
+  expect(() => buildReferralSettlementPlan({
+    allocationReferralShareMinor: 10,
+    referralTreeShareMinor: 10,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantRootToLeafUserIds: ["merchant-root"],
+    verifiedEligibleMerchantIds: [],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  })).toThrow(/both merchant and customer ancestry/);
+});
