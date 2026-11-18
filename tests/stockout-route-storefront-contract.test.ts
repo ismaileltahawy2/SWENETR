@@ -10,6 +10,7 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
+  expect(api).toContain("origin.status='active' AND origin.deleted_at IS NULL");
   expect(api).toContain("eligible.merchant_id=r.original_merchant_id");
   expect(api).toContain("eligible.status='fulfilled'");
   expect(api).toContain("eligible.canonical_product_id=r.canonical_product_id)>=3");
