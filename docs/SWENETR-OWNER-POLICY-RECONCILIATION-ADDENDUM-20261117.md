@@ -277,6 +277,6 @@ Sections 9 and 10 above preserve the source findings from their original inspect
 ### Corrected evidence status
 
 - **SOURCE-OBSERVED:** current `placeOrder` writes V1; order→allocation→settlement version linkage remains snapshot-bound.
-- **CODED:** source-contract test commit 38711bf; V2 migration-fixture clarification commit c5c5504.
+- **CODED:** source-contract test commit 38711bf; V2 migration-fixture clarification commits c5c5504 and 6fac255 (comment formatting correction).
 - **NOT EXECUTED:** neither test change has been run locally in this workflow.
 - **HISTORICAL SAFETY:** no existing V2 snapshot or ledger row was rewritten; no migration was edited or applied.
