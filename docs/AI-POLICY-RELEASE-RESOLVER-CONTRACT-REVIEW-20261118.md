@@ -172,3 +172,6 @@ Added a resolver test that projects every authorization-relevant field from `AGE
 ### Authorization-field digest sensitivity and display-metadata invariance — 2026-11-18
 
 Added tests that change capability ID, domain, mode, risk, scope, resource type and allowed role one at a time and require canonical bytes to change. A display-only `description` addition is excluded from the canonical projection, while `executionEnabled: true` remains schema-invalid. This covers the declared authorization-field sensitivity and display-metadata invariance rules at the canonical-byte layer. Tests are authored, not executed.
+### Release identity and schema-version canonical binding — 2026-11-18
+
+Extended the canonical sensitivity test to assert that changing the top-level `policyReleaseId` changes canonical bytes, and that unsupported manifest `schemaVersion` values are rejected. The release identity is therefore explicitly covered alongside capability authorization fields. Test source is authored; execution remains pending.
