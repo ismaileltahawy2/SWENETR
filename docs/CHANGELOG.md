@@ -1,3 +1,11 @@
+## 2026-11-18 — Referral settlement replay and owner-audit contracts
+
+- Added security-contract tests for owner-only settlement replay, incomplete-settlement rejection, committed-repeat read-back verification, and held-only financial boundaries.
+- Added read-only owner-audit contract checks for evidence reload, destination verification, reserve conservation, and absence of write operations.
+- These are API orchestration source-contract tests, not authenticated live-D1 end-to-end tests.
+- Test commit: `15b84da`.
+- Status: CODED / NOT TESTED locally; CI remains required.
+
 ## 2026-11-18 — Duplicate settlement batch protection
 
 - Extended the populated SQLite success-path test to invoke the production writer a second time with the same settlement identity.
