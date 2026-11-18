@@ -1,7 +1,7 @@
 # SWENETR — Execution Register
 
-**Branch:** `docs/parallel-development-engine-20261110`  
-**Updated:** 2026-11-12 16:28 UTC onward  
+**Branch:** `docs/core-architecture-boundary-map-20261114`  
+**Updated:** 2026-11-18  
 **Purpose:** Canonical record of evidence-backed work, decisions, verification boundaries and ordered next actions.
 
 ## 1. Owner decisions recorded
@@ -1491,4 +1491,12 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. It separ
 - Hardened capability lookup against structurally forged success objects: only release objects issued by a successful resolver call are accepted (module-private WeakSet); added a negative test. Not executed yet.
 
 - Additional resolver hardening: strict capability/resource identifier grammars, malformed runtime identity rejection, read/prepare-only manifest modes, and resolver-issued proof required for capability lookup. Test assertions added; no test execution confirmed.
+### AI policy release: active authorization, replay, recovery and readback boundary — 2026-11-18
 
+Added `docs/AI-TASK-READBACK-REPLAY-AUTHORIZATION-V2-AUDIT-20261118.md` after inspecting the active commerce route, task authorization, result replay/recovery, owner result readback, admin approval queue, task audit and recent-task index. Confirmed the active task factory/authorization still use V1 envelopes and the current process-global capability registry; the immutable release resolver is not yet connected. Owner/admin readback paths parse V1 and reject or omit V2-shaped tasks rather than resolving a historical release pair. This is a fail-closed compatibility boundary, not evidence of an authorization bypass.
+
+Added V2 rejection regression tests to `tests/ai-task-authorization.test.ts`, `tests/ai-task-result-replay.test.ts` and `tests/ai-task-result-recovery.test.ts`. Existing manifest/approval V1-only tests remain in place. Tests are authored, not executed.
+
+Byte-level source review found and corrected a double-escaped newline in the candidate `commerce-ai-v1` resolver golden-vector test. The test now uses the same actual newline domain-separator bytes as the resolver. Candidate manifest and expected digest were not changed. The correction is recorded in `docs/AI-POLICY-RELEASE-RESOLVER-CONTRACT-REVIEW-20261118.md`.
+
+Latest commits in this follow-through: `8380aa69c2799b98b89dafbb27770386548c222f` (authorization/replay/recovery guards and architecture order), `c77039b5bfd174918354080511fc992da0ed9190` (golden-vector source correction), `5379c556c88dec610315534aec57dd2c2c792809` and `feb74ac856bae55afec53ed6305a2136215637b1` (review/execution records). Exact latest HEAD and CI status must be checked separately. No Bun tests, typecheck, lint, build, D1 replay, runtime integration, policy approval/activation, dispatch, merge or deployment has been performed.
