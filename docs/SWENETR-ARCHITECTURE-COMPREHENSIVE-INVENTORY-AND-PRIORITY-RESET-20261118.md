@@ -4,7 +4,7 @@
 **Repository:** `ismaileltahawy2/SWENETR`  
 **Reviewed branch:** `docs/core-architecture-boundary-map-20261114`  
 **Exact pre-review HEAD:** `ef0e5db06cc97a9689d501f91650dc2e526e630b`  
-**Comparison base:** `main` at `bd7f6a834b3f740dc40969469b`  
+**Comparison base:** `main` at `bd7f6a834b3f740dc40969461a0b5c6925824135`  
 **Review type:** Repository history, architecture-document and source-evidence reconciliation  
 **Disposition:** Baseline inventory and dependency-priority reset; no product-policy approval, production authorization, migration authorization or release authorization.
 
