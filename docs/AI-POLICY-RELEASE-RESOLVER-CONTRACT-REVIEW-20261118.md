@@ -135,3 +135,9 @@ Tests authored for valid fixture resolution, the existing candidate golden diges
 ### Manifest identifier tightening — 2026-11-18
 
 The isolated resolver schema now constrains capability IDs to canonical lowercase dot/hyphen-separated identifiers and resource types to lowercase underscore-separated identifiers, in addition to the fixed domain/mode/risk/scope/role enums. Duplicate resource types and roles remain rejected. Focused test assertions now cover malformed capability/resource identifiers, duplicate scope values and attempts to set `executionEnabled: true`. These are authored tests only; no execution result is claimed.
+
+ 
+### Resolver-issued capability proof — 2026-11-18
+
+Capability lookup now additionally requires the exact release object to be present in a module-private `WeakSet` populated only after successful verification. This prevents callers from forging a structurally similar `{ ok: true }` result and passing an unverified manifest into the capability lookup helper. The success wrapper is frozen. A negative test covers caller-forged resolution objects. This remains isolated utility behavior; no authorization route consumes it yet and tests remain unexecuted.
+
