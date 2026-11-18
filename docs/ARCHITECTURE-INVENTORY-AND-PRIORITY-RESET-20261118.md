@@ -387,3 +387,12 @@ Expanded the populated SQLite regression fixture for migration 0247. It now also
 This tests the database-level chain of immutable policy identity across order → allocation → settlement, not merely the settlement's final header. It does not exercise the API preview dispatcher or materializer end-to-end, and it has not been executed locally.
 
 Commit: `54e39d210f60a4d7ddfeac0f4e282f1606acd95c`.
+
+
+### 11.19 Legacy V1 snapshot preservation fixture — 2026-11-18
+
+Extended the migration 0247 SQLite fixture with a second, pre-policy-version order path. It omits the new distribution-policy column at insert time and verifies the migration default remains V1 on the order, allocation, and settlement header. The V2 fixture remains separate and explicitly supplies V2, so the test now covers both historical-default and current-explicit paths in the same migration run.
+
+Verification status: the exact-head GitHub Actions run `44344039611` completed with failure, while CircleCI status remained pending at the last status query. The GitHub job response exposed no step details, so the failure cause is not yet attributable to this test. No local Bun execution is available in this pass. Treat all added tests as unverified until a readable failing log or a passing run is obtained.
+
+Commit: `18afcb911e6a99b345b48799150e15f4a90895d1`.
