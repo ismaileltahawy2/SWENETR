@@ -1547,3 +1547,8 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Added a resolver test projecting every authorization-relevant field from `AGENT_CAPABILITIES` and comparing it with the frozen candidate manifest using locale-independent ordering.
 - The guard detects stale candidate content after registry edits, complementing the SHA-256 golden vector. The test is authored but unexecuted.
+### Policy digest sensitivity test coverage — 2026-11-18
+
+- Added canonical-byte sensitivity tests for capability ID, domain, mode, risk, scope, resource type and allowed role changes.
+- Added an invariant that display-only `description` text does not alter canonical bytes; `executionEnabled: true` remains schema-rejected.
+- These tests complement ordering invariance and candidate/source parity checks. They remain unexecuted.
