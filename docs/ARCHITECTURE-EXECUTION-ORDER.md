@@ -1368,3 +1368,8 @@ Before exposing restock in the merchant dashboard, test the existing `restockMer
 ### BLOCKING OWNER DECISION — referral pool basis
 
 Do not modify commission allocation, referral writers, reserve reclassification, settlement plans or V3 activation until the owner resolves the mismatch documented in Section 7.8 of `SWENETR-ROLE-JOURNEY-ARCHITECTURE-20261117.md`: source uses 20% tree + 20% transaction referral, while the later owner clarification states 20% total referral pool (10% customer + 10% merchant) and no horizontal customer referrals. V3 transfers only redistribute its supplied pools and do not change their combined basis. Preserve existing snapshots and continue only independent non-financial review until this decision is made.
+
+
+### Registration tree weighting activation gate
+
+Current source calls V2 4:2:1 owner-approved and V1 1:2:4 historical; the latest owner correction recorded for this project requires 1:2:4. Do not alter persisted order/enrollment snapshots or settlement replay. First map all new-order snapshot writers and readers, then introduce a versioned future-order activation while preserving historical replay. Resolve this with the total referral-pool decision before financial writer changes; see Section 7.9 of the role journey architecture.
