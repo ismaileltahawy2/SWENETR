@@ -203,3 +203,10 @@ The old V1 implementation computes (2^{depth}), so it matches 1:2:4:8 only for e
 The current V3 cross-mechanism fallback (moving one absent mechanism's pool to the other mechanism) also requires explicit confirmation against the owner's independently stated 20% + 20% pools. Current code's own-principal exclusion is insufficient to prove that both transaction parties are excluded from every beneficiary list. Horizontal minor-unit remainder handling and historical compatibility behavior must be reconciled.
 
 Implementation remains blocked pending the chain-depth rule, absent-path pool disposition, both-party exclusion design, deterministic rounding/remainder rule, full snapshot writer/reader inventory, populated migration tests, replay tests, and isolated D1 integration tests. This is a policy/source reconciliation addendum only; no production behavior changed.
+
+
+## 15. Target-branch snapshot propagation audit — 2026-11-18
+
+The active new-order insert in `src/lib/api/commerce.functions.ts` explicitly writes `REGISTRATION_TREE_RULE_V2` (4:2:1). Migration 0161 defaults omitted version values to V1 for compatibility. Fulfillment copies the order's version into the allocation; the legacy settlement evidence validator and replay path require version equality; the legacy planner has an explicit persisted-version entry point, while its compatibility entry point remains pinned to V1. V3 enrollment/migration 0166 and V3 settlement accept only V1/V2. No active source path accepts a dedicated owner-policy version for 1:2:4:8.
+
+This means the confirmed owner policy is documented but not active for newly placed orders. V1's geometric formula yields 1:2:4:8 only for exactly four eligible ancestors and extends beyond four; V2 remains 4:2:1. Preserve existing V1/V2 snapshots and settled rewards. Do not change the new-order writer to V1 until the owner defines the chain-depth rule; then add a distinct immutable version and propagate it through all order/allocation/enrollment/reward/settlement/replay readers and migrations with populated D1 tests.
