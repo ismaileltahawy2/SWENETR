@@ -166,3 +166,6 @@ Follow-up review aligned the pre-lookup malformed-digest test with the resolver'
 ### Candidate source-identifier parity recheck — 2026-11-18
 
 Re-fetched the current `capability-registry.ts` and `commerce-ai-v1.candidate.json` from this branch. A static identifier inventory found exactly nine registered capability IDs and exactly the same nine IDs in the candidate manifest, with no missing or extra IDs. The candidate remains a source-derived review artifact, not approval evidence. Its metadata now records the independent Python SHA-256 match and distinguishes that from the still-unexecuted resolver golden-vector test.
+### Executable candidate-to-source field-parity guard — 2026-11-18
+
+Added a resolver test that projects every authorization-relevant field from `AGENT_CAPABILITIES`, sorts capability IDs/resource types/roles with the same locale-independent code-unit comparator, and compares the complete projection to the frozen candidate manifest. This complements the golden digest check: a future registry change now makes the candidate snapshot test fail rather than silently leaving the review artifact stale. The test is authored and not executed.
