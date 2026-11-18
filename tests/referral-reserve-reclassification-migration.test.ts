@@ -740,7 +740,7 @@ test("referral settlement cannot commit before both referral components are full
       transactionRewards: [],
       surplusDestinations: [],
     };
-    expect(writeReferralSettlementMaterialization(writerDb as never, {
+    await expect(writeReferralSettlementMaterialization(writerDb as never, {
       allocationId: "settlement-other-allocation",
       orderId: "settlement-other-order",
       reserveId: "atomic-failure-reserve",
