@@ -1476,3 +1476,8 @@ Added `docs/AI-TASK-LEDGER-V2-PERSISTENCE-COMPATIBILITY-DESIGN-20261118.md` afte
 
 - Expanded V2 schema coverage to explicitly test expired task windows and execution-intent gates: V2 execute tasks reject missing idempotency/approval references and accept the structural envelope only when both are present. This remains schema-level validation only; authorization and execution stay disabled.
 
+ 
+### Isolated immutable policy resolver slice — 2026-11-18
+
+Added `src/lib/ai/policy-release-resolver.ts` and `tests/ai-policy-release-resolver.test.ts`. This isolated source slice verifies exact release ID+digest against an injected repository, strict schema V1, unique capability/scope fields, fixed canonical projection, domain-separated SHA-256, exact canonical JSON bytes, duplicate-key rejection, deep-frozen results and capability resolution only inside a verified release. It deliberately imports no static capability registry and has no current/latest pointer or fallback. Tests cover fail-closed repository, identity, schema and digest errors; candidate golden digest; execution-disabled enforcement; canonical ordering; and failed-resolution denial. These tests are authored but not executed. Bun, typecheck, lint, build and CI remain unverified. No D1 adapter, factory/authorization integration, migration, candidate approval/activation or dispatch.
+
