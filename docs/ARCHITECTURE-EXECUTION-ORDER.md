@@ -14,9 +14,10 @@ The comprehensive inventory, core evidence matrix and context-registry reconcili
 
 1. Reconcile the context/aggregate registry without forcing unresolved Supplier, Governance & Trust, Independent Assurance, notification, attribution or TAHAWY boundaries; keep provisional IDs non-runtime until owner approval.
 2. Complete actor/authorization and write ownership evidence for all 38 server exports. Static actor matrix, direct SQL map and first delegated helper review are complete. Remaining P0s are customer-contact data-purpose rules, currency-definition precision provenance, exact D1/runtime proof for key helper transactions, and residual helper/DTO/migration closure. Do not introduce a universal authorization framework or modify handlers during evidence closure.
-3. Close monetary read-model provenance and presentation: the merchant sales query now groups by currency + precision, but must also include immutable definition release ID; dashboard UI still divides minor amounts by 100 and forces two digits. Reconcile the remaining Budget Surplus and other amount-bearing projections against exact current source.
-4. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
-5. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
+3. Close monetary read-model provenance: merchant sales query groups by currency + precision, but product/order/aggregate contexts still lack immutable definition release ID. Persisted dashboard amounts already use the precision-aware formatter; do not re-open that item as a current defect. Reconcile Budget Surplus and other amount-bearing projections against exact current source.
+4. Map dashboard response DTO consumers and minimize unused customer phone/address fields. The current dashboard UI renders customer name but not phone/address; the query still returns all three through `orders.*`.
+5. Resolve the generated route-tree/source discrepancy through a canonical build when the supported toolchain is available. The four source route modules absent from the checked-in generated tree are not assumed reachable.
+6. Only after these are closed, proceed to the remaining product/inventory/order/financial ownership contracts in the comprehensive inventory.
 
 ## Non-negotiable project guardrails
 
