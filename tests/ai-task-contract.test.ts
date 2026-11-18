@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   agentDelegationEnvelopeSchema,
   aiTaskEnvelopeSchema,
+  aiTaskEnvelopeV2Schema,
   canTransitionAiTask,
   isTerminalAiTaskState,
 } from "../src/lib/ai/task-contract";
@@ -22,12 +23,75 @@ const task = {
   expiresAt: "2026-11-13T10:05:00.000Z",
 };
 
+const taskV2 = {
+  schemaVersion: 2 as const,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "owner-1" },
+  tenantId: "tenant-1",
+  intent: "read_customer_orders",
+  mode: "read" as const,
+  resourceScope: [
+    { type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v3" },
+    { type: "customer_order", id: "order-2", tenantId: "tenant-1" },
+  ],
+  capabilityIds: ["orders.customer.read-summary", "orders.customer.read-own"],
+  policyReleaseId: "commerce-ai-v1",
+  policyManifestDigest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+
 describe("SWENETR AI task contracts", () => {
   test("accepts a bounded, tenant-scoped read task", () => {
     expect(aiTaskEnvelopeSchema.safeParse(task).success).toBe(true);
   });
 
-  test("rejects unknown fields rather than silently accepting privilege-bearing extras", () => {
+  test("accepts a V2 task bound to a canonical immutable release pair", () => {
+    expect(aiTaskEnvelopeV2Schema.safeParse(taskV2).success).toBe(true);
+  });
+
+  test("rejects malformed or non-canonical V2 policy release bindings", () => {
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: "Commerce-AI-v1" }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyReleaseId: " commerce-ai-v1" }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: "sha256:" + "A".repeat(64) }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyManifestDigest: "sha256:abc" }).success).toBe(false);
+  });
+
+  test("rejects V1 policy fields and mixed or unknown V2 fields", () => {
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, policyVersion: "policy-v1" }).success).toBe(false);
+    const { policyManifestDigest: _digest, ...missingDigest } = taskV2;
+    expect(aiTaskEnvelopeV2Schema.safeParse(missingDigest).success).toBe(false);
+    const { policyReleaseId: _release, ...missingRelease } = taskV2;
+    expect(aiTaskEnvelopeV2Schema.safeParse(missingRelease).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({ ...taskV2, privileged: true }).success).toBe(false);
+  });
+
+  test("preserves V1 parsing without coercion when V2 is introduced", () => {
+    expect(aiTaskEnvelopeSchema.safeParse(task).success).toBe(true);
+    expect(aiTaskEnvelopeSchema.safeParse(taskV2).success).toBe(false);
+  });
+
+  test("rejects duplicate capabilities, duplicate resources and cross-tenant V2 scope", () => {
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      capabilityIds: ["orders.customer.read-own", "orders.customer.read-own"],
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      resourceScope: [
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1" },
+        { type: "customer_order", id: "order-1", tenantId: "tenant-1" },
+      ],
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeV2Schema.safeParse({
+      ...taskV2,
+      resourceScope: [{ type: "customer_order", id: "order-3", tenantId: "tenant-2" }],
+    }).success).toBe(false);
+  });
+
+  test("rejects unknown fields rather than silently accepting privilege-bearing extras", () =>
     expect(aiTaskEnvelopeSchema.safeParse({ ...task, isOwner: true }).success).toBe(false);
   });
 
