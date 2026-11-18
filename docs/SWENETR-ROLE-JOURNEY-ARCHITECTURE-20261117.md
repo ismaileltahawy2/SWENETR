@@ -350,3 +350,12 @@ Status: OWNER POLICY CONFIRMED / IMPLEMENTATION NOT YET ACTIVE / NO CODE OR FINA
 ### 7.11 Additional source guard finding — 2026-11-18
 
 The V3 ancestry batch guard independently rejects any ancestry path with more than 64 edges (`edgeFactsRootToLeaf.length > 64`). This is a third explicit fixed-depth guard in the settlement path, in addition to the 64-step loaders and weighting primitive. It must be removed/replaced by a complete-chain strategy with bounded operational resource handling that fails closed rather than truncating. The V3 evidence validator binds each subpath to its own order principal, but the batch guard must also be proven to exclude both transaction-party IDs from all beneficiary sets, not merely prevent a principal from receiving rewards from its own subpath. No source changes or tests were made.
+
+
+## 7.12 Existing vertical-referral path consolidation — 2026-11-18
+
+The owner directed that all vertical distribution behavior be consolidated into the existing financial lifecycle rather than implemented as another route. V1's existing geometric weighting already matches 1,2,4,8,... from root to nearest executor; V2 remains preserved for historical order snapshots. The active order writer must not switch to V1 until merchant and customer ancestry paths are both loaded, evidenced, allocated, persisted, and replayed atomically.
+
+Both legacy and V3 attribution planners now reject the buyer or executing merchant from any vertical or horizontal beneficiary set. The legacy API passes both principal IDs. The common operational ancestry budget is 1024 edges with complete-terminal-query proof and fail-closed behavior; it is not a policy depth limit. Focused tests are changed but unexecuted.
+
+The current integration gap remains: legacy fulfillment/settlement carries one vertical ancestry path; V3 models two role-bound vertical subpaths but is not yet consolidated into the legacy writer and replay. Do not activate V3 or alter financial snapshots until this gap is closed.
