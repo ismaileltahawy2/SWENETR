@@ -399,3 +399,12 @@ Commit: `18afcb911e6a99b345b48799150e15f4a90895d1`; fixture canonicalization: `5
 
 
 Follow-up fixture review found and corrected a non-canonical historical channel-rule literal in the new legacy V1 allocation seed. It now uses the source-defined `referral-channel-v1-fixed-10-10`. This was a test-fixture correction only; exact-head GitHub Actions run `44344234285` also concluded failure without exposing step details, and CircleCI remained pending. Do not infer that the corrected fixture passes until the run logs or a green run are available.
+
+
+### 11.20 Fulfillment replay binds allocation policy to order policy — 2026-11-18
+
+A source review of the fulfilled-order idempotent replay predicate found it compared the allocation's commission, shares, channel rule, and tree rule to the expected snapshot, but did not explicitly compare `commission_allocations.referral_distribution_policy_version` with `orders.referral_distribution_policy_version`. Migration 0247 already enforces this relationship at allocation insertion and makes both snapshots immutable; the replay predicate now independently asserts the same equality. This closes the read-back/replay evidence chain instead of relying solely on the insert-time trigger.
+
+Commit: `90ff6314ba76db19a8d58de9b918a082e1a42466`.
+
+Verification: source change committed; no local tests run. GitHub Actions rerun of run `44344234285` attempt 2 also failed, but the job-log endpoint returned BlobNotFound, so the failure cause remains unavailable. CircleCI status must be rechecked against the latest code SHA.
