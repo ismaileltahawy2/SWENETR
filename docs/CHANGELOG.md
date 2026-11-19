@@ -1,3 +1,11 @@
+## 2026-11-19 — Exact settlement read-back extracted for shared replay/audit verification
+
+- Extracted the exact persisted materialization verifier from the owner API into `src/lib/commerce/referral-settlement-materialization-verifier.ts`; the owner materialization replay and owner audit now call the same verifier with explicit order/allocation/reserve/currency/policy context.
+- Added focused regressions for successful exact read-back, beneficiary reassignment despite conserved aggregate value, missing/extra/mislinked reserve reclassification rows, and non-committed or wrong-policy headers.
+- This is a verification-boundary refactor only. It does not change referral percentages, attribution, recipient selection, reserve state, reward state, payout, or any financial row.
+- Commits: `e9bd874` (shared verifier), `abed55c` (API call-site integration), `4081d90` (focused tests), `7459a1b` (context binding).
+- Status: CODED / TEST AUTHORED / NOT EXECUTED. CircleCI is pending for the latest code commit; GitHub Actions has no associated run. The populated D1 Preview → Materialization → Replay → Owner Audit test remains open.
+
 ## 2026-11-19 — V2 referral reward attribution facts made immutable
 
 - Added migration 0249 to freeze vertical beneficiary/child/depth/rule/ancestry/attribution facts and horizontal beneficiary/referred-to/rule/eligibility facts for current V2 commission rewards.
