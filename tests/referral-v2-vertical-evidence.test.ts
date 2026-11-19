@@ -903,3 +903,53 @@ test("V2 snapshot loader retains unverified state and never upgrades it to verif
   expect(loaded?.customer.evidence.authoritativeComplete).toBe(false);
   expect(loaded?.customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");
 });
+
+
+test("migration 0252 installs the append-only V2 held-component ledger and component balance view", () => {
+  const db = createMigratedDatabase();
+  try {
+    const table = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name=?",
+    ).get("commission_referral_held_components") as { sql: string } | null;
+    expect(table).not.toBeNull();
+    expect(table!.sql).toContain("component_key='referral_tree'");
+    expect(table!.sql).toContain("reason='unverified_ancestry'");
+    expect(table!.sql).toContain("UNIQUE(settlement_id,component_key)");
+    expect(table!.sql).toContain("UNIQUE(allocation_id,component_key)");
+    expect(table!.sql).toContain("amount_minor>0");
+
+    const view = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='view' AND name=?",
+    ).get("commission_referral_held_component_balances") as { sql: string } | null;
+    expect(view?.sql).toContain("SUM(amount_minor)");
+    expect(view?.sql).toContain("GROUP BY reserve_id,allocation_id");
+
+    const triggers = db.query(
+      "SELECT name,sql FROM sqlite_schema WHERE type='trigger' AND name IN (?,?,?,?) ORDER BY name",
+    ).all(
+      "trg_commission_referral_held_component_insert_guard",
+      "trg_commission_referral_reclassification_excludes_held_component",
+      "trg_commission_referral_held_components_immutable",
+      "trg_commission_referral_held_components_no_delete",
+    ) as Array<{ name: string; sql: string }>;
+    expect(triggers.map((trigger) => trigger.name)).toEqual([
+      "trg_commission_referral_held_component_insert_guard",
+      "trg_commission_referral_held_components_immutable",
+      "trg_commission_referral_held_components_no_delete",
+      "trg_commission_referral_reclassification_excludes_held_component",
+    ]);
+    const insertGuard = triggers.find((trigger) => trigger.name === "trg_commission_referral_held_component_insert_guard")!;
+    expect(insertGuard.sql).toContain("referral-distribution-v2-dual-vertical-independent-channels");
+    expect(insertGuard.sql).toContain("unverified");
+    expect(insertGuard.sql).toContain("referral_tree_share_minor=NEW.amount_minor");
+    const commitGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?",
+    ).get("trg_commission_referral_settlement_commit_guard") as { sql: string } | null;
+    expect(commitGuard?.sql).toContain("commission_referral_held_components");
+    expect(commitGuard?.sql).toContain("referral_tree_share_minor");
+    expect(commitGuard?.sql).toContain("transaction_referral_share_minor");
+    expect(commitGuard?.sql).toContain("referral_share_minor");
+  } finally {
+    db.close();
+  }
+});
