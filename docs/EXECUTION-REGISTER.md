@@ -7089,7 +7089,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - Additional isolated SQLite 3.46.1 checks after migration 0259's predicate change: cash net view remained 500 with approval + reversal row but no terminal event, then became 300 only after the matching owner-attributed `reversed` event; TAHAWY pool CTE similarly counted no reversal before terminal completion and added exactly one unit to available capacity afterward. These checks validate isolated SQL logic only, not the complete migrations or D1 runtime.
 
-- Migration commit references: `0258_budget_surplus_correction_no_replace_guards.sql` — `01d7005304bdc9e0d3c9e1b5ff89cad15cddd533`; `0259_budget_surplus_only_completed_reversals.sql` — `0397f7d6447847c8de0f8784f9f4e4eb526aa446`. Focused correction regression file currently contains 13 cases; the separate TAHAWY net calculator file contains 4 cases. These are authored counts, not execution results.
+- Migration commit references: `0258_budget_surplus_correction_no_replace_guards.sql` — `01d7005304bdc9e0d3c9e1b5ff89cad15cddd533`; `0259_budget_surplus_only_completed_reversals.sql` — `0397f7d6447847c8de0f8784f9f4e4eb526aa446`. Focused correction regression file currently contains 15 cases; the separate TAHAWY net calculator file contains 4 cases. These are authored counts, not execution results.
 
 - Tightened requester status display: the status reader now joins the independent approval and matching terminal event before returning a reversal ID/amount. An approval plus an uncompleted reversal row is shown as still under review, with no completed reversal amount exposed.
 
@@ -7101,3 +7101,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Updated the focused correction test fixture to apply migration 0261 and assert rejection of both a leading-zero TAHAWY surplus source and a leading-zero Association reward. Added local D1 smoke assertions for both canonical amount guards.
 
 - Isolated Python SQLite check verified that the 0261 canonical amount predicates reject both a leading-zero TAHAWY source amount and a leading-zero Association reward amount. This checks predicate behavior only; migration 0261 and the full ordered D1 chain remain unexecuted.
+
+- Added a legacy-data regression case: after seeding a leading-zero TAHAWY Association surplus row as pre-existing data, both subsequent TAHAWY surplus inserts and Association reward inserts must fail closed until the malformed source is reconciled. This covers the legacy-row predicates in migration 0261, not just rejection of new malformed values.
