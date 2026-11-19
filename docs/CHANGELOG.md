@@ -1,3 +1,8 @@
+## 2026-11-19 — Referral tree version test clarity
+
+- Renamed misleading test-local variables so the final `registration-tree-v1-child-double-parent` 1:2:4 policy is clearly distinguished from historical `registration-tree-v2-parent-double-child` 4:2:1 snapshots. Assertions and runtime behavior are unchanged.
+- Commit: `e67bff0`. Test authored; not executed.
+
 ## 2026-11-19 — Maximum horizontal journey attribution boundary
 
 - Strengthened the route attribution test for the maximum supported four-hop journey (initial merchant plus three reroutes): all four prior/origin merchants are returned, and the final receiving/executing merchant is excluded. Five hops remain rejected.
