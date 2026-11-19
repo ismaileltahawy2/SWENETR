@@ -1464,3 +1464,6 @@ Migration 0252 and regression tests are authored but NOT EXECUTED. Acceptance re
 
 
 Verification refresh (2026-11-19 20:13 UTC): exact source HEAD c8c4502ee8293ab3a050bb33b4259cd8ea2b6dbd has CircleCI pending. GitHub Actions fails before job steps start (empty steps, runner_id 0); no test logs were available. Bun and full migration-chain execution remain unavailable/not executed. Migration 0252 also exposes a read-only held-component balance view. The held component is immutable and reserved; a future evidence-resolution/release workflow remains a separate unimplemented item.
+
+
+Verification note (2026-11-19 20:18 UTC): CircleCI on source HEAD 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d is FAILURE; its failure detail is unavailable, so root cause is unknown. GitHub Actions run 44606892836 failed before steps (empty steps, runner_id 0). Bun and full migration-chain execution were not run locally. Acceptance is blocked until actionable CI logs and passing exact-head tests are obtained.
