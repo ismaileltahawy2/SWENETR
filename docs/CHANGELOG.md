@@ -665,3 +665,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added the held-component balance view, tightened evidence-state/path consistency, and corrected the V2 populated writer regression to set immutable referral policy snapshots at order/allocation creation.
 - Exact HEAD c8c4502ee8293ab3a050bb33b4259cd8ea2b6dbd: CircleCI pending; GitHub Actions failed before job steps started with no steps/logs. Bun tests and the complete migration chain remain not executed.
 - No production/financial changes; V3 remains gated. A future held-component evidence-resolution/release workflow is still outstanding.
+
+
+## 2026-11-19 — CI status correction
+
+- CircleCI on source HEAD 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d is failure; the linked failure details could not be accessed, so root cause is unknown.
+- GitHub Actions run 44606892836 failed before job steps (empty steps, runner_id 0). Bun suite and full migration chain remain not executed locally. Do not mark the source verified until actionable CI logs and passing tests are available.
