@@ -773,3 +773,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Extended `scripts/test-d1-local.sh` with test-only D1 migration-chain smoke assertions for all 0256 correction tables and triggers, including the effective exact-source, approval-before-reversal, arbitrary-precision cumulative cap, and terminal-event guards. The harness is pinned to the local placeholder database and always uses `--local`; this extension has not yet been executed.
 - Approval replay hardening: same-actor/same-reason replay now also requires the original approval idempotency key, including the ambiguous-batch read-back path. A concurrent retry using a different key can no longer be reported as the same approval replay.
+
+- Added migration 0257 to reconcile approved linked reversals with the originating allocation pools. Cash reserve/reward/surplus caps now consume the exact net cash surplus view; TAHAWY Association caps compare original surplus + rewards against allocation pool + approved reversals using digit-by-digit decimal arithmetic.
+- Owner Budget Surplus ledger now exposes exact net cash totals from the SQL view and exact TAHAWY net totals from a tested BigInt calculation module. Developer UI displays both net totals separately from immutable source and reversal history.
+- Expanded correction regression coverage to verify partial cash reversal releases exactly 200 minor units and no more, and a 1-unit TAHAWY reversal releases exactly one unit from a 39-digit allocation pool.
+- Extended local D1 migration smoke checks to assert the 0257 net view and both TAHAWY net-pool trigger bodies. Runtime execution remains pending.
