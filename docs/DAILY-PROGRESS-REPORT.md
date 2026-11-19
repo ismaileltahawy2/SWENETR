@@ -1733,3 +1733,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - **Tests actually executed in this environment:** none. Existing focused and SQLite lifecycle tests remain authored only.
 - **Open critical gap:** no populated D1/Worker test yet drives authenticated fulfillment snapshot → preview → materialization → lost-ack replay → owner audit.
 - **Safety boundary:** V2 remains the active target; V3 is not activated. No reserve release, reward payout, live-currency movement, deployment, or production migration occurred.
+
+
+## 2026-11-19 — V2 Worker/D1 lost-ack lifecycle regression
+
+- **Correction to earlier checkpoint:** the existing `scripts/test-http-rpc-security.mjs` already includes a real built-Worker + isolated local-D1 authenticated lifecycle for V2 owner preview, materialization, concurrent exact-once creation/replay, and owner audit. The remaining gap was specifically a first-materialization dropped-ack replay on the same V2 vertical case.
+- **Authored change:** `ec8a7ec` extends that case through owner evidence preview → first materialization whose completed response is discarded → replay returning the committed result → owner audit confirming conservation and held-only financial boundaries.
+- **Execution:** not executed in this environment. CircleCI's prior status on `d3e0d16` was failure; the available status endpoint did not expose logs. A new run is expected for the latest code commit; do not infer success until its result is observed.
+- **Scope:** isolated local test database only. No production migration, deployment, V3 activation, reserve release, payout, or live-currency movement.
