@@ -2379,7 +2379,8 @@ async function loadReferralSettlementPreviewEvidence(
       reserveId:validation.reserveId,journeySessionId:validation.journeySessionId,
       evidenceSha256:await digestHex(snapshot),
       preview:{treeRewards:serializableTreeRewards,transactionRewards:plan.transactionRewards,
-        treeSurplusMinor:plan.treeSurplusMinor,transactionSurplusMinor:plan.transactionSurplusMinor,
+        treeSurplusMinor:plan.treeSurplusMinor,treeHeldMinor:plan.treeHeldMinor,
+        transactionSurplusMinor:plan.transactionSurplusMinor,
         totalReclassifiedMinor:plan.totalReclassifiedMinor},
       internal:{source,evidence,attribution,plan,snapshot,serializablePlan},
     };
@@ -2463,6 +2464,19 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     });
   }
 
+  const heldComponents: ReferralSettlementMaterialization["heldComponents"] = [];
+  for (const held of destinations.heldComponents) {
+    heldComponents.push({
+      id: await stableId("referral-held-component", allocationId + ":" + held.componentKey),
+      componentKey: held.componentKey,
+      amountMinor: held.amountMinor,
+      currency,
+      reason: held.reason,
+      evidenceSha256: held.evidenceSha256,
+      idempotencyKey: "referral-held-component:" + allocationId + ":" + held.componentKey + ":" + held.evidenceSha256,
+    });
+  }
+
   const reclassifications: ReferralSettlementMaterialization["reclassifications"] = [];
   const addReclassification = async (
     componentKey: "referral_tree" | "transaction_referral",
@@ -2500,14 +2514,15 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     evidenceSha256: preview.evidenceSha256,
     evidenceSnapshot: internal.snapshot,
     destinations: {
-      treeRewards, transactionRewards, surplusDestinations, reclassifications,
+      treeRewards, transactionRewards, surplusDestinations, heldComponents, reclassifications,
+      totalHeldMinor: destinations.totalHeldMinor,
       totalReclassifiedMinor: destinations.totalReclassifiedMinor,
     },
   });
   return {
     settlementId, treeWeightingRuleVersion:internal.plan.treeWeightingRuleVersion,
     idempotencyKey, attributionSnapshot, reclassifications,
-    treeRewards, transactionRewards, surplusDestinations,
+    treeRewards, transactionRewards, surplusDestinations, heldComponents,
   } satisfies ReferralSettlementMaterialization;
 }
 
@@ -2556,6 +2571,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
       heldTreeRewardCount:materialization.treeRewards.length,
       heldTransactionRewardCount:materialization.transactionRewards.length,
       heldSurplusCount:materialization.surplusDestinations.length,
+      heldVerticalComponentCount:materialization.heldComponents.length,
       financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
   }
 
@@ -2579,6 +2595,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     heldTreeRewardCount:materialization.treeRewards.length,
     heldTransactionRewardCount:materialization.transactionRewards.length,
     heldSurplusCount:materialization.surplusDestinations.length,
+    heldVerticalComponentCount:materialization.heldComponents.length,
     financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
 });
 
