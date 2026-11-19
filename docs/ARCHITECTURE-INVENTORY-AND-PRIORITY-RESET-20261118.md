@@ -756,3 +756,17 @@ Extended the same post-fulfillment edge-reversal regression through the producti
 Commits: `7f266fa` (writer path), `f44c488` (mid-batch failure injection), `716fe40` (actual migration subset), `4865fb1` (independent valid rollback fixture), `833a8ff` (rollback reserve unchanged assertion). No production code, schema, migration or financial state changed.
 
 Status: SQLITE SNAPSHOT→PLANNER→DESTINATIONS→ATOMIC WRITER→HELD-RESERVE RECONCILIATION REGRESSION CODED / NOT EXECUTED.
+### 11.50 V2 reward beneficiary and evidence facts are now immutable — 2026-11-19
+
+An audit of migrations 0130–0132 and the later referral-ledger migrations found that existing guards protected reward allocation/order/currency identity, tree-weighting version and controlled amount changes, but did not freeze the beneficiary IDs, parent/executor linkage, depth, commission rule label or the ancestry/eligibility evidence payloads. A direct row update could therefore rewrite who a held V2 reward appeared to belong to without changing the reserve reclassification ledger.
+
+Added migration `0249_referral_reward_attribution_facts_immutable.sql` with separate V2-scoped guards:
+- Vertical tree rewards: immutable row ID, beneficiary, child principal, depth, commission rule label, ancestry snapshot and attribution evidence.
+- Horizontal transaction rewards: immutable row ID, beneficiary merchant, referred-to/executing merchant, commission rule label and eligibility snapshot.
+- Existing amount/reclassification controls and reward status lifecycle remain outside these identity guards; no payout/status transition is blocked.
+
+Added SQLite regression coverage for each vertical and horizontal identity/evidence field, plus an explicit assertion that a horizontal reward can still transition from `held` to `paid`. Added both trigger names to the local D1 smoke harness. No existing reward row was updated; no reserve, settlement, balance or payout was changed.
+
+Commits: `9aa2f90` (migration), `bc725bc` (SQLite tests), `1e0b9a9` (D1 smoke guard checks).
+
+Status: MIGRATION AND REGRESSION AUTHORED / NOT EXECUTED / DEPLOYMENT NOT APPLIED.
