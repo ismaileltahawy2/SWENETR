@@ -8,7 +8,10 @@ let db: Database;
 beforeEach(() => {
   db = new Database(":memory:");
   db.exec(`
-    CREATE TABLE commission_allocations (id TEXT PRIMARY KEY);
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY, referral_share_minor INTEGER, association_pool_minor INTEGER,
+      project_share_minor INTEGER, association_share_tahawy TEXT
+    );
     CREATE TABLE budget_surplus_entries (
       id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT,
       amount_minor INTEGER, currency TEXT, reason TEXT,
@@ -19,10 +22,15 @@ beforeEach(() => {
       amount_tahawy TEXT, currency TEXT, reason TEXT,
       idempotency_key TEXT UNIQUE, created_at TEXT
     );
+    CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, allocation_id TEXT, amount_minor INTEGER);
+    CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, allocation_id TEXT, amount_minor INTEGER);
+    CREATE TABLE commission_reserves (id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT, amount_minor INTEGER, reason TEXT);
+    CREATE TABLE association_pool_rewards (id TEXT PRIMARY KEY, allocation_id TEXT, amount_minor INTEGER);
+    CREATE TABLE association_reward_tahawy (id TEXT PRIMARY KEY, allocation_id TEXT, amount_tahawy TEXT);
   `);
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0256_budget_surplus_linked_corrections.sql"), "utf8"));
-  db.query("INSERT INTO commission_allocations VALUES ('allocation-1')").run();
+  db.query("INSERT INTO commission_allocations (id,referral_share_minor,association_pool_minor,project_share_minor,association_share_tahawy) VALUES ('allocation-1',500,250,1250,'100000000000000000000000000000000000000')").run();
   db.query(`
     INSERT INTO budget_surplus_entries
       (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
@@ -35,6 +43,8 @@ beforeEach(() => {
       '100000000000000000000000000000000000000','EGP',
       'fractional_settlement_remainder','tahawy-source-key')
   `).run();
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0257_budget_surplus_reversal_pool_conservation.sql"), "utf8"));
 });
 
 afterEach(() => db.close());
@@ -166,6 +176,31 @@ describe("Budget Surplus linked correction ledger", () => {
       .toThrow(/reversals are immutable/);
     expect(() => db.query("DELETE FROM budget_surplus_correction_events WHERE case_id='immutable-case'").run())
       .toThrow(/events cannot be deleted/);
+  });
+
+  test("approved cash reversal releases only its exact amount back to the source allocation pool", () => {
+    db.query(`
+      INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('cash-pool-source','allocation-1','referral',500,'EGP',
+        'no_referral_attribution','cash-pool-source-key')
+    `).run();
+    request("cash-pool-reversal","cash_minor","cash-pool-source","500","200");
+    approveAndReverse("cash-pool-reversal","cash_minor","cash-pool-source","200");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-reuse-200','allocation-1','referral',200,'no_verified_referral')").run();
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-reuse-over','allocation-1','referral',1,'no_verified_referral')").run())
+      .toThrow(/aggregate referral share|allocation bucket share/);
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 300 });
+  });
+
+  test("approved TAHAWY reversal releases exact arbitrary-precision capacity without numeric casts", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-pool-reversal","tahawy","tahawy-source",full,"1");
+    approveAndReverse("tahawy-pool-reversal","tahawy","tahawy-source","1");
+    db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-reuse-1','allocation-1','1')").run();
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-reuse-over','allocation-1','1')").run())
+      .toThrow(/net surplus exceed the remaining allocation pool/);
   });
 
   test("rejects non-canonical leading-zero source amount snapshots", () => {
