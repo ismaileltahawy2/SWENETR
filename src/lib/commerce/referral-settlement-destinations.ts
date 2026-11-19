@@ -98,6 +98,11 @@ export function buildReferralSettlementDestinations(
     && input.customerAncestryEvidence?.state !== "unverified") {
     throw new TypeError("invalid ancestry cannot create referral destinations without explicit unverified evidence");
   }
+  if (input.customerAncestryEvidence?.state === "unverified"
+    && (ancestry.ok || ancestry.reason !== "unverified_ancestry"
+      || ancestry.rootToLeafUserIds.length !== 0 || ancestry.edgeIdsRootToLeaf.length !== 0)) {
+    throw new TypeError("unverified customer evidence must retain an empty unverified ancestry result");
+  }
   const customerRootToLeaf = ancestry.ok ? ancestry.rootToLeafUserIds : [];
   const customerEdgeIds = ancestry.ok ? ancestry.edgeIdsRootToLeaf : [];
   const customerRuleVersions = ancestry.ok ? ancestry.ruleVersions : [];
@@ -107,6 +112,11 @@ export function buildReferralSettlementDestinations(
       || (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution"
         && input.merchantAncestryEvidence?.state !== "unverified"))) {
     throw new TypeError("merchant-side ancestry is invalid without explicit unverified evidence");
+  }
+  if (merchantAncestry && input.merchantAncestryEvidence?.state === "unverified"
+    && (merchantAncestry.ok || merchantAncestry.reason !== "unverified_ancestry"
+      || merchantAncestry.rootToLeafUserIds.length !== 0 || merchantAncestry.edgeIdsRootToLeaf.length !== 0)) {
+    throw new TypeError("unverified merchant evidence must retain an empty unverified ancestry result");
   }
   const merchantRootToLeaf = merchantAncestry?.ok ? merchantAncestry.rootToLeafUserIds : [];
   const merchantEdgeIds = merchantAncestry?.ok ? merchantAncestry.edgeIdsRootToLeaf : [];
