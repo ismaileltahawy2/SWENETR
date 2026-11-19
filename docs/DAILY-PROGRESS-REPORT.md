@@ -1716,3 +1716,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - The verifier is shared by all three owner API call sites (initial materialization verification, replay, and owner audit).
 - Tests remain **not executed**. CircleCI for code commit `12761d711452fb55256c4886e7ceadea2ecd533e` is pending; no GitHub Actions run is associated.
 - Remaining P0: invoke the actual authenticated server-function lifecycle against an isolated local D1/Worker test binding. Do not mistake this populated SQLite domain regression for that full API acceptance.
+
+- Added verifier regressions for horizontal referred-to merchant identity and Budget Surplus reason identity; commit `f7ed799`. Authored only; not executed.
