@@ -1755,3 +1755,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Tightened the Worker/D1 vertical lost-ack regression to verify the committed header, exact beneficiary and child identity, depth, amount, held status, component conservation, and all held-only financial-boundary flags.
 - Added a D1 state snapshot comparison immediately before and after the owner audit; any mutation to the settlement/reserve state now fails the test.
 - Commit: `5d61dfa`. Test authored, not executed locally. CI result must be checked independently; no test success is inferred from source changes.
+
+
+## 2026-11-19 — Multi-hop horizontal owner-audit identity
+
+- Strengthened the existing A → B → C V2 audit assertion to require the two exact horizontal attribution pairs (A credited for referring to B; B credited for referring to C), each held at the expected amount, while C remains excluded as executor.
+- This complements the D1 state assertion and prevents an aggregate-only audit from masking a wrong beneficiary path.
+- Commit: `017c0dd`. Authored, not executed locally.
