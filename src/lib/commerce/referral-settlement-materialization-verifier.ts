@@ -25,7 +25,7 @@ export async function verifyReferralSettlementMaterialization(
         currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;referral_distribution_policy_version:string;
       }>(),
     db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
-      FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(context.allocationId).all<{
+      FROM commission_reserve_reclassifications WHERE allocation_id=? OR settlement_id=? OR reserve_id=? ORDER BY id`).bind(context.allocationId, expected.settlementId, context.reserveId).all<{
         id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
         destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
       }>(),
