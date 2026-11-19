@@ -289,3 +289,17 @@ This arithmetic layer is not yet connected to trusted merchant/customer evidence
 The horizontal referral mechanism is merchant-only. Its full 20% mechanism pool is allocated equally among eligible prior merchants recorded in the persisted stockout-rescue order journey; the final executing merchant is excluded. Customers receive no horizontal referral entitlement for sharing links, recommending products, or suggesting purchases. Customer referral entitlement remains limited to the independently verified vertical registration ancestry path.
 
 The V3 evidence contract and pure planner now represent exactly three paths: vertical merchant, vertical customer, and horizontal merchant. A verified absence of the merchant route sends only the horizontal pool to Budget Surplus; an unverified route holds it. No horizontal customer evidence, customer sharing tracker, or customer-horizontal ledger is required. This is not writer/replay or production financial activation.
+
+
+### Owner-approved unverified vertical ancestry handling — 2026-11-19
+
+If either role-bound vertical ancestry path cannot be authoritatively verified, the otherwise valid sale may still complete. The system must persist an immutable unverified evidence state and hold the **entire vertical 20% component**. It must not interpret uncertainty as absence, create vertical rewards or vertical Budget Surplus from that state, or transfer any of the held vertical value to the independent horizontal 20%.
+
+The horizontal component remains independently eligible for its own verified route-merchant rewards or its own Budget Surplus disposition. The accounting invariant is:
+- vertical reclassified + vertical held = exact vertical allocation share;
+- horizontal reclassified = exact horizontal allocation share;
+- both components together = original held referral reserve.
+
+The source reserve remains reserved. The held component is an immutable accounting fact, not a payout or reserve release. Evidence resolution and any later release/distribution require a separate append-only, idempotent, owner-audited workflow; until that workflow is designed and verified, no beneficiary payout or reserve release is allowed.
+
+Implementation status: source changes and migration 0252 provide the V2 held-component ledger, writer, read-back, and owner audit. Bun tests and migration-chain execution remain not executed; exact-head CI remains pending. V3 remains gated.
