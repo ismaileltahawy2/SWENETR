@@ -711,3 +711,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Tests are AUTHORED / NOT EXECUTED. No live migration, reserve release, payout, wallet credit, merge, or deployment occurred.
 
 - Follow-up test hardening: the focused regression now also applies migration 0066 and asserts that vertical and horizontal reward INSERT/UPDATE attempts to enter `eligible`, `payable`, or `paid` remain blocked. This supplements the terminal-state reopening assertions; it is still authored / not executed.
+
+
+## 2026-11-19 — TAHAWY compensation return-pool conservation
+
+- The V3 compensation audit found that migration 0184 capped cumulative cash-entitlement returns by the original cash mechanism pool but did not cap cumulative TAHAWY source-pool returns by the exact original TAHAWY hold-line amount. This contradicted the accepted source-line return specification.
+- Added migration 0254 with an append-only-compatible insert guard that sums prior and incoming TAHAWY returns per exact hold-line identity using decimal-string arithmetic, avoiding SQLite integer overflow and keeping vertical and horizontal pools separate.
+- Added focused SQLite regression coverage for exact-cap acceptance, cumulative over-cap rejection, mechanism isolation, and exclusion of cash-entitlement rows. The SQL guard was separately exercised against an in-memory SQLite fixture, including a 39-digit amount; the focused Bun test and full migration chain remain AUTHORED / NOT EXECUTED.
+- No Budget Surplus posting, TAHAWY issuance, wallet credit, cash payout, reserve release, production migration, merge, or deployment occurred.
