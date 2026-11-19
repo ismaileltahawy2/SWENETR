@@ -1,3 +1,10 @@
+## 2026-11-19 — V2 referral reward attribution facts made immutable
+
+- Added migration 0249 to freeze vertical beneficiary/child/depth/rule/ancestry/attribution facts and horizontal beneficiary/referred-to/rule/eligibility facts for current V2 commission rewards.
+- The guards intentionally leave controlled amount reclassification and held→paid status transitions available.
+- Added SQLite regressions and local D1 required-trigger checks.
+- Commits: `9aa2f90` (migration), `bc725bc` (tests), `1e0b9a9` (D1 smoke checks). Not executed or deployed; no financial rows changed.
+
 ## 2026-11-19 — V2 snapshot-to-atomic-writer regression
 
 - Extended the post-fulfillment edge-reversal SQLite regression through the production held-settlement writer, persisted destination readback, reserve conservation audit and duplicate-batch rollback check.
