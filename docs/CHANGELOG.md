@@ -633,3 +633,10 @@ No production data, secrets, financial balances, deployment settings or external
 Add subsequent entries newest-first, with date, decision, affected bounded contexts, links to canonical documents, exact commit(s), test environment and any remaining human approval gate. Preserve earlier entries rather than rewriting history.
 
 - Added the primary Trade capability baseline: 13 commerce APIs, eight user-facing routes plus root/system routes, five migrations, basic guest checkout and merchant dashboard; advanced finance/referral/Association/TAHAWY/agent functions are not present in the inspected Trade source.
+
+
+## 2026-11-19 — V2 settlement integration audit correction
+
+- Corrected the V2 settlement register after following the current owner API call sites: owner-only materialization and audit commands do invoke the atomic writer and exact persisted read-back verifier. Deterministic allocation/evidence-derived identities support the caller's replay check; SQLite regression source covers rollback, duplicate rejection, and lost-ack read-back.
+- Isolated the remaining policy/runtime mismatch: V2 currently blocks fulfillment on unverified vertical ancestry, while the documented policy says the vertical pool is held rather than treated as absent. The choice between blocking the sale and fulfilling with the full vertical pool held remains a human policy gate; no funds may cross into the horizontal pool.
+- Exact HEAD `b18c233c332662b62d70f3a09dc7d76bb13caabf` has CircleCI pending. Bun suite not executed. No production/financial state changed; V3 remains gated.
