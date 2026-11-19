@@ -4740,10 +4740,10 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
 
     const db = requireDb();
     const prior = await db.prepare(
-      "SELECT id,source_kind,source_entry_id,correction_amount_text,requester_user_id,request_reason FROM budget_surplus_correction_cases WHERE idempotency_key=? LIMIT 1",
+      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
       id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
-      requester_user_id:string;request_reason:string;
+      requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
     }>();
     if (prior) {
       if (prior.requester_user_id !== actor.id || prior.source_kind !== data.sourceKind ||
@@ -4751,7 +4751,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
           prior.request_reason !== data.requestReason) {
         return { ok: false as const, code: "idempotency_conflict" as const, message: "مفتاح الطلب مستخدم لطلب تصحيح مختلف." };
       }
-      return { ok: true as const, replayed: true, caseId: prior.id, status: "requested" as const };
+      return { ok: true as const, replayed: true, caseId: prior.id, status: prior.status };
     }
 
     const attempts = await incrementRateLimit(db, "budget-surplus-correction-request:" + actor.id);
@@ -4775,15 +4775,15 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
       ]);
     } catch {
       const replay = await db.prepare(
-        "SELECT id,source_kind,source_entry_id,correction_amount_text,requester_user_id,request_reason FROM budget_surplus_correction_cases WHERE idempotency_key=? LIMIT 1",
+        "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
       ).bind(data.idempotencyKey).first<{
         id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
-        requester_user_id:string;request_reason:string;
+        requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
       }>();
       if (replay && replay.requester_user_id===actor.id && replay.source_kind===data.sourceKind &&
           replay.source_entry_id===data.sourceEntryId && replay.correction_amount_text===data.correctionAmountText &&
           replay.request_reason===data.requestReason) {
-        return { ok: true as const, replayed: true, caseId: replay.id, status: "requested" as const };
+        return { ok: true as const, replayed: true, caseId: replay.id, status: replay.status };
       }
       return { ok: false as const, code: "request_conflict" as const, message: "تعذر تسجيل الطلب بصورة مؤكدة؛ راجع سجل الطلبات قبل إعادة المحاولة." };
     }
@@ -4882,16 +4882,16 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
       ]);
     } catch {
       const persisted = await db.prepare(
-        "SELECT a.approver_user_id,a.approval_reason,r.id AS reversal_id,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' WHERE a.case_id=? LIMIT 1",
-      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;reversal_id:string;terminal_actor:string}>();
-      if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.terminal_actor===actor.id) {
+        "SELECT a.approver_user_id,a.approval_reason,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' WHERE a.case_id=? LIMIT 1",
+      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
+      if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
         return { ok: true as const, replayed: true, caseId: data.caseId, reversalId: persisted.reversal_id };
       }
       return { ok: false as const, code: "approval_conflict" as const, message: "لم يمكن إثبات اكتمال الاعتماد والقيد العكسي؛ أوقف إعادة المحاولة لحين تدقيق السجل." };
     }
     const verified = await db.prepare(
-      "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_approvals a ON a.case_id=r.case_id JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE r.case_id=? AND a.approver_user_id=? AND r.amount_text=? LIMIT 1",
-    ).bind(data.caseId,actor.id,correction.correction_amount_text).first<{id:string}>();
+      "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_approvals a ON a.case_id=r.case_id JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE r.case_id=? AND a.approver_user_id=? AND r.source_kind=? AND r.source_entry_id=? AND r.allocation_id=? AND r.component_key=? AND r.currency=? AND r.amount_text=? LIMIT 1",
+    ).bind(data.caseId,actor.id,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text).first<{id:string}>();
     if (!verified) {
       return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من اكتمال القيد العكسي؛ يلزم تدقيق السجل قبل إعادة المحاولة." };
     }
