@@ -517,6 +517,40 @@ function DeveloperBudgetSurplusPage() {
               </div>
             </>
           ) : null}
+          <h2>صافي فائض الميزانية بعد القيود العكسية المعتمدة</h2>
+          <p>القيمة الصافية تخصيصية بعد خصم القيود العكسية المرتبطة فقط. لا ينتج عنها صرف أو تحويل أو قيد في محفظة.</p>
+          <h3>صافي الفائض النقدي</h3>
+          {result.cashNetTotals.length === 0 ? <p>لا توجد أرصدة فائض نقدي.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>معرّف التخصيص</th><th>المكوّن</th><th>العملة</th><th>الصافي (وحدة صغرى)</th></tr></thead>
+                <tbody>
+                  {result.cashNetTotals.map((item) => (
+                    <tr key={`${item.allocation_id}:${item.bucket_key}:${item.currency}`}>
+                      <td><code>{item.allocation_id}</code></td><td>{item.bucket_key}</td>
+                      <td>{item.currency}</td><td><code>{item.amount_minor}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h3>صافي فائض TAHAWY</h3>
+          {result.tahawyNetTotals.length === 0 ? <p>لا توجد أرصدة فائض TAHAWY.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>معرّف التخصيص</th><th>المكوّن</th><th>العملة</th><th>الصافي بالطحاوي</th></tr></thead>
+                <tbody>
+                  {result.tahawyNetTotals.map((item) => (
+                    <tr key={`${item.allocation_id}:${item.component_key}:${item.currency}`}>
+                      <td><code>{item.allocation_id}</code></td><td>{item.component_key}</td>
+                      <td>{item.currency}</td><td><code>{item.amount_tahawy}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           <h2>قيود فائض TAHAWY الدقيقة</h2>
           <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة، للحفاظ على كل وحدة طحاوي.</p>
           {result.tahawyEntries.length === 0 ? <p>لا توجد قيود فائض TAHAWY مسجلة حتى الآن.</p> : (
