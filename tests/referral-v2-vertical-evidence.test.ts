@@ -1079,6 +1079,25 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       currency: "EGP",
       referralDistributionPolicyVersion: policy,
     };
+    const invalidMaterialization = {
+      ...materialization,
+      heldComponents: [{
+        ...materialization.heldComponents[0],
+        amountMinor: 0,
+      }],
+    };
+    await expect(writeReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      invalidMaterialization,
+    )).rejects.toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements")
+      .get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
+      .get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
+      .get()).toEqual({ count: 0 });
+
     await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id=?")
       .get(materialization.settlementId)).toEqual({ status: "committed" });
