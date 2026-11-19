@@ -94,14 +94,18 @@ test("append-only deletion and immutability triggers are installed for referral 
   const db = createDatabase();
   try {
     const triggers = db.query(
-      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name IN (?, ?, ?)",
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name IN (?, ?, ?, ?, ?)",
     ).all(
       "trg_commission_referral_settlements_no_delete",
       "trg_commission_reserve_reclassifications_no_delete",
       "trg_commission_reserve_reclassifications_immutable",
+      "trg_commission_referral_held_components_immutable",
+      "trg_commission_referral_held_components_no_delete",
     ) as Array<{ name: string }>;
 
     expect(triggers.map((trigger) => trigger.name).sort()).toEqual([
+      "trg_commission_referral_held_components_immutable",
+      "trg_commission_referral_held_components_no_delete",
       "trg_commission_referral_settlements_no_delete",
       "trg_commission_reserve_reclassifications_immutable",
       "trg_commission_reserve_reclassifications_no_delete",
