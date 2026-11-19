@@ -42,8 +42,10 @@ function buildVerifiedReferralAttributionPlanForVersion(
   if (!input.ancestry || typeof input.ancestry !== "object" || typeof input.ancestry.ok !== "boolean") {
     throw new TypeError("verified referral ancestry result is required");
   }
-  if (!input.ancestry.ok && input.ancestry.reason !== "no_referral_attribution") {
-    throw new TypeError("unverified or invalid registration ancestry cannot be settled");
+  const customerEvidenceState = input.customerAncestryEvidence?.state;
+  const customerUnverified = customerEvidenceState === "unverified";
+  if (!input.ancestry.ok && input.ancestry.reason !== "no_referral_attribution" && !customerUnverified) {
+    throw new TypeError("unverified or invalid registration ancestry cannot be settled without explicit unverified order evidence");
   }
 
   const rootToLeafUserIds = input.ancestry.ok
@@ -53,8 +55,9 @@ function buildVerifiedReferralAttributionPlanForVersion(
   if (input.merchantAncestry !== undefined) {
     if (!input.merchantAncestry || typeof input.merchantAncestry !== "object"
       || typeof input.merchantAncestry.ok !== "boolean"
-      || (!input.merchantAncestry.ok && input.merchantAncestry.reason !== "no_referral_attribution")) {
-      throw new TypeError("merchant-side ancestry is unverified or invalid and cannot be settled");
+      || (!input.merchantAncestry.ok && input.merchantAncestry.reason !== "no_referral_attribution"
+        && input.merchantAncestryEvidence?.state !== "unverified")) {
+      throw new TypeError("merchant-side ancestry is unverified or invalid without explicit unverified order evidence");
     }
     merchantRootToLeafUserIds = input.merchantAncestry.ok
       ? input.merchantAncestry.rootToLeafUserIds
@@ -100,6 +103,10 @@ function buildVerifiedReferralAttributionPlanForVersion(
       : {
           verifiedMerchantRootToLeafUserIds: merchantRootToLeafUserIds,
           verifiedCustomerRootToLeafUserIds: rootToLeafUserIds,
+          merchantPathEvidenceState: input.merchantAncestryEvidence?.state
+            ?? (merchantRootToLeafUserIds.length > 0 ? "verified_present" : "verified_absent"),
+          customerPathEvidenceState: input.customerAncestryEvidence?.state
+            ?? (rootToLeafUserIds.length > 0 ? "verified_present" : "verified_absent"),
         }),
     verifiedEligibleMerchantIds,
     treeWeightingRuleVersion,
