@@ -12,9 +12,9 @@ test("vertical and horizontal referral rewards retain payout gates and terminal-
       CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
       CREATE TABLE commission_component_accruals (id TEXT PRIMARY KEY, status TEXT NOT NULL);
       INSERT INTO referral_tree_rewards VALUES
-        ('tree-cancelled','held'),('tree-reversed','held');
+        ('tree-cancelled','held'),('tree-reversed','held'),('tree-payout-gate','held');
       INSERT INTO transaction_referral_rewards VALUES
-        ('horizontal-cancelled','held'),('horizontal-reversed','held');
+        ('horizontal-cancelled','held'),('horizontal-reversed','held'),('horizontal-payout-gate','held');
     `);
 
     const migrationDir = new URL("../migrations/", import.meta.url);
@@ -44,9 +44,12 @@ test("vertical and horizontal referral rewards retain payout gates and terminal-
         .not.toThrow();
     }
 
-    for (const table of ["referral_tree_rewards", "transaction_referral_rewards"] as const) {
+    for (const [table, id] of [
+      ["referral_tree_rewards", "tree-payout-gate"],
+      ["transaction_referral_rewards", "horizontal-payout-gate"],
+    ] as const) {
       for (const status of ["eligible", "payable", "paid"] as const) {
-        expect(() => db.query(`UPDATE ${table} SET status=? WHERE id=?`).run(status, table === "referral_tree_rewards" ? "tree-cancelled" : "horizontal-cancelled"))
+        expect(() => db.query(`UPDATE ${table} SET status=? WHERE id=?`).run(status, id))
           .toThrow(/payout is disabled/);
       }
     }
