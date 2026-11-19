@@ -26,7 +26,7 @@ The requester and approver must be different identities. The owner-only server c
 - Cumulative reversal entries for the same original source cannot exceed its exact original amount. The database sums decimal strings digit-by-digit; it does not use SQLite INTEGER/REAL aggregation, so TAHAWY precision is preserved.
 - A reversal row must match the approved case's source kind, source ID, allocation, component, currency, and exact requested amount. The approval lifecycle event must already exist before reversal insertion.
 - A reversed event requires the independent approval and its exact linked reversal row.
-- Cases, approvals, reversal entries, and lifecycle events are append-only and cannot be updated or deleted.
+- Cases, approvals, reversal entries, and lifecycle events are append-only and cannot be updated, deleted, or replaced through SQLite `INSERT OR REPLACE`. Migration 0258 explicitly rejects conflicting inserts before SQLite replacement handling.
 - Cash and TAHAWY source pools are capped independently. No exchange rate, conversion, wallet credit, payout, reserve release, or Budget Surplus transfer is performed.
 
 ## 4. Operational/API boundary
@@ -56,4 +56,4 @@ Migration 0257 integrates approved reversals into the originating allocation-poo
 
 ## 7. Verification gates
 
-Migration 0257 and its focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
+Migration 0257 (net pool conservation), migration 0258 (no-replace immutability), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
