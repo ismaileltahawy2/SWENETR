@@ -6946,3 +6946,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Commits: `ab8c4e52f5ceaf5b82e275780dea951bf5cfee24` (design), `b7dbe65179c026303f818041a01c453b4cc62ad4` (changelog), `3aacb615fbb05059127acc3efb3945ea08465b0d` (audit regressions), `9cfaca12d0379a3b94d03444ff440f98df068534` (audit changelog), `129af744dbc2fd122dc68d0d4b37e459b7adbf6d` (migration regression), `10568ef72e0ded2e184adfe4bdfd0df828a6e635` (migration changelog).
 - **Verification:** source and SQL were inspected at the working branch. Both new test groups are AUTHORED / NOT EXECUTED. Latest queried GitHub status and workflow-run list for the current test head were empty; this is not a pass. No local Bun suite, full migration execution, hosted D1 contention test, payout, reserve release, wallet credit, production migration, merge, or deployment was performed.
 - **Next:** verify the entire 0252 populated writer/rollback/replay regression against the full migration chain; then define historical evidence retrieval and resolution API contracts. Any verified-absent surplus policy and any financial release remain separate owner-approval gates.
+
+
+### Follow-up — held settlement atomic rollback and ambiguous-ack replay (2026-11-19)
+
+- The settlement writer now treats a batch error as potentially ambiguous rather than automatically retrying inserts: it performs exact persisted read-back and returns success only when the full expected materialization is already committed. Read-back failure or any mismatch preserves the original write error.
+- The migration 0252 integration test now authors four critical cases: failed held-component insert rolls back header and earlier rows; commit followed by simulated lost acknowledgement is accepted only after exact read-back; exact retry creates no duplicate rows; altered retry payload is rejected.
+- This is an implementation and test-authoring update, not a verified runtime result. Bun tests have not been executed in this workflow. CircleCI is pending for the branch head; no pass is claimed.
+- No release, payout, wallet credit, surplus transfer, migration against a live database, merge, or deployment was performed.
+- **Next gate:** obtain actionable CI completion and run the focused test plus the complete migration/test suite. Only after that should the audit proceed to the caller/API retry boundary and concurrent duplicate requests.
