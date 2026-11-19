@@ -52,6 +52,13 @@ export type ReferralBudgetSurplusDestination = {
   }>;
 };
 
+export type ReferralHeldComponentDestination = {
+  componentKey: "referral_tree";
+  amountMinor: number;
+  reason: "unverified_ancestry";
+  evidenceSha256: string;
+};
+
 export type ReferralSettlementDestinations = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
@@ -59,6 +66,8 @@ export type ReferralSettlementDestinations = {
   treeRewards: ReferralTreeRewardDestination[];
   transactionRewards: TransactionReferralRewardDestination[];
   budgetSurplusDestinations: ReferralBudgetSurplusDestination[];
+  heldComponents: ReferralHeldComponentDestination[];
+  totalHeldMinor: number;
   totalReclassifiedMinor: number;
 };
 
@@ -85,8 +94,9 @@ export function buildReferralSettlementDestinations(
   if (!ancestry || typeof ancestry !== "object" || typeof ancestry.ok !== "boolean") {
     throw new TypeError("verified ancestry result is required");
   }
-  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
-    throw new TypeError("invalid or unverified ancestry cannot create referral destinations");
+  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution"
+    && input.customerAncestryEvidence?.state !== "unverified") {
+    throw new TypeError("invalid ancestry cannot create referral destinations without explicit unverified evidence");
   }
   const customerRootToLeaf = ancestry.ok ? ancestry.rootToLeafUserIds : [];
   const customerEdgeIds = ancestry.ok ? ancestry.edgeIdsRootToLeaf : [];
@@ -94,8 +104,9 @@ export function buildReferralSettlementDestinations(
   const merchantAncestry = input.merchantAncestry;
   if (merchantAncestry !== undefined
     && (!merchantAncestry || typeof merchantAncestry !== "object" || typeof merchantAncestry.ok !== "boolean"
-      || (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution"))) {
-    throw new TypeError("merchant-side ancestry is invalid or unverified");
+      || (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution"
+        && input.merchantAncestryEvidence?.state !== "unverified"))) {
+    throw new TypeError("merchant-side ancestry is invalid without explicit unverified evidence");
   }
   const merchantRootToLeaf = merchantAncestry?.ok ? merchantAncestry.rootToLeafUserIds : [];
   const merchantEdgeIds = merchantAncestry?.ok ? merchantAncestry.edgeIdsRootToLeaf : [];
@@ -245,10 +256,23 @@ export function buildReferralSettlementDestinations(
   }
   const treeRewardTotal = treeRewards.reduce((sum, item) => sum + item.amountMinor, 0);
   const transactionRewardTotal = transactionRewards.reduce((sum, item) => sum + item.amountMinor, 0);
+  const heldComponents: ReferralHeldComponentDestination[] = input.plan.treeHeldMinor > 0
+    ? [{
+        componentKey: "referral_tree",
+        amountMinor: input.plan.treeHeldMinor,
+        reason: "unverified_ancestry",
+        evidenceSha256: input.evidenceSha256,
+      }]
+    : [];
+  if (input.plan.treeHeldMinor > 0
+    && input.merchantAncestryEvidence?.state !== "unverified"
+    && input.customerAncestryEvidence?.state !== "unverified") {
+    throw new TypeError("vertical held component requires an explicit unverified role-bound evidence path");
+  }
   if (
     treeSurplus !== input.plan.treeSurplusMinor
     || transactionSurplus !== input.plan.transactionSurplusMinor
-    || treeRewardTotal + treeSurplus !== input.plan.referralTreeShareMinor
+    || treeRewardTotal + treeSurplus + input.plan.treeHeldMinor !== input.plan.referralTreeShareMinor
     || transactionRewardTotal + transactionSurplus !== input.plan.transactionReferralShareMinor
     || input.plan.referralTreeShareMinor + input.plan.transactionReferralShareMinor
       !== input.plan.allocationReferralShareMinor
@@ -266,7 +290,7 @@ export function buildReferralSettlementDestinations(
   if (
     !Number.isSafeInteger(totalReclassifiedMinor)
     || totalReclassifiedMinor !== input.plan.totalReclassifiedMinor
-    || totalReclassifiedMinor !== input.plan.allocationReferralShareMinor
+    || totalReclassifiedMinor + input.plan.treeHeldMinor !== input.plan.allocationReferralShareMinor
   ) {
     throw new Error("referral destination payload does not conserve the full referral reserve");
   }
@@ -278,6 +302,8 @@ export function buildReferralSettlementDestinations(
     treeRewards,
     transactionRewards,
     budgetSurplusDestinations: [...surplusGroups.values()].sort((a, b) => a.reason.localeCompare(b.reason)),
+    heldComponents,
+    totalHeldMinor: input.plan.treeHeldMinor,
     totalReclassifiedMinor,
   };
 }
