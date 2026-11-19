@@ -1167,6 +1167,17 @@ for TRIGGER in \
   }
 done
 
+for TRIGGER in trg_budget_surplus_tahawy_canonical_pool_guard trg_association_reward_tahawy_canonical_pool_guard; do
+  CANONICAL_TAHAWY_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$CANONICAL_TAHAWY_GUARD_SQL"
+  for REQUIRED_SQL in "NOT GLOB '0*'" 'canonical positive decimal'; do
+    printf '%s' "$CANONICAL_TAHAWY_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: canonical TAHAWY pool guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
+done
+
 for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surplus_tahawy_association_pool_cap; do
   TAHAWY_NET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TAHAWY_NET_CAP_SQL"
