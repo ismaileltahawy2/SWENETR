@@ -1,3 +1,9 @@
+## 2026-11-19 — V2 snapshot-to-atomic-writer regression
+
+- Extended the post-fulfillment edge-reversal SQLite regression through the production held-settlement writer, persisted destination readback, reserve conservation audit and duplicate-batch rollback check.
+- Confirmed the source reserve remains reserved and reward remains held; this does not release funds or enable payout.
+- Commit: `7f266fa`. Test authored, not executed; minimal writer-contract SQLite tables are used, not the full migration-backed API lifecycle.
+
 ## 2026-11-19 — V2 snapshot-derived destination payload regression
 
 - Extended the post-fulfillment edge-reversal SQLite test from snapshot readback through the consolidated settlement planner and the production destination mapper.
