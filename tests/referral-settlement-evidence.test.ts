@@ -224,3 +224,45 @@ test("rejects malformed verified ancestry before it can be included in an eviden
     },
   })).toEqual({ ok: false, reason: "attribution_mismatch" });
 });
+
+
+test("accepts explicit unverified role-bound ancestry as held evidence, never as absence", () => {
+  const unverified = {
+    state: "unverified" as const,
+    orderId: "order-1",
+    subjectId: "customer-1",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["partial-edge-read"],
+    beneficiaryIds: [],
+    snapshotDigest: null,
+    authoritativeComplete: false as const,
+  };
+  const result = validateReferralSettlementEvidence({
+    ...base,
+    attribution: {
+      ...base.attribution,
+      ancestry: {
+        ok: false,
+        reason: "unverified_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      },
+      customerAncestryEvidence: unverified,
+    },
+  });
+  expect(result).toMatchObject({ ok: true, orderId: "order-1", allocationId: "allocation-1" });
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: {
+      ...base.attribution,
+      ancestry: {
+        ok: false,
+        reason: "unverified_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      },
+    },
+  })).toEqual({ ok: false, reason: "attribution_mismatch" });
+});
