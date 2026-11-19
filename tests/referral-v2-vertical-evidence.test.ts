@@ -982,7 +982,10 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       );
       CREATE TABLE referral_tree_rewards(
         id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
-        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL
+        beneficiary_user_id TEXT, child_user_id TEXT, depth_from_root INTEGER,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT,
+        referral_tree_rule_version TEXT, ancestry_snapshot TEXT, attribution_evidence TEXT,
+        status TEXT NOT NULL
       );
       CREATE TABLE transaction_referral_rewards(
         id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
@@ -992,7 +995,8 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       );
       CREATE TABLE budget_surplus_entries(
         id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
-        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
       );
     `);
     applyTestMigration(
