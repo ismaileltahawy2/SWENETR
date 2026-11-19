@@ -4724,7 +4724,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
   .validator(z.object({
     sourceKind: z.enum(["cash_minor", "tahawy"]),
     sourceEntryId: z.string().trim().min(1).max(128),
-    correctionAmountText: z.string().min(1).max(1000).regex(/^[1-9][0-9]*$/),
+    correctionAmountText: z.string().min(1).max(120).regex(/^[1-9][0-9]*$/),
     requestReason: z.string().trim().min(10).max(500),
     idempotencyKey: z.string().uuid(),
   }))
@@ -4912,7 +4912,7 @@ export const getMyBudgetSurplusCorrectionRequests = createServerFn({ method: "GE
   ).bind(actor.id).all<{
     id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;component_key:string;
     currency:string;source_amount_text:string;correction_amount_text:string;request_reason:string;
-    created_at:string;status:"requested"|"approved"|"reversed";approver_user_id:string|null;
+    created_at:string;status:"requested"|"approved"|"reversed";
     reversal_id:string|null;reversed_amount_text:string|null;
   }>();
   return { ok: true as const, requests: rows.results ?? [] };
