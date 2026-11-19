@@ -300,3 +300,17 @@ This section supersedes the earlier 20%-total-referral-pool wording in sections 
 - **REMAINING PRODUCT/POLICY DECISIONS:** (1) held/non-verified ancestry currently blocks standard V2 fulfillment; whether a held edge should block sale completion or be captured as an immutable non-eligible boundary remains unresolved; (2) confirm horizontal indivisible residual disposition; (3) finish cross-version/worker writer inventory before considering a database insert-only V1 guard. Do not change these without the required evidence/approval.
 - **NOT EXECUTED:** the focused tests added in this work have not been run. CircleCI for the current code commits remains pending; GitHub Actions has no run.
 - **HISTORICAL SAFETY:** preserve all existing V1/V2 weighting snapshots and any V3 enrollments/settlements; no backfill, reclassification, payout or historical rewrite.
+
+## 17. Superseding owner decision — unverified vertical ancestry does not block a valid sale (2026-11-19)
+
+The owner approved the second option: **complete an otherwise valid sale even when a vertical ancestry path cannot be verified, and hold the entire vertical 20% component until evidence review.**
+
+- Unverified is a distinct evidence state. It is never converted into verified absence, and it cannot trigger sole-path fallback or Budget Surplus.
+- The complete vertical 20% remains held as a separate immutable V2 ledger component. No vertical beneficiary or vertical surplus destination is created from incomplete evidence.
+- The horizontal 20% remains an independent component and may be settled using its own verified merchant-route evidence or its own Budget Surplus disposition. There is no transfer between vertical and horizontal pools.
+- Accounting must reconcile vertical rewards + vertical surplus + vertical held to the exact vertical allocation share; horizontal rewards + horizontal surplus to the exact horizontal allocation share; and the combined accounted amount to the original referral reserve.
+- The source reserve remains reserved. This approval does not authorize payout, live-currency movement, reserve release, or production migration.
+- Later evidence review must use a separate immutable and idempotent resolution ledger. That workflow is not yet implemented; until then the held component cannot be released or distributed.
+- Source work: migration 0251 captures unverified V2 fulfillment evidence; migration 0252 and the V2 writer/read-back/audit path account for the vertical hold independently from horizontal settlement. Tests are authored but not executed; CircleCI remains pending and GitHub Actions currently fails before job steps. V3 remains gated.
+
+This section supersedes the unresolved held/non-verified ancestry question in section 16. The separate horizontal minor-unit residual question in section 16 remains unchanged.
