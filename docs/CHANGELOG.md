@@ -778,3 +778,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Owner Budget Surplus ledger now exposes exact net cash totals from the SQL view and exact TAHAWY net totals from a tested BigInt calculation module. Developer UI displays both net totals separately from immutable source and reversal history.
 - Expanded correction regression coverage to verify partial cash reversal releases exactly 200 minor units and no more, and a 1-unit TAHAWY reversal releases exactly one unit from a 39-digit allocation pool.
 - Extended local D1 migration smoke checks to assert the 0257 net view and both TAHAWY net-pool trigger bodies. Runtime execution remains pending.
+
+- Added `calculateTahawyNetTotals` as a separately testable BigInt-only accounting helper with exact 39-digit subtraction, grouping, canonical-input, and negative-net regression cases. The owner ledger API now delegates TAHAWY net calculation to this helper; the developer UI displays net cash and TAHAWY totals by allocation/component/currency.
+- Corrected the local D1 smoke assertions to require the net cash view in all cash pool cap triggers, and added explicit currency grouping to the net cash view. No Bun, shell, or D1 runtime tests have been executed in this environment.
