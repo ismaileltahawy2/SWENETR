@@ -1,0 +1,130 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+let db: Database;
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE commission_allocations (id TEXT PRIMARY KEY);
+    CREATE TABLE budget_surplus_entries (
+      id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT,
+      amount_minor INTEGER, currency TEXT, reason TEXT,
+      idempotency_key TEXT UNIQUE, created_at TEXT
+    );
+    CREATE TABLE budget_surplus_tahawy_entries (
+      id TEXT PRIMARY KEY, allocation_id TEXT, component_key TEXT,
+      amount_tahawy TEXT, currency TEXT, reason TEXT,
+      idempotency_key TEXT UNIQUE, created_at TEXT
+    );
+  `);
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0256_budget_surplus_linked_corrections.sql"), "utf8"));
+  db.query("INSERT INTO commission_allocations VALUES ('allocation-1')").run();
+  db.query(`
+    INSERT INTO budget_surplus_entries
+      (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+    VALUES ('cash-source','allocation-1','referral',500,'EGP','no_referral_attribution','cash-source-key')
+  `).run();
+  db.query(`
+    INSERT INTO budget_surplus_tahawy_entries
+      (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+    VALUES ('tahawy-source','allocation-1','association',
+      '100000000000000000000000000000000000000','EGP',
+      'fractional_settlement_remainder','tahawy-source-key')
+  `).run();
+});
+
+afterEach(() => db.close());
+
+function request(id: string, kind: "cash_minor" | "tahawy", sourceId: string,
+  sourceAmount: string, correctionAmount: string, requester = "reviewer") {
+  db.query(`
+    INSERT INTO budget_surplus_correction_cases
+      (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+       source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+    VALUES (?,?,?,'allocation-1',?,?,?, ?,?,'documented source classification or amount error','request-'||?)
+  `).run(id,kind,sourceId,kind==="cash_minor"?"referral":"association","EGP",
+    sourceAmount,correctionAmount,requester,id);
+  db.query(`
+    INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id)
+    VALUES (? ,?,'requested',?)
+  `).run("requested-"+id,id,requester);
+}
+
+function approveAndReverse(id: string, kind: "cash_minor" | "tahawy",
+  sourceId: string, amount: string, approver = "owner") {
+  db.query(`
+    INSERT INTO budget_surplus_correction_approvals
+      (id,case_id,approver_user_id,approval_reason,idempotency_key)
+    VALUES (? ,?,?,'independent owner review confirms the source correction','approval-'||?)
+  `).run("approval-"+id,id,approver,id);
+  db.query(`
+    INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id)
+    VALUES (? ,?,'approved',?)
+  `).run("approved-"+id,id,approver);
+  db.query(`
+    INSERT INTO budget_surplus_correction_reversal_entries
+      (id,case_id,source_kind,source_entry_id,allocation_id,component_key,
+       currency,amount_text,idempotency_key)
+    VALUES (? ,?,?,?,'allocation-1',?,'EGP',?,'reversal-'||?)
+  `).run("reversal-"+id,id,kind,sourceId,kind==="cash_minor"?"referral":"association",amount,id);
+  db.query(`
+    INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id)
+    VALUES (? ,?,'reversed',?)
+  `).run("reversed-"+id,id,approver);
+}
+
+describe("Budget Surplus linked correction ledger", () => {
+  test("requires an independent approver and preserves the original cash entry", () => {
+    request("cash-correction-1","cash_minor","cash-source","500","200");
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('same-actor','cash-correction-1','reviewer',
+        'requester cannot approve own correction','same-actor-key')
+    `).run()).toThrow(/independent from the requester/);
+    approveAndReverse("cash-correction-1","cash_minor","cash-source","200");
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='cash-source'").get())
+      .toEqual({ amount_minor: 500 });
+    expect(db.query("SELECT amount_text FROM budget_surplus_correction_reversal_entries").get())
+      .toEqual({ amount_text: "200" });
+  });
+
+  test("caps cumulative partial cash reversals at the original amount", () => {
+    request("cash-correction-2a","cash_minor","cash-source","500","300");
+    approveAndReverse("cash-correction-2a","cash_minor","cash-source","300");
+    request("cash-correction-2b","cash_minor","cash-source","500","201");
+    expect(() => approveAndReverse("cash-correction-2b","cash_minor","cash-source","201"))
+      .toThrow(/exceed the exact remaining amount/);
+  });
+
+  test("supports arbitrary-precision TAHAWY reversals without mixing cash", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-correction-1","tahawy","tahawy-source",full,full);
+    approveAndReverse("tahawy-correction-1","tahawy","tahawy-source",full);
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_reversal_entries WHERE source_kind='tahawy'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_reversal_entries WHERE source_kind='cash_minor'").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects source snapshot substitution and completion without reversal", () => {
+    expect(() => request("bad-source","cash_minor","cash-source","501","10"))
+      .toThrow(/exact immutable source entry/);
+    request("cash-correction-3","cash_minor","cash-source","500","10");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('approval-no-reversal','cash-correction-3','owner',
+        'independent approval without the reversal row','approval-no-reversal-key')
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_events
+        (id,case_id,event_type,actor_user_id)
+      VALUES ('premature','cash-correction-3','reversed','owner')
+    `).run()).toThrow(/without its independently approved exact linked reversal/);
+  });
+});
