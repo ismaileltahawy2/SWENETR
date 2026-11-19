@@ -742,3 +742,13 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Recorded that the table schema permits other component keys although source-specific aggregate caps and write workflows were not found for them. Those keys remain unsupported/unverified; no speculative cross-component cap or write path was added.
 - Recorded the missing linked debit/reversal workflow for correcting an immutable Budget Surplus TAHAWY entry. This requires an explicit owner accounting decision before schema or writer changes; the original ledger rows remain immutable.
 - No Budget Surplus mutation, payout, wallet credit, reserve release, production migration, merge, or deployment occurred.
+
+
+## 2026-11-19 — Owner-approved Budget Surplus linked correction workflow
+
+- Implemented migration 0256 with immutable correction cases, independent approvals, source-linked reversal entries, append-only lifecycle events, exact source snapshots, and per-source cumulative caps using decimal-string arithmetic for both cash minor units and arbitrary-precision TAHAWY.
+- Added authenticated non-owner request intake and configured-owner approval/execution APIs. Approval, linked reversal, and terminal event are submitted as one D1 batch; ambiguous results require exact persisted read-back.
+- Extended the owner-only ledger response and /developer UI to show correction requests, owner approval controls, and separate reversal history. Original entries remain unchanged; no floating-point net balance is calculated.
+- Added focused migration regression coverage for independent approval, source snapshot mismatch, cumulative partial caps, TAHAWY precision, and completion without a reversal.
+- Added docs/BUDGET-SURPLUS-CORRECTION-POLICY.md. Runtime verification remains pending: Bun tests, ordered D1 migration chain, authenticated Worker/RPC tests, and true D1 concurrency/rollback tests have not been run.
+- No production migration, live correction, wallet credit, payout, transfer, reserve release, or deployment occurred.
