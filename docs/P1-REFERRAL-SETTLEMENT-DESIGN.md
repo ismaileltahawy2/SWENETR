@@ -939,3 +939,12 @@ Findings:
 Existing regression coverage verifies exactly three eligible decisions plus an ineligible fourth, rejects a stale duplicate sequence while keeping the second order accepted, rejects duplicate decision replay, and starts a new sequence at one after explicit restock/new depletion. The API's atomic D1 batch composition and migration guards were source-audited; the SQLite test is a same-process database-boundary test, not a simulation of independent Cloudflare D1 clients contending across edge requests.
 
 Disposition: no source defect was established in this review, so no runtime change or policy change was made. The database constraints and transaction boundary provide a coherent fail-closed design for the reviewed paths. **Hosted independent-client D1 contention remains an explicit acceptance gate**: repository CI and local SQLite tests do not prove production isolation/scheduling behavior. Do not enable V3, release reserves, pay beneficiaries, move currency, run production migrations, merge, or deploy on the strength of this audit.
+
+
+### Owner decision and V2 held-component ledger — 2026-11-19
+
+The owner approved fulfillment of an otherwise valid sale when vertical ancestry is unverified. The full vertical component is recorded as an immutable held component; it is not treated as absent and does not create a reward or Budget Surplus destination. The horizontal component remains independently reclassifiable, with no vertical/horizontal transfer.
+
+Migration 0252 adds the V2 held-component ledger and balance view. The V2 writer inserts the held component and horizontal destinations atomically; the commit guard reconciles the two components independently; exact read-back and owner audit include the held row. The source reserve remains reserved and no payout/release is enabled.
+
+The held component has no release workflow yet. Evidence resolution must be implemented separately with immutable evidence, idempotent resolution, and an owner audit before any held amount can be distributed or reclassified. Source tests and migration chain are authored but not executed; CI remains pending. V3 remains gated.
