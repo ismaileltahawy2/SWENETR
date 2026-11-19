@@ -26,7 +26,7 @@ import {
   resolveReferralDistributionMinorShares,resolveReferralDistributionTahawyShares,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, hasEligibleHorizontalReferralChannel, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
@@ -827,7 +827,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
     if (!input.allocationId) {
       return {
         transactionAvailable: false, evidenceVerified: false,
-        horizontalReferralRuleVersion: "horizontal-referral-eligibility-legacy",
+        horizontalReferralRuleVersion: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
         horizontalReferralEligibilitySnapshotJson: null,
         horizontalReferralEligibilitySnapshotSha256: null,
         horizontalReferralEligibilityDecisions: [],
@@ -843,7 +843,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
     if (!allocation) {
       return {
         transactionAvailable: false, evidenceVerified: false,
-        horizontalReferralRuleVersion: "horizontal-referral-eligibility-legacy",
+        horizontalReferralRuleVersion: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
         horizontalReferralEligibilitySnapshotJson: null,
         horizontalReferralEligibilitySnapshotSha256: null,
         horizontalReferralEligibilityDecisions: [],
@@ -854,7 +854,11 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
         "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE order_id=? AND allocation_id=?",
       ).bind(input.order.id,input.allocationId).first<{count:number}>();
       return {
-        transactionAvailable: input.referrers.length > 0,
+        transactionAvailable: hasEligibleHorizontalReferralChannel({
+          ruleVersion: allocation.horizontal_referral_rule_version,
+          routeParticipantCount: input.referrers.length,
+          decisions: [],
+        }),
         evidenceVerified: (unexpectedRows?.count ?? 0) === 0,
         horizontalReferralRuleVersion: allocation.horizontal_referral_rule_version,
         horizontalReferralEligibilitySnapshotJson: null,
@@ -927,7 +931,11 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
         });
       }
       return {
-        transactionAvailable: input.referrers.length > 0,
+        transactionAvailable: hasEligibleHorizontalReferralChannel({
+          ruleVersion: allocation.horizontal_referral_rule_version,
+          routeParticipantCount: input.referrers.length,
+          decisions,
+        }),
         evidenceVerified: true,
         horizontalReferralRuleVersion: allocation.horizontal_referral_rule_version,
         horizontalReferralEligibilitySnapshotJson: allocation.horizontal_referral_eligibility_snapshot,
@@ -1085,7 +1093,11 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
   };
   const snapshotJson=JSON.stringify(snapshot);
   return {
-    transactionAvailable:input.referrers.length>0,
+    transactionAvailable:hasEligibleHorizontalReferralChannel({
+      ruleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      routeParticipantCount:input.referrers.length,
+      decisions,
+    }),
     evidenceVerified:true,
     horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     horizontalReferralEligibilitySnapshotJson:snapshotJson,
