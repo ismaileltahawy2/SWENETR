@@ -6925,3 +6925,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Bun is not installed in the current execution environment; the Bun suite and complete migration chain remain NOT EXECUTED.
 - Further source hardening committed since the first 0252 draft: explicit V2 policy gate on held-component inserts; held-balance read-only view; policy snapshots supplied at immutable order/allocation creation in the populated regression fixture; append-only mutation assertions; and planner validation that path IDs agree with evidence states. Related commits: 88276778ac91bacf76b0f8554d2cf36939e26249, 85ea399b7ce16e1ef21665f2bc7d20390f26af5d, 05acf32b88650e19ce3d77181fb3b40ee1b7e4ac, 803b1433bbd37348abf2e90b1e3379e87ea45b38, 8d55c3363630a443972d5d817eb8267ba5dba87a, 5bb99fa8d78c226756b499593565fe68cf3106bc, 5425262e5931e44beba622070cf9ffe62586bb0d, afeda7eed560c609f4acd3fda275bf95fa5b421a, c8c4502ee8293ab3a050bb33b4259cd8ea2b6dbd.
 - No production or live financial state changed. The held vertical component remains immutable and reserved; its future evidence-resolution/release workflow is not implemented. V3 remains gated.
+
+
+### Verification status correction — 2026-11-19 20:18 UTC
+
+- CircleCI ci/circleci: verify on source HEAD 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d is **FAILURE**, not pending. The GitHub status message provides only a generic job-failed notice; the linked CircleCI job page/API is inaccessible from the available session, so the failing step and root cause are unknown. Do not classify it as a code failure or infrastructure failure without logs.
+- GitHub Actions run 44606892836 on source commit 8eb0ced6756be22133aeeee16de2f517c06d77ec also failed before any job steps (steps empty; runner_id 0). No action logs were available.
+- Bun is not installed in this environment. The full Bun suite and complete migration chain remain NOT EXECUTED locally. CI is not green; acceptance remains blocked.
+- The owner policy is now recorded in COMMISSION-ENTITLEMENT-CORE.md, SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md, and P1-REFERRAL-SETTLEMENT-DESIGN.md. The approved behavior is independent vertical hold plus horizontal settlement, not sale blocking.
+- Latest documentation commits: 70282db9971940125b2213ad1aa58aafbc11cd1e, ad34dca9438fb07b4f15f0168fc992a1663749bc, 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d.
+- No production records, reserves, balances, payouts, deployment, or V3 activation changed. Held component resolution/release remains unimplemented and must be designed as a separate immutable workflow.
