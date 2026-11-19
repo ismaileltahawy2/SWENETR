@@ -1145,6 +1145,15 @@ for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus
   }
 done
 
+for TRIGGER in trg_budget_surplus_entries_no_replace trg_budget_surplus_tahawy_entries_no_replace; do
+  SOURCE_NO_REPLACE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$SOURCE_NO_REPLACE_SQL"
+  printf '%s' "$SOURCE_NO_REPLACE_SQL" | grep -Fq 'cannot be replaced' || {
+    echo "D1 smoke check failed: immutable original surplus source guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 for TRIGGER in \
   trg_budget_surplus_correction_cases_no_replace \
   trg_budget_surplus_correction_approvals_no_replace \
