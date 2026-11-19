@@ -787,3 +787,75 @@ test("unverified fulfillment evidence cannot be downgraded to absence for settle
     excludedPrincipalUserIds: ["merchant-1", "customer-1"],
   })).toThrow(/unverified|invalid/);
 });
+
+test("migration 0251 accepts a bound unverified V2 snapshot without creating a false absence", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE users(id TEXT PRIMARY KEY);
+      CREATE TABLE orders(
+        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
+        customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_allocations(
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL,
+        referral_tree_rule_version TEXT NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL,
+        referral_channel_rule_version TEXT NOT NULL
+      );
+    `);
+    const migrationDir = new URL("../migrations/", import.meta.url);
+    for (const name of [
+      "0248_referral_v2_vertical_fulfillment_evidence.sql",
+      "0251_referral_v2_unverified_vertical_hold.sql",
+    ]) {
+      const sql = readFileSync(new URL(name, migrationDir), "utf8");
+      applyTestMigration(db, name, sql);
+    }
+    db.exec(`
+      INSERT INTO users(id) VALUES ('merchant-1'),('customer-1');
+      INSERT INTO orders VALUES (
+        'order-1','fulfilled','merchant-1','customer-1',
+        'registration-tree-v1-child-double-parent',
+        'referral-distribution-v2-dual-vertical-independent-channels'
+      );
+      INSERT INTO commission_allocations VALUES (
+        'allocation-1','order-1','registration-tree-v1-child-double-parent',
+        'referral-distribution-v2-dual-vertical-independent-channels',
+        'referral-channel-v2-full-share-to-sole-verified-path'
+      );
+    `);
+    const unverifiedInput = {
+      ...input,
+      merchantPath: {
+        ...input.merchantPath,
+        evidence: {
+          ...input.merchantPath.evidence,
+          state: "unverified" as const,
+          source: "referral_tree_edges.role_bound.merchant",
+          authoritativeComplete: false,
+          snapshotDigest: null,
+          evidenceIds: ["partial-edge-read"],
+          beneficiaryIds: [],
+        },
+        beneficiaryIdsRootToLeaf: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+        edgeFactsRootToLeaf: [],
+      },
+    };
+    const plan = await buildReferralV2VerticalEvidenceInsertPlan(unverifiedInput);
+    if (!plan) throw new Error("expected unverified snapshot plan");
+    db.prepare(plan.sql).run(...(plan.values as never[]));
+    const stored = db.query(
+      "SELECT snapshot_json FROM commission_referral_v2_vertical_evidence_snapshots WHERE allocation_id='allocation-1'",
+    ).get() as { snapshot_json: string };
+    expect(JSON.parse(stored.snapshot_json).merchantPath.evidence.state).toBe("unverified");
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
