@@ -1762,3 +1762,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Strengthened the existing A → B → C V2 audit assertion to require the two exact horizontal attribution pairs (A credited for referring to B; B credited for referring to C), each held at the expected amount, while C remains excluded as executor.
 - This complements the D1 state assertion and prevents an aggregate-only audit from masking a wrong beneficiary path.
 - Commit: `017c0dd`. Authored, not executed locally.
+
+
+## 2026-11-19 — Deep geometric weighting / operational evidence boundary
+
+- Added a pure weighting regression for a 2,049-account chain, checking the exact (2^{2048}) BigInt weight and full pool conservation.
+- Confirmed by source inspection that V2 weighting uses BigInt powers of two with no algorithmic depth cap; separately, both ancestry readers enforce `MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES = 1024` as a fail-closed service read/CPU budget. The 1,024 limit is therefore operational, not a different commission-weight rule. It remains an explicit architecture boundary rather than being silently described as end-to-end unlimited ancestry.
+- Commit: `516b200`. Test authored, not executed. Any proposal to lift or redesign the operational read budget must preserve complete terminal evidence and protection against unbounded request cost.
