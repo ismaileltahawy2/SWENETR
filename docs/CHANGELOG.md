@@ -1,3 +1,11 @@
+## 2026-11-19 — Exact destination identity read-back scope
+
+- Extended the shared settlement verifier so every expected reclassification, vertical reward, horizontal reward, and Budget Surplus row is discoverable by its immutable expected row ID even if its parent allocation/order/reserve linkage was rewritten. Parent allocation/order/reserve scans remain in place to detect unexpected extra rows.
+- Added regression coverage for a destination row whose allocation and order links are both changed, and assertions that the verifier binds the exact expected IDs in each destination query.
+- This is a read-only integrity hardening change. It does not change referral policy, entitlement amounts, beneficiary rules, reserve states, or payout behavior.
+- Commits: `43e5969` (verifier query scope), `24ba6e7` (regressions).
+- Tests authored only; not executed in this environment.
+
 ## 2026-11-19 — Settlement read-back detects cross-linked reclassification rows
 
 - Hardened exact reclassification read-back to load rows linked by allocation, settlement, or reserve identity. This prevents a row attached to the current settlement/reserve but carrying a different allocation ID from escaping verification.
