@@ -33,14 +33,14 @@ WHEN NEW.instrument_kind='tahawy_source_pool'
              THEN s.partial_text ELSE s.sum_text END,
            CASE WHEN s.digit_pos > max(length(s.sum_text),length(i.amount)) AND s.carry=0
              THEN 0 ELSE (
-               CAST(COALESCE(NULLIF(substr(s.sum_text,length(s.sum_text)-s.digit_pos+1,1),''),'0') AS INTEGER)
-               + CAST(COALESCE(NULLIF(substr(i.amount,length(i.amount)-s.digit_pos+1,1),''),'0') AS INTEGER)
+               CAST(CASE WHEN s.digit_pos<=length(s.sum_text) THEN substr(s.sum_text,length(s.sum_text)-s.digit_pos+1,1) ELSE '0' END AS INTEGER)
+               + CAST(CASE WHEN s.digit_pos<=length(i.amount) THEN substr(i.amount,length(i.amount)-s.digit_pos+1,1) ELSE '0' END AS INTEGER)
                + s.carry
              ) / 10 END,
            CASE WHEN s.digit_pos > max(length(s.sum_text),length(i.amount)) AND s.carry=0
              THEN '' ELSE CAST((
-               CAST(COALESCE(NULLIF(substr(s.sum_text,length(s.sum_text)-s.digit_pos+1,1),''),'0') AS INTEGER)
-               + CAST(COALESCE(NULLIF(substr(i.amount,length(i.amount)-s.digit_pos+1,1),''),'0') AS INTEGER)
+               CAST(CASE WHEN s.digit_pos<=length(s.sum_text) THEN substr(s.sum_text,length(s.sum_text)-s.digit_pos+1,1) ELSE '0' END AS INTEGER)
+               + CAST(CASE WHEN s.digit_pos<=length(i.amount) THEN substr(i.amount,length(i.amount)-s.digit_pos+1,1) ELSE '0' END AS INTEGER)
                + s.carry
              ) % 10 AS TEXT) || s.partial_text END
          FROM sum_state s JOIN items i ON i.rn=s.rn
