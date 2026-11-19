@@ -30,6 +30,7 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontal
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
+import { verifyReferralSettlementMaterialization } from "../commerce/referral-settlement-materialization-verifier";
 import { buildReferralV2VerticalEvidenceInsertPlan, loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildReferralV3RoleAncestryBatchGuard } from "../commerce/referral-v3-ancestry-batch-guard";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
@@ -2496,74 +2497,6 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     idempotencyKey, attributionSnapshot, reclassifications,
     treeRewards, transactionRewards, surplusDestinations,
   } satisfies ReferralSettlementMaterialization;
-}
-
-async function verifyReferralSettlementMaterialization(
-  db: ReturnType<typeof requireDb>,
-  preview: Extract<Awaited<ReturnType<typeof loadReferralSettlementPreviewEvidence>>, { ok: true }>,
-  expected: ReferralSettlementMaterialization,
-) {
-  const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
-    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version,referral_distribution_policy_version
-      FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
-        id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
-        currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;referral_distribution_policy_version:string;
-      }>(),
-    db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
-      FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
-        destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
-      }>(),
-    db.prepare(`SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status
-      FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;allocation_id:string;order_id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
-        rule_version:string;referral_tree_rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
-      }>(),
-    db.prepare(`SELECT id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
-      FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;allocation_id:string;order_id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
-        rule_version:string;eligibility_snapshot:string;status:string;
-      }>(),
-    db.prepare(`SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key
-      FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`).bind(preview.allocationId).all<{
-        id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;reason:string;idempotency_key:string;
-      }>(),
-  ]);
-  if (!header) return false;
-  const expectedHeader = {
-    id:expected.settlementId, allocation_id:preview.allocationId, order_id:preview.orderId,
-    reserve_id:preview.reserveId, idempotency_key:expected.idempotencyKey,
-    currency:preview.internal.source.allocation_currency ?? "",
-    attribution_snapshot:expected.attributionSnapshot, status:"committed",
-    referral_tree_rule_version:expected.treeWeightingRuleVersion,
-    referral_distribution_policy_version:preview.internal.source.order_referral_distribution_policy_version,
-  };
-  const expectedReclassifications = expected.reclassifications.map((item) => ({
-    id:item.id,settlement_id:expected.settlementId,allocation_id:preview.allocationId,reserve_id:preview.reserveId,
-    component_key:item.componentKey,destination_kind:item.destinationKind,
-    destination_id:item.destinationId,amount_minor:item.amountMinor,currency:item.currency,
-    idempotency_key:item.idempotencyKey,
-  })).sort((a,b)=>a.id.localeCompare(b.id));
-  const expectedTreeRewards = expected.treeRewards.map((item) => ({
-    id:item.id,allocation_id:preview.allocationId,order_id:preview.orderId,beneficiary_user_id:item.beneficiaryUserId,child_user_id:item.childUserId,
-    depth_from_root:item.depthFromRoot,amount_minor:item.amountMinor,currency:item.currency,
-    rule_version:item.ruleVersion,referral_tree_rule_version:item.referralTreeRuleVersion,ancestry_snapshot:item.ancestrySnapshot,
-    attribution_evidence:item.attributionEvidence,status:"held",
-  })).sort((a,b)=>a.id.localeCompare(b.id));
-  const expectedTransactionRewards = expected.transactionRewards.map((item) => ({
-    id:item.id,allocation_id:preview.allocationId,order_id:preview.orderId,beneficiary_merchant_id:item.beneficiaryMerchantId,referred_to_merchant_id:item.referredToMerchantId,
-    amount_minor:item.amountMinor,currency:item.currency,rule_version:item.ruleVersion,
-    eligibility_snapshot:item.eligibilitySnapshot,status:"held",
-  })).sort((a,b)=>a.id.localeCompare(b.id));
-  const expectedSurplus = expected.surplusDestinations.map((item) => ({
-    id:item.id,allocation_id:preview.allocationId,bucket_key:"referral",amount_minor:item.amountMinor,currency:item.currency,
-    reason:item.reason,idempotency_key:item.idempotencyKey,
-  })).sort((a,b)=>a.id.localeCompare(b.id));
-  return JSON.stringify(header) === JSON.stringify(expectedHeader)
-    && JSON.stringify(reclassResult.results ?? []) === JSON.stringify(expectedReclassifications)
-    && JSON.stringify(treeResult.results ?? []) === JSON.stringify(expectedTreeRewards)
-    && JSON.stringify(transactionResult.results ?? []) === JSON.stringify(expectedTransactionRewards)
-    && JSON.stringify(surplusResult.results ?? []) === JSON.stringify(expectedSurplus);
 }
 
 /**
