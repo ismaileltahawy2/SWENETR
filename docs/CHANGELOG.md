@@ -685,3 +685,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Expanded `tests/referral-settlement-audit.test.ts` with fail-closed cases for zero/negative/unsafe held amounts, simultaneous vertical hold plus vertical reclassification, independent vertical/horizontal component-pool mismatches, and held-amount safe-integer overflow.
 - The production reconciliation implementation was not changed; the new cases exercise existing guards and define the expected conservation boundary more explicitly.
 - Tests are authored but not executed in this pass. No migration, payout, reserve release, wallet credit, production database operation, merge, or deployment occurred.
+
+
+## 2026-11-19 — Migration 0252 structural regression coverage
+
+- Added a full-migration-chain regression in `tests/referral-v2-vertical-evidence.test.ts` for the exact `migrations/0252_referral_v2_vertical_held_component_ledger.sql` contract: held-component table constraints, one-per-allocation/settlement uniqueness, balance view, evidence/policy-bound insert guard, vertical-vs-held exclusion, append-only triggers, and component-specific settlement commit guard.
+- Together with the audit tests, this adds source coverage for both pure conservation and installed SQL guard structure. The tests remain AUTHORED / NOT EXECUTED; no local Bun runtime or exact-head CI result is available in this pass.
+- No production database, historical ledger, reserve, wallet, payout, migration execution, merge, or deployment was touched.
