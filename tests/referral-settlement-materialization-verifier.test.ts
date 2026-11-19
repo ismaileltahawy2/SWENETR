@@ -102,3 +102,73 @@ test("exact read-back rejects a non-committed header or a changed policy snapsho
   expect(await verifyReferralSettlementMaterialization(makeDb({ header: { status: "preparing" } }) as never, context, materialization)).toBe(false);
   expect(await verifyReferralSettlementMaterialization(makeDb({ header: { referral_distribution_policy_version: "other-policy" } }) as never, context, materialization)).toBe(false);
 });
+
+test("exact read-back verifies horizontal merchant destinations and Budget Surplus rows independently", async () => {
+  const combined: ReferralSettlementMaterialization = {
+    ...materialization,
+    reclassifications: [
+      ...materialization.reclassifications,
+      {
+        id: "reclass-horizontal", componentKey: "transaction_referral",
+        destinationKind: "transaction_referral_reward", destinationId: "horizontal-reward",
+        amountMinor: 50, currency: "EGP", idempotencyKey: "reclass-horizontal-key",
+      },
+      {
+        id: "reclass-surplus", componentKey: "transaction_referral",
+        destinationKind: "budget_surplus", destinationId: "surplus-1",
+        amountMinor: 1, currency: "EGP", idempotencyKey: "reclass-surplus-key",
+      },
+    ],
+    transactionRewards: [{
+      id: "horizontal-reward", beneficiaryMerchantId: "merchant-referrer",
+      referredToMerchantId: "merchant-executor", amountMinor: 50, currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10", eligibilitySnapshot: '{"hop":"verified"}',
+    }],
+    surplusDestinations: [{
+      id: "surplus-1", amountMinor: 1, currency: "EGP",
+      reason: "referral_minor_unit_remainder", idempotencyKey: "surplus-key",
+    }],
+  };
+  const expectedRows = {
+    reclassifications: [
+      { id: "reclass-1", settlement_id: "settlement-1", allocation_id: "allocation-1", reserve_id: "reserve-1",
+        component_key: "referral_tree", destination_kind: "referral_tree_reward", destination_id: "tree-reward-1",
+        amount_minor: 100, currency: "EGP", idempotency_key: "reclass-key-1" },
+      { id: "reclass-horizontal", settlement_id: "settlement-1", allocation_id: "allocation-1", reserve_id: "reserve-1",
+        component_key: "transaction_referral", destination_kind: "transaction_referral_reward", destination_id: "horizontal-reward",
+        amount_minor: 50, currency: "EGP", idempotency_key: "reclass-horizontal-key" },
+      { id: "reclass-surplus", settlement_id: "settlement-1", allocation_id: "allocation-1", reserve_id: "reserve-1",
+        component_key: "transaction_referral", destination_kind: "budget_surplus", destination_id: "surplus-1",
+        amount_minor: 1, currency: "EGP", idempotency_key: "reclass-surplus-key" },
+    ],
+    transactionRewards: [{
+      id: "horizontal-reward", allocation_id: "allocation-1", order_id: "order-1",
+      beneficiary_merchant_id: "merchant-referrer", referred_to_merchant_id: "merchant-executor",
+      amount_minor: 50, currency: "EGP", rule_version: "commission-split-v2-50-20-20-10",
+      eligibility_snapshot: '{"hop":"verified"}', status: "held",
+    }],
+    surplus: [{
+      id: "surplus-1", allocation_id: "allocation-1", bucket_key: "referral",
+      amount_minor: 1, currency: "EGP", reason: "referral_minor_unit_remainder", idempotency_key: "surplus-key",
+    }],
+  };
+  expect(await verifyReferralSettlementMaterialization(
+    makeDb(expectedRows) as never, context, combined,
+  )).toBe(true);
+  expect(await verifyReferralSettlementMaterialization(
+    makeDb({
+      ...expectedRows,
+      transactionRewards: [{ ...expectedRows.transactionRewards[0], referred_to_merchant_id: "merchant-other" }],
+    }) as never,
+    context,
+    combined,
+  )).toBe(false);
+  expect(await verifyReferralSettlementMaterialization(
+    makeDb({
+      ...expectedRows,
+      surplus: [{ ...expectedRows.surplus[0], reason: "no_referral_attribution" }],
+    }) as never,
+    context,
+    combined,
+  )).toBe(false);
+});
