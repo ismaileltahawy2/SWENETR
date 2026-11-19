@@ -54,6 +54,8 @@ CREATE TABLE IF NOT EXISTS budget_surplus_correction_events (
 );
 CREATE INDEX IF NOT EXISTS idx_budget_surplus_correction_events_case
   ON budget_surplus_correction_events(case_id,created_at,id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_surplus_correction_events_once
+  ON budget_surplus_correction_events(case_id,event_type);
 
 -- A request snapshots the exact original immutable surplus entry. No cross-ledger
 -- correction, component substitution, or currency substitution is permitted.
@@ -78,6 +80,15 @@ BEGIN
   SELECT RAISE(ABORT,'Budget Surplus correction must snapshot the exact immutable source entry');
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_case_amount_within_source
+BEFORE INSERT ON budget_surplus_correction_cases
+WHEN length(NEW.correction_amount_text)>length(NEW.source_amount_text)
+ OR (length(NEW.correction_amount_text)=length(NEW.source_amount_text)
+     AND NEW.correction_amount_text>NEW.source_amount_text)
+BEGIN
+  SELECT RAISE(ABORT,'Budget Surplus correction amount cannot exceed its original source amount');
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_approval_independent
 BEFORE INSERT ON budget_surplus_correction_approvals
 WHEN NOT EXISTS (
@@ -86,6 +97,41 @@ WHEN NOT EXISTS (
 )
 BEGIN
   SELECT RAISE(ABORT,'Budget Surplus correction requires approval by an actor independent from the requester');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_approval_requires_request
+BEFORE INSERT ON budget_surplus_correction_approvals
+WHEN NOT EXISTS (
+  SELECT 1 FROM budget_surplus_correction_cases c
+  JOIN budget_surplus_correction_events e
+    ON e.case_id=c.id AND e.event_type='requested'
+   AND e.actor_user_id=c.requester_user_id
+  WHERE c.id=NEW.case_id
+)
+BEGIN
+  SELECT RAISE(ABORT,'Budget Surplus correction approval requires a recorded request event');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_request_event_actor
+BEFORE INSERT ON budget_surplus_correction_events
+WHEN NEW.event_type='requested'
+ AND NOT EXISTS (
+   SELECT 1 FROM budget_surplus_correction_cases c
+   WHERE c.id=NEW.case_id AND c.requester_user_id=NEW.actor_user_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'Budget Surplus correction request event actor must match the requester');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_approval_event_actor
+BEFORE INSERT ON budget_surplus_correction_events
+WHEN NEW.event_type='approved'
+ AND NOT EXISTS (
+   SELECT 1 FROM budget_surplus_correction_approvals a
+   WHERE a.case_id=NEW.case_id AND a.approver_user_id=NEW.actor_user_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'Budget Surplus correction approval event actor must match the independent approver');
 END;
 
 -- Exact decimal-string aggregate cap; this works for both minor-unit and
