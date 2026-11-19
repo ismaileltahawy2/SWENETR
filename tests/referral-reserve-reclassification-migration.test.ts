@@ -861,3 +861,105 @@ test("shared referral settlement writer commits the complete reserved pool in on
     db.close();
   }
 });
+
+
+test("V2 settlement commits horizontal reclassification while preserving the full unverified vertical pool as held", async () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("held-merchant", "Held Merchant", "held-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+      .run("held-product", "held-merchant", "Held Fixture", 40_000, 10);
+    const orderSnapshotColumns = `,commission_snapshot_required,commission_policy_version,
+      commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,
+      commission_payer_rule_version,commission_payer,commission_split_rule_version,
+      commission_total_minor,buyer_commission_minor,seller_commission_minor,
+      buyer_payable_total_minor,seller_net_minor`;
+    const orderSnapshotValues = `,1,'commission-policy-v4-ordinary-250bp-buyer-pays',
+      'ordinary_sale','commission-rate-v2-250bp',250,
+      'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',
+      ?,?,0,?,?`;
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       ${orderSnapshotColumns})
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      .run("held-order", "held-product", "held-merchant", "Held Customer",
+        "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
+        1_000, 1_000, 41_000, 40_000);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("held-allocation", "held-order", "commission:held-order", "EGP", 40_000, 1_000,
+        "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
+        "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
+    db.query("UPDATE orders SET status='fulfilled',referral_tree_rule_version=?,referral_distribution_policy_version=? WHERE id=?")
+      .run("registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "held-order");
+    db.query("UPDATE commission_allocations SET referral_tree_rule_version=?,referral_distribution_policy_version=? WHERE id=?")
+      .run("registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "held-allocation");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("held-reserve", "held-allocation", "referral", 400, "held_for_review");
+
+    const digest = "a".repeat(64);
+    const evidenceSnapshot = JSON.stringify({
+      attribution: {
+        merchantAncestryEvidence: { state: "unverified" },
+        customerAncestryEvidence: { state: "verified_absent" },
+      },
+    });
+    const attributionSnapshot = JSON.stringify({ evidenceSha256: digest, evidenceSnapshot });
+    const materialization = {
+      settlementId: "held-settlement",
+      treeWeightingRuleVersion: "registration-tree-v1-child-double-parent" as const,
+      idempotencyKey: "held-settlement-key",
+      attributionSnapshot,
+      reclassifications: [{
+        id: "held-horizontal-reclass",
+        componentKey: "transaction_referral" as const,
+        destinationKind: "budget_surplus" as const,
+        destinationId: "held-horizontal-surplus",
+        amountMinor: 200,
+        currency: "EGP",
+        idempotencyKey: "held-horizontal-reclass-key",
+      }],
+      treeRewards: [],
+      transactionRewards: [],
+      surplusDestinations: [{
+        id: "held-horizontal-surplus",
+        amountMinor: 200,
+        currency: "EGP",
+        reason: "no_referral_attribution" as const,
+        idempotencyKey: "held-horizontal-surplus-key",
+      }],
+      heldComponents: [{
+        id: "held-vertical-component",
+        componentKey: "referral_tree" as const,
+        amountMinor: 200,
+        currency: "EGP",
+        reason: "unverified_ancestry" as const,
+        evidenceSha256: digest,
+        idempotencyKey: "referral-held-component:held-allocation:referral_tree:" + digest,
+      }],
+    };
+    await writeReferralSettlementMaterialization(createD1BatchAdapter(db) as never, {
+      allocationId: "held-allocation",
+      orderId: "held-order",
+      reserveId: "held-reserve",
+      currency: "EGP",
+      referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
+    }, materialization);
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='held-settlement'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT component_key,amount_minor,reason,evidence_sha256 FROM commission_referral_held_components WHERE settlement_id='held-settlement'").get())
+      .toEqual({ component_key: "referral_tree", amount_minor: 200, reason: "unverified_ancestry", evidence_sha256: digest });
+    expect(db.query("SELECT component_key,amount_minor FROM commission_reserve_reclassifications WHERE settlement_id='held-settlement'").get())
+      .toEqual({ component_key: "transaction_referral", amount_minor: 200 });
+    expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='held-horizontal-surplus'").get())
+      .toEqual({ amount_minor: 200, reason: "no_referral_attribution" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='held-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 200, pending_minor: 0 });
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='held-reserve'").get())
+      .toEqual({ status: "reserved", amount_minor: 400 });
+  } finally {
+    db.close();
+  }
+});
