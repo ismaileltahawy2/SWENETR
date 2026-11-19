@@ -2274,7 +2274,7 @@ async function loadReferralSettlementPreviewEvidence(
   const channelAvailability = {
     treeAvailable:(ancestry.ok && ancestry.rootToLeafUserIds.length>0)
       || (merchantAncestry.ok && merchantAncestry.rootToLeafUserIds.length>0),
-    transactionAvailable:fulfilledJourneyHops.length>0,
+    transactionAvailable:horizontalEligibility.transactionAvailable,
     evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2
       && horizontalEligibility.evidenceVerified,
   };
