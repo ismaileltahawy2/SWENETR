@@ -918,6 +918,14 @@ test("migration 0252 installs the append-only V2 held-component ledger and compo
     expect(table!.sql).toContain("UNIQUE(allocation_id,component_key)");
     expect(table!.sql).toContain("amount_minor>0");
 
+    const settlementTable = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name=?",
+    ).get("commission_referral_settlements") as { sql: string } | null;
+    expect(settlementTable).not.toBeNull();
+    for (const column of ["allocation_id", "order_id", "reserve_id", "idempotency_key"]) {
+      expect(settlementTable!.sql).toMatch(new RegExp(column + "\\s+TEXT\\s+NOT\\s+NULL\\s+UNIQUE"));
+    }
+
     const view = db.query(
       "SELECT sql FROM sqlite_schema WHERE type='view' AND name=?",
     ).get("commission_referral_held_component_balances") as { sql: string } | null;
@@ -969,8 +977,8 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
         reason TEXT NOT NULL, status TEXT NOT NULL, amount_minor INTEGER NOT NULL
       );
       CREATE TABLE commission_referral_settlements(
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
-        reserve_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, currency TEXT NOT NULL,
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL UNIQUE, order_id TEXT NOT NULL UNIQUE,
+        reserve_id TEXT NOT NULL UNIQUE, idempotency_key TEXT NOT NULL UNIQUE, currency TEXT NOT NULL,
         attribution_snapshot TEXT NOT NULL, status TEXT NOT NULL, committed_at TEXT,
         referral_tree_rule_version TEXT NOT NULL, referral_distribution_policy_version TEXT NOT NULL
       );
