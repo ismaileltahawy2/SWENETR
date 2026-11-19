@@ -168,6 +168,17 @@ describe("Budget Surplus linked correction ledger", () => {
       .toThrow(/events cannot be deleted/);
   });
 
+  test("rejects non-canonical leading-zero source amount snapshots", () => {
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries
+        (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+      VALUES ('noncanonical-source','allocation-1','association','0500','EGP',
+        'legacy malformed amount snapshot','noncanonical-source-key')
+    `).run();
+    expect(() => request("noncanonical-case","tahawy","noncanonical-source","0500","100"))
+      .toThrow(/CHECK constraint failed/);
+  });
+
   test("rejects source snapshot substitution and completion without reversal", () => {
     expect(() => request("bad-source","cash_minor","cash-source","501","10"))
       .toThrow(/exact immutable source entry/);
