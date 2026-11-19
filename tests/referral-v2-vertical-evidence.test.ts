@@ -746,3 +746,44 @@ test("migration 0249 freezes horizontal reward identity and eligibility evidence
     db.close();
   }
 });
+
+test("unverified fulfillment evidence cannot be downgraded to absence for settlement", async () => {
+  const unverifiedInput = {
+    ...input,
+    merchantPath: {
+      ...input.merchantPath,
+      evidence: {
+        ...input.merchantPath.evidence,
+        state: "unverified" as const,
+        source: "referral_tree_edges.role_bound.merchant",
+        authoritativeComplete: false,
+        snapshotDigest: null,
+        evidenceIds: ["partial-edge-read"],
+        beneficiaryIds: [],
+      },
+      beneficiaryIdsRootToLeaf: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+      edgeFactsRootToLeaf: [],
+    },
+  };
+  const snapshot = await buildReferralV2VerticalEvidenceInsertPlan(unverifiedInput);
+  expect(snapshot).not.toBeNull();
+  expect(JSON.parse(snapshot!.expected.snapshot_json).merchantPath.evidence.state).toBe("unverified");
+  expect(() => buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 1000,
+    referralTreeShareMinor: 1000,
+    transactionReferralShareMinor: 0,
+    ancestry: {
+      ok: false, reason: "invalid_ancestry",
+      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+    },
+    merchantAncestry: {
+      ok: false, reason: "invalid_ancestry",
+      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+    },
+    fulfilledJourneyHops: [],
+    treeWeightingRuleVersion: input.treeRuleVersion,
+    excludedPrincipalUserIds: ["merchant-1", "customer-1"],
+  })).toThrow(/unverified|invalid/);
+});
