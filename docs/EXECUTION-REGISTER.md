@@ -6988,3 +6988,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Verification boundary remains: the 0254 SQL trigger passed isolated SQLite execution for a 39-digit exact-cap case and cumulative over-cap rejection. The focused Bun test, complete migration chain, authenticated Worker/RPC tests, and true D1 concurrency tests are NOT EXECUTED.
 - Commits: `12dfbcad5d3d8ef7ab1a0736a074f56c6cdfbee8` (spec reconciliation), `1c6d1f2dc4ab1148c71303cac4e29efe587ad437` (changelog).
 - **Next:** verify request/approval retry and partial-batch recovery contracts against the SQL event guards, especially whether the approval retry path can ever report a completed case with an incomplete or mismatched set of return legs.
+
+
+### Follow-up — database-enforced compensation completion completeness (2026-11-19)
+
+- The API retry/read-back review traced the completion event to migration 0184. Its event-order trigger required an approval and at least one return row, but did not prove that every positive instrument leg was present before marking the case completed. The current API batches all rows atomically, but the SQL lifecycle itself was weaker than the accepted accounting contract.
+- Added migration 0255. A completed event now requires the exact claim reversal, an independent matching approval actor, the exact TAHAWY return, a cash return exactly when the case cash amount is positive, no cash row for a zero-cash case, and an exact return-row count. The existing per-return guard continues to validate each return's amount, mechanism, source and destination.
+- Added tests/tahawy-compensation-completion-legs.test.ts for incomplete cash-backed rejection, full two-leg acceptance, zero-cash acceptance, and missing-reversal rejection. Isolated SQLite execution confirmed incomplete rejection and complete two-leg acceptance. Bun tests and full migration-chain execution remain NOT EXECUTED.
+- Commits: af95c0839fc775784e32255c7f37d182b73ab9f9 (migration), 284ba8f9468919a6bb8cf09a0fff0b37741d7bad (test), cf1ce7f4c1f733be5cc7b46bc384ba8aa1cbba96 (changelog), 42ae788cd44d3cafcf5c4aea7e02e0caf04138ec (spec update).
+- Verification: 0255 trigger SQL exercised in isolated SQLite; incomplete case rejected and complete cash-backed case accepted. No Bun suite, full ordered migration chain, authenticated Worker/RPC run, or D1 concurrency run is claimed.
+- No live migration, payout, wallet credit, TAHAWY issuance, Budget Surplus posting, reserve release, merge, or deployment occurred.
+- Next: continue source-to-ledger reconciliation of the compensation request and approval retry paths, including case/approval idempotency collisions and cashless V3 source handling; then refresh CI against the exact final HEAD.
