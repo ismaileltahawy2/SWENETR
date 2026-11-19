@@ -266,6 +266,13 @@ export function buildReferralSettlementDestinations(
   }
   const treeRewardTotal = treeRewards.reduce((sum, item) => sum + item.amountMinor, 0);
   const transactionRewardTotal = transactionRewards.reduce((sum, item) => sum + item.amountMinor, 0);
+  const verticalEvidenceUnverified = input.merchantAncestryEvidence?.state === "unverified"
+    || input.customerAncestryEvidence?.state === "unverified";
+  if ((verticalEvidenceUnverified && input.plan.referralTreeShareMinor > 0
+      && input.plan.treeHeldMinor !== input.plan.referralTreeShareMinor)
+    || (!verticalEvidenceUnverified && input.plan.treeHeldMinor !== 0)) {
+    throw new TypeError("unverified vertical evidence must hold the entire independent vertical pool");
+  }
   const heldComponents: ReferralHeldComponentDestination[] = input.plan.treeHeldMinor > 0
     ? [{
         componentKey: "referral_tree",
