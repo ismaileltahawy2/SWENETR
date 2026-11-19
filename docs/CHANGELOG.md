@@ -794,3 +794,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Migrations 0258 and 0259 complete the correction guard sequence: explicit no-replace immutability, followed by net accounting that recognizes only terminally completed reversals. The focused correction migration test file now contains 13 authored cases, plus 4 authored exact TAHAWY net-calculation cases; none has been run with Bun.
 
 - Requester status read now exposes the reversal amount only when the matching owner-attributed terminal `reversed` event exists; an incomplete approval/reversal row remains in the approved/in-review state with no completed amount displayed.
+
+- Added migration 0260 to protect the original cash and TAHAWY Budget Surplus source rows themselves from SQLite `INSERT OR REPLACE`, complementing their existing update/delete immutability triggers. Added source-row replacement regression coverage and local D1 smoke checks.
