@@ -3188,6 +3188,7 @@ export const getOwnerLegacyOrderCommissionSnapshotGapPreview = createServerFn({ 
  * or role-based dashboards.
  */
 export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
