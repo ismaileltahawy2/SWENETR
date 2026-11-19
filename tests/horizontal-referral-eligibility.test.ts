@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import {
   evaluateHorizontalReferralEligibility,
+  hasEligibleHorizontalReferralChannel,
   HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+  LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
   MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS,
   REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL,
   resolveEligibleHorizontalRouteReferrers,
@@ -251,4 +253,61 @@ test("horizontal beneficiary resolver rejects gaps in route hop indexes", () => 
       eligibility: eligibleHorizontalInput,
     }],
   })).toThrow();
+});
+
+
+test("horizontal channel availability requires at least one eligible prior merchant", () => {
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 2,
+    decisions: [
+      { eligible: false },
+      { eligible: false },
+    ],
+  })).toBe(false);
+
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 2,
+    decisions: [
+      { eligible: false },
+      { eligible: true },
+    ],
+  })).toBe(true);
+});
+
+test("horizontal channel availability fails closed on incomplete or unknown current evidence", () => {
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 2,
+    decisions: [{ eligible: true }],
+  })).toBe(false);
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: "unknown-horizontal-policy",
+    routeParticipantCount: 1,
+    decisions: [{ eligible: true }],
+  })).toBe(false);
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 1,
+    decisions: [{ eligible: "yes" as never }],
+  })).toBe(false);
+});
+
+test("legacy horizontal allocations preserve route-presence semantics only without current decision rows", () => {
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 1,
+    decisions: [],
+  })).toBe(true);
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 0,
+    decisions: [],
+  })).toBe(false);
+  expect(hasEligibleHorizontalReferralChannel({
+    ruleVersion: LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+    routeParticipantCount: 1,
+    decisions: [{ eligible: true }],
+  })).toBe(false);
 });
