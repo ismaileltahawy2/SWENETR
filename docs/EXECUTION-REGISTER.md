@@ -7057,3 +7057,17 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - Added local-only D1 smoke checks for the complete 0256 correction schema and effective trigger bodies to `scripts/test-d1-local.sh`. The script verifies all correction tables/triggers plus exact-source, approved-event, arbitrary-precision cumulative-cap, and terminal completion guards after the full ordered migration chain. It remains unexecuted.
 - Tightened approval replay identity: both the pre-existing approval path and ambiguous D1 batch read-back now require the original approval idempotency key in addition to owner identity, reason, exact source snapshot, reversal, and terminal event. Different-key concurrent retries are not reported as replays.
+
+
+### 2026-11-20 — Net Budget Surplus pool reconciliation (0257)
+
+- Found and closed an accounting integration gap: before this change, approved reversals were visible in the correction ledger but existing allocation cap triggers still counted the gross original Budget Surplus amount.
+- Added migration `0257_budget_surplus_reversal_pool_conservation.sql`.
+  - Creates `budget_surplus_cash_net_by_allocation_bucket`, subtracting exact linked cash reversal amounts from immutable source rows.
+  - Rebuilds 14 cash allocation cap triggers (referral rewards, transaction referrals, reserves, Association rewards/reserves, and Budget Surplus inserts/updates) to use net cash surplus rather than gross source entries.
+  - Rebuilds both TAHAWY Association cap triggers to compare gross rewards + source surplus against the allocation pool + approved linked reversals using arbitrary-precision digit-by-digit decimal-string addition.
+- Owner ledger API exposes cash net totals from the view and TAHAWY net totals from `calculateTahawyNetTotals`, an isolated BigInt-only calculator. Noncanonical values and negative net totals fail closed. Developer UI displays net totals without floating-point conversion.
+- Added focused tests for exact 39-digit TAHAWY net subtraction, separate allocation/component/currency grouping, malformed/negative net rejection, exact partial cash pool release, and exact one-unit TAHAWY capacity release. Correction migration fixture now applies both 0256 and 0257.
+- Extended `scripts/test-d1-local.sh` to verify the 0256 correction tables/guards and 0257 net cash view/TAHAWY cap trigger bodies after the complete local migration chain. The harness remains strictly test-only and uses `--local`.
+- Commits include 0257 migration `541a5ea9921fda46eb75e0552bfe035e60d2c09b`, cash view currency grouping `c8545c09ead74bff14a85221990cbeadaad66f5a`, net calculator `57cec21673adff0bacaa4f325b50f62bf922e075`, exact calculator tests `a65a75817c5fad0a9b633678ef3dd295d2a983cf`, API integration `1725ee4191578d4dfb289f16445cefe1e91f36c5`, owner UI net totals `fd81595b22bcc1b0668b3a8d6971953d0630fdaa`, and D1 smoke coverage `75477ae9fbab80846d1284d3335e0308a313a8da`.
+- **Verification status:** tests are authored but not run; full D1 chain, shell syntax check, Bun suite, Worker/RPC authorization, and true D1 concurrency are NOT EXECUTED. No production migration, live correction, payout, transfer, wallet credit, merge, or deployment occurred.
