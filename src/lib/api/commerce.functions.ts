@@ -4840,10 +4840,10 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     }
 
     const existingApproval = await db.prepare(
-      "SELECT id,approver_user_id,approval_reason FROM budget_surplus_correction_approvals WHERE case_id=? LIMIT 1",
-    ).bind(data.caseId).first<{id:string;approver_user_id:string;approval_reason:string}>();
+      "SELECT id,approver_user_id,approval_reason,idempotency_key FROM budget_surplus_correction_approvals WHERE case_id=? LIMIT 1",
+    ).bind(data.caseId).first<{id:string;approver_user_id:string;approval_reason:string;idempotency_key:string}>();
     if (existingApproval) {
-      if (existingApproval.approver_user_id===actor.id && existingApproval.approval_reason===data.approvalReason) {
+      if (existingApproval.approver_user_id===actor.id && existingApproval.approval_reason===data.approvalReason && existingApproval.idempotency_key===data.idempotencyKey) {
         const reversal = await db.prepare(
           "SELECT r.id FROM budget_surplus_correction_cases c JOIN budget_surplus_correction_approvals a ON a.case_id=c.id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE c.id=? AND a.approver_user_id=? AND a.approval_reason=? AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text LIMIT 1",
         ).bind(data.caseId,actor.id,data.approvalReason).first<{id:string}>();
@@ -4883,9 +4883,9 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
       ]);
     } catch {
       const persisted = await db.prepare(
-        "SELECT a.approver_user_id,a.approval_reason,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' WHERE a.case_id=? LIMIT 1",
-      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
-      if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
+        "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' WHERE a.case_id=? LIMIT 1",
+      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;approval_idempotency_key:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
+      if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.approval_idempotency_key===data.idempotencyKey && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
         return { ok: true as const, replayed: true, caseId: data.caseId, reversalId: persisted.reversal_id };
       }
       return { ok: false as const, code: "approval_conflict" as const, message: "لم يمكن إثبات اكتمال الاعتماد والقيد العكسي؛ أوقف إعادة المحاولة لحين تدقيق السجل." };
