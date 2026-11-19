@@ -967,6 +967,10 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
       .toEqual({ status: "committed" });
     expect(db.query("SELECT component_key,amount_minor,reason,evidence_sha256 FROM commission_referral_held_components WHERE settlement_id='held-settlement'").get())
       .toEqual({ component_key: "referral_tree", amount_minor: 200, reason: "unverified_ancestry", evidence_sha256: digest });
+    expect(() => db.query("UPDATE commission_referral_held_components SET amount_minor=199 WHERE id='held-vertical-component'").run())
+      .toThrow(/held referral component facts are immutable/);
+    expect(() => db.query("DELETE FROM commission_referral_held_components WHERE id='held-vertical-component'").run())
+      .toThrow(/held referral component facts are append-only/);
     expect(db.query("SELECT component_key,amount_minor FROM commission_reserve_reclassifications WHERE settlement_id='held-settlement'").get())
       .toEqual({ component_key: "transaction_referral", amount_minor: 200 });
     expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='held-horizontal-surplus'").get())
