@@ -6796,3 +6796,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added SQLite tests covering all protected fields and the allowed horizontal status transition; added both triggers to `scripts/test-d1-local.sh` required-trigger checks.
 - Commits: `9aa2f90`, `bc725bc`, `1e0b9a9`.
 - Migration/tests/smoke assertions authored, NOT EXECUTED and NOT DEPLOYED. No financial rows changed.
+
+### 2026-11-19 — V2 referral attribution guard reassignment-boundary correction
+
+- Review of migration 0249 found a boundary defect: each attribution trigger checked only `OLD.allocation_id`. A reward moved from a legacy allocation to a V2 allocation while changing its beneficiary/evidence could therefore evade the new V2 attribution guard.
+- Corrected both vertical and horizontal trigger predicates to inspect both `OLD.allocation_id` and `NEW.allocation_id`; the existing separate allocation-identity guard remains responsible for allocation reassignment by itself.
+- Added `tests/referral-reward-attribution-facts-immutable.test.ts` covering protected V2 vertical/horizontal identity and evidence fields, reassignment crossing into/out of V2, permitted amount/status updates, and legacy-row compatibility.
+- Commits: migration correction `9327615`; focused regression `8b2c8d8`.
+- Tests are authored, **NOT EXECUTED** in this workflow. CircleCI `ci/circleci: verify` for regression commit `8b2c8d8` is **PENDING**; no pass claim.
+- No production rows, reserves, balances, rewards, payouts, historical snapshots, or hosted database state were changed.
+- Status: SOURCE DEFECT IDENTIFIED / MIGRATION CORRECTED / REGRESSION AUTHORED / NOT EXECUTED / CI PENDING.
