@@ -1,3 +1,10 @@
+## 2026-11-19 — Unbounded geometric-weight arithmetic regression
+
+- Added a pure V2 weighting regression that distributes a finite pool across a 2,049-account ancestry and verifies the 2^2048 BigInt weight and exact pool conservation.
+- This verifies that the weighting/apportionment policy does not impose a depth ceiling. It does **not** remove the separate 1,024-edge operational evidence-loader budget, which fails closed when a complete ancestry cannot be proven within that service budget.
+- No policy identifier, order snapshot, payout, or production behavior changed.
+- Commit: `516b200`. Test authored; not executed.
+
 ## 2026-11-19 — Multi-hop horizontal owner-audit identity assertions
 
 - Strengthened the existing A → B → C V2 Worker/D1 owner-audit case to verify both persisted beneficiary/referred-to merchant pairs, held amounts, and held status, in addition to the separate horizontal component conservation checks.
