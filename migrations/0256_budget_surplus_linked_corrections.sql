@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS budget_surplus_correction_cases (
   allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
   component_key TEXT NOT NULL,
   currency TEXT NOT NULL,
-  source_amount_text TEXT NOT NULL CHECK (length(source_amount_text)>0 AND source_amount_text NOT GLOB '*[^0-9]*'),
+  source_amount_text TEXT NOT NULL CHECK (length(source_amount_text)>0 AND source_amount_text NOT GLOB '*[^0-9]*' AND source_amount_text NOT GLOB '0*'),
   correction_amount_text TEXT NOT NULL CHECK (length(correction_amount_text)>0 AND correction_amount_text NOT GLOB '*[^0-9]*' AND correction_amount_text NOT GLOB '0*'),
   requester_user_id TEXT NOT NULL,
   request_reason TEXT NOT NULL CHECK (length(trim(request_reason))>=10),
