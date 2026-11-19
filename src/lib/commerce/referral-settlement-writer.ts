@@ -43,6 +43,15 @@ export type ReferralSettlementMaterialization = {
     reason: "no_referral_attribution" | "referral_minor_unit_remainder";
     idempotencyKey: string;
   }>;
+  heldComponents: Array<{
+    id: string;
+    componentKey: "referral_tree";
+    amountMinor: number;
+    currency: string;
+    reason: "unverified_ancestry";
+    evidenceSha256: string;
+    idempotencyKey: string;
+  }>;
 };
 
 export type ReferralSettlementMaterializationWriteContext = {
@@ -71,6 +80,12 @@ export async function writeReferralSettlementMaterialization(
         materialization.idempotencyKey, context.currency, materialization.attributionSnapshot,
         materialization.treeWeightingRuleVersion, context.referralDistributionPolicyVersion,
       ),
+    ...materialization.heldComponents.map((item) => db.prepare(`INSERT INTO commission_referral_held_components
+      (id,settlement_id,allocation_id,reserve_id,component_key,amount_minor,currency,reason,evidence_sha256,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(
+        item.id, materialization.settlementId, context.allocationId, context.reserveId,
+        item.componentKey, item.amountMinor, item.currency, item.reason, item.evidenceSha256, item.idempotencyKey,
+      )),
     ...materialization.reclassifications.map((item) => db.prepare(`INSERT INTO commission_reserve_reclassifications
       (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
       VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(
