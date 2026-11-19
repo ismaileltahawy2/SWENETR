@@ -1145,6 +1145,19 @@ for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus
   }
 done
 
+for TRIGGER in \
+  trg_budget_surplus_correction_cases_no_replace \
+  trg_budget_surplus_correction_approvals_no_replace \
+  trg_budget_surplus_correction_reversals_no_replace \
+  trg_budget_surplus_correction_events_no_replace; do
+  NO_REPLACE_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$NO_REPLACE_GUARD_SQL"
+  printf '%s' "$NO_REPLACE_GUARD_SQL" | grep -Fq 'cannot be replaced' || {
+    echo "D1 smoke check failed: append-only correction evidence guard $TRIGGER does not block replacement" >&2
+    exit 1
+  }
+done
+
 for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surplus_tahawy_association_pool_cap; do
   TAHAWY_NET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TAHAWY_NET_CAP_SQL"
