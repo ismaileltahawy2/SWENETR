@@ -1,3 +1,11 @@
+## 2026-11-19 — Branch-scoped registration-tree writer inventory
+
+- Audited tracked API entrypoints: `placeOrder` is the only current-branch order INSERT and snapshots geometric V1 plus distribution-policy V2; fulfillment copies the stored order version into the allocation; V3 enrollment and settlement writers consume/persist their source snapshot version.
+- Confirmed migration 0161 accepts V1/V2 and enforces immutable version linkage but does not restrict new inserts to V1.
+- Did not add a database V1-only guard: older deployed Workers, Trade-primary source and branch parity are not yet verified, so a guard could break compatibility. The current writer remains covered by a source-contract test.
+- Recorded the audit scope and decision in architecture inventory Section 11.46. Commit: ebd7f8f.
+- No production code, migration, database, historical snapshot, reserve, reward or payout changed.
+
 ## 2026-11-19 — Local D1 smoke checks cover standard V2 dual-path evidence guards
 
 - Extended `scripts/test-d1-local.sh` to verify migration 0248's two-role immutable snapshot table, order/allocation/principal/policy binding, required evidence payload fields, and insert/update/delete guard bodies.
