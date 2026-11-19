@@ -696,7 +696,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 ## 2026-11-19 — Held settlement atomic rollback and ambiguous-ack replay
 
-- Updated `writeReferralSettlementMaterialization` to handle an ambiguous D1 batch result fail-closed: after a batch error it accepts success only if `verifyReferralSettlementMaterialization` confirms the exact persisted header, component rows, destinations, evidence snapshot, and committed state. If read-back is unavailable, incomplete, or conflicting, the original write error is preserved.
+- Confirmed and regression-tested the owner API's existing ambiguous-batch recovery boundary: after a batch error, `materializeOwnerReferralEntitlements` accepts success only if `verifyReferralSettlementMaterialization` confirms the exact persisted header, component rows, destinations, evidence snapshot, and committed state. The low-level writer remains a single atomic batch primitive; retry/read-back policy stays at the owner API boundary.
 - Extended the migration 0252 integration regression to cover a rejected held-component insert rolling back the entire batch, a committed batch whose acknowledgement is lost, exact replay without duplicate rows, and rejection of a conflicting replay payload.
 - **Verification:** source changes and test fixture were reviewed in the branch. Tests are AUTHORED / NOT EXECUTED. CircleCI status for the recorded head remains pending; no passing CI result is claimed.
 - No reserve release, payout, wallet credit, Budget Surplus transfer, production database mutation, merge, or deployment occurred.
