@@ -1738,6 +1738,6 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 ## 2026-11-19 — V2 Worker/D1 lost-ack lifecycle regression
 
 - **Correction to earlier checkpoint:** the existing `scripts/test-http-rpc-security.mjs` already includes a real built-Worker + isolated local-D1 authenticated lifecycle for V2 owner preview, materialization, concurrent exact-once creation/replay, and owner audit. The remaining gap was specifically a first-materialization dropped-ack replay on the same V2 vertical case.
-- **Authored change:** `ec8a7ec` extends that case through owner evidence preview → first materialization whose completed response is discarded → replay returning the committed result → owner audit confirming conservation and held-only financial boundaries.
-- **Execution:** not executed in this environment. CircleCI's prior status on `d3e0d16` was failure; the available status endpoint did not expose logs. A new run is expected for the latest code commit; do not infer success until its result is observed.
+- **Authored change:** `a39f566` extends that case through owner evidence preview → first materialization whose completed response is discarded → replay returning the committed result → owner audit confirming conservation and held-only financial boundaries.
+- **Execution:** not executed in this environment. CircleCI's prior status on `d3e0d16` was failure; the available status endpoint did not expose logs. The new run for `a39f566` is pending at the observed check status; no GitHub Actions run is associated with this commit. Do not infer success until CircleCI completes.
 - **Scope:** isolated local test database only. No production migration, deployment, V3 activation, reserve release, payout, or live-currency movement.
