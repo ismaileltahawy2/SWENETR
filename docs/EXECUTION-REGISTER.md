@@ -6776,9 +6776,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - No production code, schema, migration or financial state changed.
 ### 2026-11-19 — V2 snapshot-to-writer and held-reserve reconciliation regression
 
-- Extended the SQLite edge-reversal path through the production `writeReferralSettlementMaterialization` function using an in-memory adapter and minimal writer-contract tables.
-- Verified committed header and exact held reward persistence, unchanged reserved source reserve, aggregate reconciliation against persisted rows, atomic rollback after an injected reward-write failure occurring after header/reclassification inserts, and duplicate-batch rejection.
-- Commits: `7f266fa`, `f44c488`. Test authored, NOT EXECUTED. This is not full migration-backed D1/API lifecycle coverage.
+- Extended the SQLite edge-reversal path through the production `writeReferralSettlementMaterialization` function using an in-memory SQLite database with the actual selected ledger/evidence migrations 0087, 0122, 0123, 0155, 0161, 0246, 0247 and 0248.
+- Verified committed header and exact held reward persistence, unchanged reserved source reserve, aggregate reconciliation against persisted rows, atomic rollback on a second valid allocation after an injected reward-write failure occurring after header/reclassification inserts, and duplicate-batch rejection.
+- Commits: `7f266fa`, `f44c488`, `716fe40`, `4865fb1`. Test authored, NOT EXECUTED. This is selected-migration SQLite coverage, not full migration-chain/API lifecycle coverage.
 - No production code, schema, migration or financial state changed.
 ### 2026-11-19 — Current verification pointer after V2 lifecycle regression expansion
 
