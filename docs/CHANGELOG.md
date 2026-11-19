@@ -787,3 +787,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Isolated verification completed in the available container: the new TAHAWY BigInt calculator compiles with TypeScript 5.8.3 targeting ES2022 and passes direct Node checks for 39-digit subtraction, negative-net rejection, and noncanonical-value rejection. The added D1 smoke-check shell block passes `bash -n`; this does not validate the entire harness or run D1.
 
 - Request and owner-approval UI now retain each operation's UUID idempotency key across ambiguous network retries, clearing it only after a confirmed success or when the request payload/review reason changes. This prevents an uncertain response from turning a retry into a second logical request or a different approval attempt.
+
+- Added migration 0259: net cash and TAHAWY pool accounting now recognize a reversal only after its matching terminal `reversed` event exists and is attributed to the independent approver. An approval plus reversal row without terminal completion does not release allocation capacity or reduce the displayed net surplus. Added regression cases for both ledgers and D1 smoke assertions.
+- UI now preserves request/approval idempotency keys across ambiguous network retries, preventing a retry from silently becoming a new logical operation.
