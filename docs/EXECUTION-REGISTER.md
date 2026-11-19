@@ -6825,3 +6825,16 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - This is a storage/service-budget alignment, not a policy depth limit: geometric weights remain uncapped by policy; paths beyond the explicit operational evidence-read budget remain unverified and fail closed.
 - Migration and tests are authored but **NOT EXECUTED** in the repository's Bun runtime; no CI pass is claimed. No production database or financial records were modified.
 - Status: SOURCE MISMATCH IDENTIFIED / FORWARD MIGRATION AUTHORED / REGRESSION AUTHORED / NOT EXECUTED / NOT DEPLOYED.
+
+
+### 2026-11-19 — Existing V2 settlement writer/replay source audit
+
+- Re-inspected the active V2 planner, destination projection, fulfillment-time dual-role evidence snapshot, settlement writer, exact materialization read-back verifier, aggregate reserve audit, and their SQLite regression coverage.
+- Confirmed the V2 planner keeps the vertical and horizontal referral components independently conserved. An absent vertical role path is resolved only inside the vertical pool; horizontal eligibility does not absorb it. The horizontal executor remains excluded by the destination projection.
+- Confirmed `tests/referral-v2-vertical-evidence.test.ts` exercises the existing V2 path from immutable merchant/customer fulfillment evidence through the versioned planner and destination projection into the atomic `writeReferralSettlementMaterialization` batch. It verifies exact persisted header/reward/reclassification read-back, held-reserve conservation, injected mid-batch rollback, duplicate-write rejection, and successful read-back after a simulated lost acknowledgement.
+- The replay contract is fail-closed: a duplicate batch is rejected by uniqueness/append-only constraints; the caller must then verify the exact previously committed materialization before treating the retry as complete. No blind second posting is permitted by the tested path.
+- The evidence loader reads the immutable V2 fulfillment snapshot and validates its digest; it does not reconstruct ancestry from subsequently changed live referral edges. The regression specifically reverses a live edge after fulfillment and confirms the original captured beneficiary remains the destination.
+- Scope limitation: this is a source review plus an authored SQLite regression, not evidence that Bun ran it in this session. The test's settlement fixture is intentionally minimal; it does not prove a hosted D1/API request lifecycle or production deployment.
+- Exact branch HEAD at audit: `e583eba15bca1992935992d3c1bbdf3af84ae698`. CircleCI `ci/circleci: verify` is **PENDING**; GitHub Actions workflow runs returned none for this commit. Bun tests remain **NOT EXECUTED** here.
+- No source code, schema, migration, financial row, reserve, balance, payout, production database, or deployment setting changed in this audit. Documentation-only record.
+- Status: V2 PLANNER/WRITER/READ-BACK SOURCE-REVIEWED / SQLITE REGRESSION PRESENT BUT NOT EXECUTED / CI PENDING / NOT DEPLOYED.
