@@ -46,14 +46,14 @@ The requester and approver must be different identities. The owner-only server c
 
 ## 6. Net accounting and reconciliation
 
-Migration 0257 integrates approved reversals into the originating allocation-pool conservation guards.
+Migration 0257 integrates approved reversals into the originating allocation-pool conservation guards; migration 0259 restricts that effect to cases with a persisted terminal `reversed` event.
 
-- Cash minor-unit cap triggers read `budget_surplus_cash_net_by_allocation_bucket`, which subtracts exact linked cash reversals from each immutable source row. Cash arithmetic remains within the pre-existing safe-integer ceiling.
-- TAHAWY Association pool guards compare (rewards + original TAHAWY surplus) against (allocation pool + approved linked TAHAWY reversals), using digit-by-digit decimal-string addition. No SQLite INTEGER/REAL cast is used.
+- Cash minor-unit cap triggers read `budget_surplus_cash_net_by_allocation_bucket`, which subtracts only terminally completed, independently approved cash reversals from each immutable source row. Cash arithmetic remains within the pre-existing safe-integer ceiling.
+- TAHAWY Association pool guards compare (rewards + original TAHAWY surplus) against (allocation pool + terminally completed, independently approved TAHAWY reversals), using digit-by-digit decimal-string addition. No SQLite INTEGER/REAL cast is used.
 - The owner ledger exposes cash net totals from the SQL view and TAHAWY net totals calculated with JavaScript `BigInt`. The UI renders these exact strings separately from original entries and reversal history.
 - A reversal therefore reduces the net surplus booking and returns only its approved amount to the originating allocation's unallocated capacity for future valid accounting allocation. This is not a release of an existing held reserve and does not create a wallet credit, payout, transfer, conversion, or new surplus entry.
 - Any malformed or negative TAHAWY net result fails closed and prevents the net total from being displayed as valid.
 
 ## 7. Verification gates
 
-Migration 0257 (net pool conservation), migration 0258 (no-replace immutability), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
+Migration 0257 (net pool conservation), migration 0258 (no-replace immutability), migration 0259 (terminal-completion-only netting), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
