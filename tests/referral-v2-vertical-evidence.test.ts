@@ -469,7 +469,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         return {
           bind(...next: unknown[]) { values = next; return this; },
           async first<T>() { return (db.query(sql).get(...(values as never[])) as T | null) ?? null; },
-          async all<T>() { return { results: db.query(sql).all(...(values as never[]) as T[]) }; },
+          async all<T>() { return { results: db.query(sql).all(...(values as never[])) as T[] }; },
         };
       },
     };
