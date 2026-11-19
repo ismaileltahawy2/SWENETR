@@ -1109,10 +1109,11 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
       .get()).toEqual({ count: 0 });
 
-    // Two owner requests race from the same empty read. The first database
-    // batch commits but loses its acknowledgement; the second collides with
-    // the unique settlement key. Both requests may report success only after
-    // exact persisted read-back of the one committed payload.
+    // Start two write attempts together. This in-memory SQLite adapter
+    // serializes each transaction body synchronously: the first commits but
+    // loses its acknowledgement, and the second hits the unique settlement
+    // key. This proves ambiguous-ack/duplicate-replay read-back behavior; it
+    // does not simulate true concurrent D1 transaction interleaving.
     loseNextBatchAcknowledgement = true;
     const attemptOwnerMaterialization = async () => {
       let batchFailed = false;
