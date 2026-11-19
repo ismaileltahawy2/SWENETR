@@ -6978,3 +6978,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - **Verification:** SQL trigger exercised in isolated SQLite with exact 39-digit equality and over-cap rejection. Bun tests and full ordered migration chain remain NOT EXECUTED. CI must be refreshed against the new documentation HEAD; no green status is claimed.
 - No Budget Surplus posting, TAHAWY issuance, wallet credit, cash payout, reserve release, live migration, merge, or deployment occurred.
 - **Next:** inspect the V3 compensation execution writer boundary (if any) and verify atomic reversal + all positive return legs, retry/read-back, and terminal source handling against the now-complete database cap. Do not infer that the workflow is executable merely because its ledger schema exists.
+
+
+### Follow-up — compensation API and specification reconciliation (2026-11-19)
+
+- Inspected `src/lib/api/commerce.functions.ts` around `loadTahawyV3CompensationSource`, `requestMyTahawyAggregationCompensation`, and `approveOwnerTahawyAggregationCompensation`. The request path is beneficiary-authenticated and source-snapshot-bound; the approval path uses the configured owner binding, revalidates the full source snapshot, and batches approval + exact claim reversal + positive cash/TAHAWY return legs + completion event. Retry recovery checks the completed event, approval identity/key, return rows, and reversal row before reporting a repeated success.
+- The source/API implementation existed before this pass; the previous specification header and implementation-gate wording were stale. Updated `docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md` to mark schema/API implementation present while keeping runtime verification explicitly pending.
+- No additional API behavior was changed. No payout, wallet credit, FX conversion, TAHAWY issuance, reserve release, or Budget Surplus posting is enabled by this reconciliation.
+- Verification boundary remains: the 0254 SQL trigger passed isolated SQLite execution for a 39-digit exact-cap case and cumulative over-cap rejection. The focused Bun test, complete migration chain, authenticated Worker/RPC tests, and true D1 concurrency tests are NOT EXECUTED.
+- Commits: `12dfbcad5d3d8ef7ab1a0736a074f56c6cdfbee8` (spec reconciliation), `1c6d1f2dc4ab1148c71303cac4e29efe587ad437` (changelog).
+- **Next:** verify request/approval retry and partial-batch recovery contracts against the SQL event guards, especially whether the approval retry path can ever report a completed case with an incomplete or mismatched set of return legs.
