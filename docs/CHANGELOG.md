@@ -761,3 +761,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Final SQL lifecycle hardening: a reversal row now also requires the matching independent `approved` lifecycle event to exist first, preventing direct writers from inserting reversal evidence before the approval event. Added a focused regression case for this ordering.
 - Refined owner UI feedback to preserve confirmed approval success when only the subsequent ledger refresh fails.
+
+- Added an authenticated account-scoped read endpoint and requester-side status table so users can follow only their own correction requests after submission. Requesters cannot inspect other accounts' cases or access the owner ledger.
+- Request submission confirmation is preserved if the follow-up status-list refresh fails; the UI reports the refresh limitation separately.
