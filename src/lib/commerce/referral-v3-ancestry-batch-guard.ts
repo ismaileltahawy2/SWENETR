@@ -143,7 +143,7 @@ export function buildReferralV3RoleAncestryBatchGuard(
     : "SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE 0";
 
   const rootRows = roots.map(() => "SELECT ?,?");
-  const rootCte = rootRows.join(" UNION ALL ");
+  const rootCte = rootRows.length ? rootRows.join(" UNION ALL ") : "SELECT NULL,NULL WHERE 0";
   const rootValues = roots.flatMap((root) => [root.id, root.role]);
 
   const principalRows = [...principals.entries()].map(() => "SELECT ?,?");
