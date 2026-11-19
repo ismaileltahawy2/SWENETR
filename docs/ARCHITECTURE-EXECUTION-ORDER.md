@@ -1461,3 +1461,6 @@ The owner-approved behavior is now encoded as a separate append-only V2 held-com
 The owner settlement writer inserts the held component and horizontal destinations in the same atomic batch. The exact read-back verifier includes the held component row; the owner audit reports reclassifiedMinor, heldMinor, totalAccountedMinor, and component-level totals. The source reserve remains reserved; no payout, cash movement, or reserve release is enabled. The held component is immutable pending a separately designed and authorized evidence-resolution/release workflow.
 
 Migration 0252 and regression tests are authored but NOT EXECUTED. Acceptance remains blocked on exact-head CI and runtime migration/test evidence. V3 remains gated.
+
+
+Verification refresh (2026-11-19 20:13 UTC): exact source HEAD c8c4502ee8293ab3a050bb33b4259cd8ea2b6dbd has CircleCI pending. GitHub Actions fails before job steps start (empty steps, runner_id 0); no test logs were available. Bun and full migration-chain execution remain unavailable/not executed. Migration 0252 also exposes a read-only held-component balance view. The held component is immutable and reserved; a future evidence-resolution/release workflow remains a separate unimplemented item.
