@@ -1,3 +1,9 @@
+## 2026-11-19 — V2 snapshot-to-planner regression
+
+- Extended the SQLite post-fulfillment edge-reversal regression to pass the immutable dual-role snapshot readback into the existing consolidated versioned settlement planner.
+- The test asserts that a reversed live edge does not erase or redirect the original merchant beneficiary, that the customer path remains verified-absent, and that the referral pool is conserved.
+- Commit: `a8435f1`. Test authored, not executed; no production or financial state changed.
+
 ## 2026-11-19 — Branch-scoped registration-tree writer inventory
 
 - Audited tracked API entrypoints: `placeOrder` is the only current-branch order INSERT and snapshots geometric V1 plus distribution-policy V2; fulfillment copies the stored order version into the allocation; V3 enrollment and settlement writers consume/persist their source snapshot version.
