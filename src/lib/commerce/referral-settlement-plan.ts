@@ -89,6 +89,10 @@ function buildReferralSettlementPlanForVersion(
   if (hasMerchantPath !== hasCustomerPath) {
     throw new TypeError("consolidated vertical settlement requires both merchant and customer ancestry inputs");
   }
+  if (!hasMerchantPath && (input.merchantPathEvidenceState !== undefined
+    || input.customerPathEvidenceState !== undefined)) {
+    throw new TypeError("role-bound vertical evidence states require both consolidated ancestry paths");
+  }
 
   let treeRewards: ReferralSettlementPlan["treeRewards"];
   let treeSurplusMinor: number;
@@ -96,10 +100,16 @@ function buildReferralSettlementPlanForVersion(
   if (hasMerchantPath && hasCustomerPath) {
     const merchantIds = input.verifiedMerchantRootToLeafUserIds!;
     const customerIds = input.verifiedCustomerRootToLeafUserIds!;
+    const merchantState = input.merchantPathEvidenceState
+      ?? (merchantIds.length > 0 ? "verified_present" : "verified_absent");
+    const customerState = input.customerPathEvidenceState
+      ?? (customerIds.length > 0 ? "verified_present" : "verified_absent");
+    if ((merchantState === "verified_present") !== (merchantIds.length > 0)
+      || (customerState === "verified_present") !== (customerIds.length > 0)) {
+      throw new TypeError("vertical ancestry identities must agree with their authoritative evidence states");
+    }
     const vertical = resolveReferralSubpathMinorShares(
-      referralTreeShareMinor,
-      input.merchantPathEvidenceState ?? (merchantIds.length > 0 ? "verified_present" : "verified_absent"),
-      input.customerPathEvidenceState ?? (customerIds.length > 0 ? "verified_present" : "verified_absent"),
+      referralTreeShareMinor, merchantState, customerState,
     );
     const merchantDistribution = distributeRegistrationReferralMinor(
       vertical.merchantShareMinor, merchantIds, treeWeightingRuleVersion,
