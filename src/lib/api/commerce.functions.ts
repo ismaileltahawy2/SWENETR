@@ -2251,10 +2251,12 @@ async function loadReferralSettlementPreviewEvidence(
 
   const ancestry = loadedAncestry.customer;
   const merchantAncestry = loadedAncestry.merchant;
-  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
+  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution"
+    && loadedAncestry.customerResult?.evidence.state !== "unverified") {
     return { ok:false as const,reason:ancestry.reason };
   }
-  if (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution") {
+  if (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution"
+    && loadedAncestry.merchantResult?.evidence.state !== "unverified") {
     return { ok:false as const,reason:merchantAncestry.reason };
   }
   const horizontalReferrers = fulfilledJourneyHops.length>0
