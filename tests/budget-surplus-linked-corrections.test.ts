@@ -49,6 +49,8 @@ beforeEach(() => {
     "../migrations/0258_budget_surplus_correction_no_replace_guards.sql"), "utf8"));
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0259_budget_surplus_only_completed_reversals.sql"), "utf8"));
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0260_budget_surplus_source_no_replace_guards.sql"), "utf8"));
 });
 
 afterEach(() => db.close());
@@ -291,6 +293,25 @@ describe("Budget Surplus linked correction ledger", () => {
         (id,case_id,event_type,actor_user_id)
       VALUES ('new-request-event','replace-protected','requested','reviewer')
     `).run()).toThrow(/cannot be replaced/);
+  });
+
+  test("blocks INSERT OR REPLACE against immutable original cash and TAHAWY surplus sources", () => {
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('cash-source','allocation-1','referral',499,'EGP',
+        'no_referral_attribution','replacement-cash-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+        (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+      VALUES ('tahawy-source','allocation-1','association','999','EGP',
+        'fractional_settlement_remainder','replacement-tahawy-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='cash-source'").get())
+      .toEqual({ amount_minor: 500 });
+    expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='tahawy-source'").get())
+      .toEqual({ amount_tahawy:"100000000000000000000000000000000000000" });
   });
 
   test("rejects source snapshot substitution and completion without reversal", () => {
