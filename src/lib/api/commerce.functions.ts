@@ -4817,11 +4817,11 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
         return { ok: false as const, code: "idempotency_conflict" as const, message: "مفتاح الاعتماد مستخدم لعملية مختلفة." };
       }
       const completed = await db.prepare(
-        "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' WHERE r.case_id=? LIMIT 1",
-      ).bind(data.caseId).first<{id:string}>();
+        "SELECT r.id FROM budget_surplus_correction_cases c JOIN budget_surplus_correction_approvals a ON a.case_id=c.id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE c.id=? AND a.idempotency_key=? AND a.approver_user_id=? AND a.approval_reason=? AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text LIMIT 1",
+      ).bind(data.caseId,data.idempotencyKey,actor.id,data.approvalReason).first<{id:string}>();
       return completed
         ? { ok: true as const, replayed: true, caseId: data.caseId, reversalId: completed.id }
-        : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد سابق دون اكتمال مثبت؛ يلزم تدقيق السجل قبل أي إعادة محاولة." };
+        : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد سابق دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل قبل أي إعادة محاولة." };
     }
 
     const attempts = await incrementRateLimit(db, "budget-surplus-correction-approve:" + actor.id);
@@ -4844,11 +4844,11 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     if (existingApproval) {
       if (existingApproval.approver_user_id===actor.id && existingApproval.approval_reason===data.approvalReason) {
         const reversal = await db.prepare(
-          "SELECT id FROM budget_surplus_correction_reversal_entries WHERE case_id=? LIMIT 1",
-        ).bind(data.caseId).first<{id:string}>();
+          "SELECT r.id FROM budget_surplus_correction_cases c JOIN budget_surplus_correction_approvals a ON a.case_id=c.id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE c.id=? AND a.approver_user_id=? AND a.approval_reason=? AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text LIMIT 1",
+        ).bind(data.caseId,actor.id,data.approvalReason).first<{id:string}>();
         return reversal
           ? { ok: true as const, replayed: true, caseId: data.caseId, reversalId: reversal.id }
-          : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد دون قيد عكسي مكتمل؛ يلزم تدقيق السجل." };
+          : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل." };
       }
       return { ok: false as const, code: "already_approved" as const, message: "طلب التصحيح سبق اعتماده بواسطة اعتماد مستقل آخر." };
     }
