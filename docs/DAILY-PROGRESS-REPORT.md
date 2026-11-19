@@ -1718,3 +1718,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Remaining P0: invoke the actual authenticated server-function lifecycle against an isolated local D1/Worker test binding. Do not mistake this populated SQLite domain regression for that full API acceptance.
 
 - Added verifier regressions for horizontal referred-to merchant identity and Budget Surplus reason identity; commit `f7ed799`. Authored only; not executed.
+
+- Hardened exact reclassification verification to include rows linked by allocation, settlement, or reserve, then added a regression for a matching settlement/reserve row with a mismatched allocation ID. Commits `0a85907` and `8f14274`. Authored, not executed.
