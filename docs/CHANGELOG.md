@@ -1,3 +1,9 @@
+## 2026-11-19 — Settlement preview consumes verified horizontal availability
+
+- Closed the remaining preview-path bypass: the owner settlement preview now consumes the eligibility resolver's verified `transactionAvailable` result rather than inferring availability from the mere presence of fulfilled journey hops.
+- This keeps the same eligibility semantics across fulfillment-time channel selection and later V1 fallback preview/reconciliation; V2 independent pools remain unchanged.
+- Commit: `feaa205`. Test coverage is authored in the horizontal eligibility suite; execution remains pending.
+
 ## 2026-11-19 — Horizontal channel availability requires eligible beneficiaries
 
 - Corrected V2-era horizontal eligibility plumbing so a persisted route with prior hops is not treated as an available reward channel when every prior merchant fails the three-sale / stockout-entitlement eligibility rules.
