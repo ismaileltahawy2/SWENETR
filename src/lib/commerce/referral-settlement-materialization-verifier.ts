@@ -22,8 +22,9 @@ export async function verifyReferralSettlementMaterialization(
   const treeRewardIds = expected.treeRewards.map((item) => item.id);
   const transactionRewardIds = expected.transactionRewards.map((item) => item.id);
   const surplusIds = expected.surplusDestinations.map((item) => item.id);
+  const heldComponentIds = expected.heldComponents.map((item) => item.id);
   const placeholders = (ids: readonly string[]) => ids.length ? ids.map(() => "?").join(",") : "NULL";
-  const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
+  const [header, reclassResult, treeResult, transactionResult, surplusResult, heldComponentResult] = await Promise.all([
     db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version,referral_distribution_policy_version
       FROM commission_referral_settlements WHERE allocation_id=?`).bind(context.allocationId).first<{
         id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
@@ -43,6 +44,13 @@ export async function verifyReferralSettlementMaterialization(
       FROM transaction_referral_rewards WHERE allocation_id=? OR order_id=? OR id IN (${placeholders(transactionRewardIds)}) ORDER BY id`).bind(context.allocationId, context.orderId, ...transactionRewardIds).all<{
         id:string;allocation_id:string;order_id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
         rule_version:string;eligibility_snapshot:string;status:string;
+      }>(),
+    db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,amount_minor,currency,reason,evidence_sha256,idempotency_key
+      FROM commission_referral_held_components
+      WHERE allocation_id=? OR settlement_id=? OR reserve_id=? OR id IN (${placeholders(heldComponentIds)}) ORDER BY id`)
+      .bind(context.allocationId, expected.settlementId, context.reserveId, ...heldComponentIds).all<{
+        id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree";
+        amount_minor:number;currency:string;reason:"unverified_ancestry";evidence_sha256:string;idempotency_key:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key
       FROM budget_surplus_entries WHERE (allocation_id=? AND bucket_key='referral') OR id IN (${placeholders(surplusIds)}) ORDER BY id`).bind(context.allocationId, ...surplusIds).all<{
@@ -78,9 +86,15 @@ export async function verifyReferralSettlementMaterialization(
     id:item.id,allocation_id:context.allocationId,bucket_key:"referral",amount_minor:item.amountMinor,currency:item.currency,
     reason:item.reason,idempotency_key:item.idempotencyKey,
   })).sort((a,b)=>a.id.localeCompare(b.id));
+  const expectedHeldComponents = expected.heldComponents.map((item) => ({
+    id:item.id,settlement_id:expected.settlementId,allocation_id:context.allocationId,reserve_id:context.reserveId,
+    component_key:item.componentKey,amount_minor:item.amountMinor,currency:item.currency,
+    reason:item.reason,evidence_sha256:item.evidenceSha256,idempotency_key:item.idempotencyKey,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
   return JSON.stringify(header) === JSON.stringify(expectedHeader)
     && JSON.stringify(reclassResult.results ?? []) === JSON.stringify(expectedReclassifications)
     && JSON.stringify(treeResult.results ?? []) === JSON.stringify(expectedTreeRewards)
     && JSON.stringify(transactionResult.results ?? []) === JSON.stringify(expectedTransactionRewards)
+    && JSON.stringify(heldComponentResult.results ?? []) === JSON.stringify(expectedHeldComponents)
     && JSON.stringify(surplusResult.results ?? []) === JSON.stringify(expectedSurplus);
 }
