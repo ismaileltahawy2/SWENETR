@@ -217,8 +217,7 @@ test("migration 0248 applies after the complete migration chain and installs V2 
     ).get("trg_referral_v2_vertical_evidence_no_delete") as {name:string} | null;
     expect(deleteGuard?.name).toBe("trg_referral_v2_vertical_evidence_no_delete");
     const table = db.query(
-      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots'",
-    ).get() as {sql:string};
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots'",    ).get() as {sql:string};
     expect(table.sql).toContain("UNIQUE");
     expect(table.sql).toContain("json_valid(snapshot_json)");
     const snapshotCount = db.query(
@@ -437,8 +436,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         beneficiaryUserId: treeReward.beneficiaryUserId,
         childUserId: treeReward.childUserId,
         depthFromRoot: treeReward.depthFromRoot,
-        amountMinor: treeReward.amountMinor,
-        currency: "EGP",
+        amountMinor: treeReward.amountMinor,        currency: "EGP",
         ruleVersion: "commission-split-v2-50-20-20-10",
         referralTreeRuleVersion: treeReward.referralTreeRuleVersion,
         ancestrySnapshot: treeReward.ancestrySnapshot,
@@ -657,8 +655,7 @@ test("V2 snapshot rejects a cyclic path even when each edge is individually well
 test("migration 0248 accepts edge provenance distinct from the order weighting rule", async () => {
   const db = new Database(":memory:");
   try {
-    db.exec("PRAGMA foreign_keys = ON");
-    db.exec(`
+    db.exec("PRAGMA foreign_keys = ON");    db.exec(`
       CREATE TABLE users (id TEXT PRIMARY KEY);
       CREATE TABLE orders (
         id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
@@ -897,8 +894,7 @@ test("V2 snapshot loader retains unverified state and never upgrades it to verif
     merchantId: input.merchantId,
     customerId: input.customerId,
     treeRuleVersion: input.treeRuleVersion,
-    distributionPolicyVersion: input.distributionPolicyVersion,
-  });
+    distributionPolicyVersion: input.distributionPolicyVersion,  });
   expect(loaded?.customer.evidence.state).toBe("unverified");
   expect(loaded?.customer.evidence.authoritativeComplete).toBe(false);
   expect(loaded?.customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");
@@ -937,8 +933,7 @@ test("migration 0252 installs the append-only V2 held-component ledger and compo
       "trg_commission_referral_held_components_immutable",
       "trg_commission_referral_held_components_no_delete",
       "trg_commission_referral_reclassification_excludes_held_component",
-    ]);
-    const insertGuard = triggers.find((trigger) => trigger.name === "trg_commission_referral_held_component_insert_guard")!;
+    ]);    const insertGuard = triggers.find((trigger) => trigger.name === "trg_commission_referral_held_component_insert_guard")!;
     expect(insertGuard.sql).toContain("referral-distribution-v2-dual-vertical-independent-channels");
     expect(insertGuard.sql).toContain("unverified");
     expect(insertGuard.sql).toContain("referral_tree_share_minor=NEW.amount_minor");
@@ -949,6 +944,155 @@ test("migration 0252 installs the append-only V2 held-component ledger and compo
     expect(commitGuard?.sql).toContain("referral_tree_share_minor");
     expect(commitGuard?.sql).toContain("transaction_referral_share_minor");
     expect(commitGuard?.sql).toContain("referral_share_minor");
+  } finally {
+    db.close();
+  }
+});
+
+test("migration 0252 commits a held vertical pool alongside a separately reclassified horizontal reward", async () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE orders(id TEXT PRIMARY KEY, status TEXT NOT NULL);
+      CREATE TABLE commission_allocations(
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL, rule_version TEXT NOT NULL,
+        currency TEXT NOT NULL, referral_share_minor INTEGER NOT NULL,
+        referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL,
+        referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_reserves(
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        reason TEXT NOT NULL, status TEXT NOT NULL, amount_minor INTEGER NOT NULL
+      );
+      CREATE TABLE commission_referral_settlements(
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        reserve_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, currency TEXT NOT NULL,
+        attribution_snapshot TEXT NOT NULL, status TEXT NOT NULL, committed_at TEXT,
+        referral_tree_rule_version TEXT NOT NULL, referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_reserve_reclassifications(
+        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
+        reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, destination_kind TEXT NOT NULL,
+        destination_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
+      CREATE TABLE referral_tree_rewards(
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL
+      );
+      CREATE TABLE transaction_referral_rewards(
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL
+      );
+      CREATE TABLE budget_surplus_entries(
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL
+      );
+    `);
+    applyTestMigration(
+      db,
+      "0252_referral_v2_vertical_held_component_ledger.sql",
+      readFileSync(new URL("../migrations/0252_referral_v2_vertical_held_component_ledger.sql", import.meta.url), "utf8"),
+    );
+    const evidenceSha256 = "a".repeat(64);
+    const policy = "referral-distribution-v2-dual-vertical-independent-channels";
+    db.exec(`
+      INSERT INTO orders(id,status) VALUES ('order-held-horizontal','fulfilled');
+      INSERT INTO commission_allocations(
+        id,order_id,rule_version,currency,referral_share_minor,referral_tree_share_minor,
+        transaction_referral_share_minor,referral_distribution_policy_version
+      ) VALUES (
+        'allocation-held-horizontal','order-held-horizontal','commission-split-v2-50-20-20-10',
+        'EGP',400,200,200,'${policy}'
+      );
+      INSERT INTO commission_reserves(
+        id,allocation_id,bucket_key,reason,status,amount_minor
+      ) VALUES (
+        'reserve-held-horizontal','allocation-held-horizontal','referral','held_for_review','reserved',400
+      );
+    `);
+    const materialization = {
+      settlementId: "settlement-held-horizontal",
+      treeWeightingRuleVersion: "registration-tree-v1-child-double-parent" as const,
+      idempotencyKey: "settlement-held-horizontal-idempotency",
+      attributionSnapshot: JSON.stringify({
+        evidenceSha256,
+        evidenceSnapshot: {
+          attribution: {
+            merchantAncestryEvidence: { state: "unverified" },
+            customerAncestryEvidence: { state: "verified_absent" },
+          },
+        },
+      }),
+      reclassifications: [{
+        id: "reclass-horizontal-held",
+        componentKey: "transaction_referral" as const,
+        destinationKind: "transaction_referral_reward" as const,
+        destinationId: "horizontal-reward-held",
+        amountMinor: 200,
+        currency: "EGP",
+        idempotencyKey: "reclass-horizontal-held-idempotency",
+      }],
+      treeRewards: [],
+      transactionRewards: [{
+        id: "horizontal-reward-held",
+        beneficiaryMerchantId: "merchant-referrer",
+        referredToMerchantId: "merchant-executor",
+        amountMinor: 200,
+        currency: "EGP",
+        ruleVersion: "commission-split-v2-50-20-20-10",
+        eligibilitySnapshot: "{}",
+      }],
+      surplusDestinations: [],
+      heldComponents: [{
+        id: "held-vertical-component",
+        componentKey: "referral_tree" as const,
+        amountMinor: 200,
+        currency: "EGP",
+        reason: "unverified_ancestry" as const,
+        evidenceSha256,
+        idempotencyKey: "referral-held-component:allocation-held-horizontal:referral_tree:" + evidenceSha256,
+      }],
+    };
+    const writerDb = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        return {
+          bind(...next: unknown[]) { values = next; return this; },
+          run() { return db.query(sql).run(...(values as never[])); },
+        };
+      },
+      async batch(statements: Array<{ run(): unknown }>) {
+        db.transaction(() => statements.map((statement) => statement.run()))();
+      },
+    };
+    const context = {
+      allocationId: "allocation-held-horizontal",
+      orderId: "order-held-horizontal",
+      reserveId: "reserve-held-horizontal",
+      currency: "EGP",
+      referralDistributionPolicyVersion: policy,
+    };
+    await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id=?")
+      .get(materialization.settlementId)).toEqual({ status: "committed" });
+    expect(db.query("SELECT component_key,amount_minor FROM commission_referral_held_components")
+      .get()).toEqual({ component_key: "referral_tree", amount_minor: 200 });
+    expect(db.query("SELECT component_key,amount_minor FROM commission_reserve_reclassifications")
+      .get()).toEqual({ component_key: "transaction_referral", amount_minor: 200 });
+    expect(() => db.exec(`
+      INSERT INTO commission_reserve_reclassifications(
+        id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+        destination_id,amount_minor,currency,idempotency_key
+      ) VALUES (
+        'forbidden-vertical-reclass','settlement-held-horizontal','allocation-held-horizontal',
+        'reserve-held-horizontal','referral_tree','budget_surplus','surplus-1',200,'EGP','forbidden'
+      )
+    `)).toThrow(/already held/);
+    expect(() => db.exec("UPDATE commission_referral_held_components SET amount_minor=1"))
+      .toThrow(/immutable/);
+    expect(() => db.exec("DELETE FROM commission_referral_held_components"))
+      .toThrow(/append-only/);
   } finally {
     db.close();
   }
