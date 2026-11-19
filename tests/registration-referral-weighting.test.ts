@@ -60,6 +60,17 @@ describe("versioned registration-referral weighting", () => {
     expect(registrationTreeWeights(1024, 1025, REGISTRATION_TREE_RULE_V1)).toBe(1n << 1024n);
   });
 
+  test("geometric weighting and bigint apportionment continue beyond the operational ancestry-read budget", () => {
+    const depth = 2048;
+    expect(registrationTreeWeights(depth, depth + 1, REGISTRATION_TREE_RULE_V1)).toBe(1n << 2048n);
+    const ids = Array.from({ length: depth + 1 }, (_, index) => `deep-user-${index}`);
+    const result = distributeRegistrationReferralMinor(depth + 1, ids, REGISTRATION_TREE_RULE_V1);
+    expect(result.shares).toHaveLength(depth + 1);
+    expect(result.shares[depth]?.weight).toBe(1n << 2048n);
+    expect(result.shares.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(depth + 1);
+    expect(result.undistributedMinor).toBe(0);
+  });
+
   test("retains final and historical algorithms as distinct immutable identifiers", () => {
     expect(REGISTRATION_TREE_RULE_V1).not.toBe(REGISTRATION_TREE_RULE_V2);
   });
