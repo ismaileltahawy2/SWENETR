@@ -6768,3 +6768,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Commit: `a8435f1`.
 - Test authored, NOT EXECUTED. This is snapshot→planner integration, not yet a full API preview→atomic writer→replay→owner-audit integration test.
 - No production code, schema, migration or financial state changed.
+### 2026-11-19 — V2 snapshot-derived destination payload is checked
+
+- Extended the post-fulfillment edge-reversal SQLite test through `buildReferralSettlementDestinations`, asserting the exact merchant beneficiary, executing child, depth, tree rule, amount and immutable ancestry snapshot IDs.
+- Verified destination construction conserves the full referral share.
+- Commit: `f05ae2d`. Test authored, NOT EXECUTED; atomic D1 writer, readback, retry and owner audit remain outside this integration test.
+- No production code, schema, migration or financial state changed.
