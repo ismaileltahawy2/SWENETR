@@ -6789,3 +6789,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - All newly authored and prior planner/D1 tests remain NOT EXECUTED in this workflow. Do not infer pass status from source commits or pending CI.
 - The test uses minimal writer-contract SQLite tables; full migration-backed API preview→materialization→retry→owner-audit integration remains open.
 - No production data or financial state was modified.
+### 2026-11-19 — V2 reward identity/evidence immutability hardening
+
+- Audit found that existing V2 reward guards did not freeze beneficiary IDs, child/referred-to principal, depth, commission rule label or ancestry/eligibility evidence snapshots.
+- Added migration `0249_referral_reward_attribution_facts_immutable.sql` with separate vertical and horizontal reward identity guards; amount/reclassification and held→paid status paths remain unaffected.
+- Added SQLite tests covering all protected fields and the allowed horizontal status transition; added both triggers to `scripts/test-d1-local.sh` required-trigger checks.
+- Commits: `9aa2f90`, `bc725bc`, `1e0b9a9`.
+- Migration/tests/smoke assertions authored, NOT EXECUTED and NOT DEPLOYED. No financial rows changed.
