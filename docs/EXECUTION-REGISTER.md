@@ -7044,3 +7044,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Bun suite, full ordered D1 migration chain, authenticated Worker/RPC integration, and true D1 concurrency/rollback remain NOT EXECUTED. No live financial correction, production migration, wallet credit, payout, transfer, merge, or deployment occurred.
 
 - Additional lifecycle invariant: migration 0256 now requires the exact independent `approved` event before a reversal row can be inserted, not merely the approval record. The test fixture covers rejection of reversal-before-approved-event ordering. Owner UI now distinguishes confirmed approval from a failed follow-up ledger refresh.
+
+- Completed the requester-side feedback loop with `getMyBudgetSurplusCorrectionRequests`, an authenticated account-scoped reader filtering strictly by `requester_user_id`, and a UI table showing only the signed-in account's request status and linked reversal amount. Request confirmation is retained if the follow-up status refresh fails. No requester access to the owner ledger was added.
