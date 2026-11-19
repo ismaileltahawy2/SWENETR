@@ -122,6 +122,23 @@ describe("Budget Surplus linked correction ledger", () => {
       .toThrow(/exceed the exact remaining amount/);
   });
 
+  test("rejects reversal insertion before the approved lifecycle event", () => {
+    request("reversal-order","cash_minor","cash-source","500","10");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('approval-order','reversal-order','owner',
+        'independent approval recorded before reversal','approval-order-key')
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,
+         currency,amount_text,idempotency_key)
+      VALUES ('reversal-order-row','reversal-order','cash_minor','cash-source',
+        'allocation-1','referral','EGP','10','reversal-order-key')
+    `).run()).toThrow(/exceed the exact remaining amount|lack independent approval/);
+  });
+
   test("requires a request event before approval and keeps correction evidence append-only", () => {
     db.query(`
       INSERT INTO budget_surplus_correction_cases
