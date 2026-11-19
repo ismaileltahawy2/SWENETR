@@ -5,6 +5,12 @@ export interface ReferralSettlementAuditReclassification {
   amount_minor: number;
 }
 
+export interface ReferralSettlementAuditHeldComponent {
+  component_key: "referral_tree";
+  amount_minor: number;
+  reason: "unverified_ancestry";
+}
+
 export interface ReferralSettlementAuditReserve {
   amount_minor: number;
   status: string;
@@ -17,9 +23,12 @@ export interface ReferralSettlementAuditReward {
 export interface HeldReferralSettlementReconciliation {
   conserved: true;
   reclassifiedMinor: number;
+  heldMinor: number;
+  totalAccountedMinor: number;
   byComponent: {
     referralTree: number;
     transactionReferral: number;
+    heldVertical: number;
   };
 }
 
@@ -30,12 +39,16 @@ export interface HeldReferralSettlementReconciliation {
  */
 export function reconcileHeldReferralSettlement(input: {
   expectedReferralShareMinor: number;
+  expectedReferralTreeShareMinor?: number;
+  expectedTransactionReferralShareMinor?: number;
   reserve: ReferralSettlementAuditReserve;
   reclassifications: readonly ReferralSettlementAuditReclassification[];
+  heldComponents?: readonly ReferralSettlementAuditHeldComponent[];
   treeRewards: readonly ReferralSettlementAuditReward[];
   transactionRewards: readonly ReferralSettlementAuditReward[];
 }): HeldReferralSettlementReconciliation | null {
   const { expectedReferralShareMinor, reserve, reclassifications, treeRewards, transactionRewards } = input;
+  const heldComponents = input.heldComponents ?? [];
   if (!Number.isSafeInteger(expectedReferralShareMinor) || expectedReferralShareMinor < 0
     || !Number.isSafeInteger(reserve.amount_minor) || reserve.amount_minor < 0
     || reserve.amount_minor !== expectedReferralShareMinor
@@ -47,6 +60,7 @@ export function reconcileHeldReferralSettlement(input: {
 
   let referralTree = 0;
   let transactionReferral = 0;
+  let heldVertical = 0;
   for (const row of reclassifications) {
     if (!Number.isSafeInteger(row.amount_minor) || row.amount_minor < 0) return null;
     if (row.component_key === "referral_tree") referralTree += row.amount_minor;
@@ -55,11 +69,26 @@ export function reconcileHeldReferralSettlement(input: {
     if (!Number.isSafeInteger(referralTree) || !Number.isSafeInteger(transactionReferral)) return null;
   }
 
+  for (const row of heldComponents) {
+    if (row.component_key !== "referral_tree" || row.reason !== "unverified_ancestry"
+      || !Number.isSafeInteger(row.amount_minor) || row.amount_minor <= 0) return null;
+    heldVertical += row.amount_minor;
+    if (!Number.isSafeInteger(heldVertical)) return null;
+  }
+  if (heldVertical > 0 && referralTree > 0) return null;
   const reclassifiedMinor = referralTree + transactionReferral;
-  if (!Number.isSafeInteger(reclassifiedMinor) || reclassifiedMinor !== reserve.amount_minor) return null;
+  const totalAccountedMinor = reclassifiedMinor + heldVertical;
+  if (!Number.isSafeInteger(reclassifiedMinor) || !Number.isSafeInteger(totalAccountedMinor)
+    || totalAccountedMinor !== reserve.amount_minor) return null;
+  if (input.expectedReferralTreeShareMinor !== undefined
+    && referralTree + heldVertical !== input.expectedReferralTreeShareMinor) return null;
+  if (input.expectedTransactionReferralShareMinor !== undefined
+    && transactionReferral !== input.expectedTransactionReferralShareMinor) return null;
   return {
     conserved: true,
     reclassifiedMinor,
-    byComponent: { referralTree, transactionReferral },
+    heldMinor: heldVertical,
+    totalAccountedMinor,
+    byComponent: { referralTree, transactionReferral, heldVertical },
   };
 }
