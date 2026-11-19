@@ -7103,3 +7103,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Isolated Python SQLite check verified that the 0261 canonical amount predicates reject both a leading-zero TAHAWY source amount and a leading-zero Association reward amount. This checks predicate behavior only; migration 0261 and the full ordered D1 chain remain unexecuted.
 
 - Added a legacy-data regression case: after seeding a leading-zero TAHAWY Association surplus row as pre-existing data, both subsequent TAHAWY surplus inserts and Association reward inserts must fail closed until the malformed source is reconciled. This covers the legacy-row predicates in migration 0261, not just rejection of new malformed values.
+
+- Isolated Python SQLite predicate check verified that once a malformed legacy TAHAWY source exists, both subsequent valid surplus inserts and valid Association reward inserts fail closed. This is an isolated guard-predicate check; full migration 0261 and D1 runtime remain pending.
