@@ -3,7 +3,7 @@
 - Corrected the earlier progress wording: `scripts/test-http-rpc-security.mjs` already runs against the built Worker with an isolated local D1 database and already exercises authenticated owner preview, V2 materialization, concurrent create/replay, and read-only owner audit. The lifecycle was present; the remaining gap was a deterministic dropped-ack case for the first V2 vertical materialization on that same path.
 - Extended the positive vertical fixture to run owner evidence preview → initial materialization with response headers received but acknowledgement body discarded → authenticated materialization replay → owner audit. Assertions require the exact held tree beneficiary, conserved referral share, and the unchanged reserved/held/no-payout financial boundary.
 - The existing D1/Worker script remains a test harness only; it does not activate V3 or touch hosted/production data. This new regression is authored, not executed in this environment.
-- Commit: `ec8a7ec`.
+- Commit: `a39f566`.
 
 ## 2026-11-19 — Owner V2 referral settlement transport contract
 
