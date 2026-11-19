@@ -640,3 +640,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Corrected the V2 settlement register after following the current owner API call sites: owner-only materialization and audit commands do invoke the atomic writer and exact persisted read-back verifier. Deterministic allocation/evidence-derived identities support the caller's replay check; SQLite regression source covers rollback, duplicate rejection, and lost-ack read-back.
 - Isolated the remaining policy/runtime mismatch: V2 currently blocks fulfillment on unverified vertical ancestry, while the documented policy says the vertical pool is held rather than treated as absent. The choice between blocking the sale and fulfilling with the full vertical pool held remains a human policy gate; no funds may cross into the horizontal pool.
 - Exact HEAD `b18c233c332662b62d70f3a09dc7d76bb13caabf` has CircleCI pending. Bun suite not executed. No production/financial state changed; V3 remains gated.
+
+
+## 2026-11-19 — Owner-approved V2 unverified vertical hold
+
+- Approved behavior: complete an otherwise valid sale when vertical ancestry cannot be verified, but preserve that path as `unverified` and keep its entitlement held. Never reinterpret it as absent, create a reward/surplus destination from it, or move its value to the horizontal pool.
+- Added forward migration 0251, updated the V2 fulfillment snapshot builder and same-batch ancestry guard, and retained an explicit `unverified_ancestry` settlement rejection. Regression source covers one/both unverified paths and populated SQLite insertion.
+- Conservative limitation: the current aggregate referral reserve and atomic writer hold the full 40% referral reserve while vertical evidence is unresolved. Horizontal remains independently identified and is not transferred, but cannot yet settle alone. A separate reserve-ledger change is required to enable horizontal-only settlement safely.
+- Tests authored, not executed. No production or live financial state changed; V3 remains gated.
