@@ -10,6 +10,7 @@ import {
 } from "../src/lib/commerce/referral-v2-vertical-evidence";
 import type { ReferralV3RoleAncestryResult } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildVersionedVerifiedReferralAttributionPlan } from "../src/lib/commerce/verified-referral-attribution-plan";
+import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
 
 
 function createMigratedDatabase() {
@@ -322,6 +323,38 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       userId, treePath, amountMinor,
     }))).toEqual([{ userId: "merchant-parent", treePath: "merchant", amountMinor: 1000 }]);
     expect(settlementPlan.totalReclassifiedMinor).toBe(1000);
+
+    const destinations = buildReferralSettlementDestinations({
+      orderId: input.orderId,
+      allocationId: input.allocationId,
+      currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: input.customerId,
+      executingMerchantId: input.merchantId,
+      evidenceSha256: plan.expected.snapshot_sha256,
+      journeySessionId: null,
+      journeySnapshotSha256: null,
+      ancestry: toVerifiedAncestry(loaded.customer),
+      merchantAncestry: toVerifiedAncestry(loaded.merchant),
+      merchantAncestryEvidence: loaded.merchant.evidence,
+      customerAncestryEvidence: loaded.customer.evidence,
+      fulfilledJourneyHops: [],
+      plan: settlementPlan,
+    });
+    expect(destinations.treeRewards).toHaveLength(1);
+    expect(destinations.treeRewards[0]).toMatchObject({
+      beneficiaryUserId: "merchant-parent",
+      childUserId: "merchant-1",
+      depthFromRoot: 0,
+      referralTreeRuleVersion: input.treeRuleVersion,
+      amountMinor: 1000,
+    });
+    expect(JSON.parse(destinations.treeRewards[0]!.ancestrySnapshot)).toMatchObject({
+      treePath: "merchant",
+      rootToLeafUserIds: ["merchant-parent"],
+      edgeIdsRootToLeaf: ["edge-merchant"],
+    });
+    expect(destinations.totalReclassifiedMinor).toBe(1000);
   } finally {
     db.close();
   }
