@@ -219,6 +219,27 @@ describe("Budget Surplus linked correction ledger", () => {
     `).run()).toThrow(/canonical positive decimal/);
   });
 
+  test("fails closed when malformed legacy TAHAWY rows already exist in the Association pool", () => {
+    db.query("INSERT INTO commission_allocations (id,referral_share_minor,association_pool_minor,project_share_minor,association_share_tahawy) VALUES ('allocation-legacy',0,0,0,'1000')").run();
+    db.query("DROP TRIGGER trg_budget_surplus_tahawy_canonical_pool_guard").run();
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries
+        (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+      VALUES ('legacy-malformed','allocation-legacy','association','0500','EGP',
+        'fractional_settlement_remainder','legacy-malformed-key')
+    `).run();
+    db.exec(readFileSync(join(import.meta.dir,
+      "../migrations/0261_tahawy_surplus_canonical_pool_amounts.sql"), "utf8"));
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries
+        (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+      VALUES ('new-valid-source','allocation-legacy','association','1','EGP',
+        'confirmed_unearned','new-valid-source-key')
+    `).run()).toThrow(/canonical positive decimal/);
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('new-valid-reward','allocation-legacy','1')").run())
+      .toThrow(/canonical positive decimal/);
+  });
+
   test("cash net view ignores an approved reversal until its terminal event is persisted", () => {
     request("cash-incomplete","cash_minor","cash-source","500","200");
     db.query(`
