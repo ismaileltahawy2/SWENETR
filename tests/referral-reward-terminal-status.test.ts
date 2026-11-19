@@ -1,0 +1,56 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { applyTestMigration } from "./helpers/apply-test-migration";
+
+test("vertical and horizontal referral rewards cannot leave cancelled or reversed terminal states", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+      CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+      CREATE TABLE commission_component_accruals (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+      INSERT INTO referral_tree_rewards VALUES
+        ('tree-cancelled','held'),('tree-reversed','held');
+      INSERT INTO transaction_referral_rewards VALUES
+        ('horizontal-cancelled','held'),('horizontal-reversed','held');
+    `);
+
+    const migrationDir = new URL("../migrations/", import.meta.url);
+    for (const filename of [
+      "0086_referral_and_component_terminal_states_immutable.sql",
+      "0253_referral_tree_reward_terminal_status_immutable.sql",
+    ]) {
+      const sql = readFileSync(new URL(filename, migrationDir), "utf8");
+      applyTestMigration(db, filename, sql);
+    }
+
+    db.exec("UPDATE referral_tree_rewards SET status='cancelled' WHERE id='tree-cancelled'");
+    db.exec("UPDATE referral_tree_rewards SET status='reversed' WHERE id='tree-reversed'");
+    db.exec("UPDATE transaction_referral_rewards SET status='cancelled' WHERE id='horizontal-cancelled'");
+    db.exec("UPDATE transaction_referral_rewards SET status='reversed' WHERE id='horizontal-reversed'");
+
+    for (const [table, id] of [
+      ["referral_tree_rewards", "tree-cancelled"],
+      ["referral_tree_rewards", "tree-reversed"],
+      ["transaction_referral_rewards", "horizontal-cancelled"],
+      ["transaction_referral_rewards", "horizontal-reversed"],
+    ] as const) {
+      expect(() => db.query(`UPDATE ${table} SET status='held' WHERE id=?`).run(id))
+        .toThrow(/terminal status is immutable/);
+      expect(() => db.query(`UPDATE ${table} SET status='cancelled' WHERE id=?`).run(id))
+        .not.toThrow();
+    }
+
+    expect(db.query("SELECT id,status FROM referral_tree_rewards ORDER BY id").all()).toEqual([
+      { id: "tree-cancelled", status: "cancelled" },
+      { id: "tree-reversed", status: "reversed" },
+    ]);
+    expect(db.query("SELECT id,status FROM transaction_referral_rewards ORDER BY id").all()).toEqual([
+      { id: "horizontal-cancelled", status: "cancelled" },
+      { id: "horizontal-reversed", status: "reversed" },
+    ]);
+  } finally {
+    db.close();
+  }
+});
