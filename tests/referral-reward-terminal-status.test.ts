@@ -54,6 +54,13 @@ test("vertical and horizontal referral rewards retain payout gates and terminal-
       }
     }
 
+    for (const table of ["referral_tree_rewards", "transaction_referral_rewards"] as const) {
+      for (const status of ["eligible", "payable", "paid"] as const) {
+        expect(() => db.query(`INSERT INTO ${table} (id,status) VALUES (?,?)`).run(`blocked-${table}-${status}`, status))
+          .toThrow(/payout is disabled/);
+      }
+    }
+
     expect(db.query("SELECT id,status FROM referral_tree_rewards ORDER BY id").all()).toEqual([
       { id: "tree-cancelled", status: "cancelled" },
       { id: "tree-reversed", status: "reversed" },
