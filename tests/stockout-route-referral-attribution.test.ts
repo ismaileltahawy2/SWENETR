@@ -52,7 +52,21 @@ describe("horizontal stockout route attribution", () => {
     expect(() => deriveHorizontalRouteReferrers([hop(), hop({ hopIndex: 1 })])).toThrow();
     expect(() => deriveHorizontalRouteReferrers([hop(), hop({ hopIndex: 2, originalProductId: "product-b", originalMerchantId: "merchant-b", receivingProductId: "product-a", receivingMerchantId: "merchant-c" })])).toThrow(/cycle/);
     expect(() => deriveHorizontalRouteReferrers([hop({ hopIndex: 2 })])).toThrow(/unordered/);
-    expect(deriveHorizontalRouteReferrers(Array.from({ length: 4 }, (_, index) => hop({ hopIndex: index + 1, originalProductId: "p"+index, originalMerchantId: "m"+index, receivingProductId: "p"+(index+1), receivingMerchantId: "m"+(index+1) })))).toHaveLength(4);
-    expect(() => deriveHorizontalRouteReferrers(Array.from({ length: 5 }, (_, index) => hop({ hopIndex: index + 1, originalProductId: "p"+index, originalMerchantId: "m"+index, receivingProductId: "p"+(index+1), receivingMerchantId: "m"+(index+1) })))).toThrow(RangeError);
+    const maximumJourney = deriveHorizontalRouteReferrers(Array.from({ length: 4 }, (_, index) => hop({
+      hopIndex: index + 1,
+      originalProductId: "p" + index,
+      originalMerchantId: "m" + index,
+      receivingProductId: "p" + (index + 1),
+      receivingMerchantId: "m" + (index + 1),
+    })));
+    expect(maximumJourney.map((item) => item.merchantId)).toEqual(["m0", "m1", "m2", "m3"]);
+    expect(maximumJourney.some((item) => item.merchantId === "m4")).toBe(false);
+    expect(() => deriveHorizontalRouteReferrers(Array.from({ length: 5 }, (_, index) => hop({
+      hopIndex: index + 1,
+      originalProductId: "p" + index,
+      originalMerchantId: "m" + index,
+      receivingProductId: "p" + (index + 1),
+      receivingMerchantId: "m" + (index + 1),
+    }))).toThrow(RangeError);
   });
 });
