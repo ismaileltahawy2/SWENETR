@@ -753,6 +753,6 @@ Extended the same post-fulfillment edge-reversal regression through the producti
 
 **Scope limitation:** the test applies the relevant real migration subset, not the entire migration chain, and invokes the production writer directly rather than the private API preview/materialization/readback/replay/owner-audit handlers. It is not proof of the full deployed D1 lifecycle. Test authored, not executed.
 
-Commits: `7f266fa` (writer path), `f44c488` (mid-batch failure injection), `716fe40` (actual migration subset), `4865fb1` (independent valid rollback fixture). No production code, schema, migration or financial state changed.
+Commits: `7f266fa` (writer path), `f44c488` (mid-batch failure injection), `716fe40` (actual migration subset), `4865fb1` (independent valid rollback fixture), `833a8ff` (rollback reserve unchanged assertion). No production code, schema, migration or financial state changed.
 
 Status: SQLITE SNAPSHOT→PLANNER→DESTINATIONS→ATOMIC WRITER→HELD-RESERVE RECONCILIATION REGRESSION CODED / NOT EXECUTED.
