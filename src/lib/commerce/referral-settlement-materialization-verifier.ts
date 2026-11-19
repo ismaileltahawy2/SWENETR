@@ -18,6 +18,11 @@ export async function verifyReferralSettlementMaterialization(
   context: ReferralSettlementMaterializationReadbackContext,
   expected: ReferralSettlementMaterialization,
 ): Promise<boolean> {
+  const reclassificationIds = expected.reclassifications.map((item) => item.id);
+  const treeRewardIds = expected.treeRewards.map((item) => item.id);
+  const transactionRewardIds = expected.transactionRewards.map((item) => item.id);
+  const surplusIds = expected.surplusDestinations.map((item) => item.id);
+  const placeholders = (ids: readonly string[]) => ids.length ? ids.map(() => "?").join(",") : "NULL";
   const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
     db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version,referral_distribution_policy_version
       FROM commission_referral_settlements WHERE allocation_id=?`).bind(context.allocationId).first<{
@@ -25,22 +30,22 @@ export async function verifyReferralSettlementMaterialization(
         currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;referral_distribution_policy_version:string;
       }>(),
     db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
-      FROM commission_reserve_reclassifications WHERE allocation_id=? OR settlement_id=? OR reserve_id=? ORDER BY id`).bind(context.allocationId, expected.settlementId, context.reserveId).all<{
+      FROM commission_reserve_reclassifications WHERE allocation_id=? OR settlement_id=? OR reserve_id=? OR id IN (${placeholders(reclassificationIds)}) ORDER BY id`).bind(context.allocationId, expected.settlementId, context.reserveId, ...reclassificationIds).all<{
         id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
         destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status
-      FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(context.allocationId).all<{
+      FROM referral_tree_rewards WHERE allocation_id=? OR order_id=? OR id IN (${placeholders(treeRewardIds)}) ORDER BY id`).bind(context.allocationId, context.orderId, ...treeRewardIds).all<{
         id:string;allocation_id:string;order_id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
         rule_version:string;referral_tree_rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
-      FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(context.allocationId).all<{
+      FROM transaction_referral_rewards WHERE allocation_id=? OR order_id=? OR id IN (${placeholders(transactionRewardIds)}) ORDER BY id`).bind(context.allocationId, context.orderId, ...transactionRewardIds).all<{
         id:string;allocation_id:string;order_id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
         rule_version:string;eligibility_snapshot:string;status:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key
-      FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`).bind(context.allocationId).all<{
+      FROM budget_surplus_entries WHERE (allocation_id=? AND bucket_key='referral') OR id IN (${placeholders(surplusIds)}) ORDER BY id`).bind(context.allocationId, ...surplusIds).all<{
         id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;reason:string;idempotency_key:string;
       }>(),
   ]);
