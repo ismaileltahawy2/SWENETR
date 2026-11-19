@@ -671,3 +671,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - CircleCI on source HEAD 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d is failure; the linked failure details could not be accessed, so root cause is unknown.
 - GitHub Actions run 44606892836 failed before job steps (empty steps, runner_id 0). Bun suite and full migration chain remain not executed locally. Do not mark the source verified until actionable CI logs and passing tests are available.
+
+
+## 2026-11-19 — V2 held-component evidence-resolution design gate
+
+- Added [V2 held-component resolution design](./P1-V2-HELD-COMPONENT-RESOLUTION-DESIGN.md), defining historical evidence requirements, verified-present/verified-absent outcomes, append-only resolution records, component conservation, idempotency, concurrency, rollback, and the required adversarial test matrix.
+- This is a design artifact only. No migration 0253, resolver, payout, reserve release, production migration, merge, or deployment was implemented or authorized. Existing held components remain held until a separately reviewed implementation passes the stated gates.
+- Verification: source contracts were inspected in src/lib/commerce/referral-settlement-audit.ts, referral-settlement-writer.ts, referral-settlement-materialization-verifier.ts, referral-v2-vertical-evidence.ts, and the owner materialization/audit paths in src/lib/api/commerce.functions.ts. No tests were executed in this documentation pass.
