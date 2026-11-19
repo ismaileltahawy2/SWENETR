@@ -13,6 +13,7 @@ import { buildVersionedVerifiedReferralAttributionPlan } from "../src/lib/commer
 import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
 import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../src/lib/commerce/referral-settlement-audit";
+import { verifyReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-materialization-verifier";
 
 
 function createMigratedDatabase() {
@@ -462,6 +463,27 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       referralDistributionPolicyVersion: input.distributionPolicyVersion,
     }, materialization);
 
+    const readbackDb = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        return {
+          bind(...next: unknown[]) { values = next; return this; },
+          async first<T>() { return (db.query(sql).get(...(values as never[])) as T | null) ?? null; },
+          async all<T>() { return { results: db.query(sql).all(...(values as never[]) as T[]) }; },
+        };
+      },
+    };
+    const readbackContext = {
+      allocationId: input.allocationId,
+      orderId: input.orderId,
+      reserveId: "reserve-1",
+      currency: "EGP",
+      referralDistributionPolicyVersion: input.distributionPolicyVersion,
+    };
+    expect(await verifyReferralSettlementMaterialization(
+      readbackDb as never, readbackContext, materialization,
+    )).toBe(true);
+
     expect(db.query(`SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version
       FROM commission_referral_settlements WHERE allocation_id='allocation-1'`).get()).toEqual({
       id: settlementId,
@@ -577,6 +599,11 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       currency: "EGP",
       referralDistributionPolicyVersion: input.distributionPolicyVersion,
     }, materialization)).rejects.toThrow();
+    // Model a lost acknowledgement: the repeated write is rejected, but exact
+    // read-back proves the first atomic commit is complete and safe to replay.
+    expect(await verifyReferralSettlementMaterialization(
+      readbackDb as never, readbackContext, materialization,
+    )).toBe(true);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get()).toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards").get()).toEqual({ count: 1 });
     expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-1'").get())
