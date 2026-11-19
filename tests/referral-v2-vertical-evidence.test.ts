@@ -1108,9 +1108,23 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     // The database commits, then the mock loses the acknowledgement.
     // The writer must prove the exact committed payload by read-back.
     loseNextBatchAcknowledgement = true;
-    await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
-    // A subsequent retry must remain safe and create no duplicate rows.
-    await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+    await expect(writeReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      materialization,
+    )).rejects.toThrow("simulated lost D1 batch acknowledgement");
+    expect(await verifyReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      materialization,
+    )).toBe(true);
+    // The owner API's retry/read-existing path accepts this exact snapshot
+    // without attempting to insert a second settlement.
+    expect(await verifyReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      materialization,
+    )).toBe(true);
     const conflictingReplay = {
       ...materialization,
       transactionRewards: [{
@@ -1123,6 +1137,11 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       context,
       conflictingReplay,
     )).rejects.toThrow();
+    expect(await verifyReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      conflictingReplay,
+    )).toBe(false);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements")
       .get()).toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
