@@ -40,7 +40,21 @@ WHEN NEW.id <> 'referral-v2-vertical-evidence:' || NEW.allocation_id
   OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds'),'') <> 'array'
   OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.evidence.beneficiaryIds'),'') <> 'array'
   OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.evidence.beneficiaryIds'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.edgeIdsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.beneficiaryIdsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.ruleVersions'),'') <> 'array'
+  OR EXISTS (
+    SELECT 1 FROM json_each(NEW.snapshot_json,'$.merchantPath.evidence.evidenceIds') evidence_id
+    WHERE evidence_id.type<>'text' OR length(trim(evidence_id.value))=0
+  )
   OR COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.edgeFactsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.edgeIdsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.beneficiaryIdsRootToLeaf'),'') <> 'array'
+  OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.ruleVersions'),'') <> 'array'
+  OR EXISTS (
+    SELECT 1 FROM json_each(NEW.snapshot_json,'$.customerPath.evidence.evidenceIds') evidence_id
+    WHERE evidence_id.type<>'text' OR length(trim(evidence_id.value))=0
+  )
   OR COALESCE(json_type(NEW.snapshot_json,'$.customerPath.edgeFactsRootToLeaf'),'') <> 'array'
   OR (COALESCE(json_extract(NEW.snapshot_json,'$.merchantPath.evidence.state'),'')<>'unverified'
       AND COALESCE(json_type(NEW.snapshot_json,'$.merchantPath.evidence.snapshotDigest'),'')<>'text')
