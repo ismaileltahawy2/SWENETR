@@ -51,6 +51,8 @@ beforeEach(() => {
     "../migrations/0259_budget_surplus_only_completed_reversals.sql"), "utf8"));
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0260_budget_surplus_source_no_replace_guards.sql"), "utf8"));
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0261_tahawy_surplus_canonical_pool_amounts.sql"), "utf8"));
 });
 
 afterEach(() => db.close());
@@ -203,21 +205,18 @@ describe("Budget Surplus linked correction ledger", () => {
       .toThrow(/net surplus exceed the remaining allocation pool/);
   });
 
-  test("rejects non-canonical leading-zero source amount snapshots", () => {
+  test("rejects non-canonical leading-zero TAHAWY source and reward amounts", () => {
     db.query("INSERT INTO commission_allocations (id,referral_share_minor,association_pool_minor,project_share_minor,association_share_tahawy) VALUES ('allocation-2',0,0,0,'1000')").run();
-    db.query(`
+    expect(() => db.query(`
       INSERT INTO budget_surplus_tahawy_entries
         (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
       VALUES ('noncanonical-source','allocation-2','association','0500','EGP',
-        'legacy malformed amount snapshot','noncanonical-source-key')
-    `).run();
+        'fractional_settlement_remainder','noncanonical-source-key')
+    `).run()).toThrow(/canonical positive decimal/);
     expect(() => db.query(`
-      INSERT INTO budget_surplus_correction_cases
-        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
-         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
-      VALUES ('noncanonical-case','tahawy','noncanonical-source','allocation-2','association','EGP',
-        '0500','100','reviewer','source amount must use canonical decimal digits','noncanonical-case-key')
-    `).run()).toThrow(/CHECK constraint failed/);
+      INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy)
+      VALUES ('noncanonical-reward','allocation-2','0001')
+    `).run()).toThrow(/canonical positive decimal/);
   });
 
   test("cash net view ignores an approved reversal until its terminal event is persisted", () => {
