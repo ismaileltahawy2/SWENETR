@@ -752,3 +752,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added focused migration regression coverage for independent approval, source snapshot mismatch, cumulative partial caps, TAHAWY precision, and completion without a reversal.
 - Added docs/BUDGET-SURPLUS-CORRECTION-POLICY.md. Runtime verification remains pending: Bun tests, ordered D1 migration chain, authenticated Worker/RPC tests, and true D1 concurrency/rollback tests have not been run.
 - No production migration, live correction, wallet credit, payout, transfer, reserve release, or deployment occurred.
+
+- Follow-up SQL validation: the exact 0256 schema/trigger SQL was executed in isolated in-memory SQLite. Independent approval, exact cash cap (300 + 200), over-cap rejection, 39-digit TAHAWY reversal, source snapshot mismatch rejection, original-row preservation, and terminal-event gating passed. Bun and complete D1/Worker verification remain pending.
+- Hardened request replay to return persisted lifecycle state and approval recovery to verify the full exact reversal source snapshot and amount.
