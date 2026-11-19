@@ -1699,3 +1699,12 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - [x] Added regression coverage for the missing-audit-result case across both secret families.
 - [ ] Full CI and hosted D1 verification remain outstanding.
 - [x] Made the recovery audit insert fail the same D1 batch when the preceding state transition did not affect exactly one row, preventing a committed recovered status without its audit event.
+
+## 2026-11-19 — Shared exact settlement read-back boundary
+
+- Extracted the owner API's exact persisted settlement verifier into a commerce-domain module and wired both materialization replay and owner audit through the same context-bound verifier.
+- Added focused tests for committed header/policy identity, exact beneficiary facts, and missing/extra/mislinked reclassification rows.
+- Verified by source inspection that the API now supplies allocation, order, reserve, currency and policy context at all three call sites.
+- Tests have **not** been executed. CircleCI for code commit `7459a1b7719fdc11b07d8cc78c481b3958957a98` is pending; GitHub Actions reports no associated runs.
+- No commission percentages, referral distribution rules, historical snapshots, reserve states, reward states, balances, payouts or production data changed.
+- Next dependency-ready task: add populated D1 lifecycle coverage for fulfillment snapshot → preview → materialization → lost-ack/retry replay → exact owner audit. Preserve the existing open owner decisions on held-edge availability and horizontal indivisible residual handling; do not infer either rule.
