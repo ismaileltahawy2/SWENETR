@@ -27,6 +27,8 @@ WHEN NOT EXISTS (
     AND s.allocation_id=NEW.allocation_id AND s.reserve_id=NEW.reserve_id
     AND a.order_id=s.order_id AND a.rule_version='commission-split-v2-50-20-20-10'
     AND a.referral_tree_share_minor=NEW.amount_minor
+    AND a.referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels'
+    AND s.referral_distribution_policy_version='referral-distribution-v2-dual-vertical-independent-channels'
     AND a.currency=NEW.currency AND s.currency=NEW.currency
     AND r.allocation_id=a.id AND r.bucket_key='referral'
     AND r.reason='held_for_review' AND r.status='reserved'
