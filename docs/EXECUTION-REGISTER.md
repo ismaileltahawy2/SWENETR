@@ -6749,3 +6749,15 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Verification: tests are authored but **NOT EXECUTED**. CircleCI `ci/circleci: verify` remains **PENDING** for the relevant code commits; GitHub Actions has no workflow run for the current commits. No successful test/CI claim is made.
 - No commission percentage, financial writer behavior, migration, order/allocation snapshot, reserve, reward, settlement, balance, payout, or historical ledger record was changed in this work slice. Only tests, documentation and a non-behavioral code comment changed.
 - Status: SOURCE-TRACED / TESTS AUTHORED / NOT EXECUTED / CI PENDING / POLICY CLARIFICATIONS RECORDED.
+### 2026-11-19 — V2 snapshot D1 smoke coverage and writer inventory
+
+- Extended the local-only D1 harness to inspect migration 0248's standard V2 dual-role snapshot table and effective insert/update/delete guards, including fulfilled order, allocation, principal, policy and both role-path evidence binding. This is schema-level smoke coverage only; it does not execute the API lifecycle.
+- Corrected the D1 harness comment so settlement schema checks are not described as inert; they verify schema/guards, not materialization or payout.
+- Completed a branch-scoped order/version writer inventory: `placeOrder` is the only tracked order INSERT and writes geometric V1 plus distribution-policy V2; fulfillment copies the order snapshot into allocation; V3 enrollment and settlement writers consume persisted versions. Agent-control and example API entrypoints contain no order INSERT.
+- Did not add a V1-only database trigger. Migration 0161 accepts both V1/V2 and makes versions immutable; deployed older Workers, Trade-primary parity and other-branch writers remain unverified. A guard before that inventory is complete risks compatibility.
+- Commits: `938477f`, `bfa7ea5`, `7f167ac`, `86c182f`, `97b3952`, `ebd7f8f`, `0bbb38d`.
+- Tests: four-ancestor dual-role planner tests and local D1 smoke assertions are authored but NOT EXECUTED. No Bun or Wrangler local run is evidenced.
+- CI at exact branch HEAD `0bbb38da34819bce7b8f20a556763a2869356cc4`: CircleCI `ci/circleci: verify` PENDING; GitHub Actions has no workflow run.
+- No schema/migration, order, allocation, ancestry snapshot, reserve, reward, settlement, balance, payout or hosted D1 state was changed.
+- Remaining: populated D1 lifecycle integration through fulfillment snapshot → graph mutation → preview → materialization → retry replay → owner audit; held-edge fulfillment decision; horizontal residual policy confirmation; Trade/deployed-worker parity inventory.
+- Status: SOURCE REVIEW / TESTS AUTHORED / NOT EXECUTED / CI PENDING.
