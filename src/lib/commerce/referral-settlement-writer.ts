@@ -1,6 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
-import { verifyReferralSettlementMaterialization } from "./referral-settlement-materialization-verifier";
 
 export type ReferralSettlementMaterialization = {
   settlementId: string;
@@ -116,17 +115,5 @@ export async function writeReferralSettlementMaterialization(
       WHERE id=? AND status='preparing'`).bind(materialization.settlementId),
   ];
 
-  try {
-    await db.batch(statements);
-  } catch (writeError) {
-    // D1 may commit the atomic batch while the caller loses its acknowledgement.
-    // Retry is safe only when exact persisted read-back proves this same payload
-    // already committed; a partial or conflicting state remains an error.
-    try {
-      if (await verifyReferralSettlementMaterialization(db, context, materialization)) return;
-    } catch {
-      // Preserve the original write failure when read-back is itself unavailable.
-    }
-    throw writeError;
-  }
+  await db.batch(statements);
 }
