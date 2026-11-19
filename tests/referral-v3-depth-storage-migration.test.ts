@@ -26,6 +26,9 @@ function createPreMigrationDatabase() {
       vertical_source_pool_tahawy TEXT NOT NULL,
       horizontal_source_pool_tahawy TEXT NOT NULL
     );
+    CREATE TABLE tahawy_aggregation_book_entries(id TEXT);
+    CREATE TABLE tahawy_aggregation_compensation_cases(id TEXT);
+    CREATE TABLE commission_reserves(id TEXT);
     CREATE TABLE commission_referral_v3_settlement_lines (
       id TEXT PRIMARY KEY,
       settlement_id TEXT NOT NULL REFERENCES commission_referral_v3_settlements(id),
@@ -105,6 +108,25 @@ test("0250 preserves historical rows and aligns the V3 persisted depth budget to
   const db = createPreMigrationDatabase();
   try {
     applyTestMigration(db, "0250_referral_v3_vertical_depth_budget_alignment.sql", migration);
+
+    for (const name of [
+      "trg_referral_v3_settlement_commit_guard",
+      "trg_tahawy_aggregation_claim_source_owner_amount",
+      "trg_tahawy_aggregation_source_not_terminal",
+      "trg_tahawy_aggregation_claim_requires_held_source",
+      "trg_tahawy_aggregation_claim_requires_fulfilled_order",
+      "trg_tahawy_aggregation_claim_requires_source_amount",
+      "trg_tahawy_v3_aggregation_locks_referral_reserve_update",
+      "trg_tahawy_v3_aggregation_locks_referral_reserve_delete",
+      "trg_tahawy_v3_aggregation_reserve_conservation",
+      "trg_tahawy_compensation_case_source_guard",
+    ]) {
+      const trigger = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as { sql: string } | undefined;
+      expect(trigger?.sql).toContain("commission_referral_v3_settlement_lines");
+    }
+
     expect(db.query("SELECT depth_from_root FROM commission_referral_v3_settlement_lines WHERE id='historical-line'").get())
       .toEqual({ depth_from_root: 64 });
 
