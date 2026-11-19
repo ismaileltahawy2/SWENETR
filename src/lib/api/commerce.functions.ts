@@ -2633,7 +2633,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
       return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     }
 
-    const [committedHeader,reserve,reclassifications,treeRewards,transactionRewards,surplus] = await Promise.all([
+    const [committedHeader,reserve,reclassifications,heldComponents,treeRewards,transactionRewards,surplus] = await Promise.all([
       db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at,referral_tree_rule_version,referral_distribution_policy_version
         FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
           id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
@@ -2647,6 +2647,11 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
         FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
           id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:string;
           destination_id:string;amount_minor:number;currency:string;
+        }>(),
+      db.prepare(`SELECT id,settlement_id,allocation_id,reserve_id,component_key,amount_minor,currency,reason,evidence_sha256
+        FROM commission_referral_held_components WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+          id:string;settlement_id:string;allocation_id:string;reserve_id:string;component_key:"referral_tree";
+          amount_minor:number;currency:string;reason:"unverified_ancestry";evidence_sha256:string;
         }>(),
       db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,status,referral_tree_rule_version
         FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
@@ -2665,13 +2670,17 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     ]);
     if (!committedHeader || !reserve) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     const reclassificationRows = reclassifications.results ?? [];
+    const heldComponentRows = heldComponents.results ?? [];
     const treeRows = treeRewards.results ?? [];
     const transactionRows = transactionRewards.results ?? [];
     const surplusRows = surplus.results ?? [];
     const reconciliation = reconcileHeldReferralSettlement({
       expectedReferralShareMinor: preview.internal.source.referral_share_minor,
+      expectedReferralTreeShareMinor: preview.internal.source.referral_tree_share_minor,
+      expectedTransactionReferralShareMinor: preview.internal.source.transaction_referral_share_minor,
       reserve,
       reclassifications: reclassificationRows,
+      heldComponents: heldComponentRows,
       treeRewards: treeRows,
       transactionRewards: transactionRows,
     });
@@ -2692,11 +2701,13 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
       reserve:{id:reserve.id,amountMinor:reserve.amount_minor,reason:reserve.reason,status:reserve.status},
       reconciliation:{
         expectedReferralShareMinor:preview.internal.source.referral_share_minor,
-        reclassifiedMinor:reconciliation.reclassifiedMinor,conserved:reconciliation.conserved,
+        reclassifiedMinor:reconciliation.reclassifiedMinor,heldMinor:reconciliation.heldMinor,
+        totalAccountedMinor:reconciliation.totalAccountedMinor,conserved:reconciliation.conserved,
         byComponent:reconciliation.byComponent,
       },
       destinations:{
         treeRewards:treeRows,transactionRewards:transactionRows,budgetSurplus:surplusRows,
+        heldVerticalComponents:heldComponentRows,
       },
       financialBoundary:{readOnly:true,reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false},
     };
