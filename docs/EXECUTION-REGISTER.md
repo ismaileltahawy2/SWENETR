@@ -6860,3 +6860,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Required next slice if the documented hold-pool policy is retained: extend the immutable V2 evidence snapshot to represent unverified state, add a forward-only migration and populated regression, preserve the held amount through preview/materialization/audit without creating rewards or surplus for that held component, and test replay/reserve conservation while keeping the horizontal pool independent.
 - Source review only. No Bun/Worker/D1 runtime execution, production mutation, financial writer change, migration, or deployment occurred. CI remains pending on the preceding branch head.
 - Status: SOURCE GAP IDENTIFIED / ARCHITECTURE BLOCKER DOCUMENTED / NO IMPLEMENTATION CHANGE / NOT EXECUTED / CI PENDING.
+
+
+### 2026-11-19 — CI status refresh after architecture-gap documentation
+
+- Exact branch HEAD: `7b31c85bc283db2df90f7c73c1548df1b57e7c90`.
+- `ci/circleci: verify` is **FAILURE**, target: `https://app.circleci.com/workflow/a555ddf0-d8c7-4706-a229-e69191f6565f/job/6ff2346a-609e-43c8-949f-ffcc3d6de8c4`.
+- The available GitHub status response exposes the failed context and target URL but not the CircleCI job logs. No failure cause is inferred, and no rerun was attempted. GitHub Actions workflow-run lookup returned no runs for this commit.
+- Bun tests remain **NOT EXECUTED** in this environment. The authored SQLite regressions are not treated as passing tests.
+- No source/runtime/financial state changed during this status check.
+- Status: CI FAILURE OBSERVED / ROOT CAUSE NOT YET INSPECTED / NO BLIND RERUN / TESTS NOT EXECUTED.
