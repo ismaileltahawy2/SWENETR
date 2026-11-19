@@ -169,6 +169,7 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
     AND COALESCE((SELECT SUM(d.amount_minor) FROM referral_tree_rewards d WHERE d.allocation_id=NEW.allocation_id),0)
       + COALESCE((SELECT SUM(d.amount_minor) FROM transaction_referral_rewards d WHERE d.allocation_id=NEW.allocation_id),0)
       + COALESCE((SELECT SUM(d.amount_minor) FROM budget_surplus_entries d WHERE d.allocation_id=NEW.allocation_id AND d.bucket_key='referral'),0)
+      + COALESCE((SELECT SUM(h.amount_minor) FROM commission_referral_held_components h WHERE h.allocation_id=NEW.allocation_id),0)
       = a.referral_share_minor
  )
 BEGIN
