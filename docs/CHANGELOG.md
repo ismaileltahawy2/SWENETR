@@ -658,3 +658,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added the owner-approved V2 behavior: unverified vertical ancestry holds the full vertical component without treating it as absent; horizontal referral remains independently reclassifiable.
 - Added migration 0252 and an immutable held-component ledger, component-specific commit conservation, exact writer/read-back integration, and owner audit visibility. No V3 enrollment, reserve release, payout, or live money movement.
 - Regression tests authored; Bun and migration-chain execution not performed. The new held component remains pending a separately designed evidence-resolution/release workflow.
+
+
+## 2026-11-19 — Verification and ledger hardening refresh
+
+- Added the held-component balance view, tightened evidence-state/path consistency, and corrected the V2 populated writer regression to set immutable referral policy snapshots at order/allocation creation.
+- Exact HEAD c8c4502ee8293ab3a050bb33b4259cd8ea2b6dbd: CircleCI pending; GitHub Actions failed before job steps started with no steps/logs. Bun tests and the complete migration chain remain not executed.
+- No production/financial changes; V3 remains gated. A future held-component evidence-resolution/release workflow is still outstanding.
