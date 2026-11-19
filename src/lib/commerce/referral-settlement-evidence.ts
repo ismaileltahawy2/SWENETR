@@ -94,14 +94,30 @@ export function validateReferralSettlementEvidence(
     || excludedPrincipals.some((id, index) => id !== expectedExcludedPrincipals[index])) {
     return fail("attribution_mismatch");
   }
-  const ancestryPaths = [attribution.ancestry,
-    ...(attribution.merchantAncestry === undefined ? [] : [attribution.merchantAncestry])];
-  for (const path of ancestryPaths) {
+  const ancestryPaths = [
+    { path: attribution.ancestry, evidence: attribution.customerAncestryEvidence },
+    ...(attribution.merchantAncestry === undefined
+      ? []
+      : [{ path: attribution.merchantAncestry, evidence: attribution.merchantAncestryEvidence }]),
+  ];
+  for (const { path, evidence } of ancestryPaths) {
     if (!path || typeof path !== "object" || typeof path.ok !== "boolean") {
       return fail("attribution_mismatch");
     }
+    if (evidence?.state === "unverified") {
+      if (path.ok || path.reason !== "unverified_ancestry"
+        || path.rootToLeafUserIds.length !== 0
+        || path.edgeIdsRootToLeaf.length !== 0
+        || path.ruleVersions.length !== 0
+        || evidence.authoritativeComplete !== false || evidence.snapshotDigest !== null
+        || evidence.beneficiaryIds.length !== 0) {
+        return fail("attribution_mismatch");
+      }
+      continue;
+    }
     if (path.ok) {
-      if (!Array.isArray(path.rootToLeafUserIds) || !Array.isArray(path.edgeIdsRootToLeaf)
+      if ((evidence && evidence.state !== "verified_present")
+        || !Array.isArray(path.rootToLeafUserIds) || !Array.isArray(path.edgeIdsRootToLeaf)
         || path.rootToLeafUserIds.length === 0
         || path.rootToLeafUserIds.length !== path.edgeIdsRootToLeaf.length
         || path.rootToLeafUserIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())
@@ -112,6 +128,7 @@ export function validateReferralSettlementEvidence(
         return fail("attribution_mismatch");
       }
     } else if (path.reason !== "no_referral_attribution"
+      || (evidence && evidence.state !== "verified_absent")
       || path.rootToLeafUserIds.length !== 0
       || path.edgeIdsRootToLeaf.length !== 0
       || path.ruleVersions.length !== 0) {
