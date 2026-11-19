@@ -1,3 +1,9 @@
+## 2026-11-19 — V2 snapshot-derived destination payload regression
+
+- Extended the post-fulfillment edge-reversal SQLite test from snapshot readback through the consolidated settlement planner and the production destination mapper.
+- Asserted exact merchant beneficiary/child/depth/rule/amount and immutable ancestry edge IDs, plus full referral-pool conservation.
+- Commit: `f05ae2d`. Test authored, not executed; no production or financial state changed.
+
 ## 2026-11-19 — V2 snapshot-to-planner regression
 
 - Extended the SQLite post-fulfillment edge-reversal regression to pass the immutable dual-role snapshot readback into the existing consolidated versioned settlement planner.
