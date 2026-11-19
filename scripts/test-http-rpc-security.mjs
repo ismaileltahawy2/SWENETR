@@ -2258,6 +2258,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !positiveTreeAudit.body.includes('"liveCurrencyMoved":false')) {
     throw new Error("V2 owner audit did not preserve the held-only financial boundary: " + positiveTreeAudit.body.slice(0, 1200));
   }
+  let verticalAttributionMutationRejected = false;
+  try {
+    runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+      "--command", "UPDATE referral_tree_rewards SET beneficiary_user_id='rpc-merchant-c' WHERE order_id='rpc-order-referral-tree-settlement';"]);
+  } catch (error) {
+    verticalAttributionMutationRejected = String(error?.stderr ?? error).includes("v2 referral tree beneficiary and attribution evidence are immutable");
+  }
+  if (!verticalAttributionMutationRejected) {
+    throw new Error("D1 migration 0249 did not reject a committed V2 vertical beneficiary reassignment.");
+  }
 
   const positiveTreeReplay = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
@@ -2302,6 +2312,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id='" + routedSettlementOrderId + "')||'|'||(SELECT beneficiary_merchant_id||':'||referred_to_merchant_id||':'||amount_minor||':'||status FROM transaction_referral_rewards WHERE order_id='" + routedSettlementOrderId + "')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "' AND r.bucket_key='referral') AS state;"]);
   if (!routedSettlementState.includes("committed|1|0|rpc-merchant-a:rpc-merchant-b:10:held|-|10:reserved")) {
     throw new Error("Horizontal route reward did not credit the origin merchant, exclude the executing merchant, or conserve the remaining tree pool: " + routedSettlementState);
+  }
+  let horizontalAttributionMutationRejected = false;
+  try {
+    runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+      "--command", "UPDATE transaction_referral_rewards SET referred_to_merchant_id='rpc-merchant-c' WHERE order_id='" + routedSettlementOrderId + "';"]);
+  } catch (error) {
+    horizontalAttributionMutationRejected = String(error?.stderr ?? error).includes("v2 transaction referral beneficiary and eligibility evidence are immutable");
+  }
+  if (!horizontalAttributionMutationRejected) {
+    throw new Error("D1 migration 0249 did not reject a committed V2 horizontal referred-to merchant reassignment.");
   }
   const routedSettlementReplay = await postServerFunction(referralMaterializeId,
     { orderId: routedSettlementOrderId },
