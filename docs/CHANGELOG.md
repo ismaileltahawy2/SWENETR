@@ -701,3 +701,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Tightened the integration fixture to mirror the production settlement header's unique allocation, order, reserve, and idempotency constraints; the full migration-chain structural test now asserts those keys remain unique.
 - **Verification:** source changes and test fixture were reviewed in the branch. Tests are AUTHORED / NOT EXECUTED. CircleCI status for the recorded head remains pending; no passing CI result is claimed.
 - No reserve release, payout, wallet credit, Budget Surplus transfer, production database mutation, merge, or deployment occurred.
+
+
+## 2026-11-19 — Vertical referral terminal-state immutability
+
+- The migration audit found an asymmetry: migration 0086 froze cancelled/reversed horizontal reward states but did not install the equivalent terminal-state guard for vertical tree rewards. Migration 0066 still blocks eligible/payable/paid transitions; this change does not enable payout.
+- Added forward-only migration 0253 to prevent a cancelled/reversed vertical reward from being reopened or rewritten. Corrections must use reviewed compensating entries, matching the horizontal ledger rule.
+- Added a focused SQLite regression that applies the existing horizontal guard and new vertical guard, then checks both cancelled and reversed terminal states.
+- Tests are AUTHORED / NOT EXECUTED. No live migration, reserve release, payout, wallet credit, merge, or deployment occurred.
