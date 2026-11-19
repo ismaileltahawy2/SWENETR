@@ -2306,11 +2306,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000040';"]);
   const routedSettlementOrderId = routedSettlementOrderOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!routedSettlementOrderId) throw new Error("Could not recover the routed settlement order ID: " + routedSettlementOrderOutput);
+  const routedOrderTreeRule = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT referral_tree_rule_version FROM orders WHERE id='" + routedSettlementOrderId + "';"]);
+  if (!routedOrderTreeRule.includes("registration-tree-v1-child-double-parent")) {
+    throw new Error("New checkout did not snapshot the final 1:2:4 root-to-nearest registration weighting rule: " + routedOrderTreeRule);
+  }
   const routedSettlementFulfillment = await postServerFunction(id,
     { orderId: routedSettlementOrderId, status: "fulfilled" },
     { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedSettlementFulfillment.response.status >= 500 || routedSettlementFulfillment.okValue?.s !== 2) {
     throw new Error("Receiving merchant could not fulfill the routed settlement order: " + routedSettlementFulfillment.body.slice(0, 1000));
+  }
+  const routedAllocationTreeRule = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT o.referral_tree_rule_version||'|'||a.referral_tree_rule_version FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='" + routedSettlementOrderId + "';"]);
+  if (!routedAllocationTreeRule.includes("registration-tree-v1-child-double-parent|registration-tree-v1-child-double-parent")) {
+    throw new Error("Fulfillment allocation did not preserve the order's immutable final 1:2:4 tree-weighting snapshot: " + routedAllocationTreeRule);
   }
   const routedSettlementMaterialization = await postServerFunction(referralMaterializeId,
     { orderId: routedSettlementOrderId },
