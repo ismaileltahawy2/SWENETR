@@ -3214,6 +3214,20 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   const tahawyCounts = await db.prepare(
     "SELECT currency,component_key,COUNT(*) AS entries FROM budget_surplus_tahawy_entries GROUP BY currency,component_key ORDER BY currency,component_key"
   ).all<{currency:string;component_key:string;entries:number}>();
+  const correctionCases = await db.prepare(
+    "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.requester_user_id,c.request_reason,c.created_at,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status,a.approver_user_id FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 500"
+  ).all<{
+    id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;component_key:string;
+    currency:string;source_amount_text:string;correction_amount_text:string;requester_user_id:string;
+    request_reason:string;created_at:string;status:"requested"|"approved"|"reversed";approver_user_id:string|null;
+  }>();
+  const correctionReversals = await db.prepare(
+    "SELECT id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key,created_at FROM budget_surplus_correction_reversal_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+  ).all<{
+    id:string;case_id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;
+    allocation_id:string;component_key:string;currency:string;amount_text:string;
+    idempotency_key:string;created_at:string;
+  }>();
   const projectSharePolicy = await db.prepare(
     "SELECT enabled,version,updated_at FROM owner_policy_settings WHERE policy_key='project_share_exception'"
   ).first<{enabled:number;version:number;updated_at:string|null}>();
@@ -3229,6 +3243,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     totals: totals.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
+    correctionCases: correctionCases.results ?? [],
+    correctionReversals: correctionReversals.results ?? [],
     projectShareException: projectSharePolicy
       ? { enabled: projectSharePolicy.enabled === 1, version: projectSharePolicy.version, updatedAt: projectSharePolicy.updated_at }
       : null,
