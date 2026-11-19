@@ -141,6 +141,9 @@ BEFORE INSERT ON budget_surplus_correction_reversal_entries
 WHEN NOT EXISTS (
   SELECT 1 FROM budget_surplus_correction_cases c
   JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
+  JOIN budget_surplus_correction_events approved
+    ON approved.case_id=c.id AND approved.event_type='approved'
+   AND approved.actor_user_id=a.approver_user_id
   WHERE c.id=NEW.case_id
     AND c.source_kind=NEW.source_kind
     AND c.source_entry_id=NEW.source_entry_id
