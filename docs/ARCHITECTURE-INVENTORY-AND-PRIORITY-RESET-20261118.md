@@ -729,3 +729,12 @@ Migration 0161 permits both geometric V1 and historical V2 on insert, and makes 
 **Decision:** do not add a database V1-only insert trigger in this slice. The audit is limited to the current GitHub branch's tracked source; it does not prove that an older deployed Worker, the Trade primary source, or another branch cannot still create V2 orders. A database guard before those writers are identified and reconciled could break valid historical/compatibility traffic. Keep V1 selection enforced by the current `placeOrder` source-contract regression and preserve V2 replay support. Revisit a DB guard only after Trade↔GitHub parity and deployed-worker inventory are evidenced.
 
 Status: SOURCE REVIEW COMPLETE FOR TRACKED GITHUB API ENTRYPOINTS / EXTERNAL-WORKER AND TRADE PARITY NOT VERIFIED / NO DATABASE GUARD ADDED.
+### 11.47 V2 fulfillment snapshot now feeds the consolidated settlement planner in the DB regression — 2026-11-19
+
+Extended the existing SQLite regression that reverses a live merchant referral edge after fulfillment. After loading the original immutable V2 snapshot, the test now passes its merchant/customer role paths into `buildVersionedVerifiedReferralAttributionPlan` and asserts that the original merchant ancestor remains the sole merchant-path beneficiary, receives the full verified merchant vertical pool, the customer path remains authoritatively absent, and the planner conserves the referral amount.
+
+This advances the regression beyond snapshot-loader verification into the actual shared settlement planner, without rebuilding ancestry from the reversed live edge. It remains a component-level SQLite integration test: it does not invoke the private API preview loader, D1 atomic materialization writer, retry endpoint or owner audit as one end-to-end transaction. Test authored, not executed.
+
+Commit: `a8435f1`. No production code, schema, migration, historical financial state, reserve, reward, settlement or payout changed.
+
+Status: SQLITE SNAPSHOT→PLANNER REGRESSION CODED / NOT EXECUTED.
