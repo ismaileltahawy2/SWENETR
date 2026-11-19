@@ -44,6 +44,16 @@ The requester and approver must be different identities. The owner-only server c
 - Confirm the deployed owner UI displays original entries and reversals as separate rows; do not net values using JavaScript floating-point arithmetic.
 - No production migration, live financial correction, transfer, payout, or deployment is authorized by this policy document.
 
-## 6. Reconciliation display
+## 6. Net accounting and reconciliation
 
-Until a separate exact arbitrary-precision net-balance projection is implemented and verified, the owner interface displays original entries and reversal entries separately. Do not derive net TAHAWY totals with SQLite numeric casts or JavaScript Number.
+Migration 0257 integrates approved reversals into the originating allocation-pool conservation guards.
+
+- Cash minor-unit cap triggers read `budget_surplus_cash_net_by_allocation_bucket`, which subtracts exact linked cash reversals from each immutable source row. Cash arithmetic remains within the pre-existing safe-integer ceiling.
+- TAHAWY Association pool guards compare (rewards + original TAHAWY surplus) against (allocation pool + approved linked TAHAWY reversals), using digit-by-digit decimal-string addition. No SQLite INTEGER/REAL cast is used.
+- The owner ledger exposes cash net totals from the SQL view and TAHAWY net totals calculated with JavaScript `BigInt`. The UI renders these exact strings separately from original entries and reversal history.
+- A reversal therefore releases only its approved amount back into the originating allocation's unallocated capacity. It does not create a wallet credit, payout, transfer, conversion, or new surplus entry.
+- Any malformed or negative TAHAWY net result fails closed and prevents the net total from being displayed as valid.
+
+## 7. Verification gates
+
+Migration 0257 and its focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
