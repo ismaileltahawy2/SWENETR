@@ -6780,3 +6780,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Verified committed header and exact held reward persistence, unchanged reserved source reserve, aggregate reconciliation against persisted rows, atomic rollback after an injected reward-write failure occurring after header/reclassification inserts, and duplicate-batch rejection.
 - Commits: `7f266fa`, `f44c488`. Test authored, NOT EXECUTED. This is not full migration-backed D1/API lifecycle coverage.
 - No production code, schema, migration or financial state changed.
+### 2026-11-19 — Current verification pointer after V2 lifecycle regression expansion
+
+- Exact branch HEAD: `c988f8729bfc7402126c86345098aca25171d134`.
+- CircleCI `ci/circleci: verify`: pending; current job: `https://app.circleci.com/workflow/2ffbdf33-96de-4c25-90fd-a017a6609636/job/23707896-b984-45f0-80dc-56879138ea1a`.
+- GitHub Actions workflow runs: 0 returned for this commit.
+- The V2 SQLite regression now covers fulfillment snapshot insertion, post-fulfillment live-edge reversal, immutable snapshot loading, shared versioned planner, destination mapping, production held-settlement writer, persisted reward/header readback, reserve conservation audit, injected mid-batch rollback, and duplicate-batch rejection.
+- All newly authored and prior planner/D1 tests remain NOT EXECUTED in this workflow. Do not infer pass status from source commits or pending CI.
+- The test uses minimal writer-contract SQLite tables; full migration-backed API preview→materialization→retry→owner-audit integration remains open.
+- No production data or financial state was modified.
