@@ -439,7 +439,8 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         depthFromRoot: treeReward.depthFromRoot,
         amountMinor: treeReward.amountMinor,
         currency: "EGP",
-        ruleVersion: "commission-split-v2-50-20-20-10",        referralTreeRuleVersion: treeReward.referralTreeRuleVersion,
+        ruleVersion: "commission-split-v2-50-20-20-10",
+        referralTreeRuleVersion: treeReward.referralTreeRuleVersion,
         ancestrySnapshot: treeReward.ancestrySnapshot,
         attributionEvidence: treeReward.attributionEvidence,
       }],
@@ -659,7 +660,8 @@ test("migration 0248 accepts edge provenance distinct from the order weighting r
     db.exec("PRAGMA foreign_keys = ON");
     db.exec(`
       CREATE TABLE users (id TEXT PRIMARY KEY);
-      CREATE TABLE orders (        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
         customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
         referral_distribution_policy_version TEXT NOT NULL
       );
