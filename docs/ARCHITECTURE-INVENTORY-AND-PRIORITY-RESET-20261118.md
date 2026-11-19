@@ -747,3 +747,12 @@ This exercises the actual destination mapper used by owner materialization, but 
 Commit: `f05ae2d`. No production code, schema, migration or financial state changed.
 
 Status: SQLITE SNAPSHOT→PLANNER→DESTINATION MAPPING REGRESSION CODED / NOT EXECUTED.
+### 11.49 V2 snapshot-to-held-writer SQLite contract regression — 2026-11-19
+
+Extended the same post-fulfillment edge-reversal regression through the production `writeReferralSettlementMaterialization` function using an in-memory SQLite adapter. It persists a committed settlement header, exact reserve reclassification and held tree reward derived from the snapshot-backed destination; reads the persisted identities and confirms the reserve remains reserved; runs `reconcileHeldReferralSettlement` against persisted reclassification/reward rows; then submits a duplicate batch and asserts transaction rollback leaves exactly one header/reward and the reserve unchanged.
+
+**Scope limitation:** this test creates minimal SQLite tables matching the writer's insert/readback contract; it does not apply the full settlement migrations or invoke the private API preview/materialization/readback/replay/owner-audit handlers. It is not proof of the full deployed D1 lifecycle. Test authored, not executed.
+
+Commit: `7f266fa`. No production code, schema, migration or financial state changed.
+
+Status: SQLITE SNAPSHOT→PLANNER→DESTINATIONS→ATOMIC WRITER→HELD-RESERVE RECONCILIATION REGRESSION CODED / NOT EXECUTED.
