@@ -551,6 +551,8 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       .toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='reward-rollback'").get())
       .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-rollback'").get())
+      .toEqual({ amount_minor: 1000, status: "reserved" });
     db.exec("DROP TRIGGER reject_injected_tree_reward");
 
     // A duplicate writer batch must also preserve the already committed header
