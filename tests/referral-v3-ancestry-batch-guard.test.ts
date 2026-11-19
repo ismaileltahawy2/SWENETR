@@ -352,3 +352,28 @@ test("batch ancestry guard accepts unverified evidence without asserting that th
     sqlite.close();
   }
 });
+
+test("batch ancestry guard supports both role paths unverified without asserting either is absent", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const makeUnverified = (subjectId: string, role: "merchant" | "customer"): ReferralV3RoleAncestryResult => ({
+      evidence: {
+        state: "unverified", orderId: "order-a", subjectId,
+        source: `referral_tree_edges.role_bound.${role}`,
+        evidenceIds: [], beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false,
+      },
+      beneficiaryIdsRootToLeaf: [], edgeIdsRootToLeaf: [], ruleVersions: [], edgeFactsRootToLeaf: [],
+    });
+    const statement = buildReferralV3RoleAncestryBatchGuard(adapter, {
+      orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
+      actorId: "actor", guardId: "guard-both-unverified",
+      merchant: { role: "merchant", subjectId: "merchant-leaf", result: makeUnverified("merchant-leaf", "merchant") },
+      customer: { role: "customer", subjectId: "customer-leaf", result: makeUnverified("customer-leaf", "customer") },
+    });
+    expect(statement).not.toBeNull();
+    expect(() => runGuard(sqlite, statement as unknown as BoundStatement)).not.toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
