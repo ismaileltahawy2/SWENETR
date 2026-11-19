@@ -1,3 +1,9 @@
+## 2026-11-19 — Exact ancestry-reader operational boundary regression
+
+- Added paired resolver assertions: a complete 1,024-edge ancestry is accepted, while a 1,025-edge ancestry fails closed. This pins the operational budget boundary and prevents an off-by-one regression from silently truncating evidence.
+- This does not impose a weighting-policy depth cap; BigInt weighting remains separately tested beyond 2,048 levels.
+- Commit: `03f3dce`. Authored; not executed.
+
 ## 2026-11-19 — Unbounded geometric-weight arithmetic regression
 
 - Added a pure V2 weighting regression that distributes a finite pool across a 2,049-account ancestry and verifies the 2^2048 BigInt weight and exact pool conservation.
