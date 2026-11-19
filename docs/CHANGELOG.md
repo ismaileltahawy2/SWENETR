@@ -1,3 +1,10 @@
+## 2026-11-19 — D1 Worker enforcement of immutable V2 referral attribution
+
+- Extended the existing isolated local-D1/real-Worker RPC regression to attempt direct reassignment of a committed V2 vertical reward beneficiary and a committed V2 horizontal referred-to merchant.
+- Both mutations must be rejected by migration 0249's effective D1 triggers, not merely by SQLite unit fixtures or source-text checks.
+- These assertions do not modify attribution facts, reward amounts, reserve states, payout state, or referral policy.
+- Commit: `c75fd2b`. Test authored; not executed in this environment.
+
 ## 2026-11-19 — V2 Worker/D1 lifecycle coverage correction and lost-ack replay
 
 - Corrected the earlier progress wording: `scripts/test-http-rpc-security.mjs` already runs against the built Worker with an isolated local D1 database and already exercises authenticated owner preview, V2 materialization, concurrent create/replay, and read-only owner audit. The lifecycle was present; the remaining gap was a deterministic dropped-ack case for the first V2 vertical materialization on that same path.
