@@ -719,3 +719,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration 0254 with an append-only-compatible insert guard that sums prior and incoming TAHAWY returns per exact hold-line identity using decimal-string arithmetic, avoiding SQLite integer overflow and keeping vertical and horizontal pools separate.
 - Added focused SQLite regression coverage for exact-cap acceptance, cumulative over-cap rejection, mechanism isolation, and exclusion of cash-entitlement rows. The SQL guard was separately exercised against an in-memory SQLite fixture, including a 39-digit amount; the focused Bun test and full migration chain remain AUTHORED / NOT EXECUTED.
 - No Budget Surplus posting, TAHAWY issuance, wallet credit, cash payout, reserve release, production migration, merge, or deployment occurred.
+
+
+## 2026-11-19 — TAHAWY compensation implementation inventory reconciliation
+
+- The follow-on API audit found that the beneficiary request and owner approval/execution endpoints already exist in `src/lib/api/commerce.functions.ts`; the compensation specification's previous “no runtime implementation” status was stale. The exact-source loader snapshots the claim, V3 settlement line, cash reserve where applicable, TAHAWY hold/hold line, and fulfilled order. Approval revalidates that snapshot and batches approval, exact reversal, positive return legs, and completion event.
+- Reconciled `docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md` to distinguish implemented schema/API from pending runtime verification. No new execution endpoint or payout capability was added in this pass.
+- Remaining acceptance gates are full ordered migration execution, focused Bun tests, authenticated Worker/RPC coverage, and real D1 concurrency/rollback verification. The SQLite cap regression is authored and the trigger SQL was independently exercised; Bun and full-chain tests remain NOT EXECUTED.
