@@ -1,3 +1,10 @@
+## 2026-11-19 — Owner V2 referral settlement transport contract
+
+- Extended `scripts/verify-server-function-transport.mjs` to require the generated server/client transport registrations for `getOwnerReferralSettlementEvidencePreview`, `materializeOwnerReferralEntitlements`, and `getOwnerReferralSettlementAudit`, alongside the existing fulfillment entrypoint.
+- This is a build-artifact transport contract only. It does not prove authenticated D1 execution, does not invoke the handlers, and does not change referral policy or financial state.
+- Commit: `d3e0d16`.
+- Status: CODED / NOT EXECUTED. CircleCI reports failure for this commit; the available status response exposes no failure log, so root cause remains unverified. The populated authenticated D1/Worker lifecycle test remains open.
+
 ## 2026-11-19 — Exact destination identity read-back scope
 
 - Extended the shared settlement verifier so every expected reclassification, vertical reward, horizontal reward, and Budget Surplus row is discoverable by its immutable expected row ID even if its parent allocation/order/reserve linkage was rewritten. Parent allocation/order/reserve scans remain in place to detect unexpected extra rows.
