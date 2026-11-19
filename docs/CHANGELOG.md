@@ -648,3 +648,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added forward migration 0251, updated the V2 fulfillment snapshot builder and same-batch ancestry guard, and retained an explicit `unverified_ancestry` settlement rejection. Regression source covers one/both unverified paths and populated SQLite insertion.
 - Conservative limitation: the current aggregate referral reserve and atomic writer hold the full 40% referral reserve while vertical evidence is unresolved. Horizontal remains independently identified and is not transferred, but cannot yet settle alone. A separate reserve-ledger change is required to enable horizontal-only settlement safely.
 - Tests authored, not executed. No production or live financial state changed; V3 remains gated.
+
+
+- **V2 unverified evidence hardening:** migration 0251 now validates all ancestry path arrays and each evidence ID's text shape; a read-back regression asserts the unverified state remains unverified. Commits: `27ee41c17fbc01779aeaa846ea76d90cac1a18fe`, `fc94c287e24834123e402a740e8917dbb0939d9d`. Tests remain authored, not executed.
