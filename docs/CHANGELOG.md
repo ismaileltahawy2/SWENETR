@@ -798,3 +798,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration 0260 to protect the original cash and TAHAWY Budget Surplus source rows themselves from SQLite `INSERT OR REPLACE`, complementing their existing update/delete immutability triggers. Added source-row replacement regression coverage and local D1 smoke checks.
 
 - Added migration 0261 to require canonical positive decimal TAHAWY source/reward amounts and fail closed on malformed legacy rows in the affected pool before any further TAHAWY Association allocation. This prevents leading-zero text from corrupting digit-length/lexicographic comparisons. Added focused source/reward rejection tests and local D1 smoke assertions.
+
+- Added a legacy-data fail-closed regression: malformed leading-zero TAHAWY rows already present in an Association pool block subsequent surplus and reward allocations, not only new malformed inserts.
