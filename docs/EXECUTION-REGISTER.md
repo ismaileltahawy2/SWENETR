@@ -6967,3 +6967,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - **Next:** continue auditing destination status and post-commit mutation paths against the complete migration chain, then refresh exact-head CI after the documentation commit.
 
 - Test follow-up: the focused regression also applies migration 0066 and asserts that INSERT and UPDATE attempts to move either reward ledger into `eligible`, `payable`, or `paid` remain blocked. The payout-gate assertions use separate held rows so they are not masked by the new terminal-state trigger. Authored only; not executed.
+
+
+### Follow-up — TAHAWY compensation return-pool conservation (2026-11-19)
+
+- Rechecked the exact TAHAWY V3 compensation contract against migrations 0180/0184 and `docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md`. The cash-return trigger capped aggregate returns per cash source mechanism, but no corresponding SQL cap existed for TAHAWY source-pool returns per exact hold line.
+- Added `migrations/0254_tahawy_compensation_return_pool_cap.sql`. It sums prior and incoming positive TAHAWY return amounts by `hold_line_id` and compares the exact decimal-string result to the immutable original hold-line amount. Digit extraction explicitly returns zero beyond each operand's length, including carry growth beyond the previous maximum digit. No signed-64-bit or floating-point arithmetic is used.
+- Added `tests/tahawy-compensation-return-pool-cap.test.ts` for exact-cap acceptance with a 39-digit amount, cumulative over-cap rejection, vertical/horizontal isolation, and cash-leg exclusion. A separate in-memory SQLite execution of the trigger SQL passed these focused boundary checks after correcting the carry/operand-length handling. This is not a Bun test run and not a full migration-chain run.
+- Commits: `5499b27d08141963ebc9b63e077c72425d60dc5b` (migration), `4fe23ad1cd8cdcdeff642eee297930d8585c0bd2` (focused test), `47a22e04d1ac47a261a1d7a7c1f029feeeeb8e4b` (exact decimal carry fix), `7a77d221b3877122fd669f5778a98321131c6e14` (changelog).
+- **Verification:** SQL trigger exercised in isolated SQLite with exact 39-digit equality and over-cap rejection. Bun tests and full ordered migration chain remain NOT EXECUTED. CI must be refreshed against the new documentation HEAD; no green status is claimed.
+- No Budget Surplus posting, TAHAWY issuance, wallet credit, cash payout, reserve release, live migration, merge, or deployment occurred.
+- **Next:** inspect the V3 compensation execution writer boundary (if any) and verify atomic reversal + all positive return legs, retry/read-back, and terminal source handling against the now-complete database cap. Do not infer that the workflow is executable merely because its ledger schema exists.
