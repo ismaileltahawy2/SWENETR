@@ -7052,3 +7052,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added `getMyBudgetSurplusCorrectionRequests`, a private account-scoped reader that returns only the authenticated requester's cases and their lifecycle/reversal amounts. It does not disclose approver identity or expose other users' cases. Correction amount API validation is aligned to the 120-digit input contract used by the form.
 
 - Added explicit `Cache-Control: private, no-store` to the owner-only Budget Surplus ledger reader to prevent shared/intermediary caching of financial data. The requester-scoped status endpoint also uses private no-store and omits approver identity.
+
+- Closed a numeric representation edge case: migration 0256 now requires canonical positive decimal text for the snapshotted original amount, rejecting leading-zero source strings before any length/lexicographic comparison. Added a focused test with a malformed TAHAWY source value such as `0500`; the request must fail closed.
