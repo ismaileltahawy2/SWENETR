@@ -83,7 +83,7 @@ test("V2 vertical snapshot binds both role-specific paths and exact order/alloca
   expect(plan?.expected.snapshot_sha256).toBe(await sha256Hex(plan!.expected.snapshot_json));
 });
 
-test("V2 vertical snapshot refuses unverified or cross-principal evidence", async () => {
+test("V2 vertical snapshot preserves unverified ancestry for held settlement and rejects cross-principal evidence", async () => {
   const unverified = {
     ...input,
     customerPath: {
@@ -91,7 +91,11 @@ test("V2 vertical snapshot refuses unverified or cross-principal evidence", asyn
       evidence: { ...input.customerPath.evidence, state: "unverified", authoritativeComplete: false, snapshotDigest: null },
     },
   } as unknown as typeof input;
-  expect(await buildReferralV2VerticalEvidenceInsertPlan(unverified)).toBeNull();
+  const unverifiedPlan = await buildReferralV2VerticalEvidenceInsertPlan(unverified);
+  expect(unverifiedPlan).not.toBeNull();
+  expect(JSON.parse(unverifiedPlan!.expected.snapshot_json).customerPath.evidence).toMatchObject({
+    state: "unverified", authoritativeComplete: false, snapshotDigest: null,
+  });
 
   const wrongSubject = {
     ...input,
