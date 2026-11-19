@@ -1,3 +1,11 @@
+## 2026-11-19 — Settlement read-back detects cross-linked reclassification rows
+
+- Hardened exact reclassification read-back to load rows linked by allocation, settlement, or reserve identity. This prevents a row attached to the current settlement/reserve but carrying a different allocation ID from escaping verification.
+- Added a regression for a mislinked row whose settlement and reserve match but whose allocation ID differs.
+- No financial data, commission policy, recipient, reserve, or payout state changed.
+- Commits: `0a85907` (query hardening), `8f14274` (regression test).
+- Tests authored only; execution remains pending.
+
 ## 2026-11-19 — Exact read-back covers horizontal and surplus destination identity
 
 - Expanded the shared verifier's focused tests to include a horizontal merchant reward and a Budget Surplus destination alongside a vertical reward.
