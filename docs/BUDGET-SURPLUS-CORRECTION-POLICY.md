@@ -1,0 +1,49 @@
+# Budget Surplus Linked Correction Policy
+
+**Owner-approved:** 2026-11-19  
+**Status:** Schema, server API, and owner review UI implemented; runtime verification pending.
+
+## 1. Accounting rule
+
+An original Budget Surplus entry is never edited or deleted. A correction is recorded as a new, append-only reversal entry linked to the exact original source entry. The original record, its amount, currency, allocation, component/bucket, reason, and timestamp remain intact.
+
+Cash minor-unit entries and TAHAWY entries are separate source kinds. A correction cannot cross ledgers, currencies, allocations, or component identities.
+
+## 2. Request and independent approval
+
+1. An authenticated non-owner account submits a correction request with the source entry ID, a positive canonical integer correction amount, a reason, and a UUID idempotency key. The configured project owner cannot submit their own request.
+2. The server loads the exact source row and snapshots its identity, allocation, component/bucket, currency, and original amount. The request amount cannot exceed the original source amount.
+3. The request and its requested event are inserted atomically. This step does not change any balance.
+4. The configured project owner independently reviews and approves the request with a reason, UUID idempotency key, and explicit confirmation phrase.
+5. Approval, approved event, linked reversal entry, and reversed event are written in one D1 batch. If the result is ambiguous, the API reports success only after persisted read-back proves the exact approval, reversal and terminal event.
+
+The requester and approver must be different identities. The owner-only server check is authoritative; UI visibility is not authorization.
+
+## 3. Database invariants
+
+- Source snapshot must match an existing immutable cash or TAHAWY surplus row exactly.
+- Correction amount is a positive canonical decimal integer and cannot exceed the source amount.
+- Cumulative reversal entries for the same original source cannot exceed its exact original amount. The database sums decimal strings digit-by-digit; it does not use SQLite INTEGER/REAL aggregation, so TAHAWY precision is preserved.
+- A reversal row must match the approved case's source kind, source ID, allocation, component, currency, and exact requested amount.
+- A reversed event requires the independent approval and its exact linked reversal row.
+- Cases, approvals, reversal entries, and lifecycle events are append-only and cannot be updated or deleted.
+- Cash and TAHAWY source pools are capped independently. No exchange rate, conversion, wallet credit, payout, reserve release, or Budget Surplus transfer is performed.
+
+## 4. Operational/API boundary
+
+- requestMyBudgetSurplusCorrection: authenticated non-owner request intake; request only, no financial effect.
+- approveOwnerBudgetSurplusCorrection: configured owner-only execution; atomic approval + reversal + terminal event.
+- getOwnerBudgetSurplusLedger: owner-only read now includes correction cases and reversal rows for audit visibility.
+- /developer: displays requests, approval controls, and immutable reversal history.
+
+## 5. Verification gates
+
+- Focused migration regression tests are authored for independent approval, exact source snapshots, cumulative partial reversal caps, arbitrary-precision TAHAWY values, and completion requirements.
+- Run the focused Bun tests and complete ordered local D1 migration chain.
+- Add/execute authenticated Worker/RPC tests for non-owner request intake, owner-only approval, owner cannot approve own request, cross-user denial, idempotent replay/conflicting keys, batch rollback, and concurrent approvals against D1.
+- Confirm the deployed owner UI displays original entries and reversals as separate rows; do not net values using JavaScript floating-point arithmetic.
+- No production migration, live financial correction, transfer, payout, or deployment is authorized by this policy document.
+
+## 6. Reconciliation display
+
+Until a separate exact arbitrary-precision net-balance projection is implemented and verified, the owner interface displays original entries and reversal entries separately. Do not derive net TAHAWY totals with SQLite numeric casts or JavaScript Number.
