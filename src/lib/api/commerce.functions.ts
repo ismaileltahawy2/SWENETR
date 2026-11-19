@@ -8,6 +8,7 @@ import { calculateCommissionRateRestatementPreview } from "../commerce/commissio
 import { summarizeCommissionRestatementRowsByCurrency } from "../commerce/commission-restatement-batch-summary";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -3220,27 +3221,14 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   ).all<{allocation_id:string;bucket_key:string;currency:string;amount_minor:string}>();
   const tahawyNetRows = await db.prepare(
     "SELECT allocation_id,component_key,currency,amount_tahawy AS amount_text,'credit' AS entry_side FROM budget_surplus_tahawy_entries UNION ALL SELECT c.allocation_id,c.component_key,c.currency,r.amount_text,'reversal' AS entry_side FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_cases c ON c.id=r.case_id WHERE c.source_kind='tahawy'"
-  ).all<{allocation_id:string;component_key:string;currency:string;amount_text:string;entry_side:"credit"|"reversal"}>();
-  const tahawyNetMap = new Map<string,{allocation_id:string;component_key:string;currency:string;amount_tahawy:bigint}>();
-  for (const row of tahawyNetRows.results ?? []) {
-    if (!/^[1-9][0-9]*$/.test(row.amount_text)) {
-      return { ok: false as const, message: "تعذر حساب صافي فائض TAHAWY بدقة بسبب قيمة دفتر غير قياسية؛ أوقف عرض الإجمالي لحين التدقيق." };
-    }
-    const key = JSON.stringify([row.allocation_id,row.component_key,row.currency]);
-    const current = tahawyNetMap.get(key) ?? {
-      allocation_id:row.allocation_id,component_key:row.component_key,currency:row.currency,amount_tahawy:0n,
-    };
-    const amount = BigInt(row.amount_text);
-    current.amount_tahawy += row.entry_side === "credit" ? amount : -amount;
-    if (current.amount_tahawy < 0n) {
-      return { ok: false as const, message: "صافي فائض TAHAWY أصبح سالبًا؛ أوقف عرض الإجمالي لحين تدقيق القيود العكسية." };
-    }
-    tahawyNetMap.set(key,current);
+  ).all<{
+    allocation_id:string;component_key:string;currency:string;amount_text:string;entry_side:"credit"|"reversal";
+  }>();
+  const tahawyNetCalculation = calculateTahawyNetTotals(tahawyNetRows.results ?? []);
+  if (!tahawyNetCalculation.ok) {
+    return { ok: false as const, message: tahawyNetCalculation.message };
   }
-  const tahawyNetTotals = [...tahawyNetMap.values()].map((row) => ({
-    allocation_id:row.allocation_id,component_key:row.component_key,currency:row.currency,
-    amount_tahawy:row.amount_tahawy.toString(),
-  }));
+  const tahawyNetTotals = tahawyNetCalculation.totals;
   const correctionCases = await db.prepare(
     "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.requester_user_id,c.request_reason,c.created_at,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status,a.approver_user_id FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 500"
   ).all<{
