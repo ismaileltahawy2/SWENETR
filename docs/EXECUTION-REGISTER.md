@@ -6956,3 +6956,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - This is an implementation and test-authoring update, not a verified runtime result. Bun tests have not been executed in this workflow. CircleCI is pending for the branch head; no pass is claimed.
 - No release, payout, wallet credit, surplus transfer, migration against a live database, merge, or deployment was performed.
 - **Next gate:** obtain actionable CI completion and run the focused test plus the complete migration/test suite. Only after that should the audit proceed to the caller/API retry boundary and concurrent duplicate requests.
+
+
+### Follow-up — vertical referral terminal-state immutability (2026-11-19)
+
+- Rechecked the exact branch head and CI before continuing: CircleCI `ci/circleci: verify` remained PENDING; GitHub Actions had no workflow runs associated with that commit. Branch comparison remained 27 ahead / 0 behind at the pre-change source head.
+- Audited post-commit destination lifecycle guards. Migration 0066 still rejects reward transitions to `eligible`, `payable`, or `paid`; migration 0249 deliberately leaves lifecycle status outside attribution immutability. Budget Surplus rows are immutable and append-only from migration 0063. The held-component ledger is also immutable and append-only in migration 0252.
+- Found one concrete parity gap: migration 0086 makes cancelled/reversed horizontal rewards terminal, but omitted the corresponding vertical `referral_tree_rewards` guard. Added migration 0253 and a focused SQLite regression for both channels' cancelled/reversed states.
+- **Verification:** source and SQL were inspected; the regression is AUTHORED / NOT EXECUTED. No Bun test run or complete migration-chain execution is claimed. No live migration, payout, reserve release, wallet credit, surplus transfer, merge, or deployment occurred.
+- **Next:** continue auditing destination status and post-commit mutation paths against the complete migration chain, then refresh exact-head CI after the documentation commit.
