@@ -42,6 +42,9 @@ test("vertical and horizontal referral rewards retain payout gates and terminal-
         .toThrow(/terminal status is immutable/);
       expect(() => db.query(`UPDATE ${table} SET status='cancelled' WHERE id=?`).run(id))
         .not.toThrow();
+      const alternateTerminal = id.endsWith("cancelled") ? "reversed" : "cancelled";
+      expect(() => db.query(`UPDATE ${table} SET status=? WHERE id=?`).run(alternateTerminal, id))
+        .toThrow(/terminal status is immutable/);
     }
 
     for (const [table, id] of [
