@@ -2245,18 +2245,30 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (positiveTreeAudit.response.status >= 500
+    || !positiveTreeAudit.body.includes('"ok":true')
     || !positiveTreeAudit.body.includes('"readOnly":true')
+    || !positiveTreeAudit.body.includes('"status":"committed"')
     || !positiveTreeAudit.body.includes('"conserved":true')
     || !positiveTreeAudit.body.includes('"expectedReferralShareMinor":10')
     || !positiveTreeAudit.body.includes('"reclassifiedMinor":10')
     || !positiveTreeAudit.body.includes('"referralTree":10')
-    || !positiveTreeAudit.body.includes('"transactionReferral":0')) {
-    throw new Error("Owner audit did not verify the exact V2 vertical settlement after lost-ack replay: " + positiveTreeAudit.body.slice(0, 1400));
+    || !positiveTreeAudit.body.includes('"transactionReferral":0')
+    || !positiveTreeAudit.body.includes('"beneficiary_user_id":"rpc-merchant-b"')
+    || !positiveTreeAudit.body.includes('"child_user_id":"rpc-settlement-positive-customer"')
+    || !positiveTreeAudit.body.includes('"depth_from_root":0')
+    || !positiveTreeAudit.body.includes('"amount_minor":10')
+    || !positiveTreeAudit.body.includes('"status":"held"')) {
+    throw new Error("Owner audit did not verify the exact V2 vertical settlement identity and conservation after lost-ack replay: " + positiveTreeAudit.body.slice(0, 1800));
   }
   if (!positiveTreeAudit.body.includes('"reserveReleased":false')
     || !positiveTreeAudit.body.includes('"payoutEnabled":false')
     || !positiveTreeAudit.body.includes('"liveCurrencyMoved":false')) {
     throw new Error("V2 owner audit did not preserve the held-only financial boundary: " + positiveTreeAudit.body.slice(0, 1200));
+  }
+  const positiveTreeStateAfterAudit = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;"]);
+  if (positiveTreeStateAfterAudit !== positiveTreeState) {
+    throw new Error("Read-only V2 owner audit changed vertical settlement or reserve facts: before=" + positiveTreeState + " after=" + positiveTreeStateAfterAudit);
   }
   let verticalAttributionMutationRejected = false;
   try {
