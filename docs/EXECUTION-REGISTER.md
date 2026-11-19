@@ -6806,3 +6806,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Tests are authored, **NOT EXECUTED** in this workflow. CircleCI `ci/circleci: verify` for regression commit `8b2c8d8` is **PENDING**; no pass claim.
 - No production rows, reserves, balances, rewards, payouts, historical snapshots, or hosted database state were changed.
 - Status: SOURCE DEFECT IDENTIFIED / MIGRATION CORRECTED / REGRESSION AUTHORED / NOT EXECUTED / CI PENDING.
+
+### 2026-11-19 — Follow-up audit: commission-rate versioning and attribution-trigger semantics
+
+- Reviewed `tests/commission-rate-version-migration.test.ts` and `tests/commission-rate-restatement-preview.test.ts`: 1% (`commission-rate-v1-100bp`) fixtures are explicitly historical source allocations; migration 0133 preserves their recorded amounts/rate/split and rejects new allocations using the retired 100bp policy. New V2 allocations are checked against `commission-rate-v2-250bp` and `commission-split-v2-50-20-20-10`. No blanket rewrite of historical financial facts is appropriate.
+- Reviewed `tests/commission-fixed-split-v2.test.ts`: current commission component split is 50/20/20/10 with deterministic minor-unit apportionment and conservation checks.
+- Reviewed `tests/referral-distribution.test.ts` and `tests/registration-referral-weighting.test.ts`: final registration-tree V1 uses root-to-leaf 1:2:4 weights; reverse 4:2:1 remains explicitly labeled as a historical V2 rule. Geometric weights use BigInt and include deep-chain coverage.
+- Ran a supplemental isolated SQLite trigger-semantics smoke check for migration 0249 behavior: V2 beneficiary/evidence edits and cross-boundary allocation reassignment plus attribution edits were rejected; legacy-row edits and amount/status-only updates remained allowed. This was **not** the Bun test suite and does not replace CI.
+- CI on branch head `e3eb355177ea277b33aac6ca5f85a83af044abed` remains `ci/circleci: verify = pending` at the time of this audit.
+- Remaining gate: run the actual Bun test suite and full migration chain under the repository's supported runtime, then inspect CircleCI logs/results. Do not mark this audit as fully tested until that evidence exists.
