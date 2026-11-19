@@ -96,8 +96,10 @@ describe("Budget Surplus linked correction ledger", () => {
   test("caps cumulative partial cash reversals at the original amount", () => {
     request("cash-correction-2a","cash_minor","cash-source","500","300");
     approveAndReverse("cash-correction-2a","cash_minor","cash-source","300");
-    request("cash-correction-2b","cash_minor","cash-source","500","201");
-    expect(() => approveAndReverse("cash-correction-2b","cash_minor","cash-source","201"))
+    request("cash-correction-2b","cash_minor","cash-source","500","200");
+    approveAndReverse("cash-correction-2b","cash_minor","cash-source","200");
+    request("cash-correction-2c","cash_minor","cash-source","500","1");
+    expect(() => approveAndReverse("cash-correction-2c","cash_minor","cash-source","1"))
       .toThrow(/exceed the exact remaining amount/);
   });
 
