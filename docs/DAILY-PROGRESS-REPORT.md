@@ -1748,3 +1748,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added actual Worker/D1 attempts to rewrite the committed V2 vertical beneficiary and horizontal referred-to merchant; each must fail with the migration 0249 immutable-attribution trigger error.
 - Commit: `c75fd2b`. Test authored only; no local execution capability was used.
 - CI for the preceding lost-ack commit remains the only observed run at this checkpoint; the latest D1-trigger extension has no status result yet. No production or hosted database was touched.
+
+
+## 2026-11-19 — Stronger V2 owner audit acceptance
+
+- Tightened the Worker/D1 vertical lost-ack regression to verify the committed header, exact beneficiary and child identity, depth, amount, held status, component conservation, and all held-only financial-boundary flags.
+- Added a D1 state snapshot comparison immediately before and after the owner audit; any mutation to the settlement/reserve state now fails the test.
+- Commit: `5d61dfa`. Test authored, not executed locally. CI result must be checked independently; no test success is inferred from source changes.
