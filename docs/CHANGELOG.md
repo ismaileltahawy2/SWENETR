@@ -678,3 +678,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added [V2 held-component resolution design](./P1-V2-HELD-COMPONENT-RESOLUTION-DESIGN.md), defining historical evidence requirements, verified-present/verified-absent outcomes, append-only resolution records, component conservation, idempotency, concurrency, rollback, and the required adversarial test matrix.
 - This is a design artifact only. No migration 0253, resolver, payout, reserve release, production migration, merge, or deployment was implemented or authorized. Existing held components remain held until a separately reviewed implementation passes the stated gates.
 - Verification: source contracts were inspected in src/lib/commerce/referral-settlement-audit.ts, referral-settlement-writer.ts, referral-settlement-materialization-verifier.ts, referral-v2-vertical-evidence.ts, and the owner materialization/audit paths in src/lib/api/commerce.functions.ts. No tests were executed in this documentation pass.
+
+
+## 2026-11-19 — Held referral component audit regression expansion
+
+- Expanded `tests/referral-settlement-audit.test.ts` with fail-closed cases for zero/negative/unsafe held amounts, simultaneous vertical hold plus vertical reclassification, independent vertical/horizontal component-pool mismatches, and held-amount safe-integer overflow.
+- The production reconciliation implementation was not changed; the new cases exercise existing guards and define the expected conservation boundary more explicitly.
+- Tests are authored but not executed in this pass. No migration, payout, reserve release, wallet credit, production database operation, merge, or deployment occurred.
