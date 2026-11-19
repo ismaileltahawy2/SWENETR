@@ -1,7 +1,7 @@
 ## 2026-11-19 — V3 referral depth storage aligned with operational ancestry budget
 
 - Fixed the mismatch between uncapped BigInt geometric weighting / the 1,024-edge fail-closed ancestry reader and migration 0167's 0..64 V3 settlement-line depth constraint.
-- Added forward-only migration 0250 to preserve existing settlement-line rows while raising the storage range to 0..1023 and restoring the evidence insert guard plus append-only update/delete guards. Historical migration 0167 is unchanged.
+- Added forward-only migration 0250 to preserve existing settlement-line rows while raising the storage range to 0..1023 and restoring the evidence insert guard plus append-only update/delete guards. SQLite also invalidates dependent trigger SQL when the referenced table is dropped, so the migration explicitly detaches/recreates all 10 external commit, TAHAWY claim/hold/reserve and compensation-case guards. Historical migration 0167 is unchanged.
 - Added focused migration coverage for historical-row preservation, depth 65 and 1023 acceptance, depth 1024 rejection, foreign-key integrity, and immutable lines; added a full-chain schema assertion.
 - Commits: migration `4791738`, regression `6ce74e3`, execution record `9c3ec09`, architecture update `880240e`. Tests authored; not executed. No production data changed.
 
