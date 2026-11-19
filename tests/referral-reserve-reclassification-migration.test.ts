@@ -38,7 +38,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -58,6 +58,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_commission_referral_reclassification_excludes_held_component",
       "trg_commission_referral_held_components_immutable",
       "trg_commission_referral_held_components_no_delete",
+      "trg_referral_tree_reward_terminal_status_immutable",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -79,8 +80,9 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_commission_referral_reclassification_excludes_held_component",
       "trg_commission_referral_held_components_immutable",
       "trg_commission_referral_held_components_no_delete",
+      "trg_referral_tree_reward_terminal_status_immutable",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(13);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(14);
     expect(objects.some((object) => object.name === "commission_referral_held_components" && object.type === "table")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_held_component_balances" && object.type === "view")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
