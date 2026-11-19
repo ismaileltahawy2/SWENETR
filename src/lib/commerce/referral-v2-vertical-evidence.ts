@@ -33,10 +33,8 @@ async function sha256Hex(value: string): Promise<string> {
 
 function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjectId: string, role: Role): boolean {
   const evidence = path?.evidence;
-  if (!evidence || evidence.state === "unverified" || evidence.orderId !== orderId
-    || evidence.subjectId !== subjectId || evidence.authoritativeComplete !== true
-    || evidence.source !== `referral_tree_edges.role_bound.${role}.accepted_preflight`
-    || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "")
+  if (!evidence || evidence.orderId !== orderId
+    || evidence.subjectId !== subjectId
     || !Array.isArray(evidence.evidenceIds) || !Array.isArray(evidence.beneficiaryIds)
     || evidence.evidenceIds.some((id) => !clean(id))
     || evidence.beneficiaryIds.some((id) => !clean(id))
@@ -49,6 +47,19 @@ function isValidPath(path: ReferralV3RoleAncestryResult, orderId: string, subjec
     || path.edgeFactsRootToLeaf.length > 1024
     || new Set(path.edgeIdsRootToLeaf).size !== path.edgeIdsRootToLeaf.length
     || new Set(path.beneficiaryIdsRootToLeaf).size !== path.beneficiaryIdsRootToLeaf.length) return false;
+  if (evidence.state === "unverified") {
+    return evidence.authoritativeComplete === false
+      && evidence.source === `referral_tree_edges.role_bound.${role}`
+      && evidence.snapshotDigest === null
+      && evidence.beneficiaryIds.length === 0
+      && path.edgeFactsRootToLeaf.length === 0
+      && path.edgeIdsRootToLeaf.length === 0
+      && path.beneficiaryIdsRootToLeaf.length === 0
+      && path.ruleVersions.length === 0;
+  }
+  if (evidence.authoritativeComplete !== true
+    || evidence.source !== `referral_tree_edges.role_bound.${role}.accepted_preflight`
+    || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest ?? "")) return false;
   if (path.edgeFactsRootToLeaf.length === 0) {
     return evidence.state === "verified_absent" && evidence.beneficiaryIds.length === 0
       && path.edgeIdsRootToLeaf.length === 0 && path.ruleVersions.length === 0
