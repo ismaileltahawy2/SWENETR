@@ -234,29 +234,69 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       CREATE TABLE users (id TEXT PRIMARY KEY);
       CREATE TABLE orders (
         id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
-        customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
-        referral_distribution_policy_version TEXT NOT NULL
+        customer_user_id TEXT NOT NULL
       );
       CREATE TABLE commission_allocations (
-        id TEXT PRIMARY KEY, order_id TEXT NOT NULL,
-        referral_tree_rule_version TEXT NOT NULL,
-        referral_distribution_policy_version TEXT NOT NULL,
-        referral_channel_rule_version TEXT NOT NULL
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL, rule_version TEXT NOT NULL,
+        currency TEXT NOT NULL, referral_share_minor INTEGER NOT NULL,
+        referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL
+      );
+      CREATE TABLE commission_reserves (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL
       );
       CREATE TABLE referral_tree_edges (
         id TEXT PRIMARY KEY, parent_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL,
         status TEXT NOT NULL CHECK (status IN ('held','verified','rejected','reversed'))
       );
+      CREATE TABLE referral_tree_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        beneficiary_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL, depth_from_root INTEGER NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+        ancestry_snapshot TEXT NOT NULL, attribution_evidence TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
+      );
+      CREATE TABLE transaction_referral_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        beneficiary_merchant_id TEXT NOT NULL, referred_to_merchant_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+        eligibility_snapshot TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
+      );
+      CREATE TABLE budget_surplus_entries (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
     `);
+    for (const migrationName of [
+      "0087_referral_edge_reversal_immutable.sql",
+      "0122_referral_reserve_reclassification_ledger.sql",
+      "0123_referral_reserve_net_pool_conservation.sql",
+      "0155_referral_channel_rule_version.sql",
+      "0161_registration_tree_weighting_version_snapshots.sql",
+      "0246_referral_reclassification_requires_existing_held_destination.sql",
+      "0247_referral_distribution_policy_snapshot.sql",
+      "0248_referral_v2_vertical_fulfillment_evidence.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${migrationName}`, import.meta.url), "utf8"));
+    }
     db.exec("INSERT INTO users(id) VALUES ('merchant-1'),('merchant-parent'),('merchant-replacement'),('customer-1')");
-    db.exec(`INSERT INTO orders(id,status,merchant_id,customer_user_id,referral_tree_rule_version,referral_distribution_policy_version)
-      VALUES ('order-1','fulfilled','merchant-1','customer-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels')`);
-    db.exec(`INSERT INTO commission_allocations(id,order_id,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version)
-      VALUES ('allocation-1','order-1','registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels','referral-channel-v2-full-share-to-sole-verified-path')`);
+    db.exec(`INSERT INTO orders(
+      id,status,merchant_id,customer_user_id,referral_tree_rule_version,referral_distribution_policy_version
+    ) VALUES (
+      'order-1','fulfilled','merchant-1','customer-1',
+      'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels'
+    )`);
+    db.exec(`INSERT INTO commission_allocations(
+      id,order_id,rule_version,currency,referral_share_minor,referral_tree_share_minor,
+      transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,
+      referral_distribution_policy_version
+    ) VALUES (
+      'allocation-1','order-1','commission-split-v2-50-20-20-10','EGP',1000,1000,0,
+      'referral-channel-v2-full-share-to-sole-verified-path',
+      'registration-tree-v1-child-double-parent',
+      'referral-distribution-v2-dual-vertical-independent-channels'
+    )`);
     db.exec("INSERT INTO referral_tree_edges(id,parent_user_id,child_user_id,status) VALUES ('edge-merchant','merchant-parent','merchant-1','verified')");
-    db.exec(readFileSync(new URL("../migrations/0087_referral_edge_reversal_immutable.sql", import.meta.url), "utf8"));
-    const migration = readFileSync(new URL("../migrations/0248_referral_v2_vertical_fulfillment_evidence.sql", import.meta.url), "utf8");
-    db.exec(migration);
     const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
     if (!plan) throw new Error("expected a valid fulfillment evidence snapshot");
     db.prepare(plan.sql).run(...(plan.values as never[]));
@@ -361,42 +401,6 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
     // Exercise the same atomic held-entitlement writer used by owner
     // materialization, then verify persisted destination identity and reserve
     // conservation. The live referral edge remains reversed throughout.
-    db.exec(`
-      CREATE TABLE commission_reserves (
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
-        amount_minor INTEGER NOT NULL, status TEXT NOT NULL
-      );
-      CREATE TABLE commission_referral_settlements (
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
-        reserve_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, currency TEXT NOT NULL,
-        attribution_snapshot TEXT NOT NULL, status TEXT NOT NULL, committed_at TEXT,
-        referral_tree_rule_version TEXT NOT NULL, referral_distribution_policy_version TEXT NOT NULL
-      );
-      CREATE TABLE commission_reserve_reclassifications (
-        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
-        reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, destination_kind TEXT NOT NULL,
-        destination_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
-        idempotency_key TEXT NOT NULL
-      );
-      CREATE TABLE referral_tree_rewards (
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
-        beneficiary_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL, depth_from_root INTEGER NOT NULL,
-        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
-        ancestry_snapshot TEXT NOT NULL, attribution_evidence TEXT NOT NULL,
-        referral_tree_rule_version TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
-      );
-      CREATE TABLE transaction_referral_rewards (
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
-        beneficiary_merchant_id TEXT NOT NULL, referred_to_merchant_id TEXT NOT NULL,
-        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
-        eligibility_snapshot TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
-      );
-      CREATE TABLE budget_surplus_entries (
-        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
-        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL,
-        idempotency_key TEXT NOT NULL
-      );
-    `);
     db.query(`INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,status)
       VALUES ('reserve-1','allocation-1','referral',1000,'reserved')`).run();
 
