@@ -411,8 +411,8 @@ function DeveloperBudgetSurplusPage() {
                     <td>{item.status === "requested" ? "بانتظار مراجعة المالك" : item.status === "approved" ? "اعتماد مسجل — جارٍ استكمال المراجعة" : "تم تسجيل القيد العكسي"}</td>
                     <td><code>{item.source_entry_id}</code></td>
                     <td>{item.source_kind === "cash_minor" ? "نقدي" : "TAHAWY"}</td>
-                    <td><code>{item.correction_amount_text}</code></td>
-                    <td><code>{item.reversed_amount_text ?? "—"}</code></td>
+                    <td><code>{item.correction_amount_text} {item.source_kind === "cash_minor" ? "وحدة صغرى" : "TAHAWY"}</code></td>
+                    <td><code>{item.reversed_amount_text ? `${item.reversed_amount_text} ${item.source_kind === "cash_minor" ? "وحدة صغرى" : "TAHAWY"}` : "—"}</code></td>
                     <td>{item.created_at}</td>
                   </tr>
                 ))}
@@ -469,8 +469,8 @@ function DeveloperBudgetSurplusPage() {
                       <td>{item.source_kind === "cash_minor" ? "نقدي — وحدة صغرى" : "TAHAWY"}</td>
                       <td><code>{item.source_entry_id}</code></td>
                       <td>{item.component_key}</td>
-                      <td><code>{item.source_amount_text} {item.currency}</code></td>
-                      <td><code>{item.correction_amount_text} {item.source_kind === "cash_minor" ? "(وحدة صغرى)" : "TAHAWY"}</code></td>
+                      <td><code>{item.source_kind === "cash_minor" ? `${item.source_amount_text} ${item.currency} (وحدة صغرى)` : `${item.source_amount_text} TAHAWY`}</code></td>
+                      <td><code>{item.source_kind === "cash_minor" ? `${item.correction_amount_text} ${item.currency} (وحدة صغرى)` : `${item.correction_amount_text} TAHAWY`}</code></td>
                       <td><code>{item.requester_user_id}</code></td>
                       <td>{item.request_reason}</td>
                       <td>
@@ -508,7 +508,7 @@ function DeveloperBudgetSurplusPage() {
                       <tr key={entry.id}>
                         <td>{entry.created_at}</td><td><code>{entry.source_entry_id}</code></td>
                         <td>{entry.source_kind === "cash_minor" ? "نقدي" : "TAHAWY"}</td>
-                        <td><code>{entry.amount_text} {entry.currency}</code></td>
+                        <td><code>{entry.source_kind === "cash_minor" ? `${entry.amount_text} ${entry.currency} (وحدة صغرى)` : `${entry.amount_text} TAHAWY`}</code></td>
                         <td><code>{entry.case_id}</code></td>
                       </tr>
                     ))}
