@@ -276,6 +276,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       "0246_referral_reclassification_requires_existing_held_destination.sql",
       "0247_referral_distribution_policy_snapshot.sql",
       "0248_referral_v2_vertical_fulfillment_evidence.sql",
+      "0249_referral_reward_attribution_facts_immutable.sql",
     ]) {
       db.exec(readFileSync(new URL(`../migrations/${migrationName}`, import.meta.url), "utf8"));
     }
@@ -476,6 +477,18 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       amount_minor: 1000,
       status: "held",
     });
+
+    for (const mutation of [
+      "UPDATE referral_tree_rewards SET id='reward-reassigned' WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET beneficiary_user_id='merchant-replacement' WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET child_user_id='customer-1' WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET depth_from_root=1 WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET rule_version='other-rule' WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET ancestry_snapshot='{}' WHERE id='" + rewardId + "'",
+      "UPDATE referral_tree_rewards SET attribution_evidence='{}' WHERE id='" + rewardId + "'",
+    ]) {
+      expect(() => db.exec(mutation)).toThrow(/immutable/);
+    }
     expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-1'").get())
       .toEqual({ amount_minor: 1000, status: "reserved" });
     const persistedReclasses = db.query(`SELECT component_key,amount_minor
@@ -649,6 +662,55 @@ test("migration 0248 accepts edge provenance distinct from the order weighting r
       .run("f".repeat(64), "allocation-1")).toThrow("V2 vertical fulfillment evidence snapshots are immutable");
     expect(() => db.query("DELETE FROM commission_referral_v2_vertical_evidence_snapshots WHERE allocation_id=?")
       .run("allocation-1")).toThrow("V2 vertical fulfillment evidence snapshots are append-only");
+  } finally {
+    db.close();
+  }
+});
+
+
+test("migration 0249 freezes horizontal reward identity and eligibility evidence but preserves status transitions", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE commission_allocations (id TEXT PRIMARY KEY, rule_version TEXT NOT NULL);
+      CREATE TABLE referral_tree_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, beneficiary_user_id TEXT NOT NULL,
+        child_user_id TEXT NOT NULL, depth_from_root INTEGER NOT NULL, rule_version TEXT NOT NULL,
+        ancestry_snapshot TEXT NOT NULL, attribution_evidence TEXT NOT NULL
+      );
+      CREATE TABLE transaction_referral_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, beneficiary_merchant_id TEXT NOT NULL,
+        referred_to_merchant_id TEXT NOT NULL, rule_version TEXT NOT NULL,
+        eligibility_snapshot TEXT NOT NULL, status TEXT NOT NULL
+      );
+      INSERT INTO commission_allocations(id,rule_version)
+        VALUES ('allocation-horizontal','commission-split-v2-50-20-20-10');
+      INSERT INTO transaction_referral_rewards(
+        id,allocation_id,beneficiary_merchant_id,referred_to_merchant_id,rule_version,eligibility_snapshot,status
+      ) VALUES (
+        'horizontal-reward','allocation-horizontal','merchant-referrer','merchant-executor',
+        'commission-split-v2-50-20-20-10','{"eligibility":"verified"}','held'
+      );
+    `);
+    db.exec(readFileSync(new URL("../migrations/0249_referral_reward_attribution_facts_immutable.sql", import.meta.url), "utf8"));
+
+    for (const mutation of [
+      "UPDATE transaction_referral_rewards SET id='other-horizontal-reward' WHERE id='horizontal-reward'",
+      "UPDATE transaction_referral_rewards SET beneficiary_merchant_id='merchant-other' WHERE id='horizontal-reward'",
+      "UPDATE transaction_referral_rewards SET referred_to_merchant_id='merchant-other' WHERE id='horizontal-reward'",
+      "UPDATE transaction_referral_rewards SET rule_version='other-rule' WHERE id='horizontal-reward'",
+      "UPDATE transaction_referral_rewards SET eligibility_snapshot='{}' WHERE id='horizontal-reward'",
+    ]) {
+      expect(() => db.exec(mutation)).toThrow(/immutable/);
+    }
+    db.exec("UPDATE transaction_referral_rewards SET status='paid' WHERE id='horizontal-reward'");
+    expect(db.query("SELECT status,beneficiary_merchant_id,referred_to_merchant_id,eligibility_snapshot FROM transaction_referral_rewards")
+      .get()).toEqual({
+        status: "paid",
+        beneficiary_merchant_id: "merchant-referrer",
+        referred_to_merchant_id: "merchant-executor",
+        eligibility_snapshot: '{"eligibility":"verified"}',
+      });
   } finally {
     db.close();
   }
