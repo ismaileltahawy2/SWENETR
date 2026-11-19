@@ -9,6 +9,7 @@ import {
   type ReferralV2VerticalEvidenceDb,
 } from "../src/lib/commerce/referral-v2-vertical-evidence";
 import type { ReferralV3RoleAncestryResult } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+import { buildVersionedVerifiedReferralAttributionPlan } from "../src/lib/commerce/verified-referral-attribution-plan";
 
 
 function createMigratedDatabase() {
@@ -287,6 +288,40 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
     });
     expect(loaded?.merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
     expect(loaded?.customer.evidence.state).toBe("verified_absent");
+
+    // Feed the immutable, post-fulfillment readback directly into the existing
+    // consolidated settlement planner. The reversed live edge must not erase
+    // the beneficiary or redirect the merchant-side pool.
+    if (!loaded) throw new Error("expected the immutable V2 fulfillment snapshot");
+    const toVerifiedAncestry = (result: typeof loaded.merchant) =>
+      result.evidence.state === "verified_present"
+        ? {
+            ok: true as const,
+            rootToLeafUserIds: result.beneficiaryIdsRootToLeaf,
+            edgeIdsRootToLeaf: result.edgeIdsRootToLeaf,
+            ruleVersions: result.ruleVersions,
+          }
+        : {
+            ok: false as const,
+            reason: "no_referral_attribution" as const,
+            rootToLeafUserIds: [] as [],
+            edgeIdsRootToLeaf: [] as [],
+            ruleVersions: [] as [],
+          };
+    const settlementPlan = buildVersionedVerifiedReferralAttributionPlan({
+      allocationReferralShareMinor: 1000,
+      referralTreeShareMinor: 1000,
+      transactionReferralShareMinor: 0,
+      ancestry: toVerifiedAncestry(loaded.customer),
+      merchantAncestry: toVerifiedAncestry(loaded.merchant),
+      fulfilledJourneyHops: [],
+      treeWeightingRuleVersion: input.treeRuleVersion,
+      excludedPrincipalUserIds: ["merchant-1", "customer-1"],
+    });
+    expect(settlementPlan.treeRewards.map(({ userId, treePath, amountMinor }) => ({
+      userId, treePath, amountMinor,
+    }))).toEqual([{ userId: "merchant-parent", treePath: "merchant", amountMinor: 1000 }]);
+    expect(settlementPlan.totalReclassifiedMinor).toBe(1000);
   } finally {
     db.close();
   }
