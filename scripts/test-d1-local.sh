@@ -690,6 +690,49 @@ for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_re
   }
 done
 
+# Standard V2 fulfillment-time vertical evidence must exist as its own immutable
+# two-role snapshot contract; it is not the V3 enrollment/evidence table.
+V2_VERTICAL_SNAPSHOT_SCHEMA="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots';")"
+printf '%s\\n' "$V2_VERTICAL_SNAPSHOT_SCHEMA"
+for REQUIRED_SQL in 'allocation_id' 'order_id' 'merchant_id' 'customer_user_id' 'tree_rule_version' 'distribution_policy_version' 'snapshot_json' 'snapshot_sha256' 'idempotency_key' 'UNIQUE' 'json_valid(snapshot_json)'; do
+  printf '%s' "$V2_VERTICAL_SNAPSHOT_SCHEMA" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: V2 vertical evidence snapshot schema is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_referral_v2_vertical_evidence_insert_guard trg_referral_v2_vertical_evidence_immutable trg_referral_v2_vertical_evidence_no_delete; do
+  V2_VERTICAL_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$V2_VERTICAL_TRIGGER_CHECK"
+  printf '%s' "$V2_VERTICAL_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: V2 vertical evidence guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+V2_VERTICAL_INSERT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v2_vertical_evidence_insert_guard';")"
+printf '%s\\n' "$V2_VERTICAL_INSERT_GUARD_SQL"
+for REQUIRED_SQL in "o.status='fulfilled'" 'o.merchant_id=NEW.merchant_id' 'o.customer_user_id=NEW.customer_user_id' 'a.referral_tree_rule_version=NEW.tree_rule_version' 'a.referral_distribution_policy_version=NEW.distribution_policy_version' 'merchantPath' 'customerPath' 'authoritativeComplete'; do
+  printf '%s' "$V2_VERTICAL_INSERT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: V2 vertical evidence insert guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+V2_VERTICAL_IMMUTABLE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v2_vertical_evidence_immutable';")"
+printf '%s\\n' "$V2_VERTICAL_IMMUTABLE_SQL"
+printf '%s' "$V2_VERTICAL_IMMUTABLE_SQL" | grep -Fq 'BEFORE UPDATE' || {
+  echo "D1 smoke check failed: V2 vertical evidence update guard is not active" >&2
+  exit 1
+}
+
+V2_VERTICAL_NO_DELETE_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v2_vertical_evidence_no_delete';")"
+printf '%s\\n' "$V2_VERTICAL_NO_DELETE_SQL"
+printf '%s' "$V2_VERTICAL_NO_DELETE_SQL" | grep -Fq 'BEFORE DELETE' || {
+  echo "D1 smoke check failed: V2 vertical evidence delete guard is not active" >&2
+  exit 1
+}
+
 RESTATE_VIEW_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='commission_rate_restatement_preview_reconciliation';")"
 printf '%s\n' "$RESTATE_VIEW_CHECK"
 printf '%s' "$RESTATE_VIEW_CHECK" | grep -Fq 'commission_rate_restatement_preview_reconciliation' || {
