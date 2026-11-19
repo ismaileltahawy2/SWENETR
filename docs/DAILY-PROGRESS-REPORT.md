@@ -1720,3 +1720,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added verifier regressions for horizontal referred-to merchant identity and Budget Surplus reason identity; commit `f7ed799`. Authored only; not executed.
 
 - Hardened exact reclassification verification to include rows linked by allocation, settlement, or reserve, then added a regression for a matching settlement/reserve row with a mismatched allocation ID. Commits `0a85907` and `8f14274`. Authored, not executed.
+
+- Extended settlement read-back to query by each expected immutable destination ID in addition to allocation/order/reserve linkage; added tests for rewritten allocation+order identity and explicit SQL binding scopes. Commits `43e5969` and `24ba6e7`. Tests authored, not executed.
