@@ -15,7 +15,7 @@ WHEN (NEW.id IS NOT OLD.id
    OR NEW.attribution_evidence IS NOT OLD.attribution_evidence)
 AND EXISTS (
   SELECT 1 FROM commission_allocations a
-  WHERE a.id=OLD.allocation_id
+  WHERE a.id IN (OLD.allocation_id,NEW.allocation_id)
     AND a.rule_version='commission-split-v2-50-20-20-10'
 )
 BEGIN
@@ -32,7 +32,7 @@ WHEN (NEW.id IS NOT OLD.id
    OR NEW.eligibility_snapshot IS NOT OLD.eligibility_snapshot)
 AND EXISTS (
   SELECT 1 FROM commission_allocations a
-  WHERE a.id=OLD.allocation_id
+  WHERE a.id IN (OLD.allocation_id,NEW.allocation_id)
     AND a.rule_version='commission-split-v2-50-20-20-10'
 )
 BEGIN
