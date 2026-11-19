@@ -692,3 +692,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added a full-migration-chain regression in `tests/referral-v2-vertical-evidence.test.ts` for the exact `migrations/0252_referral_v2_vertical_held_component_ledger.sql` contract: held-component table constraints, one-per-allocation/settlement uniqueness, balance view, evidence/policy-bound insert guard, vertical-vs-held exclusion, append-only triggers, and component-specific settlement commit guard.
 - Together with the audit tests, this adds source coverage for both pure conservation and installed SQL guard structure. The tests remain AUTHORED / NOT EXECUTED; no local Bun runtime or exact-head CI result is available in this pass.
 - No production database, historical ledger, reserve, wallet, payout, migration execution, merge, or deployment was touched.
+
+
+## 2026-11-19 — Held settlement atomic rollback and ambiguous-ack replay
+
+- Updated `writeReferralSettlementMaterialization` to handle an ambiguous D1 batch result fail-closed: after a batch error it accepts success only if `verifyReferralSettlementMaterialization` confirms the exact persisted header, component rows, destinations, evidence snapshot, and committed state. If read-back is unavailable, incomplete, or conflicting, the original write error is preserved.
+- Extended the migration 0252 integration regression to cover a rejected held-component insert rolling back the entire batch, a committed batch whose acknowledgement is lost, exact replay without duplicate rows, and rejection of a conflicting replay payload.
+- **Verification:** source changes and test fixture were reviewed in the branch. Tests are AUTHORED / NOT EXECUTED. CircleCI status for the recorded head remains pending; no passing CI result is claimed.
+- No reserve release, payout, wallet credit, Budget Surplus transfer, production database mutation, merge, or deployment occurred.
