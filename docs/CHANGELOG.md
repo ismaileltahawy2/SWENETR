@@ -1,3 +1,8 @@
+## 2026-11-19 — Maximum horizontal journey attribution boundary
+
+- Strengthened the route attribution test for the maximum supported four-hop journey (initial merchant plus three reroutes): all four prior/origin merchants are returned, and the final receiving/executing merchant is excluded. Five hops remain rejected.
+- Commit: `b255b51`. Authored; not executed.
+
 ## 2026-11-19 — New-order 1:2:4 weighting snapshot guard
 
 - Extended the real checkout → fulfillment Worker/D1 fixture to assert that newly created orders snapshot `registration-tree-v1-child-double-parent` and that the fulfillment allocation copies that exact immutable version.
