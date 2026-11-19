@@ -228,6 +228,13 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('legacy-malformed','allocation-legacy','association','0500','EGP',
         'fractional_settlement_remainder','legacy-malformed-key')
     `).run();
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_cases
+        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+      VALUES ('legacy-noncanonical-case','tahawy','legacy-malformed','allocation-legacy','association','EGP',
+        '0500','1','reviewer','legacy source snapshot must remain canonical','legacy-noncanonical-case-key')
+    `).run()).toThrow(/CHECK constraint failed/);
     db.exec(readFileSync(join(import.meta.dir,
       "../migrations/0261_tahawy_surplus_canonical_pool_amounts.sql"), "utf8"));
     expect(() => db.query(`
