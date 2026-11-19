@@ -1066,6 +1066,8 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
         return {
           bind(...next: unknown[]) { values = next; return this; },
           run() { return db.query(sql).run(...(values as never[])); },
+          first<T>() { return db.query(sql).get(...(values as never[])) as T | null; },
+          all<T>() { return { results: db.query(sql).all(...(values as never[])) as T[] }; },
         };
       },
       async batch(statements: Array<{ run(): unknown }>) {
@@ -1099,6 +1101,15 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       .get()).toEqual({ count: 0 });
 
     await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+    // Simulate a lost acknowledgement: the repeated atomic INSERT conflicts,
+    // then the writer must accept only the exact already-committed read-back.
+    await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements")
+      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
+      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
+      .get()).toEqual({ count: 1 });
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id=?")
       .get(materialization.settlementId)).toEqual({ status: "committed" });
     expect(db.query("SELECT component_key,amount_minor FROM commission_referral_held_components")
