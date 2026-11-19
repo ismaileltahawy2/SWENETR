@@ -1138,7 +1138,7 @@ for REQUIRED_SQL in 'budget_surplus_correction_approvals' 'budget_surplus_correc
 done
 
 CASH_NET_VIEW_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='budget_surplus_cash_net_by_allocation_bucket';")"
-for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key,s.currency'; do
+for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' "e.event_type='reversed'" 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key,s.currency'; do
   printf '%s' "$CASH_NET_VIEW_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: net cash Budget Surplus view is missing $REQUIRED_SQL" >&2
     exit 1
@@ -1161,7 +1161,7 @@ done
 for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surplus_tahawy_association_pool_cap; do
   TAHAWY_NET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TAHAWY_NET_CAP_SQL"
-  for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'WITH RECURSIVE' 'association_share_tahawy'; do
+  for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' "e.event_type='reversed'" 'WITH RECURSIVE' 'association_share_tahawy'; do
     printf '%s' "$TAHAWY_NET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: TAHAWY net pool guard $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
