@@ -67,6 +67,6 @@ describe("horizontal stockout route attribution", () => {
       originalMerchantId: "m" + index,
       receivingProductId: "p" + (index + 1),
       receivingMerchantId: "m" + (index + 1),
-    }))).toThrow(RangeError);
+    })))).toThrow(RangeError);
   });
 });
