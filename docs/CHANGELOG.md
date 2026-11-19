@@ -755,3 +755,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Follow-up SQL validation: the exact 0256 schema/trigger SQL was executed in isolated in-memory SQLite. Independent approval, exact cash cap (300 + 200), over-cap rejection, 39-digit TAHAWY reversal, source snapshot mismatch rejection, original-row preservation, and terminal-event gating passed. Bun and complete D1/Worker verification remain pending.
 - Hardened request replay to return persisted lifecycle state and approval recovery to verify the full exact reversal source snapshot and amount.
+
+- Follow-up hardening: requester-facing submission form added to the developer surface for non-owner sessions; owner-only ledger and approval view remain server-authorized. Fixed approval feedback so a failed post-commit ledger refresh cannot be overwritten by a success message.
+- Approval idempotent-replay paths now require the exact source kind/ID, allocation, component, currency, amount, independent approver, and terminal event before reporting success. Added regression cases for arbitrary-precision TAHAWY over-cap, approval-before-request rejection, and append-only correction evidence.
