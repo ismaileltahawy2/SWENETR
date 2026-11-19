@@ -2537,7 +2537,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     return { ok:false as const, reason:"attribution_invalid" as const };
   }
   if (existing) {
-    const verified = await verifyReferralSettlementMaterialization(db,preview,materialization);
+    const verified = await verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId, orderId:preview.orderId, reserveId:preview.reserveId, currency:preview.internal.source.allocation_currency ?? "", referralDistributionPolicyVersion:preview.internal.source.order_referral_distribution_policy_version },materialization);
     if (!verified) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     return { ok:true as const, created:false, repeated:true,
       settlementId:materialization.settlementId,
@@ -2560,7 +2560,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     // A competing request or a lost acknowledgement may have committed first.
     batchFailed = true;
   }
-  const verified = await verifyReferralSettlementMaterialization(db,preview,materialization);
+  const verified = await verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId, orderId:preview.orderId, reserveId:preview.reserveId, currency:preview.internal.source.allocation_currency ?? "", referralDistributionPolicyVersion:preview.internal.source.order_referral_distribution_policy_version },materialization);
   if (!verified) return { ok:false as const, reason:"settlement_unverified" as const };
   return { ok:true as const, created:!batchFailed, repeated:batchFailed,
     settlementId:materialization.settlementId,
@@ -2598,7 +2598,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     } catch {
       return { ok:false as const, reason:"attribution_invalid" as const };
     }
-    if (!await verifyReferralSettlementMaterialization(db,preview,expected)) {
+    if (!await verifyReferralSettlementMaterialization(db,{ allocationId:preview.allocationId, orderId:preview.orderId, reserveId:preview.reserveId, currency:preview.internal.source.allocation_currency ?? "", referralDistributionPolicyVersion:preview.internal.source.order_referral_distribution_policy_version },expected)) {
       return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     }
 
