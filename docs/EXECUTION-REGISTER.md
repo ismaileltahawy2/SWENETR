@@ -6935,3 +6935,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The owner policy is now recorded in COMMISSION-ENTITLEMENT-CORE.md, SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md, and P1-REFERRAL-SETTLEMENT-DESIGN.md. The approved behavior is independent vertical hold plus horizontal settlement, not sale blocking.
 - Latest documentation commits: 70282db9971940125b2213ad1aa58aafbc11cd1e, ad34dca9438fb07b4f15f0168fc992a1663749bc, 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d.
 - No production records, reserves, balances, payouts, deployment, or V3 activation changed. Held component resolution/release remains unimplemented and must be designed as a separate immutable workflow.
+
+
+### Follow-up — V2 held-component evidence-resolution gate and migration guard coverage (2026-11-19)
+
+- Inspected the exact migration `migrations/0252_referral_v2_vertical_held_component_ledger.sql`, including the append-only held-component table, unique allocation/settlement binding, read-only balance view, role-evidence/policy-bound insert trigger, no-overlap guard, and component-specific commit conservation trigger.
+- Added `docs/P1-V2-HELD-COMPONENT-RESOLUTION-DESIGN.md` as a design-only gate. It requires historical fulfillment-time proof, distinguishes verified-present from verified-absent, retains unresolved evidence as held, and defines append-only resolution records, idempotency, concurrency, rollback, and full component conservation. No resolver or migration 0253 has been implemented.
+- Added pure audit regression cases for invalid held amounts, hold/reclassification overlap, independent component mismatch, and safe-integer overflow in `tests/referral-settlement-audit.test.ts`.
+- Added a full ordered migration-chain structural regression for migration 0252's table/view/triggers in `tests/referral-v2-vertical-evidence.test.ts`.
+- Commits: `ab8c4e52f5ceaf5b82e275780dea951bf5cfee24` (design), `b7dbe65179c026303f818041a01c453b4cc62ad4` (changelog), `3aacb615fbb05059127acc3efb3945ea08465b0d` (audit regressions), `9cfaca12d0379a3b94d03444ff440f98df068534` (audit changelog), `129af744dbc2fd122dc68d0d4b37e459b7adbf6d` (migration regression), `10568ef72e0ded2e184adfe4bdfd0df828a6e635` (migration changelog).
+- **Verification:** source and SQL were inspected at the working branch. Both new test groups are AUTHORED / NOT EXECUTED. Latest queried GitHub status and workflow-run list for the current test head were empty; this is not a pass. No local Bun suite, full migration execution, hosted D1 contention test, payout, reserve release, wallet credit, production migration, merge, or deployment was performed.
+- **Next:** verify the entire 0252 populated writer/rollback/replay regression against the full migration chain; then define historical evidence retrieval and resolution API contracts. Any verified-absent surplus policy and any financial release remain separate owner-approval gates.
