@@ -6815,3 +6815,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Ran a supplemental isolated SQLite trigger-semantics smoke check for migration 0249 behavior: V2 beneficiary/evidence edits and cross-boundary allocation reassignment plus attribution edits were rejected; legacy-row edits and amount/status-only updates remained allowed. This was **not** the Bun test suite and does not replace CI.
 - CI on branch head `e3eb355177ea277b33aac6ca5f85a83af044abed` remains `ci/circleci: verify = pending` at the time of this audit.
 - Remaining gate: run the actual Bun test suite and full migration chain under the repository's supported runtime, then inspect CircleCI logs/results. Do not mark this audit as fully tested until that evidence exists.
+
+### 2026-11-19 — V3 vertical-depth persistence ceiling aligned to operational ancestry budget
+
+- Confirmed a concrete cross-layer mismatch: geometric registration weighting uses arbitrary-precision `BigInt` and the shared role-ancestry reader accepts up to 1,024 edges, but migration 0167 constrained persisted `depth_from_root` to 0..64. Thus valid plans deeper than 65 recipients could be computed but not stored.
+- Added forward-only migration `0250_referral_v3_vertical_depth_budget_alignment.sql`: rebuilds only the V3 settlement-line table with depth 0..1023, copies all existing line facts, restores the line insert/evidence guard and append-only update/delete guards, and preserves the existing index name. Historical migration 0167 remains unchanged.
+- Added `tests/referral-v3-depth-storage-migration.test.ts` to cover preservation of a historical depth-64 line, accepted depth 65 and 1023, rejection at 1024, foreign-key integrity, and immutable/append-only line behavior.
+- Added a full-chain schema assertion to `tests/referral-v3-schema-dependency-inventory.test.ts` requiring the persisted limit to match the 1,024-edge operational budget.
+- This is a storage/service-budget alignment, not a policy depth limit: geometric weights remain uncapped by policy; paths beyond the explicit operational evidence-read budget remain unverified and fail closed.
+- Migration and tests are authored but **NOT EXECUTED** in the repository's Bun runtime; no CI pass is claimed. No production database or financial records were modified.
+- Status: SOURCE MISMATCH IDENTIFIED / FORWARD MIGRATION AUTHORED / REGRESSION AUTHORED / NOT EXECUTED / NOT DEPLOYED.
