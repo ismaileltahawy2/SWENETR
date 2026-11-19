@@ -1,3 +1,9 @@
+## 2026-11-19 — Multi-hop horizontal owner-audit identity assertions
+
+- Strengthened the existing A → B → C V2 Worker/D1 owner-audit case to verify both persisted beneficiary/referred-to merchant pairs, held amounts, and held status, in addition to the separate horizontal component conservation checks.
+- The test rejects an audit response that reports the correct total but the wrong merchant path.
+- Commit: `017c0dd`. Authored; not executed locally.
+
 ## 2026-11-19 — Stronger V2 owner audit acceptance assertions
 
 - Tightened the populated Worker/D1 vertical lost-ack regression: owner audit must now expose the exact committed settlement, conservation by component, beneficiary/child/depth, held reward state, and disabled release/payout/live-currency movement.
