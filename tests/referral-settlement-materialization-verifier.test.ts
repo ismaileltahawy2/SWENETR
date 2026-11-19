@@ -51,11 +51,15 @@ function makeDb(overrides: Record<string, unknown> = {}) {
   const surplus = overrides.surplus ?? [];
   const values = [header, reclassifications, treeRewards, transactionRewards, surplus];
   let index = 0;
+  const queries: Array<{ sql: string; bindings: unknown[] }> = [];
   return {
-    prepare() {
+    queries,
+    prepare(sql: string) {
       const current = index++;
+      const query = { sql, bindings: [] as unknown[] };
+      queries.push(query);
       return {
-        bind() { return this; },
+        bind(...bindings: unknown[]) { query.bindings = bindings; return this; },
         async first() { return current === 0 ? values[0] : null; },
         async all() { return { results: values[current] as unknown[] }; },
       };
@@ -179,4 +183,29 @@ test("exact read-back verifies horizontal merchant destinations and Budget Surpl
     context,
     combined,
   )).toBe(false);
+});
+
+test("read-back scopes every destination table by expected row IDs as well as parent linkage", async () => {
+  const db = makeDb();
+  expect(await verifyReferralSettlementMaterialization(db as never, context, materialization)).toBe(true);
+  expect(db.queries[1].sql).toContain("OR id IN (?)");
+  expect(db.queries[1].bindings).toEqual(["allocation-1", "settlement-1", "reserve-1", "reclass-1"]);
+  expect(db.queries[2].sql).toContain("OR order_id=? OR id IN (?)");
+  expect(db.queries[2].bindings).toEqual(["allocation-1", "order-1", "tree-reward-1"]);
+  expect(db.queries[3].sql).toContain("OR order_id=? OR id IN (NULL)");
+  expect(db.queries[3].bindings).toEqual(["allocation-1", "order-1"]);
+  expect(db.queries[4].sql).toContain("OR id IN (NULL)");
+  expect(db.queries[4].bindings).toEqual(["allocation-1"]);
+});
+
+test("read-back rejects expected reward rows whose allocation and order links were both rewritten", async () => {
+  const db = makeDb({
+    treeRewards: [{
+      id: "tree-reward-1", allocation_id: "other-allocation", order_id: "other-order", beneficiary_user_id: "ancestor-1",
+      child_user_id: "merchant-1", depth_from_root: 0, amount_minor: 100, currency: "EGP",
+      rule_version: "commission-split-v2-50-20-20-10", referral_tree_rule_version: "registration-tree-v1-child-double-parent",
+      ancestry_snapshot: '{"edgeIds":["edge-1"]}', attribution_evidence: '{"digest":"abc"}', status: "held",
+    }],
+  });
+  expect(await verifyReferralSettlementMaterialization(db as never, context, materialization)).toBe(false);
 });
