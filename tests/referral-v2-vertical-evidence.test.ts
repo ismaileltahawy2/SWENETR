@@ -448,7 +448,6 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       surplusDestinations: [],
       heldComponents: [],
     };
-    let loseNextBatchAcknowledgement = false;
     const writerDb = {
       prepare(sql: string) {
         let values: unknown[] = [];
@@ -459,10 +458,6 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       },
       async batch(statements: Array<{ run(): unknown }>) {
         db.transaction(() => statements.map((statement) => statement.run()))();
-        if (loseNextBatchAcknowledgement) {
-          loseNextBatchAcknowledgement = false;
-          throw new Error("simulated lost D1 batch acknowledgement");
-        }
       },
     };
     await writeReferralSettlementMaterialization(writerDb as never, {
@@ -1065,6 +1060,7 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
         idempotencyKey: "referral-held-component:allocation-held-horizontal:referral_tree:" + evidenceSha256,
       }],
     };
+    let loseNextBatchAcknowledgement = false;
     const writerDb = {
       prepare(sql: string) {
         let values: unknown[] = [];
@@ -1077,6 +1073,10 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       },
       async batch(statements: Array<{ run(): unknown }>) {
         db.transaction(() => statements.map((statement) => statement.run()))();
+        if (loseNextBatchAcknowledgement) {
+          loseNextBatchAcknowledgement = false;
+          throw new Error("simulated lost D1 batch acknowledgement");
+        }
       },
     };
     const context = {
