@@ -14,11 +14,11 @@ OR EXISTS (
   WHERE s.allocation_id=NEW.allocation_id AND s.component_key=NEW.component_key
     AND NOT (length(s.amount_tahawy)>0 AND s.amount_tahawy NOT GLOB '*[^0-9]*' AND s.amount_tahawy NOT GLOB '0*')
 )
-OR EXISTS (
+OR (NEW.component_key='association' AND EXISTS (
   SELECT 1 FROM association_reward_tahawy r
   WHERE r.allocation_id=NEW.allocation_id
     AND NOT (length(r.amount_tahawy)>0 AND r.amount_tahawy NOT GLOB '*[^0-9]*' AND r.amount_tahawy NOT GLOB '0*')
-)
+))
 BEGIN SELECT RAISE(ABORT,'TAHAWY pool requires canonical positive decimal source and reward amounts'); END;
 
 CREATE TRIGGER IF NOT EXISTS trg_association_reward_tahawy_canonical_pool_guard
