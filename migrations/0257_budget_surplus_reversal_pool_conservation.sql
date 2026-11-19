@@ -3,7 +3,7 @@
 -- remains arbitrary-precision decimal text and is compared without numeric casts.
 
 CREATE VIEW IF NOT EXISTS budget_surplus_cash_net_by_allocation_bucket AS
-SELECT s.allocation_id,s.bucket_key,
+SELECT s.allocation_id,s.bucket_key,s.currency,
        SUM(s.amount_minor-COALESCE((
          SELECT SUM(CAST(r.amount_text AS INTEGER))
          FROM budget_surplus_correction_reversal_entries r
@@ -12,7 +12,7 @@ SELECT s.allocation_id,s.bucket_key,
            AND c.allocation_id=s.allocation_id AND c.component_key=s.bucket_key
        ),0)) AS amount_minor
 FROM budget_surplus_entries s
-GROUP BY s.allocation_id,s.bucket_key;
+GROUP BY s.allocation_id,s.bucket_key,s.currency;
 
 DROP TRIGGER IF EXISTS trg_budget_surplus_referral_cap;
 CREATE TRIGGER trg_budget_surplus_referral_cap
