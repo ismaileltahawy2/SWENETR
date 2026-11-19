@@ -99,3 +99,70 @@ test("held vertical pool is separately accounted while horizontal referral is fu
     byComponent: { referralTree: 0, transactionReferral: 200, heldVertical: 200 },
   });
 });
+
+
+test("held vertical component rejects zero, negative, and unsafe amounts", () => {
+  for (const amount_minor of [0, -1, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(reconcileHeldReferralSettlement({
+      expectedReferralShareMinor: 400,
+      expectedReferralTreeShareMinor: 200,
+      expectedTransactionReferralShareMinor: 200,
+      reserve: { amount_minor: 400, status: "reserved" },
+      reclassifications: [{ component_key: "transaction_referral", amount_minor: 200 }],
+      heldComponents: [{ component_key: "referral_tree", amount_minor, reason: "unverified_ancestry" }],
+      treeRewards: [],
+      transactionRewards: [{ status: "held" }],
+    })).toBeNull();
+  }
+});
+
+test("held vertical component cannot coexist with a vertical reclassification", () => {
+  expect(reconcileHeldReferralSettlement({
+    expectedReferralShareMinor: 400,
+    expectedReferralTreeShareMinor: 200,
+    expectedTransactionReferralShareMinor: 200,
+    reserve: { amount_minor: 400, status: "reserved" },
+    reclassifications: [
+      { component_key: "referral_tree", amount_minor: 1 },
+      { component_key: "transaction_referral", amount_minor: 200 },
+    ],
+    heldComponents: [{ component_key: "referral_tree", amount_minor: 199, reason: "unverified_ancestry" }],
+    treeRewards: [],
+    transactionRewards: [{ status: "held" }],
+  })).toBeNull();
+});
+
+test("held and reclassified amounts must independently equal their immutable component pools", () => {
+  const base = {
+    expectedReferralShareMinor: 400,
+    expectedReferralTreeShareMinor: 200,
+    expectedTransactionReferralShareMinor: 200,
+    reserve: { amount_minor: 400, status: "reserved" },
+    reclassifications: [{ component_key: "transaction_referral" as const, amount_minor: 200 }],
+    heldComponents: [{ component_key: "referral_tree" as const, amount_minor: 200, reason: "unverified_ancestry" as const }],
+    treeRewards: [],
+    transactionRewards: [{ status: "held" }],
+  };
+  expect(reconcileHeldReferralSettlement({
+    ...base,
+    expectedReferralTreeShareMinor: 199,
+  })).toBeNull();
+  expect(reconcileHeldReferralSettlement({
+    ...base,
+    expectedTransactionReferralShareMinor: 201,
+  })).toBeNull();
+});
+
+test("held component accumulation rejects safe-integer overflow", () => {
+  expect(reconcileHeldReferralSettlement({
+    expectedReferralShareMinor: Number.MAX_SAFE_INTEGER,
+    reserve: { amount_minor: Number.MAX_SAFE_INTEGER, status: "reserved" },
+    reclassifications: [],
+    heldComponents: [
+      { component_key: "referral_tree", amount_minor: Number.MAX_SAFE_INTEGER - 1, reason: "unverified_ancestry" },
+      { component_key: "referral_tree", amount_minor: 2, reason: "unverified_ancestry" },
+    ],
+    treeRewards: [],
+    transactionRewards: [],
+  })).toBeNull();
+});
