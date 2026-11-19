@@ -1782,3 +1782,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added two versioned-plan regressions: (1) a sole verified customer or merchant vertical path receives the vertical pool while the horizontal merchant path independently receives its pool; (2) when both vertical paths are absent, only the vertical component moves to Budget Surplus and the horizontal pool remains assigned to its verified merchant recipient.
 - These cases explicitly guard V2 against cross-channel redistribution. V3 remains inactive and unchanged.
 - Commit: `ee7c418`. Tests authored, not executed.
+
+
+## 2026-11-19 — New-order weighting version snapshot verification
+
+- Extended the actual Worker checkout/fulfillment fixture to assert that a newly placed order snapshots `registration-tree-v1-child-double-parent` (the final root-to-nearest 1:2:4 rule) and that its commission allocation copies the same immutable version.
+- Source inspection confirms the current `placeOrder` writer explicitly binds `REGISTRATION_TREE_RULE_V1`. Migration 0161's comments refer to an earlier rollout state ("current writer v2"); the migration was not edited because applied migrations are immutable. The new integration assertion guards runtime behavior.
+- Commit: `5fb0738`. Authored, not executed.
