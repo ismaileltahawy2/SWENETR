@@ -180,9 +180,10 @@ test("referral settlement cannot commit before both referral components are full
       ?,?,0,?,?`;
     db.query(`INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       referral_tree_rule_version,referral_distribution_policy_version
        ${orderSnapshotColumns})
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?${orderSnapshotValues})`)
       .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
         1_000, 1_000, 41_000, 40_000);
@@ -897,15 +898,14 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
       VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted'${orderSnapshotValues})`)
       .run("held-order", "held-product", "held-merchant", "Held Customer",
         "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP",
-        1_000, 1_000, 41_000, 40_000);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        1_000, 1_000, 41_000, 40_000,
+        "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_distribution_policy_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("held-allocation", "held-order", "commission:held-order", "EGP", 40_000, 1_000,
         "commission-rate-v2-250bp", 500, 400, 100, 200, 200,
-        "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path");
-    db.query("UPDATE orders SET status='fulfilled',referral_tree_rule_version=?,referral_distribution_policy_version=? WHERE id=?")
-      .run("registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "held-order");
-    db.query("UPDATE commission_allocations SET referral_tree_rule_version=?,referral_distribution_policy_version=? WHERE id=?")
-      .run("registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels", "held-allocation");
+        "commission-split-v2-50-20-20-10", "referral-channel-v2-full-share-to-sole-verified-path",
+        "registration-tree-v1-child-double-parent", "referral-distribution-v2-dual-vertical-independent-channels");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='held-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("held-reserve", "held-allocation", "referral", 400, "held_for_review");
 
