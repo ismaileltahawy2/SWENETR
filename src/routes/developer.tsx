@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { approveOwnerBudgetSurplusCorrection, getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -54,6 +54,10 @@ function DeveloperBudgetSurplusPage() {
   const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
   const [projectShareSaving, setProjectShareSaving] = useState(false);
   const [projectShareFeedback, setProjectShareFeedback] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionConfirmation, setCorrectionConfirmation] = useState("");
+  const [correctionCaseSaving, setCorrectionCaseSaving] = useState<string | null>(null);
+  const [correctionFeedback, setCorrectionFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -116,6 +120,38 @@ function DeveloperBudgetSurplusPage() {
       setProjectShareFeedback("تعذر التحقق من نتيجة حفظ الإعداد. راجع سجل التدقيق قبل إعادة المحاولة.");
     } finally {
       setProjectShareSaving(false);
+    }
+  }
+
+  async function approveSurplusCorrection(caseId: string) {
+    if (correctionReason.trim().length < 10 ||
+        correctionConfirmation.trim() !== "اعتماد تصحيح فائض الميزانية" ||
+        correctionCaseSaving !== null) return;
+    setCorrectionCaseSaving(caseId);
+    setCorrectionFeedback(null);
+    try {
+      const response = await approveOwnerBudgetSurplusCorrection({
+        data: {
+          caseId,
+          approvalReason: correctionReason.trim(),
+          idempotencyKey: crypto.randomUUID(),
+          confirmationPhrase: "اعتماد تصحيح فائض الميزانية",
+        },
+      });
+      if (!response.ok) {
+        setCorrectionFeedback(response.message);
+        return;
+      }
+      const refreshed = await getOwnerBudgetSurplusLedger();
+      if (refreshed.ok) setResult(refreshed);
+      else setCorrectionFeedback("تم تنفيذ الطلب لكن تعذرت إعادة قراءة الدفتر؛ تحقق من سجل التصحيح قبل أي إجراء آخر.");
+      setCorrectionReason("");
+      setCorrectionConfirmation("");
+      setCorrectionFeedback("تم التحقق من القيد العكسي المرتبط. القيد الأصلي لم يتغير.");
+    } catch {
+      setCorrectionFeedback("تعذر إثبات نتيجة الاعتماد. راجع سجل التصحيح قبل إعادة المحاولة.");
+    } finally {
+      setCorrectionCaseSaving(null);
     }
   }
 
@@ -301,6 +337,68 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
+          <h2>طلبات تصحيح الفائض والموافقات المستقلة</h2>
+          <p>لا يتغير القيد الأصلي. لا يُسجل الأثر العكسي إلا بعد اعتماد صاحب المشروع، ويظل كل قيد مرتبطًا بمصدره وعملته ومكوّنه.</p>
+          {correctionFeedback ? <p role="status">{correctionFeedback}</p> : null}
+          {result.correctionCases.length === 0 ? <p>لا توجد طلبات تصحيح.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>الحالة</th><th>نوع الدفتر</th><th>القيد الأصلي</th><th>المكوّن</th><th>المبلغ الأصلي</th><th>مبلغ التصحيح</th><th>مقدم الطلب</th><th>السبب</th><th>الإجراء</th></tr></thead>
+                <tbody>
+                  {result.correctionCases.map((item) => (
+                    <tr key={item.id}>
+                      <td>{item.status}</td>
+                      <td>{item.source_kind === "cash_minor" ? "نقدي — وحدة صغرى" : "TAHAWY"}</td>
+                      <td><code>{item.source_entry_id}</code></td>
+                      <td>{item.component_key}</td>
+                      <td><code>{item.source_amount_text} {item.currency}</code></td>
+                      <td><code>{item.correction_amount_text} {item.source_kind === "cash_minor" ? "(وحدة صغرى)" : "TAHAWY"}</code></td>
+                      <td><code>{item.requester_user_id}</code></td>
+                      <td>{item.request_reason}</td>
+                      <td>
+                        {item.status === "requested" ? (
+                          <button type="button" disabled={correctionCaseSaving !== null || correctionReason.trim().length < 10 || correctionConfirmation.trim() !== "اعتماد تصحيح فائض الميزانية"} onClick={() => void approveSurplusCorrection(item.id)}>
+                            {correctionCaseSaving === item.id ? "جارٍ الاعتماد…" : "اعتماد القيد العكسي"}
+                          </button>
+                        ) : item.status === "reversed" ? "تم العكس" : "اعتماد مسجل — يلزم تدقيق الحالة"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {result.correctionCases.some((item) => item.status === "requested") ? (
+            <div className="sw-form-grid">
+              <label>سبب المراجعة المستقلة
+                <textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} minLength={10} maxLength={500} />
+              </label>
+              <label>عبارة التأكيد
+                <input value={correctionConfirmation} onChange={(event) => setCorrectionConfirmation(event.target.value)} autoComplete="off" />
+              </label>
+              <p>اكتب: اعتماد تصحيح فائض الميزانية</p>
+            </div>
+          ) : null}
+          {result.correctionReversals.length > 0 ? (
+            <>
+              <h3>سجل القيود العكسية</h3>
+              <div className="sw-table-wrap">
+                <table>
+                  <thead><tr><th>التاريخ</th><th>القيد الأصلي</th><th>النوع</th><th>المبلغ العكسي</th><th>معرّف الطلب</th></tr></thead>
+                  <tbody>
+                    {result.correctionReversals.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>{entry.created_at}</td><td><code>{entry.source_entry_id}</code></td>
+                        <td>{entry.source_kind === "cash_minor" ? "نقدي" : "TAHAWY"}</td>
+                        <td><code>{entry.amount_text} {entry.currency}</code></td>
+                        <td><code>{entry.case_id}</code></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
           <h2>قيود فائض TAHAWY الدقيقة</h2>
           <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة، للحفاظ على كل وحدة طحاوي.</p>
           {result.tahawyEntries.length === 0 ? <p>لا توجد قيود فائض TAHAWY مسجلة حتى الآن.</p> : (
