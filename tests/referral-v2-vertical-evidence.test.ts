@@ -1109,26 +1109,31 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
       .get()).toEqual({ count: 0 });
 
-    // The database commits, then the mock loses the acknowledgement.
-    // The writer must prove the exact committed payload by read-back.
+    // Two owner requests race from the same empty read. The first database
+    // batch commits but loses its acknowledgement; the second collides with
+    // the unique settlement key. Both requests may report success only after
+    // exact persisted read-back of the one committed payload.
     loseNextBatchAcknowledgement = true;
-    await expect(writeReferralSettlementMaterialization(
-      writerDb as never,
-      context,
-      materialization,
-    )).rejects.toThrow("simulated lost D1 batch acknowledgement");
-    expect(await verifyReferralSettlementMaterialization(
-      writerDb as never,
-      context,
-      materialization,
-    )).toBe(true);
-    // The owner API's retry/read-existing path accepts this exact snapshot
-    // without attempting to insert a second settlement.
-    expect(await verifyReferralSettlementMaterialization(
-      writerDb as never,
-      context,
-      materialization,
-    )).toBe(true);
+    const attemptOwnerMaterialization = async () => {
+      let batchFailed = false;
+      try {
+        await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+      } catch {
+        batchFailed = true;
+      }
+      const verified = await verifyReferralSettlementMaterialization(
+        writerDb as never,
+        context,
+        materialization,
+      );
+      return { batchFailed, verified };
+    };
+    const [firstAttempt, secondAttempt] = await Promise.all([
+      attemptOwnerMaterialization(),
+      attemptOwnerMaterialization(),
+    ]);
+    expect(firstAttempt).toEqual({ batchFailed: true, verified: true });
+    expect(secondAttempt).toEqual({ batchFailed: true, verified: true });
     const conflictingReplay = {
       ...materialization,
       transactionRewards: [{
