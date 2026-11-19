@@ -781,3 +781,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added `calculateTahawyNetTotals` as a separately testable BigInt-only accounting helper with exact 39-digit subtraction, grouping, canonical-input, and negative-net regression cases. The owner ledger API now delegates TAHAWY net calculation to this helper; the developer UI displays net cash and TAHAWY totals by allocation/component/currency.
 - Corrected the local D1 smoke assertions to require the net cash view in all cash pool cap triggers, and added explicit currency grouping to the net cash view. No Bun, shell, or D1 runtime tests have been executed in this environment.
+
+- Added migration 0258 with explicit `BEFORE INSERT` no-replace guards for correction cases, approvals, reversals, and lifecycle events. This closes SQLite `INSERT OR REPLACE` conflict-replacement paths that could otherwise undermine append-only guarantees when recursive delete triggers are disabled. Added regression coverage and local D1 smoke assertions.
