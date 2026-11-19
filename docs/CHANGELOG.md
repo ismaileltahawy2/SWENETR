@@ -1,3 +1,10 @@
+## 2026-11-19 — Exact read-back covers horizontal and surplus destination identity
+
+- Expanded the shared verifier's focused tests to include a horizontal merchant reward and a Budget Surplus destination alongside a vertical reward.
+- The regression rejects a changed `referred_to_merchant_id` and a changed surplus reason even when the other settlement rows remain intact.
+- No policy, amount, financial state, or payout behavior changed. Tests are authored, not executed.
+- Commit: `f7ed799`.
+
 ## 2026-11-19 — SQLite settlement read-back and lost-ack replay regression
 
 - Extended the populated post-fulfillment V2 SQLite lifecycle regression to call the same extracted exact materialization verifier used by the owner API, against actual persisted settlement/header/reclassification/reward rows.
