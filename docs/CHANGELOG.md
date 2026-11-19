@@ -1,3 +1,11 @@
+## 2026-11-19 — SQLite settlement read-back and lost-ack replay regression
+
+- Extended the populated post-fulfillment V2 SQLite lifecycle regression to call the same extracted exact materialization verifier used by the owner API, against actual persisted settlement/header/reclassification/reward rows.
+- Added a lost-ack replay assertion: a duplicate writer attempt is rejected, then exact persisted read-back confirms the original atomic commit remains complete and unchanged.
+- The test still checks that the reserve remains `reserved`, the reward remains `held`, and injected destination-write failure rolls back the second settlement's earlier batch writes.
+- Commits: `d47f460` (D1 read-back/replay coverage), `12761d7` (adapter typing correction).
+- Status: TEST AUTHORED / NOT EXECUTED. This advances populated SQLite coverage but does not yet invoke the actual authenticated owner server-function handlers or prove the full D1/Worker API lifecycle. CircleCI remains pending.
+
 ## 2026-11-19 — Exact settlement read-back extracted for shared replay/audit verification
 
 - Extracted the exact persisted materialization verifier from the owner API into `src/lib/commerce/referral-settlement-materialization-verifier.ts`; the owner materialization replay and owner audit now call the same verifier with explicit order/allocation/reserve/currency/policy context.
