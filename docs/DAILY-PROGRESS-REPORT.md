@@ -1775,3 +1775,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 
 - Added paired resolver regression coverage: 1,024 verified edges are accepted in full; 1,025 edges fail closed. This documents the current operational read budget without truncating or partially rewarding a path.
 - Commit: `03f3dce`. Authored, not executed.
+
+
+## 2026-11-19 — V2 vertical/horizontal pool independence
+
+- Added two versioned-plan regressions: (1) a sole verified customer or merchant vertical path receives the vertical pool while the horizontal merchant path independently receives its pool; (2) when both vertical paths are absent, only the vertical component moves to Budget Surplus and the horizontal pool remains assigned to its verified merchant recipient.
+- These cases explicitly guard V2 against cross-channel redistribution. V3 remains inactive and unchanged.
+- Commit: `ee7c418`. Tests authored, not executed.
