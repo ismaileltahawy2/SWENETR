@@ -1081,32 +1081,32 @@ done
 # schema and trigger bodies, not merely the migration filename/ledger entry.
 for TABLE in budget_surplus_correction_cases budget_surplus_correction_approvals budget_surplus_correction_reversal_entries budget_surplus_correction_events; do
   CORRECTION_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
-  printf '%s\\n' "$CORRECTION_TABLE_CHECK"
+  printf '%s\n' "$CORRECTION_TABLE_CHECK"
   printf '%s' "$CORRECTION_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: Budget Surplus correction table $TABLE is missing" >&2
     exit 1
   }
 done
 
-for TRIGGER in \\
-  trg_budget_surplus_correction_case_source_snapshot \\
-  trg_budget_surplus_correction_case_amount_within_source \\
-  trg_budget_surplus_correction_approval_independent \\
-  trg_budget_surplus_correction_approval_requires_request \\
-  trg_budget_surplus_correction_request_event_actor \\
-  trg_budget_surplus_correction_approval_event_actor \\
-  trg_budget_surplus_correction_reversal_guard \\
-  trg_budget_surplus_correction_reversed_event_guard \\
-  trg_budget_surplus_correction_cases_immutable \\
-  trg_budget_surplus_correction_cases_no_delete \\
-  trg_budget_surplus_correction_approvals_immutable \\
-  trg_budget_surplus_correction_approvals_no_delete \\
-  trg_budget_surplus_correction_reversals_immutable \\
-  trg_budget_surplus_correction_reversals_no_delete \\
-  trg_budget_surplus_correction_events_immutable \\
+for TRIGGER in \
+  trg_budget_surplus_correction_case_source_snapshot \
+  trg_budget_surplus_correction_case_amount_within_source \
+  trg_budget_surplus_correction_approval_independent \
+  trg_budget_surplus_correction_approval_requires_request \
+  trg_budget_surplus_correction_request_event_actor \
+  trg_budget_surplus_correction_approval_event_actor \
+  trg_budget_surplus_correction_reversal_guard \
+  trg_budget_surplus_correction_reversed_event_guard \
+  trg_budget_surplus_correction_cases_immutable \
+  trg_budget_surplus_correction_cases_no_delete \
+  trg_budget_surplus_correction_approvals_immutable \
+  trg_budget_surplus_correction_approvals_no_delete \
+  trg_budget_surplus_correction_reversals_immutable \
+  trg_budget_surplus_correction_reversals_no_delete \
+  trg_budget_surplus_correction_events_immutable \
   trg_budget_surplus_correction_events_no_delete; do
   CORRECTION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$CORRECTION_TRIGGER_CHECK"
+  printf '%s\n' "$CORRECTION_TRIGGER_CHECK"
   printf '%s' "$CORRECTION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: Budget Surplus correction guard $TRIGGER is missing" >&2
     exit 1
