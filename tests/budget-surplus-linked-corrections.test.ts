@@ -179,14 +179,8 @@ describe("Budget Surplus linked correction ledger", () => {
   });
 
   test("approved cash reversal releases only its exact amount back to the source allocation pool", () => {
-    db.query(`
-      INSERT INTO budget_surplus_entries
-        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-      VALUES ('cash-pool-source','allocation-1','referral',500,'EGP',
-        'no_referral_attribution','cash-pool-source-key')
-    `).run();
-    request("cash-pool-reversal","cash_minor","cash-pool-source","500","200");
-    approveAndReverse("cash-pool-reversal","cash_minor","cash-pool-source","200");
+    request("cash-pool-reversal","cash_minor","cash-source","500","200");
+    approveAndReverse("cash-pool-reversal","cash_minor","cash-source","200");
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-reuse-200','allocation-1','referral',200,'no_verified_referral')").run();
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-reuse-over','allocation-1','referral',1,'no_verified_referral')").run())
       .toThrow(/aggregate referral share|allocation bucket share/);
