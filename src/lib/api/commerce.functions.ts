@@ -4897,3 +4897,23 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
     }
     return { ok: true as const, replayed: false, caseId: data.caseId, reversalId: verified.id };
   });
+
+
+/** Account-scoped read-only status for the authenticated correction requester. */
+export const getMyBudgetSurplusCorrectionRequests = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const actor = await currentUser();
+  if (!actor) {
+    return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لمتابعة طلبات تصحيح الفائض." };
+  }
+  const db = requireDb();
+  const rows = await db.prepare(
+    "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.request_reason,c.created_at,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status,a.approver_user_id,r.id AS reversal_id,r.amount_text AS reversed_amount_text FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id LEFT JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id WHERE c.requester_user_id=? ORDER BY c.created_at DESC,c.id DESC LIMIT 100"
+  ).bind(actor.id).all<{
+    id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;component_key:string;
+    currency:string;source_amount_text:string;correction_amount_text:string;request_reason:string;
+    created_at:string;status:"requested"|"approved"|"reversed";approver_user_id:string|null;
+    reversal_id:string|null;reversed_amount_text:string|null;
+  }>();
+  return { ok: true as const, requests: rows.results ?? [] };
+});
