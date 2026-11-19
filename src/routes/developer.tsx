@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { approveOwnerBudgetSurplusCorrection, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
+type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 
 const ownerModules = [
   {
@@ -64,6 +65,7 @@ function DeveloperBudgetSurplusPage() {
   const [requestReason, setRequestReason] = useState("");
   const [requestSaving, setRequestSaving] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
+  const [myCorrectionRequests, setMyCorrectionRequests] = useState<MyCorrectionRequestsResult | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -73,6 +75,9 @@ function DeveloperBudgetSurplusPage() {
         if (active) setResult({ ok: false, message: "تعذر تحميل دفتر الفائض بأمان." });
       })
       .finally(() => { if (active) setLoading(false); });
+    void getMyBudgetSurplusCorrectionRequests()
+      .then((response) => { if (active) setMyCorrectionRequests(response); })
+      .catch(() => { if (active) setMyCorrectionRequests(null); });
     return () => { active = false; };
   }, []);
 
@@ -190,6 +195,8 @@ function DeveloperBudgetSurplusPage() {
       setRequestFeedback(response.replayed
         ? `الطلب مسجل مسبقًا. رقم الطلب: ${response.caseId} — الحالة: ${response.status}.`
         : `تم تسجيل طلب التصحيح للمراجعة المستقلة. رقم الطلب: ${response.caseId}.`);
+      const refreshedRequests = await getMyBudgetSurplusCorrectionRequests();
+      setMyCorrectionRequests(refreshedRequests);
       setRequestSourceEntryId("");
       setRequestCorrectionAmount("");
       setRequestReason("");
@@ -384,6 +391,30 @@ function DeveloperBudgetSurplusPage() {
             </button>
           </div>
           {requestFeedback ? <p role="status">{requestFeedback}</p> : null}
+        </section>
+      ) : null}
+
+      {myCorrectionRequests?.ok === true && myCorrectionRequests.requests.length > 0 ? (
+        <section className="sw-dashboard-state" aria-labelledby="my-surplus-correction-requests-title">
+          <h2 id="my-surplus-correction-requests-title">متابعة طلبات التصحيح التي قدمتها</h2>
+          <div className="sw-table-wrap">
+            <table>
+              <thead><tr><th>رقم الطلب</th><th>الحالة</th><th>القيد الأصلي</th><th>الدفتر</th><th>المبلغ المطلوب</th><th>المبلغ المعكوس</th><th>تاريخ الطلب</th></tr></thead>
+              <tbody>
+                {myCorrectionRequests.requests.map((item) => (
+                  <tr key={item.id}>
+                    <td><code>{item.id}</code></td>
+                    <td>{item.status === "requested" ? "بانتظار مراجعة المالك" : item.status === "approved" ? "اعتماد مسجل — جارٍ استكمال المراجعة" : "تم تسجيل القيد العكسي"}</td>
+                    <td><code>{item.source_entry_id}</code></td>
+                    <td>{item.source_kind === "cash_minor" ? "نقدي" : "TAHAWY"}</td>
+                    <td><code>{item.correction_amount_text}</code></td>
+                    <td><code>{item.reversed_amount_text ?? "—"}</code></td>
+                    <td>{item.created_at}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 
