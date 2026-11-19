@@ -493,6 +493,28 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       transactionRewards: persistedTransactionRewards,
     })).toMatchObject({ conserved: true, reclassifiedMinor: 1000 });
 
+    // Seed a second, separately valid allocation so the injected failure
+    // can occur after its own header and reclassification INSERTs. The first
+    // settlement is unique per allocation and must remain untouched.
+    db.exec(`INSERT INTO orders(
+      id,status,merchant_id,customer_user_id,referral_tree_rule_version,referral_distribution_policy_version
+    ) VALUES (
+      'order-rollback','fulfilled','merchant-1','customer-1',
+      'registration-tree-v1-child-double-parent','referral-distribution-v2-dual-vertical-independent-channels'
+    )`);
+    db.exec(`INSERT INTO commission_allocations(
+      id,order_id,rule_version,currency,referral_share_minor,referral_tree_share_minor,
+      transaction_referral_share_minor,referral_channel_rule_version,referral_tree_rule_version,
+      referral_distribution_policy_version
+    ) VALUES (
+      'allocation-rollback','order-rollback','commission-split-v2-50-20-20-10','EGP',1000,1000,0,
+      'referral-channel-v2-full-share-to-sole-verified-path',
+      'registration-tree-v1-child-double-parent',
+      'referral-distribution-v2-dual-vertical-independent-channels'
+    )`);
+    db.query(`INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-rollback','allocation-rollback','referral',1000,'held_for_review','reserved')`).run();
+
     // Inject a failure after the header and reclassification INSERTs have
     // executed. The atomic writer batch must roll both earlier writes back.
     db.exec(`
@@ -517,9 +539,9 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       })),
     };
     await expect(writeReferralSettlementMaterialization(writerDb as never, {
-      allocationId: input.allocationId,
-      orderId: input.orderId,
-      reserveId: "reserve-1",
+      allocationId: "allocation-rollback",
+      orderId: "order-rollback",
+      reserveId: "reserve-rollback",
       currency: "EGP",
       referralDistributionPolicyVersion: input.distributionPolicyVersion,
     }, failingMaterialization)).rejects.toThrow(/injected destination write failure/);
