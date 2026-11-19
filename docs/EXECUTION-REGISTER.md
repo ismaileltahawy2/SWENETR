@@ -7105,3 +7105,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added a legacy-data regression case: after seeding a leading-zero TAHAWY Association surplus row as pre-existing data, both subsequent TAHAWY surplus inserts and Association reward inserts must fail closed until the malformed source is reconciled. This covers the legacy-row predicates in migration 0261, not just rejection of new malformed values.
 
 - Isolated Python SQLite predicate check verified that once a malformed legacy TAHAWY source exists, both subsequent valid surplus inserts and valid Association reward inserts fail closed. This is an isolated guard-predicate check; full migration 0261 and D1 runtime remain pending.
+
+- Additional migration references: `0260_budget_surplus_source_no_replace_guards.sql` — `b73179035f087b192daf6659652d5f94bb6275f9`; `0261_tahawy_surplus_canonical_pool_amounts.sql` — `9dbe11a5497dbccfb0178b7629d42a9b039e281d` (follow-up scope correction `d033d0b8e97d473faf7f996daaf6ac4257f13e2b)). The current focused correction migration test inventory is 15 authored cases plus 4 net calculator cases; execution remains pending.
