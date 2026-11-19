@@ -51,7 +51,7 @@ Migration 0257 integrates approved reversals into the originating allocation-poo
 - Cash minor-unit cap triggers read `budget_surplus_cash_net_by_allocation_bucket`, which subtracts exact linked cash reversals from each immutable source row. Cash arithmetic remains within the pre-existing safe-integer ceiling.
 - TAHAWY Association pool guards compare (rewards + original TAHAWY surplus) against (allocation pool + approved linked TAHAWY reversals), using digit-by-digit decimal-string addition. No SQLite INTEGER/REAL cast is used.
 - The owner ledger exposes cash net totals from the SQL view and TAHAWY net totals calculated with JavaScript `BigInt`. The UI renders these exact strings separately from original entries and reversal history.
-- A reversal therefore releases only its approved amount back into the originating allocation's unallocated capacity. It does not create a wallet credit, payout, transfer, conversion, or new surplus entry.
+- A reversal therefore reduces the net surplus booking and returns only its approved amount to the originating allocation's unallocated capacity for future valid accounting allocation. This is not a release of an existing held reserve and does not create a wallet credit, payout, transfer, conversion, or new surplus entry.
 - Any malformed or negative TAHAWY net result fails closed and prevents the net total from being displayed as valid.
 
 ## 7. Verification gates
