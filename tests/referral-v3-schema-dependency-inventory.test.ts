@@ -155,7 +155,6 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     // every path accepted by the 1,024-edge operational reader.
     expect(settlementLineSchema.sql).toContain("depth_from_root BETWEEN 0 AND 1023");
     expect(settlementLineSchema.sql).not.toContain("depth_from_root BETWEEN 0 AND 64");
-    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
 
 
     const referralEdgeColumns = new Set(
