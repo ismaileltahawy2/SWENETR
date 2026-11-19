@@ -1722,3 +1722,14 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Hardened exact reclassification verification to include rows linked by allocation, settlement, or reserve, then added a regression for a matching settlement/reserve row with a mismatched allocation ID. Commits `0a85907` and `8f14274`. Authored, not executed.
 
 - Extended settlement read-back to query by each expected immutable destination ID in addition to allocation/order/reserve linkage; added tests for rewritten allocation+order identity and explicit SQL binding scopes. Commits `43e5969` and `24ba6e7`. Tests authored, not executed.
+
+
+## 2026-11-19 — Owner V2 referral settlement transport contract checkpoint
+
+- **Active branch:** `fix/commission-reserve-terminal-states`
+- **Commit:** `d3e0d167686a9f054c95eb7071a8f90be45cee99` (transport contract change; documentation commit follows)
+- **CI:** CircleCI `ci/circleci: verify` = `failure`; observed status target: `https://app.circleci.com/workflow/948847ff-46e8-4149-9db6-6d70f7a750b2/job/90ac12b2-e58b-4db4-963b-dafe6a9f840e`. Failure log not available through the current repository status response; no root cause asserted.
+- **Verified source change:** the generated transport contract now includes the three owner-only V2 referral settlement functions. This is not an authenticated lifecycle test.
+- **Tests actually executed in this environment:** none. Existing focused and SQLite lifecycle tests remain authored only.
+- **Open critical gap:** no populated D1/Worker test yet drives authenticated fulfillment snapshot → preview → materialization → lost-ack replay → owner audit.
+- **Safety boundary:** V2 remains the active target; V3 is not activated. No reserve release, reward payout, live-currency movement, deployment, or production migration occurred.
