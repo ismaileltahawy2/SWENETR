@@ -7099,3 +7099,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - Added migration `0261_tahawy_surplus_canonical_pool_amounts.sql`: TAHAWY surplus and Association reward inserts must use canonical positive decimal text (no zero value or leading zero). The guards also fail closed when malformed legacy source/reward amounts already exist in the affected Association pool, preventing the recursive digit-sum length/lexicographic comparison from misreading them. Non-Association TAHAWY components remain isolated from Association reward checks.
 - Updated the focused correction test fixture to apply migration 0261 and assert rejection of both a leading-zero TAHAWY surplus source and a leading-zero Association reward. Added local D1 smoke assertions for both canonical amount guards.
+
+- Isolated Python SQLite check verified that the 0261 canonical amount predicates reject both a leading-zero TAHAWY source amount and a leading-zero Association reward amount. This checks predicate behavior only; migration 0261 and the full ordered D1 chain remain unexecuted.
