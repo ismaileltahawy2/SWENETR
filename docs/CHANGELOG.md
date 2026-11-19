@@ -651,3 +651,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 
 - **V2 unverified evidence hardening:** migration 0251 now validates all ancestry path arrays and each evidence ID's text shape; a read-back regression asserts the unverified state remains unverified. Commits: `27ee41c17fbc01779aeaa846ea76d90cac1a18fe`, `fc94c287e24834123e402a740e8917dbb0939d9d`. Tests remain authored, not executed.
+
+
+## 2026-11-19 — V2 independent vertical hold ledger
+
+- Added the owner-approved V2 behavior: unverified vertical ancestry holds the full vertical component without treating it as absent; horizontal referral remains independently reclassifiable.
+- Added migration 0252 and an immutable held-component ledger, component-specific commit conservation, exact writer/read-back integration, and owner audit visibility. No V3 enrollment, reserve release, payout, or live money movement.
+- Regression tests authored; Bun and migration-chain execution not performed. The new held component remains pending a separately designed evidence-resolution/release workflow.
