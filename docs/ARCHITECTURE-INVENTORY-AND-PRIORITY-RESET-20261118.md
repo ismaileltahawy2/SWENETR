@@ -720,3 +720,12 @@ This closes a schema-level visibility gap in the D1 smoke harness; it does **not
 Commits: `938477f` (D1 schema/guard assertions), `bfa7ea5` (output formatting correction), `7f167ac` (scope comment correction).
 
 Status: CODED / LOCAL-D1-SMOKE-ASSERTIONS-AUTHORED / NOT EXECUTED.
+### 11.46 Branch-scoped registration-tree snapshot writer inventory — 2026-11-19
+
+Read-only cross-file inspection of the current branch's API entrypoints and referral persistence helpers found one tracked order-row writer: `src/lib/api/commerce.functions.ts` (`placeOrder`). It binds `REGISTRATION_TREE_RULE_V1` and `REFERRAL_DISTRIBUTION_POLICY_V2` on the new order INSERT. The same module's fulfillment allocation INSERT copies `order.referral_tree_rule_version`; the V3 enrollment writer reads the allocation's stored tree version and persists it into the separately gated enrollment; settlement writers persist the planner's supplied snapshot version. The tracked agent-control-plane and example API modules contain no order INSERT.
+
+Migration 0161 permits both geometric V1 and historical V2 on insert, and makes each persisted version immutable with exact order→allocation→reward and order+allocation→settlement equality guards. It does not impose a V1-only insert guard. The local D1 harness now checks the standard V2 evidence snapshot contract (Section 11.45), but remains a schema smoke test, not a worker-version parity proof.
+
+**Decision:** do not add a database V1-only insert trigger in this slice. The audit is limited to the current GitHub branch's tracked source; it does not prove that an older deployed Worker, the Trade primary source, or another branch cannot still create V2 orders. A database guard before those writers are identified and reconciled could break valid historical/compatibility traffic. Keep V1 selection enforced by the current `placeOrder` source-contract regression and preserve V2 replay support. Revisit a DB guard only after Trade↔GitHub parity and deployed-worker inventory are evidenced.
+
+Status: SOURCE REVIEW COMPLETE FOR TRACKED GITHUB API ENTRYPOINTS / EXTERNAL-WORKER AND TRADE PARITY NOT VERIFIED / NO DATABASE GUARD ADDED.
