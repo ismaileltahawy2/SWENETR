@@ -796,3 +796,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Requester status read now exposes the reversal amount only when the matching owner-attributed terminal `reversed` event exists; an incomplete approval/reversal row remains in the approved/in-review state with no completed amount displayed.
 
 - Added migration 0260 to protect the original cash and TAHAWY Budget Surplus source rows themselves from SQLite `INSERT OR REPLACE`, complementing their existing update/delete immutability triggers. Added source-row replacement regression coverage and local D1 smoke checks.
+
+- Added migration 0261 to require canonical positive decimal TAHAWY source/reward amounts and fail closed on malformed legacy rows in the affected pool before any further TAHAWY Association allocation. This prevents leading-zero text from corrupting digit-length/lexicographic comparisons. Added focused source/reward rejection tests and local D1 smoke assertions.
