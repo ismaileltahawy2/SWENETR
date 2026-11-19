@@ -9,6 +9,32 @@ export const HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION = "horizontal-referral
 export const REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL = 3;
 export const MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS = 3;
 
+export const LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION = "horizontal-referral-eligibility-legacy";
+
+/**
+ * A route is not an available reward channel merely because it has prior hops:
+ * at least one prior merchant must pass the persisted eligibility policy.
+ * Historical allocations without eligibility snapshots retain their legacy
+ * route-presence interpretation; malformed/current snapshots fail closed.
+ */
+export function hasEligibleHorizontalReferralChannel(input: {
+  ruleVersion: string;
+  routeParticipantCount: number;
+  decisions: readonly { eligible: boolean }[];
+}): boolean {
+  if (!Number.isSafeInteger(input.routeParticipantCount) || input.routeParticipantCount < 0
+    || !Array.isArray(input.decisions)) return false;
+  if (input.ruleVersion === LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION) {
+    return input.routeParticipantCount > 0 && input.decisions.length === 0;
+  }
+  if (input.ruleVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+    || input.decisions.length !== input.routeParticipantCount
+    || input.decisions.some((decision) => !decision || typeof decision.eligible !== "boolean")) {
+    return false;
+  }
+  return input.decisions.some((decision) => decision.eligible);
+}
+
 export type HorizontalReferralEligibilityInput = {
   /** Current authoritative stock for the merchant's exact canonical product listing. */
   stock: number;
