@@ -93,6 +93,14 @@ test("exact read-back rejects missing, extra, and mislinked reserve reclassifica
         component_key: "referral_tree", destination_kind: "referral_tree_reward", destination_id: "tree-reward-1",
         amount_minor: 0, currency: "EGP", idempotency_key: "extra-key" },
     ],
+    [
+      { id: "reclass-1", settlement_id: "settlement-1", allocation_id: "allocation-1", reserve_id: "reserve-1",
+        component_key: "referral_tree", destination_kind: "referral_tree_reward", destination_id: "tree-reward-1",
+        amount_minor: 100, currency: "EGP", idempotency_key: "reclass-key-1" },
+      { id: "mislinked", settlement_id: "settlement-1", allocation_id: "other-allocation", reserve_id: "reserve-1",
+        component_key: "referral_tree", destination_kind: "referral_tree_reward", destination_id: "tree-reward-1",
+        amount_minor: 0, currency: "EGP", idempotency_key: "mislinked-key" },
+    ],
   ]) {
     expect(await verifyReferralSettlementMaterialization(makeDb({ reclassifications }) as never, context, materialization)).toBe(false);
   }
