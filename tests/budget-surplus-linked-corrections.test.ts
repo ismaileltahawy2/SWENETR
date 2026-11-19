@@ -45,6 +45,8 @@ beforeEach(() => {
   `).run();
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0257_budget_surplus_reversal_pool_conservation.sql"), "utf8"));
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0258_budget_surplus_correction_no_replace_guards.sql"), "utf8"));
 });
 
 afterEach(() => db.close());
@@ -212,6 +214,35 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('noncanonical-case','tahawy','noncanonical-source','allocation-2','association','EGP',
         '0500','100','reviewer','source amount must use canonical decimal digits','noncanonical-case-key')
     `).run()).toThrow(/CHECK constraint failed/);
+  });
+
+  test("blocks INSERT OR REPLACE against every append-only correction evidence table", () => {
+    request("replace-protected","cash_minor","cash-source","500","10");
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_correction_cases
+        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+      VALUES ('replace-protected','cash_minor','cash-source','allocation-1','referral','EGP',
+        '500','9','reviewer','replacement must not alter the original request','replace-case-key')
+    `).run()).toThrow(/cannot be replaced/);
+    approveAndReverse("replace-protected","cash_minor","cash-source","10");
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('new-approval','replace-protected','owner',
+        'replacement approval is prohibited','new-approval-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key)
+      VALUES ('new-reversal','replace-protected','cash_minor','cash-source',
+        'allocation-1','referral','EGP','9','new-reversal-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_correction_events
+        (id,case_id,event_type,actor_user_id)
+      VALUES ('new-request-event','replace-protected','requested','reviewer')
+    `).run()).toThrow(/cannot be replaced/);
   });
 
   test("rejects source snapshot substitution and completion without reversal", () => {
