@@ -446,6 +446,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       }],
       transactionRewards: [],
       surplusDestinations: [],
+      heldComponents: [],
     };
     const writerDb = {
       prepare(sql: string) {
