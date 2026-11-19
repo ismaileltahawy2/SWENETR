@@ -101,7 +101,9 @@ export function validateReferralSettlementEvidence(
       : [{ path: attribution.merchantAncestry, evidence: attribution.merchantAncestryEvidence }]),
   ];
   for (const { path, evidence } of ancestryPaths) {
-    if (!path || typeof path !== "object" || typeof path.ok !== "boolean") {
+    if (!path || typeof path !== "object" || typeof path.ok !== "boolean"
+      || !Array.isArray(path.rootToLeafUserIds) || !Array.isArray(path.edgeIdsRootToLeaf)
+      || !Array.isArray(path.ruleVersions)) {
       return fail("attribution_mismatch");
     }
     if (evidence?.state === "unverified") {
@@ -110,7 +112,7 @@ export function validateReferralSettlementEvidence(
         || path.edgeIdsRootToLeaf.length !== 0
         || path.ruleVersions.length !== 0
         || evidence.authoritativeComplete !== false || evidence.snapshotDigest !== null
-        || evidence.beneficiaryIds.length !== 0) {
+        || !Array.isArray(evidence.beneficiaryIds) || evidence.beneficiaryIds.length !== 0) {
         return fail("attribution_mismatch");
       }
       continue;
