@@ -198,14 +198,20 @@ describe("Budget Surplus linked correction ledger", () => {
   });
 
   test("rejects non-canonical leading-zero source amount snapshots", () => {
+    db.query("INSERT INTO commission_allocations (id,referral_share_minor,association_pool_minor,project_share_minor,association_share_tahawy) VALUES ('allocation-2',0,0,0,'1000')").run();
     db.query(`
       INSERT INTO budget_surplus_tahawy_entries
         (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
-      VALUES ('noncanonical-source','allocation-1','association','0500','EGP',
+      VALUES ('noncanonical-source','allocation-2','association','0500','EGP',
         'legacy malformed amount snapshot','noncanonical-source-key')
     `).run();
-    expect(() => request("noncanonical-case","tahawy","noncanonical-source","0500","100"))
-      .toThrow(/CHECK constraint failed/);
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_cases
+        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+      VALUES ('noncanonical-case','tahawy','noncanonical-source','allocation-2','association','EGP',
+        '0500','100','reviewer','source amount must use canonical decimal digits','noncanonical-case-key')
+    `).run()).toThrow(/CHECK constraint failed/);
   });
 
   test("rejects source snapshot substitution and completion without reversal", () => {
