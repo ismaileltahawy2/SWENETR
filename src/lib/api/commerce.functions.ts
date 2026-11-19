@@ -4724,7 +4724,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
   .validator(z.object({
     sourceKind: z.enum(["cash_minor", "tahawy"]),
     sourceEntryId: z.string().trim().min(1).max(128),
-    correctionAmountText: z.string().regex(/^[1-9][0-9]{0,119}$/),
+    correctionAmountText: z.string().min(1).max(1000).regex(/^[1-9][0-9]*$/),
     requestReason: z.string().trim().min(10).max(500),
     idempotencyKey: z.string().uuid(),
   }))
