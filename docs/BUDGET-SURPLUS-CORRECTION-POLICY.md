@@ -22,7 +22,7 @@ The requester and approver must be different identities. The owner-only server c
 ## 3. Database invariants
 
 - Source snapshot must match an existing immutable cash or TAHAWY surplus row exactly.
-- Original source amount and correction amount must be canonical positive decimal integers (no sign, decimal point, or leading zero); the API and request UI accept up to 120 digits. The correction amount cannot exceed the exact source amount.
+- Original source amount and correction amount must be canonical positive decimal integers (no sign, decimal point, or leading zero); the API and request UI accept up to 120 digits. TAHAWY surplus and Association reward writers also reject noncanonical source values and fail closed if malformed legacy values exist in the affected pool. The correction amount cannot exceed the exact source amount.
 - Cumulative reversal entries for the same original source cannot exceed its exact original amount. The database sums decimal strings digit-by-digit; it does not use SQLite INTEGER/REAL aggregation, so TAHAWY precision is preserved.
 - A reversal row must match the approved case's source kind, source ID, allocation, component, currency, and exact requested amount. The approval lifecycle event must already exist before reversal insertion.
 - A reversed event requires the independent approval and its exact linked reversal row.
@@ -56,4 +56,4 @@ Migration 0257 integrates approved reversals into the originating allocation-poo
 
 ## 7. Verification gates
 
-Migration 0257 (net pool conservation), migration 0258 (correction evidence no-replace immutability), migration 0259 (terminal-completion-only netting), migration 0260 (original source no-replace immutability), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
+Migration 0257 (net pool conservation), migration 0258 (correction evidence no-replace immutability), migration 0259 (terminal-completion-only netting), migration 0260 (original source no-replace immutability), migration 0261 (canonical TAHAWY pool amounts), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
