@@ -66,7 +66,24 @@ export function buildReferralV3RoleAncestryBatchGuard(
 
   for (const path of paths) {
     const { evidence, edgeFactsRootToLeaf } = path.result;
-    if (evidence.state === "unverified" || evidence.orderId !== orderId
+    if (evidence.state === "unverified") {
+      if (evidence.orderId !== orderId || evidence.subjectId !== path.subjectId
+        || evidence.source !== `referral_tree_edges.role_bound.${path.role}`
+        || evidence.authoritativeComplete !== false || evidence.snapshotDigest !== null
+        || !Array.isArray(evidence.evidenceIds)
+        || evidence.evidenceIds.some((id) => !clean(id))
+        || new Set(evidence.evidenceIds).size !== evidence.evidenceIds.length
+        || !Array.isArray(evidence.beneficiaryIds) || evidence.beneficiaryIds.length !== 0
+        || !Array.isArray(edgeFactsRootToLeaf) || edgeFactsRootToLeaf.length !== 0
+        || !Array.isArray(path.result.edgeIdsRootToLeaf) || path.result.edgeIdsRootToLeaf.length !== 0
+        || !Array.isArray(path.result.beneficiaryIdsRootToLeaf) || path.result.beneficiaryIdsRootToLeaf.length !== 0
+        || !Array.isArray(path.result.ruleVersions) || path.result.ruleVersions.length !== 0
+        || !addPrincipal(path.subjectId, path.role)) return null;
+      // Unknown ancestry is deliberately not asserted absent. The fulfillment
+      // snapshot records uncertainty and the entire vertical pool remains held.
+      continue;
+    }
+    if (evidence.orderId !== orderId
       || evidence.subjectId !== path.subjectId || !evidence.authoritativeComplete
       || evidence.source !== `referral_tree_edges.role_bound.${path.role}.accepted_preflight`
       || !Array.isArray(edgeFactsRootToLeaf)
