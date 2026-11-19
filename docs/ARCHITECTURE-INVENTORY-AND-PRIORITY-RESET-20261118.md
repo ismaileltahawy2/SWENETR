@@ -711,3 +711,12 @@ Current source review supersedes earlier inventory statements that the active or
 Regression coverage added in this work: four-ancestor 1:2:4:8 parity across both vertical role paths in the legacy and V3 planners; V3 minor-unit and TAHAWY conservation; source-contract assertion that new orders snapshot geometric V1; and clearer explicit V2 migration compatibility fixture. Tests are authored, not executed. CircleCI statuses for code commits are pending; GitHub Actions has no run.
 
 Remaining assurance gates: (1) a populated D1 end-to-end test spanning fulfillment snapshot, post-capture graph mutation, preview, materialization, retry replay and owner audit; (2) owner decision on whether held ancestry blocks sale completion or is captured as an immutable non-eligible boundary; (3) owner confirmation of horizontal indivisible residual handling; (4) complete cross-version/worker writer inventory before considering a V1-only database insert guard; (5) successful exact-head CI. Migration 0161 accepts both V1 and V2 on insert and has no V1-only insert trigger; current visible `placeOrder` is source-tested for V1. No financial writer, schema, migration, historical row, reserve, reward, settlement, balance or payout changed in this audit slice.
+### 11.45 Local D1 smoke coverage now asserts the standard V2 two-role snapshot contract — 2026-11-19
+
+The existing local-only D1 migration harness now inspects migration 0248's `commission_referral_v2_vertical_evidence_snapshots` table and its effective insert/update/delete trigger bodies. It checks the order/allocation/principal/policy snapshot columns, uniqueness and JSON validity, fulfilled-order linkage, both role-path payloads and authoritative-completeness fields, and append-only guards. The script continues to enforce the test-only placeholder database ID and `--local` on every Wrangler D1 command.
+
+This closes a schema-level visibility gap in the D1 smoke harness; it does **not** prove that the API fulfillment batch creates the snapshot, nor does it exercise preview, materialization, retry replay or owner audit end-to-end. Those remain a separate populated lifecycle-test gate. The script was edited but not executed; Bun/Wrangler availability and local D1 execution remain unverified. No hosted D1, production data, financial record, reserve, reward, settlement or payout was changed.
+
+Commits: `938477f` (D1 schema/guard assertions), `bfa7ea5` (output formatting correction), `7f167ac` (scope comment correction).
+
+Status: CODED / LOCAL-D1-SMOKE-ASSERTIONS-AUTHORED / NOT EXECUTED.
