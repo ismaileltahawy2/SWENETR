@@ -5,7 +5,7 @@
 
 ## 1. Accounting rule
 
-An original Budget Surplus entry is never edited or deleted. A correction is recorded as a new, append-only reversal entry linked to the exact original source entry. The original record, its amount, currency, allocation, component/bucket, reason, and timestamp remain intact.
+An original Budget Surplus entry is never edited, deleted, or replaced. Migration 0260 blocks SQLite `INSERT OR REPLACE` against original cash and TAHAWY source rows. A correction is recorded as a new, append-only reversal entry linked to the exact original source entry. The original record, its amount, currency, allocation, component/bucket, reason, and timestamp remain intact.
 
 Cash minor-unit entries and TAHAWY entries are separate source kinds. A correction cannot cross ledgers, currencies, allocations, or component identities.
 
@@ -56,4 +56,4 @@ Migration 0257 integrates approved reversals into the originating allocation-poo
 
 ## 7. Verification gates
 
-Migration 0257 (net pool conservation), migration 0258 (no-replace immutability), migration 0259 (terminal-completion-only netting), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
+Migration 0257 (net pool conservation), migration 0258 (correction evidence no-replace immutability), migration 0259 (terminal-completion-only netting), migration 0260 (original source no-replace immutability), and their focused regression cases are authored. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
