@@ -1,3 +1,9 @@
+## 2026-11-19 — V2 vertical/horizontal pool independence regressions
+
+- Added settlement-plan cases proving that a sole verified vertical role path receives only the vertical pool while eligible horizontal merchants independently share the horizontal pool.
+- Added the inverse absence case: when both vertical role paths are proven absent, the vertical component alone goes to Budget Surplus while the horizontal pool remains payable to its verified merchant path. No cross-channel transfer occurs under V2.
+- Commit: `ee7c418`. Tests authored; not executed.
+
 ## 2026-11-19 — Exact ancestry-reader operational boundary regression
 
 - Added paired resolver assertions: a complete 1,024-edge ancestry is accepted, while a 1,025-edge ancestry fails closed. This pins the operational budget boundary and prevents an off-by-one regression from silently truncating evidence.
