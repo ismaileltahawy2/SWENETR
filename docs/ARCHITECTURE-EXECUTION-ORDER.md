@@ -1467,3 +1467,12 @@ Verification refresh (2026-11-19 20:13 UTC): exact source HEAD c8c4502ee8293ab3a
 
 
 Verification note (2026-11-19 20:18 UTC): CircleCI on source HEAD 4ad5976b30497c7c3d0c0d08acc8e95206a29d6d is FAILURE; its failure detail is unavailable, so root cause is unknown. GitHub Actions run 44606892836 failed before steps (empty steps, runner_id 0). Bun and full migration-chain execution were not run locally. Acceptance is blocked until actionable CI logs and passing exact-head tests are obtained.
+
+
+### Follow-up gate — V2 held-component resolution (2026-11-19)
+
+Migration 0252 has now been source-inspected at its exact path: `migrations/0252_referral_v2_vertical_held_component_ledger.sql`. Its current contract is an immutable one-per-allocation vertical held component, bound to the V2 policy and fulfillment attribution digest; a read-only balance view; a guard against vertical reclassification overlap; and a settlement commit guard that independently conserves vertical, horizontal, and aggregate referral amounts. This is source inspection, not execution evidence.
+
+The next architectural step is **not** a payout or reserve release. First, preserve the current held amount as an unresolved historical fact and establish the evidence-resolution contract against fulfillment-time evidence only. The new design gate is `docs/P1-V2-HELD-COMPONENT-RESOLUTION-DESIGN.md`. A current live referral-tree query cannot retroactively prove the order-time path. Missing, conflicting, or unverifiable proof remains held. Verified-present routing must use the original tree-rule and currency/precision snapshots. Verified-absent Budget Surplus treatment remains an explicit policy gate until owner confirmation.
+
+Regression source now covers invalid held amounts, overlap, component-pool mismatch, safe-integer overflow, and the installed migration 0252 table/view/trigger structure. These tests are AUTHORED / NOT EXECUTED. Acceptance still requires Bun execution, the complete ordered migration chain on populated disposable data, exact-head passing CI, and independent-client hosted D1 contention evidence. Do not add migration 0253 or a resolver until the historical evidence source and the verified-absent destination policy are confirmed. Keep reserve release, payout, live-currency movement, production migration, merge, deployment, and V3 disabled.
