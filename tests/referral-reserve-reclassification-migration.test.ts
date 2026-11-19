@@ -743,6 +743,7 @@ test("referral settlement cannot commit before both referral components are full
       treeRewards: [],
       transactionRewards: [],
       surplusDestinations: [],
+      heldComponents: [],
     };
     await expect(writeReferralSettlementMaterialization(writerDb as never, {
       allocationId: "settlement-other-allocation",
@@ -818,6 +819,7 @@ test("shared referral settlement writer commits the complete reserved pool in on
         id: "writer-surplus", amountMinor: 400, currency: "EGP",
         reason: "no_referral_attribution" as const, idempotencyKey: "writer-surplus-key",
       }],
+      heldComponents: [],
     };
     await writeReferralSettlementMaterialization(createD1BatchAdapter(db) as never, {
       allocationId: "writer-allocation",
