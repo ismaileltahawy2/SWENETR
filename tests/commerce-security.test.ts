@@ -963,3 +963,31 @@ test("new order placement snapshots the final V1 geometric weighting rule", () =
   expect(handler).toContain("referral_tree_rule_version");
   expect(handler).not.toContain("REGISTRATION_TREE_RULE_V2");
 });
+
+
+test("Budget Surplus corrections require independent owner approval and exact linked reversal", () => {
+  const requestStart = api.indexOf("export const requestMyBudgetSurplusCorrection");
+  const approvalStart = api.indexOf("export const approveOwnerBudgetSurplusCorrection", requestStart);
+  const requestHandler = api.slice(requestStart, approvalStart);
+  const approvalHandler = api.slice(approvalStart);
+  expect(requestStart).toBeGreaterThanOrEqual(0);
+  expect(requestHandler).toContain("currentUser()");
+  expect(requestHandler).toContain("actor.id === ownerId");
+  expect(requestHandler).toContain("incrementRateLimit");
+  expect(requestHandler).toContain("loadBudgetSurplusCorrectionSource");
+  expect(requestHandler).toContain("correctionAmountText");
+  expect(requestHandler).toContain("await db.batch");
+  expect(requestHandler).toContain("idempotencyKey");
+  expect(approvalHandler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(approvalHandler).toContain("requester_user_id===actor.id");
+  expect(approvalHandler).toContain("source_snapshot_changed");
+  expect(approvalHandler).toContain("await db.batch");
+  expect(approvalHandler).toContain("budget_surplus_correction_reversal_entries");
+  expect(approvalHandler).toContain("terminal_actor");
+  expect(approvalHandler).toContain("correction.source_amount_text");
+  expect(approvalHandler).not.toContain("UPDATE budget_surplus_entries");
+  expect(approvalHandler).not.toContain("UPDATE budget_surplus_tahawy_entries");
+  expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_entries");
+  expect(approvalHandler).not.toContain("DELETE FROM budget_surplus_tahawy_entries");
+});
+
