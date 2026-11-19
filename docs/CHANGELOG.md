@@ -734,3 +734,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration 0255: completion now requires the exact claim reversal, approved actor, exact TAHAWY pool return, and the cash return if and only if the source cash amount is positive; the total return-row count must match the required instruments.
 - Added focused SQLite regression cases for incomplete cash-backed completion, complete two-leg completion, zero-cash completion, and missing reversal. The migration trigger was exercised in isolated SQLite for incomplete rejection and complete acceptance. Bun tests and full migration-chain execution remain NOT EXECUTED.
 - No live financial state, payout, wallet credit, TAHAWY issuance, Budget Surplus posting, production migration, merge, or deployment occurred.
+
+
+## 2026-11-19 — TAHAWY Budget Surplus scope and correction audit
+
+- Confirmed the current owner API exposes Budget Surplus TAHAWY rows read-only; no active production writer was found. The implemented/tested TAHAWY surplus path is Association rewards plus fractional Association remainder, with exact combined-pool conservation.
+- Recorded that the table schema permits other component keys although source-specific aggregate caps and write workflows were not found for them. Those keys remain unsupported/unverified; no speculative cross-component cap or write path was added.
+- Recorded the missing linked debit/reversal workflow for correcting an immutable Budget Surplus TAHAWY entry. This requires an explicit owner accounting decision before schema or writer changes; the original ledger rows remain immutable.
+- No Budget Surplus mutation, payout, wallet credit, reserve release, production migration, merge, or deployment occurred.
