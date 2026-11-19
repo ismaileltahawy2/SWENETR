@@ -195,8 +195,12 @@ function DeveloperBudgetSurplusPage() {
       setRequestFeedback(response.replayed
         ? `الطلب مسجل مسبقًا. رقم الطلب: ${response.caseId} — الحالة: ${response.status}.`
         : `تم تسجيل طلب التصحيح للمراجعة المستقلة. رقم الطلب: ${response.caseId}.`);
-      const refreshedRequests = await getMyBudgetSurplusCorrectionRequests();
-      setMyCorrectionRequests(refreshedRequests);
+      try {
+        const refreshedRequests = await getMyBudgetSurplusCorrectionRequests();
+        setMyCorrectionRequests(refreshedRequests);
+      } catch {
+        setRequestFeedback("تم تسجيل الطلب، لكن تعذرت إعادة تحميل قائمة المتابعة. حدّث الصفحة لمراجعة حالته.");
+      }
       setRequestSourceEntryId("");
       setRequestCorrectionAmount("");
       setRequestReason("");
