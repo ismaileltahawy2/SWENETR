@@ -7088,3 +7088,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - UI request/approval idempotency keys are now retained across ambiguous network retries and reset only on confirmed completion or payload/reason edits.
 
 - Additional isolated SQLite 3.46.1 checks after migration 0259's predicate change: cash net view remained 500 with approval + reversal row but no terminal event, then became 300 only after the matching owner-attributed `reversed` event; TAHAWY pool CTE similarly counted no reversal before terminal completion and added exactly one unit to available capacity afterward. These checks validate isolated SQL logic only, not the complete migrations or D1 runtime.
+
+- Migration commit references: `0258_budget_surplus_correction_no_replace_guards.sql` — `01d7005304bdc9e0d3c9e1b5ff89cad15cddd533`; `0259_budget_surplus_only_completed_reversals.sql` — `0397f7d6447847c8de0f8784f9f4e4eb526aa446`. Focused correction regression file currently contains 13 cases; the separate TAHAWY net calculator file contains 4 cases. These are authored counts, not execution results.
