@@ -1801,3 +1801,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 
 - Clarified the attribution planner test names: V1 is the final 1:2:4 root-to-nearest policy; V2 is the retained historical 4:2:1 snapshot algorithm. Numeric assertions remain unchanged.
 - Commit: `e67bff0`. Test authored, not executed.
+
+
+## 2026-11-19 — Horizontal availability correctness fix
+
+- Source audit found that current-policy horizontal route availability was being inferred from the presence of route hops, even if every prior merchant failed the persisted eligibility rule (minimum three completed sales, exact verified canonical identity, and the per-stockout-episode entitlement cap).
+- This could misclassify the horizontal channel as available for historical channel-fallback allocations. Current-policy availability now requires at least one validated eligible beneficiary; incomplete/unknown evidence fails closed. Explicit legacy allocations keep their previous route-presence semantics only when no current decision rows exist.
+- Added focused unit coverage for all-ineligible, partially eligible, malformed evidence, and legacy behavior.
+- Commits: `2c1db8a`, `873146f`, `340fe24`, docs `75fe2fe`. Tests authored, not executed. No commission percentages, V2 independent-pool behavior, held balances, or payout states changed.
