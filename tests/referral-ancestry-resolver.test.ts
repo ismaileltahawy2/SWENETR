@@ -111,6 +111,18 @@ test("unrelated malformed legacy edge does not poison a separate valid ancestry 
 });
 
 
+test("pure ancestry resolver accepts a complete chain exactly at the operational budget", () => {
+  const edges = Array.from({ length: 1024 }, (_, index) =>
+    edge(`budget-${index}`, `budget-node-${index}`, index === 0 ? "budget-leaf" : `budget-node-${index - 1}`),
+  );
+  const result = resolveVerifiedReferralAncestry("budget-leaf", edges);
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error("expected the complete 1,024-edge path to be accepted");
+  expect(result.rootToLeafUserIds).toHaveLength(1024);
+  expect(result.rootToLeafUserIds[0]).toBe("budget-node-1023");
+  expect(result.rootToLeafUserIds[1023]).toBe("budget-node-0");
+});
+
 test("pure ancestry resolver rejects a chain beyond the shared operational budget", () => {
   const edges = Array.from({ length: 1025 }, (_, index) =>
     edge(`deep-${index}`, `node-${index}`, index === 0 ? "leaf" : `node-${index - 1}`),
