@@ -6774,3 +6774,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Verified destination construction conserves the full referral share.
 - Commit: `f05ae2d`. Test authored, NOT EXECUTED; atomic D1 writer, readback, retry and owner audit remain outside this integration test.
 - No production code, schema, migration or financial state changed.
+### 2026-11-19 — V2 snapshot-to-writer and held-reserve reconciliation regression
+
+- Extended the SQLite edge-reversal path through the production `writeReferralSettlementMaterialization` function using an in-memory adapter and minimal writer-contract tables.
+- Verified committed header and exact held reward persistence, unchanged reserved source reserve, aggregate reconciliation against persisted rows, and atomic rollback of a duplicate batch.
+- Commit: `7f266fa`. Test authored, NOT EXECUTED. This is not full migration-backed D1/API lifecycle coverage.
+- No production code, schema, migration or financial state changed.
