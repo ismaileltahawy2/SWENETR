@@ -11,6 +11,8 @@ import {
 import type { ReferralV3RoleAncestryResult } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildVersionedVerifiedReferralAttributionPlan } from "../src/lib/commerce/verified-referral-attribution-plan";
 import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
+import { writeReferralSettlementMaterialization } from "../src/lib/commerce/referral-settlement-writer";
+import { reconcileHeldReferralSettlement } from "../src/lib/commerce/referral-settlement-audit";
 
 
 function createMigratedDatabase() {
@@ -355,6 +357,151 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       edgeIdsRootToLeaf: ["edge-merchant"],
     });
     expect(destinations.totalReclassifiedMinor).toBe(1000);
+
+    // Exercise the same atomic held-entitlement writer used by owner
+    // materialization, then verify persisted destination identity and reserve
+    // conservation. The live referral edge remains reversed throughout.
+    db.exec(`
+      CREATE TABLE commission_reserves (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, status TEXT NOT NULL
+      );
+      CREATE TABLE commission_referral_settlements (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        reserve_id TEXT NOT NULL, idempotency_key TEXT NOT NULL, currency TEXT NOT NULL,
+        attribution_snapshot TEXT NOT NULL, status TEXT NOT NULL, committed_at TEXT,
+        referral_tree_rule_version TEXT NOT NULL, referral_distribution_policy_version TEXT NOT NULL
+      );
+      CREATE TABLE commission_reserve_reclassifications (
+        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
+        reserve_id TEXT NOT NULL, component_key TEXT NOT NULL, destination_kind TEXT NOT NULL,
+        destination_id TEXT NOT NULL, amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
+      CREATE TABLE referral_tree_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        beneficiary_user_id TEXT NOT NULL, child_user_id TEXT NOT NULL, depth_from_root INTEGER NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+        ancestry_snapshot TEXT NOT NULL, attribution_evidence TEXT NOT NULL,
+        referral_tree_rule_version TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
+      );
+      CREATE TABLE transaction_referral_rewards (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+        beneficiary_merchant_id TEXT NOT NULL, referred_to_merchant_id TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+        eligibility_snapshot TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'held'
+      );
+      CREATE TABLE budget_surplus_entries (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, reason TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
+    `);
+    db.query(`INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,status)
+      VALUES ('reserve-1','allocation-1','referral',1000,'reserved')`).run();
+
+    const treeReward = destinations.treeRewards[0]!;
+    const settlementId = "referral-settlement:allocation-1";
+    const rewardId = "referral-tree-reward:allocation-1:merchant-parent:0";
+    const reclassificationId = "referral-reclass:allocation-1:referral_tree:referral_tree_reward:" + rewardId;
+    const materialization = {
+      settlementId,
+      treeWeightingRuleVersion: input.treeRuleVersion,
+      idempotencyKey: "referral-settlement:allocation-1:" + plan.expected.snapshot_sha256,
+      attributionSnapshot: JSON.stringify({
+        version: "referral-settlement-attribution-v1",
+        evidenceSha256: plan.expected.snapshot_sha256,
+        treeRewards: [{ ...treeReward, id: rewardId }],
+      }),
+      reclassifications: [{
+        id: reclassificationId,
+        componentKey: "referral_tree" as const,
+        destinationKind: "referral_tree_reward" as const,
+        destinationId: rewardId,
+        amountMinor: treeReward.amountMinor,
+        currency: "EGP",
+        idempotencyKey: "referral-reclass:allocation-1:merchant-parent",
+      }],
+      treeRewards: [{
+        id: rewardId,
+        beneficiaryUserId: treeReward.beneficiaryUserId,
+        childUserId: treeReward.childUserId,
+        depthFromRoot: treeReward.depthFromRoot,
+        amountMinor: treeReward.amountMinor,
+        currency: "EGP",
+        ruleVersion: "commission-split-v2-50-20-20-10",
+        referralTreeRuleVersion: treeReward.referralTreeRuleVersion,
+        ancestrySnapshot: treeReward.ancestrySnapshot,
+        attributionEvidence: treeReward.attributionEvidence,
+      }],
+      transactionRewards: [],
+      surplusDestinations: [],
+    };
+    const writerDb = {
+      prepare(sql: string) {
+        let values: unknown[] = [];
+        return {
+          bind(...next: unknown[]) { values = next; return this; },
+          run() { return db.query(sql).run(...values); },
+        };
+      },
+      async batch(statements: Array<{ run(): unknown }>) {
+        db.transaction(() => statements.map((statement) => statement.run()))();
+      },
+    };
+    await writeReferralSettlementMaterialization(writerDb as never, {
+      allocationId: input.allocationId,
+      orderId: input.orderId,
+      reserveId: "reserve-1",
+      currency: "EGP",
+      referralDistributionPolicyVersion: input.distributionPolicyVersion,
+    }, materialization);
+
+    expect(db.query(`SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version
+      FROM commission_referral_settlements WHERE allocation_id='allocation-1'`).get()).toEqual({
+      id: settlementId,
+      status: "committed",
+      referral_tree_rule_version: input.treeRuleVersion,
+      referral_distribution_policy_version: input.distributionPolicyVersion,
+    });
+    expect(db.query(`SELECT beneficiary_user_id,child_user_id,depth_from_root,amount_minor,status
+      FROM referral_tree_rewards WHERE allocation_id='allocation-1'`).get()).toEqual({
+      beneficiary_user_id: "merchant-parent",
+      child_user_id: "merchant-1",
+      depth_from_root: 0,
+      amount_minor: 1000,
+      status: "held",
+    });
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-1'").get())
+      .toEqual({ amount_minor: 1000, status: "reserved" });
+    const persistedReclasses = db.query(`SELECT component_key,amount_minor
+      FROM commission_reserve_reclassifications WHERE allocation_id='allocation-1'`).all() as Array<{
+        component_key: "referral_tree" | "transaction_referral";
+        amount_minor: number;
+      }>;
+    const persistedTreeRewards = db.query("SELECT status FROM referral_tree_rewards WHERE allocation_id='allocation-1'").all() as Array<{status:string}>;
+    const persistedTransactionRewards = db.query("SELECT status FROM transaction_referral_rewards WHERE allocation_id='allocation-1'").all() as Array<{status:string}>;
+    expect(reconcileHeldReferralSettlement({
+      expectedReferralShareMinor: 1000,
+      reserve: { amount_minor: 1000, status: "reserved" },
+      reclassifications: persistedReclasses,
+      treeRewards: persistedTreeRewards,
+      transactionRewards: persistedTransactionRewards,
+    })).toMatchObject({ conserved: true, reclassifiedMinor: 1000 });
+
+    // A duplicate writer batch must roll back atomically and preserve the
+    // already committed header and exact destination row count.
+    await expect(writeReferralSettlementMaterialization(writerDb as never, {
+      allocationId: input.allocationId,
+      orderId: input.orderId,
+      reserveId: "reserve-1",
+      currency: "EGP",
+      referralDistributionPolicyVersion: input.distributionPolicyVersion,
+    }, materialization)).rejects.toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-1'").get())
+      .toEqual({ amount_minor: 1000, status: "reserved" });
   } finally {
     db.close();
   }
