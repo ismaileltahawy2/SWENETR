@@ -738,3 +738,12 @@ This advances the regression beyond snapshot-loader verification into the actual
 Commit: `a8435f1`. No production code, schema, migration, historical financial state, reserve, reward, settlement or payout changed.
 
 Status: SQLITE SNAPSHOT→PLANNER REGRESSION CODED / NOT EXECUTED.
+### 11.48 V2 snapshot regression now verifies immutable reward destination mapping — 2026-11-19
+
+Extended Section 11.47's post-fulfillment live-edge reversal test one layer further. The same snapshot-derived dual-role attribution plan is now passed to `buildReferralSettlementDestinations`; the test checks the exact beneficiary, child principal, depth, persisted tree-rule version, amount, merchant path, root-to-leaf identities and edge IDs. It also checks that destination construction conserves the complete referral pool.
+
+This exercises the actual destination mapper used by owner materialization, but still does not call the private API materialization builder or execute the D1 atomic write/readback/replay/audit cycle. Test authored, not executed.
+
+Commit: `f05ae2d`. No production code, schema, migration or financial state changed.
+
+Status: SQLITE SNAPSHOT→PLANNER→DESTINATION MAPPING REGRESSION CODED / NOT EXECUTED.
