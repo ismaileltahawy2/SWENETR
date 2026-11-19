@@ -448,6 +448,7 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       surplusDestinations: [],
       heldComponents: [],
     };
+    let loseNextBatchAcknowledgement = false;
     const writerDb = {
       prepare(sql: string) {
         let values: unknown[] = [];
@@ -458,6 +459,10 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       },
       async batch(statements: Array<{ run(): unknown }>) {
         db.transaction(() => statements.map((statement) => statement.run()))();
+        if (loseNextBatchAcknowledgement) {
+          loseNextBatchAcknowledgement = false;
+          throw new Error("simulated lost D1 batch acknowledgement");
+        }
       },
     };
     await writeReferralSettlementMaterialization(writerDb as never, {
@@ -1100,9 +1105,11 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
       .get()).toEqual({ count: 0 });
 
+    // The database commits, then the mock loses the acknowledgement.
+    // The writer must prove the exact committed payload by read-back.
+    loseNextBatchAcknowledgement = true;
     await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
-    // Simulate a lost acknowledgement: the repeated atomic INSERT conflicts,
-    // then the writer must accept only the exact already-committed read-back.
+    // A subsequent retry must remain safe and create no duplicate rows.
     await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
     const conflictingReplay = {
       ...materialization,
