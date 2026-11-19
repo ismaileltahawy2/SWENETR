@@ -3,10 +3,11 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { applyTestMigration } from "./helpers/apply-test-migration";
 
-test("vertical and horizontal referral rewards cannot leave cancelled or reversed terminal states", () => {
+test("vertical and horizontal referral rewards retain payout gates and terminal-state immutability", () => {
   const db = new Database(":memory:");
   try {
     db.exec(`
+      CREATE TABLE users (id TEXT PRIMARY KEY);
       CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
       CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
       CREATE TABLE commission_component_accruals (id TEXT PRIMARY KEY, status TEXT NOT NULL);
@@ -18,6 +19,7 @@ test("vertical and horizontal referral rewards cannot leave cancelled or reverse
 
     const migrationDir = new URL("../migrations/", import.meta.url);
     for (const filename of [
+      "0066_referral_tree_foundation_and_payout_gates.sql",
       "0086_referral_and_component_terminal_states_immutable.sql",
       "0253_referral_tree_reward_terminal_status_immutable.sql",
     ]) {
@@ -40,6 +42,13 @@ test("vertical and horizontal referral rewards cannot leave cancelled or reverse
         .toThrow(/terminal status is immutable/);
       expect(() => db.query(`UPDATE ${table} SET status='cancelled' WHERE id=?`).run(id))
         .not.toThrow();
+    }
+
+    for (const table of ["referral_tree_rewards", "transaction_referral_rewards"] as const) {
+      for (const status of ["eligible", "payable", "paid"] as const) {
+        expect(() => db.query(`UPDATE ${table} SET status=? WHERE id=?`).run(status, table === "referral_tree_rewards" ? "tree-cancelled" : "horizontal-cancelled"))
+          .toThrow(/payout is disabled/);
+      }
     }
 
     expect(db.query("SELECT id,status FROM referral_tree_rewards ORDER BY id").all()).toEqual([
