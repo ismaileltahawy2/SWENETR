@@ -324,3 +324,60 @@ test("keeps the V2 vertical pool in Budget Surplus when both vertical role paths
   });
 
 });
+
+
+test("creates a distinct vertical held component and does not absorb or reclassify the horizontal pool", () => {
+  const unverifiedCustomer: VerifiedReferralAncestry = {
+    ok: false, reason: "unverified_ancestry",
+    rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+  };
+  const absentMerchant: VerifiedReferralAncestry = {
+    ok: false, reason: "no_referral_attribution",
+    rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+  };
+  const customerEvidence = {
+    state: "unverified" as const, orderId: "order-held-dest", subjectId: "customer-c",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["partial-customer-edge"], beneficiaryIds: [],
+    snapshotDigest: null, authoritativeComplete: false as const,
+  };
+  const merchantEvidence = {
+    state: "verified_absent" as const, orderId: "order-held-dest", subjectId: "merchant-c",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:referral_tree_edges:child=merchant-c"], beneficiaryIds: [],
+    snapshotDigest: "b".repeat(64), authoritativeComplete: true as const,
+  };
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 100,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 30,
+    ancestry: unverifiedCustomer,
+    merchantAncestry: absentMerchant,
+    customerAncestryEvidence: customerEvidence,
+    merchantAncestryEvidence: merchantEvidence,
+    fulfilledJourneyHops: hops,
+    eligibleHorizontalMerchantIds: ["merchant-a", "merchant-b"],
+    excludedPrincipalUserIds: ["merchant-c", "customer-c"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  const result = buildReferralSettlementDestinations({
+    orderId: "order-held-dest", allocationId: "allocation-held-dest", currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    customerUserId: "customer-c", executingMerchantId: "merchant-c",
+    evidenceSha256: digest, journeySessionId: "journey-held-dest", journeySnapshotSha256: digest,
+    ancestry: unverifiedCustomer, merchantAncestry: absentMerchant,
+    customerAncestryEvidence: customerEvidence, merchantAncestryEvidence: merchantEvidence,
+    fulfilledJourneyHops: hops, plan,
+  });
+  expect(result.treeRewards).toEqual([]);
+  expect(result.heldComponents).toEqual([{
+    componentKey: "referral_tree", amountMinor: 70,
+    reason: "unverified_ancestry", evidenceSha256: digest,
+  }]);
+  expect(result.totalHeldMinor).toBe(70);
+  expect(result.transactionRewards.map((item) => [item.beneficiaryMerchantId, item.amountMinor]))
+    .toEqual([["merchant-a", 15], ["merchant-b", 15]]);
+  expect(result.totalReclassifiedMinor).toBe(30);
+  expect(result.totalReclassifiedMinor + result.totalHeldMinor).toBe(100);
+  expect(result.budgetSurplusDestinations).toEqual([]);
+});
