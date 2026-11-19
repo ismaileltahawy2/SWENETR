@@ -1104,7 +1104,23 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     // Simulate a lost acknowledgement: the repeated atomic INSERT conflicts,
     // then the writer must accept only the exact already-committed read-back.
     await writeReferralSettlementMaterialization(writerDb as never, context, materialization);
+    const conflictingReplay = {
+      ...materialization,
+      transactionRewards: [{
+        ...materialization.transactionRewards[0],
+        amountMinor: 199,
+      }],
+    };
+    await expect(writeReferralSettlementMaterialization(
+      writerDb as never,
+      context,
+      conflictingReplay,
+    )).rejects.toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements")
+      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
+      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
       .get()).toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
       .get()).toEqual({ count: 1 });
