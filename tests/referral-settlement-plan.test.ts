@@ -177,6 +177,48 @@ test("existing settlement planner refuses a partially supplied dual ancestry", (
     treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
   })).toThrow(/both merchant and customer ancestry/);
 });
+
+test("V2 keeps a sole vertical role path independent from a present horizontal merchant path", () => {
+  const plan = buildVersionedReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedMerchantRootToLeafUserIds: [],
+    verifiedCustomerRootToLeafUserIds: ["customer-root", "customer-nearest"],
+    verifiedEligibleMerchantIds: ["horizontal-a", "horizontal-b"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards.map((row) => [row.treePath, row.userId, row.amountMinor]))
+    .toEqual([["customer", "customer-root", 7], ["customer", "customer-nearest", 13]]);
+  expect(plan.transactionRewards).toEqual([
+    { merchantId: "horizontal-a", amountMinor: 10 },
+    { merchantId: "horizontal-b", amountMinor: 10 },
+  ]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
+test("V2 sends an absent vertical pool to its own surplus without transferring the horizontal pool", () => {
+  const plan = buildVersionedReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedMerchantRootToLeafUserIds: [],
+    verifiedCustomerRootToLeafUserIds: [],
+    verifiedEligibleMerchantIds: ["horizontal-a"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(20);
+  expect(plan.transactionRewards).toEqual([{ merchantId: "horizontal-a", amountMinor: 20 }]);
+  expect(plan.transactionSurplusMinor).toBe(0);
+  expect(plan.surplusReclassifications).toEqual([
+    { componentKey: "referral_tree", reason: "no_referral_attribution", amountMinor: 20 },
+  ]);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
 test("legacy consolidated planner applies the same unbounded 1:2:4:8 weights to both vertical role paths", () => {
   const merchantIds = ["merchant-root", "merchant-level-2", "merchant-level-3", "merchant-nearest"];
   const customerIds = ["customer-root", "customer-level-2", "customer-level-3", "customer-nearest"];
