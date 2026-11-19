@@ -148,12 +148,16 @@ function DeveloperBudgetSurplusPage() {
         setCorrectionFeedback(response.message);
         return;
       }
-      const refreshed = await getOwnerBudgetSurplusLedger();
-      if (refreshed.ok) {
-        setResult(refreshed);
-        setCorrectionFeedback("تم التحقق من القيد العكسي المرتبط. القيد الأصلي لم يتغير.");
-      } else {
-        setCorrectionFeedback("تم تنفيذ الاعتماد، لكن تعذرت إعادة قراءة الدفتر؛ تحقق من سجل التصحيح قبل أي إجراء آخر.");
+      try {
+        const refreshed = await getOwnerBudgetSurplusLedger();
+        if (refreshed.ok) {
+          setResult(refreshed);
+          setCorrectionFeedback("تم التحقق من القيد العكسي المرتبط. القيد الأصلي لم يتغير.");
+        } else {
+          setCorrectionFeedback("تم التحقق من الاعتماد والقيد العكسي، لكن تعذرت إعادة قراءة الدفتر؛ حدّث الصفحة لمراجعة السجل.");
+        }
+      } catch {
+        setCorrectionFeedback("تم التحقق من الاعتماد والقيد العكسي، لكن تعذرت إعادة قراءة الدفتر؛ حدّث الصفحة لمراجعة السجل.");
       }
       setCorrectionReason("");
       setCorrectionConfirmation("");
