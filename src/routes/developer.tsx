@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { approveOwnerBudgetSurplusCorrection, getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { approveOwnerBudgetSurplusCorrection, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -58,6 +58,12 @@ function DeveloperBudgetSurplusPage() {
   const [correctionConfirmation, setCorrectionConfirmation] = useState("");
   const [correctionCaseSaving, setCorrectionCaseSaving] = useState<string | null>(null);
   const [correctionFeedback, setCorrectionFeedback] = useState<string | null>(null);
+  const [requestSourceKind, setRequestSourceKind] = useState<"cash_minor" | "tahawy">("cash_minor");
+  const [requestSourceEntryId, setRequestSourceEntryId] = useState("");
+  const [requestCorrectionAmount, setRequestCorrectionAmount] = useState("");
+  const [requestReason, setRequestReason] = useState("");
+  const [requestSaving, setRequestSaving] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -143,15 +149,50 @@ function DeveloperBudgetSurplusPage() {
         return;
       }
       const refreshed = await getOwnerBudgetSurplusLedger();
-      if (refreshed.ok) setResult(refreshed);
-      else setCorrectionFeedback("تم تنفيذ الطلب لكن تعذرت إعادة قراءة الدفتر؛ تحقق من سجل التصحيح قبل أي إجراء آخر.");
+      if (refreshed.ok) {
+        setResult(refreshed);
+        setCorrectionFeedback("تم التحقق من القيد العكسي المرتبط. القيد الأصلي لم يتغير.");
+      } else {
+        setCorrectionFeedback("تم تنفيذ الاعتماد، لكن تعذرت إعادة قراءة الدفتر؛ تحقق من سجل التصحيح قبل أي إجراء آخر.");
+      }
       setCorrectionReason("");
       setCorrectionConfirmation("");
-      setCorrectionFeedback("تم التحقق من القيد العكسي المرتبط. القيد الأصلي لم يتغير.");
     } catch {
       setCorrectionFeedback("تعذر إثبات نتيجة الاعتماد. راجع سجل التصحيح قبل إعادة المحاولة.");
     } finally {
       setCorrectionCaseSaving(null);
+    }
+  }
+
+  async function submitBudgetSurplusCorrectionRequest() {
+    if (requestSaving || requestSourceEntryId.trim().length === 0 ||
+        !/^[1-9][0-9]*$/.test(requestCorrectionAmount) || requestReason.trim().length < 10) return;
+    setRequestSaving(true);
+    setRequestFeedback(null);
+    try {
+      const response = await requestMyBudgetSurplusCorrection({
+        data: {
+          sourceKind: requestSourceKind,
+          sourceEntryId: requestSourceEntryId.trim(),
+          correctionAmountText: requestCorrectionAmount,
+          requestReason: requestReason.trim(),
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      if (!response.ok) {
+        setRequestFeedback(response.message);
+        return;
+      }
+      setRequestFeedback(response.replayed
+        ? `الطلب مسجل مسبقًا. رقم الطلب: ${response.caseId} — الحالة: ${response.status}.`
+        : `تم تسجيل طلب التصحيح للمراجعة المستقلة. رقم الطلب: ${response.caseId}.`);
+      setRequestSourceEntryId("");
+      setRequestCorrectionAmount("");
+      setRequestReason("");
+    } catch {
+      setRequestFeedback("تعذر تأكيد تسجيل الطلب. راجع سجل الطلبات قبل إعادة المحاولة.");
+    } finally {
+      setRequestSaving(false);
     }
   }
 
@@ -303,6 +344,44 @@ function DeveloperBudgetSurplusPage() {
           <li>المحافظ الإلكترونية وتدفقات الدفع تظل غير مفعّلة حتى اكتمال الربط والاختبارات والمراجعة القانونية.</li>
         </ul>
       </section>
+
+      {!loading && result?.ok !== true ? (
+        <section className="sw-dashboard-state" aria-labelledby="budget-surplus-correction-request-title">
+          <p className="sw-overline">BUDGET SURPLUS · CORRECTION REQUEST</p>
+          <h2 id="budget-surplus-correction-request-title">تقديم طلب مراجعة قيد فائض الميزانية</h2>
+          <p>هذا النموذج يسجل طلبًا فقط ولا يغيّر أي رصيد. لا بد أن يراجع صاحب المشروع الطلب ويعتمده بصورة مستقلة قبل إنشاء القيد العكسي.</p>
+          <div className="sw-owner-policy-form">
+            <label htmlFor="surplus-correction-source-kind">نوع الدفتر</label>
+            <select id="surplus-correction-source-kind" value={requestSourceKind}
+              disabled={requestSaving}
+              onChange={(event) => setRequestSourceKind(event.currentTarget.value as "cash_minor" | "tahawy")}>
+              <option value="cash_minor">فائض نقدي — وحدة العملة الصغرى</option>
+              <option value="tahawy">فائض TAHAWY</option>
+            </select>
+            <label htmlFor="surplus-correction-source-id">معرّف القيد الأصلي</label>
+            <input id="surplus-correction-source-id" value={requestSourceEntryId}
+              maxLength={128} disabled={requestSaving}
+              onChange={(event) => setRequestSourceEntryId(event.currentTarget.value)}
+              autoComplete="off" />
+            <label htmlFor="surplus-correction-amount">مبلغ التصحيح المطلوب (عدد صحيح موجب)</label>
+            <input id="surplus-correction-amount" inputMode="numeric" value={requestCorrectionAmount}
+              maxLength={120} disabled={requestSaving}
+              onChange={(event) => setRequestCorrectionAmount(event.currentTarget.value)}
+              autoComplete="off" />
+            <label htmlFor="surplus-correction-request-reason">سبب طلب التصحيح (10 أحرف على الأقل)</label>
+            <textarea id="surplus-correction-request-reason" value={requestReason}
+              minLength={10} maxLength={500} rows={3} disabled={requestSaving}
+              onChange={(event) => setRequestReason(event.currentTarget.value)} />
+            <button type="button" className="sw-nav-cta"
+              disabled={requestSaving || requestSourceEntryId.trim().length === 0 ||
+                !/^[1-9][0-9]*$/.test(requestCorrectionAmount) || requestReason.trim().length < 10}
+              onClick={() => void submitBudgetSurplusCorrectionRequest()}>
+              {requestSaving ? "جارٍ تسجيل الطلب…" : "إرسال طلب المراجعة"}
+            </button>
+          </div>
+          {requestFeedback ? <p role="status">{requestFeedback}</p> : null}
+        </section>
+      ) : null}
 
       <section id="budget-surplus" className="sw-dashboard-state" aria-live="polite" aria-labelledby="budget-surplus-title">
         <p className="sw-overline">OWNER ONLY · PRIVATE LEDGER</p>
