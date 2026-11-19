@@ -2209,7 +2209,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const positiveTreeLostAck = await postServerFunctionDropResponseAfterHeaders(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (positiveTreeLostAck.status >= 500
+  if (positiveTreeLostAck.status < 200 || positiveTreeLostAck.status >= 300
     || !positiveTreeLostAck.responseHeadersReceived
     || !positiveTreeLostAck.responseBodyIntentionallyDiscarded) {
     throw new Error("V2 materialization lost-ack fixture did not complete the Worker response before discarding its acknowledgement: " + JSON.stringify(positiveTreeLostAck));
