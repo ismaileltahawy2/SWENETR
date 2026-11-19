@@ -240,3 +240,28 @@ test("legacy consolidated planner applies the same unbounded 1:2:4:8 weights to 
   expect(plan.treeSurplusMinor).toBe(0);
   expect(plan.totalReclassifiedMinor).toBe(3000);
 });
+
+
+test("V2 holds the entire vertical pool when either role ancestry is unverified and leaves horizontal independent", () => {
+  const plan = buildVersionedReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedMerchantRootToLeafUserIds: ["merchant-root"],
+    verifiedCustomerRootToLeafUserIds: [],
+    merchantPathEvidenceState: "verified_present",
+    customerPathEvidenceState: "unverified",
+    verifiedEligibleMerchantIds: ["horizontal-a", "horizontal-b"],
+    treeWeightingRuleVersion: "registration-tree-v1-child-double-parent",
+  });
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.treeHeldMinor).toBe(20);
+  expect(plan.transactionRewards).toEqual([
+    { merchantId: "horizontal-a", amountMinor: 10 },
+    { merchantId: "horizontal-b", amountMinor: 10 },
+  ]);
+  expect(plan.transactionSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(20);
+  expect(plan.treeHeldMinor + plan.totalReclassifiedMinor).toBe(40);
+});
