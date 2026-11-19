@@ -1452,3 +1452,12 @@ Source implementation:
 Conservative ledger limitation: the existing V2 schema has one aggregate referral reserve and the writer commits both components atomically. Therefore, while vertical evidence is unverified, the entire aggregate referral reserve remains held, including the independently identified horizontal component. No cross-pool transfer occurs, but horizontal-only payout is not enabled in this state. A later bounded ledger change must split the reserve accounting before horizontal settlement can proceed independently of an unresolved vertical pool. Do not weaken the current atomic commit guard or release a partial reserve without a forward migration, exact read-back, replay protection, and conservation regression.
 
 Verification state: implementation and populated SQLite regression source are committed; Bun suite and migration chain are **NOT EXECUTED**. CI must pass on exact branch HEAD before implementation acceptance. Production settlement, payout, reserve release, and V3 remain disabled.
+
+
+## V2 settlement implementation — independent vertical hold (2026-11-19)
+
+The owner-approved behavior is now encoded as a separate append-only V2 held-component ledger, not as a V3 enrollment or resolver. If either vertical role ancestry path is unverified, the full vertical referral component is held under commission_referral_held_components. The horizontal component remains separately accounted and may be settled to verified route merchants or its own Budget Surplus destination. The two component totals must independently reconcile to their immutable allocation snapshots, and their combined accounted amount must equal the original held referral reserve.
+
+The owner settlement writer inserts the held component and horizontal destinations in the same atomic batch. The exact read-back verifier includes the held component row; the owner audit reports reclassifiedMinor, heldMinor, totalAccountedMinor, and component-level totals. The source reserve remains reserved; no payout, cash movement, or reserve release is enabled. The held component is immutable pending a separately designed and authorized evidence-resolution/release workflow.
+
+Migration 0252 and regression tests are authored but NOT EXECUTED. Acceptance remains blocked on exact-head CI and runtime migration/test evidence. V3 remains gated.
