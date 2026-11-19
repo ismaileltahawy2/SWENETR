@@ -7024,3 +7024,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - **Verification:** no Bun test, complete migration chain, authenticated Worker/RPC run, D1 concurrent approval test, or CI success is claimed. The schema and endpoint source are committed only; do not execute a live correction until these gates pass.
 - No production migration, live financial correction, wallet credit, payout, transfer, reserve release, merge, or deployment occurred.
 - **Next:** validate migration 0256 and its regression fixture in SQLite, then inspect type/lint/UI contracts and run the repository's local D1/Bun suite when an executable environment is available. Refresh CircleCI status against the exact final HEAD.
+
+
+### Verification update — Budget Surplus correction SQL fixture (2026-11-19)
+
+- Executed the exact migration 0256 trigger/table SQL in an isolated in-memory SQLite database with cash and TAHAWY source fixtures.
+- Observed passes: migration applies; requester cannot approve their own request; independent approval and linked cash reversal accepted; original cash source row remains unchanged; cumulative cash reversals of 300 + 200 accepted exactly at the source cap; a further unit rejected; a 39-digit TAHAWY reversal accepted without integer overflow; mismatched source snapshot rejected; and a reversed terminal event without its exact reversal rejected.
+- This is isolated Python SQLite execution of the migration SQL, not the repository's Bun regression test, complete ordered migration chain, Cloudflare D1/Worker API integration, authenticated route test, or concurrent D1 test. Those remain NOT EXECUTED.
+- Tightened the request replay response to return the persisted case lifecycle state and strengthened ambiguous approval read-back to verify exact source identity, allocation, component, currency, amount, approver, and terminal actor.
+- **Outstanding:** no exact net-balance projection has been added. The owner view intentionally displays source and reversal entries separately; a later projection must use exact decimal arithmetic. No production or live financial state was changed.
