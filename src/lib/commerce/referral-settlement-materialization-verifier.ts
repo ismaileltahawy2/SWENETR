@@ -24,7 +24,7 @@ export async function verifyReferralSettlementMaterialization(
   const surplusIds = expected.surplusDestinations.map((item) => item.id);
   const heldComponentIds = expected.heldComponents.map((item) => item.id);
   const placeholders = (ids: readonly string[]) => ids.length ? ids.map(() => "?").join(",") : "NULL";
-  const [header, reclassResult, treeResult, transactionResult, surplusResult, heldComponentResult] = await Promise.all([
+  const [header, reclassResult, treeResult, transactionResult, heldComponentResult, surplusResult] = await Promise.all([
     db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version,referral_distribution_policy_version
       FROM commission_referral_settlements WHERE allocation_id=?`).bind(context.allocationId).first<{
         id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
