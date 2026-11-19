@@ -38,7 +38,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -53,6 +53,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "commission_referral_held_components",
+      "commission_referral_held_component_balances",
       "trg_commission_referral_held_component_insert_guard",
       "trg_commission_referral_reclassification_excludes_held_component",
       "trg_commission_referral_held_components_immutable",
@@ -73,6 +74,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "commission_referral_held_components",
+      "commission_referral_held_component_balances",
       "trg_commission_referral_held_component_insert_guard",
       "trg_commission_referral_reclassification_excludes_held_component",
       "trg_commission_referral_held_components_immutable",
@@ -80,6 +82,7 @@ test("referral reserve reclassification migration installs conservation view and
     ]));
     expect(objects.filter((object) => object.type === "trigger")).toHaveLength(13);
     expect(objects.some((object) => object.name === "commission_referral_held_components" && object.type === "table")).toBe(true);
+    expect(objects.some((object) => object.name === "commission_referral_held_component_balances" && object.type === "view")).toBe(true);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
@@ -975,6 +978,8 @@ test("V2 settlement commits horizontal reclassification while preserving the ful
       .toEqual({ component_key: "transaction_referral", amount_minor: 200 });
     expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='held-horizontal-surplus'").get())
       .toEqual({ amount_minor: 200, reason: "no_referral_attribution" });
+    expect(db.query("SELECT held_minor FROM commission_referral_held_component_balances WHERE reserve_id='held-reserve'").get())
+      .toEqual({ held_minor: 200 });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='held-reserve'").get())
       .toEqual({ gross_minor: 400, consumed_minor: 200, pending_minor: 0 });
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='held-reserve'").get())
