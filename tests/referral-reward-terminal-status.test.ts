@@ -63,10 +63,12 @@ test("vertical and horizontal referral rewards retain payout gates and terminal-
 
     expect(db.query("SELECT id,status FROM referral_tree_rewards ORDER BY id").all()).toEqual([
       { id: "tree-cancelled", status: "cancelled" },
+      { id: "tree-payout-gate", status: "held" },
       { id: "tree-reversed", status: "reversed" },
     ]);
     expect(db.query("SELECT id,status FROM transaction_referral_rewards ORDER BY id").all()).toEqual([
       { id: "horizontal-cancelled", status: "cancelled" },
+      { id: "horizontal-payout-gate", status: "held" },
       { id: "horizontal-reversed", status: "reversed" },
     ]);
   } finally {
