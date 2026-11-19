@@ -1809,3 +1809,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - This could misclassify the horizontal channel as available for historical channel-fallback allocations. Current-policy availability now requires at least one validated eligible beneficiary; incomplete/unknown evidence fails closed. Explicit legacy allocations keep their previous route-presence semantics only when no current decision rows exist.
 - Added focused unit coverage for all-ineligible, partially eligible, malformed evidence, and legacy behavior.
 - Commits: `2c1db8a`, `873146f`, `340fe24`, docs `75fe2fe`. Tests authored, not executed. No commission percentages, V2 independent-pool behavior, held balances, or payout states changed.
+
+
+## 2026-11-19 — Settlement-preview availability propagation
+
+- Follow-up source trace found the owner settlement preview still inferred horizontal availability from non-empty fulfilled journey hops, bypassing the corrected eligibility result. Replaced that inference with `horizontalEligibility.transactionAvailable`.
+- The eligibility decision is now consistently used by both fulfillment-time channel selection and later settlement preview/reconciliation. This matters for the historical V1 fallback policy; V2's independent vertical/horizontal pools remain unchanged.
+- Commit: `feaa205`; documentation: `a9bd451`. Tests authored, not executed.
