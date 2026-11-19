@@ -1741,3 +1741,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - **Authored change:** `a39f566` extends that case through owner evidence preview → first materialization whose completed response is discarded → replay returning the committed result → owner audit confirming conservation and held-only financial boundaries.
 - **Execution:** not executed in this environment. CircleCI's prior status on `d3e0d16` was failure; the available status endpoint did not expose logs. The new run for `a39f566` is pending: [CircleCI job](https://app.circleci.com/workflow/9c5546ee-78c9-42d4-aebd-15c15c1efcaf/job/6bce73a9-f57b-40b4-9456-aa0de8a9059a). No GitHub Actions run is associated with this commit. Do not infer success until CircleCI completes.
 - **Scope:** isolated local test database only. No production migration, deployment, V3 activation, reserve release, payout, or live-currency movement.
+
+
+## 2026-11-19 — D1 attribution-trigger regression extension
+
+- Added actual Worker/D1 attempts to rewrite the committed V2 vertical beneficiary and horizontal referred-to merchant; each must fail with the migration 0249 immutable-attribution trigger error.
+- Commit: `c75fd2b`. Test authored only; no local execution capability was used.
+- CI for the preceding lost-ack commit remains the only observed run at this checkpoint; the latest D1-trigger extension has no status result yet. No production or hosted database was touched.
