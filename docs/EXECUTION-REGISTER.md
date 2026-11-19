@@ -6849,3 +6849,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - This closes the earlier source-level claim that V2 dual-role fulfillment and owner materialization wiring were still absent. Remaining gap is runtime evidence: actual Bun/Worker/D1 execution of the full API lifecycle, concurrent owner materialization, lost-ack retry, and audit remains **NOT EXECUTED**. CI on the latest documentation commit is **PENDING**.
 - No production data, financial rows, reserves, balances, payouts, hosted bindings, or deployment configuration were changed. Documentation-only correction.
 - Status: V2 API WIRING SOURCE-CONFIRMED / V3 TRACKED DEFAULT REMAINS GATED / FULL RUNTIME VALIDATION OPEN / CI PENDING.
+
+
+### 2026-11-19 — V2 unverified-ancestry hold-policy reachability gap
+
+- Cross-checked the documented rule that an unverified vertical role path holds the vertical pool against the active V2 implementation. The policy helper supports a held result, but the production V2 path cannot reach it.
+- `buildReferralV2VerticalEvidenceInsertPlan` rejects unverified role evidence; migration 0248 constrains each snapshot state to `verified_present` or `verified_absent`; the fulfillment handler aborts before its atomic batch when the evidence plan is null; and `buildVersionedVerifiedReferralAttributionPlan` plus `validateReferralSettlementEvidence` reject unverified ancestry. The focused V2 evidence test explicitly expects unverified snapshots to be rejected.
+- Therefore current V2 behavior is: unverified role ancestry blocks fulfillment, rather than fulfilling the sale while holding the vertical referral pool. This is distinct from authoritative absence and must not be converted into absence or transferred into the horizontal 20% pool.
+- Recorded the mismatch in `docs/ARCHITECTURE-EXECUTION-ORDER.md` as a P1 policy/runtime alignment blocker. No behavior was changed because the remaining order-lifecycle choice (block fulfillment vs fulfill with the full vertical pool held) is material and must not be guessed.
+- Required next slice if the documented hold-pool policy is retained: extend the immutable V2 evidence snapshot to represent unverified state, add a forward-only migration and populated regression, preserve the held amount through preview/materialization/audit without creating rewards or surplus for that held component, and test replay/reserve conservation while keeping the horizontal pool independent.
+- Source review only. No Bun/Worker/D1 runtime execution, production mutation, financial writer change, migration, or deployment occurred. CI remains pending on the preceding branch head.
+- Status: SOURCE GAP IDENTIFIED / ARCHITECTURE BLOCKER DOCUMENTED / NO IMPLEMENTATION CHANGE / NOT EXECUTED / CI PENDING.
