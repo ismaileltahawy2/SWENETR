@@ -770,3 +770,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Security hardening: private owner Budget Surplus ledger responses now explicitly set `Cache-Control: private, no-store`. Requester status remains separately scoped to the authenticated requester and omits approver identity.
 
 - Correction ledger hardening: original source amount snapshots must be canonical positive decimal strings (no leading zeros), preventing lexicographic amount-cap comparisons from misreading malformed legacy TAHAWY values. Added a regression fixture for a leading-zero source row.
+
+- Extended `scripts/test-d1-local.sh` with test-only D1 migration-chain smoke assertions for all 0256 correction tables and triggers, including the effective exact-source, approval-before-reversal, arbitrary-precision cumulative cap, and terminal-event guards. The harness is pinned to the local placeholder database and always uses `--local`; this extension has not yet been executed.
+- Approval replay hardening: same-actor/same-reason replay now also requires the original approval idempotency key, including the ambiguous-batch read-back path. A concurrent retry using a different key can no longer be reported as the same approval replay.
