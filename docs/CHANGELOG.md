@@ -764,3 +764,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added an authenticated account-scoped read endpoint and requester-side status table so users can follow only their own correction requests after submission. Requesters cannot inspect other accounts' cases or access the owner ledger.
 - Request submission confirmation is preserved if the follow-up status-list refresh fails; the UI reports the refresh limitation separately.
+
+- Added account-scoped read-only status retrieval for correction requests. Requesters can see only their own case status and reversal amount; approver identity is not disclosed. Aligned API correction amount validation with the 120-digit UI/database input boundary.
