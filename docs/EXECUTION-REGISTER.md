@@ -6965,3 +6965,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Found one concrete parity gap: migration 0086 makes cancelled/reversed horizontal rewards terminal, but omitted the corresponding vertical `referral_tree_rewards` guard. Added migration 0253 and a focused SQLite regression for both channels' cancelled/reversed states.
 - **Verification:** source and SQL were inspected; the regression is AUTHORED / NOT EXECUTED. No Bun test run or complete migration-chain execution is claimed. No live migration, payout, reserve release, wallet credit, surplus transfer, merge, or deployment occurred.
 - **Next:** continue auditing destination status and post-commit mutation paths against the complete migration chain, then refresh exact-head CI after the documentation commit.
+
+- Test follow-up: the focused regression also applies migration 0066 and asserts that INSERT and UPDATE attempts to move either reward ledger into `eligible`, `payable`, or `paid` remain blocked. The payout-gate assertions use separate held rows so they are not masked by the new terminal-state trigger. Authored only; not executed.
