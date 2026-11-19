@@ -1708,3 +1708,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Tests have **not** been executed. CircleCI for code commit `7459a1b7719fdc11b07d8cc78c481b3958957a98` is pending; GitHub Actions reports no associated runs.
 - No commission percentages, referral distribution rules, historical snapshots, reserve states, reward states, balances, payouts or production data changed.
 - Next dependency-ready task: add populated D1 lifecycle coverage for fulfillment snapshot → preview → materialization → lost-ack/retry replay → exact owner audit. Preserve the existing open owner decisions on held-edge availability and horizontal indivisible residual handling; do not infer either rule.
+
+## 2026-11-19 — Populated SQLite read-back/replay coverage extended
+
+- The post-fulfillment V2 regression now verifies the exact persisted settlement through the same read-back module called by owner materialization replay and owner audit.
+- Added a lost-ack scenario: duplicate atomic writer rejected; exact persisted read-back confirms the first commit is intact. The existing rollback injection and held-reserve checks remain.
+- The verifier is shared by all three owner API call sites (initial materialization verification, replay, and owner audit).
+- Tests remain **not executed**. CircleCI for code commit `12761d711452fb55256c4886e7ceadea2ecd533e` is pending; no GitHub Actions run is associated.
+- Remaining P0: invoke the actual authenticated server-function lifecycle against an isolated local D1/Worker test binding. Do not mistake this populated SQLite domain regression for that full API acceptance.
