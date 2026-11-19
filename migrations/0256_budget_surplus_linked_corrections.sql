@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_budget_surplus_correction_reversals_source
 CREATE TABLE IF NOT EXISTS budget_surplus_correction_events (
   id TEXT PRIMARY KEY,
   case_id TEXT NOT NULL REFERENCES budget_surplus_correction_cases(id),
-  event_type TEXT NOT NULL CHECK (event_type IN ('requested','approved','reversed','rejected')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('requested','approved','reversed')),
   actor_user_id TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -208,6 +208,11 @@ WHEN NEW.event_type='reversed'
    JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
    JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id
    WHERE c.id=NEW.case_id AND NEW.actor_user_id=a.approver_user_id
+     AND EXISTS (
+       SELECT 1 FROM budget_surplus_correction_events approved
+       WHERE approved.case_id=c.id AND approved.event_type='approved'
+         AND approved.actor_user_id=a.approver_user_id
+     )
      AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id
      AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key
      AND r.currency=c.currency AND r.amount_text=c.correction_amount_text
