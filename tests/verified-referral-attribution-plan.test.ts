@@ -305,3 +305,46 @@ test("legacy attribution planner assigns all vertical share to the sole present 
     .toEqual([["customer", 23], ["customer", 47]]);
   expect(plan.treeSurplusMinor).toBe(0);
 });
+
+
+test("explicit unverified role evidence holds vertical pool while verified horizontal route remains distributable", () => {
+  const unverifiedEvidence = {
+    state: "unverified" as const,
+    orderId: "order-held",
+    subjectId: "customer-executor",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["partial-edge-read"],
+    beneficiaryIds: [],
+    snapshotDigest: null,
+    authoritativeComplete: false as const,
+  };
+  const plan = buildVersionedVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: false, reason: "unverified_ancestry",
+      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+    },
+    merchantAncestry: {
+      ok: true, rootToLeafUserIds: ["merchant-root"],
+      edgeIdsRootToLeaf: ["merchant-edge"], ruleVersions: ["tree-v1"],
+    },
+    customerAncestryEvidence: unverifiedEvidence,
+    merchantAncestryEvidence: {
+      state: "verified_present", orderId: "order-held", subjectId: "merchant-executor",
+      source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      evidenceIds: ["merchant-edge"], beneficiaryIds: ["merchant-root"],
+      snapshotDigest: "a".repeat(64), authoritativeComplete: true,
+    },
+    fulfilledJourneyHops: journey,
+    eligibleHorizontalMerchantIds: ["merchant-a"],
+    excludedPrincipalUserIds: ["merchant-executor", "customer-executor"],
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.treeHeldMinor).toBe(20);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionRewards).toEqual([{ merchantId: "merchant-a", amountMinor: 20 }]);
+  expect(plan.totalReclassifiedMinor).toBe(20);
+});
