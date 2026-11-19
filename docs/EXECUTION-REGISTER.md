@@ -6951,7 +6951,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 ### Follow-up — held settlement atomic rollback and ambiguous-ack replay (2026-11-19)
 
 - The owner API already treats a batch error as potentially ambiguous: it performs exact persisted read-back and returns success only when the full expected materialization is already committed. The low-level writer remains a single atomic batch primitive, avoiding duplicate retry policy in two layers.
-- The migration 0252 integration test now authors four critical cases: failed held-component insert rolls back header and earlier rows; commit followed by simulated lost acknowledgement is accepted only after exact owner-API read-back; an existing exact committed settlement is recognized without reinsertion; altered replay payload is rejected.
+- The migration 0252 integration test now authors these critical cases: failed held-component insert rolls back header and earlier rows; two concurrent owner attempts race from an empty read, with one committed batch losing its acknowledgement and the other hitting the unique settlement key; both are accepted only after exact read-back; altered replay payload is rejected.
 - This is an implementation and test-authoring update, not a verified runtime result. Bun tests have not been executed in this workflow. CircleCI is pending for the branch head; no pass is claimed.
 - No release, payout, wallet credit, surplus transfer, migration against a live database, merge, or deployment was performed.
 - **Next gate:** obtain actionable CI completion and run the focused test plus the complete migration/test suite. Only after that should the audit proceed to the caller/API retry boundary and concurrent duplicate requests.
