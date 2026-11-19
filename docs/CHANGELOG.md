@@ -785,3 +785,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration 0258 with explicit `BEFORE INSERT` no-replace guards for correction cases, approvals, reversals, and lifecycle events. This closes SQLite `INSERT OR REPLACE` conflict-replacement paths that could otherwise undermine append-only guarantees when recursive delete triggers are disabled. Added regression coverage and local D1 smoke assertions.
 
 - Isolated verification completed in the available container: the new TAHAWY BigInt calculator compiles with TypeScript 5.8.3 targeting ES2022 and passes direct Node checks for 39-digit subtraction, negative-net rejection, and noncanonical-value rejection. The added D1 smoke-check shell block passes `bash -n`; this does not validate the entire harness or run D1.
+
+- Request and owner-approval UI now retain each operation's UUID idempotency key across ambiguous network retries, clearing it only after a confirmed success or when the request payload/review reason changes. This prevents an uncertain response from turning a retry into a second logical request or a different approval attempt.
