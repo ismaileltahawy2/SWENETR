@@ -709,3 +709,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added forward-only migration 0253 to prevent a cancelled/reversed vertical reward from being reopened or rewritten. Corrections must use reviewed compensating entries, matching the horizontal ledger rule.
 - Added a focused SQLite regression that applies the existing horizontal guard and new vertical guard, then checks both cancelled and reversed terminal states.
 - Tests are AUTHORED / NOT EXECUTED. No live migration, reserve release, payout, wallet credit, merge, or deployment occurred.
+
+- Follow-up test hardening: the focused regression now also applies migration 0066 and asserts that vertical and horizontal reward INSERT/UPDATE attempts to enter `eligible`, `payable`, or `paid` remain blocked. This supplements the terminal-state reopening assertions; it is still authored / not executed.
