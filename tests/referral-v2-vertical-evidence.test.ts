@@ -489,8 +489,46 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
       transactionRewards: persistedTransactionRewards,
     })).toMatchObject({ conserved: true, reclassifiedMinor: 1000 });
 
-    // A duplicate writer batch must roll back atomically and preserve the
-    // already committed header and exact destination row count.
+    // Inject a failure after the header and reclassification INSERTs have
+    // executed. The atomic writer batch must roll both earlier writes back.
+    db.exec(`
+      CREATE TRIGGER reject_injected_tree_reward
+      BEFORE INSERT ON referral_tree_rewards
+      WHEN NEW.id='reward-rollback'
+      BEGIN SELECT RAISE(ABORT,'injected destination write failure'); END;
+    `);
+    const failingMaterialization = {
+      ...materialization,
+      settlementId: "referral-settlement:allocation-rollback",
+      idempotencyKey: "referral-settlement:allocation-rollback",
+      reclassifications: materialization.reclassifications.map((item) => ({
+        ...item,
+        id: "reclass-rollback",
+        destinationId: "reward-rollback",
+        idempotencyKey: "reclass-rollback",
+      })),
+      treeRewards: materialization.treeRewards.map((item) => ({
+        ...item,
+        id: "reward-rollback",
+      })),
+    };
+    await expect(writeReferralSettlementMaterialization(writerDb as never, {
+      allocationId: input.allocationId,
+      orderId: input.orderId,
+      reserveId: "reserve-1",
+      currency: "EGP",
+      referralDistributionPolicyVersion: input.distributionPolicyVersion,
+    }, failingMaterialization)).rejects.toThrow(/injected destination write failure/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='referral-settlement:allocation-rollback'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='reclass-rollback'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='reward-rollback'").get())
+      .toEqual({ count: 0 });
+    db.exec("DROP TRIGGER reject_injected_tree_reward");
+
+    // A duplicate writer batch must also preserve the already committed header
+    // and exact destination row count.
     await expect(writeReferralSettlementMaterialization(writerDb as never, {
       allocationId: input.allocationId,
       orderId: input.orderId,
