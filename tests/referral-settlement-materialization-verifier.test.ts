@@ -26,6 +26,7 @@ const materialization: ReferralSettlementMaterialization = {
   }],
   transactionRewards: [],
   surplusDestinations: [],
+  heldComponents: [],
 };
 
 function makeDb(overrides: Record<string, unknown> = {}) {
@@ -49,7 +50,8 @@ function makeDb(overrides: Record<string, unknown> = {}) {
   }];
   const transactionRewards = overrides.transactionRewards ?? [];
   const surplus = overrides.surplus ?? [];
-  const values = [header, reclassifications, treeRewards, transactionRewards, surplus];
+  const heldComponents = overrides.heldComponents ?? [];
+  const values = [header, reclassifications, treeRewards, transactionRewards, heldComponents, surplus];
   let index = 0;
   const queries: Array<{ sql: string; bindings: unknown[] }> = [];
   return {
@@ -194,8 +196,10 @@ test("read-back scopes every destination table by expected row IDs as well as pa
   expect(db.queries[2].bindings).toEqual(["allocation-1", "order-1", "tree-reward-1"]);
   expect(db.queries[3].sql).toContain("OR order_id=? OR id IN (NULL)");
   expect(db.queries[3].bindings).toEqual(["allocation-1", "order-1"]);
-  expect(db.queries[4].sql).toContain("OR id IN (NULL)");
-  expect(db.queries[4].bindings).toEqual(["allocation-1"]);
+  expect(db.queries[4].sql).toContain("commission_referral_held_components");
+  expect(db.queries[4].bindings).toEqual(["allocation-1", "settlement-1", "reserve-1"]);
+  expect(db.queries[5].sql).toContain("OR id IN (NULL)");
+  expect(db.queries[5].bindings).toEqual(["allocation-1"]);
 });
 
 test("read-back rejects expected reward rows whose allocation and order links were both rewritten", async () => {
@@ -208,4 +212,28 @@ test("read-back rejects expected reward rows whose allocation and order links we
     }],
   });
   expect(await verifyReferralSettlementMaterialization(db as never, context, materialization)).toBe(false);
+});
+
+
+test("exact read-back verifies held vertical components independently from horizontal reclassification", async () => {
+  const held: ReferralSettlementMaterialization = {
+    ...materialization,
+    reclassifications: [],
+    treeRewards: [],
+    heldComponents: [{
+      id: "held-vertical-1", componentKey: "referral_tree", amountMinor: 100, currency: "EGP",
+      reason: "unverified_ancestry", evidenceSha256: "a".repeat(64), idempotencyKey: "held-key-1",
+    }],
+  };
+  const expectedRows = [{
+    id: "held-vertical-1", settlement_id: "settlement-1", allocation_id: "allocation-1",
+    reserve_id: "reserve-1", component_key: "referral_tree", amount_minor: 100, currency: "EGP",
+    reason: "unverified_ancestry", evidence_sha256: "a".repeat(64), idempotency_key: "held-key-1",
+  }];
+  expect(await verifyReferralSettlementMaterialization(makeDb({
+    reclassifications: [], treeRewards: [], heldComponents: expectedRows,
+  }) as never, context, held)).toBe(true);
+  expect(await verifyReferralSettlementMaterialization(makeDb({
+    reclassifications: [], treeRewards: [], heldComponents: [{ ...expectedRows[0], amount_minor: 99 }],
+  }) as never, context, held)).toBe(false);
 });
