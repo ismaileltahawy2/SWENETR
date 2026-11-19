@@ -2198,14 +2198,31 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !(positiveTreeFulfillment.okValue?.t === 2 && positiveTreeFulfillment.okValue?.s === 2)) {
     throw new Error("Verified-ancestry settlement fixture did not fulfill: " + positiveTreeFulfillment.body.slice(0, 1000));
   }
+  const positiveTreePreview = await postServerFunction(referralEvidencePreviewId,
+    { orderId: "rpc-order-referral-tree-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (positiveTreePreview.response.status >= 500
+    || !positiveTreePreview.body.includes('"readOnly":true')
+    || !positiveTreePreview.body.includes('"settlementExecuted":false')) {
+    throw new Error("Verified vertical fixture did not pass the owner read-only evidence preview: " + positiveTreePreview.body.slice(0, 1200));
+  }
+  const positiveTreeLostAck = await postServerFunctionDropResponseAfterHeaders(referralMaterializeId,
+    { orderId: "rpc-order-referral-tree-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (positiveTreeLostAck.status >= 500
+    || !positiveTreeLostAck.responseHeadersReceived
+    || !positiveTreeLostAck.responseBodyIntentionallyDiscarded) {
+    throw new Error("V2 materialization lost-ack fixture did not complete the Worker response before discarding its acknowledgement: " + JSON.stringify(positiveTreeLostAck));
+  }
   const positiveTreeMaterialization = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (positiveTreeMaterialization.response.status >= 500
+    || !positiveTreeMaterialization.body.includes('"repeated":true')
     || !positiveTreeMaterialization.body.includes('"heldTreeRewardCount":1')
     || !positiveTreeMaterialization.body.includes('"heldTransactionRewardCount":0')
     || !positiveTreeMaterialization.body.includes('"heldSurplusCount":0')) {
-    throw new Error("Verified registration ancestry was not materialized as one held tree reward plus transaction-channel surplus: " + positiveTreeMaterialization.body.slice(0, 1200));
+    throw new Error("V2 lost-ack replay did not recover the exact committed held vertical entitlement: " + positiveTreeMaterialization.body.slice(0, 1200));
   }
   const positiveTreeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||COALESCE((SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral'),'-')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral')||'|'||(SELECT referral_channel_rule_version FROM commission_allocations WHERE order_id='rpc-order-referral-tree-settlement') AS state;"]);
@@ -2223,6 +2240,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Committed allocation referral channel rule version was mutable.");
   }
   console.log("[http-rpc-security] committed referral channel rule version rejected direct SQL mutation.");
+
+  const positiveTreeAudit = await postServerFunction(referralAuditId,
+    { orderId: "rpc-order-referral-tree-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (positiveTreeAudit.response.status >= 500
+    || !positiveTreeAudit.body.includes('"readOnly":true')
+    || !positiveTreeAudit.body.includes('"conserved":true')
+    || !positiveTreeAudit.body.includes('"expectedReferralShareMinor":10')
+    || !positiveTreeAudit.body.includes('"reclassifiedMinor":10')
+    || !positiveTreeAudit.body.includes('"referralTree":10')
+    || !positiveTreeAudit.body.includes('"transactionReferral":0')) {
+    throw new Error("Owner audit did not verify the exact V2 vertical settlement after lost-ack replay: " + positiveTreeAudit.body.slice(0, 1400));
+  }
+  if (!positiveTreeAudit.body.includes('"reserveReleased":false')
+    || !positiveTreeAudit.body.includes('"payoutEnabled":false')
+    || !positiveTreeAudit.body.includes('"liveCurrencyMoved":false')) {
+    throw new Error("V2 owner audit did not preserve the held-only financial boundary: " + positiveTreeAudit.body.slice(0, 1200));
+  }
 
   const positiveTreeReplay = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
