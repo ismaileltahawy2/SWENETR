@@ -2,7 +2,8 @@
 
 - Extended the post-fulfillment edge-reversal SQLite regression through the production held-settlement writer, persisted destination readback, reserve conservation audit and duplicate-batch rollback check.
 - Confirmed the source reserve remains reserved and reward remains held; this does not release funds or enable payout.
-- Commit: `7f266fa`. Test authored, not executed; minimal writer-contract SQLite tables are used, not the full migration-backed API lifecycle.
+- Added a failure-injection case at the reward INSERT after earlier batch writes, proving the SQLite transaction rolls back the preparing header and reclassification as well as the failed reward. Also retains duplicate-batch rejection coverage.
+- Commits: `7f266fa`, `f44c488`. Test authored, not executed; minimal writer-contract SQLite tables are used, not the full migration-backed API lifecycle.
 
 ## 2026-11-19 — V2 snapshot-derived destination payload regression
 
