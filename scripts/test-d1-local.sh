@@ -652,8 +652,8 @@ printf '%s' "$REFERRAL_BALANCE_VIEW_CHECK" | grep -Fq 'commission_referral_reser
   exit 1
 }
 
-# Referral settlement writer schema is intentionally inert until the owner-only
-# evidence contract and atomic writer are implemented and verified.
+# Owner-only referral settlement schema and guards are present in local D1.
+# These checks prove migration shape only; they do not execute materialization or payout.
 for TABLE in commission_referral_settlements commission_reserve_reclassifications; do
   SETTLEMENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$SETTLEMENT_TABLE_CHECK"
