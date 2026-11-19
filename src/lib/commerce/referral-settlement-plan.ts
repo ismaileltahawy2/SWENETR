@@ -22,6 +22,8 @@ export type ReferralSettlementPlanInput = {
   verifiedMerchantRootToLeafUserIds?: readonly string[];
   verifiedCustomerRootToLeafUserIds?: readonly string[];
   verifiedEligibleMerchantIds: readonly string[];
+  merchantPathEvidenceState?: "verified_present" | "verified_absent" | "unverified";
+  customerPathEvidenceState?: "verified_present" | "verified_absent" | "unverified";
 };
 
 export type VersionedReferralSettlementPlanInput = ReferralSettlementPlanInput & {
@@ -44,6 +46,7 @@ export type ReferralSettlementPlan = {
   }>;
   transactionRewards: EqualReferralShare[];
   treeSurplusMinor: number;
+  treeHeldMinor: number;
   transactionSurplusMinor: number;
   surplusByReason: Array<{ reason: ReferralSurplusReason; amountMinor: number }>;
   surplusReclassifications: Array<{
@@ -89,13 +92,14 @@ function buildReferralSettlementPlanForVersion(
 
   let treeRewards: ReferralSettlementPlan["treeRewards"];
   let treeSurplusMinor: number;
+  let treeHeldMinor = 0;
   if (hasMerchantPath && hasCustomerPath) {
     const merchantIds = input.verifiedMerchantRootToLeafUserIds!;
     const customerIds = input.verifiedCustomerRootToLeafUserIds!;
     const vertical = resolveReferralSubpathMinorShares(
       referralTreeShareMinor,
-      merchantIds.length > 0 ? "verified_present" : "verified_absent",
-      customerIds.length > 0 ? "verified_present" : "verified_absent",
+      input.merchantPathEvidenceState ?? (merchantIds.length > 0 ? "verified_present" : "verified_absent"),
+      input.customerPathEvidenceState ?? (customerIds.length > 0 ? "verified_present" : "verified_absent"),
     );
     const merchantDistribution = distributeRegistrationReferralMinor(
       vertical.merchantShareMinor, merchantIds, treeWeightingRuleVersion,
@@ -112,7 +116,7 @@ function buildReferralSettlementPlanForVersion(
     treeSurplusMinor = vertical.surplusMinor
       + merchantDistribution.undistributedMinor
       + customerDistribution.undistributedMinor;
-    if (vertical.heldMinor !== 0) throw new Error("verified dual-path planner cannot silently settle unverified ancestry");
+    treeHeldMinor = vertical.heldMinor;
   } else {
     const treeDistribution = distributeRegistrationReferralMinor(
       referralTreeShareMinor, verifiedRootToLeafUserIds ?? [], treeWeightingRuleVersion,
@@ -155,15 +159,18 @@ function buildReferralSettlementPlanForVersion(
 
   const treeRewardTotal = treeRewards.reduce((sum, share) => sum + share.amountMinor, 0);
   const transactionRewardTotal = transactionRewards.reduce((sum, share) => sum + share.amountMinor, 0);
-  const treeAccounted = treeRewardTotal + treeSurplusMinor;
+  const treeAccounted = treeRewardTotal + treeSurplusMinor + treeHeldMinor;
   const transactionAccounted = transactionRewardTotal + transactionSurplusMinor;
-  const totalReclassifiedMinor = treeAccounted + transactionAccounted;
+  const totalReclassifiedMinor = treeRewardTotal + treeSurplusMinor
+    + transactionRewardTotal + transactionSurplusMinor;
+  const totalAccountedMinor = totalReclassifiedMinor + treeHeldMinor;
 
   if (
     treeAccounted !== referralTreeShareMinor
     || transactionAccounted !== transactionReferralShareMinor
-    || totalReclassifiedMinor !== allocationReferralShareMinor
+    || totalAccountedMinor !== allocationReferralShareMinor
     || !Number.isSafeInteger(totalReclassifiedMinor)
+    || !Number.isSafeInteger(totalAccountedMinor)
   ) {
     throw new Error("referral settlement plan does not conserve the aggregate referral share");
   }
@@ -176,6 +183,7 @@ function buildReferralSettlementPlanForVersion(
     treeRewards,
     transactionRewards,
     treeSurplusMinor,
+    treeHeldMinor,
     transactionSurplusMinor,
     surplusByReason,
     surplusReclassifications,
