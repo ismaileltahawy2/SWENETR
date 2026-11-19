@@ -1,7 +1,7 @@
 # TAHAWY V3 Compensation — Source-Line Return Ledger Specification
 
 **Date:** 2026-11-09  
-**Status:** DESIGN ONLY — owner-approved outcome B; no schema or runtime implementation  
+**Status:** IMPLEMENTED IN SOURCE AND SQL — VERIFICATION PENDING  
 **Parent:** [TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md](./TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md)
 
 ## 1. Purpose
@@ -166,14 +166,22 @@ If the complete existing V3 source-pool allocation and all other dispositions ca
 | Reclaim same source after return | Reject; source uniqueness remains occupied |
 | Wallet, project share, merchant payable, Budget Surplus, FX, payout, issuance | No change |
 
-## 8. Implementation gate
+## 8. Implementation and verification gate
 
-This specification is not an implementation authorization. Before migration/API work:
-- verify the complete V3 settlement-line allocation sums and existing reserve projection;
-- add an authenticated beneficiary case-request endpoint and owner-only approval/execution endpoint; the reversal and return legs must be one atomic operation because no production reversal writer was found in the audited commerce API path;
-- confirm the exact business meaning and identifiers for the original beneficiary cash-entitlement destination and TAHAWY mechanism pool;
-- review the proposed schema against all existing V3 triggers and historical fixtures;
-- finalize the authority source and recovery contract;
-- implement populated disposable D1 and authenticated Worker/RPC tests first or alongside the migration in the approved sequence.
+The source and schema implementation now exists; implementation presence is not equivalent to verified runtime behavior.
+
+Implemented:
+- Migration 0184 defines the immutable compensation case, independent owner approval, append-only lifecycle events, exact reversal-linked return legs, cash mechanism cap, and read-only projections.
+- `requestMyTahawyAggregationCompensation` in `src/lib/api/commerce.functions.ts` authenticates the beneficiary, snapshots the exact source line/settlement/reserve/hold evidence, and creates a request without changing financial balances.
+- `approveOwnerTahawyAggregationCompensation` enforces the configured owner identity, revalidates the immutable snapshot, and batches approval, exact claim reversal, positive return legs, and completion event in one database batch. Ambiguous acknowledgements are accepted only after persisted completion/read-back.
+- Migration 0254 adds the missing cumulative TAHAWY return cap per exact hold-line identity, using decimal-string arithmetic so large TAHAWY values do not overflow SQLite integers.
+- Return destinations are source-derived: beneficiary + source line for cash entitlement, and enrollment + original TAHAWY mechanism for the TAHAWY pool. Neither is a wallet credit or Budget Surplus posting.
+
+Remaining verification gates:
+- Run the focused compensation regression and the complete ordered migration chain against disposable SQLite/D1 fixtures.
+- Add/execute authenticated Worker/RPC tests for beneficiary ownership, owner-only approval, stale snapshot rejection, atomic rollback across approval/reversal/both return legs/completion, duplicate requests, duplicate approvals, and ambiguous acknowledgement recovery.
+- Exercise real D1 concurrent approval attempts; the in-memory SQLite adapter cannot establish production D1 transaction-interleaving behavior.
+- Verify cash-backed and cashless V3 fixtures, including multiple reversed lines sharing one mechanism hold, and prove cumulative cash and TAHAWY returns remain within their independent original pools.
+- Keep payout, wallet credit, FX, issuance, reserve release, and Budget Surplus mutation disabled unless separately specified and approved.
 
 No production database, live balance, reserve, hold, payout, wallet, or issuance is changed by this document.
