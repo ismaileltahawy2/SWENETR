@@ -859,3 +859,46 @@ test("migration 0251 accepts a bound unverified V2 snapshot without creating a f
     db.close();
   }
 });
+
+test("V2 snapshot loader retains unverified state and never upgrades it to verified absence", async () => {
+  const unverifiedInput = {
+    ...input,
+    customerPath: {
+      ...input.customerPath,
+      evidence: {
+        ...input.customerPath.evidence,
+        state: "unverified" as const,
+        source: "referral_tree_edges.role_bound.customer",
+        authoritativeComplete: false,
+        snapshotDigest: null,
+        evidenceIds: ["partial-customer-edge"],
+        beneficiaryIds: [],
+      },
+      beneficiaryIdsRootToLeaf: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+      edgeFactsRootToLeaf: [],
+    },
+  };
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(unverifiedInput);
+  if (!plan) throw new Error("expected unverified evidence insert plan");
+  const db: ReferralV2VerticalEvidenceDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [plan.expected] as T[] }; },
+      };
+    },
+  };
+  const loaded = await loadReferralV2VerticalEvidenceSnapshot(db, {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  });
+  expect(loaded?.customer.evidence.state).toBe("unverified");
+  expect(loaded?.customer.evidence.authoritativeComplete).toBe(false);
+  expect(loaded?.customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");
+});
