@@ -1,3 +1,9 @@
+## 2026-11-19 — New-order 1:2:4 weighting snapshot guard
+
+- Extended the real checkout → fulfillment Worker/D1 fixture to assert that newly created orders snapshot `registration-tree-v1-child-double-parent` and that the fulfillment allocation copies that exact immutable version.
+- This guards the final root-to-nearest 1:2:4 policy against accidental use of the historical reverse-weight version. Migration 0161 remains unchanged; its rollout comments describe the earlier rollout state and are not edited in place.
+- Commit: `5fb0738`. Authored; not executed.
+
 ## 2026-11-19 — V2 vertical/horizontal pool independence regressions
 
 - Added settlement-plan cases proving that a sole verified vertical role path receives only the vertical pool while eligible horizontal merchants independently share the horizontal pool.
