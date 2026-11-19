@@ -1789,3 +1789,9 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Extended the actual Worker checkout/fulfillment fixture to assert that a newly placed order snapshots `registration-tree-v1-child-double-parent` (the final root-to-nearest 1:2:4 rule) and that its commission allocation copies the same immutable version.
 - Source inspection confirms the current `placeOrder` writer explicitly binds `REGISTRATION_TREE_RULE_V1`. Migration 0161's comments refer to an earlier rollout state ("current writer v2"); the migration was not edited because applied migrations are immutable. The new integration assertion guards runtime behavior.
 - Commit: `5fb0738`. Authored, not executed.
+
+
+## 2026-11-19 — Maximum horizontal journey boundary
+
+- Tightened the maximum stockout-route attribution case: the supported four-hop chain (original merchant plus three reroutes) credits exactly its four origin merchants and excludes the final receiving/executing merchant; a fifth hop remains rejected.
+- Commit: `b255b51`. Test authored, not executed.
