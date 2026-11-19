@@ -758,3 +758,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Follow-up hardening: requester-facing submission form added to the developer surface for non-owner sessions; owner-only ledger and approval view remain server-authorized. Fixed approval feedback so a failed post-commit ledger refresh cannot be overwritten by a success message.
 - Approval idempotent-replay paths now require the exact source kind/ID, allocation, component, currency, amount, independent approver, and terminal event before reporting success. Added regression cases for arbitrary-precision TAHAWY over-cap, approval-before-request rejection, and append-only correction evidence.
+
+- Final SQL lifecycle hardening: a reversal row now also requires the matching independent `approved` lifecycle event to exist first, preventing direct writers from inserting reversal evidence before the approval event. Added a focused regression case for this ordering.
+- Refined owner UI feedback to preserve confirmed approval success when only the subsequent ledger refresh fails.
