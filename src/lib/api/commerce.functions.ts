@@ -2556,7 +2556,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   if (preview.internal.source.referral_share_minor === 0) {
     if (existing) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     return { ok:true as const, created:false, repeated:false, noReferralShare:true,
-      heldTreeRewardCount:0,heldTransactionRewardCount:0,heldSurplusCount:0,
+      heldTreeRewardCount:0,heldTransactionRewardCount:0,heldSurplusCount:0,heldVerticalComponentCount:0,
       financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
   }
   let materialization: ReferralSettlementMaterialization;
