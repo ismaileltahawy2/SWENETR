@@ -766,3 +766,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Request submission confirmation is preserved if the follow-up status-list refresh fails; the UI reports the refresh limitation separately.
 
 - Added account-scoped read-only status retrieval for correction requests. Requesters can see only their own case status and reversal amount; approver identity is not disclosed. Aligned API correction amount validation with the 120-digit UI/database input boundary.
+
+- Security hardening: private owner Budget Surplus ledger responses now explicitly set `Cache-Control: private, no-store`. Requester status remains separately scoped to the authenticated requester and omits approver identity.
