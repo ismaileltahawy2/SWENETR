@@ -6761,3 +6761,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - No schema/migration, order, allocation, ancestry snapshot, reserve, reward, settlement, balance, payout or hosted D1 state was changed.
 - Remaining: populated D1 lifecycle integration through fulfillment snapshot → graph mutation → preview → materialization → retry replay → owner audit; held-edge fulfillment decision; horizontal residual policy confirmation; Trade/deployed-worker parity inventory.
 - Status: SOURCE REVIEW / TESTS AUTHORED / NOT EXECUTED / CI PENDING.
+### 2026-11-19 — V2 immutable snapshot is exercised through the settlement planner
+
+- Extended the existing SQLite edge-reversal regression: after fulfillment snapshot insertion, the live merchant edge is reversed, the immutable V2 snapshot is loaded, and its two role paths are passed into the existing versioned consolidated settlement planner.
+- Asserted the original merchant ancestor remains the beneficiary, receives the full merchant vertical pool while the customer path is authoritatively absent, and the plan conserves the full referral share.
+- Commit: `a8435f1`.
+- Test authored, NOT EXECUTED. This is snapshot→planner integration, not yet a full API preview→atomic writer→replay→owner-audit integration test.
+- No production code, schema, migration or financial state changed.
