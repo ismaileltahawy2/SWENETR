@@ -113,7 +113,7 @@ test("ordinary fulfilled order without a stockout journey keeps the transaction-
 });
 
 
-test("verified attribution planner dispatches the exact persisted tree algorithm", () => {
+test("verified attribution planner dispatches final and historical persisted tree algorithms exactly", () => {
   const base = {
     allocationReferralShareMinor: 70,
     referralTreeShareMinor: 70,
@@ -126,18 +126,18 @@ test("verified attribution planner dispatches the exact persisted tree algorithm
     },
     fulfilledJourneyHops: [],
   };
-  const historical = buildVersionedVerifiedReferralAttributionPlan({
+  const finalPolicyV1 = buildVersionedVerifiedReferralAttributionPlan({
     ...base, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
   });
-  const approved = buildVersionedVerifiedReferralAttributionPlan({
+  const historicalSnapshotV2 = buildVersionedVerifiedReferralAttributionPlan({
     ...base, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
   });
 
-  expect(historical.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V1);
-  expect(historical.treeRewards.map((item) => item.amountMinor)).toEqual([10, 20, 40]);
-  expect(approved.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V2);
-  expect(approved.treeRewards.map((item) => item.amountMinor)).toEqual([40, 20, 10]);
-  expect(approved.totalReclassifiedMinor).toBe(70);
+  expect(finalPolicyV1.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V1);
+  expect(finalPolicyV1.treeRewards.map((item) => item.amountMinor)).toEqual([10, 20, 40]);
+  expect(historicalSnapshotV2.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V2);
+  expect(historicalSnapshotV2.treeRewards.map((item) => item.amountMinor)).toEqual([40, 20, 10]);
+  expect(historicalSnapshotV2.totalReclassifiedMinor).toBe(70);
 });
 
 
