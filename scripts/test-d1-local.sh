@@ -199,7 +199,7 @@ done
 
 ASSOCIATION_UPDATE_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap_update';")"
 printf '%s\n' "$ASSOCIATION_UPDATE_CAP_SQL"
-for REQUIRED_SQL in 'r.id <> OLD.id' 'commission_reserves' 'budget_surplus_entries' 'association_pool_minor'; do
+for REQUIRED_SQL in 'r.id <> OLD.id' 'commission_reserves' 'budget_surplus_cash_net_by_allocation_bucket' 'association_pool_minor'; do
   printf '%s' "$ASSOCIATION_UPDATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Association update cap is missing $REQUIRED_SQL" >&2
     exit 1
@@ -217,7 +217,7 @@ for TRIGGER in \
   trg_referral_reserve_aggregate_share_cap_update; do
   REFERRAL_AGGREGATE_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$REFERRAL_AGGREGATE_CAP_SQL"
-  for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_reserves' 'budget_surplus_entries' 'referral_share_minor' 'NEW.amount_minor'; do
+  for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'commission_reserves' 'budget_surplus_cash_net_by_allocation_bucket' 'referral_share_minor' 'NEW.amount_minor'; do
     printf '%s' "$REFERRAL_AGGREGATE_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: referral aggregate cap $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
@@ -239,7 +239,7 @@ done
 for TRIGGER in trg_commission_reserve_bucket_cap_insert trg_commission_reserve_bucket_cap_update; do
   RESERVE_BUCKET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$RESERVE_BUCKET_CAP_SQL"
-  for REQUIRED_SQL in 'NEW.bucket_key' 'budget_surplus_entries' 'NEW.amount_minor' 'referral_share_minor' 'association_pool_minor' 'project_share_minor'; do
+  for REQUIRED_SQL in 'NEW.bucket_key' 'budget_surplus_cash_net_by_allocation_bucket' 'NEW.amount_minor' 'referral_share_minor' 'association_pool_minor' 'project_share_minor'; do
     printf '%s' "$RESERVE_BUCKET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
       echo "D1 smoke check failed: reserve bucket cap $TRIGGER is missing $REQUIRED_SQL" >&2
       exit 1
@@ -1135,4 +1135,23 @@ for REQUIRED_SQL in 'budget_surplus_correction_approvals' 'budget_surplus_correc
     echo "D1 smoke check failed: correction terminal guard is missing $REQUIRED_SQL" >&2
     exit 1
   }
+done
+
+CASH_NET_VIEW_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='budget_surplus_cash_net_by_allocation_bucket';")"
+for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key'; do
+  printf '%s' "$CASH_NET_VIEW_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: net cash Budget Surplus view is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_association_reward_tahawy_aggregate_pool_cap trg_budget_surplus_tahawy_association_pool_cap; do
+  TAHAWY_NET_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$TAHAWY_NET_CAP_SQL"
+  for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'WITH RECURSIVE' 'association_share_tahawy'; do
+    printf '%s' "$TAHAWY_NET_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
+      echo "D1 smoke check failed: TAHAWY net pool guard $TRIGGER is missing $REQUIRED_SQL" >&2
+      exit 1
+    }
+  done
 done
