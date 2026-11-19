@@ -7054,3 +7054,6 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added explicit `Cache-Control: private, no-store` to the owner-only Budget Surplus ledger reader to prevent shared/intermediary caching of financial data. The requester-scoped status endpoint also uses private no-store and omits approver identity.
 
 - Closed a numeric representation edge case: migration 0256 now requires canonical positive decimal text for the snapshotted original amount, rejecting leading-zero source strings before any length/lexicographic comparison. Added a focused test with a malformed TAHAWY source value such as `0500`; the request must fail closed.
+
+- Added local-only D1 smoke checks for the complete 0256 correction schema and effective trigger bodies to `scripts/test-d1-local.sh`. The script verifies all correction tables/triggers plus exact-source, approved-event, arbitrary-precision cumulative-cap, and terminal completion guards after the full ordered migration chain. It remains unexecuted.
+- Tightened approval replay identity: both the pre-existing approval path and ambiguous D1 batch read-back now require the original approval idempotency key in addition to owner identity, reason, exact source snapshot, reversal, and terminal event. Different-key concurrent retries are not reported as replays.
