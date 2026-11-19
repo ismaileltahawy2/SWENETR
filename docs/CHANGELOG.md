@@ -1,3 +1,11 @@
+## 2026-11-19 — Horizontal channel availability requires eligible beneficiaries
+
+- Corrected V2-era horizontal eligibility plumbing so a persisted route with prior hops is not treated as an available reward channel when every prior merchant fails the three-sale / stockout-entitlement eligibility rules.
+- Current eligibility snapshots now mark the channel available only when at least one validated decision is eligible; missing, incomplete, or unknown current-policy evidence fails closed.
+- Historical allocations using the explicit legacy eligibility marker retain their prior route-presence behavior only when no current decision rows exist.
+- Added focused tests for all-ineligible, partially eligible, incomplete/unknown evidence, and legacy compatibility.
+- Commits: `2c1db8a`, `873146f`, `340fe24`. Tests authored; not executed.
+
 ## 2026-11-19 — Referral tree version test clarity
 
 - Renamed misleading test-local variables so the final `registration-tree-v1-child-double-parent` 1:2:4 policy is clearly distinguished from historical `registration-tree-v2-parent-double-child` 4:2:1 snapshots. Assertions and runtime behavior are unchanged.
