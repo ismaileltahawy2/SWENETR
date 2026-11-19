@@ -181,7 +181,7 @@ done
 # competing ledger so a stale pre-rebuild cap cannot silently survive.
 BUDGET_REFERRAL_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_referral_cap';")"
 printf '%s\n' "$BUDGET_REFERRAL_CAP_SQL"
-for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' "bucket_key='referral'" 'referral_share_minor'; do
+for REQUIRED_SQL in 'referral_tree_rewards' 'transaction_referral_rewards' 'budget_surplus_cash_net_by_allocation_bucket' "bucket_key='referral'" 'referral_share_minor'; do
   printf '%s' "$BUDGET_REFERRAL_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Budget Surplus referral cap is missing $REQUIRED_SQL" >&2
     exit 1
@@ -190,7 +190,7 @@ done
 
 BUDGET_ASSOCIATION_CAP_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_budget_surplus_association_cap';")"
 printf '%s\n' "$BUDGET_ASSOCIATION_CAP_SQL"
-for REQUIRED_SQL in 'association_pool_rewards' "bucket_key='association'" 'association_pool_minor'; do
+for REQUIRED_SQL in 'association_pool_rewards' 'budget_surplus_cash_net_by_allocation_bucket' "bucket_key='association'" 'association_pool_minor'; do
   printf '%s' "$BUDGET_ASSOCIATION_CAP_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: Budget Surplus Association cap is missing $REQUIRED_SQL" >&2
     exit 1
