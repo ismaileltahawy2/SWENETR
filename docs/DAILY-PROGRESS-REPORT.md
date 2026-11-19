@@ -1769,3 +1769,9 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added a pure weighting regression for a 2,049-account chain, checking the exact (2^{2048}) BigInt weight and full pool conservation.
 - Confirmed by source inspection that V2 weighting uses BigInt powers of two with no algorithmic depth cap; separately, both ancestry readers enforce `MAX_OPERATIONAL_REFERRAL_ANCESTRY_EDGES = 1024` as a fail-closed service read/CPU budget. The 1,024 limit is therefore operational, not a different commission-weight rule. It remains an explicit architecture boundary rather than being silently described as end-to-end unlimited ancestry.
 - Commit: `516b200`. Test authored, not executed. Any proposal to lift or redesign the operational read budget must preserve complete terminal evidence and protection against unbounded request cost.
+
+
+## 2026-11-19 — Exact operational ancestry budget boundary
+
+- Added paired resolver regression coverage: 1,024 verified edges are accepted in full; 1,025 edges fail closed. This documents the current operational read budget without truncating or partially rewarding a path.
+- Commit: `03f3dce`. Authored, not executed.
