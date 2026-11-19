@@ -22,9 +22,9 @@ The requester and approver must be different identities. The owner-only server c
 ## 3. Database invariants
 
 - Source snapshot must match an existing immutable cash or TAHAWY surplus row exactly.
-- Correction amount is a positive canonical decimal integer and cannot exceed the source amount.
+- Original source amount and correction amount must be canonical positive decimal integers (no sign, decimal point, or leading zero); the API and request UI accept up to 120 digits. The correction amount cannot exceed the exact source amount.
 - Cumulative reversal entries for the same original source cannot exceed its exact original amount. The database sums decimal strings digit-by-digit; it does not use SQLite INTEGER/REAL aggregation, so TAHAWY precision is preserved.
-- A reversal row must match the approved case's source kind, source ID, allocation, component, currency, and exact requested amount.
+- A reversal row must match the approved case's source kind, source ID, allocation, component, currency, and exact requested amount. The approval lifecycle event must already exist before reversal insertion.
 - A reversed event requires the independent approval and its exact linked reversal row.
 - Cases, approvals, reversal entries, and lifecycle events are append-only and cannot be updated or deleted.
 - Cash and TAHAWY source pools are capped independently. No exchange rate, conversion, wallet credit, payout, reserve release, or Budget Surplus transfer is performed.
