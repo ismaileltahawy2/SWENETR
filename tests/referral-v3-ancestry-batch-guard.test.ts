@@ -313,3 +313,42 @@ test("batch ancestry guard rejects a principal shared across merchant and custom
     sqlite.close();
   }
 });
+
+test("batch ancestry guard accepts unverified evidence without asserting that the path is absent", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const merchant = {
+      evidence: {
+        state: "unverified" as const,
+        orderId: "order-a",
+        subjectId: "merchant-leaf",
+        source: "referral_tree_edges.role_bound.merchant",
+        evidenceIds: ["partially-read-edge"],
+        beneficiaryIds: [],
+        snapshotDigest: null,
+        authoritativeComplete: false,
+      },
+      beneficiaryIdsRootToLeaf: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+      edgeFactsRootToLeaf: [],
+    };
+    const customer = makePath({ orderId: "order-a", subjectId: "customer-leaf", role: "customer" });
+    const statement = buildReferralV3RoleAncestryBatchGuard(adapter, {
+      orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
+      actorId: "actor", guardId: "guard-unverified",
+      merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
+      customer: { role: "customer", subjectId: "customer-leaf", result: customer },
+    });
+    expect(statement).not.toBeNull();
+    expect(() => runGuard(sqlite, statement as unknown as BoundStatement)).not.toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+    sqlite.exec("INSERT INTO users VALUES ('late-ancestor','merchant')");
+    sqlite.exec("INSERT INTO referral_tree_edges VALUES ('late-edge','late-ancestor','merchant-leaf','verified','tree-v2','merchant','merchant')");
+    // A later-resolved edge does not rewrite the immutable unverified snapshot;
+    // it also cannot make this already-captured state look verified.
+    expect(() => runGuard(sqlite, statement as unknown as BoundStatement)).not.toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
