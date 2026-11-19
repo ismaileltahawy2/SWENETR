@@ -7033,3 +7033,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - This is isolated Python SQLite execution of the migration SQL, not the repository's Bun regression test, complete ordered migration chain, Cloudflare D1/Worker API integration, authenticated route test, or concurrent D1 test. Those remain NOT EXECUTED.
 - Tightened the request replay response to return the persisted case lifecycle state and strengthened ambiguous approval read-back to verify exact source identity, allocation, component, currency, amount, approver, and terminal actor.
 - **Outstanding:** no exact net-balance projection has been added. The owner view intentionally displays source and reversal entries separately; a later projection must use exact decimal arithmetic. No production or live financial state was changed.
+
+
+### Follow-up hardening — correction intake and replay (2026-11-20)
+
+- Added a non-owner request intake form to the developer route. It collects source kind, exact original entry ID, positive integer amount, and reason; request submission only creates the immutable request and request event. Owner ledger visibility and approval remain gated by server authorization.
+- Corrected owner UI post-approval feedback: a failed ledger refresh is no longer overwritten by a success notice. The UI distinguishes persisted correction success from a failed read-back refresh.
+- Tightened both approval replay paths. A replay is successful only if the persisted approval, approver identity/reason/idempotency key, exact source kind/entry/allocation/component/currency/amount, reversal row, and terminal event all match the case snapshot.
+- Extended focused migration tests with TAHAWY over-cap after a 39-digit full reversal, approval-before-request rejection, and immutability checks for correction cases, approvals, reversals, and lifecycle events.
+- Bun suite, full ordered D1 migration chain, authenticated Worker/RPC integration, and true D1 concurrency/rollback remain NOT EXECUTED. No live financial correction, production migration, wallet credit, payout, transfer, merge, or deployment occurred.
