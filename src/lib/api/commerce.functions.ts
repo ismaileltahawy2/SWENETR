@@ -774,7 +774,7 @@ function toVerifiedRoleAncestry(
 ): ReturnType<typeof resolveOrderReferralAncestry> {
   if (result.evidence.state === "unverified") {
     return {
-      ok: false, reason: "invalid_ancestry",
+      ok: false, reason: "unverified_ancestry",
       rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
     };
   }
