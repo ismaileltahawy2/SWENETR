@@ -1122,10 +1122,6 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
       .get()).toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
       .get()).toEqual({ count: 1 });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_held_components")
-      .get()).toEqual({ count: 1 });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications")
-      .get()).toEqual({ count: 1 });
     expect(db.query("SELECT status FROM commission_referral_settlements WHERE id=?")
       .get(materialization.settlementId)).toEqual({ status: "committed" });
     expect(db.query("SELECT component_key,amount_minor FROM commission_referral_held_components")
