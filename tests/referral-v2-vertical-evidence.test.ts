@@ -217,7 +217,9 @@ test("migration 0248 applies after the complete migration chain and installs V2 
     ).get("trg_referral_v2_vertical_evidence_no_delete") as {name:string} | null;
     expect(deleteGuard?.name).toBe("trg_referral_v2_vertical_evidence_no_delete");
     const table = db.query(
-      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots'",    ).get() as {sql:string};    expect(table.sql).toContain("UNIQUE");
+      "SELECT sql FROM sqlite_schema WHERE type='table' AND name='commission_referral_v2_vertical_evidence_snapshots'",
+    ).get() as {sql:string};
+    expect(table.sql).toContain("UNIQUE");
     expect(table.sql).toContain("json_valid(snapshot_json)");
     const snapshotCount = db.query(
       "SELECT COUNT(*) AS count FROM commission_referral_v2_vertical_evidence_snapshots",
@@ -435,7 +437,8 @@ test("V2 settlement recipients remain bound to fulfillment snapshot after a live
         beneficiaryUserId: treeReward.beneficiaryUserId,
         childUserId: treeReward.childUserId,
         depthFromRoot: treeReward.depthFromRoot,
-        amountMinor: treeReward.amountMinor,        currency: "EGP",
+        amountMinor: treeReward.amountMinor,
+        currency: "EGP",
         ruleVersion: "commission-split-v2-50-20-20-10",        referralTreeRuleVersion: treeReward.referralTreeRuleVersion,
         ancestrySnapshot: treeReward.ancestrySnapshot,
         attributionEvidence: treeReward.attributionEvidence,
@@ -653,7 +656,8 @@ test("V2 snapshot rejects a cyclic path even when each edge is individually well
 test("migration 0248 accepts edge provenance distinct from the order weighting rule", async () => {
   const db = new Database(":memory:");
   try {
-    db.exec("PRAGMA foreign_keys = ON");    db.exec(`
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
       CREATE TABLE users (id TEXT PRIMARY KEY);
       CREATE TABLE orders (        id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL,
         customer_user_id TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
@@ -891,10 +895,12 @@ test("V2 snapshot loader retains unverified state and never upgrades it to verif
     merchantId: input.merchantId,
     customerId: input.customerId,
     treeRuleVersion: input.treeRuleVersion,
-    distributionPolicyVersion: input.distributionPolicyVersion,  });
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  });
   expect(loaded?.customer.evidence.state).toBe("unverified");
   expect(loaded?.customer.evidence.authoritativeComplete).toBe(false);
-  expect(loaded?.customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");});
+  expect(loaded?.customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");
+});
 
 
 test("migration 0252 installs the append-only V2 held-component ledger and component balance view", () => {
@@ -933,7 +939,8 @@ test("migration 0252 installs the append-only V2 held-component ledger and compo
     expect(insertGuard.sql).toContain("referral-distribution-v2-dual-vertical-independent-channels");
     expect(insertGuard.sql).toContain("unverified");
     expect(insertGuard.sql).toContain("referral_tree_share_minor=NEW.amount_minor");
-    const commitGuard = db.query(      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?",
+    const commitGuard = db.query(
+      "SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?",
     ).get("trg_commission_referral_settlement_commit_guard") as { sql: string } | null;
     expect(commitGuard?.sql).toContain("commission_referral_held_components");
     expect(commitGuard?.sql).toContain("referral_tree_share_minor");
