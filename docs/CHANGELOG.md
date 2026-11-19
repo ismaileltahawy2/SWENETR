@@ -1,3 +1,9 @@
+## 2026-11-19 — Stronger V2 owner audit acceptance assertions
+
+- Tightened the populated Worker/D1 vertical lost-ack regression: owner audit must now expose the exact committed settlement, conservation by component, beneficiary/child/depth, held reward state, and disabled release/payout/live-currency movement.
+- Added a before/after D1 state comparison around the owner audit to prove that the read-only audit does not mutate the settlement, destinations, or reserve.
+- Commit: `5d61dfa`. Authored; not executed locally.
+
 ## 2026-11-19 — D1 Worker enforcement of immutable V2 referral attribution
 
 - Extended the existing isolated local-D1/real-Worker RPC regression to attempt direct reassignment of a committed V2 vertical reward beneficiary and a committed V2 horizontal referred-to merchant.
