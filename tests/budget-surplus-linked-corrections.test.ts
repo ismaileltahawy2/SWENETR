@@ -113,6 +113,44 @@ describe("Budget Surplus linked correction ledger", () => {
       .toEqual({ count: 0 });
   });
 
+  test("caps arbitrary-precision TAHAWY reversals at the exact original source amount", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-cap-1","tahawy","tahawy-source",full,full);
+    approveAndReverse("tahawy-cap-1","tahawy","tahawy-source",full);
+    request("tahawy-cap-2","tahawy","tahawy-source",full,"1");
+    expect(() => approveAndReverse("tahawy-cap-2","tahawy","tahawy-source","1"))
+      .toThrow(/exceed the exact remaining amount/);
+  });
+
+  test("requires a request event before approval and keeps correction evidence append-only", () => {
+    db.query(`
+      INSERT INTO budget_surplus_correction_cases
+        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+      VALUES ('unrequested','cash_minor','cash-source','allocation-1','referral','EGP',
+        '500','10','reviewer','request created without its lifecycle event','unrequested-key')
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('premature-approval','unrequested','owner',
+        'approval cannot precede the request event','premature-approval-key')
+    `).run()).toThrow(/requires a recorded request event/);
+
+    request("immutable-case","cash_minor","cash-source","500","10");
+    expect(() => db.query("UPDATE budget_surplus_correction_cases SET request_reason='changed' WHERE id='immutable-case'").run())
+      .toThrow(/request facts are immutable/);
+    expect(() => db.query("DELETE FROM budget_surplus_correction_cases WHERE id='immutable-case'").run())
+      .toThrow(/cannot be deleted/);
+    approveAndReverse("immutable-case","cash_minor","cash-source","10");
+    expect(() => db.query("UPDATE budget_surplus_correction_approvals SET approval_reason='changed' WHERE case_id='immutable-case'").run())
+      .toThrow(/approvals are immutable/);
+    expect(() => db.query("UPDATE budget_surplus_correction_reversal_entries SET amount_text='9' WHERE case_id='immutable-case'").run())
+      .toThrow(/reversals are immutable/);
+    expect(() => db.query("DELETE FROM budget_surplus_correction_events WHERE case_id='immutable-case'").run())
+      .toThrow(/events cannot be deleted/);
+  });
+
   test("rejects source snapshot substitution and completion without reversal", () => {
     expect(() => request("bad-source","cash_minor","cash-source","501","10"))
       .toThrow(/exact immutable source entry/);
