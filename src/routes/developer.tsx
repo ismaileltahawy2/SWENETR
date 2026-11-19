@@ -59,6 +59,8 @@ function DeveloperBudgetSurplusPage() {
   const [correctionConfirmation, setCorrectionConfirmation] = useState("");
   const [correctionCaseSaving, setCorrectionCaseSaving] = useState<string | null>(null);
   const [correctionFeedback, setCorrectionFeedback] = useState<string | null>(null);
+  const [correctionApprovalKeys, setCorrectionApprovalKeys] = useState<Record<string,string>>({});
+  const [requestIdempotencyKey, setRequestIdempotencyKey] = useState<string | null>(null);
   const [requestSourceKind, setRequestSourceKind] = useState<"cash_minor" | "tahawy">("cash_minor");
   const [requestSourceEntryId, setRequestSourceEntryId] = useState("");
   const [requestCorrectionAmount, setRequestCorrectionAmount] = useState("");
@@ -141,11 +143,15 @@ function DeveloperBudgetSurplusPage() {
     setCorrectionCaseSaving(caseId);
     setCorrectionFeedback(null);
     try {
+      const approvalIdempotencyKey = correctionApprovalKeys[caseId] ?? crypto.randomUUID();
+      if (!correctionApprovalKeys[caseId]) {
+        setCorrectionApprovalKeys((current) => ({ ...current, [caseId]: approvalIdempotencyKey }));
+      }
       const response = await approveOwnerBudgetSurplusCorrection({
         data: {
           caseId,
           approvalReason: correctionReason.trim(),
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: approvalIdempotencyKey,
           confirmationPhrase: "اعتماد تصحيح فائض الميزانية",
         },
       });
@@ -153,6 +159,11 @@ function DeveloperBudgetSurplusPage() {
         setCorrectionFeedback(response.message);
         return;
       }
+      setCorrectionApprovalKeys((current) => {
+        const next = { ...current };
+        delete next[caseId];
+        return next;
+      });
       try {
         const refreshed = await getOwnerBudgetSurplusLedger();
         if (refreshed.ok) {
@@ -178,6 +189,8 @@ function DeveloperBudgetSurplusPage() {
         !/^[1-9][0-9]*$/.test(requestCorrectionAmount) || requestReason.trim().length < 10) return;
     setRequestSaving(true);
     setRequestFeedback(null);
+    const activeRequestIdempotencyKey = requestIdempotencyKey ?? crypto.randomUUID();
+    if (!requestIdempotencyKey) setRequestIdempotencyKey(activeRequestIdempotencyKey);
     try {
       const response = await requestMyBudgetSurplusCorrection({
         data: {
@@ -185,7 +198,7 @@ function DeveloperBudgetSurplusPage() {
           sourceEntryId: requestSourceEntryId.trim(),
           correctionAmountText: requestCorrectionAmount,
           requestReason: requestReason.trim(),
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: activeRequestIdempotencyKey,
         },
       });
       if (!response.ok) {
@@ -204,6 +217,7 @@ function DeveloperBudgetSurplusPage() {
       setRequestSourceEntryId("");
       setRequestCorrectionAmount("");
       setRequestReason("");
+      setRequestIdempotencyKey(null);
     } catch {
       setRequestFeedback("تعذر تأكيد تسجيل الطلب. راجع سجل الطلبات قبل إعادة المحاولة.");
     } finally {
@@ -369,24 +383,24 @@ function DeveloperBudgetSurplusPage() {
             <label htmlFor="surplus-correction-source-kind">نوع الدفتر</label>
             <select id="surplus-correction-source-kind" value={requestSourceKind}
               disabled={requestSaving}
-              onChange={(event) => setRequestSourceKind(event.currentTarget.value as "cash_minor" | "tahawy")}>
+              onChange={(event) => { setRequestSourceKind(event.currentTarget.value as "cash_minor" | "tahawy"); setRequestIdempotencyKey(null); }}>
               <option value="cash_minor">فائض نقدي — وحدة العملة الصغرى</option>
               <option value="tahawy">فائض TAHAWY</option>
             </select>
             <label htmlFor="surplus-correction-source-id">معرّف القيد الأصلي</label>
             <input id="surplus-correction-source-id" value={requestSourceEntryId}
               maxLength={128} disabled={requestSaving}
-              onChange={(event) => setRequestSourceEntryId(event.currentTarget.value)}
+              onChange={(event) => { setRequestSourceEntryId(event.currentTarget.value); setRequestIdempotencyKey(null); }}
               autoComplete="off" />
             <label htmlFor="surplus-correction-amount">مبلغ التصحيح المطلوب (عدد صحيح موجب)</label>
             <input id="surplus-correction-amount" inputMode="numeric" value={requestCorrectionAmount}
               maxLength={120} disabled={requestSaving}
-              onChange={(event) => setRequestCorrectionAmount(event.currentTarget.value)}
+              onChange={(event) => { setRequestCorrectionAmount(event.currentTarget.value); setRequestIdempotencyKey(null); }}
               autoComplete="off" />
             <label htmlFor="surplus-correction-request-reason">سبب طلب التصحيح (10 أحرف على الأقل)</label>
             <textarea id="surplus-correction-request-reason" value={requestReason}
               minLength={10} maxLength={500} rows={3} disabled={requestSaving}
-              onChange={(event) => setRequestReason(event.currentTarget.value)} />
+              onChange={(event) => { setRequestReason(event.currentTarget.value); setRequestIdempotencyKey(null); }} />
             <button type="button" className="sw-nav-cta"
               disabled={requestSaving || requestSourceEntryId.trim().length === 0 ||
                 !/^[1-9][0-9]*$/.test(requestCorrectionAmount) || requestReason.trim().length < 10}
@@ -489,7 +503,10 @@ function DeveloperBudgetSurplusPage() {
           {result.correctionCases.some((item) => item.status === "requested") ? (
             <div className="sw-form-grid">
               <label>سبب المراجعة المستقلة
-                <textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} minLength={10} maxLength={500} />
+                <textarea value={correctionReason} onChange={(event) => {
+                  setCorrectionReason(event.target.value);
+                  setCorrectionApprovalKeys({});
+                }} minLength={10} maxLength={500} />
               </label>
               <label>عبارة التأكيد
                 <input value={correctionConfirmation} onChange={(event) => setCorrectionConfirmation(event.target.value)} autoComplete="off" />
