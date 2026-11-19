@@ -1138,7 +1138,7 @@ for REQUIRED_SQL in 'budget_surplus_correction_approvals' 'budget_surplus_correc
 done
 
 CASH_NET_VIEW_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='budget_surplus_cash_net_by_allocation_bucket';")"
-for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key'; do
+for REQUIRED_SQL in 'budget_surplus_correction_reversal_entries' 'budget_surplus_correction_cases' 'CAST(r.amount_text AS INTEGER)' 'GROUP BY s.allocation_id,s.bucket_key,s.currency'; do
   printf '%s' "$CASH_NET_VIEW_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: net cash Budget Surplus view is missing $REQUIRED_SQL" >&2
     exit 1
