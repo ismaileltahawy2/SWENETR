@@ -7050,3 +7050,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - **Verification scope clarification (2026-11-20):** the previously recorded isolated SQLite run covered the earlier 0256 trigger revision. The final added requirement for the `approved` lifecycle event before reversal insertion, the additional event-order regression case, and the newest requester status reader/UI changes have not yet been rerun through SQLite/Bun/Worker verification. Treat them as source-implemented, verification-pending.
 
 - Added `getMyBudgetSurplusCorrectionRequests`, a private account-scoped reader that returns only the authenticated requester's cases and their lifecycle/reversal amounts. It does not disclose approver identity or expose other users' cases. Correction amount API validation is aligned to the 120-digit input contract used by the form.
+
+- Added explicit `Cache-Control: private, no-store` to the owner-only Budget Surplus ledger reader to prevent shared/intermediary caching of financial data. The requester-scoped status endpoint also uses private no-store and omits approver identity.
