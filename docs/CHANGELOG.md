@@ -726,3 +726,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The follow-on API audit found that the beneficiary request and owner approval/execution endpoints already exist in `src/lib/api/commerce.functions.ts`; the compensation specification's previous “no runtime implementation” status was stale. The exact-source loader snapshots the claim, V3 settlement line, cash reserve where applicable, TAHAWY hold/hold line, and fulfilled order. Approval revalidates that snapshot and batches approval, exact reversal, positive return legs, and completion event.
 - Reconciled `docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md` to distinguish implemented schema/API from pending runtime verification. No new execution endpoint or payout capability was added in this pass.
 - Remaining acceptance gates are full ordered migration execution, focused Bun tests, authenticated Worker/RPC coverage, and real D1 concurrency/rollback verification. The SQLite cap regression is authored and the trigger SQL was independently exercised; Bun and full-chain tests remain NOT EXECUTED.
+
+
+## 2026-11-19 — Compensation completion requires every positive return leg
+
+- The API retry audit found that migration 0184's generic completed-event guard required only at least one return row. The current endpoint writes all legs in one database batch, but the SQL lifecycle contract did not independently prevent a future/direct writer from recording a completed event with only one of two required positive legs.
+- Added migration 0255: completion now requires the exact claim reversal, approved actor, exact TAHAWY pool return, and the cash return if and only if the source cash amount is positive; the total return-row count must match the required instruments.
+- Added focused SQLite regression cases for incomplete cash-backed completion, complete two-leg completion, zero-cash completion, and missing reversal. The migration trigger was exercised in isolated SQLite for incomplete rejection and complete acceptance. Bun tests and full migration-chain execution remain NOT EXECUTED.
+- No live financial state, payout, wallet credit, TAHAWY issuance, Budget Surplus posting, production migration, merge, or deployment occurred.
