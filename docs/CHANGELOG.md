@@ -1,3 +1,11 @@
+## 2026-11-19 — Local D1 smoke checks cover standard V2 dual-path evidence guards
+
+- Extended `scripts/test-d1-local.sh` to verify migration 0248's two-role immutable snapshot table, order/allocation/principal/policy binding, required evidence payload fields, and insert/update/delete guard bodies.
+- Clarified that the existing settlement schema checks prove migrated schema only; they do not execute the owner-only materialization path or establish payout readiness.
+- Recorded the remaining gap: populated fulfillment → snapshot → preview → materialization → replay → owner-audit lifecycle coverage is still not implemented as an end-to-end D1 test.
+- Commits: 938477f (assertions), bfa7ea5 (format fix), 7f167ac (scope comment), 86c182f (architecture inventory).
+- Status: CODED / TEST AUTHORED / NOT EXECUTED. No hosted D1 or financial state was changed.
+
 ## 2026-11-18 — Execution register updated with current referral source state
 
 - Added the current source-backed status to the execution register, superseding older entries that described one vertical path and a V2 geometric order writer.
