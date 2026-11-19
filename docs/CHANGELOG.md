@@ -792,3 +792,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - UI now preserves request/approval idempotency keys across ambiguous network retries, preventing a retry from silently becoming a new logical operation.
 
 - Migrations 0258 and 0259 complete the correction guard sequence: explicit no-replace immutability, followed by net accounting that recognizes only terminally completed reversals. The focused correction migration test file now contains 13 authored cases, plus 4 authored exact TAHAWY net-calculation cases; none has been run with Bun.
+
+- Requester status read now exposes the reversal amount only when the matching owner-attributed terminal `reversed` event exists; an incomplete approval/reversal row remains in the approved/in-review state with no completed amount displayed.
