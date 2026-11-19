@@ -16,6 +16,11 @@ CREATE TABLE commission_referral_held_components (
   UNIQUE(allocation_id,component_key)
 );
 
+CREATE VIEW commission_referral_held_component_balances AS
+SELECT reserve_id,allocation_id,SUM(amount_minor) AS held_minor
+FROM commission_referral_held_components
+GROUP BY reserve_id,allocation_id;
+
 CREATE TRIGGER trg_commission_referral_held_component_insert_guard
 BEFORE INSERT ON commission_referral_held_components
 WHEN NOT EXISTS (
