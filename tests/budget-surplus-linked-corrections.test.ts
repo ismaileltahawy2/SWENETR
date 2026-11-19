@@ -47,6 +47,8 @@ beforeEach(() => {
     "../migrations/0257_budget_surplus_reversal_pool_conservation.sql"), "utf8"));
   db.exec(readFileSync(join(import.meta.dir,
     "../migrations/0258_budget_surplus_correction_no_replace_guards.sql"), "utf8"));
+  db.exec(readFileSync(join(import.meta.dir,
+    "../migrations/0259_budget_surplus_only_completed_reversals.sql"), "utf8"));
 });
 
 afterEach(() => db.close());
@@ -214,6 +216,52 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('noncanonical-case','tahawy','noncanonical-source','allocation-2','association','EGP',
         '0500','100','reviewer','source amount must use canonical decimal digits','noncanonical-case-key')
     `).run()).toThrow(/CHECK constraint failed/);
+  });
+
+  test("cash net view ignores an approved reversal until its terminal event is persisted", () => {
+    request("cash-incomplete","cash_minor","cash-source","500","200");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('cash-incomplete-approval','cash-incomplete','owner',
+        'independent approval awaiting final terminal event','cash-incomplete-approval-key')
+    `).run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-incomplete-approved','cash-incomplete','approved','owner')").run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key)
+      VALUES ('cash-incomplete-reversal','cash-incomplete','cash_minor','cash-source',
+        'allocation-1','referral','EGP','200','cash-incomplete-reversal-key')
+    `).run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 500 });
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-incomplete-reserve','allocation-1','referral',1,'no_verified_referral')").run())
+      .toThrow(/aggregate referral share|allocation bucket share/);
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-incomplete-reversed','cash-incomplete','reversed','owner')").run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 300 });
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('cash-terminal-reserve','allocation-1','referral',200,'no_verified_referral')").run();
+  });
+
+  test("TAHAWY cap ignores a reversal row until the terminal event completes", () => {
+    request("tahawy-incomplete","tahawy","tahawy-source","100000000000000000000000000000000000000","1");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('tahawy-incomplete-approval','tahawy-incomplete','owner',
+        'independent approval awaiting final terminal event','tahawy-incomplete-approval-key')
+    `).run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-incomplete-approved','tahawy-incomplete','approved','owner')").run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key)
+      VALUES ('tahawy-incomplete-reversal','tahawy-incomplete','tahawy','tahawy-source',
+        'allocation-1','association','EGP','1','tahawy-incomplete-reversal-key')
+    `).run();
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-incomplete-reward','allocation-1','1')").run())
+      .toThrow(/net surplus exceed the remaining allocation pool/);
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-incomplete-reversed','tahawy-incomplete','reversed','owner')").run();
+    db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-completed-reward','allocation-1','1')").run();
   });
 
   test("blocks INSERT OR REPLACE against every append-only correction evidence table", () => {
