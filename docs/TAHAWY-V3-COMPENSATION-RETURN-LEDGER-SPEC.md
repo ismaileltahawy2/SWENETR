@@ -174,11 +174,12 @@ Implemented:
 - Migration 0184 defines the immutable compensation case, independent owner approval, append-only lifecycle events, exact reversal-linked return legs, cash mechanism cap, and read-only projections.
 - `requestMyTahawyAggregationCompensation` in `src/lib/api/commerce.functions.ts` authenticates the beneficiary, snapshots the exact source line/settlement/reserve/hold evidence, and creates a request without changing financial balances.
 - `approveOwnerTahawyAggregationCompensation` enforces the configured owner identity, revalidates the immutable snapshot, and batches approval, exact claim reversal, positive return legs, and completion event in one database batch. Ambiguous acknowledgements are accepted only after persisted completion/read-back.
-- Migration 0254 adds the missing cumulative TAHAWY return cap per exact hold-line identity, using decimal-string arithmetic so large TAHAWY values do not overflow SQLite integers.
+- Migration 0254 adds the cumulative TAHAWY return cap per exact hold-line identity, using decimal-string arithmetic so large TAHAWY values do not overflow SQLite integers.
+- Migration 0255 prevents a case from recording its `completed` event until the exact reversal and every required positive return leg are persisted: TAHAWY always, plus cash only when the cash amount is positive. This is enforced in SQL in addition to the endpoint's atomic batch.
 - Return destinations are source-derived: beneficiary + source line for cash entitlement, and enrollment + original TAHAWY mechanism for the TAHAWY pool. Neither is a wallet credit or Budget Surplus posting.
 
 Remaining verification gates:
-- Run the focused compensation regression and the complete ordered migration chain against disposable SQLite/D1 fixtures.
+- Run the focused compensation regressions for the 0254 pool cap and 0255 completion-leg guard, plus the complete ordered migration chain against disposable SQLite/D1 fixtures.
 - Add/execute authenticated Worker/RPC tests for beneficiary ownership, owner-only approval, stale snapshot rejection, atomic rollback across approval/reversal/both return legs/completion, duplicate requests, duplicate approvals, and ambiguous acknowledgement recovery.
 - Exercise real D1 concurrent approval attempts; the in-memory SQLite adapter cannot establish production D1 transaction-interleaving behavior.
 - Verify cash-backed and cashless V3 fixtures, including multiple reversed lines sharing one mechanism hold, and prove cumulative cash and TAHAWY returns remain within their independent original pools.
