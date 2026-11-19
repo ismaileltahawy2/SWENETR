@@ -2486,8 +2486,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     || !ownerReferralAudit.body.includes('"expectedReferralShareMinor":10')
     || !ownerReferralAudit.body.includes('"reclassifiedMinor":10')
     || !ownerReferralAudit.body.includes('"transactionReferral":10')
-    || !ownerReferralAudit.body.includes('"referralTree":0')) {
-    throw new Error("Owner referral settlement audit did not report exact component conservation: " + ownerReferralAudit.body.slice(0, 1400));
+    || !ownerReferralAudit.body.includes('"referralTree":0')
+    || !ownerReferralAudit.body.includes('"beneficiary_merchant_id":"rpc-merchant-a"')
+    || !ownerReferralAudit.body.includes('"referred_to_merchant_id":"rpc-merchant-b"')
+    || !ownerReferralAudit.body.includes('"beneficiary_merchant_id":"rpc-merchant-b"')
+    || !ownerReferralAudit.body.includes('"referred_to_merchant_id":"rpc-merchant-c"')
+    || !ownerReferralAudit.body.includes('"amount_minor":5')
+    || !ownerReferralAudit.body.includes('"status":"held"')) {
+    throw new Error("Owner referral settlement audit did not report the exact A-to-B-to-C horizontal beneficiaries, held amounts, and component conservation: " + ownerReferralAudit.body.slice(0, 1800));
   }
   const multiHopAuditStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
