@@ -93,8 +93,7 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_reversal_guard
 BEFORE INSERT ON budget_surplus_correction_reversal_entries
 WHEN NOT EXISTS (
-  SELECT 1
-  FROM budget_surplus_correction_cases c
+  SELECT 1 FROM budget_surplus_correction_cases c
   JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
   WHERE c.id=NEW.case_id
     AND c.source_kind=NEW.source_kind
@@ -103,7 +102,16 @@ WHEN NOT EXISTS (
     AND c.component_key=NEW.component_key
     AND c.currency=NEW.currency
     AND c.correction_amount_text=NEW.amount_text
-    AND NEW.amount_text=c.correction_amount_text
+)
+OR EXISTS (
+  SELECT 1
+  FROM budget_surplus_correction_cases c
+  WHERE c.id=NEW.case_id
+    AND c.source_kind=NEW.source_kind
+    AND c.source_entry_id=NEW.source_entry_id
+    AND c.allocation_id=NEW.allocation_id
+    AND c.component_key=NEW.component_key
+    AND c.currency=NEW.currency
     AND (
       WITH RECURSIVE
       items AS (
