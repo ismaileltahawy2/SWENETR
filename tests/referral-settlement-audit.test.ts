@@ -16,7 +16,9 @@ test("held referral settlement audit reconciles both components without mixing t
   expect(reconcileHeldReferralSettlement(valid)).toEqual({
     conserved: true,
     reclassifiedMinor: 400,
-    byComponent: { referralTree: 120, transactionReferral: 280 },
+    heldMinor: 0,
+    totalAccountedMinor: 400,
+    byComponent: { referralTree: 120, transactionReferral: 280, heldVertical: 0 },
   });
 });
 
@@ -78,4 +80,22 @@ test("held referral settlement audit rejects unknown component identities", () =
       { component_key: "other" as unknown as "referral_tree", amount_minor: 400 },
     ],
   })).toBeNull();
+});
+
+
+test("held vertical pool is separately accounted while horizontal referral is fully reclassified", () => {
+  const result = reconcileHeldReferralSettlement({
+    expectedReferralShareMinor: 400,
+    expectedReferralTreeShareMinor: 200,
+    expectedTransactionReferralShareMinor: 200,
+    reserve: { amount_minor: 400, status: "reserved" },
+    reclassifications: [{ component_key: "transaction_referral", amount_minor: 200 }],
+    heldComponents: [{ component_key: "referral_tree", amount_minor: 200, reason: "unverified_ancestry" }],
+    treeRewards: [],
+    transactionRewards: [{ status: "held" }],
+  });
+  expect(result).toEqual({
+    conserved: true, reclassifiedMinor: 200, heldMinor: 200, totalAccountedMinor: 400,
+    byComponent: { referralTree: 0, transactionReferral: 200, heldVertical: 200 },
+  });
 });
