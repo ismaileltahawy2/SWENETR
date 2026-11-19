@@ -7042,3 +7042,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Tightened both approval replay paths. A replay is successful only if the persisted approval, approver identity/reason/idempotency key, exact source kind/entry/allocation/component/currency/amount, reversal row, and terminal event all match the case snapshot.
 - Extended focused migration tests with TAHAWY over-cap after a 39-digit full reversal, approval-before-request rejection, and immutability checks for correction cases, approvals, reversals, and lifecycle events.
 - Bun suite, full ordered D1 migration chain, authenticated Worker/RPC integration, and true D1 concurrency/rollback remain NOT EXECUTED. No live financial correction, production migration, wallet credit, payout, transfer, merge, or deployment occurred.
+
+- Additional lifecycle invariant: migration 0256 now requires the exact independent `approved` event before a reversal row can be inserted, not merely the approval record. The test fixture covers rejection of reversal-before-approved-event ordering. Owner UI now distinguishes confirmed approval from a failed follow-up ledger refresh.
