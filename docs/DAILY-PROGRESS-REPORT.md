@@ -1795,3 +1795,9 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 
 - Tightened the maximum stockout-route attribution case: the supported four-hop chain (original merchant plus three reroutes) credits exactly its four origin merchants and excludes the final receiving/executing merchant; a fifth hop remains rejected.
 - Commit: `b255b51`. Test authored, not executed.
+
+
+## 2026-11-19 — Referral tree version test naming
+
+- Clarified the attribution planner test names: V1 is the final 1:2:4 root-to-nearest policy; V2 is the retained historical 4:2:1 snapshot algorithm. Numeric assertions remain unchanged.
+- Commit: `e67bff0`. Test authored, not executed.
