@@ -7094,3 +7094,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Tightened requester status display: the status reader now joins the independent approval and matching terminal event before returning a reversal ID/amount. An approval plus an uncompleted reversal row is shown as still under review, with no completed reversal amount exposed.
 
 - Added migration `0260_budget_surplus_source_no_replace_guards.sql` to block `INSERT OR REPLACE` against original cash and TAHAWY surplus source rows. Guards cover the primary ID, idempotency key, and each table's allocation/component uniqueness identity. This closes the replacement path that could bypass existing update/delete immutability triggers. Added regression assertions that original amounts remain unchanged and D1 smoke checks for both source no-replace triggers.
+
+- Isolated Python SQLite check also confirmed both original source no-replace guards reject `INSERT OR REPLACE` for cash (ID/allocation-bucket identity) and TAHAWY (ID/allocation-component-reason identity). This validates the guard predicate shape only; full migration/Bun/D1 execution remains pending.
