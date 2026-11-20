@@ -1770,28 +1770,54 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
   const verifiedAt = data.status === "verified";
   const reviewEventId = uuid();
-  let results;
+  let batchAcknowledged = true;
   try {
-    results = await db.batch([
+    await db.batch([
       db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
         .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
       db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
         .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note),
-      // Conditional writes can affect zero rows without aborting a D1 batch.
-      // A NULL note deliberately violates NOT NULL unless this exact review event exists,
-      // forcing the status change and audit evidence to commit or roll back together.
+      // A missing audit row deliberately violates NOT NULL, keeping the state
+      // transition and its independent review evidence atomic.
       db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
         .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
     ]);
   } catch {
-    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
+    // The D1 batch may have committed while its acknowledgement was lost.
+    batchAcknowledged = false;
   }
-  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
-    return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
+
+  let evidence: {
+    id:string; verification_status:string; verified_at:string|null;
+    matching_event_count:number;
+  } | null;
+  try {
+    evidence = await db.prepare(
+      `SELECT c.id,c.verification_status,c.verified_at,
+        (SELECT COUNT(*) FROM canonical_product_identity_events e
+         WHERE e.id=? AND e.canonical_product_id=c.id AND e.actor_user_id=?
+           AND e.previous_status=? AND e.new_status=? AND e.note=?) AS matching_event_count
+       FROM canonical_product_identities c WHERE c.id=?`,
+    ).bind(reviewEventId,actor.id,identity.verification_status,data.status,data.note,data.identityId)
+      .first<{id:string;verification_status:string;verified_at:string|null;matching_event_count:number}>();
+  } catch {
+    return { ok: false as const, message: "تعذر تأكيد نتيجة مراجعة الهوية من قاعدة البيانات الأساسية. لا تكرر المراجعة قبل فحص سجل التدقيق." };
   }
+
+  const exactReview = !!evidence
+    && evidence.id === data.identityId
+    && evidence.verification_status === data.status
+    && evidence.matching_event_count === 1
+    && (verifiedAt ? !!evidence.verified_at : evidence.verified_at === null);
+  if (!exactReview) {
+    return { ok: false as const, message: batchAcknowledged
+      ? "لم يثبت تطابق حالة الهوية مع سجل التدقيق؛ لم يتم تأكيد المراجعة."
+      : "نتيجة المراجعة غير محسومة بعد فقدان تأكيد الكتابة؛ افحص سجل التدقيق قبل إعادة المحاولة." };
+  }
+
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
-    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." }
 });
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
