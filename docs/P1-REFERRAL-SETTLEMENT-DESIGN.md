@@ -1012,3 +1012,7 @@ Regression definitions now cover writer persistence/read-back and the fulfillmen
 ## 58. Compensation evidence binds the original settlement preparer (2026-11-20)
 
 The TAHAWY compensation source loader now includes the original V3 settlement preparer identity in the immutable compensation evidence snapshot for both cash-backed and cashless settlement lines. The snapshot therefore connects the claimant's source line and hold evidence to the owner identity that prepared the original plan. The attribution is nullable for historical settlement rows where the original preparer cannot be reconstructed; no identity is inferred or backfilled. This change does not alter claim eligibility, reserve balances, hold status, compensation approval authority, or payout boundaries.
+
+## 59. Cashless settlement header read-back completeness (2026-11-20)
+
+A source review found that the TAHAWY-only writer's canonical persisted header included `enrollment_id` in the database read but omitted it from the expected in-memory header used for exact JSON read-back comparison. This caused the header comparison to fail closed even when the settlement rows were otherwise correct. The writer now includes the enrollment identity in the expected header in the same field order as the read-back query. Regression assertions now verify the persisted preparer, hold, enrollment, committed status, and source pools. Runtime execution remains pending; do not mark this correction tested until the Bun writer and integration suites run on the exact branch head.
