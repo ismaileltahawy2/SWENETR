@@ -456,3 +456,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added `tests/referral-v3-replay-coordinator-boundary.test.ts` to lock fail-closed coordinator behavior: missing/duplicate enrollment cardinality is rejected before enrollment loading; V3 evidence must contain exactly one row with the allocation-derived evidence ID; and source-pool snapshot mismatch is rejected before the general commission-integrity reader can authorize a successful replay.
 - The coordinator's completed-order branch remains read-only: allocation creation and atomic batch execution remain after the branch, and the branch contains no SQL writes, statement execution, batch execution, or UUID creation.
 - Static source assertions passed for ten reader/coordinator/package checks. The reader stubs verify query construction and bindings, not SQLite execution; Bun, TypeScript, lint, and D1 integration remain unexecuted.
+
+## 48. V2 vertical replay identity and coordinator guards — 2026-11-20
+
+- Extended `tests/referral-v2-vertical-evidence.test.ts` with re-hashed tampering cases for embedded merchant, customer, order, and allocation identities. These cases ensure a valid SHA-256 digest alone cannot make a snapshot for another principal/order acceptable.
+- Added an exact SQL bind assertion for order, allocation, authenticated merchant, customer, tree rule, and distribution policy, including the fulfilled-order predicate and bounded duplicate detection.
+- Added `tests/referral-v2-replay-coordinator-boundary.test.ts` to verify V2 evidence is loaded only for V2-policy orders with no V3 enrollment, bound to the authenticated merchant and order customer, and rejected before route/financial replay validation when missing.
+- The completed-order branch remains read-only and continues to use the persisted immutable snapshot rather than reconstructing ancestry from live referral edges.
+- Static source assertions only; Bun execution, SQLite runtime execution of the new tests, TypeScript, lint, and D1 integration are not claimed as passed.
