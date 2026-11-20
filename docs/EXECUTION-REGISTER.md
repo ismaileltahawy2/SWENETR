@@ -7125,3 +7125,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Kept `registerAccount` in the compatibility façade because it atomically creates the account, session and verified referral ancestry. It moves only after the referral-domain command is implemented.
 - Kept `restockMerchantProduct` in commerce until the inventory context is implemented separately.
 - Static source/compatibility checks passed by direct file inspection. No Bun/TypeScript/build/Worker/D1 tests were run.
+
+## 2026-11-20 — Inventory command boundary
+
+- Extracted `restockMerchantProduct` into `src/lib/api/inventory.functions.ts` and retained its compatibility export from `commerce.functions.ts`.
+- Preserved authorization, stock ownership/state guards, exact idempotency replay semantics, atomic stock/event batch, and concurrent retry readback.
+- Classification: CODED / NOT TESTED.
