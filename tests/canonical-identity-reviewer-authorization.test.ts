@@ -50,17 +50,22 @@ test("adjudication endpoint checks candidate ownership and active reviewer grant
   expect(handler).not.toMatch(/\b(?:UPDATE|DELETE)\s+(?:products|orders|canonical_product_identities)\b/i);
 });
 
-test("reviewer grant/revoke insert acknowledgement is reconciled by immutable event ID", () => {
+test("reviewer grant/revoke writes reconcile ambiguous acknowledgements by caller idempotency key", () => {
   const handler = bodyOf("setCanonicalIdentityReviewerAuthorization");
-  expect(handler).toContain("Verify by immutable event ID");
-  expect(handler).toContain("WHERE id=?");
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE idempotency_key=?");
   expect(handler).toContain("saved.actor_admin_user_id !== actor.id");
   expect(handler).toContain("saved.reason !== data.reason");
+  expect(handler).toContain("replayed: saved.id !== eventId");
 });
 
-test("adjudication ambiguous insert acknowledgement is reconciled by immutable ID", () => {
+test("adjudication writes reconcile ambiguous acknowledgements by caller idempotency key", () => {
   const handler = bodyOf("adjudicateCanonicalProductIdentityDuplicate");
-  expect(handler).toContain("Resolve ambiguous acknowledgements");
-  expect(handler).toContain("WHERE id=?");
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE idempotency_key=?");
   expect(handler).toContain("saved.rationale !== data.rationale");
+  expect(handler).toContain("replayed: saved.id !== adjudicationId");
+  expect(handler.indexOf("WHERE idempotency_key=?")).toBeLessThan(
+    handler.indexOf("FROM canonical_identity_active_reviewers"),
+  );
 });
