@@ -28,7 +28,7 @@ describe("customer-owned order history boundary", () => {
   });
 
   test("exports the query and renders history only in the customer account journey", () => {
-    expect(exports).toContain('export { getMyOrders } from "./customer-orders.functions"');
+    expect(exports).toContain('export { getMyOrders, getMyOrderDetails } from "./customer-orders.functions"');
     expect(account).toContain("getMyOrders()");
     expect(account).toContain("setOrders(history.orders)");
     expect(account).toContain("customer-order-history-title");
@@ -44,4 +44,32 @@ describe("customer-owned order history boundary", () => {
     expect(commerceApi).not.toContain('role: z.enum(["customer", "merchant", "supplier"])');
   });
 
+
+  test("customer order detail is owner-scoped and exposes only customer-safe lifecycle events", () => {
+    const start = api.indexOf("export const getMyOrderDetails");
+    const handler = api.slice(start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(handler).toContain('.validator(z.object({ orderId: z.string().trim().min(1).max(120) }))');
+    expect(handler).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
+    expect(handler).toContain(".bind(data.orderId, actor.id)");
+    expect(handler).toContain("LEFT JOIN products p");
+    expect(handler).toContain("event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+    expect(handler).toContain("ORDER BY created_at ASC, id ASC");
+    expect(handler).toContain("LIMIT 20");
+    expect(handler).not.toContain("customer_phone");
+    expect(handler).not.toContain("delivery_address");
+    expect(handler).not.toContain("actor_user_id");
+    expect(handler).not.toContain("event.note");
+    expect(handler).not.toMatch(/INSERT INTO|UPDATE orders|DELETE FROM/i);
+  });
+
+  test("account renders order details and a read-only lifecycle timeline without customer cancellation", () => {
+    expect(account).toContain("getMyOrderDetails({ data: { orderId } })");
+    expect(account).toContain("orderDetails[order.id].events.map");
+    expect(account).toContain("aria-expanded={expandedOrderId === order.id}");
+    expect(account).toContain("التسلسل الزمني");
+    expect(account).toContain("لا ينفذ هذا العرض أي تغيير على الطلب");
+    expect(account).not.toContain("cancelMyOrder");
+    expect(account).not.toContain("إلغاء الطلب الآن");
+  });
 });
