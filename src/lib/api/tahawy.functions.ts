@@ -459,7 +459,7 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
     }>();
     const cases: Array<{
       id:string;claimEntryId:string;sourceEntitlementType:string;sourceEntitlementId:string;
-      beneficiaryUserId:string;sourceSettlementId:string;enrollmentId:string;amountMinor:string;
+      beneficiaryUserId:string;sourceSettlementId:string;enrollmentId:string;holdId:string;holdLineId:string;amountMinor:string;
       amountTahawy:string;sourceCurrency:string;sourceMinorDigits:number;
       sourceMechanismMinor:string|null;sourceMechanismTahawy:string;reasonCode:string;
       settlementPreparedByUserId:string|null;evidenceSnapshotSha256:string;createdAt:string;
