@@ -87,7 +87,7 @@ function AccountPage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAccount(), getMyDisplayCurrencyPreference(), getMyOrders()])
+    void Promise.all([getAccount(), getMyDisplayCurrencyPreference(), getMyOrders().catch(() => ({ ok: false as const, message: "تعذر تحميل سجل الطلبات. حاول مرة أخرى.", orders: [] as CustomerOrder[] }))])
       .then(([account, preference, history]) => {
         if (!active) return;
         if (!account.user) {
@@ -234,6 +234,11 @@ function AccountPage() {
                   && (order.buyer_commission_minor ?? 0) >= 0
                   ? formatMerchantListedPrice(order.buyer_commission_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
                   : null;
+                const buyerPayableLabel = order.commission_snapshot_required === 1
+                  && Number.isSafeInteger(order.buyer_payable_total_minor)
+                  && (order.buyer_payable_total_minor ?? 0) > 0
+                  ? formatMerchantListedPrice(order.buyer_payable_total_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  : null;
                 return (
                   <article key={order.id} className="sw-order-history-item">
                     <div className="sw-console-top">
@@ -246,6 +251,9 @@ function AccountPage() {
                     <p className="sw-form-foot">{t("إجمالي سعر التاجر", "Merchant-listed total")}: {totalLabel}</p>
                     {commissionLabel !== null && (
                       <p className="sw-form-foot">{t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
+                    )}
+                    {buyerPayableLabel !== null && (
+                      <p className="sw-form-foot">{t("إجمالي ما كان مستحقًا من المشتري عند إنشاء الطلب", "Buyer payable total at order creation")}: {buyerPayableLabel}</p>
                     )}
                   </article>
                 );
