@@ -393,3 +393,39 @@ printf '%s' "$CORRECTION_VIEW_SQL" | grep -Fq "MAX(latest.audit_sequence)" || {
   echo "D1 smoke check failed: effective balance must use only the latest audit decision" >&2
   exit 1
 }
+# Narrow AI workload identity and delegation schema checks. These assert
+# persistence/guard presence only; they do not enable credential authentication
+# or dispatch any agent task.
+for TABLE in ai_service_principals ai_service_principal_status_events ai_service_principal_credentials ai_service_credential_revocations ai_delegation_grants ai_delegation_grant_revocations; do
+  IDENTITY_TABLE_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$IDENTITY_TABLE_CHECK"
+  printf '%s' "$IDENTITY_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: AI identity table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for VIEW in ai_active_service_principals ai_active_service_credentials ai_active_delegation_grants; do
+  IDENTITY_VIEW_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='$VIEW';")"
+  printf '%s\\n' "$IDENTITY_VIEW_CHECK"
+  printf '%s' "$IDENTITY_VIEW_CHECK" | grep -Fq "$VIEW" || {
+    echo "D1 smoke check failed: AI identity view $VIEW is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_ai_service_principal_no_update trg_ai_service_principal_no_delete trg_ai_service_principal_status_sequence trg_ai_service_principal_revoked_is_terminal trg_ai_service_principal_status_no_update trg_ai_service_principal_status_no_delete trg_ai_service_credential_requires_active_principal trg_ai_service_credential_no_update trg_ai_service_credential_no_delete trg_ai_service_credential_revocation_no_update trg_ai_service_credential_revocation_no_delete trg_ai_delegation_grant_task_identity trg_ai_delegation_grant_parent_scope trg_ai_delegation_grants_no_update trg_ai_delegation_grants_no_delete trg_ai_delegation_revocation_no_update trg_ai_delegation_revocation_no_delete; do
+  IDENTITY_TRIGGER_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$IDENTITY_TRIGGER_CHECK"
+  printf '%s' "$IDENTITY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: AI identity guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+DELEGATION_VIEW_SQL="$(wrangler_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='ai_active_delegation_grants';")"
+printf '%s\\n' "$DELEGATION_VIEW_SQL"
+printf '%s' "$DELEGATION_VIEW_SQL" | grep -Fq 'ai_delegation_grant_revocations' || {
+  echo "D1 smoke check failed: active delegation view must exclude revoked grants" >&2
+  exit 1
+}
