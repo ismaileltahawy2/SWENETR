@@ -96,12 +96,43 @@ test("rejects duplicate beneficiaries even when their product identity matches",
 });
 
 
-test("rejects an empty Association replay when the immutable allocation has a positive TAHAWY pool", () => {
+test("accepts a no-eligible-merchants replay only when the full TAHAWY pool is in confirmed-unearned surplus", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
-    associationTahawy: 11n,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "confirmed_unearned",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-no-eligible",
+    }],
+    minorRewardRows: [],
+  })).toBe(true);
+});
+
+test("rejects a positive no-recipient Association pool when its TAHAWY surplus evidence is missing", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
     rewardRows: [],
     surplusRows: [],
     minorRewardRows: [],
   })).toBe(false);
+});
+
+test("accepts a sub-unit per-recipient pool only when the entire TAHAWY amount is the exact floor remainder", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationTahawy: 1n,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "1",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [
+      { merchant_id: "merchant-a", matched_product_id: "product-x" },
+      { merchant_id: "merchant-b", matched_product_id: "product-x" },
+    ],
+  })).toBe(true);
 });
