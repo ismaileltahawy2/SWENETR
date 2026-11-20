@@ -1021,3 +1021,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Decisions and rationales are append-only and read back; no product/order/identity merge or reassignment.
 
 **Verification:** static tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Reviewer provisioning is explicit; G-04 remains OPEN.
+
+
+## 43. Duplicate identity impact inventory read model
+
+**Source ref:** `migrations/0215_canonical_identity_duplicate_impact_inventory.sql`; `src/lib/api/commerce.functions.ts:getCanonicalProductIdentityDuplicateImpactQueue`; `tests/canonical-identity-duplicate-impact-inventory.test.ts`.
+
+- Read-only impact counts for products/orders on both identity sides, canonical keys, verification state, lifecycle, and latest adjudication.
+- Owner-admin or active independent reviewers only; bounded to 100 rows.
+- Excludes customer name, phone, address, and email fields.
+- No identity merge, product/order reassignment, route rewrite, commission rewrite, or historical snapshot mutation.
+
+**Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
