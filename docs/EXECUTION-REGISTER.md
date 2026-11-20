@@ -7116,3 +7116,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Commits: `943395a8e83f079235ec42fedca95a1e51f6640f` (new server context), `6c76838a9173d275074a4446026256b928a6a84c` (commerce API integration).
 - Classification: **CODED / NOT TESTED**. No claim of TypeScript, Bun, Worker, D1, or browser verification. No database, customer, financial, or production state changed.
 - Next implementation slice: identity API operations, keeping registration/referral ancestry writes behind an explicit referral-domain command; then product/store and inventory service boundaries.
+
+## 2026-11-20 — Identity and product/store implementation slices
+
+- Extracted identity transport operations (`loginAccount`, `logoutAccount`, `getAccount`) into `src/lib/api/identity.functions.ts`; retained named compatibility exports from `commerce.functions.ts`.
+- Extracted shared request-security primitives (`requestIp`, `digestKey`, `incrementRateLimit`, `passwordHash`) into `src/lib/server/request-security.server.ts` and updated commerce to import them.
+- Extracted product/store operations (`listProducts`, `createProduct`, `deleteMerchantProduct`) into `src/lib/api/product.functions.ts`; retained named compatibility exports from `commerce.functions.ts`.
+- Kept `registerAccount` in the compatibility façade because it atomically creates the account, session and verified referral ancestry. It moves only after the referral-domain command is implemented.
+- Kept `restockMerchantProduct` in commerce until the inventory context is implemented separately.
+- Static source/compatibility checks passed by direct file inspection. No Bun/TypeScript/build/Worker/D1 tests were run.
