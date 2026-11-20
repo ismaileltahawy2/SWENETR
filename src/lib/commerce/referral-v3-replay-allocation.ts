@@ -63,3 +63,31 @@ export function resolveReferralV3ReplaySourcePools(
     transactionReferralShareTahawy: enrollment.horizontal_source_pool_tahawy,
   };
 }
+
+
+export type ReferralV3ReplayAllocationSnapshot = {
+  referral_tree_share_minor: number;
+  transaction_referral_share_minor: number;
+  referral_tree_share_tahawy: string;
+  transaction_referral_share_tahawy: string;
+};
+
+/**
+ * Resolve immutable V3 source pools and require the allocation row to preserve
+ * the same source-pool values. A mismatch is a replay-integrity failure.
+ */
+export function resolveAndValidateReferralV3ReplayAllocation(
+  enrollment: ReferralV3ReplayEnrollment,
+  expected: ReferralV3ReplayExpectedSourcePools,
+  allocation: ReferralV3ReplayAllocationSnapshot,
+): ReturnType<typeof resolveReferralV3ReplaySourcePools> {
+  const pools = resolveReferralV3ReplaySourcePools(enrollment, expected);
+  if (!pools
+    || allocation.referral_tree_share_minor !== pools.referralTreeShareMinor
+    || allocation.transaction_referral_share_minor !== pools.transactionReferralShareMinor
+    || allocation.referral_tree_share_tahawy !== pools.referralTreeShareTahawy
+    || allocation.transaction_referral_share_tahawy !== pools.transactionReferralShareTahawy) {
+    return null;
+  }
+  return pools;
+}
