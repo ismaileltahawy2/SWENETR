@@ -7406,3 +7406,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI remain unverified.
 - Exact row identity is also checked: settlement allocation/currency must match the allocation snapshot, and every reclassification must carry the same allocation, reserve and currency with a positive amount.
 - Replay validation also checks nonblank settlement/reclassification idempotency and attribution identifiers and the allowed component-to-destination mapping.
+- Association destination replay checks cover cash reward ownership/order/currency/held state, allowed cash-surplus reasons, and TAHAWY reward/surplus canonical decimal and currency/rule/held-state metadata.
