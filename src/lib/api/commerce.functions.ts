@@ -3346,10 +3346,16 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
       if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
 
       const adjudicationId = uuid();
-      await db.prepare(
-        `INSERT INTO canonical_product_identity_duplicate_adjudications
-          (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)`,
-      ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale).run();
+      // Resolve ambiguous acknowledgements by reading the generated immutable ID
+      // from the first-primary database before reporting failure.
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_product_identity_duplicate_adjudications
+            (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)`,
+        ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale).run();
+      } catch {
+        // Continue to exact readback; a thrown acknowledgement may follow commit.
+      }
       const saved = await db.prepare(
         `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
          FROM canonical_product_identity_duplicate_adjudications WHERE id=?`,
