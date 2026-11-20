@@ -817,6 +817,7 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     ["assoc-dup-admin", "customer"],
     ["assoc-dup-submitter", "customer"],
     ["assoc-dup-reviewer", "customer"],
+    ["assoc-dup-reviewer-two", "customer"],
     ["assoc-dup-seller", "merchant"],
     ["assoc-dup-merchant-one", "merchant"],
     ["assoc-dup-merchant-two", "merchant"],
@@ -862,6 +863,9 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
   ).run("assoc-dup-reviewer-grant", "assoc-dup-reviewer", "assoc-dup-admin", "Independent reviewer authority granted");
   db.query(
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
+  ).run("assoc-dup-reviewer-two-grant", "assoc-dup-reviewer-two", "assoc-dup-admin", "Second independent reviewer authority granted");
+  db.query(
     "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'duplicate_confirmed',?)",
   ).run("assoc-dup-confirmed", "assoc-dup-candidate", "assoc-dup-reviewer", "The identity records describe the same canonical product specification");
 
@@ -873,10 +877,25 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
   ).run("assoc-dup-surplus", "assoc-dup-allocation", 5, "assoc-dup:association-surplus")).toThrow(/confirmed duplicate hold/);
 
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'insufficient_evidence',?)",
+  ).run("assoc-dup-insufficient", "assoc-dup-candidate", "assoc-dup-reviewer-two", "The available evidence is insufficient to determine whether these identities match");
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/confirmed duplicate hold/);
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'not_duplicate',?)",
+  ).run("assoc-dup-not-duplicate", "assoc-dup-candidate", "assoc-dup-reviewer-two", "Independent review found that the identity specifications are not identical");
+  db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
+
+
   expect(db.query("SELECT status,amount_minor FROM association_pool_rewards WHERE id='assoc-dup-existing-reward'").get())
     .toEqual({ status: "held", amount_minor: 5 });
   expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='assoc-dup-allocation'").get())
-    .toEqual({ count: 1 });
+    .toEqual({ count: 2 });
   expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
     .toEqual({ count: 0 });
 });
