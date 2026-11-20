@@ -7373,7 +7373,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 ## Cancellation/fulfillment race replay integrity — 2026-11-20
 
-- The disposable Worker RPC race test now retries whichever terminal transition won: cancellation replay must be rejected; fulfillment replay must pass the existing persisted-allocation integrity verifier.
+- The disposable Worker RPC race test now retries whichever terminal transition won: cancellation replay must be rejected; fulfillment replay must pass the existing persisted-allocation integrity verifier. A stale acceptance command is then replayed against the terminal order and must also be rejected before the final snapshot comparison.
 - Before/after D1 snapshots compare order state/events, stock, allocation/split, component accruals, reserves, referral and Association rewards, TAHAWY, Budget Surplus, settlement/reclassification and route evidence.
 - The fulfilled outcome is constrained to one allocation, one commission event, four distinct component accruals, and zero invalid accrual rows. The cancelled outcome must have no financial allocation artifacts.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; no local Bun/Worker/D1 execution or CI pass is claimed.
