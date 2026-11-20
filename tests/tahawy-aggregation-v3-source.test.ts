@@ -837,3 +837,41 @@ test("migration 0265 blocks cashless TAHAWY claims when the allocation has a ref
     db.close();
   }
 });
+
+
+test("migration 0265 exposes pre-existing TAHAWY-only claims that conflict with referral reserves", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY, account_user_id TEXT NOT NULL, entry_kind TEXT NOT NULL,
+        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_referral_v3_tahawy_only_settlement_lines (
+        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_referral_v3_tahawy_only_settlements (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_reserves (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL,
+        status TEXT NOT NULL, amount_minor INTEGER NOT NULL
+      );
+      INSERT INTO commission_referral_v3_tahawy_only_settlements VALUES ('legacy-settlement','legacy-allocation');
+      INSERT INTO commission_referral_v3_tahawy_only_settlement_lines VALUES ('legacy-line','legacy-settlement');
+      INSERT INTO commission_reserves VALUES ('legacy-referral-reserve','legacy-allocation','referral','reserved',700);
+      INSERT INTO tahawy_aggregation_book_entries VALUES (
+        'legacy-cashless-claim','beneficiary','claim',
+        'referral_v3_tahawy_only_settlement_line','legacy-line'
+      );
+    `);
+    db.exec(readFileSync(new URL("../migrations/0265_tahawy_only_claim_requires_cashless_allocation.sql", import.meta.url).pathname, "utf8"));
+    expect(db.query("SELECT claim_entry_id,allocation_id,reserve_id,reserve_status,reserve_amount_minor FROM tahawy_only_claim_referral_reserve_conflicts").all())
+      .toEqual([{
+        claim_entry_id: "legacy-cashless-claim", allocation_id: "legacy-allocation",
+        reserve_id: "legacy-referral-reserve", reserve_status: "reserved", reserve_amount_minor: 700,
+      }]);
+  } finally {
+    db.close();
+  }
+});
