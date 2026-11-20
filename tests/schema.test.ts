@@ -871,18 +871,18 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
 
   expect(() => db.query(
     "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
-  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/confirmed duplicate hold/);
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
 
   expect(() => db.query(
     "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
-  ).run("assoc-dup-surplus", "assoc-dup-allocation", 5, "assoc-dup:association-surplus")).toThrow(/confirmed duplicate hold/);
+  ).run("assoc-dup-surplus", "assoc-dup-allocation", 5, "assoc-dup:association-surplus")).toThrow(/unresolved identity review hold/);
 
   db.query(
     "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'insufficient_evidence',?)",
   ).run("assoc-dup-insufficient", "assoc-dup-candidate", "assoc-dup-reviewer-two", "The available evidence is insufficient to determine whether these identities match");
   expect(() => db.query(
     "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
-  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/confirmed duplicate hold/);
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
 
   db.query(
     "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'not_duplicate',?)",
