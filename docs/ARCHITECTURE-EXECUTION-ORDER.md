@@ -1501,3 +1501,7 @@ The cash-backed and cashless V3 compensation-source loader now snapshots the ori
 ### Cashless settlement read-back defect correction — 2026-11-20
 
 The TAHAWY-only settlement writer's read-back query returned `enrollment_id`, but its expected header omitted that field. Since the writer compares the exact ordered persisted header against the expected header, this mismatch made successful cashless persistence appear unverified. The expected header now contains `enrollment_id` in the same order as the query. Regression fixtures assert the preparer, hold, enrollment, status and source pools. This is CODED / SOURCE-INSPECTED; Bun runtime verification remains outstanding.
+
+### Owner TAHAWY compensation review — 2026-11-20
+
+The TAHAWY compensation flow now has an owner-only bounded review queue and a /developer approval surface. Queue reads are private/no-store and revalidate each case's current source snapshot before display. Approval requires a written reason and typed phrase; the same reason and evidence digest are persisted in approved/completed events and checked on idempotent replay. Migration 0264 enforces those conditions in SQLite. The flow remains a linked reversal plus exact source return ledger only; reserve/hold release, payout, live-currency movement, and issuance remain disabled. Source and test definitions are committed; only the isolated migration micro-test (5/5) has executed. Bun and full-chain verification remain open.
