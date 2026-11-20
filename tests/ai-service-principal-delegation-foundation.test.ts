@@ -140,7 +140,7 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
-  test("rejects stale parent versions, policy/correlation mismatch and execute delegation", () => {
+  test("rejects stale parent versions and mode escalation", () => {
     const db = createDatabase();
     try {
       seedRoot(db);
@@ -195,9 +195,11 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
       });
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
         .toEqual({ count: 2 });
+      const alternateChildTaskId = "88888888-8888-4888-8888-888888888888";
+      insertTask(db, { taskId: alternateChildTaskId, parentTaskId: childTaskId, agentId: "worker-agent" });
       expect(() => insertGrant(db, {
         grantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-        parentTaskId: childTaskId, childTaskId: nestedTaskId,
+        parentTaskId: childTaskId, childTaskId: alternateChildTaskId,
         delegatedByAgentId: "order-specialist", delegateAgentId: "worker-agent",
         delegatedByPrincipalId: "workload-specialist", delegatePrincipalId: "workload-worker",
         requesterId: "other-requester",
