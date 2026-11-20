@@ -1136,3 +1136,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Follow-up hardening: migration 0264 now binds the completed event to the exact reversal row and exact complete set of source-return row IDs. Ten isolated SQLite trigger micro-cases passed (eight rejected invalid states, two accepted valid lifecycle events); Bun and full migration-chain tests remain unexecuted.
 
 - Owner UI retry safety: an ambiguous approval response now locks the action until a fresh successful queue read; the same idempotency key and approval reason are retained for any permitted retry.
+
+- Corrected the cashless compensation evidence object so settlement, hold, and hold-line are separate sibling sections; the owner queue now explicitly revalidates hold and hold-line IDs and displays both source mechanisms and exact hold identities.
