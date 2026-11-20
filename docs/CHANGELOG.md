@@ -1,3 +1,10 @@
+## 2026-11-20 — Customer order-detail timeline
+
+- Added a customer-owned detail query and on-demand `/account` timeline for created, accepted, fulfilled and cancelled lifecycle events.
+- The order ID is not treated as authority: the query enforces exact customer ownership from the authenticated session. Private contact fields, internal audit events, actor IDs and event notes are omitted; event output is capped at 20.
+- The detail view is read-only. Customer cancellation remains unavailable until its authorization and inventory-restoration policy is explicitly implemented and verified.
+- Source-boundary regressions added; runtime/Bun/TypeScript/Worker/D1 validation remains pending.
+
 ## 2026-11-20 — Supplier registration gated pending onboarding
 
 - Supplier remains part of the target product vision, but registration is now visibly marked as planned and disabled until business verification and a supplier workspace exist.
