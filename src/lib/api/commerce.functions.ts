@@ -9,7 +9,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { assessOrderPlacementReplay, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay, isCompleteOrderAcceptanceReadback, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -1470,20 +1470,64 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       return { ok: true as const, settlementPending: false as const, settlement: settlementResult, message: "تم إتمام الطلب وتثبيت العمولة وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
     }
+    const readAcceptanceEvidence = () => db.prepare(
+      `SELECT o.status,
+              (SELECT COUNT(*) FROM order_events e
+               WHERE e.order_id=o.id AND e.event_type='accepted') AS acceptance_event_count,
+              EXISTS (SELECT 1 FROM order_events e
+                      WHERE e.order_id=o.id AND e.event_type='accepted'
+                        AND e.actor_user_id=?) AS has_exact_acceptance_event
+       FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+    ).bind(user.id,data.orderId,user.id).first<{
+      status:string; acceptance_event_count:number; has_exact_acceptance_event:number;
+    }>();
+    const priorAcceptance = await readAcceptanceEvidence();
+    if (priorAcceptance?.status === "accepted") {
+      if (isCompleteOrderAcceptanceReadback(priorAcceptance)) {
+        return { ok: true as const, repeated: true as const,
+          message: "الطلب مقبول بالفعل، وتم التحقق من سجل القبول؛ لم يُنشأ حدث قبول إضافي." };
+      }
+      return { ok: false as const,
+        message: "الطلب مسجل كمقبول لكن سجل القبول غير مكتمل أو غير مطابق؛ يلزم مراجعته قبل أي إجراء آخر." };
+    }
+
     const acceptanceEventId = uuid();
-    let results;
-    try {
-      results = await db.batch([
+    const batchOutcome = await executeD1BatchWithReadback(
+      () => db.batch([
         db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(acceptanceEventId,data.orderId,data.status,eventNote,user.id),
-        // Conditional inserts can silently affect zero rows. Require the exact accepted
-        // event and state so an audit-event failure rolls the state transition back.
+        // A missing or duplicate event makes the guard insert violate order_events.order_id NOT NULL,
+        // rolling back the state change and event in the same atomic batch.
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'acceptance_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='accepted')=1 AND o.id=? AND o.merchant_id=? AND o.status='accepted')").bind(uuid(),user.id,acceptanceEventId,user.id,data.orderId,user.id)
-      ]);
-    } catch {
-      return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
+      ]),
+      readAcceptanceEvidence,
+    );
+    if (batchOutcome.kind === "unavailable") {
+      return { ok: false as const,
+        message: "تعذر تأكيد نتيجة القبول من السجل الأساسي؛ راجع حالة الطلب قبل إعادة المحاولة." };
     }
-    result = results[0];
+    if (batchOutcome.kind === "readback") {
+      if (isCompleteOrderAcceptanceReadback(batchOutcome.value)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم تأكيد القبول وسجل التدقيق بعد فقدان تأكيد العملية." };
+      }
+      return { ok: false as const,
+        message: "لم يثبت اكتمال القبول في السجل الأساسي؛ راجع حالة الطلب قبل إعادة المحاولة." };
+    }
+    result = batchOutcome.value[0];
+    if (!result?.meta?.changes) {
+      const evidence = await readAcceptanceEvidence();
+      if (isCompleteOrderAcceptanceReadback(evidence)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم التحقق من قبول الطلب وسجل التدقيق بعد طلب متزامن." };
+      }
+      return { ok: false as const,
+        message: "لم يتم تحديث الطلب؛ لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+    }
+    if (!batchOutcome.value[1]?.meta?.changes) {
+      return { ok: false as const,
+        message: "لم يُثبت حدث القبول رغم تحديث الحالة؛ يلزم التحقق من سجل الطلب." };
+    }
   }
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
   return { ok: true as const };
