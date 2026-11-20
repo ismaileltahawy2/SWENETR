@@ -1,0 +1,94 @@
+import { expect, test } from "bun:test";
+import { buildAssociationRewardStatementPlan } from "../src/lib/commerce/association-reward-statement-plan";
+
+function buildPlan(input: {
+  associationPoolMinor: number;
+  associationPoolTahawy: bigint;
+  eligibleMerchantIds: string[];
+  rewards?: Array<{ merchantId: string; amountMinor: number }>;
+}) {
+  const prepared: Array<{ sql: string; values: unknown[] }> = [];
+  let id = 0;
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          const statement = { sql, values };
+          prepared.push(statement);
+          return statement;
+        },
+      };
+    },
+  };
+  const matchedProductByMerchant = new Map(input.eligibleMerchantIds.map((merchantId) => [merchantId, "canonical-product-listing"]));
+  const plan = buildAssociationRewardStatementPlan({
+    db,
+    allocationId: "allocation-association-plan",
+    orderId: "order-association-plan",
+    sellerMerchantId: "seller-association-plan",
+    canonicalProductId: "canonical-product",
+    currency: "EGP",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+    associationPoolMinor: input.associationPoolMinor,
+    associationPoolTahawy: input.associationPoolTahawy,
+    eligibleMerchantIds: input.eligibleMerchantIds,
+    rewards: input.rewards ?? [],
+    matchedProductByMerchant,
+    identityNeedsReview: false,
+    createId: () => "generated-" + (++id),
+  });
+  return { plan, prepared };
+}
+
+test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 25,
+    associationPoolTahawy: 2500n,
+    eligibleMerchantIds: [],
+  });
+  const surplus = prepared.find((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"));
+  expect(surplus?.values).toContain("2500");
+  expect(surplus?.values).toContain("confirmed_unearned");
+  expect(surplus?.values).toContain("budget-surplus-tahawy:allocation-association-plan:association-no-eligible");
+  expect(plan.associationRemainderTahawy).toBe(2500n);
+  expect(plan.associationRemainderReason).toBe("confirmed_unearned");
+  expect(plan.expectedTahawyRewardCount).toBe(0);
+});
+
+test("records the full pool as fractional remainder when the per-merchant TAHAWY base is zero", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 2,
+    associationPoolTahawy: 1n,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    rewards: [
+      { merchantId: "merchant-a", amountMinor: 1 },
+      { merchantId: "merchant-b", amountMinor: 1 },
+    ],
+  });
+  const surplus = prepared.find((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"));
+  expect(surplus?.values).toContain("1");
+  expect(surplus?.values).toContain("fractional_settlement_remainder");
+  expect(surplus?.values).toContain("budget-surplus-tahawy:allocation-association-plan:association-floor-remainder");
+  expect(plan.associationBaseTahawy).toBe(0n);
+  expect(plan.associationRemainderTahawy).toBe(1n);
+  expect(plan.associationRemainderReason).toBe("fractional_settlement_remainder");
+  expect(plan.expectedTahawyRewardCount).toBe(0);
+});
+
+test("records only the exact floor-division remainder when each eligible merchant receives a TAHAWY reward", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 2,
+    associationPoolTahawy: 11n,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    rewards: [
+      { merchantId: "merchant-a", amountMinor: 1 },
+      { merchantId: "merchant-b", amountMinor: 1 },
+    ],
+  });
+  const surplus = prepared.find((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"));
+  expect(surplus?.values).toContain("1");
+  expect(surplus?.values).toContain("fractional_settlement_remainder");
+  expect(plan.associationBaseTahawy).toBe(5n);
+  expect(plan.associationRemainderTahawy).toBe(1n);
+  expect(plan.expectedTahawyRewardCount).toBe(2);
+});
