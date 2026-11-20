@@ -136,3 +136,62 @@ test("accepts a sub-unit per-recipient pool only when the entire TAHAWY amount i
     ],
   })).toBe(true);
 });
+
+
+test("accepts a positive TAHAWY pool held for identity review when the Association reserve is explicit", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 25,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+  })).toBe(true);
+});
+
+test("rejects malformed or duplicated Association review-reserve evidence", () => {
+  const malformed = {
+    amount_minor: 25,
+    reason: "confirmed_unearned",
+    status: "reserved",
+  };
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [malformed],
+  })).toBe(false);
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [
+      { amount_minor: 25, reason: "held_for_review", status: "reserved" },
+      { amount_minor: 10, reason: "held_for_review", status: "reserved" },
+    ],
+  })).toBe(false);
+});
+
+test("does not accept an Association review reserve and a surplus disposition simultaneously", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "confirmed_unearned",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-no-eligible",
+    }],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 25,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+  })).toBe(false);
+});
