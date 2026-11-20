@@ -433,6 +433,18 @@ describe("Budget Surplus linked correction ledger", () => {
       .toEqual({ amount_minor: 500 });
   });
 
+  test("cash net view ignores a terminal reversal linked to a different source entry", () => {
+    request("cash-wrong-source-link","cash_minor","cash-source","500","200");
+    db.query("INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES ('cash-source-link-approval','cash-wrong-source-link','owner','independent approval for wrong source link regression','cash-source-link-approval-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-source-link-approved','cash-wrong-source-link','approved','owner')").run();
+    db.query("INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES ('cash-source-link-reversal','cash-wrong-source-link','cash_minor','cash-source','allocation-1','referral','EGP','200','cash-source-link-reversal-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-source-link-terminal','cash-wrong-source-link','reversed','owner')").run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversals_immutable").run();
+    db.query("UPDATE budget_surplus_correction_reversal_entries SET source_entry_id='different-source' WHERE case_id='cash-wrong-source-link'").run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 500 });
+  });
+
   test("TAHAWY pool cap ignores a terminal event attributed to someone other than the approver", () => {
     const full="100000000000000000000000000000000000000";
     request("tahawy-wrong-terminal-actor","tahawy","tahawy-source",full,"1");
@@ -452,6 +464,19 @@ describe("Budget Surplus linked correction ledger", () => {
     db.query("DROP TRIGGER trg_budget_surplus_correction_reversed_event_guard").run();
     db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-wrong-terminal-event','tahawy-wrong-terminal-actor','reversed','unrelated-actor')").run();
     expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-wrong-terminal-reward','allocation-1','1')").run())
+      .toThrow(/net surplus exceed the remaining allocation pool/);
+  });
+
+  test("TAHAWY pool cap ignores a terminal reversal linked to a different source entry", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-wrong-source-link","tahawy","tahawy-source",full,"1");
+    db.query("INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES ('tahawy-source-link-approval','tahawy-wrong-source-link','owner','independent approval for wrong source link regression','tahawy-source-link-approval-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-source-link-approved','tahawy-wrong-source-link','approved','owner')").run();
+    db.query("INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES ('tahawy-source-link-reversal','tahawy-wrong-source-link','tahawy','tahawy-source','allocation-1','association','EGP','1','tahawy-source-link-reversal-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-source-link-terminal','tahawy-wrong-source-link','reversed','owner')").run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversals_immutable").run();
+    db.query("UPDATE budget_surplus_correction_reversal_entries SET source_entry_id='different-source' WHERE case_id='tahawy-wrong-source-link'").run();
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-wrong-source-link-reward','allocation-1','1')").run())
       .toThrow(/net surplus exceed the remaining allocation pool/);
   });
 
