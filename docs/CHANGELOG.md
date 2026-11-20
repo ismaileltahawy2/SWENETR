@@ -1046,3 +1046,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Preserved the guarded order transition, one-time stock restoration, cancellation event, stockout journey cancellation event, and rollback sentinel in the same D1 batch. The command returns distinct committed / guarded-no-op / batch-failure outcomes so the legacy endpoint keeps its response semantics.
 - Fulfillment and commission/referral settlement remain in the existing orchestrator; they were deliberately not moved across the financial atomicity boundary.
 - Status: CODED / NOT TESTED. TypeScript, Bun, Worker/D1 runtime and CI acceptance remain outstanding. No order, inventory, ledger, or balance data was changed by this source edit.
+
+## 2026-11-20 — Atomic order acceptance command extraction
+
+- Added `src/lib/api/order-acceptance.functions.ts` for the guarded merchant acceptance transition.
+- Kept the order state update, accepted audit event, and exact state/event rollback sentinel in one D1 batch.
+- Preserved the legacy `updateOrderStatus` endpoint and its response semantics; cancellation and fulfillment remain separate paths.
+- Status: CODED / NOT TESTED. No business-policy or financial-settlement behavior changed.
