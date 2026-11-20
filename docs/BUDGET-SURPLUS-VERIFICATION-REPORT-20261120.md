@@ -157,3 +157,5 @@ These are authored tests, not observed runtime results.
 - Hardened all three requester idempotency/status expressions and the requester status endpoint join so a terminal event without an exact matching reversal row remains `approved` and exposes no reversal ID.
 - Extended the disposable Worker/RPC harness to corrupt the reversal amount after restoring the legitimate approver attribution; both idempotent replay and requester status must remain fail-closed. The harness change is authored only and has not been executed.
 - Code commits: API status hardening `1c9595d539c17f11b715d75b45666e95259892f2`; RPC regression `6af8bdb9ebaf1580c3e2249c896010b912743abf`. Bun/Worker/D1 runtime verification remains pending.
+
+- Final status-query alignment: the requester status `CASE` now derives `reversed` from the exact-match reversal row (`r.id`), not merely the presence of a terminal event. Follow-up API commit: `25f9392f2583338c504f100dca953b8c21683905`.
