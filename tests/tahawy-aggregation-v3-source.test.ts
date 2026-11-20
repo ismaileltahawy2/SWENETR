@@ -828,6 +828,11 @@ test("migration 0265 blocks cashless TAHAWY claims when the allocation has a ref
     expect(() => insertClaim()).toThrow(/requires an allocation with no referral cash reserve/);
     db.query("DELETE FROM commission_reserves WHERE id='reserve-referral'").run();
     expect(() => insertClaim()).not.toThrow();
+    expect(() => db.query("INSERT INTO commission_reserves VALUES ('reserve-late','allocation-cashless','referral')").run())
+      .toThrow(/cannot be added to an allocation with a TAHAWY-only aggregation claim/);
+    db.query("INSERT INTO commission_reserves VALUES ('reserve-other','allocation-cashless','other_bucket')").run();
+    expect(() => db.query("UPDATE commission_reserves SET bucket_key='referral' WHERE id='reserve-other'").run())
+      .toThrow(/cannot be assigned to an allocation with a TAHAWY-only aggregation claim/);
   } finally {
     db.close();
   }
