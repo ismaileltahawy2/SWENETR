@@ -158,7 +158,7 @@ OR NOT EXISTS (
     AND r.amount_minor=NEW.amount_minor
     AND r.currency=NEW.currency
     AND e.bucket_key=NEW.bucket_key
-    AND e.reason=NEW.reason_code
+    AND r.reason_code=NEW.reason_code
     AND e.amount_minor=NEW.amount_minor
     AND e.currency=NEW.currency
     AND e.allocation_id=NEW.allocation_id
