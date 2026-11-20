@@ -15,6 +15,7 @@ import {
   logoutAccount,
   markMyNotificationRead,
   updateOrderStatus,
+  updateMerchantProduct,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
 function listedPriceMinor(priceMinor: number): number {
@@ -65,6 +66,7 @@ function DashboardPage() {
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [scenarioPrice, setScenarioPrice] = useState("500");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
@@ -186,6 +188,39 @@ function DashboardPage() {
       }
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "تعذر تأكيد إضافة المخزون. أعد المحاولة بنفس البيانات.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function editProduct(e: FormEvent<HTMLFormElement>, productId: string) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const price = Number(form.get("price") || 0);
+    if (!Number.isFinite(price) || price < 0.01 || price > 100000000) {
+      setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await updateMerchantProduct({
+        data: {
+          productId,
+          title: String(form.get("title") || ""),
+          description: String(form.get("description") || ""),
+          category: String(form.get("category") || ""),
+          price,
+        },
+      });
+      if (result.ok) {
+        setEditingProductId(null);
+        setMessage("تم تحديث بيانات العرض. الطلبات السابقة تحتفظ بأسعارها وبيانات عملتها الأصلية.");
+        await refresh();
+      } else {
+        setMessage(result.message);
+      }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر تأكيد تعديل المنتج.");
     } finally {
       setBusy(false);
     }
@@ -670,7 +705,17 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy || p.status !== "active"} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || p.status !== "active" || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy || p.status !== "active"} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || p.status !== "active" || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" disabled={busy || p.deleted_at != null} onClick={() => setEditingProductId(editingProductId === p.id ? null : p.id)}>{editingProductId === p.id ? "إغلاق التعديل" : "تعديل العرض"}</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        {editingProductId === p.id ? (
+                          <form className="sw-form" onSubmit={(event) => void editProduct(event, p.id)}>
+                            <label>اسم المنتج<input name="title" required minLength={2} maxLength={100} defaultValue={p.title} /></label>
+                            <label>التصنيف<input name="category" required minLength={2} maxLength={120} defaultValue={p.category} /></label>
+                            <label>سعر البيع بالجنيه<input name="price" type="number" required min="0.01" max="100000000" step="0.01" defaultValue={(p.price_minor / 100).toFixed(2)} /></label>
+                            <label>الوصف<input name="description" maxLength={600} defaultValue={p.description ?? ""} /></label>
+                            <p className="sw-form-hint">يؤثر التعديل على العروض والطلبات الجديدة فقط. لا تتغير لقطات الأسعار أو العملات للطلبات السابقة، ولا يمكن تغيير الهوية القياسية أو المخزون من هذا النموذج.</p>
+                            <button className="sw-button sw-button-gold" type="submit" disabled={busy}>حفظ التعديلات</button>
+                          </form>
+                        ) : null}
                       </div>
                     ))
                   ) : (
