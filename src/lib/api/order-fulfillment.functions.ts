@@ -10,6 +10,7 @@ import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfill
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
+import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -744,61 +745,24 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             ),
           };
         }
-        const replay = await db.prepare(`
-          SELECT o.id
-          FROM orders o
-          JOIN commission_allocations a ON a.order_id=o.id
-          JOIN order_events e ON e.order_id=o.id AND e.event_type='commission_allocated'
-          WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled'
-            AND (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1
-            AND a.idempotency_key='commission:' || o.id
-            AND (SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1
-            AND a.currency=o.currency
-            AND a.gross_minor=o.commission_basis_minor
-            AND a.commission_minor=?
-            AND a.project_share_minor=?
-            AND a.referral_tree_share_minor=?
-            AND a.transaction_referral_share_minor=?
-            AND a.association_pool_minor=?
-            AND a.commission_rate_rule_version=?
-            AND a.rule_version=?
-            AND a.referral_channel_rule_version=?
-            AND a.referral_tree_rule_version=o.referral_tree_rule_version
-            AND a.referral_distribution_policy_version=o.referral_distribution_policy_version
-            AND a.commission_tahawy=?
-            AND a.project_share_tahawy=?
-            AND a.referral_tree_share_tahawy=?
-            AND a.transaction_referral_share_tahawy=?
-            AND a.association_share_tahawy=?
-            AND a.tahawy_rule_version=?
-            AND a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor
-            AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
-            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':project' AND ca.amount_tahawy=?)
-            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':referral_tree' AND ca.amount_tahawy=?)
-            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':transaction_referral' AND ca.amount_tahawy=?)
-            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':association' AND ca.amount_tahawy=?)
-            AND COALESCE((SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor) FROM commission_referral_reserve_balances b WHERE b.allocation_id=a.id),0)
-              + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=a.id),0)
-              + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=a.id),0)
-              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor
-            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)
-              + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
-              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor
-            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
-              OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe JOIN stockout_route_order_intents i ON i.id=fe.route_intent_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND i.order_id=o.id))
-            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL)
-              OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='fulfilled' AND je.to_status='fulfilled' AND je.order_id=o.id AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.journey_id=s.id AND fe.terminal_hop_id=s.terminal_hop_id AND fe.path_snapshot_sha256=s.path_snapshot_sha256 AND fe.allocation_id=a.id)))
-        `).bind(
-          order.id, user.id, expectedCommissionMinor, expected.projectShareMinor,
-          expected.referralTreeShareMinor, expected.transactionReferralShareMinor,
-          expected.associationPoolMinor, COMMISSION_RATE_RULE_VERSION, expected.ruleVersion,
-          replayAllocation.referral_channel_rule_version,
-          expectedTahawy.commissionTahawy.toString(), expectedTahawy.projectTahawy.toString(),
-          expectedTahawy.referralTreeTahawy.toString(), expectedTahawy.transactionReferralTahawy.toString(),
-          expectedTahawy.associationTahawy.toString(), TAHAWY_COMMISSION_RULE_VERSION,
-          expectedTahawy.projectTahawy.toString(), expectedTahawy.referralTreeTahawy.toString(),
-          expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),
-        ).first<{id:string}>();
+        const replay = await loadFulfilledOrderReplayIntegrity(db as never, {
+          orderId: order.id,
+          merchantId: user.id,
+          expectedCommissionMinor,
+          expectedProjectShareMinor: expected.projectShareMinor,
+          expectedReferralTreeShareMinor: expected.referralTreeShareMinor,
+          expectedTransactionReferralShareMinor: expected.transactionReferralShareMinor,
+          expectedAssociationPoolMinor: expected.associationPoolMinor,
+          commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
+          commissionRuleVersion: expected.ruleVersion,
+          referralChannelRuleVersion: replayAllocation.referral_channel_rule_version,
+          commissionTahawy: expectedTahawy.commissionTahawy.toString(),
+          projectTahawy: expectedTahawy.projectTahawy.toString(),
+          referralTreeTahawy: expectedTahawy.referralTreeTahawy.toString(),
+          transactionReferralTahawy: expectedTahawy.transactionReferralTahawy.toString(),
+          associationTahawy: expectedTahawy.associationTahawy.toString(),
+          tahawyRuleVersion: TAHAWY_COMMISSION_RULE_VERSION,
+        });
         if (replay?.id === order.id) {
           const associationReplayRows = await loadAssociationRewardReplayRows(db as never, order.id);
           const associationDistributionValid = isAssociationRewardReplayDistributionValid({
