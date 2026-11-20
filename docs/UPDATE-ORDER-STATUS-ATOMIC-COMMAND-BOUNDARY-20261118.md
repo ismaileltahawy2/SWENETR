@@ -464,3 +464,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added `tests/referral-v2-replay-coordinator-boundary.test.ts` to verify V2 evidence is loaded only for V2-policy orders with no V3 enrollment, bound to the authenticated merchant and order customer, and rejected before route/financial replay validation when missing.
 - The completed-order branch remains read-only and continues to use the persisted immutable snapshot rather than reconstructing ancestry from live referral edges.
 - Static source assertions only; Bun execution, SQLite runtime execution of the new tests, TypeScript, lint, and D1 integration are not claimed as passed.
+
+## 49. V2/V3 referral-policy compatibility boundary — 2026-11-20
+
+- Inspection found that the V3 enrollment/replay path carries dual vertical merchant/customer evidence, while the legacy V1 distribution policy represents the historical single-tree model. The V3 opt-in flag alone was not sufficient to prevent a legacy-policy order from entering that dual-vertical path.
+- The fulfillment coordinator now enables V3 enrollment only when the order's immutable `referral_distribution_policy_version` is `referral-distribution-v2-dual-vertical-independent-channels`.
+- On completed-order replay, an existing V3 enrollment attached to any other distribution policy is rejected before V2/V3 evidence loading or financial integrity success. The V2 snapshot path remains available when the order is V2 and no V3 enrollment exists.
+- Added `tests/referral-v3-policy-compatibility-boundary.test.ts` to lock the fulfillment gate, replay rejection, and V2 fallback boundary.
+- Static source assertions are the current evidence; Bun, TypeScript, lint, and D1 runtime execution remain pending.
