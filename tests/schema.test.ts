@@ -916,6 +916,17 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
   ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
 
+  db.query("UPDATE canonical_product_identities SET verification_status='new' WHERE id='assoc-dup-a'").run();
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-unverified-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}"))
+    .toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','held',?)",
+  ).run("assoc-unverified-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\"identity\":\"assoc-dup-a\"}"))
+    .toThrow(/unresolved identity review hold/);
+  db.query("UPDATE canonical_product_identities SET verification_status='verified' WHERE id='assoc-dup-a'").run();
+
   db.query(
     "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
   ).run("assoc-dup-released-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:released-association-tahawy-surplus");
@@ -944,5 +955,13 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   expect(() => db.query(
     "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
   ).run("assoc-no-identity-surplus", "assoc-no-identity-allocation", 10, "assoc-no-identity:association-surplus"))
+    .toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-no-identity-reward", "assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 10, "EGP", "{\"identity\":null}"))
+    .toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','held',?)",
+  ).run("assoc-no-identity-tahawy-reward", "assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\"identity\":null}"))
     .toThrow(/unresolved identity review hold/);
 });
