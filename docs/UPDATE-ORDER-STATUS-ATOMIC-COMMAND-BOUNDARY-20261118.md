@@ -226,3 +226,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The SQL text, SELECT/EXISTS predicates, column order, literal pending status, idempotency key, NULL referral-user field, and all 33 bound values retain their original order and values.
 - The coordinator still constructs the D1 prepared statement and retains it at index zero before the fulfillment transition. The extracted module is pure and performs no database writes.
 - No commission percentages, referral allocation, eligibility, TAHAWY, reserve, surplus, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 20. Guarded order-transition statement extraction — 2026-11-20
+
+- Added `src/lib/commerce/order-fulfillment-transition-writer.ts` to prepare the existing accepted-to-fulfilled order UPDATE.
+- The SQL predicate still requires the exact order, merchant, accepted state, and matching commission-allocation row; all three bound values remain in the same order.
+- The coordinator retains statement index zero for allocation insertion and index one for this transition, including the existing derived result-index logic for later statements.
+- The writer only prepares the statement; it does not execute or commit. No order-state policy, commission, reserve, surplus, or referral behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
