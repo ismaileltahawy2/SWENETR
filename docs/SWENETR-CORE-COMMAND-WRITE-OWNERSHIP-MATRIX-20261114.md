@@ -1091,3 +1091,8 @@ Migration `0221` adds a read-only aggregate view per candidate identity side. It
 ### 49.2 Product creation admission precheck
 
 The merchant create-product command now performs a first-primary duplicate-admission precheck and fails closed with a specific response; the database trigger remains the race-safe enforcement boundary. Test authored, NOT EXECUTED.
+
+
+## 52. Association financial hold for confirmed duplicate identities
+
+Latest independent duplicate adjudication now blocks new live-currency and TAHAWY Association rewards and blocks Association Budget Surplus entries for affected orders. Fulfillment candidate discovery is suppressed and the full Association component remains held for review. TAHAWY no-eligible surplus uses the schema-supported `confirmed_unearned` reason and is suppressed when identity review is required. Existing ledger rows are unchanged. Tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04/G-07 remain OPEN.
