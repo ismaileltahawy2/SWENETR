@@ -2730,6 +2730,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Terminal replay after cancellation/fulfillment race did not follow the expected idempotency contract: "
       + JSON.stringify({ cancelWon, status: terminalRaceRetry.response.status, body: terminalRaceRetry.body.slice(0, 900), ok: terminalRaceRetry.okValue }));
   }
+  const staleAcceptanceRetry = await postServerFunction(id, { orderId: "rpc-order-race", status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (staleAcceptanceRetry.response.status >= 500 || !(staleAcceptanceRetry.okValue?.t === 2 && staleAcceptanceRetry.okValue?.s === 3)) {
+    throw new Error("Acceptance replay after the terminal race was not rejected: HTTP " + staleAcceptanceRetry.response.status + " " + staleAcceptanceRetry.body.slice(0, 900));
+  }
   const raceStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
   const raceSnapshotAfterRetry = raceStateAfterRetry.match(/(?:cancelled|fulfilled)\|[^\r\n]+/)?.[0];
   if (!raceSnapshotAfterRetry || raceSnapshotAfterRetry !== raceSnapshot) {
