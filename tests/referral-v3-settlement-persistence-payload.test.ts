@@ -7,6 +7,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 test("V3 persistence payload preserves independent original source attribution and immutable plan digest", async () => {
   const payload = await buildReferralV3SettlementPersistencePayload({
     settlementId: "settlement-a",
+    preparedByUserId: "actor-a",
     enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a",
     evidenceSnapshotSha256: "a".repeat(64),
