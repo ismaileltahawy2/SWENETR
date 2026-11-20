@@ -3442,7 +3442,7 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
       ).bind(data.candidateId,data.canonicalProductId).first<{total:number}>();
       const rows = await db.prepare(
         `SELECT candidate_id,canonical_product_id,latest_outcome,allocation_id,
-                ledger_entry_type,source_row_id,currency,amount_minor,amount_tahawy
+                ledger_entry_type,source_row_id,currency,amount_minor,amount_tahawy,source_status,source_reason,reconciliation_role
          FROM canonical_product_identity_association_ledger_evidence
          WHERE candidate_id=? AND canonical_product_id=?
          ORDER BY allocation_id ASC,ledger_entry_type ASC,source_row_id ASC
