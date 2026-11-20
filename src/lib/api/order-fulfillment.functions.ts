@@ -7,6 +7,7 @@ import { digestHex } from "../server/request-security.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
+import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -928,13 +929,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       const referralShareMinor = fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
-      const identity = order.canonical_product_id
-        ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
-        : null;
-      const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
-            .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
-        : { results: [] as Array<{merchant_id:string;product_id:string}> };
+      const associationCandidates = await loadAssociationFulfillmentCandidates(
+        db as never,
+        order.canonical_product_id ?? null,
+        user.id,
+      );
+      const identity = associationCandidates.identity;
+      const candidates = { results: associationCandidates.candidates };
       const associationFulfillmentPlan = buildAssociationFulfillmentPlan(
         allocation.associationPoolMinor,
         user.id,
