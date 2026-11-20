@@ -3279,3 +3279,89 @@ export const submitCanonicalIdentityDuplicateCandidate = createServerFn({ method
       return { ok: false as const, message: "تعذر تأكيد سجل الاشتباه من قاعدة البيانات الأساسية." };
     }
   });
+
+
+/** Owner-admin grants/revokes independent reviewer authority with immutable evidence. */
+export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method: "POST" })
+  .validator(z.object({
+    reviewerUserId: z.string().trim().min(1).max(120),
+    action: z.enum(["grant","revoke"]),
+    reason: z.string().trim().min(10).max(1000),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, message: "إدارة صلاحيات المراجعين متاحة لمالك المشروع المخوّل فقط." };
+    }
+    if (data.reviewerUserId === actor.id) {
+      return { ok: false as const, message: "لا يجوز منح المسؤول صلاحية تحكيم مستقلة لنفسه." };
+    }
+    const eventId = uuid();
+    try {
+      await db.prepare(
+        `INSERT INTO canonical_identity_reviewer_authorization_events
+          (id,reviewer_user_id,actor_admin_user_id,action,reason)
+         VALUES (?,?,?,?,?)`,
+      ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason).run();
+      const saved = await db.prepare(
+        `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
+         FROM canonical_identity_reviewer_authorization_events WHERE id=?`,
+      ).bind(eventId).first<{
+        id:string;reviewer_user_id:string;actor_admin_user_id:string;action:string;reason:string;
+      }>();
+      if (!saved || saved.id !== eventId || saved.reviewer_user_id !== data.reviewerUserId
+          || saved.actor_admin_user_id !== actor.id || saved.action !== data.action || saved.reason !== data.reason) {
+        return { ok: false as const, message: "لم يثبت حفظ تغيير صلاحية المراجع؛ افحص سجل التفويض قبل إعادة المحاولة." };
+      }
+      return { ok: true as const, eventId, action: data.action };
+    } catch {
+      return { ok: false as const, message: "تعذر حفظ أو تأكيد سجل تفويض المراجع من قاعدة البيانات الأساسية." };
+    }
+  });
+
+/** Authorized independent reviewer records an append-only duplicate adjudication. */
+export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ method: "POST" })
+  .validator(z.object({
+    candidateId: z.string().trim().min(1).max(120),
+    outcome: z.enum(["duplicate_confirmed","not_duplicate","insufficient_evidence"]),
+    rationale: z.string().trim().min(10).max(2000),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول كمراجع مخوّل." };
+    try {
+      const candidate = await db.prepare(
+        `SELECT id,submitted_by_user_id FROM canonical_product_identity_duplicate_candidates WHERE id=?`,
+      ).bind(data.candidateId).first<{id:string;submitted_by_user_id:string}>();
+      if (!candidate) return { ok: false as const, message: "بلاغ التكرار غير موجود." };
+      if (candidate.submitted_by_user_id === actor.id) {
+        return { ok: false as const, message: "لا يجوز الفصل في بلاغ قدمته بنفسك." };
+      }
+      const authorization = await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
+
+      const adjudicationId = uuid();
+      await db.prepare(
+        `INSERT INTO canonical_product_identity_duplicate_adjudications
+          (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)`,
+      ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale).run();
+      const saved = await db.prepare(
+        `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
+         FROM canonical_product_identity_duplicate_adjudications WHERE id=?`,
+      ).bind(adjudicationId).first<{
+        id:string;candidate_id:string;reviewer_user_id:string;outcome:string;rationale:string;
+      }>();
+      if (!saved || saved.id !== adjudicationId || saved.candidate_id !== data.candidateId
+          || saved.reviewer_user_id !== actor.id || saved.outcome !== data.outcome || saved.rationale !== data.rationale) {
+        return { ok: false as const, message: "لم يثبت حفظ قرار التحكيم؛ افحص سجل القرارات قبل إعادة المحاولة." };
+      }
+      return { ok: true as const, adjudicationId, outcome: data.outcome };
+    } catch {
+      return { ok: false as const, message: "تعذر حفظ أو تأكيد قرار التحكيم من قاعدة البيانات الأساسية." };
+    }
+  });
