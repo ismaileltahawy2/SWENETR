@@ -7282,3 +7282,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved `requestMyBudgetSurplusCorrection` and `approveOwnerBudgetSurplusCorrection` into `src/lib/api/budget-surplus.functions.ts`, retaining both legacy exports from commerce.
 - Preserved separate non-owner requester and owner approver, confirmation phrase, rate limits, idempotency, source snapshot revalidation, and the atomic approval + linked reversal + terminal-event batch. Original surplus source rows remain untouched.
 - Verification: 14/14 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; runtime and CI validation remain pending.
+
+
+## 2026-11-20 — Referral settlement evidence bounded context
+
+- Moved the shared `loadReferralSettlementPreviewEvidence` loader, materialization builder, owner materialization command, committed-settlement audit, and evidence-preview endpoint into `src/lib/api/referral-settlement.functions.ts`.
+- Preserved legacy commerce exports, allocation and commission snapshot validation, route-journey evidence checks, V2/V3 ancestry paths, atomic materialization writer and readback verifier, conservation reconciliation, and read-only/held-reserve boundaries.
+- Removed unused/duplicate imports after extraction. Verification: 14/14 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; TypeScript/Bun and Worker/D1 runtime remain unverified.
