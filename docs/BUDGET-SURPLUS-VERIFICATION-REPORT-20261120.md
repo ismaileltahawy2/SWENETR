@@ -120,3 +120,6 @@ These are authored tests, not observed runtime results.
 - Updated the linked-corrections fixture to model the real cash unique constraint and added a regression that inserts a distinct reason into the same allocation/bucket. Existing same-reason collision assertions remain.
 - Commits: migration `490f8388f3a8c3b6783e5c1f2f1da7e48f843459`; regression fixture `8dc4546486730a46b81ca256d6284a9106ee8bbe`.
 - This is a source-reviewed fix with authored regression coverage only. Bun/D1 runtime execution and CI remain pending; no test pass is claimed.
+
+
+- Latest branch-head documentation commit after the cash no-replace correction: `377a4c0802474d7dbc3a025904d2a968f5c87611`. Its `ci/circleci: verify` status was checked and remained `pending`; the CircleCI job URL is `https://app.circleci.com/workflow/e73e84ce-e093-4d0f-9be9-8c16d46fd483/job/f239ef2f-b6aa-49f6-aa28-8d0b1872971e`. This is not a test result.
