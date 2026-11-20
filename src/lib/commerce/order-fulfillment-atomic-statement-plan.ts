@@ -38,7 +38,6 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
   allocationId: string;
   allocationRuleVersion: string;
   allocationInsert: AllocationInsertPlan;
-  commissionRateRuleVersion: string;
   horizontalEligibilityDecisionRows: HorizontalDecisionRows;
   componentAmounts: {
     project: bigint;
