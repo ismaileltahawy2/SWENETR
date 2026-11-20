@@ -43,6 +43,7 @@ import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-disp
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
+import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: string; created_at: string };
@@ -659,25 +660,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    // A single atomic batch enforces valid transitions, restores stock once, and records the event.
-    // The final sentinel must fail the batch unless this exact attempt recorded its cancellation
-    // event. This also detects a missing product/stock-restoration update before commit.
-    const cancellationEventId = uuid();
-    let results;
-    try {
-      const cancellationStatements = [
-        db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
-        db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(cancellationEventId,data.orderId,data.status,eventNote,user.id),
-        db.prepare("UPDATE stockout_route_chain_sessions SET status='cancelled' WHERE order_id=? AND status='order_pending' AND EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=? AND i.journey_id=stockout_route_chain_sessions.id)").bind(data.orderId,data.orderId),
-        db.prepare("INSERT INTO stockout_route_chain_events (id,journey_id,order_id,from_status,to_status,idempotency_key,note) SELECT ?,s.id,o.id,'order_pending','cancelled',?,'Bound order cancelled before commission allocation' FROM stockout_route_chain_sessions s JOIN orders o ON o.id=s.order_id JOIN stockout_route_order_intents i ON i.order_id=o.id AND i.journey_id=s.id WHERE o.id=? AND o.status='cancelled' AND s.status='cancelled' AND NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id) AND EXISTS (SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.id=? AND e.event_type='cancelled')").bind(uuid(),"journey-cancel:"+data.orderId+":"+cancellationEventId,data.orderId,cancellationEventId),
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled' AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL) OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='cancelled' AND je.to_status='cancelled' AND je.order_id=o.id)))").bind(uuid(),user.id,cancellationEventId,data.orderId,user.id)
-      ];
-      results = await db.batch(cancellationStatements);
-    } catch {
-      return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
-    }
-    result = results[0];
+    const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
+    if (cancelled === null) return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
+    if (!cancelled) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+    return { ok: true as const };
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
