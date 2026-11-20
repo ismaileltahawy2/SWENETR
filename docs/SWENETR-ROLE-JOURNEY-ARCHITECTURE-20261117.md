@@ -359,3 +359,18 @@ The owner directed that all vertical distribution behavior be consolidated into 
 Both legacy and V3 attribution planners now reject the buyer or executing merchant from any vertical or horizontal beneficiary set. The legacy API passes both principal IDs. The common operational ancestry budget is 1024 edges with complete-terminal-query proof and fail-closed behavior; it is not a policy depth limit. Focused tests are changed but unexecuted.
 
 The current integration gap remains: legacy fulfillment/settlement carries one vertical ancestry path; V3 models two role-bound vertical subpaths but is not yet consolidated into the legacy writer and replay. Do not activate V3 or alter financial snapshots until this gap is closed.
+
+
+## 8. Customer order-history vertical slice — 2026-11-20
+
+The GitHub target branch now has a first implemented customer post-order account slice:
+
+- `getMyOrders` is a read-only customer query. It derives the principal from the authenticated session, rejects missing/non-customer actors, and scopes every row by `orders.customer_user_id = actor.id`.
+- The projection is bounded to the latest 50 rows and omits customer phone, delivery address and other contact fields. It returns order identity, current product title, quantity, order status, stored merchant total, and the immutable buyer-commission/payable snapshot fields where present.
+- `/account` now renders order history and the recorded buyer commission/payable total alongside the account's display-only currency preference.
+- Guest orders remain unlinked unless the server recorded a customer session at placement; the UI explicitly avoids claiming that earlier guest orders belong to the account.
+- The customer account navigation no longer links to the internal `/agent-approvals` reviewer surface.
+
+**Status:** CODED on the GitHub working branch only. Focused source-boundary test added; Bun execution, TypeScript, lint, browser/Worker integration and hosted D1 remain unverified. This is not Trade source parity and does not authorize a Trade sync, migration, deploy or public release.
+
+**Next vertical-slice dependency:** add customer order detail and cancellation eligibility as read-only/guarded projections only after the order lifecycle and return/cancellation policy are reconciled; do not expose a customer cancellation command until its exact transition and inventory restoration contract is proven.
