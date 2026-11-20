@@ -6,7 +6,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 
 test("V3 persistence payload preserves independent original source attribution and immutable plan digest", async () => {
   const payload = await buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a",
+    settlementId: "referral-v3-settlement:allocation-a",
     preparedByUserId: "actor-a",
     enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a",
@@ -45,13 +45,14 @@ test("V3 persistence payload preserves independent original source attribution a
     },
   });
 
+  expect(payload.settlement.id).toBe("referral-v3-settlement:allocation-a");
   expect(payload.settlement.idempotencyKey).toBe("referral-v3-settlement:allocation-a");
   expect(payload.settlement.preparedByUserId).toBe("actor-a");
   expect(JSON.parse(payload.settlement.planJson).preparedByUserId).toBe("actor-a");
   expect(payload.settlement.planSha256).toMatch(/^[0-9a-f]{64}$/);
   expect(payload.transfers).toEqual([{
     id: "referral-v3-transfer:settlement-a:vertical",
-    settlementId: "settlement-a",
+    settlementId: "referral-v3-settlement:allocation-a",
     sourceMechanism: "vertical",
     destinationMechanism: "horizontal",
     amountMinor: 70,
@@ -73,7 +74,7 @@ test("V3 persistence payload preserves independent original source attribution a
 
 test("V3 persistence payload rejects mismatched minor and TAHAWY transfer directions", async () => {
   await expect(buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a",
+    settlementId: "referral-v3-settlement:allocation-a",
     preparedByUserId: "actor-a",
     enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a",
