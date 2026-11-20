@@ -7548,3 +7548,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Both minor-unit and TAHAWY paths accepted the valid case and rejected every invalid case in the isolated simulation.
 - [ ] This is not a substitute for the repository Bun migration suite or populated D1 integration tests; those remain unverified and CI must be inspected separately.
 - **Status:** ISOLATED SQLITE TRIGGER SIMULATION PASSED / PROJECT RUNTIME NOT VERIFIED.
+
+## 2026-11-20 — Association empty-pool and minor-only replay validation
+
+- [x] Tightened replay verification so a zero TAHAWY Association pool cannot coexist with minor-unit rewards or a held Association reserve.
+- [x] For the sub-unit TAHAWY case with no TAHAWY reward rows, require a non-null canonical product, unique non-seller minor-unit beneficiaries, and nonblank matched-product IDs before accepting the full fractional-remainder disposition.
+- [x] Added regressions for stray minor rewards against a zero pool, seller self-beneficiary, and blank matched-product identity.
+- [ ] Run focused Bun tests and full populated D1 replay tests; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
