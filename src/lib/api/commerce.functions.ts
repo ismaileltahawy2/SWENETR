@@ -1718,6 +1718,39 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
 });
 
 /**
+ * List only the authenticated merchant's fulfilled-order Budget Surplus entries
+ * that have no active correction request and no executed reversal.
+ */
+export const getMyBudgetSurplusCorrectionSources = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  if (!actor || actor.role !== "merchant") return { entries: [] as Array<{
+    id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;
+    currency_minor_digits:number|null;reason:string;created_at:string;
+  }> };
+  const result = await db.prepare(
+    `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
+            e.reason,e.created_at
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     WHERE o.merchant_id=? AND o.status='fulfilled'
+       AND NOT EXISTS (
+         SELECT 1 FROM budget_surplus_correction_entries c WHERE c.original_entry_id=e.id
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM budget_surplus_correction_requests r
+         WHERE r.original_entry_id=e.id AND r.status IN ('pending','approved')
+       )
+     ORDER BY e.created_at DESC,e.id DESC LIMIT 100`,
+  ).bind(actor.id).all<{
+    id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;
+    currency_minor_digits:number|null;reason:string;created_at:string;
+  }>();
+  return { entries: result.results ?? [] };
+});
+
+/**
  * A merchant may request correction only for a Budget Surplus entry linked to
  * their own fulfilled order. Amount and currency are derived from the ledger.
  */
