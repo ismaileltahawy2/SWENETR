@@ -52,6 +52,8 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
   matchedProductByMerchant: ReadonlyMap<string, string>;
   canonicalProductId: string | null;
   identityNeedsReview: boolean;
+  identityVerificationStatus?: string | null;
+  identityVerifiedAt?: string | null;
   routeFulfilledEvidenceId: string;
   routeFulfilledEventId: string;
   referralV2Evidence: ReferralV2Evidence | null;
@@ -134,6 +136,8 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     rewards: input.associationRewards,
     matchedProductByMerchant: input.matchedProductByMerchant,
     identityNeedsReview: input.identityNeedsReview,
+    identityVerificationStatus: input.identityVerificationStatus,
+    identityVerifiedAt: input.identityVerifiedAt,
     createId: input.createId,
   });
   statements.push(...associationPlan.statements);
@@ -158,6 +162,7 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     merchantId: input.merchantId,
     allocationId: input.allocationId,
     expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount,
+    expectedAssociationReviewHoldCount: associationPlan.expectedAssociationReviewHoldCount,
     associationBaseTahawy: associationPlan.associationBaseTahawy,
     associationRemainderTahawy: associationPlan.associationRemainderTahawy,
     associationRemainderReason: associationPlan.associationRemainderReason,
