@@ -122,9 +122,23 @@ A source-level comparison was performed between `docs/core-architecture-boundary
 
 - The reviewed core baseline contains 38 exported server functions.
 - PR #78 adds six exports: `getMyBudgetSurplusCorrectionSources`, `getBudgetSurplusCorrectionWorklist`, `requestBudgetSurplusCorrectionServer`, `decideBudgetSurplusCorrectionServer`, `executeBudgetSurplusCorrectionServer`, and `auditBudgetSurplusCorrectionServer`.
-- The PR #78 feature branch therefore contains 44 exported server functions. The six additions are not yet reconciled into the 38-export actor/resource matrix; this is an explicit G-03 evidence delta, not a claim that the matrix or authorization review is complete.
-- Static inspection confirms that the execution and audit RPCs return `execution_disabled`; the worklist is disabled. Section 18 of the command ownership matrix now records all six endpoint actors, resources, data purposes, write/readback behavior, tests and residual gaps. Merchant source-read/request and owner decision endpoints are source-inspected; evidence-reference provenance and owner-binding lifecycle remain open.
+- The PR #78 feature branch therefore contains 44 exported server functions. The six additions have been reconciled into section 18 of the command ownership matrix; this closes the inventory omission only, not authorization or runtime acceptance.
+- Static inspection confirms that the execution and audit RPCs return `execution_disabled`; the worklist is disabled. Sections 18 and 19 of the command ownership matrix record the six PR #78 correction exports and the first 13 baseline exports, including actor/resource/data-purpose boundaries, write/readback behavior, test-source references and residual gaps. Merchant source-read/request and owner decision endpoints are source-inspected; evidence-reference provenance, owner-binding lifecycle, merchant/supplier onboarding verification, customer contact-data purposes/retention and the remaining 25 baseline exports remain open.
 - PR #78 latest observed head: `13b798e2ab7b632a55c4426d963042b64925c2fc` (the six-handler source trace is pinned to reviewed snapshot `3a173d77ce3bbc2c0c8582ff1ff0b404105a987c`; the feature branch advanced afterward). Its `ci/circleci: verify` status is currently `pending`; GitHub Actions returned no associated PR workflow runs for this exact head. The six handlers were re-fetched at source-review snapshot `3a173d77ce3bbc2c0c8582ff1ff0b404105a987c`; PR #78 subsequently advanced to `13b798e2ab7b632a55c4426d963042b64925c2fc`, so intervening changes still require a fresh diff review. No tests, build, migration replay or runtime acceptance are claimed by this source comparison.
 - PR #78 remains Draft/open/unmerged. This addendum does not authorize merge, migration execution, production writes, execution/audit activation, payout, deployment or public release.
 
 The 38-export baseline count remains historically accurate for the reviewed baseline only; use 44 when reviewing the PR #78 feature branch.
+
+
+## 11. G-03 baseline progress — 2026-11-20 continuation
+
+The command ownership matrix now contains section 19: a source-level actor/resource/data-purpose trace of the first 13 of the 38 server exports in the exact reviewed baseline `docs/core-architecture-boundary-map-20261114`. The trace covers registration, login/logout, self-account read, public catalog/route/merchant projections, merchant product creation/restock/soft-delete, order placement and customer order history/timeline.
+
+Important unresolved controls from this tranche:
+- Registration accepts a caller-selected `customer`, `merchant` or `supplier` role; the separate merchant/supplier verification and approval lifecycle remains to be traced.
+- Registration-code ancestry is recorded without a role gate in this handler; downstream vertical referral reward eligibility must be checked against the approved role policy, especially the rule that customers do not earn referral commission.
+- Public order placement stores caller-supplied customer name, phone and address; merchant order access, purpose limitation and retention must be traced before G-03 closure.
+- Guest order placement is permitted, but this handler does not bind anonymous orders to a customer account history.
+- Public catalog/merchant/route reads are narrow projections; route IDs are revalidated at order placement and are not authorization tokens.
+
+G-03 progress is **13/38 baseline exports source-inspected**, plus six PR #78 exports inventoried in section 18. This is not 19/44 completed authorization reviews: endpoint-level helper, DTO, migration and test evidence is still incomplete, and several items above remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
