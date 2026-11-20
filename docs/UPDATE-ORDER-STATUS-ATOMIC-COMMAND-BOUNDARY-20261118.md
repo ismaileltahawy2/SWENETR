@@ -408,3 +408,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The extraction retains the existing ID creation order by passing the same UUID factory and pre-generated route/evidence IDs into the statement planner.
 - No commission percentages, referral eligibility, Association eligibility, ledger destinations, reserve states, or settlement policy changed.
 - Static source assertions are the only verification performed for this extraction; TypeScript compilation, lint, Bun tests, and D1 runtime/integration tests have not been run in this environment.
+
+
+## 42. Atomic fulfillment planner regression coverage and stale-input cleanup — 2026-11-20
+
+- Removed the unused `commissionRateRuleVersion` field from the atomic statement-plan input contract. The coordinator had already passed the authoritative allocation rule version, and the stale field was not consumed by the planner.
+- Added `tests/order-fulfillment-atomic-statement-plan.test.ts` to the repository's existing Bun test glob.
+- The regression tests exercise the statement planner with a deterministic prepared-statement recorder and assert allocation-first ordering, horizontal eligibility evidence before the four component accruals, the unchanged transition result index, referral reserve placement, commission event before terminal guard, and V2 evidence insertion immediately after the transition without shifting its result index.
+- The test also checks the V3-compatible transition index derivation from the pre-transition statement slice: the V3 batch builder inserts one enrollment statement after the allocation, so its transition result index is the legacy index plus one.
+- Tests are committed but have not been executed in this environment. No claim of runtime test success or TypeScript compilation is made.
