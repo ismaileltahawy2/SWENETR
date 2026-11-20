@@ -202,7 +202,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const associationReplayRows = await loadAssociationRewardReplayRows(db as never, order.id);
           const associationDistributionValid = isAssociationRewardReplayDistributionValid({
             orderId: order.id,
-            allocationId: replay.id,
+            allocationId: replay.allocation_id,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
