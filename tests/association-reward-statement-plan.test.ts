@@ -43,6 +43,21 @@ function buildPlan(input: {
   return { plan, prepared };
 }
 
+test("binds exactly one SQL value for every Association statement placeholder", () => {
+  const { prepared } = buildPlan({
+    associationPoolMinor: 25,
+    associationPoolTahawy: 2500n,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    rewards: [
+      { merchantId: "merchant-a", amountMinor: 12 },
+      { merchantId: "merchant-b", amountMinor: 13 },
+    ],
+  });
+  for (const statement of prepared) {
+    expect((statement.sql.match(/\\?/g) ?? []).length).toBe(statement.values.length);
+  }
+});
+
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
   const { plan, prepared } = buildPlan({
     associationPoolMinor: 25,
