@@ -1332,7 +1332,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!retriedJourneyCancellationState.includes("cancelled|4|1|cancelled|1")) {
     throw new Error("Successful retry after injected failure did not persist one complete cancellation and stock restoration: " + retriedJourneyCancellationState);
   }
-  console.log("[http-rpc-security] injected stockout journey cancellation event failure rolled back the complete batch; retry then committed exactly once.");
+  const duplicateJourneyCancellation = await postServerFunction(id, { orderId: failureJourneyOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (duplicateJourneyCancellation.response.status >= 500 || !(duplicateJourneyCancellation.okValue?.t === 2 && duplicateJourneyCancellation.okValue?.s === 3)) {
+    throw new Error("Duplicate journey cancellation was not safely rejected: HTTP " + duplicateJourneyCancellation.response.status + " " + duplicateJourneyCancellation.body.slice(0, 900));
+  }
+  const duplicateJourneyCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||s.status||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + failureJourneyOrderId + "';"]);
+  if (!duplicateJourneyCancellationState.includes("cancelled|4|1|cancelled|1")) {
+    throw new Error("Duplicate journey cancellation changed stock or duplicated its order/journey audit: " + duplicateJourneyCancellationState);
+  }
+  console.log("[http-rpc-security] injected journey cancellation event failure rolled back the complete batch; retry committed once and duplicate retry was denied.");
   const routedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028';"]);
   const routedOrderId = routedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
