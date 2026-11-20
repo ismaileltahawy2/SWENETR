@@ -109,6 +109,9 @@ test("merchant product creation retries reuse one exact payload key and cannot c
   expect(handler).toContain("idempotencyKey: z.string().uuid()");
   expect(handler).toContain("WHERE p.owner_id=? AND p.creation_idempotency_key=?");
   expect(handler).toContain("creation_idempotency_key)");
+  expect(handler).toContain("creation_payload_hash");
+  expect(handler).toContain("manufacturingYear:data.manufacturingYear");
+  expect(handler).toContain("product.creation_payload_hash === creationPayloadHash");
   expect(handler).toContain("replayed: product.id !== id");
   expect(handler.indexOf("WHERE p.owner_id=? AND p.creation_idempotency_key=?")).toBeLessThan(
     handler.indexOf("canonical_product_identity_listing_admission"),
