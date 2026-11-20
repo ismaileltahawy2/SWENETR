@@ -3537,6 +3537,8 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
         reconciliation,
         piiExcluded: true as const,
         monetaryUnitsKeptSeparate: true as const,
+        correctionLedgerIncluded: false as const,
+        correctionLedgerNote: "Linked Budget Surplus correction entries are maintained by a separate pending workflow and are not included in this gross-source evidence projection.",
       };
     } catch {
       return { ok: false as const, message: "تعذر قراءة أدلة دفتر Association من قاعدة البيانات الأساسية." };
