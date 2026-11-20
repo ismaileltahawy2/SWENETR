@@ -28,10 +28,6 @@ type AppEnv = {
   SWENETR_ADMIN_USER_ID?: string;
   // Dedicated owner-only identity for sensitive Budget Surplus inspection; fail closed when unset.
   SWENETR_OWNER_USER_ID?: string;
-  // Dedicated, separately authenticated accounting executor for approved Budget Surplus corrections.
-  SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?: string;
-  // Dedicated independent auditor; must differ from requester, owner approver and executor.
-  SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?: string;
 };
 
 export function bindings(): AppEnv {
