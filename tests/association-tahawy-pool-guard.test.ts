@@ -232,6 +232,23 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("rejects both Association reward ledgers when verified identity has no timestamp", () => {
+    db.query("UPDATE canonical_product_identities SET verified_at=NULL WHERE id='canonical-product'").run();
+
+    expect(() => insertAssociationReward("100", "missing-identity-timestamp-tahawy"))
+      .toThrow(/timestamped verified canonical identity/);
+
+    expect(() => db.query(\`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'missing-identity-timestamp-minor', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    \`).run()).toThrow(/timestamped verified canonical identity/);
+  });
+
   test("accepts a reward no greater than the immutable pool", () => {
     insertAssociationReward("1000");
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
