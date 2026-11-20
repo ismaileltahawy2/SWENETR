@@ -51,13 +51,13 @@ test("V3 persistence payload preserves independent original source attribution a
   expect(JSON.parse(payload.settlement.planJson).preparedByUserId).toBe("actor-a");
   expect(payload.settlement.planSha256).toMatch(/^[0-9a-f]{64}$/);
   expect(payload.transfers).toEqual([{
-    id: "referral-v3-transfer:settlement-a:vertical",
+    id: "referral-v3-transfer:referral-v3-settlement:allocation-a:vertical",
     settlementId: "referral-v3-settlement:allocation-a",
     sourceMechanism: "vertical",
     destinationMechanism: "horizontal",
     amountMinor: 70,
     amountTahawy: "25",
-    idempotencyKey: "referral-v3-transfer:settlement-a:vertical",
+    idempotencyKey: "referral-v3-transfer:referral-v3-settlement:allocation-a:vertical",
   }]);
   expect(payload.lines).toHaveLength(4);
   expect(payload.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
