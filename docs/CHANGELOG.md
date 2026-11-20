@@ -1015,3 +1015,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Public merchant directory
 
 - Moved public merchant directory listing into the product/store API context while preserving the legacy commerce export.
+
+## 2026-11-20 — Merchant dashboard, product governance and public intake
+
+- Added a dedicated merchant dashboard read module.
+- Moved canonical product identity review into the product context.
+- Moved the disabled FX financial-reporting conversion guard into the FX display context.
+- Added a dedicated public-message intake API module with the existing shared request throttling.
