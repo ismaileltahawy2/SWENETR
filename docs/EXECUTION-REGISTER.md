@@ -7575,3 +7575,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added plan, migration, reader, terminal-guard, and replay-validator regressions, including full fractional remainder when the TAHAWY share has no minor-unit recipients.
 - [ ] Run Bun tests, full migration suite, and populated D1 integration tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. The new table records a held entitlement, not a payout or spendable balance.
+
+## 2026-11-20 — Isolated SQLite verification of Association TAHAWY review holds
+
+- [x] Executed an isolated in-memory SQLite simulation of the new review-hold table and trigger family: a valid unverified hold was accepted; immutable update/delete attempts were rejected; subsequent minor reward, TAHAWY reward, and Association surplus inserts were rejected.
+- [x] Added repository migration regressions for unverified identity, missing canonical identity, verified status with a blank timestamp, fully verified identity rejection, immutable facts, and reverse-order mutual exclusion.
+- [ ] This isolated simulation does not replace the repository Bun migration suite or populated D1 integration tests; those remain pending.
+- **Status:** ISOLATED SQLITE REVIEW-HOLD SIMULATION PASSED / PROJECT RUNTIME NOT VERIFIED.
