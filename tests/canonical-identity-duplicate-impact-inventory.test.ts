@@ -169,7 +169,7 @@ test("Association evidence preserves lifecycle state and paired TAHAWY pool prov
   expect(evidence).toContain("commission_component_accruals");
   expect(evidence).toContain("c.component_key='association'");
   expect(evidence).toContain("DROP VIEW IF EXISTS canonical_product_identity_association_ledger_evidence");
-  expect(evidence).not.toMatch(/SUM\\s*\\(|CAST\\s*\\(|REAL/i);
+  expect(evidence).not.toMatch(/SUM\s*\(|CAST\s*\(|REAL/i);
 });
 
 test("Association evidence endpoint returns status, reason, and reconciliation role", () => {
