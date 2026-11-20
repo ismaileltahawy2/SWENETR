@@ -214,3 +214,16 @@ Additional G-03 blockers recorded: owner/admin protected binding lifecycle is no
 The command ownership matrix section 26 records the exact owner/admin binding mechanism. Owner Budget Surplus access uses authenticated session ID equality with protected `SWENETR_OWNER_USER_ID`; AI approval/global audit paths use authenticated session ID equality with protected `SWENETR_ADMIN_USER_ID`. Missing bindings fail closed. The helper does not implement role fallback or client-supplied identity.
 
 The operational provisioning, rotation, revocation, compromise response, step-up/MFA and break-glass lifecycle remain undocumented in the inspected source. G-03 stays open until those controls and the remaining data-purpose/DTO/test evidence are resolved.
+
+## 18. G-04/G-05 initial product, inventory and order authority trace (2026-11-20)
+
+The command ownership matrix section 27 records the initial source trace of the public catalog, merchant inventory, product creation, canonical identity normalization, merchant restock, soft-delete and order placement/stock reservation.
+
+Confirmed source boundaries:
+- Merchant ownership is derived from the authenticated session for product creation, restock and soft-delete; public and merchant inventory reads use separate bounded projections.
+- Canonical identity matching is conservative exact-key normalization; new identities begin unverified. Listing creation and identity creation are separate writes, so orphan identity lifecycle is open.
+- Restock is event-ledger based with merchant/product/quantity idempotency and exact event readback. A database trigger applies the stock increment; its migration/trigger crosswalk is still pending.
+- Order placement derives seller and price/stock facts from the product row, validates active ownership and stock, then batches stock decrement, order, creation event and optional route snapshots behind rollback sentinels and exact replay checks.
+- Product stock remains physically on `products.stock`; inventory is a logical authority in this baseline. Order placement is a cross-domain write and needs a complete G-05 transition/trigger review.
+
+**State:** G-04 initial source trace IN PROGRESS; G-05 order-reservation trace IN PROGRESS; migration/trigger review NOT VERIFIED; tests NOT RUN; runtime acceptance NOT VERIFIED. No implementation change to runtime commerce code was made in this tranche.
