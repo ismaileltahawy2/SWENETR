@@ -57,7 +57,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + input.allocationId + ":" + keySuffix;
 
   if (input.associationTahawy === 0n) {
-    return rewardRows.length === 0 && surplusRows.length === 0;
+    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries;
   }
 
   if (rewardRows.length === 0) {
