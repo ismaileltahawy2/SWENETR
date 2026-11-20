@@ -54,6 +54,13 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("acceptanceCancellationAttempts");
     expect(harness).toContain("expectedAcceptedEvents");
     expect(harness).toContain("pending -> [accepted ->] cancelled ordering");
+    expect(harness).toContain("acceptanceCancellationRetry");
+    expect(harness).toContain("acceptanceCancellationRetryState");
+    expect(harness).toContain("Post-race duplicate cancellation was not safely rejected");
+    expect(harness).toContain("commission_component_accruals WHERE order_id='rpc-order-accept-cancel-race'");
+    expect(harness).toContain("commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-accept-cancel-race'");
+    expect(harness).toContain("association_reward_tahawy WHERE order_id='rpc-order-accept-cancel-race'");
+    expect(harness).toContain("Post-race cancellation retry changed order, stock, audit, commission, reserve, reward, or Budget Surplus facts");
   });
 
   test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
