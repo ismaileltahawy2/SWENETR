@@ -60,10 +60,16 @@ CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_request_matches_sourc
 BEFORE INSERT ON budget_surplus_correction_requests
 WHEN NOT EXISTS (
   SELECT 1 FROM budget_surplus_entries e
+  JOIN commission_allocations a ON a.id=e.allocation_id
+  JOIN orders o ON o.id=a.order_id
+  JOIN users u ON u.id=NEW.requester_user_id
   WHERE e.id=NEW.original_entry_id
     AND e.allocation_id=NEW.allocation_id
     AND e.amount_minor=NEW.amount_minor
     AND e.currency=NEW.currency
+    AND o.merchant_id=NEW.requester_user_id
+    AND o.status='fulfilled'
+    AND u.role='merchant'
 )
 BEGIN
   SELECT RAISE(ABORT, 'Budget Surplus correction request must match the exact original entry amount, currency and allocation');
