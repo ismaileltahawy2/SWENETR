@@ -6,6 +6,7 @@ import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, dist
 import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection } from "../commerce/budget-surplus-correction-workflow";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
@@ -1713,6 +1714,42 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     projectShareAudit: projectShareAudit.results ?? [],
   };
 });
+
+/**
+ * A merchant may request correction only for a Budget Surplus entry linked to
+ * their own fulfilled order. Amount and currency are derived from the ledger.
+ */
+export const requestBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    originalEntryId: z.string().trim().min(1).max(128),
+    reasonCode: z.string().trim().min(3).max(80),
+    reasonText: z.string().trim().min(10).max(2000),
+    evidenceRefs: z.array(z.string().trim().min(1).max(512)).max(20),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    return requestBudgetSurplusCorrection(db, actor, data);
+  });
+
+/**
+ * Only the configured project owner may approve or reject a pending correction.
+ * This records a decision; it does not execute the reversing entry.
+ */
+export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    requestId: z.string().trim().min(1).max(128),
+    decision: z.enum(["approved", "rejected"]),
+    decisionReason: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    return decideBudgetSurplusCorrection(db, actor, ownerId, data);
+  });
 
 /**
  * Owner-only, explicitly confirmed project-share policy update.
