@@ -193,12 +193,66 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
 });
 
 
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({
+  title: z.string().trim().min(2).max(100),
+  description: z.string().trim().max(600).default(""),
+  category: z.string().trim().min(2).max(120),
+  price: z.number().positive().max(100000000).refine((price) => {
+    try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; }
+  }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"),
+  stock: z.number().int().min(0).max(1000000),
+  brand: z.string().trim().max(80).optional().default(""),
+  model: z.string().trim().max(120).optional().default(""),
+  manufacturingYear: z.string().trim().max(10).optional().default(""),
+  variant: z.string().trim().max(120).optional().default(""),
+  capacitySpec: z.string().trim().max(80).optional().default(""),
+  memorySpec: z.string().trim().max(80).optional().default(""),
+  color: z.string().trim().max(60).optional().default(""),
+  condition: z.enum(["new","used","refurbished","other"]).default("other"),
+  regionVersion: z.string().trim().max(80).optional().default(""),
+  barcode: z.string().trim().max(80).optional().default(""),
+  idempotencyKey: z.string().uuid(),
+})).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
   const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+
   const id = uuid();
   const canonicalKey = data.brand && data.model ? createCanonicalProductKey(data) : null;
+  const currencyMinorDigits = getCurrencyMinorDigits("EGP");
+  const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+
+  // Resolve a previous exact creation before current admission checks. A replay
+  // acknowledges the already-created product; it never creates a second listing.
+  try {
+    const prior = await db.prepare(
+      `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
+              p.currency_minor_digits,p.stock,p.canonical_product_id,
+              (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
+              (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
+       FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
+    ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
+      id:string;owner_id:string;title:string;description:string;category:string;
+      price_minor:number;currency:string;currency_minor_digits:number;stock:number;
+      canonical_product_id:string|null;expected_canonical_product_id:string|null;
+      identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+    }>();
+    if (prior) {
+      const exact = prior.title === data.title && prior.description === data.description
+        && prior.category === data.category && prior.price_minor === priceMinor
+        && prior.currency === "EGP" && prior.currency_minor_digits === currencyMinorDigits
+        && prior.stock === data.stock
+        && prior.canonical_product_id === prior.expected_canonical_product_id;
+      return exact
+        ? { ok: true as const, id: prior.id, canonicalProductId: prior.canonical_product_id,
+            identityStatus: prior.canonical_product_id ? (prior.identity_verification_status ?? "unverified") : "missing",
+            replayed: true as const }
+        : { ok: false as const, message: "مفتاح العملية مستخدم لإنشاء منتج ببيانات مختلفة؛ لم يتم إنشاء منتج آخر." };
+    }
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من مفتاح إضافة المنتج؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
+  }
+
   if (canonicalKey) {
     try {
       const admission = await db.prepare(
@@ -214,35 +268,44 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
       return { ok: false as const, message: "تعذر التحقق من أهلية الهوية قبل إنشاء العرض؛ لم يتم إنشاء المنتج." };
     }
   }
-  const currencyMinorDigits = getCurrencyMinorDigits("EGP");
-  const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
 
-  // Identity creation and product creation must commit or roll back together.
-  // The product resolves an existing canonical identity inside the same D1 batch,
-  // so a failed product insert cannot leave an unreferenced identity behind.
+  // Identity creation and product creation commit or roll back together.
+  // The product row carries the merchant-scoped idempotency key in that batch.
   const statements = [
     ...(canonicalKey ? [db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey)] : []),
-    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?) WHERE ? IS NULL OR EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?)")
-      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,canonicalKey,canonicalKey),
+    db.prepare(`INSERT INTO products
+      (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,creation_idempotency_key)
+      SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?),?
+      WHERE ? IS NULL OR EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?)`)
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,data.idempotencyKey,canonicalKey,canonicalKey),
   ];
 
   try {
     await db.batch(statements);
   } catch {
-    // A lost acknowledgement is not proof of rollback. Resolve the generated
-    // product ID from the primary before telling the merchant to retry.
+    // Resolve by the caller's stable key; the batch may have committed before
+    // its acknowledgement was lost, or another identical request may have won.
   }
 
-  let product: { id:string; owner_id:string; title:string; description:string; category:string; price_minor:number; currency:string; currency_minor_digits:number; stock:number; canonical_product_id:string|null; expected_canonical_product_id:string|null } | null;
+  let product: {
+    id:string;owner_id:string;title:string;description:string;category:string;
+    price_minor:number;currency:string;currency_minor_digits:number;stock:number;
+    canonical_product_id:string|null;expected_canonical_product_id:string|null;
+    identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+  } | null;
   try {
-    product = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,canonical_product_id,(SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id FROM products WHERE id=? AND owner_id=?")
-      .bind(canonicalKey,id,user.id).first<{ id:string; owner_id:string; title:string; description:string; category:string; price_minor:number; currency:string; currency_minor_digits:number; stock:number; canonical_product_id:string|null; expected_canonical_product_id:string|null }>();
+    product = await db.prepare(
+      `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
+              p.currency_minor_digits,p.stock,p.canonical_product_id,
+              (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
+              (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
+       FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
+    ).bind(canonicalKey,user.id,data.idempotencyKey).first<typeof product extends infer T ? NonNullable<T> : never>();
   } catch {
-    return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. لا تعاود الإضافة قبل مراجعة قائمة المنتجات." };
+    return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. أعد المحاولة بالمفتاح نفسه فقط." };
   }
 
   const exact = !!product
-    && product.id === id
     && product.owner_id === user.id
     && product.title === data.title
     && product.description === data.description
@@ -252,9 +315,17 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     && product.currency_minor_digits === currencyMinorDigits
     && product.stock === data.stock
     && product.canonical_product_id === product.expected_canonical_product_id;
-  if (!exact) return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا بالبيانات المطلوبة؛ راجع قائمة المنتجات قبل إعادة المحاولة." };
+  if (!exact || !product) {
+    return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
+  }
 
-  return { ok: true as const, id, canonicalProductId: product.canonical_product_id, identityStatus: product.canonical_product_id ? "unverified" as const : "missing" as const };
+  return {
+    ok: true as const,
+    id: product.id,
+    canonicalProductId: product.canonical_product_id,
+    identityStatus: product.canonical_product_id ? (product.identity_verification_status ?? "unverified") : "missing",
+    replayed: product.id !== id,
+  };
 });
 /**
  * Merchant edits update the current offer only. Existing orders retain their
