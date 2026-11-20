@@ -936,3 +936,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - `merchant-inventory-restock-ui.test.ts` now includes static assertions for the edit form and API connection.
 
 **Verification:** source wiring and test assertions inspected after commit; test execution, browser interaction, typecheck, build and CI remain NOT VERIFIED.
+
+
+## 36. G-04 verified merchant product soft deletion and retention boundary (2026-11-20)
+
+**Source ref:** `src/lib/api/commerce.functions.ts:deleteMerchantProduct`; `tests/merchant-product-primary-write.test.ts`; migrations `0108`, `0146`, `0147`.
+
+- Deletion remains a soft delete: the product row is preserved, status becomes paused, and `deleted_at` is populated. The handler uses a first-primary session and authenticates ownership before mutation.
+- The handler now reconciles ambiguous write acknowledgement by reading the same product/owner back from first-primary. Success requires the exact product ID and owner, paused status and non-null deletion timestamp. Failed or mismatching readback fails closed.
+- Static regression assertions cover the owner preflight, mutation and exact readback. The test is authored but NOT EXECUTED.
+- Stockout route chains, hops, route/order snapshots and associated evidence are append-only and reference product rows. Soft delete does not physically erase these records, but the inspected schema does not define a route cancellation/closure state for a deleted product. A product deletion can therefore affect route continuation, and must not be treated as an instruction to erase or rewrite route history.
+
+**Not authorized/implemented:** hard deletion, product restore, route cancellation, automatic route rewrite, or retention expiry. Define these invariants before adding those operations. G-04 remains OPEN.
