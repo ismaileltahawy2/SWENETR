@@ -74,6 +74,7 @@ test("V3 persistence payload preserves independent original source attribution a
 test("V3 persistence payload rejects mismatched minor and TAHAWY transfer directions", async () => {
   await expect(buildReferralV3SettlementPersistencePayload({
     settlementId: "settlement-a",
+    preparedByUserId: "actor-a",
     enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a",
     evidenceSnapshotSha256: "a".repeat(64),
