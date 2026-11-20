@@ -248,6 +248,12 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-cancel-concurrent','rpc-product-cancel-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-accept-cancel-race','rpc-merchant-a','RPC acceptance cancellation race fixture',1000,'EGP',2,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-accept-cancel-race','rpc-product-accept-cancel-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','pending','pending');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill';
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
@@ -2714,6 +2720,38 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
   console.log("[http-rpc-security] cancellation/fulfillment race passed with one consistent terminal result: " + raceState.trim());
+
+  // Acceptance and cancellation may both commit only as the valid ordered
+  // progression pending -> accepted -> cancelled. Cancellation must win the
+  // terminal state exactly once; stock is restored once and no allocation exists.
+  const acceptanceCancellationAttempts = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-accept-cancel-race", status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-accept-cancel-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const acceptanceCancellationTransportErrors = acceptanceCancellationAttempts
+    .filter((attempt) => attempt.status === "rejected").map((attempt) => String(attempt.reason));
+  if (acceptanceCancellationTransportErrors.length) {
+    throw new Error("Concurrent acceptance/cancellation requests failed at transport: " + JSON.stringify(acceptanceCancellationTransportErrors));
+  }
+  const acceptanceCancellationResults = acceptanceCancellationAttempts.map((attempt) => attempt.value);
+  if (acceptanceCancellationResults.some((result) => result.response.status >= 500
+    || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
+    throw new Error("Concurrent acceptance/cancellation returned an unexpected RPC result: "
+      + JSON.stringify(acceptanceCancellationResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
+  }
+  const acceptanceWon = acceptanceCancellationResults[0].okValue?.s === 2;
+  const cancellationWon = acceptanceCancellationResults[1].okValue?.s === 2;
+  const acceptanceCancellationState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-accept-cancel-race' AND event_type='accepted')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-accept-cancel-race' AND event_type='cancelled')||'|'||(SELECT stock FROM products WHERE id='rpc-product-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-accept-cancel-race') FROM orders WHERE id='rpc-order-accept-cancel-race';",
+  ]);
+  const expectedAcceptedEvents = acceptanceWon ? 1 : 0;
+  if (!cancellationWon || !acceptanceCancellationState.includes("cancelled|" + expectedAcceptedEvents + "|1|3|0")) {
+    throw new Error("Concurrent acceptance/cancellation violated the valid transition sequence or stock/allocation invariant: acceptanceWon="
+      + acceptanceWon + "; cancellationWon=" + cancellationWon + "; state=" + acceptanceCancellationState);
+  }
+  console.log("[http-rpc-security] concurrent acceptance/cancellation preserved pending -> [accepted ->] cancelled ordering, one stock restoration, and zero commission allocations.");
 
   const associationValid = await postServerFunction(id, { orderId: "rpc-order-association-valid", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationValid.response.status >= 500 || !(associationValid.okValue?.t === 2 && associationValid.okValue?.s === 2)) {
