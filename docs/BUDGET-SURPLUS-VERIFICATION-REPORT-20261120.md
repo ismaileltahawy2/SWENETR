@@ -132,3 +132,12 @@ These are authored tests, not observed runtime results.
 - Retried the failed job once through GitHub Actions. Attempt 2 also failed within three seconds with the same runner-unassigned signature (`runner_id=0`, empty runner name, no steps). The workflow job logs endpoint returned `BlobNotFound`, so no application/test failure can be diagnosed from this run.
 - This is evidence of a runner/dispatch infrastructure failure, not evidence that the code or tests passed or failed. No source files or migrations were changed for this retry.
 - CircleCI `ci/circleci: verify` remained `pending` on the same code commit at the latest check. Bun/D1/Worker runtime gates remain open; no runtime pass is claimed.
+
+
+## Repeated GitHub Actions runner allocation signature — 2026-11-20
+
+- Inspected three independent workflow runs for the same Budget Surplus code path: `44652263625` (RPC harness commit), `44654104845` (cash distinct-reason fixture), and `44654283894` (same-allocation/bucket regression).
+- All three jobs terminated as `failure` before executing any step. Each job record reports `runner_id=0`, an empty `runner_name`, and `steps=[]`. The last run was explicitly retried once; attempt 2 retained the same signature.
+- This repeated signature strengthens the diagnosis that GitHub-hosted runner allocation/dispatch is the immediate CI blocker. It does not validate the code and does not prove a test failure.
+- The repository workflow configuration targets `ubuntu-24.04` and contains checkout, Bun installation, dependency installation, typecheck, test, and build steps; none of those steps started in the inspected jobs.
+- No further retry was issued in this pass to avoid repeating an infrastructure-only attempt without a changed runner condition. CircleCI remains pending, and all D1/Worker runtime gates remain open.
