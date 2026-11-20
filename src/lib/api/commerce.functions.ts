@@ -1759,7 +1759,7 @@ export const requestBudgetSurplusCorrectionServer = createServerFn({ method: "PO
     originalEntryId: z.string().trim().min(1).max(128),
     reasonCode: z.string().trim().min(3).max(80),
     reasonText: z.string().trim().min(10).max(2000),
-    evidenceRefs: z.array(z.string().trim().min(1).max(512)).max(20),
+    evidenceRefs: z.array(z.string().trim().min(1).max(512)).min(1).max(20),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
