@@ -1700,3 +1700,6 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 
 - Outcome refinement: unadjudicated candidates, `duplicate_confirmed`, and `insufficient_evidence` now hold Association rewards and both Association surplus ledgers; only a latest `not_duplicate` adjudication clears this review hold while canonical verification remains valid. Listing admission, Association rewards, and Association surplus remain held for unadjudicated candidates, `duplicate_confirmed`, and `insufficient_evidence`; only a latest `not_duplicate` outcome clears the adjudication hold.
+
+
+- Pending-evidence gate: the candidate record itself holds new listings, new stockout routes, Association rewards, and both Association surplus ledgers before any adjudication exists. Only a latest independent `not_duplicate` result releases that candidate-specific hold; existing listings, orders, rewards, and financial facts are not rewritten.
