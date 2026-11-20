@@ -2,7 +2,7 @@
 
 **Decision:** Owner-approved on 2026-11-19  
 **Implementation checkpoint:** 2026-11-20  
-**Status:** Schema, database guards and owner read-model integration authored; request/approval/execution/audit server workflows and UI integration remain unimplemented or unverified  
+**Status:** Schema, database guards, merchant request and owner decision server workflows, and owner read-model integration authored; accounting execution, independent audit server workflows and UI integration remain unimplemented or unverified  
 **Branch:** `feat/budget-surplus-linked-corrections-20261120`
 
 ## 1. Approved policy
@@ -28,7 +28,18 @@ Database guards enforce that the requester is the merchant who owns the fulfille
 
 The view `budget_surplus_effective_entries` exposes original entries as positive amounts and verified correction entries as negative amounts. Corrections with no audit or an audit decision of `exception` do not affect the effective balance.
 
-## 3. Controls that remain application responsibilities
+## 3. Server workflow implemented so far
+
+The first-primary server workflow now supports:
+- Merchant request creation only for the merchant who owns the fulfilled source order.
+- Source amount and currency derived from the original immutable Budget Surplus entry.
+- Exact idempotency replay and changed-payload conflict for requests.
+- Approval/rejection only by the configured owner identity through `SWENETR_OWNER_USER_ID` and `canReadBudgetSurplus`.
+- Atomic approval evidence plus request-state transition, with exact readback after a potentially lost D1 acknowledgement.
+
+These operations create a request and record a decision only. They do not create a reversing entry or change the balance.
+
+## 4. Controls that remain application responsibilities
 
 The database cannot resolve deployment bindings. Before any approval endpoint is enabled, the server must:
 - Resolve the actor from the first-primary authenticated session.
@@ -38,11 +49,11 @@ The database cannot resolve deployment bindings. Before any approval endpoint is
 - Use exact idempotency replay with full payload equality and first-primary readback.
 - Keep execution and independent audit as separate authorized operations.
 
-## 4. Read-model integration still required
+## 5. Read-model integration
 
 The `getOwnerBudgetSurplusLedger` server read now exposes correction links and the request/approval/execution/audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. This is API-layer integration only; the owner UI still needs to render the added correction data and must not label gross amounts as net. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
 
-## 5. Acceptance matrix
+## 6. Acceptance matrix
 
 1. Exact full-amount correction; same allocation, currency and bucket.
 2. Wrong amount, currency, allocation or original entry rejected.
@@ -57,6 +68,6 @@ The `getOwnerBudgetSurplusLedger` server read now exposes correction links and t
 11. Post-commit acknowledgement-loss recovery verifies the exact request, approval, correction and audit chain.
 12. Fresh SQLite migration replay, Bun tests, typecheck, build, exact-head CI and hosted Worker/D1 concurrency evidence are required before any release claim.
 
-## 6. Explicit non-authorization
+## 7. Explicit non-authorization
 
-This branch adds schema, tests and owner read-model exposure. It does not add server request/approval/execution/audit endpoints or UI controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
+This branch adds schema, tests, merchant request and owner decision endpoints, and owner read-model exposure. It does not add accounting execution or independent audit endpoints or UI controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
