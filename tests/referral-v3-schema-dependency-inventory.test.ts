@@ -63,6 +63,21 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     expect(triggers.has("trg_commission_reserve_update_no_cashless_tahawy_claim")).toBe(true);
     expect(triggers.has("trg_commission_reserve_delete_conflicting_tahawy_claim")).toBe(true);
     expect(triggers.has("trg_commission_reserve_reclassify_conflicting_tahawy_claim")).toBe(true);
+    for (const name of [
+      "trg_commission_reserve_no_cashless_tahawy_claim",
+      "trg_commission_reserve_update_no_cashless_tahawy_claim",
+      "trg_commission_reserve_delete_conflicting_tahawy_claim",
+      "trg_commission_reserve_reclassify_conflicting_tahawy_claim",
+    ]) {
+      const trigger = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as { sql: string };
+      expect(trigger.sql).toContain("compensates_entry_id=b.id");
+      expect(trigger.sql).toContain("entry_kind='reversal'");
+    }
+    expect(
+      (db.query("SELECT sql FROM sqlite_master WHERE type='view' AND name='tahawy_only_claim_referral_reserve_conflicts'").get() as { sql: string }).sql,
+    ).toContain("compensates_entry_id=b.id");
     const cashlessClaimGuard = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_only_claim_requires_cashless_allocation'",
     ).get() as { sql: string };
