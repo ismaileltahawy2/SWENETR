@@ -69,3 +69,27 @@ test("rejects an altered remainder amount or an incorrect reward status", () => 
     ],
   })).toBe(false);
 });
+
+test("rejects TAHAWY-only recipients that have no matching minor-unit reward", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+    ],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
+test("rejects duplicate beneficiaries even when their product identity matches", () => {
+  const duplicate = { merchant_id: "merchant-a", matched_product_id: "product-x" };
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+    ],
+    surplusRows: [{ amount_tahawy: "1", currency: "EGP", reason: "fractional_settlement_remainder", idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder" }],
+    minorRewardRows: [duplicate, duplicate],
+  })).toBe(false);
+});
