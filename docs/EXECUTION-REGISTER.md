@@ -7528,3 +7528,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Updated regression assertions for the stricter database guard and added coverage that the minor-unit snapshot carries the sales-threshold evidence.
 - [ ] Run Bun unit tests, migration suite, and populated D1 integration tests; no runtime success is claimed.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No production migrations, financial records, stock, or payouts were changed.
+
+## 2026-11-20 — Association suspended-membership regression
+
+- [x] Added a database regression proving that a suspended Association merchant cannot receive either the minor-unit or TAHAWY reward, even when the product identity, stock, and historical sales evidence otherwise qualify.
+- [ ] Run focused Bun/SQLite tests and wait for CI.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
