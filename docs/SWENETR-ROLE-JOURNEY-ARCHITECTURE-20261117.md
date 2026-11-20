@@ -1,3 +1,17 @@
+## 11. Merchant cancellation contract and customer-action gate — 2026-11-20
+
+Source trace of `order-fulfillment.functions.ts` and `order-cancellation.functions.ts` establishes the current command boundary:
+
+- The public status command derives the actor from `currentUser()` and requires the `merchant` role before dispatching cancellation.
+- The atomic cancellation update is scoped by both order ID and authenticated merchant ID and accepts only `pending` or `accepted` predecessor states.
+- Product stock restoration is conditionally tied to the preceding successful order-state update (`changes()=1`); the cancellation order event is likewise conditional. Batch failure returns an indeterminate/failure result rather than success.
+- For a linked stockout route, the cancellation event is recorded only against the persisted order/journey linkage and only while no commission allocation exists; the route chain's cancellation guard must be satisfied in the same batch.
+- Customer order history/detail remain read-only and expose no customer cancellation command.
+
+**Customer policy gate:** do not infer that customers may cancel merely because merchant cancellation exists. A customer command requires an owner-approved policy defining eligible statuses and timing, merchant/customer notification, stock restoration ownership, route cancellation/re-routing effects, commission/reserve treatment, refund/payment semantics (if any), idempotency, and dispute/recovery handling. Until those decisions and transaction-level tests exist, the customer UI must remain read-only and must not imply self-service cancellation or refund.
+
+**Verification status:** source contract only. The new `tests/customer-order-cancellation-boundary.test.ts` is authored but not executed. Runtime SQLite semantics for `changes()`, batch atomicity, race/retry behavior, and Worker/D1 integration remain unverified. No Trade sync, migration, deployment, or financial action.
+
 # SWENETR — Role-Based Journey and Route-to-Domain Map
 **Date:** 2026-11-17  
 **Branch:** `fix/commission-reserve-terminal-states`  
