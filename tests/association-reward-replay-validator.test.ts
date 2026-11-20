@@ -4,6 +4,7 @@ import { isAssociationRewardReplayDistributionValid } from "../src/lib/commerce/
 const base = {
   orderId: "order-replay",
   allocationId: "allocation-replay",
+  associationPoolMinor: 25,
   canonicalProductId: "canonical-product-x",
   sellerMerchantId: "seller-merchant",
   currency: "EGP",
