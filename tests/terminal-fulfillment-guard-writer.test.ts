@@ -72,6 +72,8 @@ test("terminal guard binds the expected Association identity review hold count",
     reviewHoldCount: 1,
   });
   expect(result.sql).toContain("association_tahawy_review_holds");
+  expect(result.sql).toContain("h.amount_tahawy<>a.association_share_tahawy");
+  expect(result.sql).toContain("h.idempotency_key<>'association-tahawy-review-hold:' || a.id");
   expect(result.values).toContain(1);
 });
 
