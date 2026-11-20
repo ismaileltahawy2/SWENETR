@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { bindings } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { currentUser, requireDb } from "../server/identity-context.server";
@@ -90,3 +91,43 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 export { placeOrder } from "./order.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
 export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
+
+export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" }).validator(z.object({
+  identityId: z.string().min(1).max(120),
+  status: z.enum(["verified","held","rejected"]),
+  note: z.string().trim().min(5).max(500),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "مراجعة هوية المنتج متاحة للمراجع المخوّل فقط." };
+  }
+  const db = requireDb();
+  const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
+    .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
+  if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
+  const verifiedAt = data.status === "verified";
+  const reviewEventId = uuid();
+  let results;
+  try {
+    results = await db.batch([
+      db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
+        .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
+        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note),
+      // Conditional writes can affect zero rows without aborting a D1 batch.
+      // A NULL note deliberately violates NOT NULL unless this exact review event exists,
+      // forcing the status change and audit evidence to commit or roll back together.
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
+        .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
+    ]);
+  } catch {
+    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
+  }
+  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+    return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
+  }
+  return { ok: true as const, status: data.status, message: data.status === "verified"
+    ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
+    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+});
