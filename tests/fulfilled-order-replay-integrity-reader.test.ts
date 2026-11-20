@@ -3,6 +3,7 @@ import { loadFulfilledOrderReplayIntegrity } from "../src/lib/commerce/fulfilled
 import { readFileSync } from "node:fs";
 
 const referralSettlementMigration = readFileSync(new URL("../migrations/0122_referral_reserve_reclassification_ledger.sql", import.meta.url), "utf8");
+const fulfillmentCommand = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 
 function createReader(result: { id: string; allocation_id: string } | null) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
@@ -175,4 +176,10 @@ test("returns null when persisted replay evidence does not satisfy the integrity
   const result = await loadFulfilledOrderReplayIntegrity(db, input);
   expect(result).toBeNull();
   expect(calls).toHaveLength(1);
+});
+
+
+test("Association replay uses the verified allocation ID, not the order ID, for scoped TAHAWY evidence", () => {
+  expect(fulfillmentCommand).toContain("allocationId: replay.allocation_id");
+  expect(fulfillmentCommand).not.toContain("allocationId: replay.id");
 });
