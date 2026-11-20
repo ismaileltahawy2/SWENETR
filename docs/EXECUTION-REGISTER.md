@@ -7433,3 +7433,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Updated reader regression fixtures and asserted the allocation identity projection.
 - [ ] Run focused Bun tests and the Worker/D1 fulfilled-order replay integration path.
 - **Status:** CODED / RUNTIME NOT VERIFIED. The change is read-only replay identity handling; it does not create or alter financial rows, release reserves, issue TAHAWY, authorize payouts, merge, or deploy.
+
+
+## 2026-11-20 — Association replay: missing positive-pool evidence
+
+- [x] Changed the empty-replay branch to pass only when the immutable Association TAHAWY pool is exactly zero and all three replay ledgers are empty.
+- [x] Added regression coverage proving a positive Association TAHAWY pool with no reward or surplus evidence is rejected rather than silently accepted as a valid replay.
+- [ ] Reconcile the fulfillment writer's no-eligible-merchant path: current writer creates the minor-unit Association Budget Surplus entry but does not create an Association TAHAWY surplus entry for the unallocated TAHAWY pool. Keep replay fail-closed until the intended TAHAWY surplus representation is implemented and tested; do not invent a ledger reason or mutate financial policy.
+- [ ] Run focused Bun tests and Worker/D1 replay integration checks.
+- **Status:** CODED / RUNTIME NOT VERIFIED. This is stricter read-only replay acceptance; no ledger rows, balances, reserves, payouts, or production data were changed.
