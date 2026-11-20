@@ -25,4 +25,37 @@ describe("fulfillment Association stock eligibility contract", () => {
     const statement = source.slice(start, end);
     expect(statement).toContain("p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified'");
   });
+
+  test("confirmed duplicate adjudication excludes the identity from candidate discovery", () => {
+    expect(source).toContain("canonical_product_identity_duplicate_review_queue");
+    expect(source).toContain("dq.outcome='duplicate_confirmed'");
+    expect(source).toContain("identity.duplicate_confirmed === 0");
+    expect(source).toContain("const identityNeedsReview = identity?.verification_status !== \"verified\"");
+  });
+
+  test("confirmed duplicate holds both live-currency and TAHAWY Association balances from surplus", () => {
+    const start = source.indexOf("const associationCount = BigInt");
+    const end = source.indexOf("const commissionEventId", start);
+    const settlement = source.slice(start, end);
+    expect(settlement).toContain("identityNeedsReview ? 1 : 0");
+    expect(settlement).toContain("'confirmed_unearned'");
+    expect(settlement).not.toContain("'no_eligible_merchants'");
+  });
+
+  test("database independently blocks Association rewards and both Association surplus ledgers", () => {
+    const migration = readFileSync(
+      new URL("../migrations/0222_confirmed_duplicate_association_financial_hold.sql", import.meta.url),
+      "utf8",
+    );
+    for (const table of [
+      "association_pool_rewards",
+      "association_reward_tahawy",
+      "budget_surplus_entries",
+      "budget_surplus_tahawy_entries",
+    ]) {
+      expect(migration).toContain("BEFORE INSERT ON " + table);
+    }
+    expect(migration.match(/dq.outcome='duplicate_confirmed'/g)).toHaveLength(4);
+  });
+
 });
