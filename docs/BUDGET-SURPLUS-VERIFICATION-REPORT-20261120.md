@@ -334,3 +334,12 @@ These are authored tests, not observed runtime results.
 - Retained the existing commerce named exports for compatibility.
 - Preserved customer-only access, supported-currency validation, private/no-store response handling, and the existing database update behavior. No exchange-rate source, commission report, order currency snapshot, or financial calculation was changed.
 - Source-level extraction only; runtime tests not run.
+
+## Merchant dashboard, product governance, FX guard and public intake — 2026-11-20
+
+- Moved `getMerchantDashboard` into `src/lib/api/merchant-dashboard.functions.ts`, preserving its merchant-only response behavior, product/order ownership joins, bounded result sets and aggregate counts.
+- Moved `reviewCanonicalProductIdentity` into `src/lib/api/product.functions.ts`, preserving the configured-admin binding gate, conditional status transition, paired append-only review event, and fail-closed atomic batch sentinel.
+- Moved the disabled `createOrderReportingConversion` guard into `src/lib/api/fx-display.functions.ts`; it continues to reject FX conversion for financial reporting, consistent with FX being display-only.
+- Moved `submitPublicMessage` into `src/lib/api/public-message.functions.ts`, preserving IP validation, shared rate limiting, input validation and database insertion.
+- All operations retain named compatibility exports through `commerce.functions.ts`.
+- No policy, financial ledger, production record or payout was changed. Source-level extraction only; runtime tests not run.
