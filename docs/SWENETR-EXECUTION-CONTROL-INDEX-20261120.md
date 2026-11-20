@@ -414,3 +414,15 @@ Added migration `0214_canonical_identity_reviewer_authorization.sql`, API comman
 ### 33.1 Referential-integrity hardening
 
 Follow-up schema hardening adds foreign-key references from duplicate-candidate submitters, adjudicators, reviewer grantees and owner-admin grant actors to `users(id)`. Reviewer grants can no longer be recorded for nonexistent account IDs, and reviewer/adjudicator evidence remains tied to actual account records. Static assertions updated; tests remain NOT EXECUTED and migration runtime remains NOT VERIFIED.
+
+
+## 34. Duplicate identity impact inventory (2026-11-20)
+
+Added migration `0215_canonical_identity_duplicate_impact_inventory.sql`, API `getCanonicalProductIdentityDuplicateImpactQueue`, and test `tests/canonical-identity-duplicate-impact-inventory.test.ts`.
+- Read-only view joins each candidate with both identities and their lifecycle projections.
+- Exposes each side's canonical key, verification state, product/order reference counts, lifecycle state, and latest adjudication.
+- Endpoint is limited to owner-admin or currently authorized independent reviewers; maximum 100 rows.
+- Response excludes customer names, phone numbers, addresses, and email; no order-level PII is exposed.
+- Summary counts pending, confirmed, rejected, and insufficient-evidence cases.
+
+**Boundary:** this is impact assessment only. A confirmed duplicate does not merge or redirect identities; no product/order/route/commission snapshot is rewritten. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
