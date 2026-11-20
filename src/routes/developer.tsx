@@ -342,6 +342,7 @@ function DeveloperBudgetSurplusPage() {
             </div>
           )}
           <h2>طلبات تصحيح فائض الميزانية</h2>
+          <p><a href="/correction-operations">فتح مساحة تنفيذ القيود العكسية والتدقيق المستقل (للحسابات المصرح بها فقط)</a></p>
           <p>الموافقة تسجل قرار المالك فقط؛ لا تنشئ قيدًا عكسيًا ولا تغيّر الرصيد. التنفيذ والتدقيق المستقل مرحلتان منفصلتان.</p>
           {correctionFeedback && <p role="status">{correctionFeedback}</p>}
           {result.correctionRequests.length === 0 ? <p>لا توجد طلبات تصحيح.</p> : (
