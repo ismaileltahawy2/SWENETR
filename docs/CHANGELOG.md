@@ -1114,3 +1114,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Corrected the cashless V3 writer's expected read-back header to include the enrollment ID returned by the immutable database row.
 - Expanded writer regression assertions to verify preparer, hold, enrollment, committed status, and source-pool facts.
 - Status: CODED / SOURCE-INSPECTED; Bun writer and integration tests NOT EXECUTED. No payout or reserve release enabled.
+
+## 2026-11-20 — Owner TAHAWY compensation review workflow
+
+- Added an owner-only, bounded, private/no-store queue that revalidates every pending compensation request against its current source evidence.
+- Added a /developer review surface showing the original settlement preparer, beneficiary, source line, hold mechanism, amount and evidence digest.
+- Approval now requires a written reason and typed confirmation; reason and evidence digest are bound across approval/completion events and idempotent replay.
+- Added migration 0264 to enforce reason-bound approval event continuity at the database boundary.
+- Status: CODED / SOURCE-CHECKED; focused SQLite migration micro-tests 5/5 passed. Bun, full migration-chain and CI acceptance remain pending. No payout, reserve release, live-currency movement, or SWENETR issuance enabled.
