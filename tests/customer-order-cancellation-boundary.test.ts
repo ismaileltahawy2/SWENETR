@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+const acceptance = readFileSync(new URL("../src/lib/api/order-acceptance.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
 const customerOrders = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
 const commerceExports = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
@@ -13,6 +14,16 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
     expect(cancellation).toContain("WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
     expect(cancellation).not.toMatch(/customer_user_id\s*=|actor\.id/);
+  });
+
+  test("merchant acceptance is pending-only and atomically coupled to its audit event", () => {
+    expect(fulfillment).toContain('import { acceptMerchantOrderAtomically } from "./order-acceptance.functions"');
+    expect(fulfillment).toContain("const accepted = await acceptMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
+    expect(acceptance).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
+    expect(acceptance).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(acceptance).toContain("acceptance_guard");
+    expect(acceptance).toContain("return Boolean(results[0]?.meta?.changes)");
+    expect(acceptance).toContain("return null");
   });
 
   test("stock restoration is coupled to the single successful terminal transition", () => {
