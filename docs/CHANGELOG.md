@@ -817,7 +817,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added a fifth exact TAHAWY net-calculation regression case with reversal-before-credit ordering.
 - Ran four isolated Node.js 22 assertions against a local copy of the updated helper logic: 39-digit precision, reversal-before-credit ordering, noncanonical amount rejection, and negative final-net rejection all passed. This is **not** the Bun test runner and does not substitute for running the repository test file.
 - The branch's CircleCI `ci/circleci: verify` status for the source and test commits was observed as `pending`; no CI success is claimed.
-- The six-step verification gate remains open: exact migration-chain review is incomplete; the 13-case migration regression suite has not been executed; Bun is not installed in this execution environment; the full local D1 chain, authenticated Worker/RPC integration, and true concurrent D1 approval/rollback tests remain unexecuted. No production D1, payout, transfer, reserve release, merge, or deployment was performed.
+- The six-step verification gate remains open: exact migration-chain review is incomplete; the 15-case migration regression suite had not been executed at the time of this entry; Bun is not installed in this execution environment; the full local D1 chain, authenticated Worker/RPC integration, and true concurrent D1 approval/rollback tests remain unexecuted. No production D1, payout, transfer, reserve release, merge, or deployment was performed.
 
 ## 2026-11-20 — Budget Surplus correction Worker/RPC regression coverage
 
@@ -838,3 +838,13 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The local D1 harness statically asserts the 0259 terminal-event condition in the cash net view and TAHAWY net-cap trigger bodies, plus the 0261 canonical TAHAWY guard names and SQL fragments. However, the 0259 and 0261 migration source files and the 13-case migration test fixture have not yet been directly retrieved for line-by-line review. Do not mark the six-migration audit complete.
 - No migration SQL was edited or applied in this pass. All runtime migration/test gates remain pending.
 - Added `docs/BUDGET-SURPLUS-VERIFICATION-REPORT-20261120.md` with the six-gate status, directly inspected migration scope, TAHAWY aggregation correction, newly authored Worker/RPC coverage, exact CI state, and remaining runtime closeout sequence.
+
+## 2026-11-20 — Correction migration source audit completed; fixture count reconciled
+
+- Directly retrieved and reviewed all six migration SQL files: 0256–0261. The earlier retrieval gap for 0259 and 0261 is closed at source level.
+- Directly reviewed `tests/budget-surplus-linked-corrections.test.ts`. The actual fixture contained 15 cases before this pass, not 13; the previous 13-case inventory was stale.
+- Added two terminal-actor attribution regressions. The fixture now contains 17 authored migration cases, including a cash net-view assertion and a TAHAWY pool-cap assertion proving a `reversed` event attributed to a non-approver does not release capacity.
+- Confirmed 0259's cash view and TAHAWY cap triggers require the terminal event actor to match the approval actor. Confirmed 0261's canonical positive decimal checks reject malformed new rows and fail closed on malformed legacy rows in the affected pool.
+- All six migration SQL bodies and all 17 focused migration fixture cases plus the five TAHAWY net-helper cases have been statically inspected. Runtime execution remains pending; Bun/Wrangler are unavailable in this execution environment. No runtime pass is claimed.
+- No migration was applied to a live database; no financial source rows were changed; no payout, transfer, reserve release, merge, or deployment occurred.
+- Updated `docs/BUDGET-SURPLUS-VERIFICATION-REPORT-20261120.md` and `docs/BUDGET-SURPLUS-CORRECTION-POLICY.md` to reflect the completed source audit and remaining runtime gates.
