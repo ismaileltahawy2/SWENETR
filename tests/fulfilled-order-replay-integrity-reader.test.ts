@@ -124,7 +124,7 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
     "(SELECT COUNT(*) FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='association')<=1",
     "cr.amount_minor<=0",
     "cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<=0",
-    "cr.amount_minor<=0",
+
     "a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor",
     "ar.status<>'held'",
     "ar.rule_version<>a.rule_version",
