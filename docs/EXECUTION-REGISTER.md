@@ -1,3 +1,9 @@
+## 2026-11-20 — Merchant order command input validation
+
+- [x] Bounded and trimmed the merchant order-status command's order identifier (`1..120` characters) before any status transition.
+- [x] Added a source-boundary assertion for the validator.
+- [ ] Run Bun tests and Worker/D1 transition tests; source read-back is not runtime acceptance.
+
 ## 2026-11-20 — Customer/merchant order cancellation boundary
 
 - [x] Added a focused source-boundary regression for merchant-only cancellation, exact merchant ownership, pending/accepted terminal transition, stock restoration gated by the successful transition, order audit event, and linked stockout journey cancellation before commission allocation.
