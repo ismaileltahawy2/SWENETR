@@ -1,5 +1,10 @@
 
 
+## 2026-11-20 — Worker RPC concurrency and rollback coverage cross-check
+
+- Confirmed the disposable Worker RPC harness contains concurrent competing owner approvals (one winner/one denial), source immutability checks, injected batch-failure rollback and same-key retry, idempotency replay/conflict checks, terminal actor/reversal-amount tampering checks, and requester-scoped history. This is source-level coverage confirmation only; runtime execution remains pending.
+
+
 ## 2026-11-20 — Correction lifecycle and migration-order audit
 
 - Reviewed migrations 0256–0261 in order, including table constraints, independent approval, exact linked reversal, append-only/no-replace protections, terminal-only cash and TAHAWY pool accounting, and canonical TAHAWY amount guards. Confirmed later migrations replace the earlier pool/net triggers where terminal-state recognition changed. No table rebuild or column rename appears in this migration set. Static review found no additional defect; migration-chain and runtime execution remain pending.
