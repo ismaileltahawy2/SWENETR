@@ -42,7 +42,7 @@ type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: num
 const uuid = () => crypto.randomUUID();
 
 
-export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
+export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
