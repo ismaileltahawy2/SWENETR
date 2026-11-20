@@ -1496,3 +1496,8 @@ The owner has explicitly reprioritized work from repeated review-only cycles to 
 ### TAHAWY compensation evidence continuity — 2026-11-20
 
 The cash-backed and cashless V3 compensation-source loader now snapshots the original settlement preparer identity alongside settlement, source-line, hold, and order evidence. This completes the audit link between who prepared the immutable V3 plan and a later beneficiary compensation request. The preparer field remains nullable for legacy rows; historical identity is not guessed. A focused source-boundary test was added. This is CODED / SOURCE-CHECKED only; Bun execution, complete migration-chain tests, and exact-head CI are still required. The change does not alter owner-only independent approval, cash-reserve or TAHAWY-hold state, or payout/issuance boundaries.
+
+
+### Cashless settlement read-back defect correction — 2026-11-20
+
+The TAHAWY-only settlement writer's read-back query returned `enrollment_id`, but its expected header omitted that field. Since the writer compares the exact ordered persisted header against the expected header, this mismatch made successful cashless persistence appear unverified. The expected header now contains `enrollment_id` in the same order as the query. Regression fixtures assert the preparer, hold, enrollment, status and source pools. This is CODED / SOURCE-INSPECTED; Bun runtime verification remains outstanding.
