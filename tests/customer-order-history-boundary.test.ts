@@ -60,6 +60,7 @@ describe("customer-owned order history boundary", () => {
     expect(handler).not.toContain("customer_phone");
     expect(handler).not.toContain("delivery_address");
     expect(handler).not.toContain("actor_user_id");
+    expect(handler).not.toContain("merchant_id");
     expect(handler).not.toContain("event.note");
     expect(handler).not.toMatch(/INSERT INTO|UPDATE orders|DELETE FROM/i);
   });
