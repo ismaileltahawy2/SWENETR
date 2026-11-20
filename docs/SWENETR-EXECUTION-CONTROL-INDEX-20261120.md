@@ -364,3 +364,15 @@ Migration `0211_canonical_product_identity_lifecycle_guards.sql` establishes a c
 - Existing unique `canonical_key` remains the duplicate-key prevention boundary. This migration does not merge identities, rewrite references, or delete orphan rows.
 
 A focused static regression test was added at `tests/canonical-product-identity-lifecycle.test.ts`. It is authored but NOT EXECUTED. Migration replay, SQLite/D1 trigger behavior, typecheck/build and exact-head CI are NOT VERIFIED. The lifecycle view is an inventory aid, not a cleanup or merge authorization. G-04 remains OPEN.
+
+
+## 30. G-04 protected canonical identity lifecycle inventory (2026-11-20)
+
+Added `getCanonicalProductIdentityLifecycle` as a read-only reviewer endpoint:
+- Requires the configured `SWENETR_ADMIN_USER_ID` actor and reads through `first-primary`; missing/mismatched reviewer identity fails closed.
+- Returns at most 250 identity specification records, lifecycle reference counts and lifecycle classification, ordered to surface unreferenced rows first.
+- Returns aggregate counts by lifecycle state separately.
+- Does not expose customer contact/address or order-level details and does not mutate, merge, reassign or delete identities.
+- Database/read failures return a controlled non-success response.
+
+Static API regression tests were authored in `tests/canonical-product-identity-lifecycle-api.test.ts`; NOT EXECUTED. This is an inventory/triage surface only, not an identity merge or cleanup workflow. G-04 remains OPEN.
