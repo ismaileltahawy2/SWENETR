@@ -121,3 +121,12 @@ The first behavior-preserving extraction slice is now present on the active bran
 - Exact-head CircleCI status for commit `07c75925b74347a4868cfa65f6ee6058ccfd3a59`: **pending** at the time of this update.
 
 This is a module-boundary extraction only. It does not resolve or amend the policy reconciliation items listed above, does not activate payouts, and does not authorize deployment. The next safe slice is to extract the pure commission snapshot/allocation planning from the command while leaving all database writes in the same atomic batch; do not proceed to independent writers or separate batches.
+
+## 9. Pure referral-role ancestry mapping extraction — 2026-11-20
+
+- Extracted `toVerifiedRoleAncestry` into `src/lib/commerce/referral-role-ancestry.ts`.
+- The helper is pure: it maps the already-loaded V3 role ancestry evidence into the existing order ancestry result contract; it performs no database reads or writes.
+- The `unverified` state remains fail-closed; `verified_absent` remains an explicit verified no-referral result; verified ancestry retains beneficiary order, edge IDs and rule versions.
+- Both merchant and customer ancestry call sites in the fulfillment command now use the shared pure mapper. No query order, batch statement, financial allocation or settlement behavior was changed.
+
+Source assertions for this extraction: **7/7 passed**. This is source-level evidence only; typecheck, lint, Bun and D1 runtime tests remain unexecuted here.
