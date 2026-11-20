@@ -304,3 +304,11 @@ These are authored tests, not observed runtime results.
 - Preserved the recursive route-path query, product ownership and canonical identity joins, verified-identity/year checks, open stockout episode and three-fulfilled-sale eligibility predicates, zero-inventory constraints, cycle prevention, four-hop bound and result limit.
 - This slice extracts the public route read boundary only. Journey creation, hop append, referral attribution and notifications remain in the existing façade until their command and transaction boundaries are moved together.
 - Source-level extraction only; runtime tests not run.
+
+## Route command boundary extraction — 2026-11-20
+
+- Moved `createStockoutReferral`, `startStockoutRouteJourney`, `appendStockoutRouteJourneyHop`, `listStockoutReferralCandidates`, and `listMyStockoutReferrals` into `src/lib/api/route.functions.ts`.
+- Retained all five named compatibility exports through `commerce.functions.ts`, alongside the previously extracted public route-discovery read.
+- Preserved merchant authorization, route idempotency/replay checks, request rate limiting, verified canonical identity and year matching, three-sale eligibility, open stockout episode checks, no-stock conditions, maximum three referrals, maximum four journey hops, cycle prevention, append-only hop/event evidence, and atomic D1 batches/guards.
+- The route context now owns the stockout referral creation and traversal API surface. Order placement and financial/referral settlement remain outside this extraction.
+- Source-level structure and export checks completed. No TypeScript/Bun/build/Worker/D1 runtime test was run.
