@@ -60,6 +60,8 @@ describe("fulfillment Association stock eligibility contract", () => {
     expect(migration.match(/dq.latest_adjudication_id IS NULL/g)).toHaveLength(4);
     expect(migration).toContain("o.canonical_product_id IS NULL");
     expect(migration).toContain("ci.verification_status='verified'");
+    expect(migration.match(/o.canonical_product_id IS NULL/g)).toHaveLength(4);
+    expect(migration.match(/ci.verification_status='verified'/g)).toHaveLength(4);
   });
 
 });
