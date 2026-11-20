@@ -2753,6 +2753,29 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] concurrent acceptance/cancellation preserved pending -> [accepted ->] cancelled ordering, one stock restoration, and zero commission allocations.");
 
+  // A replay after the race must be rejected without changing any terminal,
+  // inventory, audit, allocation, accrual, reserve, or reward facts.
+  const acceptanceCancellationRetry = await postServerFunction(
+    id,
+    { orderId: "rpc-order-accept-cancel-race", status: "cancelled" },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (acceptanceCancellationRetry.response.status >= 500
+    || !(acceptanceCancellationRetry.okValue?.t === 2 && acceptanceCancellationRetry.okValue?.s === 3)) {
+    throw new Error("Post-race duplicate cancellation was not safely rejected: HTTP "
+      + acceptanceCancellationRetry.response.status + " " + acceptanceCancellationRetry.body.slice(0, 900));
+  }
+  const acceptanceCancellationRetryState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-accept-cancel-race' AND event_type='accepted')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-accept-cancel-race' AND event_type='cancelled')||'|'||(SELECT stock FROM products WHERE id='rpc-product-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-accept-cancel-race' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM association_pool_rewards WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM association_reward_tahawy WHERE order_id='rpc-order-accept-cancel-race')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-accept-cancel-race') FROM orders WHERE id='rpc-order-accept-cancel-race';",
+  ]);
+  if (!acceptanceCancellationRetryState.includes("cancelled|" + expectedAcceptedEvents + "|1|3|0|0|0|0|0|0|0|0|0")) {
+    throw new Error("Post-race cancellation retry changed order, stock, audit, commission, reserve, reward, or Budget Surplus facts: "
+      + acceptanceCancellationRetryState);
+  }
+  console.log("[http-rpc-security] post-race cancellation replay was rejected; inventory, terminal events, commission ledgers, reserves, rewards and Budget Surplus remained unchanged.");
+
   const associationValid = await postServerFunction(id, { orderId: "rpc-order-association-valid", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationValid.response.status >= 500 || !(associationValid.okValue?.t === 2 && associationValid.okValue?.s === 2)) {
     throw new Error("Eligible Association fulfillment failed through Worker RPC: HTTP " + associationValid.response.status + " " + associationValid.body.slice(0, 1000));
