@@ -353,3 +353,14 @@ The owner-only `reviewCanonicalProductIdentity` path previously returned an unco
 - Returns a controlled unresolved outcome if readback is unavailable or the exact state/event pair cannot be proven; the message instructs the operator to inspect the audit log before retrying.
 
 A static assertion was added to `canonical-product-identity.test.ts`. It is authored but NOT EXECUTED. This does not establish identity merge, duplicate resolution, orphan retention or full reviewer lifecycle. G-04 remains OPEN.
+
+
+## 29. G-04 canonical identity lifecycle — immutable specification and orphan visibility (2026-11-20)
+
+Migration `0211_canonical_product_identity_lifecycle_guards.sql` establishes a conservative database boundary:
+- Canonical specification fields and `canonical_key` cannot be edited in place. A corrected specification requires a new identity, preventing reinterpretation of existing product/order references.
+- Physical deletion is blocked while any product, order or review event references the identity.
+- The `canonical_product_identity_lifecycle` view exposes product, order and review-event reference counts and classifies identities as `historically_referenced`, `listing_referenced`, `reviewed_unreferenced` or `orphaned_unreferenced`.
+- Existing unique `canonical_key` remains the duplicate-key prevention boundary. This migration does not merge identities, rewrite references, or delete orphan rows.
+
+A focused static regression test was added at `tests/canonical-product-identity-lifecycle.test.ts`. It is authored but NOT EXECUTED. Migration replay, SQLite/D1 trigger behavior, typecheck/build and exact-head CI are NOT VERIFIED. The lifecycle view is an inventory aid, not a cleanup or merge authorization. G-04 remains OPEN.
