@@ -57,6 +57,7 @@ describe("fulfillment Association stock eligibility contract", () => {
       expect(migration).toContain("BEFORE INSERT ON " + table);
     }
     expect(migration.match(/dq.outcome IN \('duplicate_confirmed','insufficient_evidence'\)/g)).toHaveLength(4);
+    expect(migration.match(/dq.latest_adjudication_id IS NULL/g)).toHaveLength(4);
   });
 
 });
