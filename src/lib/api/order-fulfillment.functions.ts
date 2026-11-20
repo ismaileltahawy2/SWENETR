@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
+import { buildOrderFulfillmentAtomicStatementPlan } from "../commerce/order-fulfillment-atomic-statement-plan";
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
@@ -15,18 +16,7 @@ import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
-import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
-import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
-import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
-import { buildReferralCommissionReserveStatements } from "../commerce/referral-commission-reserve-writer";
-import { buildTerminalFulfillmentGuardStatement } from "../commerce/terminal-fulfillment-guard-writer";
 import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
-import { buildOrderFulfillmentTransitionStatement } from "../commerce/order-fulfillment-transition-writer";
-import { buildRouteFulfilledEvidenceStatement } from "../commerce/route-fulfilled-evidence-writer";
-import { buildRouteChainFulfilledEventStatement } from "../commerce/route-chain-fulfilled-event-writer";
-import { buildRouteChainFulfillmentStatement } from "../commerce/route-chain-fulfillment-writer";
-import { buildCommissionAllocatedEventStatement } from "../commerce/commission-allocated-event-writer";
-import { buildReferralV2FulfillmentSentinelStatement } from "../commerce/referral-v2-fulfillment-sentinel-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -35,7 +25,6 @@ import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid
 import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../commerce/horizontal-referral-eligibility";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { loadReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-loader";
@@ -329,107 +318,36 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       });
       const allocationInsertSql = allocationInsertPlan.sql;
       const allocationInsertValues = allocationInsertPlan.values;
-      const statements = [
-        // Create the unique ledger entry while the order is still accepted.
-        // The database trigger then prevents fulfillment unless this entry exists.
-        db.prepare(allocationInsertSql).bind(...allocationInsertValues),
-        buildOrderFulfillmentTransitionStatement({ db, orderId: data.orderId, merchantId: user.id, allocationId }),
-        buildRouteFulfilledEvidenceStatement({ db, evidenceId: routeFulfilledEvidenceId, allocationId, orderId: order.id }),
-        buildRouteChainFulfillmentStatement({ db, orderId: order.id, allocationId }),
-        buildRouteChainFulfilledEventStatement({ db, eventId: routeFulfilledEventId, orderId: order.id, allocationId }),
-      ];
-      const horizontalEligibilityDecisionStatements = buildHorizontalEligibilityDecisionStatements({
-        db: db as never,
-        orderId: order.id,
-        allocationId,
-        policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
-        rows: horizontalEligibilityDecisionRows,
-      });
-      const componentAccrualStatements = buildCommissionComponentAccrualStatements({
-        db: db as never,
-        allocationId,
-        orderId: order.id,
-        currency: order.currency,
-        ruleVersion: allocation.ruleVersion,
+      const atomicStatementPlan = buildOrderFulfillmentAtomicStatementPlan({
+        db,
         createId: uuid,
-        components: [
-          { componentKey: "project", amountTahawy: fulfillmentTahawyAllocation.projectTahawy },
-          { componentKey: "referral_tree", amountTahawy: fulfillmentTahawyAllocation.referralTreeTahawy },
-          { componentKey: "transaction_referral", amountTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy },
-          { componentKey: "association", amountTahawy: fulfillmentTahawyAllocation.associationTahawy },
-        ],
-      });
-      // Persist per-merchant eligibility decisions before the fulfillment transition.
-      // The database rechecks sales, aggregate stock, open episode and remaining allowance.
-      statements.splice(1, 0, ...horizontalEligibilityDecisionStatements);
-      // Preserve exact TAHAWY pools in the same atomic transaction as the order and allocation.
-      statements.splice(1 + horizontalEligibilityDecisionStatements.length, 0, ...componentAccrualStatements);
-      // Keep both referral mechanisms held until their attribution paths are
-      // independently verified and reconciled; the writer only prepares SQL.
-      statements.push(...buildReferralCommissionReserveStatements({
-        db: db as never,
+        orderId: order.id,
+        merchantId: user.id,
+        customerId: order.customer_user_id,
+        currency: order.currency,
         allocationId,
+        allocationRuleVersion: allocation.ruleVersion,
+        allocationInsert: allocationInsertPlan,
+        horizontalEligibilityDecisionRows,
+        componentAmounts: {
+          project: fulfillmentTahawyAllocation.projectTahawy,
+          referralTree: fulfillmentTahawyAllocation.referralTreeTahawy,
+          transactionReferral: fulfillmentTahawyAllocation.transactionReferralTahawy,
+          association: fulfillmentTahawyAllocation.associationTahawy,
+        },
         referralShareMinor,
-        createId: uuid,
-      }));
-      const associationRewardStatementPlan = buildAssociationRewardStatementPlan({
-        db: db as never,
-        allocationId,
-        orderId: order.id,
-        sellerMerchantId: user.id,
-        canonicalProductId: order.canonical_product_id,
-        currency: order.currency,
-        ruleVersion: allocation.ruleVersion,
         associationPoolMinor: allocation.associationPoolMinor,
         associationPoolTahawy: tahawyAllocation.associationTahawy,
         eligibleMerchantIds: distribution.eligibleMerchantIds,
-        rewards: distribution.rewards,
+        associationRewards: distribution.rewards,
         matchedProductByMerchant,
+        canonicalProductId: order.canonical_product_id,
         identityNeedsReview: identity?.verification_status !== "verified",
-        createId: uuid,
+        routeFulfilledEvidenceId,
+        routeFulfilledEventId,
+        referralV2Evidence: referralV2FulfillmentEvidence,
       });
-      const {
-        associationBaseTahawy,
-        associationRemainderTahawy,
-        expectedTahawyRewardCount,
-      } = associationRewardStatementPlan;
-      statements.push(...associationRewardStatementPlan.statements);
-      const commissionEventId = uuid();
-      statements.push(buildCommissionAllocatedEventStatement({ db, eventId: commissionEventId, orderId: order.id, actorUserId: user.id, allocationId }));
-      // Component accrual statements are inserted before the fulfillment transition.
-      // Keep the result index explicit so we verify the order update, not the first accrual.
-      const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;
-      // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
-      // Require the exact commission event as well as the allocation and fulfilled transition;
-      // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
-statements.push(buildTerminalFulfillmentGuardStatement({
-  db,
-  createId: uuid,
-  actorUserId: user.id,
-  commissionEventId,
-  orderId: order.id,
-  merchantId: user.id,
-  allocationId,
-  expectedTahawyRewardCount,
-  associationBaseTahawy,
-  associationRemainderTahawy,
-}));
-      if (referralV2FulfillmentEvidence) {
-        statements.splice(fulfillmentTransitionResultIndex + 1, 0,
-          db.prepare(referralV2FulfillmentEvidence.evidenceInsert.sql).bind(...referralV2FulfillmentEvidence.evidenceInsert.values));
-        statements.push(referralV2FulfillmentEvidence.ancestryGuard as never);
-        statements.push(buildReferralV2FulfillmentSentinelStatement({
-            db,
-            sentinelId: uuid(),
-            actorUserId: user.id,
-            evidenceId: referralV2FulfillmentEvidence.evidenceInsert.expected.id,
-            allocationId,
-            orderId: order.id,
-            merchantId: user.id,
-            customerId: order.customer_user_id,
-            snapshotSha256: referralV2FulfillmentEvidence.evidenceInsert.expected.snapshot_sha256,
-          }));
-      }
+      const { statements, fulfillmentTransitionResultIndex } = atomicStatementPlan;
       let batchStatements: unknown[] = statements;
       let actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex;
       if (referralV3FulfillmentEnabled && (referralShareMinor > 0
