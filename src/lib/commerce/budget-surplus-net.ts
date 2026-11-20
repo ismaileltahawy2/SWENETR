@@ -19,7 +19,8 @@ export type TahawyNetCalculation =
 
 /**
  * Calculates TAHAWY net surplus using BigInt only. Never coerce TAHAWY values
- * to Number, SQLite INTEGER, or REAL.
+ * to Number, SQLite INTEGER, or REAL. The final non-negative check is performed
+ * after aggregation so correctness does not depend on SQL row-return order.
  */
 export function calculateTahawyNetTotals(rows: readonly TahawyNetLedgerRow[]): TahawyNetCalculation {
   const totals = new Map<string, {
@@ -46,14 +47,16 @@ export function calculateTahawyNetTotals(rows: readonly TahawyNetLedgerRow[]): T
     };
     const amount = BigInt(row.amount_text);
     current.amount_tahawy += row.entry_side === "credit" ? amount : -amount;
-    if (current.amount_tahawy < 0n) {
-      return {
-        ok: false,
-        code: "negative_net",
-        message: "صافي فائض TAHAWY أصبح سالبًا؛ أوقف عرض الإجمالي لحين تدقيق القيود العكسية.",
-      };
-    }
     totals.set(key, current);
+  }
+
+  const negativeNet = [...totals.values()].some((row) => row.amount_tahawy < 0n);
+  if (negativeNet) {
+    return {
+      ok: false,
+      code: "negative_net",
+      message: "صافي فائض TAHAWY أصبح سالبًا؛ أوقف عرض الإجمالي لحين تدقيق القيود العكسية.",
+    };
   }
 
   return {
