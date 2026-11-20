@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection } from "../src/lib/commerce/budget-surplus-correction-workflow";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -190,6 +191,156 @@ test("only the merchant owning the fulfilled source order may request its Budget
       .toThrow(/exact original entry amount, currency and allocation/);
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_requests").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+function d1Adapter(sqlite: Database, options: { loseNextBatchAck?: boolean } = {}) {
+  let loseNextBatchAck = options.loseNextBatchAck ?? false;
+  const adapter = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      const statement = {
+        bind(...next: unknown[]) { values = next; return this; },
+        async first<T>() { return (sqlite.query(sql).get(...values) as T | undefined) ?? null; },
+        async all<T>() { return { results: sqlite.query(sql).all(...values) as T[] }; },
+        async run() { return sqlite.query(sql).run(...values); },
+        runSync() { return sqlite.query(sql).run(...values); },
+      };
+      return statement;
+    },
+    async batch(statements: Array<{ runSync(): { changes: number } }>) {
+      const execute = sqlite.transaction(() => statements.map((statement) => statement.runSync()));
+      const result = execute();
+      if (loseNextBatchAck) {
+        loseNextBatchAck = false;
+        throw new Error("simulated lost approval batch acknowledgement after commit");
+      }
+      return result.map((entry) => ({ meta: { changes: entry.changes } }));
+    },
+  };
+  return adapter as never;
+}
+
+const requestInput = {
+  originalEntryId: "correction-original",
+  reasonCode: "incorrect_source_classification",
+  reasonText: "The original Budget Surplus classification requires correction.",
+  evidenceRefs: ["evidence://source-record-1"],
+  idempotencyKey: "budget-surplus-request-key-0001",
+};
+
+test("merchant correction request derives the original amount and replays only the exact payload", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    const first = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(first).toMatchObject({ ok: true, repeated: false, amountMinor: 400, currency: "EGP" });
+    if (!first.ok) throw new Error("expected a persisted correction request");
+    const repeated = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(repeated).toEqual({ ...first, repeated: true });
+
+    const changed = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      { ...requestInput, reasonText: "Changed payload with same key." },
+    );
+    expect(changed).toEqual({ ok: false, reason: "idempotency_conflict" });
+    expect(db.query("SELECT amount_minor,currency,status FROM budget_surplus_correction_requests").get())
+      .toEqual({ amount_minor: 400, currency: "EGP", status: "pending" });
+  } finally {
+    db.close();
+  }
+});
+
+test("correction requests reject unrelated merchants and approvals reject non-owner or self-approval", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    expect(await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "unrelated-merchant", role: "merchant" },
+      requestInput,
+    )).toEqual({ ok: false, reason: "source_not_eligible" });
+    const request = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(request.ok).toBe(true);
+    if (!request.ok) throw new Error("expected request");
+
+    const approvalInput = {
+      requestId: request.requestId,
+      decision: "approved" as const,
+      decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+      idempotencyKey: "budget-surplus-approval-key-0001",
+    };
+    expect(await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "another-user", role: "merchant" },
+      "correction-owner",
+      approvalInput,
+    )).toEqual({ ok: false, reason: "forbidden" });
+    expect(await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      "correction-requester",
+      approvalInput,
+    )).toEqual({ ok: false, reason: "self_approval" });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_approvals").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("configured owner approval atomically records the decision and recovers a lost D1 acknowledgement", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db, { loseNextBatchAck: true });
+    const request = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(request.ok).toBe(true);
+    if (!request.ok) throw new Error("expected request");
+    const input = {
+      requestId: request.requestId,
+      decision: "approved" as const,
+      decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+      idempotencyKey: "budget-surplus-approval-key-0001",
+    };
+    const approved = await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      input,
+    );
+    expect(approved).toMatchObject({ ok: true, repeated: true, decision: "approved" });
+    expect(db.query("SELECT status FROM budget_surplus_correction_requests WHERE id=?").get(request.requestId))
+      .toEqual({ status: "approved" });
+    expect(db.query("SELECT approver_user_id,decision FROM budget_surplus_correction_approvals WHERE request_id=?").get(request.requestId))
+      .toEqual({ approver_user_id: "correction-owner", decision: "approved" });
+
+    const retry = await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      input,
+    );
+    expect(retry).toMatchObject({ ok: true, repeated: true, decision: "approved" });
   } finally {
     db.close();
   }
