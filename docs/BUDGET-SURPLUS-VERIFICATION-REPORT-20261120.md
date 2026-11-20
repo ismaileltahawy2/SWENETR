@@ -320,3 +320,10 @@ These are authored tests, not observed runtime results.
 - Preserved the order placement handler body without intentional business-logic edits, including request idempotency/replay resolution, IP and account throttling, buyer-paid commission price snapshot validation, merchant-listed price handling, stockout journey snapshot validation, and existing database batch semantics.
 - This is an order API ownership extraction only. The settlement-heavy `updateOrderStatus` operation remains in the commerce orchestration module until its commission/referral/association/finance command dependencies are separated explicitly; no commission policy or settlement code was rewritten here.
 - Source-level structure checks completed. No Bun/TypeScript/build/Worker/D1 runtime test was run.
+
+## Notification context extraction — 2026-11-20
+
+- Moved `listMyNotifications` and `markMyNotificationRead` into `src/lib/api/notification.functions.ts`.
+- Retained both named compatibility exports from `commerce.functions.ts`.
+- Preserved authenticated-user scoping and the existing read-state update predicate; no notification records were modified.
+- Source-level extraction only; no runtime test was run.
