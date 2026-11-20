@@ -96,13 +96,7 @@ export { listProducts, createProduct, deleteMerchantProduct } from "./product.fu
 export { listPublicStockoutRouteOptions, createStockoutReferral, startStockoutRouteJourney, appendStockoutRouteJourneyHop, listStockoutReferralCandidates, listMyStockoutReferrals } from "./route.functions";
 export { restockMerchantProduct } from "./inventory.functions";
 
-export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
-  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
-  return { merchants: rows.results ?? [] };
-});
-export { placeOrder } from "./order.functions";
-export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
-export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
+export { listPublicMerchants } from "./product.functions";
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
