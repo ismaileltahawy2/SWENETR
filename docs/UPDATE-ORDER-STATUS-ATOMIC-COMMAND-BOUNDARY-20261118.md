@@ -369,3 +369,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the paired route-intent/orphan-evidence reads, fulfilled-event and evidence cardinality checks, immutable route-intent/session/evidence linkage checks, ordered hop-chain continuity checks, terminal merchant/product checks, canonical snapshot serialization and SHA-256 verification.
 - The loader delegates horizontal eligibility evidence to the dedicated evidence module and retains the same fail-closed outputs. The coordinator still controls when this read boundary is invoked and continues to own fulfillment planning and the single atomic D1 write batch.
 - This is a source-level extraction only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 38. V2 vertical fulfillment evidence loader extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v2-fulfillment-evidence-loader.ts` to own the V2-specific orchestration of the two role-bound ancestry reads and composition of the immutable evidence INSERT plus in-batch ancestry guard.
+- Preserved parallel merchant/customer ancestry reads, role bindings, accepted-order expectation, order/allocation/actor identities, tree-rule version, and the exact V2 distribution-policy literal.
+- The loader only prepares evidence and a guard statement; execution remains in the coordinator's existing single atomic D1 batch. The coordinator retains the customer-identity gate and fail-closed response.
+- Removed the now-unused direct horizontal-evidence function import from the API coordinator.
+- Source-level extraction only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
