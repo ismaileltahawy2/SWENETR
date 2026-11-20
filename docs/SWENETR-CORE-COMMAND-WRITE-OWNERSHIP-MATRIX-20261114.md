@@ -1046,3 +1046,8 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - No merge, key rewrite, product/order/route/commission reassignment, or historical snapshot mutation is performed.
 
 **Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
+
+
+## 45. Unified duplicate-case workflow projection
+
+The duplicate impact queue now includes the latest separate disposition and aggregate counts for pending adjudication, pending disposition, and separate-migration referrals. It remains first-primary, reviewer-authorized, bounded to 100 rows, and excludes customer contact/address PII. Read model only; no mutation of identity or commerce records. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
