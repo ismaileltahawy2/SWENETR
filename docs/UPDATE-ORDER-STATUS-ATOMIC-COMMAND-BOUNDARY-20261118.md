@@ -130,3 +130,18 @@ This is a module-boundary extraction only. It does not resolve or amend the poli
 - Both merchant and customer ancestry call sites in the fulfillment command now use the shared pure mapper. No query order, batch statement, financial allocation or settlement behavior was changed.
 
 Source assertions for this extraction: **7/7 passed**. This is source-level evidence only; typecheck, lint, Bun and D1 runtime tests remain unexecuted here.
+
+
+## 10. Pure commission fulfillment composition extraction — 2026-11-20
+
+- Extracted the deterministic composition of the fulfillment commission plan into `src/lib/commerce/commission-fulfillment-plan.ts`.
+- The planner receives the gross eligible sale basis, the order-bound referral distribution policy version, and already-loaded channel-availability evidence. It composes the existing minor-unit commission calculation, fixed component apportionment, policy-specific referral-pool handling, exact TAHAWY calculation and TAHAWY component split.
+- The existing arithmetic and policy helpers remain authoritative; no rates, component weights, rounding, integer precision, policy-version behavior, or component ordering were changed.
+- Evidence loading remains in the fulfillment command. All SQL preparation, statement ordering, result-index checks and the single atomic D1 batch remain in `order-fulfillment.functions.ts`. The extraction creates no writer, side effect or independent transaction.
+
+Source-level verification performed after the extraction:
+- Planner is deterministic and contains no database/network access or persistence.
+- The fulfillment command calls the planner only after referral-channel evidence has been loaded and validated.
+- The resulting `commissionMinor`, `allocation` and `tahawyAllocation` continue into the existing allocation INSERT and accounting statement assembly.
+- Replay reconciliation remains on its existing independently recomputed expected-value path.
+- Full typecheck, lint, Bun tests and populated-D1 integration tests have not been executed in this environment; this source verification is not a substitute for them.
