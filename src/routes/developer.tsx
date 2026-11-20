@@ -157,6 +157,14 @@ function DeveloperBudgetSurplusPage() {
       });
       if (!response.ok) {
         setCorrectionFeedback(response.message);
+        // Reconcile stale owner UI after a definitive rejection (for example, another
+        // independent approval may have completed while this page was open).
+        try {
+          const refreshed = await getOwnerBudgetSurplusLedger();
+          if (refreshed.ok) setResult(refreshed);
+        } catch {
+          // Preserve the server response; the next explicit page load can reconcile it.
+        }
         return;
       }
       setCorrectionApprovalKeys((current) => {
@@ -178,7 +186,15 @@ function DeveloperBudgetSurplusPage() {
       setCorrectionReason("");
       setCorrectionConfirmation("");
     } catch {
-      setCorrectionFeedback("تعذر إثبات نتيجة الاعتماد. راجع سجل التصحيح قبل إعادة المحاولة.");
+      // The request may have committed even if its response was lost. Refresh the
+      // authoritative ledger, but retain the same idempotency key for safe replay.
+      try {
+        const refreshed = await getOwnerBudgetSurplusLedger();
+        if (refreshed.ok) setResult(refreshed);
+      } catch {
+        // Keep the outcome explicitly uncertain; do not discard the replay key.
+      }
+      setCorrectionFeedback("تعذر إثبات نتيجة الاعتماد. حُدّثت الحالة إن أمكن؛ راجع سجل التصحيح قبل إعادة المحاولة.");
     } finally {
       setCorrectionCaseSaving(null);
     }
