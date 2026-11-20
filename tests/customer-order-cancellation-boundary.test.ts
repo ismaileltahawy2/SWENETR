@@ -56,6 +56,8 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("pending -> [accepted ->] cancelled ordering");
     expect(harness).toContain("raceStateQuery");
     expect(harness).toContain("terminalRaceRetry");
+    expect(harness).toContain("staleAcceptanceRetry");
+    expect(harness).toContain("Acceptance replay after the terminal race was not rejected");
     expect(harness).toContain("raceStateAfterRetry");
     expect(harness).toContain("componentCounts.some((count) => count !== 1)");
     expect(harness).toContain("Cancellation/fulfillment retry changed terminal, inventory, commission, reserve, accrual, referral, Association, or Budget Surplus facts");
