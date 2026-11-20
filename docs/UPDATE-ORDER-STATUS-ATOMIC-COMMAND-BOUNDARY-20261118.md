@@ -258,3 +258,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The order/status predicate, matching fulfilled-evidence identity, journey ID, terminal-hop ID, path snapshot hash, and three bound values are preserved.
 - The coordinator retains the position of this update between fulfilled-evidence insertion and fulfilled-event insertion, in the existing single atomic D1 batch.
 - No route lifecycle, reroute, eligibility, commission, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 24. Commission-allocated audit-event statement extraction — 2026-11-20
+
+- Added `src/lib/commerce/commission-allocated-event-writer.ts` to prepare the existing `order_events` commission-allocation audit INSERT.
+- The event type, Arabic audit note, allocation-existence predicate, column order, and four bound values are preserved.
+- The coordinator still owns event ID creation and appends the event at the same position before terminal guards and within the existing atomic D1 batch.
+- This is a statement-composition extraction only; no accounting status, commission percentage/distribution, reserve handling, or settlement behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
