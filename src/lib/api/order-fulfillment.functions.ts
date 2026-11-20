@@ -14,6 +14,7 @@ import { buildReferralCommissionReserveStatements } from "../commerce/referral-c
 import { buildTerminalFulfillmentGuardStatement } from "../commerce/terminal-fulfillment-guard-writer";
 import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
 import { buildOrderFulfillmentTransitionStatement } from "../commerce/order-fulfillment-transition-writer";
+import { buildRouteFulfilledEvidenceStatement } from "../commerce/route-fulfilled-evidence-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -980,7 +981,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // The database trigger then prevents fulfillment unless this entry exists.
         db.prepare(allocationInsertSql).bind(...allocationInsertValues),
         buildOrderFulfillmentTransitionStatement({ db, orderId: data.orderId, merchantId: user.id, allocationId }),
-        db.prepare("INSERT INTO stockout_route_fulfilled_evidence (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id,journey_id,terminal_hop_id,path_snapshot_sha256) SELECT ?,i.route_id,o.id,?,i.id,i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256 FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id AND o.canonical_product_id=i.canonical_product_id AND EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=? AND a.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)").bind(routeFulfilledEvidenceId,allocationId,order.id,allocationId),
+        buildRouteFulfilledEvidenceStatement({ db, evidenceId: routeFulfilledEvidenceId, allocationId, orderId: order.id }),
         db.prepare("UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE order_id=? AND status='order_pending' AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=? AND e.allocation_id=? AND e.journey_id=stockout_route_chain_sessions.id AND e.terminal_hop_id=stockout_route_chain_sessions.terminal_hop_id AND e.path_snapshot_sha256=stockout_route_chain_sessions.path_snapshot_sha256)").bind(order.id,order.id,allocationId),
         db.prepare("INSERT INTO stockout_route_chain_events (id,journey_id,order_id,from_status,to_status,idempotency_key,note) SELECT ?,s.id,o.id,'order_pending','fulfilled',?,'Bound order fulfilled with allocation and immutable path evidence' FROM stockout_route_chain_sessions s JOIN orders o ON o.id=s.order_id WHERE o.id=? AND o.status='fulfilled' AND s.status='fulfilled' AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id AND e.journey_id=s.id AND e.allocation_id=? AND e.path_snapshot_sha256=s.path_snapshot_sha256)").bind(routeFulfilledEventId,"journey-fulfilled:"+order.id,order.id,allocationId),
       ];
