@@ -7495,3 +7495,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added focused candidate-loader regressions for missing and present verification timestamps.
 - [ ] Run focused Bun tests and populated D1 transaction tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No ledger entries, reserves, or balances were altered.
+
+## 2026-11-20 — Association stockout eligibility boundary
+
+- [x] Excluded zero-stock listings during Association candidate discovery and repeated the positive-stock predicate in both minor-unit and TAHAWY reward insert statements.
+- [x] Added migration `0266_association_reward_positive_stock_guard.sql` to enforce positive available stock at the database boundary for both Association ledgers.
+- [x] Captured `stockAtEligibility` in immutable reward evidence and required it to be a positive safe integer during replay validation.
+- [x] Added candidate-loader and SQLite regressions proving stockout listings cannot receive either Association reward type.
+- [ ] Run the new migration and focused Bun tests in a populated local D1-compatible test environment; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. This enforces the existing no-Association-at-stockout rule; no live inventory or financial data was changed.
