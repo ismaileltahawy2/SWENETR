@@ -32,6 +32,7 @@ WHEN NEW.bucket_key='referral'
      ON s.id=l.settlement_id
    WHERE b.entry_kind='claim'
      AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id)
      AND s.allocation_id=NEW.allocation_id
  )
 BEGIN
@@ -50,6 +51,7 @@ WHEN NEW.bucket_key='referral'
      ON s.id=l.settlement_id
    WHERE b.entry_kind='claim'
      AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id)
      AND s.allocation_id=NEW.allocation_id
  )
 BEGIN
@@ -77,7 +79,8 @@ JOIN commission_reserves cr
   ON cr.allocation_id=s.allocation_id
  AND cr.bucket_key='referral'
 WHERE b.entry_kind='claim'
-  AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line';
+  AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+  AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id);
 
 -- Preserve visibility of pre-existing conflicts: a conflicting referral reserve
 -- cannot be deleted or reclassified away from the allocation while its claim exists.
@@ -94,6 +97,7 @@ WHEN OLD.bucket_key='referral'
      ON s.id=l.settlement_id
    WHERE b.entry_kind='claim'
      AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id)
      AND s.allocation_id=OLD.allocation_id
  )
 BEGIN
@@ -112,6 +116,7 @@ WHEN OLD.bucket_key='referral'
      ON s.id=l.settlement_id
    WHERE b.entry_kind='claim'
      AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id)
      AND s.allocation_id=OLD.allocation_id
  )
 BEGIN
