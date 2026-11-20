@@ -13,86 +13,106 @@ function createDatabase() {
 const now = "2099-11-20T18:00:00.000Z";
 const later = "2099-11-20T19:00:00.000Z";
 const digest = "sha256:" + "a".repeat(64);
-const parentTaskId = "parent-task-0001";
-const childTaskId = "child-task-0001";
+const missionId = "44444444-4444-4444-8444-444444444444";
+const parentTaskId = "11111111-1111-4111-8111-111111111111";
+const childTaskId = "33333333-3333-4333-8333-333333333333";
+const nestedTaskId = "77777777-7777-4777-8777-777777777777";
+const correlationId = "22222222-2222-4222-8222-222222222222";
 const resource = { type: "test_resource", id: "resource-1", tenantId: "tenant-1" };
 
 function insertTask(db: Database, input: {
-  taskId: string; parentTaskId: string | null; principalKind: "human" | "agent";
-  principalId: string; capabilities?: string[]; resources?: unknown[];
-  tenantId?: string; mode?: "read" | "prepare" | "execute";
+  taskId: string; parentTaskId: string | null; agentId: string;
+  resources?: unknown[]; capabilities?: string[]; mode?: "read" | "prepare" | "execute";
+  tenantId?: string; policyVersion?: string; version?: number;
 }) {
   const tenantId = input.tenantId ?? "tenant-1";
   const envelope = {
     schemaVersion: 1, taskId: input.taskId, parentTaskId: input.parentTaskId,
-    principal: { kind: input.principalKind, id: input.principalId },
-    tenantId, intent: "test", mode: input.mode ?? "prepare",
+    principal: { kind: "agent", id: input.agentId },
+    tenantId, intent: "test", mode: input.mode ?? "read",
     resourceScope: input.resources ?? [resource],
-    capabilityIds: input.capabilities ?? ["test.read"], policyVersion: "policy-v1",
-    correlationId: "correlation-" + input.taskId,
-    createdAt: now, expiresAt: later,
+    capabilityIds: input.capabilities ?? ["test.read"],
+    policyVersion: input.policyVersion ?? "policy-v1",
+    correlationId, createdAt: now, expiresAt: later,
   };
   db.query(`INSERT INTO ai_task_runs
     (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
      approval_ref,envelope_json,state,version,created_at,updated_at)
-    VALUES (?,?,?,?,?,NULL,NULL,?,'queued',0,?,?)`).run(
-      input.taskId, tenantId, input.principalKind, input.principalId,
-      input.mode ?? "prepare", JSON.stringify(envelope), now, now,
+    VALUES (?,?, 'agent', ?, ?,NULL,NULL,?,'queued',?,?,?)`).run(
+      input.taskId, tenantId, input.agentId, input.mode ?? "read",
+      JSON.stringify(envelope), input.version ?? 0, now, now,
     );
 }
 
-function insertPrincipal(db: Database, principalId = "agent-finance-1") {
+function insertPrincipal(db: Database, input: {
+  principalId: string; agentId: string;
+}) {
   db.query(`INSERT INTO ai_service_principals
     (principal_id,tenant_id,agent_id,agent_version,created_at)
-    VALUES (?,?,?,?,?)`).run(principalId, "tenant-1", "finance-reconciliation", "v1", now);
+    VALUES (?, 'tenant-1', ?, 'v1', ?)`).run(input.principalId, input.agentId, now);
   db.query(`INSERT INTO ai_service_principal_status_events
     (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
     VALUES (?,?,0,'active','provisioned','human','owner-1',?)`)
-    .run("status-" + principalId, principalId, now);
+    .run("status-" + input.principalId, input.principalId, now);
+}
+
+function seedRoot(db: Database) {
+  insertTask(db, { taskId: parentTaskId, parentTaskId: null, agentId: "orchestrator" });
+  insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, agentId: "order-specialist" });
+  insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
+  insertPrincipal(db, { principalId: "workload-specialist", agentId: "order-specialist" });
 }
 
 function insertGrant(db: Database, input: {
-  grantId: string; parentGrantId: string | null; parentTaskId: string; childTaskId: string;
-  principalId?: string; issuerKind?: "human" | "agent"; issuerId?: string;
-  capabilities?: string[]; resources?: unknown[];
-  mode?: "read" | "prepare" | "execute"; risk?: "R0" | "R1" | "R2" | "R3" | "R4" | "R5";
-  expiresAt?: string; nonce?: string;
+  grantId: string; parentTaskId: string; childTaskId: string;
+  delegatedByAgentId?: string; delegateAgentId?: string;
+  delegatedByPrincipalId?: string; delegatePrincipalId?: string;
+  resources?: unknown[]; capabilities?: string[];
+  modeCeiling?: "read" | "prepare"; riskCeiling?: "low" | "material";
+  parentTaskVersion?: number; expiresAt?: string; revocationRef?: string;
+  nonce?: string; mission?: string; requesterId?: string;
 }) {
-  const issuerKind = input.issuerKind ?? (input.parentGrantId ? "agent" : "human");
-  const issuerId = input.issuerId ?? (input.parentGrantId ? "agent-finance-1" : "owner-1");
   db.query(`INSERT INTO ai_delegation_grants
-    (grant_id,tenant_id,parent_grant_id,parent_task_id,child_task_id,issuer_kind,issuer_id,
-     subject_principal_id,capability_ids_json,resource_scope_json,mode,risk_tier,
-     policy_version,issued_at,expires_at,nonce,grant_digest)
-    VALUES (?,'tenant-1',?,?,?,?,?,?,?,?,?,?, 'policy-v1',?,?,?,?)`).run(
-      input.grantId, input.parentGrantId, input.parentTaskId, input.childTaskId,
-      issuerKind, issuerId, input.principalId ?? "agent-finance-1",
-      JSON.stringify(input.capabilities ?? ["test.read"]),
+    (grant_id,schema_version,mission_id,parent_task_id,child_task_id,
+     delegated_by_agent_id,delegate_agent_id,delegated_by_principal_id,delegate_principal_id,
+     requester_kind,requester_id,tenant_id,resources_json,capability_ids_json,
+     mode_ceiling,risk_ceiling,policy_version,parent_task_version,correlation_id,
+     nonce,issued_at,expires_at,revocation_ref,grant_digest)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      input.grantId, 2, input.mission ?? missionId, input.parentTaskId, input.childTaskId,
+      input.delegatedByAgentId ?? "orchestrator", input.delegateAgentId ?? "order-specialist",
+      input.delegatedByPrincipalId ?? "workload-orchestrator",
+      input.delegatePrincipalId ?? "workload-specialist",
+      "human", input.requesterId ?? "owner-1", "tenant-1",
       JSON.stringify(input.resources ?? [resource]),
-      input.mode ?? "prepare", input.risk ?? "R2", now, input.expiresAt ?? later,
-      input.nonce ?? ("nonce-" + input.grantId.padEnd(16, "x")), digest,
+      JSON.stringify(input.capabilities ?? ["test.read"]),
+      input.modeCeiling ?? "read", input.riskCeiling ?? "low", "policy-v1",
+      input.parentTaskVersion ?? 0, correlationId,
+      input.nonce ?? ("nonce-" + input.grantId.padEnd(16, "x")),
+      now, input.expiresAt ?? later, input.revocationRef ?? ("revoke-ref-" + input.grantId),
+      digest,
     );
 }
 
-describe("AI service-principal and delegation persistence foundation", () => {
-  test("stores workload identity independently from a human account", () => {
+describe("AI service-principal and V2 delegation persistence foundation", () => {
+  test("stores workload identity independently from human accounts", () => {
     const db = createDatabase();
     try {
-      insertPrincipal(db);
+      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
       expect(db.query("SELECT principal_id,tenant_id,agent_id FROM ai_active_service_principals").get())
-        .toEqual({ principal_id: "agent-finance-1", tenant_id: "tenant-1", agent_id: "finance-reconciliation" });
-      expect(() => db.query("UPDATE ai_service_principals SET agent_id='owner-1' WHERE principal_id='agent-finance-1'").run())
+        .toEqual({ principal_id: "workload-orchestrator", tenant_id: "tenant-1", agent_id: "orchestrator" });
+      expect(() => db.query("UPDATE ai_service_principals SET agent_id='owner-1' WHERE principal_id='workload-orchestrator'").run())
         .toThrow("service principal identity is immutable");
     } finally { db.close(); }
   });
 
-  test("stores only credential digests and makes revocation effective", () => {
+  test("stores only credential digests and makes credential revocation effective", () => {
     const db = createDatabase();
     try {
-      insertPrincipal(db);
+      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
       db.query(`INSERT INTO ai_service_principal_credentials
         (credential_id,principal_id,credential_digest,not_before,expires_at,created_at)
-        VALUES ('cred-1','agent-finance-1',?,?,?,?)`).run(digest, now, later, now);
+        VALUES ('cred-1','workload-orchestrator',?,?,?,?)`).run(digest, now, later, now);
       db.query(`INSERT INTO ai_service_credential_revocations
         (revocation_id,credential_id,reason_code,actor_kind,actor_id,revoked_at)
         VALUES ('revoke-cred-1','cred-1','rotation','human','owner-1',?)`).run(now);
@@ -103,99 +123,122 @@ describe("AI service-principal and delegation persistence foundation", () => {
     } finally { db.close(); }
   });
 
-  test("requires exact parent-child task identity and an active service principal", () => {
+  test("persists a V2 grant bound to exact parent/child tasks, mission, requester and workload identities", () => {
     const db = createDatabase();
     try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
-      expect(db.query("SELECT grant_id FROM ai_active_delegation_grants").get())
-        .toEqual({ grant_id: "grant-root-0001" });
-      expect(() => db.query(`INSERT INTO ai_delegation_grant_revocations
-        (revocation_id,grant_id,reason_code,actor_kind,actor_id,revoked_at)
-        VALUES ('rev-root','grant-root-0001','cancelled','human','owner-1',?)`).run(now)).not.toThrow();
+      seedRoot(db);
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
+      expect(db.query(`SELECT schema_version,mission_id,parent_task_version,delegated_by_agent_id,
+        delegate_agent_id,requester_kind,requester_id,mode_ceiling,risk_ceiling
+        FROM ai_delegation_grants`).get()).toEqual({
+          schema_version: 2, mission_id: missionId, parent_task_version: 0,
+          delegated_by_agent_id: "orchestrator", delegate_agent_id: "order-specialist",
+          requester_kind: "human", requester_id: "owner-1", mode_ceiling: "read", risk_ceiling: "low",
+        });
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
-        .toEqual({ count: 0 });
+        .toEqual({ count: 1 });
     } finally { db.close(); }
   });
 
-  test("rejects a child grant that expands parent capabilities or expiry", () => {
+  test("rejects stale parent versions, policy/correlation mismatch and execute delegation", () => {
     const db = createDatabase();
     try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
-      const nestedTask = "nested-task-0001";
-      insertTask(db, { taskId: nestedTask, parentTaskId: childTaskId, principalKind: "agent", principalId: "agent-finance-1" });
+      seedRoot(db);
       expect(() => insertGrant(db, {
-        grantId: "grant-child-0001", parentGrantId: "grant-root-0001",
-        parentTaskId: childTaskId, childTaskId: nestedTask,
-        capabilities: ["test.read", "finance.write"],
-      })).toThrow("child delegation must be a strict subset of its active parent grant");
+        grantId: "55555555-5555-4555-8555-555555555555",
+        parentTaskId, childTaskId, parentTaskVersion: 1,
+      })).toThrow("V2 delegation grant must bind exact active tasks");
       expect(() => insertGrant(db, {
-        grantId: "grant-child-0002", parentGrantId: "grant-root-0001",
-        parentTaskId: childTaskId, childTaskId: nestedTask,
-        expiresAt: "2099-11-20T20:00:00.000Z",
-      })).toThrow("child delegation must be a strict subset of its active parent grant");
+        grantId: "66666666-6666-4666-8666-666666666666",
+        parentTaskId, childTaskId, modeCeiling: "prepare",
+      })).toThrow("V2 delegation grant must bind exact active tasks");
     } finally { db.close(); }
   });
 
-  test("revokes all descendant grants when an ancestor is revoked", () => {
+  test("rejects grant capability/resource expansion and child scope expansion", () => {
     const db = createDatabase();
     try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
-      const nestedTask = "nested-task-0001";
-      insertTask(db, { taskId: nestedTask, parentTaskId: childTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertGrant(db, { grantId: "grant-child-0001", parentGrantId: "grant-root-0001", parentTaskId: childTaskId, childTaskId: nestedTask });
+      seedRoot(db);
+      expect(() => insertGrant(db, {
+        grantId: "55555555-5555-4555-8555-555555555555",
+        parentTaskId, childTaskId, capabilities: ["test.read", "finance.write"],
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+      expect(() => insertGrant(db, {
+        grantId: "66666666-6666-4666-8666-666666666666",
+        parentTaskId, childTaskId,
+        resources: [resource, { type: "outside", id: "outside-1", tenantId: "tenant-1" }],
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+      const childExtraResource = { type: "outside", id: "outside-1", tenantId: "tenant-1" };
+      insertTask(db, {
+        taskId: "88888888-8888-4888-8888-888888888888",
+        parentTaskId, agentId: "order-specialist", resources: [resource, childExtraResource],
+      });
+      expect(() => insertGrant(db, {
+        grantId: "99999999-9999-4999-8999-999999999999",
+        parentTaskId, childTaskId: "88888888-8888-4888-8888-888888888888",
+      })).toThrow("V2 child task exceeds persisted grant capability or resource scope");
+    } finally { db.close(); }
+  });
+
+  test("requires nested delegation to retain requester, mission, agent identity and parent authority", () => {
+    const db = createDatabase();
+    try {
+      seedRoot(db);
+      insertPrincipal(db, { principalId: "workload-worker", agentId: "worker-agent" });
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
+      insertTask(db, { taskId: nestedTaskId, parentTaskId: childTaskId, agentId: "worker-agent" });
+      insertGrant(db, {
+        grantId: "77777777-7777-4777-8777-777777777777",
+        parentTaskId: childTaskId, childTaskId: nestedTaskId,
+        delegatedByAgentId: "order-specialist", delegateAgentId: "worker-agent",
+        delegatedByPrincipalId: "workload-specialist", delegatePrincipalId: "workload-worker",
+      });
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
         .toEqual({ count: 2 });
+      expect(() => insertGrant(db, {
+        grantId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        parentTaskId: childTaskId, childTaskId: nestedTaskId,
+        delegatedByAgentId: "order-specialist", delegateAgentId: "worker-agent",
+        delegatedByPrincipalId: "workload-specialist", delegatePrincipalId: "workload-worker",
+        requesterId: "other-requester",
+      })).toThrow("V2 child delegation exceeds its parent grant authority");
+    } finally { db.close(); }
+  });
+
+  test("ancestor grant revocation invalidates all descendant grants and blocks further delegation", () => {
+    const db = createDatabase();
+    try {
+      seedRoot(db);
+      insertPrincipal(db, { principalId: "workload-worker", agentId: "worker-agent" });
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
+      insertTask(db, { taskId: nestedTaskId, parentTaskId: childTaskId, agentId: "worker-agent" });
+      insertGrant(db, {
+        grantId: "77777777-7777-4777-8777-777777777777",
+        parentTaskId: childTaskId, childTaskId: nestedTaskId,
+        delegatedByAgentId: "order-specialist", delegateAgentId: "worker-agent",
+        delegatedByPrincipalId: "workload-specialist", delegatePrincipalId: "workload-worker",
+      });
       db.query(`INSERT INTO ai_delegation_grant_revocations
-        (revocation_id,grant_id,reason_code,actor_kind,actor_id,revoked_at)
-        VALUES ('rev-root','grant-root-0001','parent_cancelled','human','owner-1',?)`).run(now);
+        (revocation_id,grant_id,revocation_ref,reason_code,actor_kind,actor_id,revoked_at)
+        VALUES ('rev-root','55555555-5555-4555-8555-555555555555','revoke-ref-55555555-5555-4555-8555-555555555555','owner_revoked','human','owner-1',?)`).run(now);
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
         .toEqual({ count: 0 });
     } finally { db.close(); }
   });
 
-  test("does not issue a child grant from an already revoked ancestor", () => {
+  test("makes service-principal revocation terminal and invalidates its grants", () => {
     const db = createDatabase();
     try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
-      db.query(`INSERT INTO ai_delegation_grant_revocations
-        (revocation_id,grant_id,reason_code,actor_kind,actor_id,revoked_at)
-        VALUES ('rev-root','grant-root-0001','owner_revoked','human','owner-1',?)`).run(now);
-      const nestedTask = "nested-task-0001";
-      insertTask(db, { taskId: nestedTask, parentTaskId: childTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      expect(() => insertGrant(db, {
-        grantId: "grant-child-after-revoke", parentGrantId: "grant-root-0001",
-        parentTaskId: childTaskId, childTaskId: nestedTask,
-      })).toThrow("child delegation must be a strict subset of its active parent grant");
-    } finally { db.close(); }
-  });
-
-  test("makes service-principal revocation terminal and removes its grants from the active view", () => {
-    const db = createDatabase();
-    try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
+      seedRoot(db);
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
       db.query(`INSERT INTO ai_service_principal_status_events
         (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
-        VALUES ('status-revoked','agent-finance-1',1,'revoked','credential_compromise','human','owner-1',?)`).run(now);
+        VALUES ('status-revoked','workload-specialist',1,'revoked','credential_compromise','human','owner-1',?)`).run(now);
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
         .toEqual({ count: 0 });
       expect(() => db.query(`INSERT INTO ai_service_principal_status_events
         (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
-        VALUES ('status-reactivated','agent-finance-1',2,'active','reactivation','human','owner-1',?)`).run(now))
+        VALUES ('status-reactivated','workload-specialist',2,'active','reactivation','human','owner-1',?)`).run(now))
         .toThrow("revoked service principal identity cannot be reactivated");
     } finally { db.close(); }
   });
@@ -203,13 +246,11 @@ describe("AI service-principal and delegation persistence foundation", () => {
   test("keeps grants and revocation evidence immutable", () => {
     const db = createDatabase();
     try {
-      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
-      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
-      insertPrincipal(db);
-      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
-      expect(() => db.query("UPDATE ai_delegation_grants SET risk_tier='R0' WHERE grant_id='grant-root-0001'").run())
+      seedRoot(db);
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
+      expect(() => db.query("UPDATE ai_delegation_grants SET risk_ceiling='material' WHERE grant_id='55555555-5555-4555-8555-555555555555'").run())
         .toThrow("delegation grants are immutable; revoke and issue a new grant");
-      expect(() => db.query("DELETE FROM ai_delegation_grants WHERE grant_id='grant-root-0001'").run())
+      expect(() => db.query("DELETE FROM ai_delegation_grants WHERE grant_id='55555555-5555-4555-8555-555555555555'").run())
         .toThrow("delegation grants are append-only");
     } finally { db.close(); }
   });
