@@ -208,7 +208,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
          WHERE i.canonical_key=? LIMIT 1`,
       ).bind(canonicalKey).first<{new_listing_allowed:number}>();
       if (admission?.new_listing_allowed === 0) {
-        return { ok: false as const, message: "تعذر نشر عرض جديد بهذه الهوية؛ يوجد قرار مستقل يؤكد تكرارها، ويجب استكمال مراجعة الهوية أولًا." };
+        return { ok: false as const, message: "تعذر نشر عرض جديد بهذه الهوية؛ الهوية خاضعة لمراجعة تكرار لم تُحسم بعد؛ يجب استكمال المراجعة أولًا." };
       }
     } catch {
       return { ok: false as const, message: "تعذر التحقق من أهلية الهوية قبل إنشاء العرض؛ لم يتم إنشاء المنتج." };
