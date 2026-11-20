@@ -39,7 +39,7 @@ function sameRequest(
   return !!row
     && row.requester_user_id === actor.id
     && row.original_entry_id === input.originalEntryId
-    && row.reason_code === input.reasonCode
+    && row.reason_code === input.reasonCode.trim()
     && row.reason_text === input.reasonText
     && row.evidence_refs_json === JSON.stringify(input.evidenceRefs)
     && row.idempotency_key === input.idempotencyKey;
@@ -72,7 +72,10 @@ export async function requestBudgetSurplusCorrection(
        JOIN commission_allocations a ON a.id=e.allocation_id
        JOIN orders o ON o.id=a.order_id
        WHERE e.id=? LIMIT 1`,
-    ).bind(input.originalEntryId).first<typeof source extends Promise<infer T> ? T : never>();
+    ).bind(input.originalEntryId).first<{
+      id: string; allocation_id: string; amount_minor: number; currency: string;
+      merchant_id: string | null; order_status: string;
+    }>();
   } catch {
     return { ok: false, reason: "unverified" };
   }
@@ -81,15 +84,24 @@ export async function requestBudgetSurplusCorrection(
   }
 
   const evidenceRefsJson = JSON.stringify(input.evidenceRefs);
-  const existing = await db.prepare(
-    `SELECT id,original_entry_id,requester_user_id,reason_code,reason_text,
-            evidence_refs_json,idempotency_key,amount_minor,currency
-     FROM budget_surplus_correction_requests WHERE idempotency_key=? LIMIT 1`,
-  ).bind(input.idempotencyKey).first<{
+  let existing: {
     id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
     reason_text: string; evidence_refs_json: string; idempotency_key: string;
     amount_minor: number; currency: string;
-  }>();
+  } | null;
+  try {
+    existing = await db.prepare(
+      `SELECT id,original_entry_id,requester_user_id,reason_code,reason_text,
+              evidence_refs_json,idempotency_key,amount_minor,currency
+       FROM budget_surplus_correction_requests WHERE idempotency_key=? LIMIT 1`,
+    ).bind(input.idempotencyKey).first<{
+      id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
+      reason_text: string; evidence_refs_json: string; idempotency_key: string;
+      amount_minor: number; currency: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
   if (existing) {
     if (!sameRequest(existing, actor, input)) return { ok: false, reason: "idempotency_conflict" };
     return { ok: true, repeated: true, requestId: existing.id, amountMinor: existing.amount_minor, currency: existing.currency };
@@ -108,15 +120,24 @@ export async function requestBudgetSurplusCorrection(
       evidenceRefsJson, input.idempotencyKey,
     ).run();
   } catch {
-    const recovered = await db.prepare(
-      `SELECT id,original_entry_id,requester_user_id,reason_code,reason_text,
-              evidence_refs_json,idempotency_key,amount_minor,currency
-       FROM budget_surplus_correction_requests WHERE idempotency_key=? LIMIT 1`,
-    ).bind(input.idempotencyKey).first<{
+    let recovered: {
       id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
       reason_text: string; evidence_refs_json: string; idempotency_key: string;
       amount_minor: number; currency: string;
-    }>();
+    } | null;
+    try {
+      recovered = await db.prepare(
+        `SELECT id,original_entry_id,requester_user_id,reason_code,reason_text,
+                evidence_refs_json,idempotency_key,amount_minor,currency
+         FROM budget_surplus_correction_requests WHERE idempotency_key=? LIMIT 1`,
+      ).bind(input.idempotencyKey).first<{
+        id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
+        reason_text: string; evidence_refs_json: string; idempotency_key: string;
+        amount_minor: number; currency: string;
+      }>();
+    } catch {
+      return { ok: false, reason: "unverified" };
+    }
     if (recovered && sameRequest(recovered, actor, input)) {
       return { ok: true, repeated: true, requestId: recovered.id, amountMinor: recovered.amount_minor, currency: recovered.currency };
     }
@@ -178,9 +199,11 @@ export async function decideBudgetSurplusCorrection(
     ).bind(input.decision, input.requestId),
   ];
 
+  let batchAcknowledged = true;
   try {
     await db.batch(statements);
   } catch {
+    batchAcknowledged = false;
     // D1 may commit before an acknowledgement is lost. Exact readback below
     // distinguishes a committed retry from a conflicting or partial state.
   }
@@ -201,7 +224,7 @@ export async function decideBudgetSurplusCorrection(
     && readback.decision === input.decision
     && readback.decision_reason === input.decisionReason.trim()
     && readback.idempotency_key === input.idempotencyKey) {
-    return { ok: true, repeated: false, requestId: current.id, approvalId, decision: input.decision };
+    return { ok: true, repeated: !batchAcknowledged, requestId: current.id, approvalId, decision: input.decision };
   }
 
   const recovered = await db.prepare(
