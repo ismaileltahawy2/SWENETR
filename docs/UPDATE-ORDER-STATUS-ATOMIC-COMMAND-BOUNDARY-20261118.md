@@ -345,3 +345,10 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the rule that legacy channel evidence is trusted for sole-path fallback only when the persisted referral-channel rule version is V2; V1 remains unverified for that fallback. Both independent V2 vertical pools remain governed by the existing pure allocation functions.
 - The coordinator still selects V3 versus legacy handling and passes the immutable stored rule version. No SQL, ledger writes, source-pool values, or commission percentages changed.
 - Source-level checks only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 35. Referral V3 replay allocation consistency extraction — 2026-11-20
+
+- Extended `src/lib/commerce/referral-v3-replay-allocation.ts` with `resolveAndValidateReferralV3ReplayAllocation`, a pure composition that resolves the immutable V3 source pools and verifies that the persisted commission-allocation row contains the same four minor-unit/TAHAWY source-pool values.
+- The coordinator now delegates the complete source-pool consistency predicate to this helper while retaining the same fail-closed Arabic response and the subsequent independent evidence-snapshot check.
+- No V3 transfer behavior, pool weighting, currency, rule-version, eligibility-hash, or ledger write changed. Source-level checks only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
