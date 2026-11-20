@@ -966,3 +966,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - After a definitive approval rejection or uncertain network response, the owner page now attempts to refresh the authoritative Budget Surplus ledger so concurrent or already-completed approvals do not remain displayed as pending.
 - The uncertain-response path preserves the approval idempotency key for safe replay and does not claim success without server verification.
 - Financial mutation logic is unchanged. Browser, Bun, Worker/D1, and CI verification remain pending.
+## 2026-11-20 — Requester correction-status lifecycle
+
+- Added an explicit refresh path and visible error/empty states to requester correction history so failed reads cannot look like an empty history.
+- A confirmed correction request now reports separately when the subsequent status read fails; users can refresh status without resubmitting the request.
+- Added Worker RPC harness assertions for immediate requester visibility of a pending request and isolation from other accounts. Harness execution remains pending.
