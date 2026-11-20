@@ -199,6 +199,21 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const id = uuid();
   const canonicalKey = data.brand && data.model ? createCanonicalProductKey(data) : null;
+  if (canonicalKey) {
+    try {
+      const admission = await db.prepare(
+        `SELECT a.new_listing_allowed
+         FROM canonical_product_identities i
+         JOIN canonical_product_identity_listing_admission a ON a.canonical_product_id=i.id
+         WHERE i.canonical_key=? LIMIT 1`,
+      ).bind(canonicalKey).first<{new_listing_allowed:number}>();
+      if (admission?.new_listing_allowed === 0) {
+        return { ok: false as const, message: "تعذر نشر عرض جديد بهذه الهوية؛ يوجد قرار مستقل يؤكد تكرارها، ويجب استكمال مراجعة الهوية أولًا." };
+      }
+    } catch {
+      return { ok: false as const, message: "تعذر التحقق من أهلية الهوية قبل إنشاء العرض؛ لم يتم إنشاء المنتج." };
+    }
+  }
   const currencyMinorDigits = getCurrencyMinorDigits("EGP");
   const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
 
