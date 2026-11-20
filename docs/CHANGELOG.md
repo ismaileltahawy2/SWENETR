@@ -1148,3 +1148,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - TAHAWY-only eligibility parity: migration 0265 and the claim API now reject a TAHAWY-only claim when a referral cash reserve exists for the same allocation, matching compensation-source eligibility and preventing a claim that cannot later be reversed through the approved return workflow.
 
 - Focused cashless-eligibility source verification: 9/9 checks passed. A separate isolated SQLite trigger exercise passed 3/3 cases: reject a TAHAWY-only claim when the same allocation has a referral reserve, allow it when no referral reserve exists, and allow unrelated reserve buckets. The Bun regression and complete migration-chain tests are authored but not executed.
+
+- Race-order hardening for migration 0265: the database now blocks both a TAHAWY-only claim when a referral reserve already exists and a later referral reserve insert/reclassification when a TAHAWY-only claim already exists for the allocation. Five isolated SQLite trigger cases passed, including unrelated allocation/bucket controls.
