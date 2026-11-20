@@ -2720,7 +2720,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (winners !== 1 || (!cancelWon && !fulfillWon)) {
     throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
-  const raceSnapshot = raceState.match(/(?:cancelled|fulfilled)\\|[^\\r\\n]+/)?.[0];
+  const raceSnapshot = raceState.match(/(?:cancelled|fulfilled)\|[^\r\n]+/)?.[0];
   if (!raceSnapshot) throw new Error("Could not parse the persisted cancellation/fulfillment race snapshot: " + raceState);
   const terminalRaceRetry = cancelWon
     ? await postServerFunction(id, { orderId: "rpc-order-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" })
@@ -2731,7 +2731,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
       + JSON.stringify({ cancelWon, status: terminalRaceRetry.response.status, body: terminalRaceRetry.body.slice(0, 900), ok: terminalRaceRetry.okValue }));
   }
   const raceStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
-  const raceSnapshotAfterRetry = raceStateAfterRetry.match(/(?:cancelled|fulfilled)\\|[^\\r\\n]+/)?.[0];
+  const raceSnapshotAfterRetry = raceStateAfterRetry.match(/(?:cancelled|fulfilled)\|[^\r\n]+/)?.[0];
   if (!raceSnapshotAfterRetry || raceSnapshotAfterRetry !== raceSnapshot) {
     throw new Error("Cancellation/fulfillment retry changed terminal, inventory, commission, reserve, accrual, referral, Association, or Budget Surplus facts: before="
       + raceSnapshot + "; after=" + raceSnapshotAfterRetry + "; raw=" + raceStateAfterRetry);
