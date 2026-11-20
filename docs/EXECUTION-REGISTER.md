@@ -7254,3 +7254,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved source allocation lookup, fulfilled-order and finalized-allocation gates, the legacy 1% source snapshot validator, and idempotent source/target preview identity.
 - Preserved the preview record and component evidence batch plus post-write reconciliation verification; this is an audit-preview write only, not a financial posting.
 - Kept buyer receivable creation, cash collection, beneficiary payable creation, and settlement explicitly disabled. Retained the legacy `commerce.functions.ts` export and removed the moved calculator/summary imports from the façade.
+
+
+## 2026-11-20 — Owner policy API boundary
+
+- Extracted the owner-only project-share exception setting command into `src/lib/api/owner-policy.functions.ts`; `commerce.functions.ts` retains the legacy compatibility export.
+- Preserved owner authorization, confirmation phrase validation, idempotency conflict detection, rate limiting, audit-event plus optimistic-version update in one D1 batch, concurrent replay handling, and post-write readback verification. No commission rate, allocation, ledger, or settlement rule was changed.
+- Verification: 9/9 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; TypeScript, Bun, D1/Worker runtime and CI remain unverified.
