@@ -250,3 +250,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The INSERT SELECT joins, fulfilled-session requirement, order identity, fulfilled-evidence/allocation/path-hash predicate, literal transition values, idempotency-key format, and four bound values are preserved.
 - The coordinator still generates the event ID and appends the event after the route-session update, within the same atomic D1 batch.
 - No route-state policy, reroute limit, merchant eligibility, commission, or ledger behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 23. Route-chain terminal-session update extraction — 2026-11-20
+
+- Added `src/lib/commerce/route-chain-fulfillment-writer.ts` to prepare the existing guarded update of a route-chain session to `fulfilled`.
+- The order/status predicate, matching fulfilled-evidence identity, journey ID, terminal-hop ID, path snapshot hash, and three bound values are preserved.
+- The coordinator retains the position of this update between fulfilled-evidence insertion and fulfilled-event insertion, in the existing single atomic D1 batch.
+- No route lifecycle, reroute, eligibility, commission, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
