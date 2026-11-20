@@ -3365,7 +3365,7 @@ export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method
           || saved.actor_admin_user_id !== actor.id || saved.action !== data.action || saved.reason !== data.reason) {
         return { ok: false as const, message: "لم يثبت حفظ تغيير صلاحية المراجع؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
       }
-      return { ok: true as const, eventId: saved.id, action: data.action, replayed: false as const };
+      return { ok: true as const, eventId: saved.id, action: data.action, replayed: saved.id !== eventId };
     } catch {
       return { ok: false as const, message: "تعذر تأكيد تغيير صلاحية المراجع؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
     }
@@ -3391,11 +3391,6 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
       if (candidate.submitted_by_user_id === actor.id) {
         return { ok: false as const, message: "لا يجوز الفصل في بلاغ قدمته بنفسك." };
       }
-      const authorization = await db.prepare(
-        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
-      ).bind(actor.id).first<{reviewer_user_id:string}>();
-      if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
-
       const prior = await db.prepare(
         `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
          FROM canonical_product_identity_duplicate_adjudications WHERE idempotency_key=?`,
@@ -3409,6 +3404,11 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
           ? { ok: true as const, adjudicationId: prior.id, outcome: data.outcome, replayed: true as const }
           : { ok: false as const, message: "مفتاح العملية مستخدم لقرار تحكيم مختلف." };
       }
+      const authorization = await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
+
       const adjudicationId = uuid();
       try {
         await db.prepare(
@@ -3428,7 +3428,7 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
           || saved.reviewer_user_id !== actor.id || saved.outcome !== data.outcome || saved.rationale !== data.rationale) {
         return { ok: false as const, message: "لم يثبت حفظ قرار التحكيم؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
       }
-      return { ok: true as const, adjudicationId: saved.id, outcome: data.outcome, replayed: false as const };
+      return { ok: true as const, adjudicationId: saved.id, outcome: data.outcome, replayed: saved.id !== adjudicationId };
     } catch {
       return { ok: false as const, message: "تعذر تأكيد قرار التحكيم؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
     }
