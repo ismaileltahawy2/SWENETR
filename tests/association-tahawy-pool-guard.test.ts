@@ -315,6 +315,26 @@ describe("TAHAWY Association pool context guard", () => {
       .toThrow(/cannot be deleted/);
   });
 
+  test("records a TAHAWY review hold when verified identity has a blank timestamp", () => {
+    db.query("UPDATE canonical_product_identities SET verification_status='verified', verified_at='   ' WHERE id='canonical-product'").run();
+
+    db.query(`
+      INSERT INTO association_tahawy_review_holds (
+        id, allocation_id, order_id, canonical_product_id, amount_tahawy,
+        currency, rule_version, identity_verification_status, identity_verified_at,
+        reason, status, idempotency_key
+      ) VALUES (
+        'blank-timestamp-review-hold', 'association-allocation', 'association-order',
+        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'verified', '   ', 'canonical_identity_needs_review', 'held',
+        'association-tahawy-review-hold:association-allocation'
+      )
+    `).run();
+
+    expect(db.query("SELECT identity_verification_status,identity_verified_at FROM association_tahawy_review_holds WHERE id='blank-timestamp-review-hold'").get())
+      .toEqual({ identity_verification_status: "verified", identity_verified_at: "   " });
+  });
+
   test("records a TAHAWY review hold when the order has no canonical product identity", () => {
     db.query("UPDATE orders SET canonical_product_id=NULL WHERE id='association-order'").run();
 
