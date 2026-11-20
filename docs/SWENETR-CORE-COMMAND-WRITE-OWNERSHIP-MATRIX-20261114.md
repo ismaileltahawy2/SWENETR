@@ -540,3 +540,31 @@ The six endpoint bodies were re-fetched from the feature branch and all six expo
 ### 19.2 Disposition
 
 **Source-inspected:** 13 of 38 baseline exports in declaration order. **Not yet closed:** merchant order/dashboard reads, merchant/customer contact-data purposes and retention, merchant/supplier onboarding verification, owner and AI task operations, all financial/TAHAWY/referral writers, notification access, and the remaining baseline exports/helpers/DTOs/migrations. No tests were run in this trace; no endpoint authorization test, D1 replay, CI or runtime acceptance is claimed.
+
+## 20. Baseline G-03 actor/resource trace — AI read bridge and supplier prepare proposal
+
+**Baseline ref:** `docs/core-architecture-boundary-map-20261114`, `src/lib/api/commerce.functions.ts` lines 524–1064, plus the capability registry, task authorization, session task factory and merchant order read model.
+
+| Export | Actor / authorization | Resource and purpose | Write/read behavior | Residual G-03 evidence |
+|---|---|---|---|---|
+| `readAiCommerceResource` | Authenticated human session only. Strict validator accepts a registered read capability, UUID request ID and order ID only for timeline capabilities. Customer/merchant timeline paths pre-check the order against the corresponding authenticated ownership column. Task factory derives principal, tenant, mode, resource and capability from server session + static registry; `authorizeAiTask` repeats human identity, tenant, time-window, role, resource-owner and capability checks. | Public catalog, public merchant directory, public platform stats, own customer orders/timeline, own merchant orders/timeline or own merchant inventory. | Read adapter only. Persists AI task run/state/result evidence; it does not mutate commerce resources. Output is projected through typed AI read projections. Exact idempotency conflict handling replays only stored immutable results; it does not dispatch the read adapter again. Failure path attempts to reject unfinished task when no result is persisted. | The static registry marks all capabilities `executionEnabled:false`; only read capabilities pass validator. Confirm endpoint-level tests for every role/capability/resource mismatch and recovery state. Audit whether public-stat and public-directory projections remain data-minimized as fields evolve. |
+| `prepareAiSupplierWorkspace` | Authenticated human session; requires supplier role. Factory binds supplier workspace resource and tenant to actor ID. Authorization requires prepare-only effect and same-tenant ownership. | Profile-only supplier workspace proposal; account ID/name/email/role, readiness marker, one allowed action (review account profile), explicit blocked commercial actions and blockers. | Persists task run, state transitions and a `needs_input` task result. No supplier offer, inventory, order, price or commercial-term mutation. Response explicitly says `persisted:false` for supplier workspace/domain state and `requiresHumanApproval:true`. Exact request replay returns stored proposal without re-running adapter. | The proposal contains the authenticated supplier's own email. Ensure UI renders it only to the same supplier and does not treat it as an approved supplier profile. Supplier verification/onboarding evidence and approval remain unimplemented blockers. Task/audit persistence is still a database write even though the supplier workspace proposal is not persisted as a domain object. |
+
+### 20.1 Supporting policy and ownership evidence
+
+- `src/lib/ai/capability-registry.ts`: initial capability set is read/prepare-only; every entry has `executionEnabled:false`. Public catalog, merchant directory and platform stats are low-risk public reads. Customer and merchant order capabilities are role-specific same-tenant reads. Supplier workspace is material-risk prepare-only and supplier-role-only.
+- `src/lib/ai/task-authorization.ts`: requires authenticated human principal matching actor ID and tenant; agent principals are denied pending separately verified delegation identity. It enforces short task windows (maximum 15 minutes), role/capability/resource checks and resource-owner resolution.
+- `src/lib/ai/server-task-factory.ts`: derives task envelope from trusted session role and registered capability; browser input does not supply a resource scope or mode.
+- `src/lib/commerce/merchant-order-queries.ts`: merchant order projection is SQL-scoped by `orders.merchant_id`; it intentionally excludes customer name, phone and delivery address. This is a critical privacy boundary and should remain in place for both direct and AI-mediated merchant reads.
+- `src/lib/commerce/customer-order-queries.ts`: customer orders and timelines are independently scoped by `customer_user_id`; timeline selects only customer-visible lifecycle event types and excludes internal notes/guard/commission events.
+
+### 20.2 Source-level caveats
+
+1. The read bridge writes task-run, state-event and task-result records. “Read-only” describes commerce-domain effects, not absence of all database writes.
+2. The public capability scope is public, but each task envelope still carries the authenticated actor as tenant/principal for audit and idempotency isolation.
+3. The supplier workspace result is a preparation proposal, not a supplier onboarding approval or commercial capability. Do not convert its `needs_input` result into an active supplier status.
+4. No code in these two handlers consumes service-principal credentials or grants; agent-principal requests remain rejected by the human-session authorization boundary.
+
+### 20.3 Disposition
+
+**Source-inspected:** 15 of 38 baseline exports in declaration order. Sections 19–20 cover 15 exports and selected helpers, not all supporting modules or migration invariants. Remaining baseline exports start with merchant dashboard and order-status commands, followed by owner/financial/TAHAWY/stockout/notification/AI task operations. No tests, build, migration replay, D1 concurrency or runtime acceptance are claimed.
