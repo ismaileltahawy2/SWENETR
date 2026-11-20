@@ -1,3 +1,9 @@
+## 2026-11-20 — Merchant cancellation boundary regression
+
+- Added `tests/customer-order-cancellation-boundary.test.ts` to pin the authenticated merchant-role gate, exact merchant/order ownership, pending/accepted-only transition, stock restoration tied to the single successful state change, and cancellation audit event.
+- Added route-chain assertions requiring persisted order/journey linkage and no prior commission allocation before recording the stockout cancellation event.
+- The test also protects the customer read-only boundary: no customer cancellation command is exported or introduced. This is source-contract coverage only; Bun/SQLite/Worker/D1 execution remains unverified. No order, stock, commission, reserve, or production data changed.
+
 ## 2026-11-20 — Customer order-detail timeline
 
 - Updated both customer history and detail queries to retain orders if a product listing is unavailable, using a safe fallback title.\n- Added a customer-owned detail query and on-demand `/account` timeline for created, accepted, fulfilled and cancelled lifecycle events.
