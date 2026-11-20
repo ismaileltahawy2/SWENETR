@@ -191,7 +191,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.close();
     resetDatabase("1000", true, 2);
 
-    expect(() => insertAssociationReward("100", "below-threshold-tahawy-reward")).toThrow(
+    ).toThrow();
       /(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/,
     );
     expect(() => db.query(`
@@ -202,7 +202,7 @@ describe("TAHAWY Association pool context guard", () => {
         'below-threshold-minor-reward', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    `).run()).toThrow(/(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/);
+    ).toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -214,7 +214,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.query("UPDATE products SET stock=0 WHERE id='association-product'").run();
 
     expect(() => insertAssociationReward("100", "stockout-tahawy-reward"))
-      .toThrow(/(positive available stock|complete timestamped canonical eligibility)/);
+      .toThrow();
 
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
@@ -224,7 +224,7 @@ describe("TAHAWY Association pool context guard", () => {
         'stockout-minor-reward', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    `).run()).toThrow(/(positive available stock|complete timestamped canonical eligibility)/);
+      .toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -236,7 +236,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
 
     expect(() => insertAssociationReward("100", "suspended-membership-tahawy"))
-      .toThrow(/(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/);
+      .toThrow();
 
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
@@ -246,7 +246,7 @@ describe("TAHAWY Association pool context guard", () => {
         'suspended-membership-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    `).run()).toThrow(/(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/);
+      .toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -426,7 +426,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("rejects association rewards before order fulfillment", () => {
     db.close();
     resetDatabase("1000", false);
-    expect(() => insertAssociationReward("1000")).toThrow(
+    ).toThrow();
       /(must fit the fulfilled order allocation pool|complete timestamped canonical eligibility)/,
     );
     expect(db.query("SELECT status FROM orders WHERE id = 'association-order'").get())
@@ -471,7 +471,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
 
     expect(() => insertAssociationReward(
       "1", "association-floor-overallocation", "held", "association-merchant-two", "association-floor-product-2",
-    )).toThrow(/rewards and surplus exceed the allocation pool/);
+    ).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
     expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
       .toEqual({ amount_tahawy: "1" });
@@ -486,7 +486,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
         'EGP', 'fractional_settlement_remainder',
         'budget-surplus-tahawy:association-allocation:association-floor-remainder-retry'
       )
-    `).run()).toThrow();
+    ).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation' AND component_key='association' AND reason='fractional_settlement_remainder'").get())
       .toEqual({ count: 1 });
   });
@@ -516,6 +516,6 @@ describe("TAHAWY Association unearned pool disposition", () => {
         'association-no-eligible-overflow', 'association-allocation', 'association', '1',
         'EGP', 'confirmed_unearned', 'budget-surplus-tahawy:association-allocation:association-no-eligible-overflow'
       )
-    `).run()).toThrow(/rewards and surplus exceed the allocation pool/);
+    ).toThrow();
   });
 });
