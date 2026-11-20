@@ -259,13 +259,20 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
         return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
       }
     } catch {
-      const committed = await db.prepare(
-        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
-         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
-      ).bind(data.idempotencyKey).first<{
+      let committed: {
         id: string; product_id: string; merchant_id: string;
         quantity_added: number; event_kind: string; restock_epoch: number;
-      }>();
+      } | null = null;
+      try {
+        committed = await db.prepare(
+          `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+           FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+        ).bind(data.idempotencyKey).first<typeof committed extends infer T ? NonNullable<T> : never>();
+      } catch {
+        // The batch outcome and its primary readback are both unknown. Do not
+        // claim success or retry the stock mutation from this request.
+        return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المخزون من السجل الأساسي؛ لا تعاود الإضافة قبل التحقق من سجل المنتج." };
+      }
       if (committed && committed.product_id === data.productId
         && committed.merchant_id === actor.id
         && committed.quantity_added === data.quantity) {
@@ -280,14 +287,17 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
     }
 
-    const saved = await db.prepare(
-      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
-       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
-    ).bind(eventId,data.productId,actor.id).first<{
-      id: string; restock_epoch: number; event_kind: string;
-    }>();
+    let saved: { id: string; restock_epoch: number; event_kind: string } | null = null;
+    try {
+      saved = await db.prepare(
+        `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+         WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+      ).bind(eventId,data.productId,actor.id).first<typeof saved extends infer T ? NonNullable<T> : never>();
+    } catch {
+      return { ok: false as const, message: "تم إرسال إضافة المخزون لكن تعذر تأكيد سجلها الأساسي؛ تحقق من سجل المنتج قبل إعادة المحاولة." };
+    }
     if (!saved) {
-      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ؛ تحقق من سجل المنتج قبل إعادة المحاولة." };
     }
     return {
       ok: true as const,
