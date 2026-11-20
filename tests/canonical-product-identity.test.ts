@@ -185,6 +185,9 @@ test("stockout referral retries reuse the exact route key after dashboard reload
 
   expect(handler).toContain("idempotencyKey: z.string().uuid()");
   expect(handler).toContain("WHERE r.idempotency_key=?");
+  expect(handler).toContain("(data.routeChainId !== undefined && existing.chain_id !== data.routeChainId)");
+  expect(ui).toContain("JSON.stringify([routeOriginId, routeReceiverId])");
+  expect(ui).not.toContain("JSON.stringify([routeOriginId, routeReceiverId, routeChainId");
   expect(handler).toContain("notification_count !== 2");
   expect(handler).toContain("route_status !== expectedStatus");
   expect(ui).toContain("sw-enetr:stockout-referral:");
