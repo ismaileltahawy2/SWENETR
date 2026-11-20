@@ -136,6 +136,7 @@ test("non-live V3 settlement refuses ambiguous referral reserve identity before 
     db as never,
     "order-a",
     "allocation-a",
+    "actor-a",
   );
   expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
   expect(fulfilledEvidenceReads).toBe(0);
