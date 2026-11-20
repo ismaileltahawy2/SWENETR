@@ -110,6 +110,9 @@ test("preserves the legacy fulfillment statement order and transition result ind
   expect(accrualIndexes.every((index) => index > horizontalIndex && index < transitionIndex)).toBe(true);
   expect(plan.fulfillmentTransitionResultIndex).toBe(transitionIndex);
   expect(plan.fulfillmentTransitionResultIndex).toBe(1 + 1 + 4);
+  const v3PreTransitionStatements = plan.statements.slice(1, plan.fulfillmentTransitionResultIndex);
+  const v3TransitionResultIndex = 1 + 1 + v3PreTransitionStatements.length;
+  expect(v3TransitionResultIndex).toBe(plan.fulfillmentTransitionResultIndex + 1);
   expect(reserveIndex).toBeGreaterThan(transitionIndex);
   expect(associationIndex).toBe(-1);
   expect(commissionEventIndex).toBeGreaterThan(transitionIndex);
