@@ -245,6 +245,19 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
+  test("parent task version changes invalidate its persisted grants", () => {
+    const db = createDatabase();
+    try {
+      seedRoot(db);
+      insertGrant(db, { grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId });
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
+        .toEqual({ count: 1 });
+      db.query("UPDATE ai_task_runs SET version=version+1 WHERE task_id=?").run(parentTaskId);
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
+        .toEqual({ count: 0 });
+    } finally { db.close(); }
+  });
+
   test("keeps grants and revocation evidence immutable", () => {
     const db = createDatabase();
     try {
