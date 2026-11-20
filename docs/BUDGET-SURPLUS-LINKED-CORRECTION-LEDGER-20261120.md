@@ -41,6 +41,8 @@ The merchant workspace now lists eligible source entries and submits evidence-ba
 
 ## 4. Controls that remain application responsibilities
 
+The repository's current AI authorization preflight explicitly rejects `mode="execute"` with `execution_disabled`, and agent principals are rejected until an independent delegation identity is verified. The current `users` table is a human-account model; the new correction schema's executor/auditor foreign keys therefore do not yet establish trusted AI service identities. Do not enable execution or audit endpoints by treating an ordinary merchant/admin account as an accounting or audit agent. A dedicated, owner-controlled service-principal identity and delegation model must be established first.
+
 The database cannot resolve deployment bindings. Before any approval endpoint is enabled, the server must:
 - Resolve the actor from the first-primary authenticated session.
 - Verify the approver against `SWENETR_OWNER_USER_ID` using the existing fail-closed `canReadBudgetSurplus` policy.
