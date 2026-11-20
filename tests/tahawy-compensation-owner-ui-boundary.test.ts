@@ -21,7 +21,9 @@ test("the UI requires an approval reason and typed confirmation before the compe
 });
 
 test("ambiguous approval responses retain the same idempotency key and do not claim payout", () => {
-  expect(source).toContain("Keep the idempotency key and drafts when the response is ambiguous");
+  expect(source).toContain("Keep the idempotency key and drafts; require a successful fresh read before retry");
+  expect(source).toContain("tahawyApprovalNeedsRefresh[item.id] === true");
+  expect(source).toContain("if (refreshed.ok) setTahawyApprovalNeedsRefresh({})");
   expect(source).toContain("setTahawyApprovalKeys");
   expect(source).toContain("لم يحدث صرف أو تحويل إلى محفظة نقدية");
 });
