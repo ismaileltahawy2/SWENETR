@@ -1,5 +1,10 @@
 
 
+## 2026-11-20 — Correction lifecycle and migration-order audit
+
+- Reviewed migrations 0256–0261 in order, including table constraints, independent approval, exact linked reversal, append-only/no-replace protections, terminal-only cash and TAHAWY pool accounting, and canonical TAHAWY amount guards. Confirmed later migrations replace the earlier pool/net triggers where terminal-state recognition changed. No table rebuild or column rename appears in this migration set. Static review found no additional defect; migration-chain and runtime execution remain pending.
+
+
 ## 2026-11-20 — Cash and TAHAWY arithmetic cross-check
 
 - Cross-checked the cash net view and TAHAWY Association pool-cap SQL against owner API aggregation and BigInt net calculation. Verified exact linkage and terminal-actor requirements for reversals, safe-integer cash source bounds, canonical TAHAWY text validation, and order-independent non-negative net calculation.
