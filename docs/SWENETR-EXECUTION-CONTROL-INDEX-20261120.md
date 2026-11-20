@@ -317,3 +317,14 @@ Added `updateMerchantProduct` as a merchant-owned, first-primary write path:
 A static regression test asserts owner scoping, allowed columns and exclusion of currency/precision, canonical identity, stock and deletion mutations. Test authored but NOT EXECUTED.
 
 **Remaining G-04:** no restore operation is introduced; soft-delete retention, canonical identity orphan/review/merge lifecycle and full DB failure-injection tests remain open. G-04 remains OPEN.
+
+
+## 26. G-04 merchant dashboard product editor wiring (2026-11-20)
+
+The merchant inventory UI now exposes the snapshot-safe edit command:
+- Each product row can open a bounded edit form for title, category, EGP price and description.
+- The UI does not offer currency, currency precision, canonical identity, stock or deleted-state editing. Stock remains on the separate restock workflow.
+- The form submits through `updateMerchantProduct`; success closes the editor, refreshes the primary-backed dashboard and explains that existing order snapshots remain unchanged.
+- A static UI regression assertion was added to `merchant-inventory-restock-ui.test.ts`; it has NOT been executed.
+
+**State:** server command and dashboard wiring committed; no browser interaction test, Bun test, typecheck, build or exact-head CI pass is claimed. Restore remains unavailable by design pending explicit lifecycle rules.
