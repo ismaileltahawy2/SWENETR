@@ -833,3 +833,30 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - The pure execution/audit helpers and database schema are not evidence of an enabled runtime path. The effective view is not yet proven wired into the production balance reader.
 
 **State:** migration guard/source trace ADVANCED; correction request/approval paths source-inspected; execution/audit RPCs DISABLED; AI service-principal authentication primitive PRESENT but issuance/provisioning/delegation/dispatch INCOMPLETE; tests authored but NOT EXECUTED; D1 migration replay and exact-head CI NOT VERIFIED. No correction execution, balance adjustment, payout, merge or deployment is claimed.
+
+## 30. G-05 acceptance lost-acknowledgement recovery — implementation tranche (2026-11-20)
+
+**Source ref:** this branch's current source after the acceptance recovery change; `commerce.functions.ts`, `order-placement-idempotency.ts`, and `order-placement-idempotency.test.ts`.
+
+### 30.1 Implemented
+
+- Added `OrderAcceptanceReadbackEvidence` and `isCompleteOrderAcceptanceReadback`. Acceptance is considered durable only when the order is `accepted`, exactly one `accepted` event exists, and that event belongs to the authenticated owning merchant.
+- The acceptance endpoint now reads the first-primary order/event evidence before replaying an already accepted order. Missing, duplicate or foreign-actor audit evidence fails closed.
+- Acceptance now uses `executeD1BatchWithReadback`. If the D1 batch rejects after a possible commit, the handler reads the order and exact actor-bound event from the same first-primary session; it reports replay success only when the complete evidence predicate passes.
+- A successful batch with zero state changes also performs an evidence readback to reconcile a competing request. The endpoint does not repeat a state mutation or create a second acceptance event on replay.
+- Added predicate tests for complete and incomplete evidence, plus helper-level scenarios for lost acknowledgement after commit, failure before commit and unavailable primary readback.
+
+### 30.2 Migration and database boundary crosswalk
+
+- Baseline `0002_commerce_core.sql` constrains the order status vocabulary to `pending/accepted/fulfilled/cancelled`, but that CHECK constraint alone does not enforce legal transition edges or require an audit event for each transition.
+- The reviewed source enforces merchant ownership and transition edges in the server handler and pairs acceptance/cancellation/fulfillment with guarded audit writes. The current evidence does not establish a database-level transition graph trigger for `orders.status`.
+- Cancellation stock restoration remains an update to `products.stock` in the same D1 batch as cancellation; baseline products constrain stock to nonnegative values. It is not represented as a dedicated stock movement/restock event in the inspected baseline migration. Treat stock movement auditability and migration-level concurrency guarantees as open.
+- The 0116 stockout-recipient trigger validates merchant ownership of a receiving product; it is not an order status or stock restoration trigger.
+
+### 30.3 Verification boundary
+
+**Implemented in source and committed:** acceptance replay predicate, primary-backed lost-ack readback, pre-existing accepted-order evidence check, concurrent zero-change readback, and helper-level regression cases.
+
+**Not verified:** Bun test execution, TypeScript check, build, SQLite/D1 integration against migrations, race/failure-injection at handler/database boundary, or CircleCI/GitHub Actions success. The helper-level tests are authored only; no pass is claimed.
+
+**G-05 state:** acceptance recovery gap addressed in source; G-05 remains OPEN pending runtime evidence and the remaining migration/trigger, stock audit, cancellation/fulfillment concurrency and contact-data controls.
