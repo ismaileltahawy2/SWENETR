@@ -9,14 +9,14 @@ const migration = readFileSync(
 const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
 const catalog = readFileSync(join(import.meta.dir, "../src/lib/commerce/catalog-queries.ts"), "utf8");
 
-test("latest confirmed duplicate identity is held from new product insertion", () => {
+test("latest unresolved duplicate identity adjudication is held from new product insertion", () => {
   expect(migration).toContain("canonical_product_identity_duplicate_review_queue");
-  expect(migration).toContain("q.outcome='duplicate_confirmed'");
+  expect(migration).toContain("q.outcome IN ('duplicate_confirmed','insufficient_evidence')");
   expect(migration).toContain("BEFORE INSERT ON products");
   expect(migration).toContain("trg_product_new_listing_requires_identity_admission");
 });
 
-test("identity reassignment to a confirmed duplicate is blocked", () => {
+test("identity reassignment to an unresolved duplicate identity is blocked", () => {
   expect(migration).toContain("BEFORE UPDATE OF canonical_product_id ON products");
   expect(migration).toContain("trg_product_identity_reassignment_requires_admission");
 });
