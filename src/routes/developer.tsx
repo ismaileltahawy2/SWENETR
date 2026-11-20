@@ -470,7 +470,7 @@ function DeveloperBudgetSurplusPage() {
             </div>
           )}
           <h2>طلبات تصحيح الفائض والموافقات المستقلة</h2>
-          <p>لا يتغير القيد الأصلي. لا يُسجل الأثر العكسي إلا بعد اعتماد صاحب المشروع، ويظل كل قيد مرتبطًا بمصدره وعملته ومكوّنه.</p>
+          <p>تعرض هذه القائمة أحدث 500 طلب فقط؛ إجماليات الصافي أدناه محسوبة من كامل السجل. لا يتغير القيد الأصلي. لا يُسجل الأثر العكسي إلا بعد اعتماد صاحب المشروع، ويظل كل قيد مرتبطًا بمصدره وعملته ومكوّنه.</p>
           {correctionFeedback ? <p role="status">{correctionFeedback}</p> : null}
           {result.correctionCases.length === 0 ? <p>لا توجد طلبات تصحيح.</p> : (
             <div className="sw-table-wrap">
@@ -516,7 +516,7 @@ function DeveloperBudgetSurplusPage() {
           ) : null}
           {result.correctionReversals.length > 0 ? (
             <>
-              <h3>سجل القيود العكسية</h3>
+              <h3>سجل القيود العكسية — أحدث 500 قيد</h3>
               <div className="sw-table-wrap">
                 <table>
                   <thead><tr><th>التاريخ</th><th>القيد الأصلي</th><th>النوع</th><th>المبلغ العكسي</th><th>معرّف الطلب</th></tr></thead>
@@ -568,8 +568,8 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
-          <h2>قيود فائض TAHAWY الدقيقة</h2>
-          <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة، للحفاظ على كل وحدة طحاوي.</p>
+          <h2>قيود فائض TAHAWY الدقيقة — أحدث 500 قيد</h2>
+          <p>هذه قائمة تفصيلية محدودة بأحدث 500 قيد؛ صافي TAHAWY أعلاه محسوب من كامل السجل. تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة، للحفاظ على كل وحدة طحاوي.</p>
           {result.tahawyEntries.length === 0 ? <p>لا توجد قيود فائض TAHAWY مسجلة حتى الآن.</p> : (
             <div className="sw-table-wrap">
               <table>
@@ -586,7 +586,7 @@ function DeveloperBudgetSurplusPage() {
               </table>
             </div>
           )}
-          <h2>سجل القيود التفصيلي</h2>
+          <h2>سجل القيود النقدية التفصيلي — أحدث 500 قيد</h2>
           {result.entries.length === 0 ? <p>لا توجد قيود ضمن آخر 500 سجل.</p> : (
             <div className="sw-table-wrap">
               <table>
