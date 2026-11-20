@@ -760,3 +760,14 @@ a { color: inherit; text-decoration: none; }
 /* Supplier onboarding remains visible as a planned capability, not a selectable role. */
 .sw-role-planned { opacity:.58; cursor:not-allowed; }
 .sw-role-planned input { cursor:not-allowed; }
+
+
+/* Customer order details and lifecycle history. */
+.sw-order-detail-toggle { align-self:flex-start; width:auto; min-height:38px; padding-inline:14px; }
+.sw-order-detail-panel { display:grid; gap:10px; margin-top:8px; padding:14px; border:1px solid rgba(215,181,109,.2); border-radius:12px; background:rgba(215,181,109,.025); }
+.sw-order-detail-panel h3 { margin:4px 0 0; color:var(--sw-gold-light); font-size:14px; }
+.sw-order-timeline { display:grid; gap:10px; margin:0; padding-inline-start:20px; }
+.sw-order-timeline li { display:grid; gap:3px; padding-inline-start:4px; }
+.sw-order-timeline li strong { color:var(--sw-gold-light); font-size:12px; }
+.sw-order-timeline li span { color:var(--sw-muted, #aaa); font-size:11px; }
+.sw-order-detail-panel p { margin:0; overflow-wrap:anywhere; }
