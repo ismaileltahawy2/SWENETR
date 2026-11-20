@@ -288,3 +288,20 @@ test("reviewer authorization and duplicate adjudication writes are idempotent ac
   expect(auth).toContain("idempotency_key)");
   expect(adjudication).toContain("idempotency_key)");
 });
+
+
+test("concurrent same-key writes report replay accurately and revoked reviewers can read their exact prior receipt", () => {
+  const authStart = source.indexOf("export const setCanonicalIdentityReviewerAuthorization");
+  const authEnd = source.indexOf("/** Authorized independent reviewer records", authStart);
+  const auth = source.slice(authStart, authEnd);
+  const adjudicationStart = source.indexOf("export const adjudicateCanonicalProductIdentityDuplicate");
+  const adjudicationEnd = source.indexOf("/** Privacy-minimized", adjudicationStart);
+  const adjudication = source.slice(adjudicationStart, adjudicationEnd);
+  const priorRead = adjudication.indexOf("WHERE idempotency_key=?");
+  const activeAuthorizationRead = adjudication.indexOf("FROM canonical_identity_active_reviewers");
+  expect(priorRead).toBeGreaterThan(-1);
+  expect(activeAuthorizationRead).toBeGreaterThan(priorRead);
+  expect(auth).toContain("replayed: saved.id !== eventId");
+  expect(adjudication).toContain("replayed: saved.id !== adjudicationId");
+  expect(adjudication).toContain("replayed: true as const");
+});
