@@ -100,3 +100,11 @@ These are authored tests, not observed runtime results.
 - Verified the two-row SQLite `group_concat` selection query with a local SQLite in-memory check and verified the corresponding Node 22 output matcher against a representative uppercase-hex result. This validates only the selector/matcher logic, not the Worker or D1 integration harness.
 - Latest correction-fixture test commit: `69a5b356e471444c8e4fba0e0203a2f0fb51e5b2`; latest Worker/RPC harness refinement commit: `761a8776b8c7e63575d61fd2016eb8a3c45b9a93`. CircleCI `ci/circleci: verify` remained `pending` on both inspected code commits, including the latest harness commit `761a8776b8c7e63575d61fd2016eb8a3c45b9a93`.
 - The local execution container has Node.js 22.16.0 but no Bun or Wrangler, and DNS resolution for `bun.com` is unavailable. Repository tests, migrations, Worker build, and authenticated RPC harness therefore remain unexecuted here.
+
+
+## Requester-facing status consistency fix — 2026-11-20
+
+- Found three requester/idempotency status queries that classified a case as `reversed` when any terminal event existed, without matching its actor to the independent approver. This was inconsistent with migration 0259 and with the requester status endpoint.
+- Updated all three status expressions to require a join between the terminal event and the approval record with `event.actor_user_id = approval.approver_user_id`. Also constrained the post-batch persisted-state verification query to the same actor match.
+- Extended the isolated Worker/RPC harness to corrupt the terminal actor in the disposable D1 fixture after a successful approval, then verify that idempotent request replay and requester status report `approved`, not `reversed`, and expose no reversal ID. This is authored regression coverage only; the harness has not run.
+- Code commits: API status fix `8fbe24c15e79aa3d223ec047528b215e0f52c77c`; Worker/RPC regression `df5a30e98cd2bc867205f5909af84844f4420e99`. Runtime Bun/Wrangler and D1 execution remains pending.
