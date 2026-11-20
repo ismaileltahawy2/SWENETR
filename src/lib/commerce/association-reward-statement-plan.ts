@@ -61,7 +61,7 @@ export function buildAssociationRewardStatementPlan(input: {
     : 0n;
   const associationRemainderTahawy = associationCount > 0n
     ? input.associationPoolTahawy % associationCount
-    : input.associationPoolTahawy;
+    : input.identityNeedsReview ? 0n : input.associationPoolTahawy;
   const associationRemainderReason = associationRemainderTahawy > 0n
     ? associationCount === 0n ? "confirmed_unearned" as const : "fractional_settlement_remainder" as const
     : null;
