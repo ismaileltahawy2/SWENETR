@@ -12,6 +12,7 @@ import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizo
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
 import { buildReferralCommissionReserveStatements } from "../commerce/referral-commission-reserve-writer";
 import { buildTerminalFulfillmentGuardStatement } from "../commerce/terminal-fulfillment-guard-writer";
+import { buildCommissionAllocationInsertPlan } from "../commerce/commission-allocation-insert-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -942,21 +943,37 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         id: uuid(),
         decision,
       }));
-      const allocationInsertSql = "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,referral_tree_rule_version,referral_distribution_policy_version,referral_channel_rule_version,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ? AND referral_distribution_policy_version=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)";
-      const allocationInsertValues = [
-        allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,
-        fulfillmentAllocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,fulfillmentAllocation.projectShareMinor,
-        referralShareMinor,fulfillmentAllocation.associationPoolMinor,fulfillmentAllocation.referralTreeShareMinor,
-        fulfillmentAllocation.transactionReferralShareMinor,fulfillmentTahawyAllocation.commissionTahawy.toString(),
-        fulfillmentTahawyAllocation.projectTahawy.toString(),fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
-        fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),fulfillmentTahawyAllocation.associationTahawy.toString(),
-        TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.referral_tree_rule_version,
-        order.referral_distribution_policy_version,REFERRAL_CHANNEL_RULE_VERSION_V2,channelAvailability.horizontalReferralRuleVersion,
-        channelAvailability.horizontalReferralEligibilitySnapshotJson,
-        channelAvailability.horizontalReferralEligibilitySnapshotSha256,order.id,user.id,
-        order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,
-        order.referral_distribution_policy_version,order.id,
-      ];
+      const allocationInsertPlan = buildCommissionAllocationInsertPlan({
+        allocationId,
+        orderId: order.id,
+        currency: order.currency,
+        grossMinor: order.commission_basis_minor,
+        commissionMinor: fulfillmentAllocation.commissionMinor,
+        commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
+        projectShareMinor: fulfillmentAllocation.projectShareMinor,
+        referralShareMinor,
+        associationPoolMinor: fulfillmentAllocation.associationPoolMinor,
+        referralTreeShareMinor: fulfillmentAllocation.referralTreeShareMinor,
+        transactionReferralShareMinor: fulfillmentAllocation.transactionReferralShareMinor,
+        commissionTahawy: fulfillmentTahawyAllocation.commissionTahawy.toString(),
+        projectTahawy: fulfillmentTahawyAllocation.projectTahawy.toString(),
+        referralTreeTahawy: fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
+        transactionReferralTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),
+        associationTahawy: fulfillmentTahawyAllocation.associationTahawy.toString(),
+        tahawyRuleVersion: TAHAWY_COMMISSION_RULE_VERSION,
+        ruleVersion: allocation.ruleVersion,
+        referralTreeRuleVersion: order.referral_tree_rule_version,
+        referralDistributionPolicyVersion: order.referral_distribution_policy_version,
+        referralChannelRuleVersion: REFERRAL_CHANNEL_RULE_VERSION_V2,
+        horizontalReferralRuleVersion: channelAvailability.horizontalReferralRuleVersion,
+        horizontalReferralEligibilitySnapshotJson: channelAvailability.horizontalReferralEligibilitySnapshotJson,
+        horizontalReferralEligibilitySnapshotSha256: channelAvailability.horizontalReferralEligibilitySnapshotSha256,
+        merchantId: user.id,
+        canonicalProductId: order.canonical_product_id ?? null,
+        referralCode: order.referral_code,
+      });
+      const allocationInsertSql = allocationInsertPlan.sql;
+      const allocationInsertValues = allocationInsertPlan.values;
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
         // The database trigger then prevents fulfillment unless this entry exists.
