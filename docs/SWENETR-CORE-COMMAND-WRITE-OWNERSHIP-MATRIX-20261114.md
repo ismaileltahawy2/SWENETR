@@ -948,3 +948,16 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Stockout route chains, hops, route/order snapshots and associated evidence are append-only and reference product rows. Soft delete does not physically erase these records, but the inspected schema does not define a route cancellation/closure state for a deleted product. A product deletion can therefore affect route continuation, and must not be treated as an instruction to erase or rewrite route history.
 
 **Not authorized/implemented:** hard deletion, product restore, route cancellation, automatic route rewrite, or retention expiry. Define these invariants before adding those operations. G-04 remains OPEN.
+
+
+## 37. G-04 canonical identity review — exact audit readback after lost acknowledgement (2026-11-20)
+
+**Source ref:** `src/lib/api/commerce.functions.ts:reviewCanonicalProductIdentity`; `tests/canonical-product-identity.test.ts`.
+
+- The existing review command remains restricted to the protected configured admin identity and executes on first-primary.
+- A D1 batch exception is now treated as ambiguous. The handler reconciles the outcome by querying the identity and its exact append-only review event from first-primary.
+- Success requires the same identity ID, requested current verification status, compatible verified timestamp, and exactly one event matching generated event ID, identity ID, actor, previous state, new state and exact note.
+- If readback is unavailable or the state/event pair is not exact, the command does not claim success and instructs the reviewer to inspect the audit log before retrying.
+- A static regression assertion covers the event matching and ambiguous-acknowledgement branch. Test NOT EXECUTED.
+
+**Still open:** identity merge/deduplication, orphan lifecycle, event retention, reviewer provisioning/rotation and database runtime failure-injection remain unverified. G-04 remains OPEN.
