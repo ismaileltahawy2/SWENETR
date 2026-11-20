@@ -7131,3 +7131,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extracted `restockMerchantProduct` into `src/lib/api/inventory.functions.ts` and retained its compatibility export from `commerce.functions.ts`.
 - Preserved authorization, stock ownership/state guards, exact idempotency replay semantics, atomic stock/event batch, and concurrent retry readback.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Route discovery boundary
+
+- Extracted `listPublicStockoutRouteOptions` into `src/lib/api/route.functions.ts` with a compatibility re-export from commerce.
+- Preserved the full recursive route eligibility query and its existing bounds and filters.
+- Journey mutations remain queued for a separate route-command extraction so transaction and referral attribution behavior can move together.
+- Classification: CODED / NOT TESTED.
