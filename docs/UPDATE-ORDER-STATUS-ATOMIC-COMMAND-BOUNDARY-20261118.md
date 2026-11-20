@@ -417,3 +417,13 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The regression tests exercise the statement planner with a deterministic prepared-statement recorder and assert allocation-first ordering, horizontal eligibility evidence before the four component accruals, the unchanged transition result index, referral reserve placement, commission event before terminal guard, and V2 evidence insertion immediately after the transition without shifting its result index.
 - The test also checks the V3-compatible transition index derivation from the pre-transition statement slice: the V3 batch builder inserts one enrollment statement after the allocation, so its transition result index is the legacy index plus one.
 - Tests are committed but have not been executed in this environment. No claim of runtime test success or TypeScript compilation is made.
+
+
+## 43. V2 fulfillment evidence preflight boundary — 2026-11-20
+
+- Extracted V2 evidence eligibility, customer-identity validation, authoritative ancestry evidence loading, and fail-closed error handling into `referral-v2-fulfillment-evidence-preparer.ts`.
+- The API coordinator now supplies the V3-enabled flag and immutable order policy snapshot, then consumes the preparer's explicit `{ ok, evidence }` result. V2 evidence is still prepared only when V3 is disabled and the order snapshot selects the V2 dual-vertical policy.
+- The preparer skips all reads for disabled/non-V2 paths, rejects missing customer identity before reading, rejects absent evidence, and converts evidence-reader exceptions into an explicit no-financial-write failure.
+- Added Bun regression tests for the disabled path, non-V2 policy path, and missing-customer fail-closed path.
+- The atomic statement planner output contract was narrowed to only the values consumed by the coordinator; the Association statement-plan internals remain private to the planner.
+- Static source assertions passed for this change. The newly added Bun tests, full TypeScript check, lint, and D1 integration tests remain unexecuted.
