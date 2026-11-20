@@ -975,3 +975,9 @@ Existing SQLite integration coverage includes verified-absent paths, held unveri
 **Current boundary:** V3 settlement-plan persistence is implemented, but it is not a reserve-consumption or payout operation. The cash reserve remains `reserved`; reward lines are immutable planned entitlements, not paid balances. The TAHAWY-only path uses its separate hold ledger. Do not describe the V3 plan as cash settlement or payout.
 
 **Next implementation gate:** verify the owner endpoint's API/UI invocation and run the existing SQLite suites on a supported Bun runtime. Then audit any missing negative cases in the V3 orchestration boundary. Keep reserve release, live-currency payout, and SWENETR issuance disabled until their separate approvals and reconciliation controls exist.
+
+## 53. Owner workspace connection (2026-11-20)
+
+The private `/developer` workspace now exposes the existing `prepareOwnerReferralV3Settlement` endpoint. The action requires an order ID and a typed confirmation phrase before submission, reports exact plan/transfer counts and idempotent repeats, and labels the operation as a held plan. The server still independently enforces owner authorization and fulfilled V3 enrollment; the UI is not treated as an authorization boundary.
+
+No reserve release, reward payout, live-currency movement, or SWENETR issuance is exposed by this control. A source-boundary test pins the UI invocation and the explicit confirmation gate. Runtime UI and Bun tests remain unexecuted in this environment.
