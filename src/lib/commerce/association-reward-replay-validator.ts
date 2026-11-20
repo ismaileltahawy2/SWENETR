@@ -63,14 +63,16 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const heldReserveRows = input.heldReserveRows ?? [];
   const reviewHoldRows = input.reviewHoldRows ?? [];
-  const reserveAmount = heldReserveRows[0]?.amount_minor ?? -1;
+  const reserveRow = heldReserveRows[0];
+  const reserveAmount = reserveRow?.amount_minor ?? -1;
   const validHeldReserve = input.associationPoolMinor > 0
     && heldReserveRows.length === 1
+    && reserveRow !== undefined
     && Number.isSafeInteger(reserveAmount)
     && reserveAmount > 0
     && reserveAmount <= input.associationPoolMinor
-    && heldReserveRows[0].reason === "held_for_review"
-    && heldReserveRows[0].status === "reserved";
+    && reserveRow.reason === "held_for_review"
+    && reserveRow.status === "reserved";
   const reviewHold = reviewHoldRows[0];
   const identitySnapshotNeedsReview = reviewHold !== undefined && (
     input.canonicalProductId === null
@@ -81,6 +83,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
           || reviewHold.identity_verified_at.trim().length === 0)
   );
   const validReviewHold = reviewHoldRows.length === 1
+    && reviewHold !== undefined
     && reviewHold.order_id === input.orderId
     && reviewHold.canonical_product_id === input.canonicalProductId
     && reviewHold.amount_tahawy === input.associationTahawy.toString()
