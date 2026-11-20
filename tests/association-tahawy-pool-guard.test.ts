@@ -264,6 +264,52 @@ describe("TAHAWY Association pool context guard", () => {
     `).run()).toThrow(/complete timestamped canonical eligibility/);
   });
 
+  test("records immutable TAHAWY review evidence when canonical identity is unverified", () => {
+    db.query("UPDATE canonical_product_identities SET verification_status='unverified', verified_at=NULL WHERE id='canonical-product'").run();
+
+    db.query(`
+      INSERT INTO association_tahawy_review_holds (
+        id, allocation_id, order_id, canonical_product_id, amount_tahawy,
+        currency, rule_version, identity_verification_status, identity_verified_at,
+        reason, status, idempotency_key
+      ) VALUES (
+        'association-review-hold', 'association-allocation', 'association-order',
+        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'unverified', NULL, 'canonical_identity_needs_review', 'held',
+        'association-tahawy-review-hold:association-allocation'
+      )
+    `).run();
+
+    expect(db.query("SELECT amount_tahawy,identity_verification_status,reason,status FROM association_tahawy_review_holds WHERE id='association-review-hold'").get())
+      .toEqual({
+        amount_tahawy: "1000",
+        identity_verification_status: "unverified",
+        reason: "canonical_identity_needs_review",
+        status: "held",
+      });
+    expect(() => db.query("UPDATE association_tahawy_review_holds SET amount_tahawy='999' WHERE id='association-review-hold'").run())
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM association_tahawy_review_holds WHERE id='association-review-hold'").run())
+      .toThrow(/cannot be deleted/);
+  });
+
+  test("rejects a TAHAWY review hold when canonical identity is already fully verified", () => {
+    expect(() => db.query(`
+      INSERT INTO association_tahawy_review_holds (
+        id, allocation_id, order_id, canonical_product_id, amount_tahawy,
+        currency, rule_version, identity_verification_status, identity_verified_at,
+        reason, status, idempotency_key
+      ) VALUES (
+        'invalid-association-review-hold', 'association-allocation', 'association-order',
+        'canonical-product', '1000', 'EGP', 'commission-split-v2-50-20-20-10',
+        'verified', '2026-10-26T00:00:00Z', 'canonical_identity_needs_review', 'held',
+        'association-tahawy-review-hold:association-allocation'
+      )
+    `).run()).toThrow(/exact unverified identity evidence/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_tahawy_review_holds").get())
+      .toEqual({ count: 0 });
+  });
+
   test("accepts a reward no greater than the immutable pool", () => {
     insertAssociationReward("1000");
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
