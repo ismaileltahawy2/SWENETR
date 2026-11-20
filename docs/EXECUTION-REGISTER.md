@@ -7334,3 +7334,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Customer cancellation deliberately not exposed: current cancellation command is merchant-owned; no customer policy/command is evidenced. Status: CODED / SOURCE READ-BACK REQUIRED; Bun, TypeScript, lint, browser/Worker and hosted D1 execution NOT RUN.
 
 - Resilience follow-up: the history list now left-joins products and uses a safe fallback title so an unavailable listing does not hide the customer's order. Added a source-boundary regression for this case.
+
+
+## 2026-11-20 — Merchant cancellation atomic rollback regression
+
+- Extended the disposable local D1 HTTP/RPC harness with a cancellation fixture whose cancelled order-event insert is deliberately aborted by a test-only SQLite trigger.
+- The integration assertion requires the entire D1 batch to fail closed and verifies the persisted order remains accepted, product stock remains at its pre-call value, and no order event or commission allocation is written (accepted|3|0|0).
+- Added a source-boundary regression that requires this rollback fixture and assertion to remain in the local D1 harness.
+- Existing harness coverage also exercises successful one-time stock restoration, duplicate cancellation rejection, and a concurrent cancellation/fulfillment terminal-state race.
+- Status: CODED / SOURCE-READBACK PENDING; no local Bun/Worker/D1 execution was available in this session. CircleCI remains the runtime verification path. No production database, financial ledger, payout, deployment, or Trade sync was touched.
