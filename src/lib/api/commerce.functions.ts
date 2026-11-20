@@ -3410,6 +3410,63 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
 
 
 /** Privacy-minimized, bounded duplicate-review queue with reference impact counts. */
+/** Returns bounded, PII-free Association ledger source rows for one duplicate case side. */
+export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ method: "GET" })
+  .validator(z.object({
+    candidateId: z.string().trim().min(1).max(120),
+    canonicalProductId: z.string().trim().min(1).max(120),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+    try {
+      const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+      const reviewer = isOwnerAdmin ? true : await db.prepare(
+        `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+      ).bind(actor.id).first<{reviewer_user_id:string}>();
+      if (!reviewer) return { ok: false as const, message: "هذه الأدلة متاحة للمراجعين المفوضين فقط." };
+
+      const membership = await db.prepare(
+        `SELECT id FROM canonical_product_identity_duplicate_candidates
+         WHERE id=? AND (identity_a_id=? OR identity_b_id=?)`,
+      ).bind(data.candidateId,data.canonicalProductId,data.canonicalProductId)
+        .first<{id:string}>();
+      if (!membership) return { ok: false as const, message: "الهوية المحددة ليست طرفًا في بلاغ التكرار المطلوب." };
+
+      const count = await db.prepare(
+        `SELECT COUNT(*) AS total
+         FROM canonical_product_identity_association_ledger_evidence
+         WHERE candidate_id=? AND canonical_product_id=?`,
+      ).bind(data.candidateId,data.canonicalProductId).first<{total:number}>();
+      const rows = await db.prepare(
+        `SELECT candidate_id,canonical_product_id,latest_outcome,allocation_id,
+                ledger_entry_type,source_row_id,currency,amount_minor,amount_tahawy
+         FROM canonical_product_identity_association_ledger_evidence
+         WHERE candidate_id=? AND canonical_product_id=?
+         ORDER BY allocation_id ASC,ledger_entry_type ASC,source_row_id ASC
+         LIMIT 500`,
+      ).bind(data.candidateId,data.canonicalProductId).all<{
+        candidate_id:string;canonical_product_id:string;latest_outcome:string|null;
+        allocation_id:string;ledger_entry_type:string;source_row_id:string;
+        currency:string;amount_minor:number|null;amount_tahawy:string|null;
+      }>();
+      const total = count?.total ?? 0;
+      return {
+        ok: true as const,
+        rows: rows.results,
+        total,
+        limit: 500,
+        truncated: total > rows.results.length,
+        piiExcluded: true as const,
+        monetaryUnitsKeptSeparate: true as const,
+      };
+    } catch {
+      return { ok: false as const, message: "تعذر قراءة أدلة دفتر Association من قاعدة البيانات الأساسية." };
+    }
+  });
+
 export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
   const actor = await currentUser(db);
