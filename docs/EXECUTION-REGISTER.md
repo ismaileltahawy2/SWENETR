@@ -7415,3 +7415,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The race snapshot includes allocation identity/status/rule/currency/gross and commission split, alongside fully qualified reserve identity/bucket/amount/reason/status.
 - Race retry equality now covers order-linked route session/path hash, ordered hop chain, fulfilled evidence, and terminal journey event facts in addition to the financial ledgers.
 - Association replay also rejects seller self-beneficiaries, blank eligibility snapshots, and blank cash/TAHAWY surplus idempotency keys.
+
+
+## 2026-11-20 — Association replay recipient identity hardening
+
+- [x] Tightened the pure Association replay validator so every TAHAWY beneficiary must match a minor-unit Association reward for the same merchant and exact matched product.
+- [x] Reject duplicate merchant beneficiaries in either replay result set; duplicate rows can no longer pass merely because the duplicate identity collapses in a Map.
+- [x] Added regression cases for TAHAWY-only beneficiaries and duplicate beneficiary rows.
+- [ ] Run the focused Bun test, full Bun suite, and Worker/D1 replay/fulfillment integration checks.
+- **Status:** CODED / RUNTIME NOT VERIFIED. This change affects read-only replay acceptance only; it does not mutate balances, issue TAHAWY, release reserves, authorize payouts, or change commission policy.
