@@ -53,7 +53,7 @@ The 2026-11-18 comprehensive inventory reset supersedes older immediate-next-tas
 
 1. **G-01 — Baseline and decision index:** this control index records the exact branch/HEAD/CI pointer and canonical document roles. Remaining closure: reconcile stale pointers in all controlling records and link superseded snapshots without erasing history.
 2. **G-02 — Core product architecture:** owner review is still required before freezing system context, bounded-context ownership, aggregate IDs and command/query/event vocabulary. Candidate IDs remain provisional and non-runtime.
-3. **G-03 — Identity and authorization:** close all 38 server-export actor/resource boundaries, customer-contact data-purpose rules, helper transaction evidence and residual DTO/migration checks. Do not introduce a universal authorization framework or modify handlers during evidence closure.
+3. **G-03 — Identity and authorization:** close the 38 server-export actor/resource boundaries in the reviewed baseline, then reconcile six additional Budget Surplus correction exports introduced on PR #78 (44 exports on that feature branch); include customer-contact data-purpose rules, helper transaction evidence and residual DTO/migration checks. Do not introduce a universal authorization framework or modify handlers during evidence closure.
 4. **G-04/G-05 — Product, inventory and order authority:** complete canonical identity/listing, inventory writer/reader ownership, order/route/fulfillment/cancellation/return/refund/dispute and unknown-outcome lifecycle contracts.
 5. **G-06 — Currency provenance:** obtain dataset-specific reuse-rights clarification and byte-preserving official source evidence; complete release identity lineage through every amount-bearing descendant and consumer. Legacy rows without evidence remain `legacy_unknown`; never infer current release identity.
 6. **G-07/G-08/G-09 — Financial truth and persistence:** reconcile commission, attribution, reserves, Association, TAHAWY, Budget Surplus, compensation and migrations; prove exact conservation, idempotency, replay and migration order without enabling payout or money movement.
@@ -108,9 +108,23 @@ No merge, rebase, cherry-pick, force-push, branch deletion, migration execution,
 
 Continue with the Phase A closure and the P0 evidence work already authorized:
 1. Update stale branch/HEAD/CI pointers in the controlling execution records while preserving historical snapshots.
-2. Finish the 38-export actor/authorization and delegated helper evidence gaps.
+2. Finish the 38-export baseline actor/authorization and delegated helper evidence gaps; extend the same matrix to the six additional PR #78 correction exports before any integration.
 3. Continue the SIX/ISO written-use-rights request and byte-preserving official source capture; record exact failure/success evidence.
 4. Complete the remaining monetary writer/read-model/export/UI descendant inventory and exact amount transport/aggregation review.
 5. Only after those dependencies close, prepare the coordinated currency release and core architecture implementation packet for separate owner review.
 
 No runtime or financial behavior is to be changed merely to make this checklist appear complete.
+
+
+## 10. Observed feature-branch delta — 2026-11-20
+
+A source-level comparison was performed between `docs/core-architecture-boundary-map-20261114` and `feat/budget-surplus-linked-corrections-20261120` for `src/lib/api/commerce.functions.ts`.
+
+- The reviewed core baseline contains 38 exported server functions.
+- PR #78 adds six exports: `getMyBudgetSurplusCorrectionSources`, `getBudgetSurplusCorrectionWorklist`, `requestBudgetSurplusCorrectionServer`, `decideBudgetSurplusCorrectionServer`, `executeBudgetSurplusCorrectionServer`, and `auditBudgetSurplusCorrectionServer`.
+- The PR #78 feature branch therefore contains 44 exported server functions. The six additions are not yet reconciled into the 38-export actor/resource matrix; this is an explicit G-03 evidence delta, not a claim that the matrix or authorization review is complete.
+- Static inspection confirms that the execution and audit RPCs return `execution_disabled`; the worklist is disabled. Merchant source-read/request and owner decision endpoints are present and require inclusion in the actor/resource/data-purpose review.
+- PR #78 exact head: `bebcc2e83d1d40371da1d981a9e0a2d23cdc22d8`. Its `ci/circleci: verify` status was observed as `pending`; GitHub Actions returned no associated PR workflow runs. No tests, build, migration replay or runtime acceptance are claimed by this source comparison.
+- PR #78 remains Draft/open/unmerged. This addendum does not authorize merge, migration execution, production writes, execution/audit activation, payout, deployment or public release.
+
+The 38-export baseline count remains historically accurate for the reviewed baseline only; use 44 when reviewing the PR #78 feature branch.
