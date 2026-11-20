@@ -1245,3 +1245,4 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Settlement replay also rejects blank idempotency/attribution evidence and blank reclassification idempotency/destination identifiers, and rechecks that each referral component maps only to its permitted destination kinds.
 - Association replay now validates each cash reward's order/currency/held state, Association Budget Surplus bucket reason/currency, and TAHAWY reward/surplus currency, rule, held state, and canonical positive decimal representation.
 - Added a migration-source regression for the referral settlement commit trigger, covering complete component/reserve conservation, exact held destinations, and append-only settlement/reclassification records.
+- The replay-reader regression now explicitly asserts that its SQL is a SELECT-only read and contains no INSERT, UPDATE, DELETE or REPLACE operation.
