@@ -7356,3 +7356,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extended the disposable local D1 HTTP/RPC harness to attempt merchant cancellation after a route-bound order has been fulfilled and its commission allocation plus immutable fulfilled-route evidence have been persisted.
 - The command must reject the cancellation and preserve the exact terminal state: fulfilled order, one commission allocation, unchanged reserved stock, no cancellation journey transition, and no cancellation order event (`fulfilled|1|3|0|0|0`).
 - Added a source-boundary assertion for this regression. This is authored integration coverage only; Worker/D1 execution remains pending CI. No production records, reserves, payouts, deployment, or Trade synchronization were changed.
+
+## Order acceptance/cancellation interleaving — 2026-11-20
+
+- Implemented a disposable Worker RPC race fixture starting from a pending order.
+- Required invariant: final state is cancelled; cancellation RPC commits exactly once; stock returns to its original level exactly once; no commission allocation is present; the accepted event count is one only when the acceptance RPC committed first.
+- Allowed serialization paths: pending → cancelled, or pending → accepted → cancelled. A cancellation-first execution must reject the later acceptance transition.
+- Evidence status: CODED / SOURCE-READBACK PENDING. The harness has not been run locally; Bun, Worker/D1 runtime, and CI remain unverified.
