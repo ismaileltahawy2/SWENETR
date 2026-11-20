@@ -858,3 +858,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Fixed the Budget Surplus cash source no-replace guard to match the canonical `(allocation_id, bucket_key, reason)` uniqueness key from migration 0121; added a regression proving distinct reasons remain insertable within the same allocation/bucket. Runtime validation remains pending.
 
 - Recorded the latest pending CircleCI status for the Budget Surplus correction branch; no runtime verification pass is claimed.
+
+
+## 2026-11-20 — Budget Surplus CI runner startup failure recorded
+
+- Inspected GitHub Actions run `44654283894` for the Budget Surplus fixture refinement. Both the original attempt and one explicit retry failed before any job step ran; GitHub reported `runner_id=0`, no runner name, and an empty step list.
+- The job-log endpoint returned `BlobNotFound`; the failure is classified as runner/dispatch infrastructure evidence, not a source-test failure or a successful verification.
+- A focused SQLite check of migration 0260's no-replace collision predicate passed for distinct-reason insertion and same-reason/idempotency/ID replacement rejection. This isolated SQL check is not a Bun test, full migration-chain run, D1 integration test, or Worker/RPC pass.
+- CircleCI remains pending. The Budget Surplus runtime verification gate remains open.
