@@ -40,7 +40,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
     `SELECT
       o.id,
       o.product_id,
-      p.title AS product_title,
+      COALESCE(p.title, 'منتج غير متاح') AS product_title,
       o.quantity,
       o.unit_price_minor,
       CAST(o.total_minor AS TEXT) AS total_minor,
@@ -52,7 +52,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
       o.buyer_payable_total_minor,
       o.commission_policy_version
     FROM orders o
-    JOIN products p ON p.id = o.product_id
+    LEFT JOIN products p ON p.id = o.product_id
     WHERE o.customer_user_id = ?
     ORDER BY o.created_at DESC, o.id DESC
     LIMIT 50`,
