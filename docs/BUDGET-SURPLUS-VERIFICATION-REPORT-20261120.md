@@ -351,3 +351,11 @@ These are authored tests, not observed runtime results.
 - Both APIs remain available through legacy named exports from `commerce.functions.ts`.
 - No correction request was approved, no reversal was posted, and no TAHAWY balance or live-currency settlement was changed.
 - Source-level extraction only; runtime tests remain NOT RUN.
+
+## 2026-11-20 — Commission read-only API boundary
+
+- Added `src/lib/api/commission.functions.ts` and moved the owner-only historical commission-rate restatement preview into it.
+- Preserved the existing owner authorization, fulfilled-order and terminal-allocation guards, deterministic preview calculation, and fail-closed error response.
+- The handler remains read-only: no allocation mutation, reserve release, collection, payout, or settlement is performed.
+- The old `commerce.functions.ts` export name remains available.
+- Classification: CODED / NOT TESTED.
