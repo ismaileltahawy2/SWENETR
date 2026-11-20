@@ -177,3 +177,20 @@ The trace confirms:
 - Held referral reserve settlement independently checks merchant role and fulfilled-order ownership, derives all financial/attribution facts from persisted evidence, and verifies exact reclassification/destination conservation. This remains held accounting, not payout.
 
 G-03 baseline progress is now **31/38 exports source-inspected**. The remaining seven exports are AI approval and task-history/audit operations. This count does not close the role-level TAHAWY eligibility, owner/admin binding lifecycle, public-message inbox access/retention, dashboard field minimization or full helper/DTO/migration/test review. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
+
+
+## 15. G-03 baseline export inventory — 38/38 source-inspected (2026-11-20)
+
+The command ownership matrix section 24 completes the declaration-level source trace of the seven remaining baseline AI governance exports. Across sections 19–24, all **38/38 baseline server exports** have now been visited at least once; the six additional PR #78 correction exports remain separately inventoried in section 18.
+
+This is an **inventory/source-inspection milestone only**, not authorization closure. The remaining work is now narrower and evidence-driven:
+1. Trace helper-level authorization and every SQL writer/read model beyond the top-level exports, including DTO projection and migration/trigger contracts.
+2. Resolve the owner/admin binding lifecycle and audit access to global Budget Surplus/AI task data.
+3. Reconcile customer contact-data purpose/retention and the merchant dashboard wildcard projection.
+4. Verify merchant-only Association/referral/TAHAWY entitlement eligibility at both creation and claim boundaries.
+5. Map public-message inbox read access, processing purpose and retention.
+6. Build endpoint-level positive/negative authorization tests and run them against a supported D1/SQLite migration set; then require exact-head CI evidence.
+
+The AI approval endpoint and global approval/audit views are bound to the configured admin ID, but the current capability registry remains read/prepare-only and all capabilities are disabled for execution. Approval evidence does not enable dispatch. Service-principal schema does not yet provide authenticated agent identity.
+
+**State:** baseline export inventory CODED/source-inspected; G-03 authorization closure IN PROGRESS; endpoint-level tests NOT VERIFIED; D1 runtime acceptance NOT VERIFIED; CI exact-head PENDING as last observed. No tests/build/migration replay or runtime acceptance is claimed.
