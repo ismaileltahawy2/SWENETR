@@ -357,4 +357,47 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('premature','cash-correction-3','reversed','owner')
     `).run()).toThrow(/without its independently approved exact linked reversal/);
   });
+
+  test("cash net view ignores a terminal event attributed to someone other than the approver", () => {
+    request("cash-wrong-terminal-actor","cash_minor","cash-source","500","200");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('cash-wrong-terminal-approval','cash-wrong-terminal-actor','owner',
+        'independent approval before terminal actor mismatch test','cash-wrong-terminal-approval-key')
+    `).run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-terminal-approved','cash-wrong-terminal-actor','approved','owner')").run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key)
+      VALUES ('cash-wrong-terminal-reversal','cash-wrong-terminal-actor','cash_minor','cash-source',
+        'allocation-1','referral','EGP','200','cash-wrong-terminal-reversal-key')
+    `).run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversed_event_guard").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-terminal-event','cash-wrong-terminal-actor','reversed','unrelated-actor')").run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 500 });
+  });
+
+  test("TAHAWY pool cap ignores a terminal event attributed to someone other than the approver", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-wrong-terminal-actor","tahawy","tahawy-source",full,"1");
+    db.query(`
+      INSERT INTO budget_surplus_correction_approvals
+        (id,case_id,approver_user_id,approval_reason,idempotency_key)
+      VALUES ('tahawy-wrong-terminal-approval','tahawy-wrong-terminal-actor','owner',
+        'independent approval before terminal actor mismatch test','tahawy-wrong-terminal-approval-key')
+    `).run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-wrong-terminal-approved','tahawy-wrong-terminal-actor','approved','owner')").run();
+    db.query(`
+      INSERT INTO budget_surplus_correction_reversal_entries
+        (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key)
+      VALUES ('tahawy-wrong-terminal-reversal','tahawy-wrong-terminal-actor','tahawy','tahawy-source',
+        'allocation-1','association','EGP','1','tahawy-wrong-terminal-reversal-key')
+    `).run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversed_event_guard").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-wrong-terminal-event','tahawy-wrong-terminal-actor','reversed','unrelated-actor')").run();
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-wrong-terminal-reward','allocation-1','1')").run())
+      .toThrow(/net surplus exceed the remaining allocation pool/);
+  });
 });
