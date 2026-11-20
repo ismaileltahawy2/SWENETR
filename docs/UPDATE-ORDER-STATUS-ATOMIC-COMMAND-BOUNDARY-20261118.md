@@ -155,3 +155,12 @@ Source-level verification performed after the extraction:
 - No arithmetic, policy, persistence ordering, or atomic-batch behavior changed.
 
 Source checks verify both base and resolved minor-unit/TAHAWY components remain wired to their original consumers. Runtime typecheck and integration tests remain pending.
+
+
+## 12. V2 vertical fulfillment evidence composition extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v2-fulfillment-evidence-plan.ts` to compose the existing immutable vertical evidence INSERT plan with its role-ancestry stability guard.
+- The helper accepts already-loaded merchant/customer role-bound ancestry results. It performs no database reads or writes; SHA-256 snapshot construction remains delegated to the existing evidence module, and the guard statement is only prepared for the caller's existing batch.
+- The fulfillment command still owns evidence loading, fail-closed handling, insertion position, guard execution, post-insert snapshot sentinel, and the single atomic D1 batch.
+- No referral eligibility, distribution, role, ancestry, snapshot schema, SQL predicate, or financial policy was changed.
+- Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
