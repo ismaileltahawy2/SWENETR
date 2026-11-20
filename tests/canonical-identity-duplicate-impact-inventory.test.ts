@@ -32,3 +32,10 @@ test("impact queue excludes customer contact and address fields", () => {
   expect(handler).toContain("candidate_reason");
   expect(handler).toContain("latest_outcome");
 });
+
+test("impact queue includes latest case disposition and process summary", () => {
+  expect(handler).toContain("canonical_product_identity_duplicate_case_state");
+  expect(handler).toContain("latest_disposition_id");
+  expect(handler).toContain("awaiting_disposition_count");
+  expect(handler).toContain("migration_referral_count");
+});
