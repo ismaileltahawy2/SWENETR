@@ -57,6 +57,12 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     ]) expect(tables.has(name)).toBe(true);
 
     expect(views.has("commission_referral_reserve_balances")).toBe(true);
+    expect(triggers.has("trg_tahawy_only_claim_requires_cashless_allocation")).toBe(true);
+    const cashlessClaimGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_only_claim_requires_cashless_allocation'",
+    ).get() as { sql: string };
+    expect(cashlessClaimGuard.sql).toContain("commission_reserves");
+    expect(cashlessClaimGuard.sql).toContain("bucket_key='referral'");
 
     for (const name of [
       "trg_referral_v3_blocks_legacy_settlement_insert",
