@@ -7,6 +7,7 @@ function buildPlan(input: {
   eligibleMerchantIds: string[];
   rewards?: Array<{ merchantId: string; amountMinor: number }>;
   identityNeedsReview?: boolean;
+  missingProductMerchantIds?: string[];
 }) {
   const prepared: Array<{ sql: string; values: unknown[] }> = [];
   let id = 0;
@@ -21,7 +22,8 @@ function buildPlan(input: {
       };
     },
   };
-  const matchedProductByMerchant = new Map(input.eligibleMerchantIds.map((merchantId) => [merchantId, "canonical-product-listing"]));
+  const missingProducts = new Set(input.missingProductMerchantIds ?? []);
+  const matchedProductByMerchant = new Map(input.eligibleMerchantIds.filter((merchantId) => !missingProducts.has(merchantId)).map((merchantId) => [merchantId, "canonical-product-listing"]));
   const plan = buildAssociationRewardStatementPlan({
     db,
     allocationId: "allocation-association-plan",
@@ -106,4 +108,15 @@ test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical id
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.associationRemainderReason).toBeNull();
   expect(plan.expectedTahawyRewardCount).toBe(0);
+});
+
+
+test("keeps every qualified candidate in the terminal expected count when product identity mapping is missing", () => {
+  const { plan } = buildPlan({
+    associationPoolMinor: 2,
+    associationPoolTahawy: 11n,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    missingProductMerchantIds: ["merchant-b"],
+  });
+  expect(plan.expectedTahawyRewardCount).toBe(2);
 });
