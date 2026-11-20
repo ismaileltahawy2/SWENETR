@@ -277,3 +277,16 @@ Added matrix section 31 for the durable inventory event model:
 The SQLite integration test source covers epoch sequencing, cross-listing canonical identity, stale stock races, idempotency, immutability, cancellation separation and rollback. It has not been run here.
 
 **State:** migration and application source crosswalk advanced; Bun/SQLite integration, D1 migration replay, typecheck/build and exact-head CI remain unverified. G-04/G-05 remain OPEN.
+
+
+## 23. G-04 product creation identity atomicity — source correction (2026-11-20)
+
+The merchant `createProduct` path previously committed a canonical identity in one standalone write and inserted the owned product in a later standalone write. If product insertion failed after identity creation, the canonical identity could remain without a corresponding product. The path now:
+- Resolves the optional canonical key before persistence and writes identity creation plus product insertion in one D1 batch.
+- Resolves the canonical identity ID inside the product INSERT statement, so a product cannot be committed with a missing canonical identity when a key was supplied.
+- Reads the generated product ID back from the first-primary session and compares owner, title, description, category, price minor units, EGP precision, stock and the exact canonical identity ID before returning success.
+- On batch error, treats the acknowledgement as ambiguous and attempts primary readback; if readback is unavailable or incomplete, returns a fail-closed message instructing the merchant to inspect the product list before retrying.
+
+A focused static regression assertion was added to `merchant-product-primary-write.test.ts`. It is authored but NOT EXECUTED. No Bun test, typecheck, build, D1 migration replay or exact-head CI success is claimed.
+
+**Remaining G-04 work:** product update/price-currency snapshot path, restore semantics, soft-delete retention and order-history references, canonical identity review/merge/orphan lifecycle, and database/runtime failure-injection coverage. G-04 remains OPEN.
