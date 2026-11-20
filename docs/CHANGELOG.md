@@ -995,3 +995,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Route discovery context
 
 - Added a route API module for public stockout route discovery while preserving the existing commerce import path.
+
+## 2026-11-20 — Stockout route commands
+
+- Expanded the route API context to own stockout referral creation, route journey start and hop append, eligible candidate discovery, and merchant route history. Legacy commerce exports remain available.
