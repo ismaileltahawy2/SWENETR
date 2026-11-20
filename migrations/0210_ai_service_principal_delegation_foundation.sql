@@ -175,7 +175,7 @@ WHEN NOT EXISTS (
   WHERE parent.task_id=NEW.parent_task_id
     AND parent.tenant_id=NEW.tenant_id
     AND parent.state NOT IN ('cancelled','failed','timed_out','rejected')
-    AND child.parent_task_id=parent.task_id
+    AND json_extract(child.envelope_json,'$.parentTaskId')=parent.task_id
     AND child.tenant_id=NEW.tenant_id
     AND child.principal_kind='agent'
     AND child.principal_id=principal.principal_id
@@ -184,8 +184,8 @@ WHEN NOT EXISTS (
     AND status.sequence=(SELECT MAX(s.sequence) FROM ai_service_principal_status_events s WHERE s.principal_id=principal.principal_id)
     AND status.status='active'
     AND julianday(NEW.issued_at)>=julianday(parent.created_at)
-    AND julianday(NEW.expires_at)<=julianday(parent.envelope_json->>'$.expiresAt')
-    AND julianday(NEW.expires_at)<=julianday(status.occurred_at, '+3650 days')
+    AND julianday(NEW.expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
+    AND (parent.principal_kind='human' OR NEW.parent_grant_id IS NOT NULL)
 )
 BEGIN
   SELECT RAISE(ABORT, 'delegation grant must bind the exact active parent, child and service principal');
@@ -198,6 +198,8 @@ AND NOT EXISTS (
   SELECT 1 FROM ai_delegation_grants parent
   WHERE parent.grant_id=NEW.parent_grant_id
     AND parent.tenant_id=NEW.tenant_id
+    AND julianday(parent.expires_at)>julianday(NEW.issued_at)
+    AND NOT EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.grant_id=parent.grant_id)
     AND parent.child_task_id=NEW.parent_task_id
     AND parent.mode=NEW.mode
     AND julianday(NEW.issued_at)<julianday(parent.expires_at)
@@ -279,24 +281,23 @@ WHERE julianday('now')>=julianday(c.not_before)
 CREATE VIEW IF NOT EXISTS ai_active_delegation_grants AS
 SELECT g.*
 FROM ai_delegation_grants g
-JOIN ai_active_service_principals p
-  ON p.principal_id=g.subject_principal_id AND p.tenant_id=g.tenant_id
-WHERE julianday('now')<julianday(g.expires_at)
-  AND NOT EXISTS (
-    WITH RECURSIVE ancestors(grant_id,parent_grant_id) AS (
-      SELECT g.grant_id,g.parent_grant_id
-      UNION ALL
-      SELECT parent.grant_id,parent.parent_grant_id
-      FROM ai_delegation_grants parent
-      JOIN ancestors child ON parent.grant_id=child.parent_grant_id
-    )
-    SELECT 1
-    FROM ancestors a
-    JOIN ai_delegation_grant_revocations revoked ON revoked.grant_id=a.grant_id
+WHERE NOT EXISTS (
+  WITH RECURSIVE ancestors(grant_id,parent_grant_id,subject_principal_id,expires_at) AS (
+    SELECT g.grant_id,g.parent_grant_id,g.subject_principal_id,g.expires_at
+    UNION ALL
+    SELECT parent.grant_id,parent.parent_grant_id,parent.subject_principal_id,parent.expires_at
+    FROM ai_delegation_grants parent
+    JOIN ancestors child ON parent.grant_id=child.parent_grant_id
   )
-  AND (
-    g.parent_grant_id IS NULL OR EXISTS (
-      SELECT 1 FROM ai_active_delegation_grants parent
-      WHERE parent.grant_id=g.parent_grant_id
-    )
-  );
+  SELECT 1
+  FROM ancestors a
+  WHERE julianday('now')>=julianday(a.expires_at)
+     OR EXISTS (
+       SELECT 1 FROM ai_delegation_grant_revocations revoked
+       WHERE revoked.grant_id=a.grant_id
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM ai_active_service_principals active
+       WHERE active.principal_id=a.subject_principal_id
+     )
+);
