@@ -801,6 +801,14 @@ test("confirmed duplicate identity blocks only new listings and latest non-dupli
 
   db.query(
     "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-insufficient", "duplicate-candidate", "dup-reviewer-two", "insufficient_evidence", "The available evidence is insufficient to resolve the identity pair");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-insufficient-listing", "dup-merchant", "Unresolved listing", "General", 10000, 1, "identity-b")).toThrow();
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
   ).run("adjudication-not-duplicate", "duplicate-candidate", "dup-reviewer-two", "not_duplicate", "Independent review found these specifications are not identical");
 
   expect(() => db.query(
