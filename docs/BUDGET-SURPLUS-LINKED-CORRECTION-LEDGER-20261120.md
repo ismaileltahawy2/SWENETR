@@ -22,9 +22,9 @@ Migration `0209_budget_surplus_linked_correction_ledger.sql` adds four append-on
 | `budget_surplus_correction_requests` | Requester, exact original entry, full amount/currency, reason, evidence references, idempotency and pending/approved/rejected state |
 | `budget_surplus_correction_approvals` | One immutable owner decision per request, with approver identity, decision reason and idempotency |
 | `budget_surplus_correction_entries` | One immutable full-amount reversal per original entry, linked to request and approval, with a distinct executor |
-| `budget_surplus_correction_audits` | One immutable independent audit decision per correction, verified or exception |
+| `budget_surplus_correction_audits` | Append-only independent audit/re-audit sequence per correction; the latest decision is authoritative (verified or exception) |
 
-Database guards enforce that the requester is the merchant who owns the fulfilled source order, exact original amount/currency/allocation matching, a pending request before approval, requester/approver separation, approval before execution, exact original bucket/amount/currency matching, distinct executor, distinct auditor, unique source correction, immutable records, and no deletion. The request may transition only from pending to an approval-backed approved/rejected terminal state.
+Database guards enforce that the requester is the merchant who owns the fulfilled source order, exact original amount/currency/allocation matching, a pending request before approval, requester/approver separation, approval before execution, exact original bucket/amount/currency matching, distinct executor, distinct auditor, unique source correction, sequential append-only audit/re-audit records, immutable records, and no deletion. Only the latest audit decision controls whether the reversal offsets the effective balance. The request may transition only from pending to an approval-backed approved/rejected terminal state.
 
 The view `budget_surplus_effective_entries` exposes original entries as positive amounts and verified correction entries as negative amounts. Corrections with no audit or an audit decision of `exception` do not affect the effective balance.
 
@@ -46,6 +46,7 @@ The repository's current AI authorization preflight explicitly rejects `mode="ex
 The database cannot resolve deployment bindings. Before any approval endpoint is enabled, the server must:
 - Resolve the actor from the first-primary authenticated session.
 - Verify the approver against `SWENETR_OWNER_USER_ID` using the existing fail-closed `canReadBudgetSurplus` policy.
+- Configure `SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID` and `SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID` as distinct, dedicated authenticated principals; neither may equal the requester or owner approver, and the auditor must also differ from the executor.
 - Reject self-approval and any requester/approver/executor/auditor identity collision before persistence.
 - Derive original amount, allocation, currency, bucket and source identity from the database; never trust client-supplied financial values.
 - Use exact idempotency replay with full payload equality and first-primary readback.
@@ -53,7 +54,7 @@ The database cannot resolve deployment bindings. Before any approval endpoint is
 
 ## 5. Read-model integration
 
-The `getOwnerBudgetSurplusLedger` server read now exposes correction links and the request/approval/execution/audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. This is API-layer integration only; the owner UI still needs to render the added correction data and must not label gross amounts as net. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
+The `getOwnerBudgetSurplusLedger` server read exposes correction links and the request/approval/execution/latest-audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. This is API-layer integration only; the owner UI still needs to render the added correction data and must not label gross amounts as net. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
 
 ## 6. Acceptance matrix
 
