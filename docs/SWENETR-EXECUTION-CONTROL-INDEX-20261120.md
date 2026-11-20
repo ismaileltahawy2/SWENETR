@@ -443,3 +443,8 @@ Added `migrations/0216_canonical_identity_duplicate_disposition_governance.sql`,
 ## 36. Unified duplicate-case workflow read model (2026-11-20)
 
 Extended `getCanonicalProductIdentityDuplicateImpactQueue` to join `canonical_product_identity_duplicate_case_state` and expose the latest independent disposition alongside identity impact and adjudication evidence. Summary now distinguishes awaiting adjudication, awaiting disposition, and referrals requiring a separately reviewed migration. The bounded 100-row limit and PII exclusions remain. This remains a read-only projection; no case disposition triggers data migration or identity merge. Test assertion added to `canonical-identity-duplicate-impact-inventory.test.ts`; test NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 37. Duplicate disposition idempotency (2026-11-20)
+
+Added migration `0217_canonical_identity_duplicate_disposition_idempotency.sql` with a unique constraint on `adjudication_id`: one immutable disposition per adjudication. The disposition API now uses `ON CONFLICT(adjudication_id) DO NOTHING` and reads back by adjudication ID. An exact retry by the same reviewer with identical disposition/rationale returns the existing record; a different payload cannot overwrite it and requires a new adjudication. This prevents duplicate disposition rows after retries and preserves append-only evidence. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
