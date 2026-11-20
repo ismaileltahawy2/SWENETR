@@ -1,0 +1,71 @@
+import { expect, test } from "bun:test";
+import { isAssociationRewardReplayDistributionValid } from "../src/lib/commerce/association-reward-replay-validator";
+
+const base = {
+  orderId: "order-replay",
+  allocationId: "allocation-replay",
+  currency: "EGP",
+  ruleVersion: "commission-split-v2-50-20-20-10",
+  associationTahawy: 11n,
+};
+
+test("accepts a replay with no Association recipients or remainder entries", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(true);
+});
+
+test("accepts equal held rewards and the exact fractional remainder record", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+    ],
+    surplusRows: [{
+      amount_tahawy: "1",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [
+      { merchant_id: "merchant-a", matched_product_id: "product-x" },
+      { merchant_id: "merchant-b", matched_product_id: "product-x" },
+    ],
+  })).toBe(true);
+});
+
+test("rejects a replay when a minor-unit recipient has no matching TAHAWY recipient", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+    ],
+    surplusRows: [],
+    minorRewardRows: [{ merchant_id: "merchant-b", matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects an altered remainder amount or an incorrect reward status", () => {
+  const rewardRows = [
+    { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "released" },
+    { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+  ];
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows,
+    surplusRows: [{
+      amount_tahawy: "2",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [
+      { merchant_id: "merchant-a", matched_product_id: "product-x" },
+      { merchant_id: "merchant-b", matched_product_id: "product-x" },
+    ],
+  })).toBe(false);
+});
