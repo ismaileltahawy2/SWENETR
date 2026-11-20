@@ -430,16 +430,20 @@ export async function auditBudgetSurplusCorrection(
     || !input.idempotencyKey.trim()) return { ok: false, reason: "not_found" };
 
   let source: { id: string; requester_user_id: string; approver_user_id: string;
-    executor_user_id: string } | null;
+    executor_user_id: string; latest_audit_sequence: number } | null;
   try {
     source = await db.prepare(
-      `SELECT c.id,r.requester_user_id,a.approver_user_id,c.executor_user_id
+      `SELECT c.id,r.requester_user_id,a.approver_user_id,c.executor_user_id,
+              COALESCE((SELECT MAX(previous.audit_sequence)
+                FROM budget_surplus_correction_audits previous
+                WHERE previous.correction_entry_id=c.id),0) AS latest_audit_sequence
        FROM budget_surplus_correction_entries c
        JOIN budget_surplus_correction_requests r ON r.id=c.request_id
        JOIN budget_surplus_correction_approvals a ON a.id=c.approval_id
        WHERE c.id=? LIMIT 1`,
     ).bind(input.correctionEntryId).first<{
-      id: string; requester_user_id: string; approver_user_id: string; executor_user_id: string;
+      id: string; requester_user_id: string; approver_user_id: string;
+      executor_user_id: string; latest_audit_sequence: number;
     }>();
   } catch {
     return { ok: false, reason: "unverified" };
@@ -449,17 +453,18 @@ export async function auditBudgetSurplusCorrection(
     return { ok: false, reason: "role_collision" };
   }
 
-  let existing: { id: string; correction_entry_id: string; auditor_user_id: string;
-    decision: string; audit_reason: string; idempotency_key: string } | null;
+  const readByKey = async () => db.prepare(
+    `SELECT id,correction_entry_id,auditor_user_id,decision,audit_reason,
+            idempotency_key,audit_sequence
+     FROM budget_surplus_correction_audits WHERE idempotency_key=? LIMIT 1`,
+  ).bind(input.idempotencyKey).first<{
+    id: string; correction_entry_id: string; auditor_user_id: string;
+    decision: string; audit_reason: string; idempotency_key: string; audit_sequence: number;
+  }>();
+
+  let existing: Awaited<ReturnType<typeof readByKey>>;
   try {
-    existing = await db.prepare(
-      `SELECT id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key
-       FROM budget_surplus_correction_audits
-       WHERE idempotency_key=? OR correction_entry_id=? LIMIT 1`,
-    ).bind(input.idempotencyKey, input.correctionEntryId).first<{
-      id: string; correction_entry_id: string; auditor_user_id: string;
-      decision: string; audit_reason: string; idempotency_key: string;
-    }>();
+    existing = await readByKey();
   } catch {
     return { ok: false, reason: "unverified" };
   }
@@ -470,30 +475,24 @@ export async function auditBudgetSurplusCorrection(
       && existing.audit_reason === input.auditReason.trim()
       && existing.idempotency_key === input.idempotencyKey;
     return exact
-      ? { ok: true, repeated: true, auditId: existing.id, correctionEntryId: input.correctionEntryId, decision: input.decision }
+      ? { ok: true, repeated: true, auditId: existing.id,
+          correctionEntryId: input.correctionEntryId, decision: input.decision }
       : { ok: false, reason: "idempotency_conflict" };
   }
 
   const auditId = crypto.randomUUID();
+  const auditSequence = source.latest_audit_sequence + 1;
   try {
     await db.prepare(
       `INSERT INTO budget_surplus_correction_audits
-        (id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key)
-       VALUES (?,?,?,?,?,?)`,
-    ).bind(auditId, input.correctionEntryId, actor.id, input.decision,
+        (id,correction_entry_id,audit_sequence,auditor_user_id,decision,audit_reason,idempotency_key)
+       VALUES (?,?,?,?,?,?,?)`,
+    ).bind(auditId, input.correctionEntryId, auditSequence, actor.id, input.decision,
       input.auditReason.trim(), input.idempotencyKey).run();
   } catch {
-    let recovered: { id: string; correction_entry_id: string; auditor_user_id: string;
-      decision: string; audit_reason: string; idempotency_key: string } | null;
+    let recovered: Awaited<ReturnType<typeof readByKey>>;
     try {
-      recovered = await db.prepare(
-        `SELECT id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key
-         FROM budget_surplus_correction_audits
-         WHERE idempotency_key=? OR correction_entry_id=? LIMIT 1`,
-      ).bind(input.idempotencyKey, input.correctionEntryId).first<{
-        id: string; correction_entry_id: string; auditor_user_id: string;
-        decision: string; audit_reason: string; idempotency_key: string;
-      }>();
+      recovered = await readByKey();
     } catch {
       return { ok: false, reason: "unverified" };
     }
@@ -504,6 +503,8 @@ export async function auditBudgetSurplusCorrection(
       return { ok: true, repeated: true, auditId: recovered.id,
         correctionEntryId: input.correctionEntryId, decision: input.decision };
     }
+    // A concurrent re-audit may have claimed this sequence. Retrying the
+    // same idempotency key re-reads the latest sequence and remains safe.
     return { ok: false, reason: recovered ? "idempotency_conflict" : "unverified" };
   }
   return { ok: true, repeated: false, auditId, correctionEntryId: input.correctionEntryId, decision: input.decision };
