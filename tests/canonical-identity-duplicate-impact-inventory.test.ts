@@ -122,3 +122,23 @@ test("Association impact exposes allocation-grain evidence without mixing live m
   expect(evidence).toContain("b.bucket_key='association'");
   expect(evidence).toContain("b.component_key='association'");
 });
+
+
+test("allocation-grain Association evidence endpoint is reviewer-only, bounded, and PII-free", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(endpoint).toContain("SWENETR_ADMIN_USER_ID");
+  expect(endpoint).toContain("canonical_identity_active_reviewers");
+  expect(endpoint).toContain("withSession(\"first-primary\")");
+  expect(endpoint).toContain("canonical_product_identity_duplicate_candidates");
+  expect(endpoint).toContain("canonical_product_identity_association_ledger_evidence");
+  expect(endpoint).toContain("LIMIT 500");
+  expect(endpoint).toContain("amount_tahawy");
+  expect(endpoint).toContain("amount_minor");
+  expect(endpoint).toContain("truncated: total > rows.results.length");
+  expect(endpoint).toContain("piiExcluded: true");
+  expect(endpoint).toContain("monetaryUnitsKeptSeparate: true");
+  expect(endpoint).not.toMatch(/customer_phone|customer_name|delivery_address|email/i);
+});
