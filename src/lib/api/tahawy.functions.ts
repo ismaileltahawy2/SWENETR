@@ -473,6 +473,7 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
         || current.sourceEntitlementId!==row.source_entitlement_id
         || current.sourceSettlementId!==row.source_settlement_id
         || current.enrollmentId!==row.enrollment_id
+        || current.holdId!==row.hold_id || current.holdLineId!==row.hold_line_id
         || current.amountMinor!==row.amount_minor || current.amountTahawy!==row.amount_tahawy
         || current.sourceCurrency!==row.source_currency
         || current.sourceMinorDigits!==row.source_minor_digits
