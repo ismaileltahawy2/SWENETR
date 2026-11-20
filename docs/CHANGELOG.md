@@ -907,3 +907,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Source identity mismatch regression coverage
 
 - Added cash and TAHAWY adversarial fixture cases proving that a reversal linked to a different source entry cannot reduce net cash surplus or release TAHAWY Association capacity. Focused fixture now contains 21 authored cases; runtime execution remains pending.
+
+
+## 2026-11-20 — Budget Surplus gross/net read-path audit
+
+- Reviewed commission-allocation replay and referral-settlement readback against the original allocation snapshot; these checks retain gross source facts for conservation and do not represent current net surplus.
+- Confirmed the owner ledger API exposes source entries/counts separately from cash net totals and TAHAWY net totals. The net paths recognize only fully linked completed corrections; TAHAWY uses arbitrary-precision BigInt calculation and fails closed on malformed/negative results.
+- No code change was required. Static GitHub source review only; frontend rendering and Bun/D1/Worker/RPC runtime checks remain unverified.
