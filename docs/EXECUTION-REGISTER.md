@@ -7590,3 +7590,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a regression requiring the explicit held reserve and review-hold record for this case.
 - [ ] Run the focused Bun replay suite and the full CircleCI workflow; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No existing review holds, reserves, or ledger records were rewritten.
+
+## 2026-11-20 — Association replay reserve conservation and timestamp consistency
+
+- [x] Tightened replay acceptance so a held-for-review Association reserve with no reward rows must equal the entire immutable minor-unit Association pool; a partial reserve can no longer stand in for missing ledger value.
+- [x] Added a regression for partial-reserve rejection and for replay when the canonical identity row is absent but an explicit review hold and full reserve exist.
+- [x] Aligned candidate discovery with the write-time identity predicate by rejecting blank/whitespace-only `verified_at` values in SQL as well as in the initial identity read.
+- [x] Added a source assertion for the trimmed timestamp predicate.
+- [ ] Run Bun/SQLite and D1 integration tests and inspect CircleCI result; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No live ledger or reserve was modified.
