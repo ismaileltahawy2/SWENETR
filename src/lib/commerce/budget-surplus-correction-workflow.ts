@@ -271,3 +271,232 @@ export async function decideBudgetSurplusCorrection(
   }
   return { ok: false, reason: recovered ? "idempotency_conflict" : "unverified" };
 }
+
+
+export type BudgetSurplusCorrectionExecutionResult =
+  | { ok: true; repeated: boolean; correctionEntryId: string; requestId: string }
+  | { ok: false; reason: "unauthenticated" | "forbidden" | "not_approved" | "role_collision" | "idempotency_conflict" | "unverified" };
+
+export type BudgetSurplusCorrectionAuditInput = {
+  correctionEntryId: string;
+  decision: "verified" | "exception";
+  auditReason: string;
+  idempotencyKey: string;
+};
+
+export type BudgetSurplusCorrectionAuditResult =
+  | { ok: true; repeated: boolean; auditId: string; correctionEntryId: string; decision: "verified" | "exception" }
+  | { ok: false; reason: "unauthenticated" | "forbidden" | "not_found" | "role_collision" | "idempotency_conflict" | "unverified" };
+
+/**
+ * Execute only an owner-approved request. The source facts are re-read from
+ * D1 and all financial fields are derived server-side. The configured
+ * accounting executor is distinct from requester and approver.
+ */
+export async function executeBudgetSurplusCorrection(
+  db: Database,
+  actor: Actor | null,
+  configuredExecutorUserId: string | null | undefined,
+  requestId: string,
+  idempotencyKey: string,
+): Promise<BudgetSurplusCorrectionExecutionResult> {
+  if (!actor?.id) return { ok: false, reason: "unauthenticated" };
+  if (!configuredExecutorUserId?.trim() || actor.id !== configuredExecutorUserId.trim()) {
+    return { ok: false, reason: "forbidden" };
+  }
+  if (!requestId.trim() || !idempotencyKey.trim()) return { ok: false, reason: "not_approved" };
+
+  type Source = {
+    request_id: string; status: string; requester_user_id: string; original_entry_id: string;
+    allocation_id: string; amount_minor: number; currency: string; reason_code: string;
+    approval_id: string | null; approver_user_id: string | null; decision: string | null;
+    bucket_key: string;
+  };
+  let source: Source | null;
+  try {
+    source = await db.prepare(
+      `SELECT r.id AS request_id,r.status,r.requester_user_id,r.original_entry_id,
+              r.allocation_id,r.amount_minor,r.currency,r.reason_code,
+              a.id AS approval_id,a.approver_user_id,a.decision,e.bucket_key
+       FROM budget_surplus_correction_requests r
+       JOIN budget_surplus_entries e ON e.id=r.original_entry_id
+       LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(requestId).first<Source>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (!source || source.status !== "approved" || source.decision !== "approved" || !source.approval_id) {
+    return { ok: false, reason: "not_approved" };
+  }
+  if (actor.id === source.requester_user_id || actor.id === source.approver_user_id) {
+    return { ok: false, reason: "role_collision" };
+  }
+
+  let existing: { id: string; request_id: string; original_entry_id: string; approval_id: string;
+    allocation_id: string; bucket_key: string; amount_minor: number; currency: string;
+    reason_code: string; executor_user_id: string; idempotency_key: string } | null;
+  try {
+    existing = await db.prepare(
+      `SELECT id,request_id,original_entry_id,approval_id,allocation_id,bucket_key,
+              amount_minor,currency,reason_code,executor_user_id,idempotency_key
+       FROM budget_surplus_correction_entries
+       WHERE idempotency_key=? OR request_id=? LIMIT 1`,
+    ).bind(idempotencyKey, requestId).first<typeof existing extends Promise<infer T> ? T : never>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (existing) {
+    const exact = existing.request_id === requestId
+      && existing.original_entry_id === source.original_entry_id
+      && existing.approval_id === source.approval_id
+      && existing.allocation_id === source.allocation_id
+      && existing.bucket_key === source.bucket_key
+      && existing.amount_minor === source.amount_minor
+      && existing.currency === source.currency
+      && existing.reason_code === source.reason_code
+      && existing.executor_user_id === actor.id
+      && existing.idempotency_key === idempotencyKey;
+    return exact
+      ? { ok: true, repeated: true, correctionEntryId: existing.id, requestId }
+      : { ok: false, reason: "idempotency_conflict" };
+  }
+
+  const correctionEntryId = crypto.randomUUID();
+  try {
+    await db.prepare(
+      `INSERT INTO budget_surplus_correction_entries
+        (id,request_id,approval_id,original_entry_id,allocation_id,bucket_key,
+         amount_minor,currency,reason_code,executor_user_id,idempotency_key)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    ).bind(
+      correctionEntryId, requestId, source.approval_id, source.original_entry_id,
+      source.allocation_id, source.bucket_key, source.amount_minor, source.currency,
+      source.reason_code, actor.id, idempotencyKey,
+    ).run();
+  } catch {
+    let recovered: typeof existing = null;
+    try {
+      recovered = await db.prepare(
+        `SELECT id,request_id,original_entry_id,approval_id,allocation_id,bucket_key,
+                amount_minor,currency,reason_code,executor_user_id,idempotency_key
+         FROM budget_surplus_correction_entries
+         WHERE idempotency_key=? OR request_id=? LIMIT 1`,
+      ).bind(idempotencyKey, requestId).first<typeof existing extends Promise<infer T> ? T : never>();
+    } catch {
+      return { ok: false, reason: "unverified" };
+    }
+    if (recovered && recovered.request_id === requestId
+      && recovered.original_entry_id === source.original_entry_id
+      && recovered.approval_id === source.approval_id
+      && recovered.allocation_id === source.allocation_id
+      && recovered.bucket_key === source.bucket_key
+      && recovered.amount_minor === source.amount_minor
+      && recovered.currency === source.currency
+      && recovered.reason_code === source.reason_code
+      && recovered.executor_user_id === actor.id
+      && recovered.idempotency_key === idempotencyKey) {
+      return { ok: true, repeated: true, correctionEntryId: recovered.id, requestId };
+    }
+    return { ok: false, reason: recovered ? "idempotency_conflict" : "unverified" };
+  }
+  return { ok: true, repeated: false, correctionEntryId, requestId };
+}
+
+/**
+ * Record an independent audit. Only the configured audit principal may decide;
+ * the database trigger additionally separates it from requester, approver
+ * and executor. A verified audit is the sole event that changes net balance.
+ */
+export async function auditBudgetSurplusCorrection(
+  db: Database,
+  actor: Actor | null,
+  configuredAuditorUserId: string | null | undefined,
+  input: BudgetSurplusCorrectionAuditInput,
+): Promise<BudgetSurplusCorrectionAuditResult> {
+  if (!actor?.id) return { ok: false, reason: "unauthenticated" };
+  if (!configuredAuditorUserId?.trim() || actor.id !== configuredAuditorUserId.trim()) {
+    return { ok: false, reason: "forbidden" };
+  }
+  if (!input.correctionEntryId.trim() || input.auditReason.trim().length < 10
+    || !input.idempotencyKey.trim()) return { ok: false, reason: "not_found" };
+
+  let source: { id: string; requester_user_id: string; approver_user_id: string;
+    executor_user_id: string } | null;
+  try {
+    source = await db.prepare(
+      `SELECT c.id,r.requester_user_id,a.approver_user_id,c.executor_user_id
+       FROM budget_surplus_correction_entries c
+       JOIN budget_surplus_correction_requests r ON r.id=c.request_id
+       JOIN budget_surplus_correction_approvals a ON a.id=c.approval_id
+       WHERE c.id=? LIMIT 1`,
+    ).bind(input.correctionEntryId).first<{
+      id: string; requester_user_id: string; approver_user_id: string; executor_user_id: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (!source) return { ok: false, reason: "not_found" };
+  if ([source.requester_user_id, source.approver_user_id, source.executor_user_id].includes(actor.id)) {
+    return { ok: false, reason: "role_collision" };
+  }
+
+  let existing: { id: string; correction_entry_id: string; auditor_user_id: string;
+    decision: string; audit_reason: string; idempotency_key: string } | null;
+  try {
+    existing = await db.prepare(
+      `SELECT id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key
+       FROM budget_surplus_correction_audits
+       WHERE idempotency_key=? OR correction_entry_id=? LIMIT 1`,
+    ).bind(input.idempotencyKey, input.correctionEntryId).first<{
+      id: string; correction_entry_id: string; auditor_user_id: string;
+      decision: string; audit_reason: string; idempotency_key: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
+  if (existing) {
+    const exact = existing.correction_entry_id === input.correctionEntryId
+      && existing.auditor_user_id === actor.id
+      && existing.decision === input.decision
+      && existing.audit_reason === input.auditReason.trim()
+      && existing.idempotency_key === input.idempotencyKey;
+    return exact
+      ? { ok: true, repeated: true, auditId: existing.id, correctionEntryId: input.correctionEntryId, decision: input.decision }
+      : { ok: false, reason: "idempotency_conflict" };
+  }
+
+  const auditId = crypto.randomUUID();
+  try {
+    await db.prepare(
+      `INSERT INTO budget_surplus_correction_audits
+        (id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key)
+       VALUES (?,?,?,?,?,?)`,
+    ).bind(auditId, input.correctionEntryId, actor.id, input.decision,
+      input.auditReason.trim(), input.idempotencyKey).run();
+  } catch {
+    let recovered: { id: string; correction_entry_id: string; auditor_user_id: string;
+      decision: string; audit_reason: string; idempotency_key: string } | null;
+    try {
+      recovered = await db.prepare(
+        `SELECT id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key
+         FROM budget_surplus_correction_audits
+         WHERE idempotency_key=? OR correction_entry_id=? LIMIT 1`,
+      ).bind(input.idempotencyKey, input.correctionEntryId).first<{
+        id: string; correction_entry_id: string; auditor_user_id: string;
+        decision: string; audit_reason: string; idempotency_key: string;
+      }>();
+    } catch {
+      return { ok: false, reason: "unverified" };
+    }
+    if (recovered && recovered.correction_entry_id === input.correctionEntryId
+      && recovered.auditor_user_id === actor.id && recovered.decision === input.decision
+      && recovered.audit_reason === input.auditReason.trim()
+      && recovered.idempotency_key === input.idempotencyKey) {
+      return { ok: true, repeated: true, auditId: recovered.id,
+        correctionEntryId: input.correctionEntryId, decision: input.decision };
+    }
+    return { ok: false, reason: recovered ? "idempotency_conflict" : "unverified" };
+  }
+  return { ok: true, repeated: false, auditId, correctionEntryId: input.correctionEntryId, decision: input.decision };
+}
