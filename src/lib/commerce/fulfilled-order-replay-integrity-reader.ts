@@ -76,7 +76,7 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
                 OR EXISTS (
                   SELECT 1 FROM commission_reserve_reclassifications rc
                   WHERE rc.settlement_id=s.id AND (
-                    rc.allocation_id<>a.id OR rc.reserve_id<>s.reserve_id OR rc.currency<>s.currency OR rc.amount_minor<=0
+                    rc.allocation_id<>a.id OR rc.reserve_id<>s.reserve_id OR rc.currency<>s.currency OR rc.amount_minor<=0 OR rc.amount_minor>9007199254740991
                     OR length(trim(rc.idempotency_key))=0 OR length(trim(rc.destination_id))=0
                     OR NOT ((rc.component_key='referral_tree' AND rc.destination_kind IN ('referral_tree_reward','budget_surplus')) OR (rc.component_key='transaction_referral' AND rc.destination_kind IN ('transaction_referral_reward','budget_surplus')))
                     OR
