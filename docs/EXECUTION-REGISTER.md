@@ -7231,3 +7231,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Kept the legacy `commerce.functions.ts` named export as a compatibility façade.
 - The operation remains read-only. No correction, reversal, approval, policy mutation, payout, or balance mutation was moved or executed.
 - TypeScript/Bun and authenticated Worker/D1 runtime validation remain outstanding.
+
+## 2026-11-20 — Owner Referral V3 preparation API extraction
+
+- Status: CODED / NOT TESTED.
+- Moved the owner-only `prepareOwnerReferralV3Settlement` endpoint into `src/lib/api/referral-settlement.functions.ts`.
+- Preserved owner authorization, the requirement for exactly one enrolled allocation on a fulfilled order, and delegation to the existing V3 settlement preparation command.
+- Preserved the explicit financial boundary: referral reserve remains held; reward payout, SWENETR issuance, and live-currency movement remain disabled.
+- Kept the old named export from `commerce.functions.ts` as a compatibility façade. No settlement policy or ledger write behavior was changed.
