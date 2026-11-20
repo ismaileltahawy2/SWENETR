@@ -1671,8 +1671,6 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
      FROM budget_surplus_correction_requests r
      JOIN commission_allocations ca ON ca.id=r.allocation_id
      JOIN orders o ON o.id=ca.order_id
-     JOIN commission_allocations ca ON ca.id=r.allocation_id
-     JOIN orders o ON o.id=ca.order_id
      LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
      LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
      LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
@@ -1769,11 +1767,6 @@ export const getMyBudgetSurplusCorrectionSources = createServerFn({ method: "GET
 });
 
 /**
- * Dedicated worklist for the configured accounting executor and independent
- * auditor. Owner identity collisions fail closed; no financial source fields
- * are accepted from the browser.
- */
-/**
  * Worklist access remains disabled until the platform has a persisted,
  * authenticated service-principal/delegation model. User-ID environment
  * bindings alone are not sufficient to establish accounting-agent identity.
@@ -1822,11 +1815,6 @@ export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POS
   });
 
 /**
- * Execute the approved reversing entry through the dedicated accounting
- * principal. This creates an immutable correction fact; it does not affect
- * the effective balance until the separate audit is verified.
- */
-/**
  * Deliberately fail-closed. The current authenticated-user model cannot prove
  * a dedicated accounting service principal or a persisted delegation grant.
  * The pure ledger workflow remains covered by tests, but this RPC is not enabled.
@@ -1838,10 +1826,6 @@ export const executeBudgetSurplusCorrectionServer = createServerFn({ method: "PO
   }))
   .handler(async () => ({ ok: false as const, reason: "execution_disabled" as const }));
 
-/**
- * Record the independent audit decision. Only a verified decision offsets
- * the original entry in the effective Budget Surplus view.
- */
 /**
  * Deliberately fail-closed until a separately authenticated auditor principal
  * and revocable delegation/identity evidence are available.
