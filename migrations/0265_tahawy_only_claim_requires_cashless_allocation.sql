@@ -55,3 +55,26 @@ WHEN NEW.bucket_key='referral'
 BEGIN
   SELECT RAISE(ABORT,'referral cash reserve cannot be assigned to an allocation with a TAHAWY-only aggregation claim');
 END;
+
+-- Expose pre-existing rows that predate this guard instead of silently rewriting
+-- historical claims. Operators can inspect these conflicts before any remediation.
+CREATE VIEW tahawy_only_claim_referral_reserve_conflicts AS
+SELECT
+  b.id AS claim_entry_id,
+  b.account_user_id,
+  b.source_entitlement_id,
+  s.id AS settlement_id,
+  s.allocation_id,
+  cr.id AS reserve_id,
+  cr.status AS reserve_status,
+  cr.amount_minor AS reserve_amount_minor
+FROM tahawy_aggregation_book_entries b
+JOIN commission_referral_v3_tahawy_only_settlement_lines l
+  ON l.id=b.source_entitlement_id
+JOIN commission_referral_v3_tahawy_only_settlements s
+  ON s.id=l.settlement_id
+JOIN commission_reserves cr
+  ON cr.allocation_id=s.allocation_id
+ AND cr.bucket_key='referral'
+WHERE b.entry_kind='claim'
+  AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line';
