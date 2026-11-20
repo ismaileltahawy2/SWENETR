@@ -78,6 +78,7 @@ function DashboardPage() {
   const candidateRequestVersion = useRef(0);
   const referralIdempotencyKeys = useRef(new Map<string, string>());
   const restockIdempotencyKeys = useRef(new Map<string, string>());
+  const productCreationIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -124,34 +125,39 @@ function DashboardPage() {
       setMessage("المخزون يجب أن يكون عددًا صحيحًا من صفر إلى 1,000,000.");
       return;
     }
+
+    const productPayload = {
+      title: String(f.get("title") || ""),
+      description: String(f.get("description") || ""),
+      category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
+      brand: String(f.get("brand") || "").trim(),
+      model: String(f.get("model") || "").trim(),
+      manufacturingYear: String(f.get("manufacturingYear") || "").trim(),
+      variant: String(f.get("variant") || "").trim(),
+      capacitySpec: String(f.get("capacitySpec") || "").trim(),
+      memorySpec: String(f.get("memorySpec") || "").trim(),
+      color: String(f.get("color") || "").trim(),
+      condition: String(f.get("condition") || "other") as "new" | "used" | "refurbished" | "other",
+      regionVersion: String(f.get("regionVersion") || "").trim(),
+      barcode: String(f.get("barcode") || "").trim(),
+      price,
+      stock,
+    };
+    const payloadSignature = JSON.stringify(productPayload);
+    const idempotencyKey = productCreationIdempotencyKeys.current.get(payloadSignature) ?? crypto.randomUUID();
+    productCreationIdempotencyKeys.current.set(payloadSignature, idempotencyKey);
+
     setBusy(true);
     try {
-      const r = await createProduct({
-        data: {
-          title: String(f.get("title") || ""),
-          description: String(f.get("description") || ""),
-          category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
-          brand: String(f.get("brand") || "").trim(),
-          model: String(f.get("model") || "").trim(),
-          manufacturingYear: String(f.get("manufacturingYear") || "").trim(),
-          variant: String(f.get("variant") || "").trim(),
-          capacitySpec: String(f.get("capacitySpec") || "").trim(),
-          memorySpec: String(f.get("memorySpec") || "").trim(),
-          color: String(f.get("color") || "").trim(),
-          condition: String(f.get("condition") || "other") as "new" | "used" | "refurbished" | "other",
-          regionVersion: String(f.get("regionVersion") || "").trim(),
-          barcode: String(f.get("barcode") || "").trim(),
-          price,
-          stock,
-        },
-      });
+      const r = await createProduct({ data: { ...productPayload, idempotencyKey } });
       if (r.ok) {
-        setMessage("تمت إضافة المنتج بنجاح.");
+        productCreationIdempotencyKeys.current.delete(payloadSignature);
+        setMessage(r.replayed ? "تم تأكيد إضافة المنتج السابق دون إنشاء نسخة مكررة." : "تمت إضافة المنتج بنجاح.");
         el.reset();
         await refresh();
       } else setMessage(r.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج. أعد المحاولة بالبيانات نفسها.");
     } finally {
       setBusy(false);
     }
