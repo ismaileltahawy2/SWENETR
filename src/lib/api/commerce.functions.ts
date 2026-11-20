@@ -269,7 +269,7 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
            FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
         ).bind(data.idempotencyKey).first<{ id: string; product_id: string; merchant_id: string; quantity_added: number; event_kind: string; restock_epoch: number }>();
       } catch {
-        // The batch outcome and its primary readback are both unknown. Do not
+        // The insert outcome and its primary readback are both unknown. Do not
         // claim success or retry the stock mutation from this request.
         return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المخزون من السجل الأساسي؛ لا تعاود الإضافة قبل التحقق من سجل المنتج." };
       }
