@@ -1108,3 +1108,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added a SQLite regression definition proving that the claimant cannot approve their own compensation and that an approval with a mismatched evidence digest is rejected by the database guard.
 - Status: CODED / SOURCE-CHECKED; Bun and full runtime tests NOT EXECUTED. No reserve release, payout, wallet movement, or issuance enabled.
+
+## 2026-11-20 — TAHAWY-only settlement exact header read-back
+
+- Corrected the cashless V3 writer's expected read-back header to include the enrollment ID returned by the immutable database row.
+- Expanded writer regression assertions to verify preparer, hold, enrollment, committed status, and source-pool facts.
+- Status: CODED / SOURCE-INSPECTED; Bun writer and integration tests NOT EXECUTED. No payout or reserve release enabled.
