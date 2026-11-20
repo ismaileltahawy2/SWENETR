@@ -992,3 +992,7 @@ The owner-triggered V3 plan previously persisted its evidence and plan digest wi
 - Historical rows remain nullable because their original initiating actor cannot be reconstructed; they are not silently attributed to the current owner.
 
 Regression tests cover payload binding, owner-to-orchestrator propagation, persisted actor identity, and immutability. These test definitions have not been executed in this session. This is audit attribution for plan preparation only; it does not authorize reserve release, payout, or currency movement.
+
+## 55. Canonical V3 settlement identity guard (2026-11-20)
+
+A consistency defect was found between the V3 payload builder and persistence writer: the builder could emit a caller-supplied settlement ID that did not equal the allocation-derived idempotency key, leaving the writer to reject the otherwise generated payload. The builder now fails at construction unless the settlement ID is exactly `referral-v3-settlement:<allocationId>`. Writer and payload fixtures now use the same deterministic identity, including transfer keys. This prevents malformed plans from progressing to persistence and makes the mismatch visible at the earliest boundary.
