@@ -239,3 +239,14 @@ Confirmed from source:
 - Referral settlement remains held accounting with merchant-owned fulfilled-order attribution and conservation checks. No payout is enabled by this path.
 
 **State:** G-05 lifecycle source trace ADVANCED, NOT CLOSED. Acceptance lost-acknowledgement handling, order/stock/allocation migration-trigger crosswalk, failure-injection/concurrency tests, contact-data purpose/retention and exact-head runtime/CI evidence remain open. No test execution, build, D1 runtime acceptance or payout is claimed.
+
+## 20. PR #78 migration guard trace — correction accounting and AI workload identity (2026-11-20)
+
+The command ownership matrix section 29 now records the 0209/0210 migration source evidence.
+
+- Migration 0209 defines four append-only correction ledgers and 13 guards. Requests are tied to the exact original Budget Surplus entry, allocation, amount, currency, fulfilled order and owning merchant. Owner approval, executor and auditor are separated; only the latest independent `verified` audit contributes a linked negative entry to the correction-aware effective-entry view.
+- The new effective-entry view is not yet proven to be consumed by existing Budget Surplus balance/read models. Evidence-reference strings are not proof of attachment integrity or durable evidence retrieval.
+- Migration 0210 defines six append-only service-principal/delegation tables, three active views and 19 guards. The bearer verifier checks digest, validity, revocation and active principal status, but does not provision credentials, issue/revoke grants or dispatch AI tasks.
+- Correction worklist/execution/audit RPCs remain deliberately fail-closed. Do not substitute ordinary user identities for dedicated accounting executor/auditor principals.
+
+**State:** source/migration trace ADVANCED; migration replay, test execution, balance-reader integration and exact-head CI NOT VERIFIED. No financial correction execution or AI task execution is enabled.
