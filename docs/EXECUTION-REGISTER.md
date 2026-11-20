@@ -7146,3 +7146,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved idempotency, merchant eligibility, verified product identity, bounded routing, cycle prevention, rate limiting, and transactional evidence writes.
 - Order placement and financial settlement remain separate next boundaries.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Order placement boundary
+
+- Extracted `placeOrder` into `src/lib/api/order.functions.ts` and retained the compatibility export from commerce.
+- Centralized the hexadecimal request digest helper in the server request-security module.
+- Preserved the original order placement handler body and its idempotency, rate-limit, buyer commission snapshot, and stockout route snapshot controls.
+- Settlement/fulfillment status mutation remains in the commerce orchestration façade pending explicit finance/referral/association command ownership.
+- Classification: CODED / NOT TESTED.
