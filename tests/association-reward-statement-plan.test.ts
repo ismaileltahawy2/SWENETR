@@ -6,6 +6,7 @@ function buildPlan(input: {
   associationPoolTahawy: bigint;
   eligibleMerchantIds: string[];
   rewards?: Array<{ merchantId: string; amountMinor: number }>;
+  identityNeedsReview?: boolean;
 }) {
   const prepared: Array<{ sql: string; values: unknown[] }> = [];
   let id = 0;
@@ -34,7 +35,7 @@ function buildPlan(input: {
     eligibleMerchantIds: input.eligibleMerchantIds,
     rewards: input.rewards ?? [],
     matchedProductByMerchant,
-    identityNeedsReview: false,
+    identityNeedsReview: input.identityNeedsReview ?? false,
     createId: () => "generated-" + (++id),
   });
   return { plan, prepared };
@@ -91,4 +92,18 @@ test("records only the exact floor-division remainder when each eligible merchan
   expect(plan.associationBaseTahawy).toBe(5n);
   expect(plan.associationRemainderTahawy).toBe(1n);
   expect(plan.expectedTahawyRewardCount).toBe(2);
+});
+
+
+test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical identity needs review", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 25,
+    associationPoolTahawy: 2500n,
+    eligibleMerchantIds: [],
+    identityNeedsReview: true,
+  });
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
+  expect(plan.associationRemainderTahawy).toBe(0n);
+  expect(plan.associationRemainderReason).toBeNull();
+  expect(plan.expectedTahawyRewardCount).toBe(0);
 });
