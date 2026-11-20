@@ -183,3 +183,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The module only prepares statements; it does not execute writes or a D1 batch. The fulfillment coordinator retains statement ordering and the single atomic transaction.
 - No commission allocation percentages, ledger semantics, TAHAWY conversion, or payout behavior changed.
 - Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
+
+
+## 15. Horizontal eligibility decision writer extraction — 2026-11-20
+
+- Added `src/lib/commerce/horizontal-eligibility-decision-writer.ts` to prepare the existing per-participant immutable eligibility-decision INSERT statements.
+- The coordinator still loads and validates route/stock evidence and creates each decision row ID; the extracted writer only maps those prepared rows to SQL statements.
+- Column order, parameter order, eligibility policy version, eligible boolean encoding, idempotency-key format, and insertion position ahead of component accruals and fulfillment remain unchanged.
+- No eligibility threshold, entitlement limit, route membership, stockout/restock behavior, or financial distribution policy changed.
+- Statement execution remains inside the existing single D1 batch; no runtime test or typecheck is claimed.
