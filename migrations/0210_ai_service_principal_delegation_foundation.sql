@@ -1,8 +1,6 @@
 -- Narrow workload identity and revocable delegation foundation.
 -- This migration persists identity/delegation evidence only. It does not add a
 -- dispatcher, credential verifier, execution lease, or executable capability.
-PRAGMA foreign_keys = ON;
-
 CREATE TABLE IF NOT EXISTS ai_service_principals (
   principal_id TEXT PRIMARY KEY CHECK (length(trim(principal_id)) BETWEEN 1 AND 128),
   tenant_id TEXT NOT NULL CHECK (length(trim(tenant_id)) BETWEEN 1 AND 128),
