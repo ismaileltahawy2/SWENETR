@@ -60,7 +60,65 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
             AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='referral' AND (cr.amount_minor<>a.referral_share_minor OR cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<=0))
             AND (SELECT COUNT(*) FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='association')<=1
             AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='association' AND (cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<=0))
-            AND NOT EXISTS (SELECT 1 FROM commission_referral_settlements s WHERE s.allocation_id=a.id AND (s.order_id<>o.id OR s.status<>'committed' OR s.committed_at IS NULL OR NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.id=s.reserve_id AND cr.allocation_id=a.id AND cr.bucket_key='referral' AND cr.reason='held_for_review' AND cr.status='reserved')))
+            AND NOT EXISTS (
+              SELECT 1 FROM commission_referral_settlements s
+              JOIN commission_reserves sr ON sr.id=s.reserve_id
+              WHERE s.allocation_id=a.id AND (
+                s.order_id<>o.id OR s.status<>'committed' OR s.committed_at IS NULL
+                OR sr.allocation_id<>a.id OR sr.bucket_key<>'referral'
+                OR sr.reason<>'held_for_review' OR sr.status<>'reserved'
+                OR sr.amount_minor<>a.referral_share_minor
+                OR COALESCE((SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc WHERE rc.settlement_id=s.id AND rc.component_key='referral_tree'),0)<>a.referral_tree_share_minor
+                OR COALESCE((SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc WHERE rc.settlement_id=s.id AND rc.component_key='transaction_referral'),0)<>a.transaction_referral_share_minor
+                OR COALESCE((SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc WHERE rc.settlement_id=s.id),0)<>sr.amount_minor
+                OR EXISTS (
+                  SELECT 1 FROM commission_reserve_reclassifications rc
+                  WHERE rc.settlement_id=s.id AND (
+                    (rc.destination_kind='referral_tree_reward' AND NOT EXISTS (
+                      SELECT 1 FROM referral_tree_rewards d
+                      WHERE d.id=rc.destination_id AND d.allocation_id=a.id AND d.order_id=o.id
+                        AND d.amount_minor=rc.amount_minor AND d.currency=s.currency AND d.status='held'
+                    ))
+                    OR (rc.destination_kind='transaction_referral_reward' AND NOT EXISTS (
+                      SELECT 1 FROM transaction_referral_rewards d
+                      WHERE d.id=rc.destination_id AND d.allocation_id=a.id AND d.order_id=o.id
+                        AND d.amount_minor=rc.amount_minor AND d.currency=s.currency AND d.status='held'
+                    ))
+                    OR (rc.destination_kind='budget_surplus' AND NOT EXISTS (
+                      SELECT 1 FROM budget_surplus_entries d
+                      WHERE d.id=rc.destination_id AND d.allocation_id=a.id AND d.bucket_key='referral'
+                        AND d.currency=s.currency AND d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')
+                        AND d.amount_minor=(
+                          SELECT SUM(rc2.amount_minor) FROM commission_reserve_reclassifications rc2
+                          WHERE rc2.settlement_id=s.id AND rc2.destination_kind='budget_surplus'
+                            AND rc2.destination_id=rc.destination_id
+                        )
+                    ))
+                  )
+                )
+                OR EXISTS (
+                  SELECT 1 FROM referral_tree_rewards d
+                  WHERE d.allocation_id=a.id AND NOT EXISTS (
+                    SELECT 1 FROM commission_reserve_reclassifications rc
+                    WHERE rc.settlement_id=s.id AND rc.destination_kind='referral_tree_reward' AND rc.destination_id=d.id
+                  )
+                )
+                OR EXISTS (
+                  SELECT 1 FROM transaction_referral_rewards d
+                  WHERE d.allocation_id=a.id AND NOT EXISTS (
+                    SELECT 1 FROM commission_reserve_reclassifications rc
+                    WHERE rc.settlement_id=s.id AND rc.destination_kind='transaction_referral_reward' AND rc.destination_id=d.id
+                  )
+                )
+                OR EXISTS (
+                  SELECT 1 FROM budget_surplus_entries d
+                  WHERE d.allocation_id=a.id AND d.bucket_key='referral' AND NOT EXISTS (
+                    SELECT 1 FROM commission_reserve_reclassifications rc
+                    WHERE rc.settlement_id=s.id AND rc.destination_kind='budget_surplus' AND rc.destination_id=d.id
+                  )
+                )
+              )
+            )
             AND NOT EXISTS (SELECT 1 FROM commission_reserve_reclassifications rc WHERE rc.allocation_id=a.id AND NOT EXISTS (SELECT 1 FROM commission_referral_settlements s WHERE s.id=rc.settlement_id AND s.allocation_id=a.id AND s.order_id=o.id AND s.reserve_id=rc.reserve_id AND s.status='committed' AND s.committed_at IS NOT NULL))
             AND a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor
             AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
