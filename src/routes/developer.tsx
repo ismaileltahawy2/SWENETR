@@ -356,6 +356,24 @@ function DeveloperBudgetSurplusPage() {
                   {request.approval_id && <p>قرار المالك: {request.approval_decision} · <code>{request.approver_user_id}</code> · {request.decision_reason}</p>}
                   {request.correction_entry_id && <p>القيد العكسي: <code>{request.correction_entry_id}</code> · المنفذ: <code>{request.executor_user_id}</code></p>}
                   {request.audit_decision && <p>التدقيق المستقل: <strong>{request.audit_decision}</strong> · المدقق: <code>{request.auditor_user_id}</code> · {request.audit_reason}</p>}
+                  {(result.correctionAudits ?? []).filter((audit) => audit.correction_entry_id === request.correction_entry_id).length > 1 && (
+                    <details>
+                      <summary>سجل إعادة التدقيق</summary>
+                      <ol>
+                        {(result.correctionAudits ?? [])
+                          .filter((audit) => audit.correction_entry_id === request.correction_entry_id)
+                          .sort((a, b) => a.audit_sequence - b.audit_sequence)
+                          .map((audit) => (
+                            <li key={audit.id}>
+                              <strong>المراجعة {audit.audit_sequence}: {audit.decision}</strong>
+                              {" · "}<code>{audit.auditor_user_id}</code>
+                              {" · "}{audit.audit_reason}
+                              {" · "}{audit.created_at}
+                            </li>
+                          ))}
+                      </ol>
+                    </details>
+                  )}
                   {request.status === "pending" && (
                     <div className="sw-owner-policy-form">
                       <label htmlFor={`correction-decision-${request.id}`}>سبب القرار (10 أحرف على الأقل)</label>
