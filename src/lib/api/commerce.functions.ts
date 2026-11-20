@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { currentUser, requireDb, setSessionCookie, cookieValue, type PublicUser } from "../server/identity-context.server";
+import { currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
+import { digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
@@ -50,30 +51,9 @@ const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 function randomSalt() { const salt = new Uint8Array(16); crypto.getRandomValues(salt); return base64(salt); }
-async function digestKey(value: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return base64(new Uint8Array(digest));
-}
 async function digestHex(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-function requestIp(): string | null {
-  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
-  const ip = getRequestHeader("cf-connecting-ip");
-  return ip && ip.trim() ? ip : null;
-}
-async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
-  // Keep the auxiliary table bounded; stale counters have no security value.
-  await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
-  await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
-  const row = await db.prepare("SELECT attempt_count FROM rate_limits WHERE rate_key=?").bind(key).first<{attempt_count:number}>();
-  return row?.attempt_count ?? 1;
-}
-async function passwordHash(password: string, salt: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
-  return base64(new Uint8Array(bits));
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
@@ -115,40 +95,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
-export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
-  const ip = requestIp();
-  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
-  const db = requireDb();
-  // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
-  // key lets an attacker bypass throttling by cycling through many email addresses.
-  const ipRateKey = await digestKey("login-ip:" + ip);
-  const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
-  const [ipAttempts, accountAttempts] = await Promise.all([
-    incrementRateLimit(db, ipRateKey),
-    incrementRateLimit(db, accountRateKey),
-  ]);
-  if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
-  // Perform the same expensive password derivation for unknown emails to reduce
-  // account-enumeration timing differences. This salt is only a dummy, never stored.
-  const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
-  const candidateHash = await passwordHash(data.password, saltForCheck);
-  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
-  // Clear only this account's limiter. Keep the IP-wide counter so a successful
-  // login cannot reset the shared budget and enable repeated attempts against other accounts.
-  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
-  const token = uuid();
-  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
-  setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
-});
-export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
-  const token = cookieValue();
-  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
-  setSessionCookie("", 0);
-  return { ok: true };
-});
-export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export { loginAccount, logoutAccount, getAccount } from "./identity.functions";
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
