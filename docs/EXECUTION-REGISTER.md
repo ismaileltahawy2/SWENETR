@@ -7408,3 +7408,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Replay validation also checks nonblank settlement/reclassification idempotency and attribution identifiers and the allowed component-to-destination mapping.
 - Association destination replay checks cover cash reward ownership/order/currency/held state, allowed cash-surplus reasons, and TAHAWY reward/surplus canonical decimal and currency/rule/held-state metadata.
 - Added a source-level test of migration 0122's settlement commit trigger so the database-level conservation and append-only contract is checked alongside the application replay reader.
+- The fulfilled replay source test now asserts the verifier is SELECT-only, preserving the retry path as a read-only integrity check with no ledger mutation.
