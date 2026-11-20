@@ -409,14 +409,56 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
     };
   });
 
-export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
-  const db = requireDb().withSession("first-primary");
-  const user = await currentUser(db);
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const result = await db.prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
-  return { ok: true as const };
-});
+export const deleteMerchantProduct = createServerFn({ method: "POST" })
+  .validator(z.object({ productId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const user = await currentUser(db);
+    if (!user || user.role !== "merchant") {
+      return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+    }
+
+    let before: { id:string; owner_id:string; status:string; deleted_at:string|null } | null;
+    try {
+      before = await db.prepare(
+        "SELECT id,owner_id,status,deleted_at FROM products WHERE id=? AND owner_id=?",
+      ).bind(data.productId,user.id).first<{
+        id:string; owner_id:string; status:string; deleted_at:string|null;
+      }>();
+    } catch {
+      return { ok: false as const, message: "تعذر التحقق من المنتج قبل الحذف. لم يتم تأكيد أي تغيير." };
+    }
+    if (!before || before.owner_id !== user.id || before.deleted_at !== null) {
+      return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+    }
+
+    try {
+      await db.prepare(
+        "UPDATE products SET status='paused', deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND owner_id=? AND deleted_at IS NULL",
+      ).bind(data.productId,user.id).run();
+    } catch {
+      // A failed acknowledgement can follow a committed soft delete.
+      // The primary readback below is the only success criterion.
+    }
+
+    let after: { id:string; owner_id:string; status:string; deleted_at:string|null } | null;
+    try {
+      after = await db.prepare(
+        "SELECT id,owner_id,status,deleted_at FROM products WHERE id=? AND owner_id=?",
+      ).bind(data.productId,user.id).first<{
+        id:string; owner_id:string; status:string; deleted_at:string|null;
+      }>();
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد نتيجة الحذف من قاعدة البيانات الأساسية. راجع قائمة المنتجات قبل إعادة المحاولة." };
+    }
+
+    if (!after || after.id !== data.productId || after.owner_id !== user.id
+      || after.status !== "paused" || !after.deleted_at) {
+      return { ok: false as const, message: "لم يثبت اكتمال حذف المنتج؛ راجع حالته قبل إعادة المحاولة." };
+    }
+
+    return { ok: true as const, productId: after.id, deletedAt: after.deleted_at };
+  });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
   return listPublicMerchantSummaries(requireDb());
 });
