@@ -89,3 +89,32 @@ test("new product creation checks duplicate admission before batching and retain
   expect(handler).toContain("تعذر التحقق من أهلية الهوية قبل إنشاء العرض");
   expect(handler).toContain("await db.batch(statements)");
 });
+
+
+test("merchant product creation retries reuse one exact payload key and cannot create duplicate listings", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const route = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const migration = readFileSync(
+    join(import.meta.dir, "../migrations/0231_product_creation_idempotency.sql"),
+    "utf8",
+  );
+  const start = api.indexOf("export const createProduct = createServerFn");
+  const end = api.indexOf("export const updateMerchantProduct", start);
+  const handler = api.slice(start, end);
+
+  expect(migration).toContain("ALTER TABLE products");
+  expect(migration).toContain("creation_idempotency_key TEXT");
+  expect(migration).toContain("ON products(owner_id,creation_idempotency_key)");
+  expect(migration).toContain("WHERE creation_idempotency_key IS NOT NULL");
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE p.owner_id=? AND p.creation_idempotency_key=?");
+  expect(handler).toContain("creation_idempotency_key)");
+  expect(handler).toContain("replayed: product.id !== id");
+  expect(handler.indexOf("WHERE p.owner_id=? AND p.creation_idempotency_key=?")).toBeLessThan(
+    handler.indexOf("canonical_product_identity_listing_admission"),
+  );
+  expect(route).toContain("productCreationIdempotencyKeys");
+  expect(route).toContain("JSON.stringify(productPayload)");
+  expect(route).toContain("productCreationIdempotencyKeys.current.delete(payloadSignature)");
+  expect(route).toContain("crypto.randomUUID()");
+});
