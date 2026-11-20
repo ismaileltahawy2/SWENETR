@@ -1,0 +1,116 @@
+# SWENETR — Current Architecture Execution Control Index
+
+**Checkpoint:** 2026-11-20  
+**Repository:** `ismaileltahawy2/SWENETR`  
+**Control branch:** `docs/execution-control-index-20261120`  
+**Base review ref:** `docs/core-architecture-boundary-map-20261114`  
+**Base HEAD:** `ae23c314d8c64e82fe089fff0dd3b480ca22121f`  
+**Main HEAD observed:** `bd7f6a834b3f740dc40969461a0b5c6925824135`
+
+## 1. Purpose and authority
+
+This index is the short operational entry point for architecture execution. It does not replace the Master Plan, Architecture Governance, Architecture Execution Order, Execution Register, Error Triage, or domain contracts. Those remain the detailed records. This index resolves which records control the current queue and distinguishes current facts from historical snapshots.
+
+The owner-approved product direction remains a unified smart trade network implemented initially as a modular monolith. Product-domain authority remains separate from PDSE engineering orchestration and the AI control plane. One authoritative owner is required for each business fact; other contexts consume explicit contracts and scoped read models.
+
+## 2. Exact repository checkpoint
+
+| Item | Observed value | Qualification |
+|---|---|---|
+| Review branch | `docs/core-architecture-boundary-map-20261114` | Isolated architecture review branch |
+| Review HEAD | `ae23c314d8c64e82fe089fff0dd3b480ca22121f` | Exact GitHub branch ref at checkpoint |
+| Main HEAD | `bd7f6a834b3f740dc40969461a0b5c6925824135` | Exact GitHub branch ref at checkpoint |
+| Compare status | `diverged` | GitHub compare endpoint |
+| Ahead / behind | 8,019 / 60 | Commit counts only; not useful-work counts or a merge plan |
+| Merge base | `b1e08979cee61f11e893c2d81a5cc980ea30956b` | Exact compare response |
+| Review HEAD CI | `pending` | `ci/circleci: verify`, observed 2026-11-18 09:07:21 UTC |
+| PR #76 | Draft, open, unmerged | Core architecture reconciliation; head branch is the review branch |
+| PR #75 | Draft, open, unmerged | AI agent runtime branch; subordinate control-plane work |
+
+CI target for the review HEAD: https://app.circleci.com/workflow/835bce55-951c-427e-8151-72d3b348633d/job/7fa1770b-fb6e-42e5-996d-01ef911d4f32
+
+A pending check is neither success nor failure. No current local Bun, typecheck, lint, build, Wrangler local-D1, hosted-D1, or production acceptance is claimed by this checkpoint. Re-check status on the exact commit being considered; do not transfer CI results between SHAs.
+
+## 3. Canonical records and their roles
+
+| Record | Authority |
+|---|---|
+| `docs/SWENETR-MASTER-PLAN.md` | Full product vision, owner decisions and historical project record |
+| `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` | Change intake, approval state, dependency order and no-false-completion rules |
+| `docs/ARCHITECTURE-EXECUTION-ORDER.md` | Sequential architecture execution queue; Phase A–G reset from 2026-11-18 controls over older historical next-task wording |
+| `docs/EXECUTION-REGISTER.md` | Evidence ledger, owner decisions, exact verification observations and next actions |
+| `docs/ERROR-TRIAGE.md` | Active defect index; historical issues remain dated until re-confirmed |
+| `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md` | Current domain inventory, material gap register G-01 through G-14, and reordered Phase A–F plan |
+| `docs/SWENETR-CORE-BOUNDARY-RECONCILIATION-20261114.md` | Product core boundaries and source-facing route/function reconciliation |
+| `docs/SWENETR-CORE-COMMAND-WRITE-OWNERSHIP-MATRIX-20261114.md` | Command-to-writer, transaction, guard, readback and test ownership evidence |
+| `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` and `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` | Currency precision source, lineage and registry design/inventory; no registry release or activation |
+
+If two detailed records disagree, retain the dated history and resolve the conflict through the governance intake rule. This index does not silently supersede owner decisions or domain contracts.
+
+## 4. Current controlling priority
+
+The 2026-11-18 comprehensive inventory reset supersedes older immediate-next-task wording. Do not resume broad AI Mission DAG/policy-release expansion, new integrations, broad test-matrix growth or UI feature breadth until the core product and financial authority gaps below are closed.
+
+1. **G-01 — Baseline and decision index:** this control index records the exact branch/HEAD/CI pointer and canonical document roles. Remaining closure: reconcile stale pointers in all controlling records and link superseded snapshots without erasing history.
+2. **G-02 — Core product architecture:** owner review is still required before freezing system context, bounded-context ownership, aggregate IDs and command/query/event vocabulary. Candidate IDs remain provisional and non-runtime.
+3. **G-03 — Identity and authorization:** close all 38 server-export actor/resource boundaries, customer-contact data-purpose rules, helper transaction evidence and residual DTO/migration checks. Do not introduce a universal authorization framework or modify handlers during evidence closure.
+4. **G-04/G-05 — Product, inventory and order authority:** complete canonical identity/listing, inventory writer/reader ownership, order/route/fulfillment/cancellation/return/refund/dispute and unknown-outcome lifecycle contracts.
+5. **G-06 — Currency provenance:** obtain dataset-specific reuse-rights clarification and byte-preserving official source evidence; complete release identity lineage through every amount-bearing descendant and consumer. Legacy rows without evidence remain `legacy_unknown`; never infer current release identity.
+6. **G-07/G-08/G-09 — Financial truth and persistence:** reconcile commission, attribution, reserves, Association, TAHAWY, Budget Surplus, compensation and migrations; prove exact conservation, idempotency, replay and migration order without enabling payout or money movement.
+7. **G-10/G-11 — Read models and runtime acceptance:** map contracts to API/DTO/UI/journeys, then prove exact local Worker/D1 recovery and security behavior in a supported environment. Hosted/production claims remain separate.
+8. **G-12 onward — AI, supplier, integrations and broad Store OS:** subordinate to the core gates and separate owner/legal/release approvals.
+
+## 5. Owner-approved invariants that must remain intact
+
+- Official founding milestone: **2026-10-01 — ولادة الفكرة واختيار الاسم**. Do not replace it with a later Git initialization date.
+- New eligible sale commission: **2.5% (250bp) of eligible gross sale value**, separate from merchant-listed price and borne by the buyer under the approved checkout policy.
+- Split: **50% project / 20% registration-referral tree / 20% merchant transaction referral / 10% Merchant Association**. Historical 1% source facts remain immutable; retroactive differences require a complete read-only population scan and separately approved, funded append-only adjustments.
+- Customer horizontal referrals are excluded. Horizontal transaction referrals are merchant-only and tied to verified route evidence.
+- Registration referral tree and merchant transaction referral are separate attribution paths.
+- Held reserve, earned entitlement, claim, reversal/compensation and payout are separate states. No payout, reserve release, external transfer or production settlement is enabled.
+- TAHAWY, SWENETR units, live-currency wallets and Budget Surplus remain separate accounting concepts and ledgers. No buying/selling or issuance/mining activation.
+- FX remains reporting/comparison only, not commission-report input or settlement authorization.
+- Exact canonical product specification matching is required; no fuzzy matching.
+- Historical facts and snapshots are immutable; corrections use linked append-only evidence.
+- Free-first / zero-cash-spend approach. No public production publication or deployment before build, design, security and release gates plus explicit owner authorization.
+
+## 6. Currency evidence and legal gate
+
+SIX Group / ISO 4217 Maintenance Agency remains the selected factual source authority, but the complete List One dataset reuse rights are not established. The 2026-11-12 legal-use review found that public availability/free download does not prove permission to copy, transform, retain, redistribute or commercially use the complete curated dataset. The official XML retrieval attempt returned an unsupported `application/xml` response to the prior extraction interface; no original bytes, byte length, response metadata or SHA-256 were captured.
+
+Until dataset-specific written clarification and byte-preserving source evidence are obtained:
+- Do not vendor raw SIX XML/XLS files or publish a complete derived table.
+- Do not create or seed currency registry/source-artifact tables or rows.
+- Do not create or activate a new EGP release or assign release IDs to historical rows.
+- Keep current EGP-only product-write behavior and all existing snapshots unchanged.
+- Keep unknown legacy provenance explicit and fail closed for new precision-dependent operational paths.
+
+The approved D5 work is limited to continued legal/source evidence gathering and capture attempts. It does not authorize registry schema, seed, import, activation, runtime precision-writer changes, historical backfill or financial behavior changes.
+
+## 7. Execution state vocabulary
+
+Every deliverable must carry one evidence-backed state:
+- `NOT STARTED`
+- `IN PROGRESS`
+- `CODED`
+- `TESTED`
+- `CI-VERIFIED` (exact SHA and named workflow)
+- `PRODUCTION VERIFIED` (only with permitted production evidence)
+- `BLOCKED`
+
+A document or test definition is not implementation or test execution. A successful unit test is not D1 concurrency proof. A local D1 result is not hosted D1 proof. A green CI run proves only the commands that actually ran.
+
+## 8. Explicit non-actions at this checkpoint
+
+No merge, rebase, cherry-pick, force-push, branch deletion, migration execution, production database write, payout, reserve release, money movement, deployment or public publication was performed or authorized. No tests were run in this documentation checkpoint.
+
+## 9. Immediate next execution packet
+
+Continue with the Phase A closure and the P0 evidence work already authorized:
+1. Update stale branch/HEAD/CI pointers in the controlling execution records while preserving historical snapshots.
+2. Finish the 38-export actor/authorization and delegated helper evidence gaps.
+3. Continue the SIX/ISO written-use-rights request and byte-preserving official source capture; record exact failure/success evidence.
+4. Complete the remaining monetary writer/read-model/export/UI descendant inventory and exact amount transport/aggregation review.
+5. Only after those dependencies close, prepare the coordinated currency release and core architecture implementation packet for separate owner review.
+
+No runtime or financial behavior is to be changed merely to make this checklist appear complete.
