@@ -100,6 +100,7 @@ export { listPublicStockoutRouteOptions, createStockoutReferral, startStockoutRo
 export { restockMerchantProduct } from "./inventory.functions";
 
 export { listPublicMerchants } from "./product.functions";
+export { reviewCanonicalProductIdentity } from "./product.functions";
 
 export { getMerchantDashboard } from "./merchant-dashboard.functions";
 type HorizontalReferralEligibilityDecision = {
