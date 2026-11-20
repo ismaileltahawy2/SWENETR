@@ -34,7 +34,7 @@ test("invalid fulfilled financial or Association replay fails closed without ent
   const associationCheck = replay.indexOf("isAssociationRewardReplayDistributionValid");
   const success = replay.indexOf("if (associationDistributionValid)");
   const failure = replay.indexOf("تعذّر إثبات تطابق جميع القيود المالية");
-  const acceptedGate = replay.indexOf('if (order.status !== "accepted")');
+  const acceptedGate = coordinatorSource.indexOf('if (order.status !== "accepted")', coordinatorSource.indexOf('if (order.status === "fulfilled") {'));
   expect(integrity).toBeGreaterThanOrEqual(0);
   expect(associationCheck).toBeGreaterThan(integrity);
   expect(success).toBeGreaterThan(associationCheck);
