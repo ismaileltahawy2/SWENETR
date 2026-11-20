@@ -70,7 +70,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && reserveRow !== undefined
     && Number.isSafeInteger(reserveAmount)
     && reserveAmount > 0
-    && reserveAmount <= input.associationPoolMinor
+    && reserveAmount === input.associationPoolMinor
     && reserveRow.reason === "held_for_review"
     && reserveRow.status === "reserved";
   const reviewHold = reviewHoldRows[0];
