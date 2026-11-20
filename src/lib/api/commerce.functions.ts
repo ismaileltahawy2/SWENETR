@@ -1,42 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
+
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
 import { digestHex, digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
-import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
-import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
-import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
-import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
-import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
-import { majorToMinorUnits } from "../commerce/major-to-minor-units";
-import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+
+import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
+
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3RoleAncestryResult } from "../commerce/referral-v3-role-ancestry-loader";
-import { buildVersionedVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
+
 import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
-import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
-import {
-  REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
-  REFERRAL_DISTRIBUTION_POLICY_V1,REFERRAL_DISTRIBUTION_POLICY_V2,
-  resolveReferralDistributionMinorShares,resolveReferralDistributionTahawyShares,
-} from "../commerce/referral-channel-allocation";
+
+import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2, resolveReferralDistributionMinorShares, resolveReferralDistributionTahawyShares } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, hasEligibleHorizontalReferralChannel, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
-import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
-import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
-import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
-import { verifyReferralSettlementMaterialization } from "../commerce/referral-settlement-materialization-verifier";
+
 import { buildReferralV2VerticalEvidenceInsertPlan, loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildReferralV3RoleAncestryBatchGuard } from "../commerce/referral-v3-ancestry-batch-guard";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
-import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
-import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
-import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
+
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
@@ -1222,15 +1208,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   }
 });
 
-
 /** Legacy compatibility endpoint: FX is display-only, not a financial reporting conversion. */
 export { createOrderReportingConversion } from "./fx-display.functions";
 
 export { submitPublicMessage } from "./public-message.functions";
 
 export { getPublicStats } from "./public-stats.functions";
-
-
 
 /**
  * Owner-only, read-only referral settlement evidence preview.
@@ -1242,7 +1225,6 @@ export {
   getOwnerReferralSettlementAudit,
   getOwnerReferralSettlementEvidencePreview,
 } from "./referral-settlement.functions";
-
 
 /**
  * Owner-only, read-only preview of a historical 1% allocation at the approved 2.5% rate.
@@ -1258,7 +1240,6 @@ export { getOwnerBudgetSurplusLedger } from "./budget-surplus.functions";
 
 export { updateOwnerProjectShareException } from "./owner-policy.functions";
 
-
 /**
  * Account-scoped, read-only aggregation status. This does not create a claim,
  * issue SWENETR, transfer funds, or settle a live-currency conversion.
@@ -1266,11 +1247,8 @@ export { updateOwnerProjectShareException } from "./owner-policy.functions";
 export { getMyTahawyAggregationLedgerStatus } from "./tahawy.functions";
 export { recordMyTahawyAggregationChoice } from "./tahawy.functions";
 
-
 export { requestMyTahawyAggregationCompensation, approveOwnerTahawyAggregationCompensation } from "./tahawy.functions";
 
-
 export { requestMyBudgetSurplusCorrection, approveOwnerBudgetSurplusCorrection } from "./budget-surplus.functions";
-
 
 export { getMyBudgetSurplusCorrectionRequests } from "./budget-surplus.functions";
