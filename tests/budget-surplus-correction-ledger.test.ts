@@ -345,3 +345,18 @@ test("configured owner approval atomically records the decision and recovers a l
     db.close();
   }
 });
+
+test("only one pending or approved correction request may exist per original entry", () => {
+  const db = createDatabase();
+  try {
+    insertRequest(db);
+    expect(() => insertRequest(db, {
+      id: "correction-request-duplicate",
+      idempotency: "correction-request-key-duplicate",
+    })).toThrow(/UNIQUE constraint failed/);
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_requests").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
