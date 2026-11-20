@@ -919,6 +919,8 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   db.query(
     "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
   ).run("assoc-dup-released-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:released-association-tahawy-surplus");
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE id='assoc-dup-released-tahawy-surplus'").get())
+    .toEqual({ count: 1 });
 
 
 
