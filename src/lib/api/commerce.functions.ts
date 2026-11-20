@@ -92,6 +92,9 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
 export { loginAccount, logoutAccount, getAccount } from "./identity.functions";
+export { placeOrder } from "./order.functions";
+export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
+export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
 export { listProducts, createProduct, deleteMerchantProduct } from "./product.functions";
 export { listPublicStockoutRouteOptions, createStockoutReferral, startStockoutRouteJourney, appendStockoutRouteJourneyHop, listStockoutReferralCandidates, listMyStockoutReferrals } from "./route.functions";
 export { restockMerchantProduct } from "./inventory.functions";
