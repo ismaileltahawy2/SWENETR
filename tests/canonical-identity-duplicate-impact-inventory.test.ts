@@ -62,3 +62,16 @@ test("review queue returns financial impact for both identities", () => {
   expect(handler).toContain("identity_a_association_unaccounted_minor_total");
   expect(handler).toContain("identity_b_association_unaccounted_minor_total");
 });
+
+
+test("financial impact labels overlapping identity cases to prevent cross-case double counting", () => {
+  const overlap = readFileSync(
+    join(import.meta.dir, "../migrations/0223_canonical_identity_duplicate_financial_overlap_count.sql"),
+    "utf8",
+  );
+  expect(overlap).toContain("canonical_product_identity_duplicate_financial_overlap");
+  expect(overlap).toContain("COUNT(DISTINCT candidate_id) AS candidate_case_count");
+  expect(handler).toContain("identity_a_duplicate_case_count");
+  expect(handler).toContain("identity_b_duplicate_case_count");
+  expect(handler).toContain("canonical_product_identity_duplicate_financial_overlap");
+});
