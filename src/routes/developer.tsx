@@ -558,8 +558,9 @@ function DeveloperBudgetSurplusPage() {
                   {" · "}التسوية: <code>{item.sourceSettlementId}</code>
                 </p>
                 <p>
-                  معرّف الحجز: <code>{item.holdId}</code>
-                  {" · "}معرّف سطر الحجز: <code>{item.holdLineId}</code>
+                  الاحتياطي النقدي: <code>{item.reserveId ?? "غير منطبق — استحقاق TAHAWY مستقل"}</code>
+                  {" · "}الحجز: <code>{item.holdId}</code>
+                  {" · "}سطر الحجز: <code>{item.holdLineId}</code>
                   {" · "}التسجيل: <code>{item.enrollmentId}</code>
                 </p>
                 <p>بصمة دليل المصدر: <code>{item.evidenceSnapshotSha256}</code></p>
