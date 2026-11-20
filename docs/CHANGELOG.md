@@ -1,3 +1,9 @@
+## 2026-11-20 — Supplier registration gated pending onboarding
+
+- Supplier remains part of the target product vision, but registration is now visibly marked as planned and disabled until business verification and a supplier workspace exist.
+- The server-side registration validator rejects supplier role creation; existing supplier records are not modified.
+- Source-boundary regression added. Runtime/Bun/TypeScript/browser validation remains pending.
+
 ## 2026-11-20 — Customer order-history vertical slice
 
 - Added a session-derived, customer-only `getMyOrders` query with a 50-row bound, exact `customer_user_id` scoping, and a privacy-minimized projection that omits phone and delivery address.
