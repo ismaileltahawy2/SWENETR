@@ -103,6 +103,7 @@ function database(applyReserveGuards = true) {
     db.exec(readFileSync(reversalTimestampMigration, "utf8"));
     db.exec(readFileSync(new URL("../migrations/0179_tahawy_claim_requires_independent_hold.sql", import.meta.url).pathname, "utf8"));
     db.exec(readFileSync(new URL("../migrations/0184_tahawy_aggregation_compensation_return_ledger.sql", import.meta.url).pathname, "utf8"));
+    db.exec(readFileSync(new URL("../migrations/0264_tahawy_compensation_reason_bound_approval_events.sql", import.meta.url).pathname, "utf8"));
   }
   return db;
 }
@@ -487,6 +488,7 @@ function completeCashBackedCompensation(db: Database, amountMinor: number) {
     cashSourceMechanism: "horizontal", tahawySourceMechanism: "horizontal",
   });
   const snapshotSha = "d".repeat(64);
+  const approvalReason = "Reviewed source evidence and original order context.";
   db.query(`
     INSERT INTO tahawy_aggregation_compensation_cases(
       id,claim_entry_id,source_entitlement_type,source_entitlement_id,
@@ -515,8 +517,8 @@ function completeCashBackedCompensation(db: Database, amountMinor: number) {
   db.query(`
     INSERT INTO tahawy_aggregation_compensation_case_events(
       id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
-    ) VALUES ('case-v3-approved','case-v3',2,'approved','owner-user','{}','case-v3-approved-key')
-  `).run();
+    ) VALUES ('case-v3-approved','case-v3',2,'approved','owner-user',?,'case-v3-approved-key')
+  `).run(JSON.stringify({ evidenceSnapshotSha256: snapshotSha, approvalReason }));
   db.query(`
     INSERT INTO tahawy_aggregation_book_entries(
       id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
@@ -562,8 +564,13 @@ function completeCashBackedCompensation(db: Database, amountMinor: number) {
   db.query(`
     INSERT INTO tahawy_aggregation_compensation_case_events(
       id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
-    ) VALUES ('case-v3-completed','case-v3',3,'completed','owner-user','{}','case-v3-completed-key')
-  `).run();
+    ) VALUES ('case-v3-completed','case-v3',3,'completed','owner-user',?,'case-v3-completed-key')
+  `).run(JSON.stringify({
+    reversalEntryId: "reversal-v3-compensation",
+    returnEntryIds: ["cash-return-v3", "tahawy-return-v3"],
+    evidenceSnapshotSha256: snapshotSha,
+    approvalReason,
+  }));
 }
 
 test("owner-approved cash-backed compensation atomically records exact reversal and line-level return legs", () => {
