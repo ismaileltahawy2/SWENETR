@@ -1061,3 +1061,8 @@ A unique index enforces one immutable disposition per adjudication. API retries 
 ## 47. Duplicate-review write-path reconciliation
 
 Candidate submission, reviewer authorization, and independent adjudication now reconcile ambiguous insert acknowledgements by exact first-primary readback. Existing immutable evidence is never overwritten; mismatched or unconfirmed records fail closed. Static assertions added; tests NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 48. Latest-adjudication disposition scope
+
+Case-state projection now exposes a disposition only when its `adjudication_id` equals the latest adjudication for that candidate. A fresh adjudication cannot inherit stale closure/referral status. Static test added, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
