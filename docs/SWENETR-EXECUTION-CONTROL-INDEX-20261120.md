@@ -475,3 +475,12 @@ Added migration `0219_canonical_identity_confirmed_duplicate_listing_hold.sql` a
 ### 40.1 Listing admission integration test
 
 Extended `tests/schema.test.ts` with an in-memory migration-chain scenario: create two identities, authorize two independent reviewers, submit a candidate, confirm duplicate, assert a new listing against either identity is rejected, verify a pre-existing listing remains present, then append a later `not_duplicate` adjudication and assert new listing admission is restored. This exercises the actual ordered migration chain when the test suite runs. Test is authored but NOT EXECUTED in this session.
+
+
+## 41. Confirmed duplicate — stockout route admission hold (2026-11-20)
+
+Added `migrations/0220_canonical_identity_duplicate_stockout_route_hold.sql`.
+- New legacy stockout route attempts, normalized route chains, and route hops are rejected when their canonical identity is under the confirmed-duplicate admission hold.
+- This closes a bypass where an existing active listing could otherwise seed a new stockout route after the identity pair was adjudicated as duplicate.
+- Existing route attempts, chains, hops, order snapshots, orders, fulfillment evidence and financial records are not modified or deleted.
+- Static coverage added to `canonical-identity-confirmed-duplicate-listing-hold.test.ts`; NOT EXECUTED. Migration runtime NOT VERIFIED; CI pending.
