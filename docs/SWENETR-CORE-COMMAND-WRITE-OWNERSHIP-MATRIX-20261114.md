@@ -1081,3 +1081,8 @@ Migration `0219` blocks NEW product insertion and identity reassignment to eithe
 ## 50. Confirmed duplicate stockout route admission
 
 Migration `0220` blocks new legacy stockout route attempts, normalized route chains, and route hops for identities under a confirmed-duplicate hold. Historical route and order snapshots remain unchanged. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 51. Duplicate identity financial exposure read model
+
+Migration `0221` adds a read-only aggregate view per candidate identity side. It reports order/allocation/gross/commission counts and live-currency Association pool/reward/reserve/surplus totals, plus the unaccounted minor-unit difference. TAHAWY is represented by record counts only to preserve exact decimal text. The admin queue exposes both sides. PII excluded; no financial mutation or historical rewrite. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-07 remains OPEN.
