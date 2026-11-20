@@ -282,3 +282,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved both SQL statements and their bind order, including active membership, exact canonical product equality, seller exclusion, active/non-deleted product checks, and the minimum three fulfilled sales predicate.
 - Reads remain sequential because candidate discovery depends on verified identity. The coordinator still owns association distribution and reward statement planning.
 - This extraction does not change Association eligibility, payout, remainder, or review policy. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 27. Association replay reconciliation validator extraction — 2026-11-20
+
+- Added `src/lib/commerce/association-reward-replay-validator.ts` to isolate the pure validation of Association TAHAWY reward rows, matching minor-unit recipient identities, and fractional remainder surplus.
+- Preserved the exact equality checks for order, merchant/product recipient pairing, amount per recipient, currency, rule version, held status, remainder reason, and idempotency key.
+- The coordinator still performs the three database reads and decides the replay response; the helper performs no I/O and creates no ledger entries.
+- No Association eligibility or payout rule changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
