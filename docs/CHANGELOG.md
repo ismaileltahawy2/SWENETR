@@ -1064,3 +1064,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Isolated the owner-only V3 referral settlement preparation endpoint in `referral-settlement.functions.ts` while preserving the `commerce.functions.ts` compatibility export.
 - Kept fulfilled-order/enrollment checks and the no-payout/no-reserve-release financial boundary intact. Status: CODED / NOT TESTED.
+
+## 2026-11-20 — Commission restatement batch preview API extraction
+
+- Moved the read-only historical commission restatement batch preview into `commission.functions.ts`; retained the legacy `commerce.functions.ts` export.
+- Preserved eligibility/quarantine checks and the no-write financial boundary. Status: CODED / NOT TESTED.
