@@ -3381,15 +3381,19 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
     if (!reviewer) return { ok: false as const, message: "هذه القائمة متاحة للمراجعين المفوضين فقط." };
 
     const rows = await db.prepare(
-      `SELECT candidate_id,identity_a_id,identity_a_canonical_key,identity_a_verification_status,
-              identity_a_product_reference_count,identity_a_order_reference_count,identity_a_lifecycle_state,
-              identity_b_id,identity_b_canonical_key,identity_b_verification_status,
-              identity_b_product_reference_count,identity_b_order_reference_count,identity_b_lifecycle_state,
-              submitted_by_user_id,candidate_reason,submitted_at,latest_adjudication_id,
-              latest_reviewer_user_id,latest_outcome,latest_rationale,latest_adjudicated_at
-       FROM canonical_product_identity_duplicate_impact
-       ORDER BY CASE WHEN latest_adjudication_id IS NULL THEN 0 ELSE 1 END,
-                submitted_at ASC,candidate_id ASC
+      `SELECT i.candidate_id,i.identity_a_id,i.identity_a_canonical_key,i.identity_a_verification_status,
+              i.identity_a_product_reference_count,i.identity_a_order_reference_count,i.identity_a_lifecycle_state,
+              i.identity_b_id,i.identity_b_canonical_key,i.identity_b_verification_status,
+              i.identity_b_product_reference_count,i.identity_b_order_reference_count,i.identity_b_lifecycle_state,
+              i.submitted_by_user_id,i.candidate_reason,i.submitted_at,i.latest_adjudication_id,
+              i.latest_reviewer_user_id,i.latest_outcome,i.latest_rationale,i.latest_adjudicated_at,
+              s.latest_disposition_id,s.disposition_reviewer_user_id,s.disposition,
+              s.disposition_rationale,s.disposition_at
+       FROM canonical_product_identity_duplicate_impact i
+       LEFT JOIN canonical_product_identity_duplicate_case_state s ON s.candidate_id=i.candidate_id
+       ORDER BY CASE WHEN i.latest_adjudication_id IS NULL THEN 0
+                     WHEN s.latest_disposition_id IS NULL THEN 1 ELSE 2 END,
+                i.submitted_at ASC,i.candidate_id ASC
        LIMIT 100`,
     ).all<{
       candidate_id:string;identity_a_id:string;identity_a_canonical_key:string;
@@ -3400,24 +3404,28 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
       identity_b_lifecycle_state:string;submitted_by_user_id:string;candidate_reason:string;
       submitted_at:string;latest_adjudication_id:string|null;latest_reviewer_user_id:string|null;
       latest_outcome:string|null;latest_rationale:string|null;latest_adjudicated_at:string|null;
+      latest_disposition_id:string|null;disposition_reviewer_user_id:string|null;
+      disposition:string|null;disposition_rationale:string|null;disposition_at:string|null;
     }>();
     const summary = await db.prepare(
       `SELECT COUNT(*) AS candidate_count,
               SUM(CASE WHEN latest_adjudication_id IS NULL THEN 1 ELSE 0 END) AS awaiting_review_count,
               SUM(CASE WHEN latest_outcome='duplicate_confirmed' THEN 1 ELSE 0 END) AS confirmed_duplicate_count,
               SUM(CASE WHEN latest_outcome='not_duplicate' THEN 1 ELSE 0 END) AS not_duplicate_count,
-              SUM(CASE WHEN latest_outcome='insufficient_evidence' THEN 1 ELSE 0 END) AS insufficient_evidence_count
-       FROM canonical_product_identity_duplicate_impact`,
+              SUM(CASE WHEN latest_outcome='insufficient_evidence' THEN 1 ELSE 0 END) AS insufficient_evidence_count,
+              SUM(CASE WHEN latest_adjudication_id IS NOT NULL AND latest_disposition_id IS NULL THEN 1 ELSE 0 END) AS awaiting_disposition_count,
+              SUM(CASE WHEN disposition='requires_separate_migration' THEN 1 ELSE 0 END) AS migration_referral_count
+       FROM canonical_product_identity_duplicate_case_state`,
     ).first<{
       candidate_count:number;awaiting_review_count:number|null;confirmed_duplicate_count:number|null;
       not_duplicate_count:number|null;insufficient_evidence_count:number|null;
+      awaiting_disposition_count:number|null;migration_referral_count:number|null;
     }>();
     return { ok: true as const, rows: rows.results, summary, limit: 100, piiExcluded: true as const };
   } catch {
     return { ok: false as const, message: "تعذر قراءة قائمة أثر بلاغات التكرار من قاعدة البيانات الأساسية." };
   }
 });
-
 
 /** Records a separate review disposition; this is governance evidence, never a merge command. */
 export const recordCanonicalIdentityDuplicateDisposition = createServerFn({ method: "POST" })
