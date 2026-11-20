@@ -313,3 +313,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the exact selected columns, allocation/order identity predicate, `LIMIT 1`, bind order, and the coordinator's existing rule that the query runs only when exactly one V3 enrollment row was discovered.
 - The coordinator retains source-pool conservation checks, evidence snapshot validation, and fail-closed response behavior. The reader performs no writes.
 - No vertical/horizontal commission allocation or weighting policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 31. Referral V3 replay evidence-snapshot read extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v3-replay-evidence-reader.ts` to load the bounded V3 evidence-snapshot rows used by completed-order replay validation.
+- Preserved the exact enrollment ID derivation, allocation/order predicates, `LIMIT 2` duplicate detection, bind order, and row identity check in the coordinator.
+- The coordinator continues to require exactly one row with the deterministic evidence ID before acknowledging replay. The reader performs no writes.
+- No V3 evidence semantics, ancestry policy, or commission allocation changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
