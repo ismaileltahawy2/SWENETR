@@ -1663,7 +1663,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
             r.amount_minor,r.currency,r.reason_code,r.reason_text,r.evidence_refs_json,
             r.idempotency_key,r.status,r.created_at,
             a.id AS approval_id,a.approver_user_id,a.decision AS approval_decision,
-            a.decision_reason,a.created_at AS approved_at,
+            a.decision_reason,a.created_at AS decision_at,
             c.id AS correction_entry_id,c.executor_user_id,c.created_at AS executed_at,
             au.auditor_user_id,au.decision AS audit_decision,au.audit_reason,au.created_at AS audited_at
      FROM budget_surplus_correction_requests r
@@ -1676,7 +1676,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     amount_minor:number;currency:string;reason_code:string;reason_text:string;evidence_refs_json:string;
     idempotency_key:string;status:"pending"|"approved"|"rejected";created_at:string;
     approval_id:string|null;approver_user_id:string|null;approval_decision:"approved"|"rejected"|null;
-    decision_reason:string|null;approved_at:string|null;correction_entry_id:string|null;
+    decision_reason:string|null;decision_at:string|null;correction_entry_id:string|null;
     executor_user_id:string|null;executed_at:string|null;auditor_user_id:string|null;
     audit_decision:"verified"|"exception"|null;audit_reason:string|null;audited_at:string|null;
   }>();
