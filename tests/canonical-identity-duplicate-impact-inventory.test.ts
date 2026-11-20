@@ -191,9 +191,9 @@ test("Association reviewer API reconciles each allocation using exact native-uni
   expect(endpoint).toContain("BigInt(row.amount_tahawy)");
   expect(endpoint).toContain("pairedAccrualMatchesPool");
   expect(endpoint).toContain("currencyConflict");
-  expect(endpoint).toContain('"overallocated"');
-  expect(endpoint).toContain('"balanced"');
-  expect(endpoint).toContain('"unallocated"');
+  expect(endpoint).toContain('"gross_recorded_overallocated"');
+  expect(endpoint).toContain('"gross_recorded_balanced"');
+  expect(endpoint).toContain('"gross_recorded_unallocated"');
   expect(endpoint).toContain("const reconciliation = truncated ? null");
   expect(endpoint).toContain("Number.isSafeInteger(row.amount_minor)");
   expect(endpoint).not.toContain("Number(row.amount_tahawy)");
@@ -222,4 +222,18 @@ test("TAHAWY decimal validation uses a digit-only regex before BigInt parsing", 
   const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
   const endpoint = source.slice(start, end);
   expect(endpoint).toContain("!/^\\d+$/.test(row.amount_tahawy)");
+});
+
+
+test("Association reconciliation explicitly reports gross ledger evidence, not settlement balances", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(endpoint).toContain("gross_append_only_recorded_facts_not_settlement_balance");
+  expect(endpoint).toContain("allocationStatus: item.allocationStatus");
+  expect(endpoint).toContain("sourceStatusCounts: item.sourceStatusCounts");
+  expect(endpoint).toContain("recordedMinor:");
+  expect(endpoint).toContain("recorded:");
+  expect(endpoint).not.toContain("consumedMinor:");
+  expect(endpoint).not.toContain("remainingAgainstSnapshotMinor: liveRemaining");
 });
