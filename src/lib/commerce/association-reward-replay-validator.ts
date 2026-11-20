@@ -77,10 +77,11 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const identitySnapshotNeedsReview = reviewHold !== undefined && (
     input.canonicalProductId === null
       ? reviewHold.identity_verification_status === null && reviewHold.identity_verified_at === null
-      : reviewHold.identity_verification_status !== null
-        && (reviewHold.identity_verification_status !== "verified"
-          || typeof reviewHold.identity_verified_at !== "string"
-          || reviewHold.identity_verified_at.trim().length === 0)
+      : (reviewHold.identity_verification_status === null && reviewHold.identity_verified_at === null)
+        || (reviewHold.identity_verification_status !== null
+          && (reviewHold.identity_verification_status !== "verified"
+            || typeof reviewHold.identity_verified_at !== "string"
+            || reviewHold.identity_verified_at.trim().length === 0))
   );
   const validReviewHold = reviewHoldRows.length === 1
     && reviewHold !== undefined
