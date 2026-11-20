@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { digestHex } from "../server/request-security.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -835,8 +836,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const allocationId = uuid();
       // Preserve the independent vertical and horizontal commission pools.
       // Sole-present-path fallback is applied only between the two vertical role paths.
-      const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
-      const baseAllocation = calculateFixedCommissionComponents(commissionMinor);
       const channelAvailability = await loadOrderReferralChannelAvailability(
         db,order,user.id,"order_pending",
       );
@@ -847,19 +846,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         || !channelAvailability.horizontalReferralEligibilitySnapshotSha256) {
         return { ok:false as const, message:"تعذر تثبيت دليل أهلية الإحالة الأفقية وقت إتمام الطلب؛ أوقفنا إنشاء القيود حتى تكتمل أدلة المخزون." };
       }
-      const allocation = {
-        ...baseAllocation,
-        ...resolveReferralDistributionMinorShares(
-          order.referral_distribution_policy_version,baseAllocation.referralTreeShareMinor,baseAllocation.transactionReferralShareMinor,channelAvailability,
-        ),
-      };
-      const baseTahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
-      const tahawyAllocation = {
-        ...baseTahawyAllocation,
-        ...resolveReferralDistributionTahawyShares(
-          order.referral_distribution_policy_version,baseTahawyAllocation.referralTreeTahawy,baseTahawyAllocation.transactionReferralTahawy,channelAvailability,
-        ),
-      };
+      const fulfillmentPlan = buildCommissionFulfillmentPlan(
+        order.commission_basis_minor,
+        order.referral_distribution_policy_version,
+        channelAvailability,
+      );
+      const { commissionMinor, allocation, tahawyAllocation } = fulfillmentPlan;
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
       let fulfillmentAllocation = allocation;
       let fulfillmentTahawyAllocation = tahawyAllocation;
