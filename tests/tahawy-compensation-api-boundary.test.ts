@@ -71,6 +71,7 @@ test("owner compensation queue is read-only and revalidates every pending eviden
   expect(handler).toContain("loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id)");
   expect(handler).toContain("current.snapshotJson!==row.evidence_snapshot_json");
   expect(handler).toContain("current.snapshotSha256!==row.evidence_snapshot_sha256");
+  expect(handler).toContain("current.holdId!==row.hold_id || current.holdLineId!==row.hold_line_id");
   expect(handler).toContain("c.hold_id,c.hold_line_id");
   expect(handler).toContain("holdId:row.hold_id,holdLineId:row.hold_line_id");
   expect(handler).toContain("reviewOnly:true as const");
