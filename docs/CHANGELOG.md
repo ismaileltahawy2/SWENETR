@@ -1,5 +1,11 @@
 
 
+## 2026-11-20 — Cash and TAHAWY arithmetic cross-check
+
+- Cross-checked the cash net view and TAHAWY Association pool-cap SQL against owner API aggregation and BigInt net calculation. Verified exact linkage and terminal-actor requirements for reversals, safe-integer cash source bounds, canonical TAHAWY text validation, and order-independent non-negative net calculation.
+- Confirmed migration `0261_tahawy_surplus_canonical_pool_amounts.sql` exists at the expected path. No further code defect identified; no financial records changed. Runtime SQL/Bun/D1/Worker and successful CI evidence remain outstanding.
+
+
 ## 2026-11-20 — Deeper Budget Surplus read-path audit
 
 - Revalidated owner and requester query limits, deterministic requester ordering, actor scoping, exact reversal linkage, independent-approver terminal event, and the separation between capped detail lists and full net calculations.
