@@ -1419,17 +1419,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     JOIN canonical_product_identity_duplicate_review_queue dq
                       ON dq.candidate_id=dc.id
                     WHERE dq.latest_adjudication_id IS NOT NULL
-                      AND dq.outcome='duplicate_confirmed'
+                      AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
                       AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)
-                  ) AS duplicate_confirmed
+                  ) AS identity_review_hold
            FROM canonical_product_identities c
            WHERE c.id=?`,
-        ).bind(order.canonical_product_id).first<{verification_status:string;duplicate_confirmed:number}>()
+        ).bind(order.canonical_product_id).first<{verification_status:string;identity_review_hold:number}>()
         : null;
       const identityNeedsReview = identity?.verification_status !== "verified"
-        || identity.duplicate_confirmed === 1;
+        || identity.identity_review_hold === 1;
       const candidates = identity?.verification_status === "verified"
-        && identity.duplicate_confirmed === 0
+        && identity.identity_review_hold === 0
         && order.canonical_product_id
         ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
             .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
