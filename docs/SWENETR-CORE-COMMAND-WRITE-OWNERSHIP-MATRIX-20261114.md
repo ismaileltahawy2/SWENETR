@@ -1104,3 +1104,6 @@ The Association financial hold applies to `duplicate_confirmed` and `insufficien
 
 
 - Pending-evidence gate: the candidate record itself holds new listings, new stockout routes, Association rewards, and both Association surplus ledgers before any adjudication exists. Only a latest independent `not_duplicate` result releases that candidate-specific hold; existing listings, orders, rewards, and financial facts are not rewritten.
+
+
+- Identity-integrity refinement: database-level Association surplus guards also reject orders with a missing canonical identity or an identity whose verification status is not `verified`. A verified identity with no unresolved duplicate candidate can still route genuinely unearned Association value to Budget Surplus. The TAHAWY no-eligible branch uses the existing schema-supported `confirmed_unearned` reason.
