@@ -88,6 +88,37 @@ test("rejects an altered remainder amount or an incorrect reward status", () => 
   })).toBe(false);
 });
 
+test("preserves legacy replay only when the TAHAWY recipient has its matching minor-unit row", () => {
+  const legacySnapshot = JSON.stringify({
+    canonicalProductId: base.canonicalProductId,
+    matchedProductId: "product-x",
+    ruleVersion: "association-tahawy-v2-floor-remainder",
+    eligibilityCheckedAtWrite: "2026-10-30 12:00:00",
+  });
+  const rewardRows = [{
+    order_id: base.orderId,
+    merchant_id: "merchant-a",
+    matched_product_id: "product-x",
+    amount_tahawy: "11",
+    currency: "EGP",
+    rule_version: base.ruleVersion,
+    status: "held",
+    eligibility_snapshot: legacySnapshot,
+  }];
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows,
+    surplusRows: [],
+    minorRewardRows: [{ merchant_id: "merchant-a", matched_product_id: "product-x" }],
+  })).toBe(true);
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows,
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
 test("accepts a TAHAWY beneficiary whose minor-unit reward rounded down to zero", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
