@@ -352,3 +352,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Extended `src/lib/commerce/referral-v3-replay-allocation.ts` with `resolveAndValidateReferralV3ReplayAllocation`, a pure composition that resolves the immutable V3 source pools and verifies that the persisted commission-allocation row contains the same four minor-unit/TAHAWY source-pool values.
 - The coordinator now delegates the complete source-pool consistency predicate to this helper while retaining the same fail-closed Arabic response and the subsequent independent evidence-snapshot check.
 - No V3 transfer behavior, pool weighting, currency, rule-version, eligibility-hash, or ledger write changed. Source-level checks only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 36. Horizontal referral eligibility evidence boundary extraction — 2026-11-20
+
+- Added `src/lib/commerce/horizontal-referral-eligibility-evidence.ts` and moved the complete 299-line `resolveHorizontalReferralEligibilityEvidence` implementation out of the order API coordinator.
+- Preserved the fulfilled-replay branch (immutable allocation snapshot hash, bounded decision-row query, exact row/snapshot/referrer comparisons, legacy no-decision guard) and the pending-fulfillment branch (verified canonical identity, stock/sales/stockout/entitlement reads, eligibility resolution, deterministic snapshot and digest).
+- Preserved the original query text, ordering, parameters, fail-closed catch behavior, eligibility rule versions, and returned evidence fields. The coordinator still owns route loading, orchestration, and the atomic financial batch.
+- This is a source-level extraction only. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
