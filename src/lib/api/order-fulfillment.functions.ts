@@ -9,6 +9,7 @@ import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillme
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
+import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -995,48 +996,28 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // until both attribution paths are independently verified and reconciled.
         statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,referralShareMinor,allocationId));
       }
-      for (const reward of distribution.rewards) {
-        const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
-        if (reward.amountMinor <= 0 || !matchedProductId) continue;
-        // Re-check eligibility at the write boundary. Candidate discovery above is advisory;
-        // a membership suspension, product deletion, or identity review may race with fulfillment.
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
-      }
-      // Split the Association's exact TAHAWY pool equally across every verified distinct
-      // same-product merchant. Any eligibility race remains held in the parent component pool.
-      const associationCount = BigInt(distribution.eligibleMerchantIds.length);
-      // Owner policy: equal integer-unit shares always round down. Never give
-      // remainder units to merchants based on array order or merchant ID.
-      const associationBaseTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy / associationCount : 0n;
-      const associationRemainderTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy % associationCount : 0n;
-      for (const merchantId of distribution.eligibleMerchantIds) {
-        const matchedProductId = matchedProductByMerchant.get(merchantId);
-        if (!matchedProductId || !order.canonical_product_id) continue;
-        const amountTahawy = associationBaseTahawy;
-        // Zero-value rewards are forbidden by the schema. If the base is zero,
-        // leave the pool held until a reviewed path can prove the full eligible set.
-        if (amountTahawy <= 0n) continue;
-        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
-      }
-      // Send only a mathematically confirmed floor-division remainder to the
-      // separate TAHAWY surplus ledger. If eligibility changes during the batch,
-      // the reward-count guard fails and the remainder stays held for review.
-      const expectedTahawyRewardCount = associationBaseTahawy > 0n
-        ? distribution.eligibleMerchantIds.filter((merchantId) => matchedProductByMerchant.has(merchantId)).length
-        : 0;
-      if (associationRemainderTahawy > 0n && expectedTahawyRewardCount > 0) {
-        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?, 'fractional_settlement_remainder',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND (SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.allocation_id=a.id)=? AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association' AND s.reason='fractional_settlement_remainder')").bind(uuid(),allocationId,associationRemainderTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-floor-remainder",allocationId,expectedTahawyRewardCount));
-      }
-      // Only rewards that actually survived the database eligibility guards count as awarded.
-      // Ambiguous identity or a race stays in review reserve; clearly unearned shares and indivisible
-      // minor-unit remainders go directly to the separate Budget Surplus ledger.
-      const expectedRewardCount = distribution.rewards.filter((reward) => reward.amountMinor > 0 && matchedProductByMerchant.has(reward.merchantId)).length;
-      if (allocation.associationPoolMinor > 0) {
-        const identityNeedsReview = identity?.verification_status !== "verified";
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=1 AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,allocationId));
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
-        statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),a.currency,CASE WHEN ?=0 THEN 'no_eligible_merchants' ELSE 'fractional_minor_unit_remainder' END,? FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id)>=? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,distribution.eligibleMerchantIds.length,"budget-surplus:"+allocationId+":association",identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
-      }
+      const associationRewardStatementPlan = buildAssociationRewardStatementPlan({
+        db: db as never,
+        allocationId,
+        orderId: order.id,
+        sellerMerchantId: user.id,
+        canonicalProductId: order.canonical_product_id,
+        currency: order.currency,
+        ruleVersion: allocation.ruleVersion,
+        associationPoolMinor: allocation.associationPoolMinor,
+        associationPoolTahawy: tahawyAllocation.associationTahawy,
+        eligibleMerchantIds: distribution.eligibleMerchantIds,
+        rewards: distribution.rewards,
+        matchedProductByMerchant,
+        identityNeedsReview: identity?.verification_status !== "verified",
+        createId: uuid,
+      });
+      const {
+        associationBaseTahawy,
+        associationRemainderTahawy,
+        expectedTahawyRewardCount,
+      } = associationRewardStatementPlan;
+      statements.push(...associationRewardStatementPlan.statements);
       const commissionEventId = uuid();
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ الحصص المستحقة محمية، وغير المستحقة حُوّلت لفائض الميزانية، والمبالغ الملتبسة قيد المراجعة',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(commissionEventId,order.id,user.id,allocationId));
       // Component accrual statements are inserted before the fulfillment transition.
