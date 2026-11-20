@@ -77,7 +77,7 @@ test("fulfilled replay reader binds the complete immutable allocation and TAHAWY
 });
 
 test("fulfilled replay SQL retains unique allocation, audit, policy identity, accrual, conservation and route evidence guards", async () => {
-  const { db, calls } = createReader({ id: input.orderId });
+  const { db, calls } = createReader({ id: input.orderId, allocation_id: "allocation-replay" });
   await loadFulfilledOrderReplayIntegrity(db, input);
   const sql = calls[0]?.sql ?? "";
 
