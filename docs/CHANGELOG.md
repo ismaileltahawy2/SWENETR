@@ -974,3 +974,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Correction terminal-state wording
 
 - Requester history now distinguishes a proven linked reversal from an approval whose reversal is not proven and therefore requires audit; it no longer describes the latter as routine pending completion.
+
+## 2026-11-20 — Shift to architecture implementation
+
+- Began bounded-context decomposition in code by extracting shared server identity/session primitives into `src/lib/server/identity-context.server.ts` and routing commerce API access through that module. This is a structural refactor only; no business-policy or financial behavior was intentionally changed.
+- Verification status: coded, not yet runtime-tested. See `EXECUTION-REGISTER.md` and `ARCHITECTURE-EXECUTION-ORDER.md`.
