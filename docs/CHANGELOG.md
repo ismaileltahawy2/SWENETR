@@ -1,5 +1,12 @@
 
 
+## 2026-11-20 — Deeper Budget Surplus read-path audit
+
+- Revalidated owner and requester query limits, deterministic requester ordering, actor scoping, exact reversal linkage, independent-approver terminal event, and the separation between capped detail lists and full net calculations.
+- Confirmed cash minor-unit source bounds are positive safe integers; TAHAWY uses exact decimal text without SQLite numeric casts for net aggregation.
+- No additional code defect found in this pass. No further code changes; runtime and CI validation remain separate and pending/failed as recorded.
+
+
 ## 2026-11-20 — Requester correction-history limit made explicit
 
 - The requester-scoped correction status endpoint returns at most the latest 100 requests. Added a clear notice to the developer page so this bounded history is not mistaken for the complete account history or for deletion of older requests.
