@@ -125,6 +125,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_settlement_actor_immutable",
       "trg_referral_v3_tahawy_only_settlement_actor_insert_guard",
       "trg_referral_v3_tahawy_only_settlement_actor_immutable",
+      "trg_tahawy_compensation_case_event_order",
       "trg_referral_v3_transfer_insert_guard",
       "trg_referral_v3_settlement_line_insert_guard",
       "trg_referral_v3_settlement_commit_guard",
@@ -144,6 +145,13 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_locks_legacy_referral_reserve_delete",
       "trg_referral_v3_locks_component_accrual_status",
     ]) expect(triggers.has(name)).toBe(true);
+
+    const compensationEventTrigger = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_compensation_case_event_order'",
+    ).get() as { sql: string };
+    expect(compensationEventTrigger.sql).toContain("$.approvalReason");
+    expect(compensationEventTrigger.sql).toContain("$.evidenceSnapshotSha256");
+    expect(compensationEventTrigger.sql).toContain("reason-bound evidence");
 
     for (const name of [
       "idx_referral_reserve_reclassifications_allocation",
