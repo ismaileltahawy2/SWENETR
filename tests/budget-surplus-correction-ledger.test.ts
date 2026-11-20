@@ -85,8 +85,8 @@ test("Budget Surplus correction is a linked full-amount reversal and affects the
       .toEqual({ balance: 400 });
 
     db.query(`INSERT INTO budget_surplus_correction_audits
-      (id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key)
-      VALUES ('correction-audit','correction-entry','correction-auditor',
+      (id,correction_entry_id,audit_sequence,auditor_user_id,decision,audit_reason,idempotency_key)
+      VALUES ('correction-audit','correction-entry',1,'correction-auditor',
        'verified','Source, approval, amount and linked reversal independently reconciled','correction-audit-key')`).run();
 
     expect(db.query("SELECT SUM(signed_amount_minor) AS balance FROM budget_surplus_effective_entries").get())
@@ -143,8 +143,8 @@ test("Budget Surplus correction rejects execution before approval, shared execut
     db.query(correctionSql).run("correction-executor");
 
     const auditSql = `INSERT INTO budget_surplus_correction_audits
-      (id,correction_entry_id,auditor_user_id,decision,audit_reason,idempotency_key)
-      VALUES ('correction-audit','correction-entry',?,'verified',
+      (id,correction_entry_id,audit_sequence,auditor_user_id,decision,audit_reason,idempotency_key)
+      VALUES ('correction-audit','correction-entry',1,?,'verified',
        'Independent audit','correction-audit-key')`;
     expect(() => db.query(auditSql).run("correction-executor"))
       .toThrow(/independent auditor/);
