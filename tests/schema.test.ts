@@ -923,4 +923,19 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     .toEqual({ count: 2 });
   expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
     .toEqual({ count: 0 });
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',NULL)",
+  ).run("assoc-no-identity-product", "assoc-dup-seller", "No Identity Product");
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',NULL)",
+  ).run("assoc-no-identity-order", "assoc-no-identity-product", "assoc-dup-seller", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  db.query(
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+  ).run("assoc-no-identity-allocation", "assoc-no-identity-order", "assoc-no-identity:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='assoc-no-identity-order'").run();
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-no-identity-surplus", "assoc-no-identity-allocation", 10, "assoc-no-identity:association-surplus"))
+    .toThrow(/unresolved identity review hold/);
 });
