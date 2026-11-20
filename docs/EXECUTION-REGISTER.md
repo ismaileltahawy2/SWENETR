@@ -7556,3 +7556,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added regressions for stray minor rewards against a zero pool, seller self-beneficiary, and blank matched-product identity.
 - [ ] Run focused Bun tests and full populated D1 replay tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
+
+## 2026-11-20 — Association review reserve numeric integrity
+
+- [x] Replay validation now requires a held Association review reserve amount to be a positive safe integer, not merely a positive JavaScript number.
+- [x] Added regressions rejecting fractional and unsafe-integer reserve amounts.
+- [ ] Run Bun and D1 replay tests; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
