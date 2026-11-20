@@ -1105,4 +1105,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Extended both cash-backed and cashless compensation-source snapshots to include the original V3 settlement preparer identity from the immutable settlement header.
 - Preserved nullable attribution for historical settlements whose preparer cannot be reconstructed; no inferred backfill or change to claim eligibility.
 - Added source-boundary and API-boundary regression definitions covering both source branches, historical nullable behavior, independent owner approval, and the cashless no-zero-cash-return rule.
+
+- Added a SQLite regression definition proving that the claimant cannot approve their own compensation and that an approval with a mismatched evidence digest is rejected by the database guard.
 - Status: CODED / SOURCE-CHECKED; Bun and full runtime tests NOT EXECUTED. No reserve release, payout, wallet movement, or issuance enabled.
