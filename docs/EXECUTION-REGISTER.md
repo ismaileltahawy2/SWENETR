@@ -7167,3 +7167,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved customer authorization, currency allow-list validation and private response cache policy.
 - Commission reporting and order currency snapshots remain outside the FX display context.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Public merchant directory ownership
+
+- Moved `listPublicMerchants` into `src/lib/api/product.functions.ts` as part of the product/store discovery boundary.
+- Retained the commerce named compatibility export; the query behavior and public visibility remain unchanged.
+- Classification: CODED / NOT TESTED.
