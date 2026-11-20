@@ -43,7 +43,7 @@ The service-principal and grant tables are currently dormant. Do not create prod
 
 1. Validate the migration and focused SQLite tests on the exact PR head.
 2. Design a server-only workload credential verifier and principal resolver; prove credential rotation, expiry, revocation and replay resistance.
-3. Add owner-authorized, append-only grant issuance and revocation with canonical digest recomputation and exact readback.
+3. Add trusted parent-agent grant issuance and append-only revocation, bound to the authenticated mission requester, with canonical digest recomputation and exact readback; keep principal provisioning/revocation owner-controlled.
 4. Add cancellation/expiry propagation and race tests across parent and child tasks.
 5. Only after those controls pass, consider a narrowly scoped correction-executor identity. Executor and auditor must remain separate principals, and the current correction RPCs stay fail-closed until their complete independent authorization path is proven.
 
