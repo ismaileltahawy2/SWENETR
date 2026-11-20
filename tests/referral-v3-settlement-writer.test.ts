@@ -1758,3 +1758,36 @@ test("V3 settlement plan stores the authenticated preparer in the hashed immutab
     sqlite.close();
   }
 });
+
+
+test("V3 settlement SQL rejects a preparer column that differs from the hashed plan identity", async () => {
+  const sqlite = createDatabase({ verticalTahawy: "0", horizontalTahawy: "0" });
+  try {
+    const payload = await createPayload(TREE_RULE, { vertical: 0n, horizontal: 0n });
+    const alteredPlan = JSON.stringify({
+      ...JSON.parse(payload.settlement.planJson),
+      preparedByUserId: "merchant-b",
+    });
+    expect(() => sqlite.query(`
+      INSERT INTO commission_referral_v3_settlements(
+        id,prepared_by_user_id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,
+        allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        plan_json,plan_sha256,idempotency_key,status
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+    `).run(
+      payload.settlement.id, payload.settlement.preparedByUserId,
+      payload.settlement.enrollmentId, payload.settlement.evidenceSnapshotId,
+      payload.settlement.reserveId, payload.settlement.tahawyHoldId,
+      payload.settlement.allocationId, payload.settlement.orderId,
+      payload.settlement.policyVersion, payload.settlement.currency,
+      payload.settlement.verticalSourcePoolMinor, payload.settlement.horizontalSourcePoolMinor,
+      payload.settlement.verticalSourcePoolTahawy, payload.settlement.horizontalSourcePoolTahawy,
+      alteredPlan, payload.settlement.planSha256, payload.settlement.idempotencyKey,
+    )).toThrow(/preparer/);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
