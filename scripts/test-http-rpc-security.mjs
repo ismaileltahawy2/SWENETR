@@ -1357,6 +1357,20 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
   if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+
+  // Once fulfillment has created a commission allocation and immutable route
+  // evidence, cancellation must be rejected without changing any terminal or
+  // financial state.
+  const fulfilledRouteCancellation = await postServerFunction(id, { orderId: routedOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (fulfilledRouteCancellation.response.status >= 500 || !(fulfilledRouteCancellation.okValue?.t === 2 && fulfilledRouteCancellation.okValue?.s === 3)) {
+    throw new Error("Fulfilled routed order cancellation was not safely rejected: HTTP " + fulfilledRouteCancellation.response.status + " " + fulfilledRouteCancellation.body.slice(0, 900));
+  }
+  const fulfilledRouteCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||s.status||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + routedOrderId + "';"]);
+  if (!fulfilledRouteCancellationState.includes("fulfilled|1|3|0|0|0")) {
+    throw new Error("Rejected post-fulfillment cancellation mutated the order, allocation, inventory or route journey: " + fulfilledRouteCancellationState);
+  }
+  console.log("[http-rpc-security] post-fulfillment routed cancellation was rejected without changing commission, stock or journey evidence.");
   const horizontalEntitlementEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||entitlement_sequence||'|'||eligible||'|'||reason||'|'||(stockout_episode_id IS NOT NULL) FROM horizontal_referral_eligibility_decisions WHERE order_id='" + routedOrderId + "' ORDER BY merchant_id;"]);
   if (!horizontalEntitlementEvidence.includes("rpc-merchant-a|3|0|1|1|eligible_within_post_stockout_allowance|1")
