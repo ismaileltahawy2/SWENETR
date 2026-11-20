@@ -95,6 +95,15 @@ export function buildAssociationRewardStatementPlan(input: {
   const expectedRewardCount = input.rewards.filter((reward) =>
     reward.amountMinor > 0 && input.matchedProductByMerchant.has(reward.merchantId)
   ).length;
+  if (input.associationPoolMinor === 0 && input.identityNeedsReview && input.associationPoolTahawy > 0n) {
+    // A zero-minor-unit Association pool can still carry positive TAHAWY precision.
+    // Preserve an explicit review marker so replay can distinguish a held pool
+    // from a missing TAHAWY disposition.
+    statements.push(input.db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',0,'held_for_review' FROM commission_allocations a WHERE ?=1 AND a.id=? AND a.association_pool_minor=0 AND NOT EXISTS (SELECT 1 FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association')").bind(
+      input.createId(), input.allocationId, input.identityNeedsReview ? 1 : 0, input.allocationId,
+    ));
+  }
+
   if (input.associationPoolMinor > 0) {
     statements.push(input.db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=1 AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(
       input.createId(), input.allocationId, input.identityNeedsReview ? 1 : 0, input.allocationId,
