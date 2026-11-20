@@ -797,3 +797,37 @@ test("migration 0264 enforces independent reason-bound approval and completion e
     db.close();
   }
 });
+
+
+test("migration 0265 blocks cashless TAHAWY claims when the allocation has a referral reserve", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY, entry_kind TEXT NOT NULL,
+        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_referral_v3_tahawy_only_settlement_lines (
+        id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_referral_v3_tahawy_only_settlements (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL
+      );
+      CREATE TABLE commission_reserves (
+        id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL
+      );
+    `);
+    db.exec(readFileSync(new URL("../migrations/0265_tahawy_only_claim_requires_cashless_allocation.sql", import.meta.url).pathname, "utf8"));
+    db.query("INSERT INTO commission_referral_v3_tahawy_only_settlements VALUES ('settlement-cashless','allocation-cashless')").run();
+    db.query("INSERT INTO commission_referral_v3_tahawy_only_settlement_lines VALUES ('line-cashless','settlement-cashless')").run();
+    db.query("INSERT INTO commission_reserves VALUES ('reserve-referral','allocation-cashless','referral')").run();
+    const insertClaim = () => db.query(
+      "INSERT INTO tahawy_aggregation_book_entries VALUES ('claim-cashless','claim','referral_v3_tahawy_only_settlement_line','line-cashless')"
+    ).run();
+    expect(() => insertClaim()).toThrow(/requires an allocation with no referral cash reserve/);
+    db.query("DELETE FROM commission_reserves WHERE id='reserve-referral'").run();
+    expect(() => insertClaim()).not.toThrow();
+  } finally {
+    db.close();
+  }
+});
