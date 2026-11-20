@@ -116,7 +116,7 @@ test("Association impact exposes allocation-grain evidence without mixing live m
   expect(evidence).toContain("amount_tahawy");
   expect(evidence).toContain("association_share_tahawy");
   expect(evidence).toContain("latest_outcome");
-  expect(evidence).not.toMatch(/SUM\\s*\\(|CAST\\s*\\(|REAL/i);
+  expect(evidence).not.toMatch(/SUM\s*\(|CAST\s*\(|REAL/i);
   expect(evidence).toContain("LEFT JOIN canonical_product_identity_duplicate_review_queue");
   expect(evidence).toContain("r.bucket_key='association'");
   expect(evidence).toContain("b.bucket_key='association'");
