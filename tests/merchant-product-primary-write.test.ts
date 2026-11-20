@@ -17,7 +17,7 @@ test("merchant product creation authenticates and writes on the same first-prima
   expect(handler).toContain("await db.batch(statements)");
   expect(handler).toContain("(SELECT id FROM canonical_product_identities WHERE canonical_key=?)");
   expect(handler).toContain("expected_canonical_product_id");
-  expect(handler).toContain("do not retry until the product list is checked");
+  expect(handler).toContain("لا تعاود الإضافة قبل مراجعة قائمة المنتجات");
 });
 
 test("merchant product deletion authorizes ownership and mutates on the same first-primary session", () => {
