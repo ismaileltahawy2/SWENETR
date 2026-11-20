@@ -574,8 +574,8 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     }
     const db=requireDb();
     const existingApproval=await db.prepare(
-      "SELECT a.id,a.approver_user_id,a.idempotency_key,c.claim_entry_id FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
-    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;claim_entry_id:string}>();
+      "SELECT a.id,a.approver_user_id,a.idempotency_key,a.evidence_snapshot_sha256,c.claim_entry_id FROM tahawy_aggregation_compensation_approvals a JOIN tahawy_aggregation_compensation_cases c ON c.id=a.case_id WHERE a.case_id=? LIMIT 1"
+    ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string;claim_entry_id:string}>();
     if (existingApproval) {
       const completed=await db.prepare(
         "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
@@ -662,7 +662,7 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     statements.push(db.prepare("INSERT INTO tahawy_aggregation_compensation_case_events(id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key) VALUES (?,?,3,'completed',?,?,?)")
       .bind(completedEventId,c.id,actor.id,JSON.stringify({
         reversalEntryId:reversalId,returnEntryIds:[...(cashReturnId?[cashReturnId]:[]),tahawyReturnId],
-        evidenceSnapshotSha256:c.evidence_snapshot_sha256,
+        evidenceSnapshotSha256:c.evidence_snapshot_sha256,approvalReason:data.approvalReason,
       }),"tahawy-compensation-case-completed:"+c.id));
     try {
       await db.batch(statements);
