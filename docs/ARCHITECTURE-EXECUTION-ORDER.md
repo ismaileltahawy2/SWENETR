@@ -1582,3 +1582,10 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Extended resolver tests so a changed top-level `policyReleaseId` changes canonical bytes and unsupported manifest schema versions fail schema validation.
 - This pins the release identity/version boundary alongside capability-field sensitivity; test remains unexecuted.\n### Policy release approval/activation transaction contract — 2026-11-18\n\n- Added `docs/AI-POLICY-RELEASE-APPROVAL-ACTIVATION-TRANSACTION-CONTRACT-20261118.md` defining separate content-integrity, owner-decision, activation and task-authorization facts.\n- Specifies append-only approve/reject evidence, one terminal owner decision per release, immutable rejection/revocation, separate activation/deactivation, compare-and-swap pointer updates, atomic event+pointer commit and exact lost-ack readback.\n- Clarifies task creation race semantics: the factory pins one exact pointer snapshot; a later pointer switch does not rewrite an in-flight attempt, while revocation committed before task persistence blocks insertion. Existing-task revocation effects remain an owner decision.\n- All D1/SQLite transaction, trigger, CAS, migration and race tests remain design gates. No DDL or runtime code changed.
+
+
+### Association financial exposure currency boundary — 2026-11-21
+
+- Added migration 0224 to prevent duplicate-identity financial impact reporting from adding minor-unit amounts across currencies. The currency scope is computed per candidate and identity from its order allocations.
+- The reviewer API exposes the currency count and distinct currency list. Monetary totals are suppressed (NULL) when currency_count exceeds one; no FX conversion or cross-currency normalization is attempted.
+- Regression assertions authored; not executed. The migration has not been applied to local/hosted/production D1. This is read-model protection only and does not modify financial ledgers.
