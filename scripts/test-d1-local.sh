@@ -429,3 +429,20 @@ printf '%s' "$DELEGATION_VIEW_SQL" | grep -Fq 'ai_delegation_grant_revocations' 
   echo "D1 smoke check failed: active delegation view must exclude revoked grants" >&2
   exit 1
 }
+for COLUMN in schema_version mission_id parent_task_id child_task_id delegated_by_agent_id delegate_agent_id delegated_by_principal_id delegate_principal_id requester_kind requester_id tenant_id resources_json capability_ids_json mode_ceiling risk_ceiling policy_version parent_task_version correlation_id nonce issued_at expires_at revocation_ref grant_digest; do
+  DELEGATION_COLUMN_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM pragma_table_info('ai_delegation_grants') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$DELEGATION_COLUMN_CHECK"
+  printf '%s' "$DELEGATION_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: V2 delegation field $COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+printf '%s' "$DELEGATION_VIEW_SQL" | grep -Fq 'parent_task_version' || {
+  echo "D1 smoke check failed: active delegation view must bind the current parent task version" >&2
+  exit 1
+}
+printf '%s' "$DELEGATION_VIEW_SQL" | grep -Fq 'ai_active_service_principals' || {
+  echo "D1 smoke check failed: active delegation view must require active workload identities" >&2
+  exit 1
+}
