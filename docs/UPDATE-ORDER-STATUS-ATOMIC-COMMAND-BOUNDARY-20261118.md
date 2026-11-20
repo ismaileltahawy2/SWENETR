@@ -305,3 +305,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added `src/lib/commerce/fulfilled-order-replay-integrity-reader.ts` to own the read-only SQL proof that an already-fulfilled order has exactly one matching commission allocation and audit event, four held component accruals, conserved referral and Association minor-unit pools, matching TAHAWY accruals, and required stockout-route evidence.
 - Preserved the full SQL predicate tree, selected row, and all 20 bound values in their original order. The coordinator still derives expected values from the stored policy snapshots and chooses the user-facing replay result.
 - The helper performs no writes and does not weaken fail-closed behavior. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 30. Referral V3 replay enrollment read-boundary extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v3-replay-enrollment-reader.ts` to load the immutable V3 source-pool policy snapshot for an already-fulfilled order.
+- Preserved the exact selected columns, allocation/order identity predicate, `LIMIT 1`, bind order, and the coordinator's existing rule that the query runs only when exactly one V3 enrollment row was discovered.
+- The coordinator retains source-pool conservation checks, evidence snapshot validation, and fail-closed response behavior. The reader performs no writes.
+- No vertical/horizontal commission allocation or weighting policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
