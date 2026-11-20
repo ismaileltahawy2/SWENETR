@@ -961,3 +961,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Audited the owner ledger read path and display. Cash minor-unit amounts remain text from SQL through the API and React rendering; no floating-point conversion or unsupported major-unit formatting is performed.
 - Confirmed net-row identity preserves allocation, bucket, and currency dimensions, and full-ledger net totals are distinct from the disclosed latest-500 detail window.
 - No code change was required. Browser/runtime and Bun/D1/Worker verification remain pending.
+## 2026-11-20 — Correction approval UI reconciliation
+
+- After a definitive approval rejection or uncertain network response, the owner page now attempts to refresh the authoritative Budget Surplus ledger so concurrent or already-completed approvals do not remain displayed as pending.
+- The uncertain-response path preserves the approval idempotency key for safe replay and does not claim success without server verification.
+- Financial mutation logic is unchanged. Browser, Bun, Worker/D1, and CI verification remain pending.
