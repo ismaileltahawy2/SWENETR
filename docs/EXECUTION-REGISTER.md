@@ -7296,3 +7296,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Removed unused imports left by the API bounded-context extractions. The central API file now retains only `registerAccount` and `updateOrderStatus` as local server-function endpoints; order cancellation and acceptance continue to delegate to their atomic helpers.
 - Deliberately retained `registerAccount` because user/session/referral ancestry creation is a single atomic workflow, and retained the fulfillment branch of `updateOrderStatus` because its commission, inventory/order transition, and V3 evidence writes share one guarded D1 batch. Splitting either without a command boundary would risk partial state.
 - Verification: 5/5 source assertions passed; runtime tests remain pending.
+
+
+## 2026-11-20 — Customer order-history vertical slice
+
+- Added `src/lib/api/customer-orders.functions.ts` with `getMyOrders`, deriving the customer from `currentUser()` and filtering by exact `customer_user_id`; the browser supplies no customer ID or order ID.
+- Exported the query through `commerce.functions.ts`; added `/account` history UI with bounded results, order state, recorded commission/payable snapshot, and guest-order attribution notice.
+- Removed the customer navigation link to `/agent-approvals`; added compact responsive history-card styling.
+- Added `tests/customer-order-history-boundary.test.ts` for actor scoping, bounded/privacy-minimized projection, export and UI route boundaries.
+- Verification status: CODED / SOURCE-READBACK PENDING; Bun, TypeScript, lint, Worker/D1 and browser execution NOT RUN. GitHub working branch only; no Trade sync, production migration, deployment or public release.
