@@ -7599,3 +7599,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a source assertion for the trimmed timestamp predicate.
 - [ ] Run Bun/SQLite and D1 integration tests and inspect CircleCI result; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No live ledger or reserve was modified.
+
+## 2026-11-20 — Association minor-unit zero-value row guard
+
+- [x] Added migration `0268_association_minor_reward_positive_amount_guard.sql` to reject zero or negative minor-unit Association reward rows at the database boundary; the statement planner already omits zero-value rows.
+- [x] Added a SQLite migration regression proving a zero-value row is rejected and no row is persisted.
+- [ ] Run the migration suite and Bun tests; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
