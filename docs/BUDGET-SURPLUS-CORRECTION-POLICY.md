@@ -40,7 +40,7 @@ The requester and approver must be different identities. The owner-only server c
 
 - Focused migration regression tests are authored for independent approval, exact source snapshots, cumulative partial reversal caps, arbitrary-precision TAHAWY values, and completion requirements.
 - Run the focused Bun tests and complete ordered local D1 migration chain.
-- Add/execute authenticated Worker/RPC tests for non-owner request intake, owner-only approval, owner cannot approve own request, cross-user denial, idempotent replay/conflicting keys, batch rollback, and concurrent approvals against D1.
+- Authenticated Worker/RPC regression coverage is now authored in `scripts/test-http-rpc-security.mjs` for non-owner request intake, configured-owner request denial, non-owner approval denial, idempotent replay/conflicting keys, requester-scoped status, source-row preservation, forced batch rollback/retry, and concurrent single-winner approvals. It remains unexecuted pending the pinned Bun/Worker/D1 runtime.
 - Confirm the deployed owner UI displays original entries and reversals as separate rows; do not net values using JavaScript floating-point arithmetic.
 - No production migration, live financial correction, transfer, payout, or deployment is authorized by this policy document.
 
