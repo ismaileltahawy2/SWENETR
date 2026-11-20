@@ -7275,3 +7275,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved both `requestMyTahawyAggregationCompensation` and `approveOwnerTahawyAggregationCompensation` into `src/lib/api/tahawy.functions.ts`, keeping their shared source loader in the same bounded context and retaining legacy commerce compatibility exports.
 - Preserved immutable source snapshot/digest checks, requester/owner separation, prohibition on self-approval, approval idempotency, atomic approval + linked claim reversal + return-entry batch, completion readback, and disabled cash payout/live-currency movement/SWENETR issuance.
 - Verification: 15/15 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; no Bun/TypeScript/D1/Worker runtime validation is claimed.
+
+
+## 2026-11-20 — Budget Surplus correction workflow API boundary
+
+- Moved `requestMyBudgetSurplusCorrection` and `approveOwnerBudgetSurplusCorrection` into `src/lib/api/budget-surplus.functions.ts`, retaining both legacy exports from commerce.
+- Preserved separate non-owner requester and owner approver, confirmation phrase, rate limits, idempotency, source snapshot revalidation, and the atomic approval + linked reversal + terminal-event batch. Original surplus source rows remain untouched.
+- Verification: 14/14 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; runtime and CI validation remain pending.
