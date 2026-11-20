@@ -79,6 +79,7 @@ function DeveloperBudgetSurplusPage() {
   const [v3SettlementResult, setV3SettlementResult] = useState<V3SettlementResult | null>(null);
   const [v3SettlementError, setV3SettlementError] = useState<string | null>(null);
   const [tahawyCompensationQueue, setTahawyCompensationQueue] = useState<TahawyCompensationQueueResult | null>(null);
+  const [tahawyCompensationLoaded, setTahawyCompensationLoaded] = useState(false);
   const [tahawyCompensationRefreshing, setTahawyCompensationRefreshing] = useState(false);
   const [tahawyApprovalReasons, setTahawyApprovalReasons] = useState<Record<string,string>>({});
   const [tahawyApprovalConfirmations, setTahawyApprovalConfirmations] = useState<Record<string,string>>({});
@@ -195,8 +196,8 @@ function DeveloperBudgetSurplusPage() {
       .then((response) => { if (active) setMyCorrectionRequests(response); })
       .catch(() => { if (active) setMyCorrectionRequests(null); });
     void getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })
-      .then((response) => { if (active) setTahawyCompensationQueue(response); })
-      .catch(() => { if (active) setTahawyCompensationQueue(null); });
+      .then((response) => { if (active) { setTahawyCompensationQueue(response); setTahawyCompensationLoaded(true); } })
+      .catch(() => { if (active) { setTahawyCompensationQueue(null); setTahawyCompensationLoaded(true); } });
     return () => { active = false; };
   }, []);
 
@@ -514,7 +515,9 @@ function DeveloperBudgetSurplusPage() {
           onClick={() => void refreshTahawyCompensationQueue()}>
           {tahawyCompensationRefreshing ? "جارٍ تحديث طلبات التعويض…" : "تحديث طلبات التعويض"}
         </button>
-        {tahawyCompensationQueue === null ? (
+        {!tahawyCompensationLoaded ? (
+          <p role="status">جارٍ تحميل قائمة طلبات التعويض والتحقق من أدلتها…</p>
+        ) : tahawyCompensationQueue === null ? (
           <p role="alert">تعذر تحميل قائمة التعويضات. لا تعتبر القائمة الفارغة دليلًا على عدم وجود طلبات؛ أعد التحديث.</p>
         ) : !tahawyCompensationQueue.ok ? (
           <p role="alert">{tahawyCompensationQueue.message}</p>
