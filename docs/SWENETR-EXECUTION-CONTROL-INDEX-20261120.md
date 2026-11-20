@@ -376,3 +376,14 @@ Added `getCanonicalProductIdentityLifecycle` as a read-only reviewer endpoint:
 - Database/read failures return a controlled non-success response.
 
 Static API regression tests were authored in `tests/canonical-product-identity-lifecycle-api.test.ts`; NOT EXECUTED. This is an inventory/triage surface only, not an identity merge or cleanup workflow. G-04 remains OPEN.
+
+
+## 31. G-04 suspected duplicate identity evidence — no automatic merge (2026-11-20)
+
+Added migration `0212_canonical_identity_duplicate_candidate_evidence.sql` and reviewer endpoint `submitCanonicalIdentityDuplicateCandidate`.
+- Only the configured reviewer may submit a suspicion; both identity IDs must exist and must differ.
+- The pair is stored in deterministic ID order with one unique record per pair and immutable reason/submitter evidence.
+- Database triggers prohibit update and delete. The API never changes canonical identities, products, orders, verification status or route references.
+- Re-submission does not overwrite the original evidence; exact readback is required before success is reported.
+
+Static regression test `tests/canonical-identity-duplicate-candidate.test.ts` authored, NOT EXECUTED. This records a human suspicion only; it does not establish that the pair is truly duplicate and does not authorize merge. A separate independent adjudication and migration design is still required. G-04 remains OPEN.
