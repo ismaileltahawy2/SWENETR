@@ -849,7 +849,7 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 ### 30.2 Migration and database boundary crosswalk
 
 - Baseline `0002_commerce_core.sql` constrains the order status vocabulary to `pending/accepted/fulfilled/cancelled`, but that CHECK constraint alone does not enforce legal transition edges or require an audit event for each transition.
-- The reviewed source enforces merchant ownership and transition edges in the server handler and pairs acceptance/cancellation/fulfillment with guarded audit writes. The current evidence does not establish a database-level transition graph trigger for `orders.status`.
+- The server handler enforces merchant ownership and pairs acceptance/cancellation/fulfillment with guarded audit writes. In addition, migration `0010_order_state_machine.sql` installs `trg_order_status_transition_guard`, which enforces `pending → accepted/cancelled` and `accepted → fulfilled/cancelled` at the database boundary; fulfilled and cancelled are terminal. Migration `0011` enforces merchant/product ownership consistency on order insert/update, and `0012` prevents cancellation after a commission allocation exists.
 - Cancellation stock restoration remains an update to `products.stock` in the same D1 batch as cancellation; baseline products constrain stock to nonnegative values. It is not represented as a dedicated stock movement/restock event in the inspected baseline migration. Treat stock movement auditability and migration-level concurrency guarantees as open.
 - The 0116 stockout-recipient trigger validates merchant ownership of a receiving product; it is not an order status or stock restoration trigger.
 
@@ -860,3 +860,30 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 **Not verified:** Bun test execution, TypeScript check, build, SQLite/D1 integration against migrations, race/failure-injection at handler/database boundary, or CircleCI/GitHub Actions success. The helper-level tests are authored only; no pass is claimed.
 
 **G-05 state:** acceptance recovery gap addressed in source; G-05 remains OPEN pending runtime evidence and the remaining migration/trigger, stock audit, cancellation/fulfillment concurrency and contact-data controls.
+
+## 31. G-04/G-05 migration and inventory event crosswalk — corrected database evidence (2026-11-20)
+
+**Source ref:** branch `docs/execution-control-index-20261120`; migrations `0010`, `0011`, `0012`, `0172`, `0173`, `0174`, `0178`; `restock-event-sql.ts`; `replenishMerchantProductStock`; `product-inventory-restock-events.test.ts`.
+
+### 31.1 Order state and cancellation guards
+
+- Migration `0002` supplies the order status vocabulary and core order/event tables.
+- Migration `0010` adds `trg_order_status_transition_guard`: only pending→accepted/cancelled and accepted→fulfilled/cancelled are permitted; fulfilled and cancelled are terminal.
+- Migration `0011` binds the order merchant to the current product owner on insert and on product/merchant updates.
+- Migration `0012` blocks cancellation once a commission allocation exists. The server handler's cancellation stock restore is therefore bounded to pre-allocation orders by the DB guard.
+- The cancellation stock restore remains intentionally separate from the merchant restock ledger: migration `0172` explicitly states cancellation restores do not create replenishment events or advance a restock epoch. This preserves the distinction between reversing an order reservation and a merchant's explicit restock action.
+
+### 31.2 Durable restock event and route epoch guards
+
+- Migration `0172` creates append-only `product_inventory_restock_events`, validates actor=merchant=product owner, current prior stock, canonical product identity and next epoch, then applies resulting stock through an AFTER INSERT trigger. The unique idempotency key and immutable/no-delete triggers prevent replay or rewriting.
+- Migration `0173` binds new legacy route and route-hop snapshots to the exact current durable source restock epoch; historical NULL epochs are not reconstructed.
+- Migration `0174` creates horizontal entitlement records and DB guards enforcing a maximum of three committed entitlements per merchant/canonical product/restock epoch, based on immutable route and fulfillment evidence.
+- Migration `0178` adds a second settlement-commit guard: horizontal transaction-referral rewards cannot move a referral settlement to committed without the exact matching entitlement, route-hop, order snapshot and fulfillment evidence.
+
+### 31.3 Application-path correction
+
+- The restock API uses the canonical insert SQL; the DB trigger performs the stock increment, and the handler checks the immutable event and returns its restock epoch.
+- The handler previously allowed an exception from the recovery readback itself (or the post-write verification read) to escape without a controlled fail-closed response. The handler now catches both readback failures and explicitly instructs the caller not to retry until the product ledger is checked. A matching durable event remains the only condition for reporting a replay as successful.
+- The existing SQLite integration test source loads the migration set and covers first/restock epochs, duplicate canonical listings, stale-stock races, idempotency, immutability, reservation/cancellation not advancing epochs, and rollback when stock restoration is suppressed.
+
+**State:** order transition graph and core inventory/restock/route entitlement DB guards SOURCE-INSPECTED; application readback failure handling UPDATED. SQLite integration tests are present but NOT EXECUTED in this session; migration replay against target D1, Bun tests, typecheck/build and exact-head CI remain unverified. G-04/G-05 remain OPEN pending runtime evidence and residual product/order data lifecycle controls.
