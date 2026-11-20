@@ -1,0 +1,38 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { currentUser, requireDb } from "../server/identity-context.server";
+
+export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await currentUser();
+  if (!actor) return { notifications: [] as Array<{
+    id:string; kind:string; route_id:string; title:string; message:string;
+    created_at:string; read_at:string|null;
+  }> };
+  const rows = await requireDb().prepare(
+    "SELECT id,kind,route_id,title,message,created_at,read_at FROM user_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
+  ).bind(actor.id).all<{
+    id:string; kind:string; route_id:string; title:string; message:string;
+    created_at:string; read_at:string|null;
+  }>();
+  return { notifications: rows.results ?? [] };
+});
+
+/** Mark a notification read only when it belongs to the signed-in user. */
+
+export const markMyNotificationRead = createServerFn({ method: "POST" })
+  .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
+    const result = await requireDb().prepare(
+      "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
+    ).bind(data.notificationId,actor.id).run();
+    if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
+    return { ok: true as const };
+  });
+
+
+/**
+ * Read the authenticated customer's display-only currency preference.
+ * NULL explicitly means: show the original merchant-listed price only.
+ */
