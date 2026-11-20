@@ -955,3 +955,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Updated the owner dashboard to disclose the latest-500-row limits on correction, reversal, TAHAWY-entry, and cash-entry detail tables, and distinguished those bounded lists from full net totals.
 - Static read-back verified; runtime UI/typecheck/browser validation remains pending.
+
+## 2026-11-20 — Cash Budget Surplus UI precision audit
+
+- Audited the owner ledger read path and display. Cash minor-unit amounts remain text from SQL through the API and React rendering; no floating-point conversion or unsupported major-unit formatting is performed.
+- Confirmed net-row identity preserves allocation, bucket, and currency dimensions, and full-ledger net totals are distinct from the disclosed latest-500 detail window.
+- No code change was required. Browser/runtime and Bun/D1/Worker verification remain pending.
