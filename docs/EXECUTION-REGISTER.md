@@ -7239,3 +7239,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved owner authorization, the requirement for exactly one enrolled allocation on a fulfilled order, and delegation to the existing V3 settlement preparation command.
 - Preserved the explicit financial boundary: referral reserve remains held; reward payout, SWENETR issuance, and live-currency movement remain disabled.
 - Kept the old named export from `commerce.functions.ts` as a compatibility façade. No settlement policy or ledger write behavior was changed.
+
+## 2026-11-20 — Commission restatement batch preview API extraction
+
+- Status: CODED / NOT TESTED.
+- Moved the owner-only, read-only `getOwnerCommissionRateRestatementBatchPreview` endpoint into `src/lib/api/commission.functions.ts`.
+- Preserved pagination bounds, legacy 1% source-version filtering, fulfilled-order and finalized-allocation gates, source-snapshot quarantine, preview calculation, currency-context summary, and explicit no-write/no-receivable/no-collection/no-settlement boundary.
+- Preserved the `commerce.functions.ts` compatibility export. No historical allocation or commission policy was modified.
