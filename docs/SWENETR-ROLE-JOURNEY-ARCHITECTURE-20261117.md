@@ -389,7 +389,7 @@ The GitHub target branch now has a first implemented customer post-order account
 ## 10. Customer order-detail and lifecycle timeline slice — 2026-11-20
 
 - Added `getMyOrderDetails`, accepting an order ID only as a lookup key while requiring exact ownership through `orders.customer_user_id = authenticated actor.id` in the same query.
-- The detail projection is privacy-minimized: it excludes customer phone, delivery address, merchant identity and internal actor identifiers. A deleted/unavailable product does not erase access to the order because the product title is left-joined with a safe fallback.
+- The detail projection is privacy-minimized: it excludes customer phone, delivery address, merchant identity and internal actor identifiers. A deleted/unavailable product does not erase access to the order because both history and detail projections left-join the product with a safe fallback title.
 - The timeline exposes only `created`, `accepted`, `fulfilled` and `cancelled` lifecycle events, ordered deterministically and capped at 20. Internal commission allocation and guard events, event notes and actor IDs are not exposed.
 - `/account` now expands order details on demand and displays the lifecycle timeline. It is read-only; no customer cancellation endpoint or button was introduced because the existing cancellation command is merchant-owned and customer cancellation policy is not yet evidenced.
 
