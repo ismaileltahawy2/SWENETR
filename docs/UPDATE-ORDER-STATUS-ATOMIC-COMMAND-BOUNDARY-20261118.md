@@ -472,3 +472,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - On completed-order replay, an existing V3 enrollment attached to any other distribution policy is rejected before V2/V3 evidence loading or financial integrity success. The V2 snapshot path remains available when the order is V2 and no V3 enrollment exists.
 - Added `tests/referral-v3-policy-compatibility-boundary.test.ts` to lock the fulfillment gate, replay rejection, and V2 fallback boundary.
 - Static source assertions are the current evidence; Bun, TypeScript, lint, and D1 runtime execution remain pending.
+
+
+## 50. Explicit referral policy identity in fulfilled replay integrity — 2026-11-20
+
+- Strengthened the read-only fulfilled-order integrity reader to bind the expected referral tree-rule version and distribution-policy version supplied from the order snapshot, in addition to requiring the persisted allocation versions to match the order row.
+- This makes the final SQL integrity gate independently assert the same immutable policy identity already used to select V2/V3 evidence and calculate expected pools; a mismatch cannot be hidden by matching monetary totals alone.
+- Updated the coordinator handoff and reader contract test to assert the two additional bind values and SQL predicates.
+- No allocation, referral weighting, reserve movement, payout, or ledger-write behavior changed. Verification is source/test-contract inspection only; Bun, TypeScript, lint, SQLite/D1 execution, and CI remain unverified.
