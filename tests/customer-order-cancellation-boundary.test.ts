@@ -77,6 +77,11 @@ describe("order cancellation authority and inventory boundary", () => {
 
     expect(harness).toContain("association_reward_tahawy");
     expect(harness).toContain("commission_reserve_reclassifications");
+    expect(harness).toContain("stockout_route_chain_sessions WHERE order_id='rpc-order-race'");
+    expect(harness).toContain("stockout_route_chain_hops WHERE journey_id IN");
+    expect(harness).toContain("stockout_route_fulfilled_evidence WHERE order_id='rpc-order-race'");
+    expect(harness).toContain("stockout_route_chain_events WHERE order_id='rpc-order-race'");
+
     expect(harness).toContain("budget_surplus_tahawy_entries");
 
     expect(harness).toContain("componentCounts.some((count) => count !== 1)");
