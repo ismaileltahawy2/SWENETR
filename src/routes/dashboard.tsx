@@ -15,6 +15,8 @@ import {
   logoutAccount,
   markMyNotificationRead,
   updateOrderStatus,
+  getMyBudgetSurplusCorrectionSources,
+  requestBudgetSurplusCorrectionServer,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
 function listedPriceMinor(priceMinor: number): number {
@@ -62,6 +64,10 @@ function DashboardPage() {
   const [candidateLoading, setCandidateLoading] = useState(false);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
+  const [correctionSources, setCorrectionSources] = useState<Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionSources>>["entries"]>([]);
+  const [correctionReasons, setCorrectionReasons] = useState<Record<string, string>>({});
+  const [correctionEvidenceRefs, setCorrectionEvidenceRefs] = useState<Record<string, string>>({});
+  const [correctionRequestBusyId, setCorrectionRequestBusyId] = useState<string | null>(null);
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
@@ -76,6 +82,7 @@ function DashboardPage() {
   const candidateRequestVersion = useRef(0);
   const referralIdempotencyKeys = useRef(new Map<string, string>());
   const restockIdempotencyKeys = useRef(new Map<string, string>());
+  const correctionIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -93,6 +100,12 @@ function DashboardPage() {
         setRouteHistory(history.routes);
       } catch {
         setRouteHistory([]);
+      }
+      try {
+        const sources = await getMyBudgetSurplusCorrectionSources();
+        setCorrectionSources(sources.entries);
+      } catch {
+        setCorrectionSources([]);
       }
       if (!d.user) window.location.replace("/login");
       else if (d.user.role !== "merchant") window.location.replace(workspacePathForRole(d.user.role));
@@ -310,6 +323,50 @@ function DashboardPage() {
       setMessage(err instanceof Error ? err.message : "تعذر تحديث الإشعار.");
     }
   }
+  async function requestCorrection(entryId: string) {
+    const reasonText = correctionReasons[entryId]?.trim() ?? "";
+    const evidenceRefs = (correctionEvidenceRefs[entryId] ?? "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (reasonText.length < 10 || evidenceRefs.length === 0 || correctionRequestBusyId !== null) {
+      setMessage("اكتب سببًا واضحًا وأضف مرجع دليل واحدًا على الأقل قبل إرسال طلب التصحيح.");
+      return;
+    }
+    const requestIdentity = JSON.stringify([entryId, reasonText, evidenceRefs]);
+    let idempotencyKey = correctionIdempotencyKeys.current.get(requestIdentity);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      correctionIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+    }
+    setCorrectionRequestBusyId(entryId);
+    setMessage("");
+    try {
+      const result = await requestBudgetSurplusCorrectionServer({
+        data: {
+          originalEntryId: entryId,
+          reasonCode: "merchant_requested_correction",
+          reasonText,
+          evidenceRefs,
+          idempotencyKey,
+        },
+      });
+      if (!result.ok) {
+        setMessage(`تعذر تقديم طلب التصحيح: ${result.reason}. لم يتغير أي رصيد.`);
+        return;
+      }
+      correctionIdempotencyKeys.current.delete(requestIdentity);
+      setCorrectionReasons((previous) => ({ ...previous, [entryId]: "" }));
+      setCorrectionEvidenceRefs((previous) => ({ ...previous, [entryId]: "" }));
+      setMessage(result.repeated
+        ? "تم التحقق من طلب التصحيح السابق دون إنشاء طلب مكرر."
+        : "تم تسجيل طلب التصحيح وإحالته لمراجعة المالك. لم يتغير الرصيد ولم يُنشأ قيد عكسي.");
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof Error
+        ? error.message
+        : "تعذر تأكيد نتيجة الطلب. أعد تحميل مساحة العمل قبل إعادة المحاولة.");
+    } finally {
+      setCorrectionRequestBusyId(null);
+    }
+  }
   async function logout() {
     await logoutAccount();
     window.location.assign("/login");
@@ -395,6 +452,9 @@ function DashboardPage() {
           </a>
           <a href="#orders">
             ⇄ <span>الطلبات</span>
+          </a>
+          <a href="#budget-surplus-corrections">
+            ◉ <span>طلبات تصحيح الفائض</span>
           </a>
           <a href="#stockout-referrals">
             ↗ <span>إحالات نفاد المخزون</span>
@@ -721,6 +781,56 @@ function DashboardPage() {
                     ستظهر الطلبات هنا عندما يطلب عميل منتجًا من متجرك.
                   </p>
                 )}
+              </section>
+              <section className="sw-dashboard-panel" id="budget-surplus-corrections">
+                <p className="sw-overline">BUDGET SURPLUS · CORRECTION REQUEST</p>
+                <h2>طلب تصحيح قيد فائض الميزانية</h2>
+                <p className="sw-scenario-note">
+                  يمكنك طلب مراجعة قيد مرتبط بعملية بيع مكتملة تخص متجرك. المبلغ والعملة يُجلبان من القيد الأصلي ولا يمكن تعديلهما.
+                  الطلب لا يغيّر الرصيد؛ يلزم قرار مستقل من المالك، ثم تنفيذ ومراجعة منفصلان.
+                </p>
+                {correctionSources.length === 0 ? (
+                  <p className="sw-empty-small">لا توجد قيود فائض مؤهلة لطلب التصحيح حاليًا.</p>
+                ) : correctionSources.map((entry) => (
+                  <article className="sw-dashboard-list" key={entry.id}>
+                    <div>
+                      <strong>{entry.bucket_key} · {formatMinorCurrency(entry.amount_minor, entry.currency, entry.currency_minor_digits) ?? "المبلغ — دقة العملة غير معروفة"}</strong>
+                      <small>القيد {entry.id} · السبب الأصلي: {entry.reason} · {entry.created_at}</small>
+                    </div>
+                    <div className="sw-form">
+                      <label>
+                        سبب طلب التصحيح
+                        <textarea
+                          rows={3}
+                          minLength={10}
+                          maxLength={2000}
+                          value={correctionReasons[entry.id] ?? ""}
+                          disabled={correctionRequestBusyId !== null}
+                          onChange={(event) => setCorrectionReasons((previous) => ({ ...previous, [entry.id]: event.currentTarget.value }))}
+                          placeholder="اشرح موضع الخطأ وسبب طلب التصحيح"
+                        />
+                      </label>
+                      <label>
+                        مرجع دليل واحد على الأقل
+                        <input
+                          value={correctionEvidenceRefs[entry.id] ?? ""}
+                          maxLength={512}
+                          disabled={correctionRequestBusyId !== null}
+                          onChange={(event) => setCorrectionEvidenceRefs((previous) => ({ ...previous, [entry.id]: event.currentTarget.value }))}
+                          placeholder="معرّف مستند أو مرجع إثبات محفوظ"
+                        />
+                      </label>
+                      <button
+                        className="sw-button sw-button-gold"
+                        type="button"
+                        disabled={correctionRequestBusyId !== null || (correctionReasons[entry.id]?.trim().length ?? 0) < 10 || !(correctionEvidenceRefs[entry.id]?.trim())}
+                        onClick={() => void requestCorrection(entry.id)}
+                      >
+                        {correctionRequestBusyId === entry.id ? "جارٍ تسجيل الطلب..." : "إرسال طلب التصحيح"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
               </section>
             </>
           ) : (

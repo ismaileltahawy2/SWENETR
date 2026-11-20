@@ -18,6 +18,7 @@ import { Route as OrdersOrderIdRouteImport } from './routes/orders.$orderId'
 import { Route as PoliciesRouteImport } from './routes/policies'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as CorrectionOperationsRouteImport } from './routes/correction-operations'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as AppRouteImport } from './routes/app'
 import { Route as AboutRouteImport } from './routes/about'
@@ -68,6 +69,11 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CorrectionOperationsRoute = CorrectionOperationsRouteImport.update({
+  id: '/correction-operations',
+  path: '/correction-operations',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/app'
     | '/contact'
+    | '/correction-operations'
     | '/dashboard'
     | '/login'
     | '/orders'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/app'
     | '/contact'
+    | '/correction-operations'
     | '/dashboard'
     | '/login'
     | '/orders'
@@ -188,6 +199,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AppRoute: typeof AppRoute
   ContactRoute: typeof ContactRoute
+  CorrectionOperationsRoute: typeof CorrectionOperationsRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   PoliciesRoute: typeof PoliciesRoute
@@ -263,6 +275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/correction-operations': {
+      id: '/correction-operations'
+      path: '/correction-operations'
+      fullPath: '/correction-operations'
+      preLoaderRoute: typeof CorrectionOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -299,6 +318,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AppRoute: AppRoute,
   ContactRoute: ContactRoute,
+  CorrectionOperationsRoute: CorrectionOperationsRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   PoliciesRoute: PoliciesRoute,

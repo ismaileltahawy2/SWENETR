@@ -6,6 +6,7 @@ import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, dist
 import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection } from "../commerce/budget-surplus-correction-workflow";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
@@ -1627,25 +1628,76 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }
   const rows = await db.prepare(
     `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
-            e.reason,e.idempotency_key,e.created_at
+            e.reason,e.idempotency_key,e.created_at,
+            c.id AS correction_entry_id,c.created_at AS correction_created_at,
+            ca.decision AS correction_audit_decision
      FROM budget_surplus_entries e
      JOIN commission_allocations a ON a.id=e.allocation_id
      JOIN orders o ON o.id=a.order_id
+     LEFT JOIN budget_surplus_correction_entries c ON c.original_entry_id=e.id
+     LEFT JOIN budget_surplus_correction_audits ca ON ca.correction_entry_id=c.id
+       AND ca.audit_sequence=(SELECT MAX(latest.audit_sequence) FROM budget_surplus_correction_audits latest WHERE latest.correction_entry_id=c.id)
      ORDER BY e.created_at DESC,e.id DESC LIMIT 500`
   ).all<{
     id: string; allocation_id: string; bucket_key: string; amount_minor: number;
     currency: string; currency_minor_digits: number | null; reason: string;
-    idempotency_key: string; created_at: string;
+    idempotency_key: string; created_at: string; correction_entry_id: string | null;
+    correction_created_at: string | null; correction_audit_decision: "verified" | "exception" | null;
   }>();
   const totals = await db.prepare(
     `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
-            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
-     FROM budget_surplus_entries e
+            SUM(e.signed_amount_minor) AS amount_minor,
+            SUM(CASE WHEN e.entry_kind='original' THEN e.signed_amount_minor ELSE 0 END) AS gross_amount_minor,
+            SUM(CASE WHEN e.entry_kind='verified_reversal' THEN -e.signed_amount_minor ELSE 0 END) AS verified_reversal_minor,
+            SUM(CASE WHEN e.entry_kind='original' THEN 1 ELSE 0 END) AS entries,
+            SUM(CASE WHEN e.entry_kind='verified_reversal' THEN 1 ELSE 0 END) AS verified_reversals
+     FROM budget_surplus_effective_entries e
      JOIN commission_allocations a ON a.id=e.allocation_id
      JOIN orders o ON o.id=a.order_id
      GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
      ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
-  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
+  ).all<{
+    currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;
+    gross_amount_minor:number;verified_reversal_minor:number;entries:number;verified_reversals:number;
+  }>();
+  const correctionRequests = await db.prepare(
+    `SELECT r.id,r.original_entry_id,r.allocation_id,r.requester_user_id,
+            r.amount_minor,r.currency,o.currency_minor_digits,r.reason_code,r.reason_text,r.evidence_refs_json,
+            r.idempotency_key,r.status,r.created_at,
+            a.id AS approval_id,a.approver_user_id,a.decision AS approval_decision,
+            a.decision_reason,a.created_at AS decision_at,
+            c.id AS correction_entry_id,c.executor_user_id,c.created_at AS executed_at,
+            au.auditor_user_id,au.decision AS audit_decision,au.audit_reason,au.created_at AS audited_at
+     FROM budget_surplus_correction_requests r
+     JOIN commission_allocations ca ON ca.id=r.allocation_id
+     JOIN orders o ON o.id=ca.order_id
+     LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+     LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
+     LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
+       AND au.audit_sequence=(SELECT MAX(latest.audit_sequence) FROM budget_surplus_correction_audits latest WHERE latest.correction_entry_id=c.id)
+     ORDER BY r.created_at DESC,r.id DESC LIMIT 500`
+  ).all<{
+    id:string;original_entry_id:string;allocation_id:string;requester_user_id:string;
+    amount_minor:number;currency:string;currency_minor_digits:number|null;reason_code:string;reason_text:string;evidence_refs_json:string;
+    idempotency_key:string;status:"pending"|"approved"|"rejected";created_at:string;
+    approval_id:string|null;approver_user_id:string|null;approval_decision:"approved"|"rejected"|null;
+    decision_reason:string|null;decision_at:string|null;correction_entry_id:string|null;
+    executor_user_id:string|null;executed_at:string|null;auditor_user_id:string|null;
+    audit_decision:"verified"|"exception"|null;audit_reason:string|null;audited_at:string|null;
+  }>();
+  const correctionAudits = await db.prepare(
+    `SELECT au.id,au.correction_entry_id,au.audit_sequence,au.auditor_user_id,
+            au.decision,au.audit_reason,au.idempotency_key,au.created_at,
+            r.id AS request_id
+     FROM budget_surplus_correction_audits au
+     JOIN budget_surplus_correction_entries ce ON ce.id=au.correction_entry_id
+     JOIN budget_surplus_correction_requests r ON r.id=ce.request_id
+     ORDER BY au.created_at DESC,au.correction_entry_id,au.audit_sequence DESC LIMIT 1000`
+  ).all<{
+    id:string;correction_entry_id:string;audit_sequence:number;auditor_user_id:string;
+    decision:"verified"|"exception";audit_reason:string;idempotency_key:string;
+    created_at:string;request_id:string;
+  }>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -1670,6 +1722,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     ok: true as const,
     entries: rows.results ?? [],
     totals: totals.results ?? [],
+    correctionRequests: correctionRequests.results ?? [],
+    correctionAudits: correctionAudits.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     projectShareException: projectSharePolicy
@@ -1678,6 +1732,112 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     projectShareAudit: projectShareAudit.results ?? [],
   };
 });
+
+/**
+ * List only the authenticated merchant's fulfilled-order Budget Surplus entries
+ * that have no active correction request and no executed reversal.
+ */
+export const getMyBudgetSurplusCorrectionSources = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  if (!actor || actor.role !== "merchant") return { entries: [] as Array<{
+    id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;
+    currency_minor_digits:number|null;reason:string;created_at:string;
+  }> };
+  const result = await db.prepare(
+    `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
+            e.reason,e.created_at
+     FROM budget_surplus_entries e
+     JOIN commission_allocations a ON a.id=e.allocation_id
+     JOIN orders o ON o.id=a.order_id
+     WHERE o.merchant_id=? AND o.status='fulfilled'
+       AND NOT EXISTS (
+         SELECT 1 FROM budget_surplus_correction_entries c WHERE c.original_entry_id=e.id
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM budget_surplus_correction_requests r
+         WHERE r.original_entry_id=e.id AND r.status IN ('pending','approved')
+       )
+     ORDER BY e.created_at DESC,e.id DESC LIMIT 100`,
+  ).bind(actor.id).all<{
+    id:string;allocation_id:string;bucket_key:string;amount_minor:number;currency:string;
+    currency_minor_digits:number|null;reason:string;created_at:string;
+  }>();
+  return { entries: result.results ?? [] };
+});
+
+/**
+ * Worklist access remains disabled until the platform has a persisted,
+ * authenticated service-principal/delegation model. User-ID environment
+ * bindings alone are not sufficient to establish accounting-agent identity.
+ */
+export const getBudgetSurplusCorrectionWorklist = createServerFn({ method: "GET" }).handler(async () => {
+  return {
+    ok: false as const,
+    message: "عمليات التنفيذ والتدقيق معلّقة حتى اكتمال هوية الوكيل المحاسبي والتفويض الموثق.",
+  };
+});
+
+/**
+ * A merchant may request correction only for a Budget Surplus entry linked to
+ * their own fulfilled order. Amount and currency are derived from the ledger.
+ */
+export const requestBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    originalEntryId: z.string().trim().min(1).max(128),
+    reasonCode: z.string().trim().min(3).max(80),
+    reasonText: z.string().trim().min(10).max(2000),
+    evidenceRefs: z.array(z.string().trim().min(1).max(512)).min(1).max(20),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    return requestBudgetSurplusCorrection(db, actor, data);
+  });
+
+/**
+ * Only the configured project owner may approve or reject a pending correction.
+ * This records a decision; it does not execute the reversing entry.
+ */
+export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    requestId: z.string().trim().min(1).max(128),
+    decision: z.enum(["approved", "rejected"]),
+    decisionReason: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    return decideBudgetSurplusCorrection(db, actor, ownerId, data);
+  });
+
+/**
+ * Deliberately fail-closed. The current authenticated-user model cannot prove
+ * a dedicated accounting service principal or a persisted delegation grant.
+ * The pure ledger workflow remains covered by tests, but this RPC is not enabled.
+ */
+export const executeBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    requestId: z.string().trim().min(1).max(128),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async () => ({ ok: false as const, reason: "execution_disabled" as const }));
+
+/**
+ * Deliberately fail-closed until a separately authenticated auditor principal
+ * and revocable delegation/identity evidence are available.
+ */
+export const auditBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    correctionEntryId: z.string().trim().min(1).max(128),
+    decision: z.enum(["verified", "exception"]),
+    auditReason: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async () => ({ ok: false as const, reason: "execution_disabled" as const }));
 
 /**
  * Owner-only, explicitly confirmed project-share policy update.
