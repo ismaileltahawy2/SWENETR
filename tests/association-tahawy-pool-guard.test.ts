@@ -416,3 +416,31 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
       .toEqual({ amount_tahawy: "1" });
   });
 });
+
+
+describe("TAHAWY Association unearned pool disposition", () => {
+  test("accepts the complete Association pool as confirmed unearned when no eligible merchants qualify", () => {
+    resetDatabase("1000", true, 2);
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-eligible-surplus', 'association-allocation', 'association', '1000',
+        'EGP', 'confirmed_unearned', 'budget-surplus-tahawy:association-allocation:association-no-eligible'
+      )
+    `).run();
+
+    expect(db.query(
+      "SELECT amount_tahawy,reason FROM budget_surplus_tahawy_entries WHERE id='association-no-eligible-surplus'",
+    ).get()).toEqual({ amount_tahawy: "1000", reason: "confirmed_unearned" });
+
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-eligible-overflow', 'association-allocation', 'association', '1',
+        'EGP', 'confirmed_unearned', 'budget-surplus-tahawy:association-allocation:association-no-eligible-overflow'
+      )
+    `).run()).toThrow(/rewards and surplus exceed the allocation pool/);
+  });
+});
