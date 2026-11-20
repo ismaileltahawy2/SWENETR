@@ -350,11 +350,17 @@ describe("Budget Surplus linked correction ledger", () => {
     db.query(`
       INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('cash-distinct-reason-base','allocation-distinct-reason','referral',1,'EGP',
+        'no_referral_attribution','cash-distinct-reason-base-key')
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
       VALUES ('cash-distinct-reason','allocation-distinct-reason','referral',1,'EGP',
         'referral_minor_unit_remainder','cash-distinct-reason-key')
     `).run();
-    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='cash-distinct-reason'").get())
-      .toEqual({ amount_minor: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='allocation-distinct-reason' AND bucket_key='referral'").get())
+      .toEqual({ count: 2 });
     expect(() => db.query(`
       INSERT OR REPLACE INTO budget_surplus_tahawy_entries
         (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
