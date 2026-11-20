@@ -101,7 +101,6 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
   '/correction-operations': typeof CorrectionOperationsRoute
-  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -117,6 +116,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -133,6 +133,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/app': typeof AppRoute
   '/contact': typeof ContactRoute
+  '/correction-operations': typeof CorrectionOperationsRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/orders': typeof OrdersRoute
@@ -166,6 +167,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/app'
     | '/contact'
+    | '/correction-operations'
     | '/dashboard'
     | '/login'
     | '/orders'
