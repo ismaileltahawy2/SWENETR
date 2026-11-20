@@ -290,3 +290,16 @@ The merchant `createProduct` path previously committed a canonical identity in o
 A focused static regression assertion was added to `merchant-product-primary-write.test.ts`. It is authored but NOT EXECUTED. No Bun test, typecheck, build, D1 migration replay or exact-head CI success is claimed.
 
 **Remaining G-04 work:** product update/price-currency snapshot path, restore semantics, soft-delete retention and order-history references, canonical identity review/merge/orphan lifecycle, and database/runtime failure-injection coverage. G-04 remains OPEN.
+
+
+## 24. G-04 product lifecycle gap — soft deletion without update/restore authority (2026-11-20)
+
+Additional source trace confirms the current merchant product lifecycle is incomplete:
+- `deleteMerchantProduct` is an owner-scoped soft-delete write: it sets `status='paused'` and `deleted_at`, and rejects a second delete when `deleted_at` is already populated.
+- Public catalog and merchant inventory read models exclude rows with non-NULL `deleted_at`.
+- No merchant product update or restore server function was found in the inspected `commerce.functions.ts` exports. This is a scoped source inspection, not proof that no alternate write path exists elsewhere.
+- Migration `0013_product_owner_immutable_after_orders.sql` protects merchant ownership after orders exist; it does not establish product restore, price/currency update snapshots, deletion retention or historical reference cleanup.
+
+**Decision boundary:** do not add restore or destructive cleanup yet. Restore must explicitly define whether stock, status, canonical identity verification, active stockout routes and order history can be reinstated. Product edits must preserve existing order price/currency/precision snapshots and cannot rewrite historical order facts.
+
+**State:** delete path SOURCE-INSPECTED; update/restore path NOT LOCATED in the inspected API module; retention and restoration invariants NOT DESIGNED/VERIFIED. G-04 remains OPEN.
