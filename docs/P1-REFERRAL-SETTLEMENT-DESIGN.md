@@ -1036,3 +1036,7 @@ The owner UI now blocks retry after an approval request with an ambiguous networ
 ## 63. Cashless source snapshot structure and hold identity revalidation (2026-11-20)
 
 A further source inspection found that the cashless compensation evidence object had the hold and hold-line nested under the settlement object because its settlement object was not closed before the hold fields. The snapshot is now structurally aligned with the cash-backed source shape: settlement, hold, and hold-line are sibling evidence sections. The owner queue also explicitly compares the current hold and hold-line IDs to the immutable compensation case columns, in addition to comparing the full serialized snapshot and digest. The owner review displays both cash and TAHAWY source mechanisms plus the exact hold, hold-line, and enrollment IDs.
+
+## 64. Complete owner review source identifiers (2026-11-20)
+
+The owner compensation queue now returns and revalidates the exact cash reserve ID (nullable only for cashless TAHAWY-only settlements), alongside the claim entry, source entitlement, settlement, enrollment, hold and hold-line IDs. The review surface displays these identifiers and labels the cash mechanism separately from the TAHAWY mechanism. Cashless claims explicitly show that no cash counterpart exists rather than presenting a misleading zero-value cash leg.
