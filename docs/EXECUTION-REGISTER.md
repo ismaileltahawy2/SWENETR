@@ -7439,7 +7439,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Changed the empty-replay branch to pass only when the immutable Association TAHAWY pool is exactly zero and all three replay ledgers are empty.
 - [x] Added regression coverage proving a positive Association TAHAWY pool with no reward or surplus evidence is rejected rather than silently accepted as a valid replay.
-- [ ] Reconcile the fulfillment writer's no-eligible-merchant path: current writer creates the minor-unit Association Budget Surplus entry but does not create an Association TAHAWY surplus entry for the unallocated TAHAWY pool. Keep replay fail-closed until the intended TAHAWY surplus representation is implemented and tested; do not invent a ledger reason or mutate financial policy.
+- [x] Reconciled the no-eligible-merchant path: fulfillment now writes the full TAHAWY Association pool to `budget_surplus_tahawy_entries` using the existing `confirmed_unearned` reason and an allocation-scoped idempotency key; replay remains fail-closed unless the exact surplus or a valid review reserve is evidenced.
 - [ ] Run focused Bun tests and Worker/D1 replay integration checks.
 - **Status:** CODED / RUNTIME NOT VERIFIED. This is stricter read-only replay acceptance; no ledger rows, balances, reserves, payouts, or production data were changed.
 
