@@ -7319,3 +7319,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added an on-demand expandable order detail panel in `/account`, showing immutable unit price and a bounded customer-safe lifecycle timeline (`created`, `accepted`, `fulfilled`, `cancelled`). Internal financial/audit events and personal contact/delivery fields are excluded.
 - Added responsive timeline styling and source-boundary regression assertions for IDOR protection, event allowlist, privacy minimization, query cap and read-only behavior.
 - Customer cancellation deliberately not exposed: current cancellation command is merchant-owned; no customer policy/command is evidenced. Status: CODED / SOURCE READ-BACK REQUIRED; Bun, TypeScript, lint, browser/Worker and hosted D1 execution NOT RUN.
+
+- Resilience follow-up: the history list now left-joins products and uses a safe fallback title so an unavailable listing does not hide the customer's order. Added a source-boundary regression for this case.
