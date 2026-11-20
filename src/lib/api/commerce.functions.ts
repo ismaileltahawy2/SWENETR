@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { currentUser, requireDb, setSessionCookie, cookieValue, type PublicUser } from "../server/identity-context.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
@@ -42,12 +43,9 @@ import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, lo
 import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
 
-type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: string; currency: string; status: string; referral_code: string | null; commission_status: string; commission_snapshot_required?: number; referral_distribution_policy_version?: string; created_at: string };
 type MerchantDashboardOrderRow = Omit<Order, "total_minor"> & { total_minor: number; total_minor_text: string };
-const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
@@ -76,27 +74,6 @@ async function passwordHash(password: string, salt: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return base64(new Uint8Array(bits));
-}
-function cookieValue() {
-  const cookie = getRequestHeader("cookie") ?? "";
-  const part = cookie.split(";").map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE}=`));
-  if (!part) return null;
-  try { return decodeURIComponent(part.slice(COOKIE.length + 1)); } catch { return null; }
-}
-function setSessionCookie(value: string, maxAge: number) {
-  setResponseHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
-}
-function requireDb() {
-  const { DB } = bindings();
-  if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
-  return DB;
-}
-async function currentUser(): Promise<PublicUser | null> {
-  const token = cookieValue();
-  if (!token) return null;
-  const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
-  return row ?? null;
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
