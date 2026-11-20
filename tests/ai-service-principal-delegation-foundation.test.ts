@@ -93,7 +93,7 @@ describe("AI service-principal and delegation persistence foundation", () => {
       db.query(`INSERT INTO ai_service_principal_credentials
         (credential_id,principal_id,credential_digest,not_before,expires_at,created_at)
         VALUES ('cred-1','agent-finance-1',?,?,?,?)`).run(digest, now, later, now);
-      db.query(`INSERT INTO ai_credential_revocations
+      db.query(`INSERT INTO ai_service_credential_revocations
         (revocation_id,credential_id,reason_code,actor_kind,actor_id,revoked_at)
         VALUES ('revoke-cred-1','cred-1','rotation','human','owner-1',?)`).run(now);
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_service_credentials").get())
@@ -159,6 +159,25 @@ describe("AI service-principal and delegation persistence foundation", () => {
         VALUES ('rev-root','grant-root-0001','parent_cancelled','human','owner-1',?)`).run(now);
       expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
         .toEqual({ count: 0 });
+    } finally { db.close(); }
+  });
+
+  test("makes service-principal revocation terminal and removes its grants from the active view", () => {
+    const db = createDatabase();
+    try {
+      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
+      insertTask(db, { taskId: childTaskId, parentTaskId: parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
+      insertPrincipal(db);
+      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
+      db.query(`INSERT INTO ai_service_principal_status_events
+        (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
+        VALUES ('status-revoked','agent-finance-1',1,'revoked','credential_compromise','human','owner-1',?)`).run(now);
+      expect(db.query("SELECT COUNT(*) AS count FROM ai_active_delegation_grants").get())
+        .toEqual({ count: 0 });
+      expect(() => db.query(`INSERT INTO ai_service_principal_status_events
+        (event_id,principal_id,sequence,status,reason_code,actor_kind,actor_id,occurred_at)
+        VALUES ('status-reactivated','agent-finance-1',2,'active','reactivation','human','owner-1',?)`).run(now))
+        .toThrow("revoked service principal identity cannot be reactivated");
     } finally { db.close(); }
   });
 
