@@ -1074,3 +1074,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Moved owner-only historical commission preview creation into `commission.functions.ts`, retaining the legacy `commerce.functions.ts` export.
 - Preserved idempotent preview evidence recording and reconciliation checks; no receivable, collection, payable, or settlement is enabled. Status: CODED / NOT TESTED.
+
+
+## 2026-11-20 — Owner policy bounded context
+
+- Added a dedicated owner-policy API module for the project-share exception setting command, preserving the legacy commerce export and its atomic audit/version transition. Source-level checks passed; runtime validation remains pending.
