@@ -302,7 +302,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   try {
     product = await db.prepare(
       `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
-              p.currency_minor_digits,p.stock,p.canonical_product_id,
+              p.currency_minor_digits,p.stock,p.canonical_product_id,p.creation_payload_hash,
               (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
               (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
        FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
