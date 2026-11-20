@@ -1011,3 +1011,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — FX display context
 
 - Added an FX display API module for customer display-currency preferences while preserving legacy commerce exports.
+
+## 2026-11-20 — Public merchant directory
+
+- Moved public merchant directory listing into the product/store API context while preserving the legacy commerce export.
