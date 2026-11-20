@@ -45,6 +45,8 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("pending|3|0|0|order_pending|0");
     expect(harness).toContain("retriedJourneyCancellationState");
     expect(harness).toContain("cancelled|4|1|cancelled|1");
+    expect(harness).toContain("duplicateJourneyCancellation");
+    expect(harness).toContain("duplicate retry was denied");
   });
 
   test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
