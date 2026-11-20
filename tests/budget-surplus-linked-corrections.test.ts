@@ -421,6 +421,18 @@ describe("Budget Surplus linked correction ledger", () => {
       .toEqual({ amount_minor: 500 });
   });
 
+  test("cash net view ignores a terminal reversal whose amount no longer matches its approved case", () => {
+    request("cash-mismatched-reversal","cash_minor","cash-source","500","200");
+    db.query("INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES ('cash-mismatch-approval','cash-mismatched-reversal','owner','independent approval for mismatched reversal regression','cash-mismatch-approval-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-mismatch-approved','cash-mismatched-reversal','approved','owner')").run();
+    db.query("INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES ('cash-mismatch-reversal','cash-mismatched-reversal','cash_minor','cash-source','allocation-1','referral','EGP','200','cash-mismatch-reversal-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-mismatch-terminal','cash-mismatched-reversal','reversed','owner')").run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversals_immutable").run();
+    db.query("UPDATE budget_surplus_correction_reversal_entries SET amount_text='201' WHERE case_id='cash-mismatched-reversal'").run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
+      .toEqual({ amount_minor: 500 });
+  });
+
   test("TAHAWY pool cap ignores a terminal event attributed to someone other than the approver", () => {
     const full="100000000000000000000000000000000000000";
     request("tahawy-wrong-terminal-actor","tahawy","tahawy-source",full,"1");
@@ -440,6 +452,19 @@ describe("Budget Surplus linked correction ledger", () => {
     db.query("DROP TRIGGER trg_budget_surplus_correction_reversed_event_guard").run();
     db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-wrong-terminal-event','tahawy-wrong-terminal-actor','reversed','unrelated-actor')").run();
     expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-wrong-terminal-reward','allocation-1','1')").run())
+      .toThrow(/net surplus exceed the remaining allocation pool/);
+  });
+
+  test("TAHAWY pool cap ignores a terminal reversal whose amount no longer matches its approved case", () => {
+    const full="100000000000000000000000000000000000000";
+    request("tahawy-mismatched-reversal","tahawy","tahawy-source",full,"1");
+    db.query("INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES ('tahawy-mismatch-approval','tahawy-mismatched-reversal','owner','independent approval for mismatched reversal regression','tahawy-mismatch-approval-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-mismatch-approved','tahawy-mismatched-reversal','approved','owner')").run();
+    db.query("INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES ('tahawy-mismatch-reversal','tahawy-mismatched-reversal','tahawy','tahawy-source','allocation-1','association','EGP','1','tahawy-mismatch-reversal-key')").run();
+    db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('tahawy-mismatch-terminal','tahawy-mismatched-reversal','reversed','owner')").run();
+    db.query("DROP TRIGGER trg_budget_surplus_correction_reversals_immutable").run();
+    db.query("UPDATE budget_surplus_correction_reversal_entries SET amount_text='2' WHERE case_id='tahawy-mismatched-reversal'").run();
+    expect(() => db.query("INSERT INTO association_reward_tahawy (id,allocation_id,amount_tahawy) VALUES ('tahawy-mismatched-reward','allocation-1','1')").run())
       .toThrow(/net surplus exceed the remaining allocation pool/);
   });
 });
