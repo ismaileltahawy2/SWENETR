@@ -10,6 +10,7 @@ import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfill
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
+import { buildReferralCommissionReserveStatements } from "../commerce/referral-commission-reserve-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -990,12 +991,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       statements.splice(1, 0, ...horizontalEligibilityDecisionStatements);
       // Preserve exact TAHAWY pools in the same atomic transaction as the order and allocation.
       statements.splice(1 + horizontalEligibilityDecisionStatements.length, 0, ...componentAccrualStatements);
-      if (referralShareMinor > 0) {
-        // The two 20% mechanisms are distinct. A missing registration code does not
-        // prove that no merchant reroute occurred, so keep the combined 40% in review
-        // until both attribution paths are independently verified and reconciled.
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,referralShareMinor,allocationId));
-      }
+      // Keep both referral mechanisms held until their attribution paths are
+      // independently verified and reconciled; the writer only prepares SQL.
+      statements.push(...buildReferralCommissionReserveStatements({
+        db: db as never,
+        allocationId,
+        referralShareMinor,
+        createId: uuid,
+      }));
       const associationRewardStatementPlan = buildAssociationRewardStatementPlan({
         db: db as never,
         allocationId,
