@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const referralSettlementMigration = readFileSync(new URL("../migrations/0122_referral_reserve_reclassification_ledger.sql", import.meta.url), "utf8");
 
-function createReader(result: { id: string } | null) {
+function createReader(result: { id: string; allocation_id: string } | null) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
   const db = {
     prepare(sql: string) {
@@ -45,10 +45,10 @@ const input = {
 };
 
 test("fulfilled replay reader binds the complete immutable allocation and TAHAWY snapshot", async () => {
-  const { db, calls } = createReader({ id: input.orderId });
+  const { db, calls } = createReader({ id: input.orderId, allocation_id: "allocation-replay" });
   const result = await loadFulfilledOrderReplayIntegrity(db, input);
 
-  expect(result).toEqual({ id: input.orderId });
+  expect(result).toEqual({ id: input.orderId, allocation_id: "allocation-replay" });
   expect(calls).toHaveLength(1);
   expect(calls[0]?.values).toEqual([
     input.orderId,
@@ -81,7 +81,7 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
   await loadFulfilledOrderReplayIntegrity(db, input);
   const sql = calls[0]?.sql ?? "";
 
-  expect(sql.trimStart().startsWith("SELECT o.id")).toBe(true);
+  expect(sql.trimStart().startsWith("SELECT o.id,a.id AS allocation_id")).toBe(true);
   expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE|REPLACE)\b/i);
 
   for (const fragment of [
