@@ -1066,3 +1066,8 @@ Candidate submission, reviewer authorization, and independent adjudication now r
 ## 48. Latest-adjudication disposition scope
 
 Case-state projection now exposes a disposition only when its `adjudication_id` equals the latest adjudication for that candidate. A fresh adjudication cannot inherit stale closure/referral status. Static test added, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 49. Confirmed duplicate listing admission boundary
+
+Migration `0219` blocks NEW product insertion and identity reassignment to either side of a pair whose latest adjudication is `duplicate_confirmed`. Existing listings, orders, routes, commission entries, and snapshots are not rewritten or disabled. Admin impact queue reports the admission state for both identities. This is not a merge and has no automatic release. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
