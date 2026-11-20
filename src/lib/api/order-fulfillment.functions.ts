@@ -9,6 +9,7 @@ import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillme
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
+import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -799,23 +800,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),
         ).first<{id:string}>();
         if (replay?.id === order.id) {
-          const [associationRewards, associationSurplus, associationMinorRewards] = await Promise.all([
-            db.prepare("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
-              .bind(order.id).all<{order_id:string;merchant_id:string;matched_product_id:string;amount_tahawy:string;currency:string;rule_version:string;status:string}>(),
-            db.prepare("SELECT amount_tahawy,currency,reason,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'")
-              .bind(order.id).all<{amount_tahawy:string;currency:string;reason:string;idempotency_key:string}>(),
-            db.prepare("SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
-              .bind(order.id).all<{merchant_id:string;matched_product_id:string}>(),
-          ]);
+          const associationReplayRows = await loadAssociationRewardReplayRows(db as never, order.id);
           const associationDistributionValid = isAssociationRewardReplayDistributionValid({
             orderId: order.id,
             allocationId: replay.id,
             currency: order.currency,
             ruleVersion: expected.ruleVersion,
             associationTahawy: expectedTahawy.associationTahawy,
-            rewardRows: associationRewards.results ?? [],
-            surplusRows: associationSurplus.results ?? [],
-            minorRewardRows: associationMinorRewards.results ?? [],
+            ...associationReplayRows,
           });
           if (associationDistributionValid) {
             return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وتوزيع الجمعية وسجل التدقيق. لم تُنشأ قيود جديدة." };
