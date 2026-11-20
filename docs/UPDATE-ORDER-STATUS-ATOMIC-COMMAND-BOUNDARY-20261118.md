@@ -435,3 +435,10 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added `tests/association-reward-replay-validator.test.ts` for empty Association replay footprints, equal held TAHAWY rewards with the exact fractional-remainder ledger entry, mismatched minor-unit/TAHAWY recipient identities, and tampered remainder or reward status.
 - These tests cover the pure replay decision/validation layer only. They do not replace the coordinator's persisted SQL integrity query, V3 enrollment/evidence checks, or populated-D1 replay integration tests.
 - Static source assertions passed for test presence, required regression cases, and inclusion under the existing `bun test tests/*.test.ts` script. Bun execution, TypeScript compilation, lint, and D1 integration remain unexecuted in this environment.
+
+## 45. Fulfilled-order replay coordinator boundary — 2026-11-20
+
+- Added `tests/fulfilled-order-replay-coordinator-boundary.test.ts` to lock the coordinator's existing completed-order retry branch as read-only.
+- The source-contract test asserts that the `fulfilled` branch contains no `db.batch`, statement `.run()`, SQL `INSERT`, order `UPDATE`, or UUID creation; it also requires the persisted allocation/integrity readers and Association replay validator to run before a successful replay response.
+- A second assertion fixes the control-flow boundary: new allocation identity generation and atomic batch execution must remain after the completed-order replay branch. This guards against accidentally sending an already-fulfilled retry through the new-fulfillment writer path.
+- Static source assertions passed for all ten coordinator-boundary checks, and the existing Bun test glob includes the new file. This is a source-contract regression guard, not an executed coordinator/D1 integration test; Bun runtime, TypeScript, lint, and database integration remain unverified here.
