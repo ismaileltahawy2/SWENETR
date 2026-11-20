@@ -17,3 +17,41 @@ WHEN NEW.entry_kind='claim'
 BEGIN
   SELECT RAISE(ABORT,'TAHAWY-only aggregation claim requires an allocation with no referral cash reserve');
 END;
+
+-- Close the opposite ordering/race: once a TAHAWY-only source has been claimed,
+-- the same allocation must not later acquire a referral cash reserve.
+CREATE TRIGGER trg_commission_reserve_no_cashless_tahawy_claim
+BEFORE INSERT ON commission_reserves
+WHEN NEW.bucket_key='referral'
+ AND EXISTS (
+   SELECT 1
+   FROM tahawy_aggregation_book_entries b
+   JOIN commission_referral_v3_tahawy_only_settlement_lines l
+     ON l.id=b.source_entitlement_id
+   JOIN commission_referral_v3_tahawy_only_settlements s
+     ON s.id=l.settlement_id
+   WHERE b.entry_kind='claim'
+     AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND s.allocation_id=NEW.allocation_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'referral cash reserve cannot be added to an allocation with a TAHAWY-only aggregation claim');
+END;
+
+CREATE TRIGGER trg_commission_reserve_update_no_cashless_tahawy_claim
+BEFORE UPDATE OF allocation_id,bucket_key ON commission_reserves
+WHEN NEW.bucket_key='referral'
+ AND EXISTS (
+   SELECT 1
+   FROM tahawy_aggregation_book_entries b
+   JOIN commission_referral_v3_tahawy_only_settlement_lines l
+     ON l.id=b.source_entitlement_id
+   JOIN commission_referral_v3_tahawy_only_settlements s
+     ON s.id=l.settlement_id
+   WHERE b.entry_kind='claim'
+     AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND s.allocation_id=NEW.allocation_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'referral cash reserve cannot be assigned to an allocation with a TAHAWY-only aggregation claim');
+END;
