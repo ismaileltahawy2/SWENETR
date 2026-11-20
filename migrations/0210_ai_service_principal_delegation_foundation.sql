@@ -241,7 +241,7 @@ AND NOT EXISTS (
       SELECT 1 FROM ancestors a
       WHERE julianday(NEW.issued_at)>=julianday(a.expires_at)
          OR EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.grant_id=a.grant_id)
-         OR NOT EXISTS (SELECT 1 FROM ai_active_service_principals active WHERE active.principal_id=a.subject_principal_id)
+         OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events active WHERE active.principal_id=a.subject_principal_id AND active.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.subject_principal_id) AND active.status='active')
     )
     AND parent.child_task_id=NEW.parent_task_id
     AND parent.mode=NEW.mode
