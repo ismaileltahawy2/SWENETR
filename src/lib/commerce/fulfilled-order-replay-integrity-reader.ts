@@ -28,7 +28,7 @@ export type FulfilledOrderReplayIntegrityInput = {
 };
 
 const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
-          SELECT o.id
+          SELECT o.id,a.id AS allocation_id
           FROM orders o
           JOIN commission_allocations a ON a.order_id=o.id
           JOIN order_events e ON e.order_id=o.id AND e.event_type='commission_allocated'
@@ -156,7 +156,7 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
 export async function loadFulfilledOrderReplayIntegrity(
   db: FulfilledOrderReplayReader,
   input: FulfilledOrderReplayIntegrityInput,
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; allocation_id: string } | null> {
   return db.prepare(FULFILLED_ORDER_REPLAY_INTEGRITY_SQL).bind(
     input.orderId,
     input.merchantId,
@@ -180,5 +180,5 @@ export async function loadFulfilledOrderReplayIntegrity(
     input.referralTreeTahawy,
     input.transactionReferralTahawy,
     input.associationTahawy,
-  ).first<{ id: string }>();
+  ).first<{ id: string; allocation_id: string }>();
 }
