@@ -4,6 +4,15 @@ const source = await Bun.file(
   new URL("../src/lib/api/tahawy.functions.ts", import.meta.url),
 ).text();
 
+
+function queueHandler() {
+  const start = source.indexOf("export const getOwnerTahawyAggregationCompensationQueue");
+  const end = source.indexOf("export const requestMyTahawyAggregationCompensation", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  return source.slice(start, end);
+}
+
 function requestHandler() {
   const start = source.indexOf("export const requestMyTahawyAggregationCompensation");
   const end = source.indexOf("export const approveOwnerTahawyAggregationCompensation", start);
@@ -51,4 +60,27 @@ test("cashless compensation returns only the exact TAHAWY source pool and never 
   expect(handler).toContain("payoutEnabled:false as const");
   expect(handler).toContain("liveCurrencyMoved:false as const");
   expect(handler).toContain("swenetrIssuanceEnabled:false as const");
+});
+
+
+test("owner compensation queue is read-only and revalidates every pending evidence snapshot", () => {
+  const handler = queueHandler();
+  expect(handler).toContain("canReadBudgetSurplus(actor.id,ownerId)");
+  expect(handler).toContain("NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals");
+  expect(handler).toContain("loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id)");
+  expect(handler).toContain("current.snapshotJson!==row.evidence_snapshot_json");
+  expect(handler).toContain("current.snapshotSha256!==row.evidence_snapshot_sha256");
+  expect(handler).toContain("reviewOnly:true as const");
+  expect(handler).toContain("reversalCreated:false as const");
+  expect(handler).not.toContain("INSERT INTO");
+  expect(handler).not.toContain("UPDATE ");
+});
+
+test("owner compensation approval requires a reason and typed confirmation and binds replay to both", () => {
+  const handler = approvalHandler();
+  expect(handler).toContain('approvalReason:z.string().trim().min(10).max(500)');
+  expect(handler).toContain('confirmationPhrase:z.literal("اعتماد تعويض تجميع الطحاوي")');
+  expect(handler).toContain("approvalReason:data.approvalReason");
+  expect(handler).toContain("completed.approval_reason===data.approvalReason");
+  expect(handler).toContain("completed.evidence_snapshot_sha256===existingApproval.evidence_snapshot_sha256");
 });
