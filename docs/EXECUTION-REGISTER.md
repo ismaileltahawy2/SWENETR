@@ -1688,3 +1688,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added static tests and a SQLite migration-chain scenario covering duplicate confirmation, new-listing rejection, historical listing preservation, and reopening after a later independent not_duplicate adjudication.
 - All tests are authored but NOT EXECUTED in this session. D1 migration runtime NOT VERIFIED. Exact-head CircleCI remains pending; no GitHub Actions workflow run is associated with the current head.
 - Open: no automatic identity merge or historical rewrite; financial correction/settlement remains separate and requires its own evidence and approval; G-04 and G-07 remain OPEN. No merge, deployment, or public release.
+
+
+### Association financial hold for confirmed duplicate identities — 2026-11-20
+
+- Updated fulfillment allocation to resolve the latest independent identity adjudication before discovering Association beneficiaries. Confirmed duplicate identities produce no Association candidates and remain held for review.
+- Added migration 0222 guards for both Association reward ledgers and both Association surplus ledgers. Existing financial facts are untouched.
+- Fixed TAHAWY no-eligible surplus reason to `confirmed_unearned`, which is permitted by the existing TAHAWY surplus schema; suppresses that posting whenever identity requires review.
+- Added a SQLite migration-chain test for blocking new live-currency rewards and Association surplus after duplicate confirmation while retaining an older held reward unchanged, plus static TAHAWY and fulfillment contract tests.
+- Tests authored, NOT EXECUTED; D1 runtime NOT VERIFIED; CircleCI pending. No merge, payout, reserve release, historical correction or deployment.
