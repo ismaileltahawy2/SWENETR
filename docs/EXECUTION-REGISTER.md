@@ -7160,3 +7160,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extracted authenticated notification listing and read acknowledgement into `src/lib/api/notification.functions.ts`, preserving commerce compatibility exports.
 - Preserved user scoping and the existing read update behavior.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — FX display preference API
+
+- Extracted customer display-currency preference read/write operations into `src/lib/api/fx-display.functions.ts`, retaining compatibility exports.
+- Preserved customer authorization, currency allow-list validation and private response cache policy.
+- Commission reporting and order currency snapshots remain outside the FX display context.
+- Classification: CODED / NOT TESTED.
