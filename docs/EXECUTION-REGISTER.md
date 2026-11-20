@@ -7182,3 +7182,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extracted public message intake into `public-message.functions.ts`, preserving shared IP rate limiting.
 - Retained legacy commerce compatibility exports for all moved operations.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Budget Surplus and TAHAWY API boundaries
+
+- Added `budget-surplus.functions.ts` for the authenticated correction-request listing and owner-only legacy commission snapshot gap preview.
+- Added `tahawy.functions.ts` for the authenticated TAHAWY aggregation ledger status view.
+- Preserved the legacy `commerce.functions.ts` exports.
+- Classification: CODED / NOT TESTED; read-only paths only, no ledger mutations.
