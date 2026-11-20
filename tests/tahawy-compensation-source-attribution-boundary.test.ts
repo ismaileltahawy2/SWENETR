@@ -14,9 +14,9 @@ function compensationSourceLoader() {
 
 test("both cash-backed and cashless compensation snapshots bind the original V3 settlement preparer", () => {
   const loader = compensationSourceLoader();
-  expect((loader.match(/s\\.prepared_by_user_id AS settlement_prepared_by_user_id/g) ?? []).length).toBe(2);
-  expect((loader.match(/settlement_prepared_by_user_id:string\\|null/g) ?? []).length).toBe(2);
-  expect((loader.match(/preparedByUserId:row\\.settlement_prepared_by_user_id/g) ?? []).length).toBe(2);
+  expect((loader.match(/s\.prepared_by_user_id AS settlement_prepared_by_user_id/g) ?? []).length).toBe(2);
+  expect((loader.match(/settlement_prepared_by_user_id:string\|null/g) ?? []).length).toBe(2);
+  expect((loader.match(/preparedByUserId:row\.settlement_prepared_by_user_id/g) ?? []).length).toBe(2);
 });
 
 test("historical settlements with unrecoverable preparer identity remain auditable without invented attribution", () => {
