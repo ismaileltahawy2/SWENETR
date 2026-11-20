@@ -7583,3 +7583,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added repository migration regressions for unverified identity, missing canonical identity, verified status with a blank timestamp, fully verified identity rejection, immutable facts, and reverse-order mutual exclusion.
 - [ ] This isolated simulation does not replace the repository Bun migration suite or populated D1 integration tests; those remain pending.
 - **Status:** ISOLATED SQLITE REVIEW-HOLD SIMULATION PASSED / PROJECT RUNTIME NOT VERIFIED.
+
+## 2026-11-20 — Missing canonical identity replay evidence
+
+- [x] Corrected replay validation for an Association TAHAWY review hold when the order has a canonical identity reference but the identity row/evidence is absent (`identity_verification_status=NULL`, `identity_verified_at=NULL`). The absence remains a review state; it is not treated as verified.
+- [x] Added a regression requiring the explicit held reserve and review-hold record for this case.
+- [ ] Run the focused Bun replay suite and the full CircleCI workflow; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No existing review holds, reserves, or ledger records were rewritten.
