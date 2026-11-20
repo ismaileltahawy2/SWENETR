@@ -387,3 +387,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the original behavior of retaining the base vertical and horizontal source pools in the fulfillment allocation while V3 evidence-driven transfers remain a settlement responsibility.
 - The coordinator still owns the feature-flag read, V2 evidence preparation, subsequent fulfillment plan, statement ordering, and the single atomic D1 batch. No database writes moved into the new helper.
 - No commission percentages, referral weighting, eligibility thresholds, settlement, reserve, or payout policy changed. This extraction has source-level verification only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 40. V3 preflight handoff integrity correction — 2026-11-20
+
+- Updated `referral-v3-fulfillment-allocation-preparer.ts` to return the exact three verified preflight results alongside the prepared allocation snapshots.
+- Updated the order coordinator to pass those same preflight objects into `buildReferralV3FulfillmentBatchPlan`, rather than referring to a removed local variable or allowing the batch planner to reload the evidence independently.
+- Added an explicit fail-closed guard if the V3 batch path is reached without the preflight result. This prevents an accidental second read path and ensures the batch plan consumes the evidence that passed the coordinator's authoritative-completeness checks.
+- This fixes an integration defect in the preceding extraction: the coordinator's old preflight variable had been removed while its downstream reference remained. No commission, eligibility, source-pool, ledger, or settlement policy changed.
+- Source assertions verify the handoff and fail-closed behavior. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
