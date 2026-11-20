@@ -2,8 +2,8 @@
 -- Reviewer authority is derived from the latest event; no implicit/default reviewers exist.
 CREATE TABLE IF NOT EXISTS canonical_identity_reviewer_authorization_events (
   id TEXT PRIMARY KEY NOT NULL,
-  reviewer_user_id TEXT NOT NULL,
-  actor_admin_user_id TEXT NOT NULL,
+  reviewer_user_id TEXT NOT NULL REFERENCES users(id),
+  actor_admin_user_id TEXT NOT NULL REFERENCES users(id),
   action TEXT NOT NULL CHECK(action IN ('grant','revoke')),
   reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 10 AND 1000),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
