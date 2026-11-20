@@ -1056,3 +1056,8 @@ The duplicate impact queue now includes the latest separate disposition and aggr
 ## 46. Duplicate disposition idempotency
 
 A unique index enforces one immutable disposition per adjudication. API retries resolve through exact first-primary readback; identical retries are idempotent, while conflicting payloads cannot overwrite the original record. Changed disposition requires a new adjudication. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 47. Duplicate-review write-path reconciliation
+
+Candidate submission, reviewer authorization, and independent adjudication now reconcile ambiguous insert acknowledgements by exact first-primary readback. Existing immutable evidence is never overwritten; mismatched or unconfirmed records fail closed. Static assertions added; tests NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
