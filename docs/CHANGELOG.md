@@ -889,3 +889,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Source changes are committed; the Worker/RPC harness and Bun/D1 runtime remain unexecuted. No runtime pass is claimed.
 
 - Follow-up tightened the requester status CASE to require the exact-match reversal row itself before reporting `reversed`; event presence alone is insufficient. Runtime verification remains pending.
+
+
+## 2026-11-20 — Owner TAHAWY net ledger exact reversal linkage
+
+- Hardened the owner-side TAHAWY net query to count a reversal only when its full source identity and exact amount match the correction case, in addition to the independent approver's terminal event.
+- Static source change only; runtime Bun/D1/Worker verification remains pending.
