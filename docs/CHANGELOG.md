@@ -1134,3 +1134,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Follow-up verification note: 15/15 focused source-contract checks passed; 7/7 isolated SQLite trigger micro-cases passed (missing/short reason, wrong approver, wrong digest, mismatched completion reason/digest, and valid lifecycle). The Bun-authored regression suite itself has NOT been executed.
 
 - Follow-up hardening: migration 0264 now binds the completed event to the exact reversal row and exact complete set of source-return row IDs. Ten isolated SQLite trigger micro-cases passed (eight rejected invalid states, two accepted valid lifecycle events); Bun and full migration-chain tests remain unexecuted.
+
+- Owner UI retry safety: an ambiguous approval response now locks the action until a fresh successful queue read; the same idempotency key and approval reason are retained for any permitted retry.
