@@ -438,3 +438,8 @@ Added `migrations/0216_canonical_identity_duplicate_disposition_governance.sql`,
 - Case-state view exposes the latest disposition; it does not execute it.
 
 **Hard boundary:** no identity merge, canonical-key rewrite, product/order reassignment, route rewrite, commission rewrite, or historical snapshot mutation. A migration referral is only a governance hand-off requiring a separately reviewed migration. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
+
+
+## 36. Unified duplicate-case workflow read model (2026-11-20)
+
+Extended `getCanonicalProductIdentityDuplicateImpactQueue` to join `canonical_product_identity_duplicate_case_state` and expose the latest independent disposition alongside identity impact and adjudication evidence. Summary now distinguishes awaiting adjudication, awaiting disposition, and referrals requiring a separately reviewed migration. The bounded 100-row limit and PII exclusions remain. This remains a read-only projection; no case disposition triggers data migration or identity merge. Test assertion added to `canonical-identity-duplicate-impact-inventory.test.ts`; test NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
