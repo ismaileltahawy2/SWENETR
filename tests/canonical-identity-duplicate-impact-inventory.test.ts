@@ -64,6 +64,20 @@ test("review queue returns financial impact for both identities", () => {
 });
 
 
+test("financial impact never adds minor-unit amounts across different currencies", () => {
+  const migration = readFileSync(
+    join(import.meta.dir, "../migrations/0224_canonical_identity_duplicate_financial_currency_scope.sql"),
+    "utf8",
+  );
+  expect(migration).toContain("canonical_product_identity_duplicate_financial_currency_scope");
+  expect(migration).toContain("COUNT(DISTINCT a.currency) AS currency_count");
+  expect(migration).toContain("group_concat(DISTINCT a.currency) AS currencies");
+  expect(handler).toContain("identity_a_financial_currency_count");
+  expect(handler).toContain("identity_b_financial_currency_count");
+  expect(handler).toContain("CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.gross_minor_total END");
+  expect(handler).toContain("CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.gross_minor_total END");
+});
+
 test("financial impact labels overlapping identity cases to prevent cross-case double counting", () => {
   const overlap = readFileSync(
     join(import.meta.dir, "../migrations/0223_canonical_identity_duplicate_financial_overlap_count.sql"),
