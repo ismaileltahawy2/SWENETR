@@ -519,7 +519,7 @@ function DeveloperBudgetSurplusPage() {
         ) : !tahawyCompensationQueue.ok ? (
           <p role="alert">{tahawyCompensationQueue.message}</p>
         ) : tahawyCompensationQueue.cases.length === 0 ? (
-          <p>لا توجد طلبات تعويض مفتوحة ضمن أحدث {tahawyCompensationQueue.limit} طلبًا.</p>
+          <p>لا توجد طلبات تعويض مفتوحة ضمن أقدم {tahawyCompensationQueue.limit} طلبًا.</p>
         ) : (
           <div className="sw-owner-policy-audit">
             {tahawyCompensationQueue.cases.map((item) => (
