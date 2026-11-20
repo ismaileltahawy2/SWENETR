@@ -36,3 +36,15 @@ test("admin impact queue exposes both identities' new-listing admission state", 
   expect(handler).toContain("identity_a_new_listing_allowed");
   expect(handler).toContain("identity_b_new_listing_allowed");
 });
+
+test("confirmed duplicate identities cannot seed new stockout route records", () => {
+  const routeHold = readFileSync(
+    join(import.meta.dir, "../migrations/0220_canonical_identity_duplicate_stockout_route_hold.sql"),
+    "utf8",
+  );
+  expect(routeHold).toContain("BEFORE INSERT ON stockout_referral_routes");
+  expect(routeHold).toContain("BEFORE INSERT ON stockout_route_chains");
+  expect(routeHold).toContain("BEFORE INSERT ON stockout_route_hops");
+  expect(routeHold).toContain("canonical_product_identity_listing_admission");
+  expect(routeHold).not.toMatch(/\bUPDATE\s+(?:stockout_referral_routes|stockout_route_chains|stockout_route_hops|orders)\b/i);
+});
