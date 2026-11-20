@@ -99,6 +99,19 @@ test("accepts a TAHAWY beneficiary whose minor-unit reward rounded down to zero"
   })).toBe(true);
 });
 
+test("rejects a TAHAWY recipient whose immutable snapshot records zero stock", () => {
+  const invalidSnapshot = JSON.parse(validSnapshot()) as Record<string, unknown>;
+  invalidSnapshot.stockAtEligibility = 0;
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: JSON.stringify(invalidSnapshot) },
+    ],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(false);
+});
+
 test("rejects a TAHAWY recipient whose immutable eligibility snapshot does not prove the three-sale threshold", () => {
   const invalidSnapshot = JSON.stringify({
     canonicalProductId: base.canonicalProductId,
