@@ -48,7 +48,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
   if (!Number.isSafeInteger(input.associationPoolMinor) || input.associationPoolMinor < 0) return false;
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const heldReserveRows = input.heldReserveRows ?? [];
-  const reserveAmount = heldReserveRows[0]?.amount_minor;
+  const reserveAmount = heldReserveRows[0]?.amount_minor ?? -1;
   const validHeldReserve = heldReserveRows.length === 1
     && Number.isSafeInteger(reserveAmount)
     && reserveAmount >= 0
