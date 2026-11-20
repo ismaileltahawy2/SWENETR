@@ -7,6 +7,7 @@ import { digestHex } from "../server/request-security.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
+import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -975,17 +976,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             "horizontal-referral-eligibility:"+order.id+":"+decision.merchantId,
           ),
       );
-      const componentAccrualStatements = [
-        ["project", fulfillmentTahawyAllocation.projectTahawy],
-        ["referral_tree", fulfillmentTahawyAllocation.referralTreeTahawy],
-        ["transaction_referral", fulfillmentTahawyAllocation.transactionReferralTahawy],
-        ["association", fulfillmentTahawyAllocation.associationTahawy],
-      ].map(([componentKey, amountTahawy]) => db.prepare(
-        "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) SELECT ?,?,?,?,?,?,?,'held',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)"
-      ).bind(
-        uuid(), allocationId, order.id, componentKey as string, (amountTahawy as bigint).toString(),
-        order.currency, allocation.ruleVersion, "commission:" + allocationId + ":" + componentKey, allocationId
-      ));
+      const componentAccrualStatements = buildCommissionComponentAccrualStatements({
+        db: db as never,
+        allocationId,
+        orderId: order.id,
+        currency: order.currency,
+        ruleVersion: allocation.ruleVersion,
+        createId: uuid,
+        components: [
+          { componentKey: "project", amountTahawy: fulfillmentTahawyAllocation.projectTahawy },
+          { componentKey: "referral_tree", amountTahawy: fulfillmentTahawyAllocation.referralTreeTahawy },
+          { componentKey: "transaction_referral", amountTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy },
+          { componentKey: "association", amountTahawy: fulfillmentTahawyAllocation.associationTahawy },
+        ],
+      });
       // Persist per-merchant eligibility decisions before the fulfillment transition.
       // The database rechecks sales, aggregate stock, open episode and remaining allowance.
       statements.splice(1, 0, ...horizontalEligibilityDecisionStatements);
