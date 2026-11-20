@@ -1697,3 +1697,6 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Fixed TAHAWY no-eligible surplus reason to `confirmed_unearned`, which is permitted by the existing TAHAWY surplus schema; suppresses that posting whenever identity requires review.
 - Added a SQLite migration-chain test for blocking new live-currency rewards and Association surplus after duplicate confirmation while retaining an older held reward unchanged, plus static TAHAWY and fulfillment contract tests.
 - Tests authored, NOT EXECUTED; D1 runtime NOT VERIFIED; CircleCI pending. No merge, payout, reserve release, historical correction or deployment.
+
+
+- Outcome refinement: both `duplicate_confirmed` and `insufficient_evidence` now hold Association rewards and both Association surplus ledgers; only a latest `not_duplicate` adjudication clears this review hold while canonical verification remains valid. Listing admission remains specifically blocked for confirmed duplicates.
