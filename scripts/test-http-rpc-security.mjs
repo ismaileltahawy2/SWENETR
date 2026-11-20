@@ -242,6 +242,12 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-cancel-event-failure','rpc-product-cancel-event-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',2,1000,2000,2000,'EGP','accepted','pending');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-cancel-concurrent','rpc-merchant-a','RPC concurrent cancellation fixture',1000,'EGP',2,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-cancel-concurrent','rpc-product-cancel-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill';
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
@@ -1905,6 +1911,25 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Cancellation batch failure left a partial status, stock, event or allocation write: " + cancellationRollbackState);
   }
   console.log("[http-rpc-security] forced cancellation audit failure rolled back status and stock atomically.");
+
+  // Two simultaneous retries must still produce exactly one terminal winner,
+  // one stock restoration and one cancellation event.
+  const concurrentCancellations = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-cancel-concurrent", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-cancel-concurrent", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const concurrentCancelErrors = concurrentCancellations.filter((attempt) => attempt.status === "rejected").map((attempt) => String(attempt.reason));
+  if (concurrentCancelErrors.length) throw new Error("Concurrent cancellation requests failed at transport: " + JSON.stringify(concurrentCancelErrors));
+  const concurrentCancelResults = concurrentCancellations.map((attempt) => attempt.value);
+  if (concurrentCancelResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
+    throw new Error("Concurrent cancellation returned an unexpected HTTP/RPC result: " + JSON.stringify(concurrentCancelResults.map((result) => ({ status: result.response.status, ok: result.okValue, body: result.body.slice(0, 700) }))));
+  }
+  const concurrentCancelWinners = concurrentCancelResults.filter((result) => result.okValue?.s === 2).length;
+  const concurrentCancelState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel-concurrent') AS state FROM orders WHERE id='rpc-order-cancel-concurrent';"]);
+  if (concurrentCancelWinners !== 1 || !concurrentCancelState.includes("cancelled|1|3|0")) {
+    throw new Error("Concurrent cancellation did not preserve one winner, one stock restore and one event: winners=" + concurrentCancelWinners + "; state=" + concurrentCancelState);
+  }
+  console.log("[http-rpc-security] concurrent duplicate cancellation preserved one terminal winner and one stock restoration.");
 
   // Drop the HTTP response after the Worker has committed fulfillment. The
   // same request must then reconcile the committed allocation and terminal
