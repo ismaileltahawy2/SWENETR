@@ -91,6 +91,12 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
     "cr.amount_minor<>a.referral_share_minor",
     "cr.reason<>'held_for_review'",
     "s.status<>'committed'",
+    "length(trim(s.idempotency_key))=0",
+    "length(trim(s.attribution_snapshot))=0",
+    "length(trim(rc.idempotency_key))=0",
+    "length(trim(rc.destination_id))=0",
+    "rc.component_key='referral_tree' AND rc.destination_kind IN ('referral_tree_reward','budget_surplus')",
+
     "s.currency<>a.currency",
     "s.allocation_id<>a.id",
     "rc.reserve_id<>s.reserve_id",
