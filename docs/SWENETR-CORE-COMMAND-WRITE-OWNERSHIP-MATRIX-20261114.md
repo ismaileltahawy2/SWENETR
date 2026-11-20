@@ -1009,3 +1009,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - No identity merge, product/order reassignment, route rewrite, or historical snapshot mutation is permitted by this layer.
 
 **Not enabled:** no adjudication API/UI. A single configured administrator is not a valid independent-review model. Multi-reviewer authorization and lifecycle remain a prerequisite. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED. G-04 remains OPEN.
+
+
+## 42. Independent reviewer authorization and adjudication API
+
+**Source ref:** `migrations/0214_canonical_identity_reviewer_authorization.sql`; `src/lib/api/commerce.functions.ts:setCanonicalIdentityReviewerAuthorization`; `src/lib/api/commerce.functions.ts:adjudicateCanonicalProductIdentityDuplicate`; `tests/canonical-identity-reviewer-authorization.test.ts`.
+
+- Owner-admin only: append reviewer grant/revoke; self-grant prohibited.
+- Active authority is derived from the latest append event using row insertion order, not coarse timestamps.
+- DB trigger requires an active grant at adjudication insert; submitter cannot adjudicate own candidate.
+- Decisions and rationales are append-only and read back; no product/order/identity merge or reassignment.
+
+**Verification:** static tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Reviewer provisioning is explicit; G-04 remains OPEN.
