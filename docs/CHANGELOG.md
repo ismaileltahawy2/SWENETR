@@ -1038,3 +1038,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Moved the read-only `getPublicStats` endpoint into `src/lib/api/public-stats.functions.ts`; `commerce.functions.ts` retains a compatibility re-export for existing consumers.
 - Preserved the aggregate-only query (registration, active product, order, and fulfilled-order counts). No row-level personal data is returned and no business or financial state is mutated.
 - Source-level extraction only; TypeScript/Bun/Worker/D1 runtime validation remains pending.
+
+
+## 2026-11-20 — Atomic order cancellation command extraction
+
+- Moved the merchant cancellation batch from the mixed `updateOrderStatus` handler into `src/lib/api/order-cancellation.functions.ts`.
+- Preserved the guarded order transition, one-time stock restoration, cancellation event, stockout journey cancellation event, and rollback sentinel in the same D1 batch. The command returns distinct committed / guarded-no-op / batch-failure outcomes so the legacy endpoint keeps its response semantics.
+- Fulfillment and commission/referral settlement remain in the existing orchestrator; they were deliberately not moved across the financial atomicity boundary.
+- Status: CODED / NOT TESTED. TypeScript, Bun, Worker/D1 runtime and CI acceptance remain outstanding. No order, inventory, ledger, or balance data was changed by this source edit.
