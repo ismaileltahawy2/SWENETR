@@ -396,7 +396,7 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
       ) VALUES (
         'association-floor-remainder', 'association-allocation', 'association', '1',
-        'EGP', 'fractional_settlement_remainder', 'budget-surplus-tahawy:association-allocation:floor-remainder'
+        'EGP', 'fractional_settlement_remainder', 'budget-surplus-tahawy:association-allocation:association-floor-remainder'
       )
     `).run();
 
@@ -414,6 +414,20 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
     expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
       .toEqual({ amount_tahawy: "1" });
+
+    // A second disposition for the same allocation/component/reason is not a retry;
+    // the immutable unique key must reject it even if the caller changes its key.
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-floor-remainder-duplicate', 'association-allocation', 'association', '1',
+        'EGP', 'fractional_settlement_remainder',
+        'budget-surplus-tahawy:association-allocation:association-floor-remainder-retry'
+      )
+    `).run()).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation' AND component_key='association' AND reason='fractional_settlement_remainder'").get())
+      .toEqual({ count: 1 });
   });
 });
 
