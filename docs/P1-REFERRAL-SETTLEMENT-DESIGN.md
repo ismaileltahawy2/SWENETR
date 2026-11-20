@@ -1040,3 +1040,7 @@ A further source inspection found that the cashless compensation evidence object
 ## 64. Complete owner review source identifiers (2026-11-20)
 
 The owner compensation queue now returns and revalidates the exact cash reserve ID (nullable only for cashless TAHAWY-only settlements), alongside the claim entry, source entitlement, settlement, enrollment, hold and hold-line IDs. The review surface displays these identifiers and labels the cash mechanism separately from the TAHAWY mechanism. Cashless claims explicitly show that no cash counterpart exists rather than presenting a misleading zero-value cash leg.
+
+## 65. TAHAWY-only claim/compensation eligibility parity (2026-11-20)
+
+The claim path and compensation path must agree that a TAHAWY-only V3 allocation is genuinely cashless. Previously, the compensation source loader rejected a TAHAWY-only claim if a referral cash reserve existed for the same allocation, while the claim writer did not apply the same exclusion. That could create a validly claimed source that the compensation workflow would later refuse to reverse and return. Migration 0265 now blocks such claims at the database boundary, and the authenticated claim query applies the same referral-reserve exclusion before attempting the insert. The exclusion is scoped to `bucket_key='referral'` for the exact allocation; unrelated reserve buckets do not invalidate a cashless TAHAWY source. The new regression covers both rejection when the referral reserve exists and acceptance when it does not.
