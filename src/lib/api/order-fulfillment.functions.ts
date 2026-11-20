@@ -11,6 +11,7 @@ import { loadAssociationFulfillmentCandidates } from "../commerce/association-fu
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
 import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
+import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-replay-allocation-reader";
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
@@ -638,14 +639,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // facts; never recreate or mutate any ledger entry on this replay path.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
-        const replayAllocation = await db.prepare(
-          "SELECT id,referral_channel_rule_version,referral_tree_rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE order_id=?",
-        ).bind(order.id).first<{
-          id:string;referral_channel_rule_version:string;referral_tree_rule_version:RegistrationTreeRuleVersion;
-          referral_tree_share_minor:number;transaction_referral_share_minor:number;
-          referral_tree_share_tahawy:string;transaction_referral_share_tahawy:string;
-          horizontal_referral_rule_version:string|null;horizontal_referral_eligibility_snapshot_sha256:string|null;
-        }>();
+        const replayAllocation = await loadFulfilledOrderReplayAllocation(db as never, order.id);
         if (!replayAllocation || ![
           REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
         ].includes(replayAllocation.referral_channel_rule_version)
