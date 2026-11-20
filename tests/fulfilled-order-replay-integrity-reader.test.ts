@@ -91,6 +91,12 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
     "cr.amount_minor<>a.referral_share_minor",
     "cr.reason<>'held_for_review'",
     "s.status<>'committed'",
+    "s.currency<>a.currency",
+    "s.allocation_id<>a.id",
+    "rc.reserve_id<>s.reserve_id",
+    "rc.currency<>s.currency",
+    "rc.amount_minor<=0",
+
     "sr.amount_minor<>a.referral_share_minor",
     "SUM(rc.amount_minor)",
     "d.status='held'",
