@@ -3454,11 +3454,17 @@ export const recordCanonicalIdentityDuplicateDisposition = createServerFn({ meth
         return { ok: false as const, message: "الإحالة إلى ترحيل منفصل تتطلب قرارًا يؤكد التكرار." };
       }
 
-      await db.prepare(
-        `INSERT INTO canonical_product_identity_duplicate_dispositions
-          (id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale)
-         VALUES (?,?,?,?,?,?)`,
-      ).bind(dispositionId,data.candidateId,data.adjudicationId,actor.id,data.disposition,data.rationale).run();
+      // A thrown batch acknowledgement may follow a committed insert. Always read back
+      // the generated immutable ID before deciding whether the operation failed.
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_product_identity_duplicate_dispositions
+            (id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale)
+           VALUES (?,?,?,?,?,?)`,
+        ).bind(dispositionId,data.candidateId,data.adjudicationId,actor.id,data.disposition,data.rationale).run();
+      } catch {
+        // The first-primary readback below distinguishes committed/lost-ack from no commit.
+      }
 
       const saved = await db.prepare(
         `SELECT id,candidate_id,adjudication_id,reviewer_user_id,disposition,rationale
