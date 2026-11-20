@@ -449,3 +449,10 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The tests assert the exact 20-value bind sequence for the completed-order allocation snapshot, null behavior when the integrity query finds no valid row, and retention of the SQL's unique allocation, idempotency key, single commission audit event, four component accruals, referral conservation, Association accounting, and stockout-route evidence guards.
 - This is a query-contract test only; the stub does not parse or execute SQLite/D1 SQL. Actual schema compatibility and query execution remain part of the unrun D1 integration suite.
 - Static source assertions passed for all ten SQL guard fragments and the bind/null test cases. Bun, TypeScript, and lint execution remain unverified.
+
+## 47. V3 completed-order replay enrollment/evidence integrity — 2026-11-20
+
+- Added `tests/referral-v3-replay-readers.test.ts` for the three persisted V3 replay readers: immutable enrollment snapshot binding, bounded enrollment cardinality (`LIMIT 2`) including duplicate IDs and absent-result behavior, and evidence-snapshot scoping to the exact enrollment/allocation/order tuple.
+- Added `tests/referral-v3-replay-coordinator-boundary.test.ts` to lock fail-closed coordinator behavior: missing/duplicate enrollment cardinality is rejected before enrollment loading; V3 evidence must contain exactly one row with the allocation-derived evidence ID; and source-pool snapshot mismatch is rejected before the general commission-integrity reader can authorize a successful replay.
+- The coordinator's completed-order branch remains read-only: allocation creation and atomic batch execution remain after the branch, and the branch contains no SQL writes, statement execution, batch execution, or UUID creation.
+- Static source assertions passed for ten reader/coordinator/package checks. The reader stubs verify query construction and bindings, not SQLite execution; Bun, TypeScript, lint, and D1 integration remain unexecuted.
