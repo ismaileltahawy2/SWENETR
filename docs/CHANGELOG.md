@@ -1158,3 +1158,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Identity boundary source verification: 4/4 focused checks passed for beneficiary-authenticated requests, requester-bound idempotent replay, requester-authored opening events, and the API regression contract.
 
 - Added an API-boundary regression for `recordMyTahawyAggregationChoice` to pin the allocation-scoped referral-reserve exclusion; 5/5 focused source checks pass across the API handler, regression, and bidirectional database guards.
+
+- Added read-only view `tahawy_only_claim_referral_reserve_conflicts` to surface legacy TAHAWY-only claims that coexist with referral reserves. Historical rows are not silently rewritten; remediation requires inspection of the exact production evidence.
+- Added a regression that seeds a pre-migration conflicting row and verifies the diagnostic view reports the claim and reserve identities.
