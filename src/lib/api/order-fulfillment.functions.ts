@@ -344,7 +344,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         associationRewards: distribution.rewards,
         matchedProductByMerchant,
         canonicalProductId: order.canonical_product_id,
-        identityNeedsReview: identity?.verification_status !== "verified",
+        identityNeedsReview: identity?.verification_status !== "verified" || !identity.verified_at || identity.verified_at.trim().length === 0,
         routeFulfilledEvidenceId,
         routeFulfilledEventId,
         referralV2Evidence: referralV2FulfillmentEvidence,
