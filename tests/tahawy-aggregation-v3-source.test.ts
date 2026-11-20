@@ -718,3 +718,65 @@ test("compensation approval rejects the claimant as approver and rejects a misma
     db.close();
   }
 });
+
+
+test("migration 0264 enforces independent reason-bound approval and completion evidence", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE tahawy_aggregation_compensation_cases (
+        id TEXT PRIMARY KEY, requester_user_id TEXT NOT NULL
+      );
+      CREATE TABLE tahawy_aggregation_compensation_approvals (
+        case_id TEXT NOT NULL, approver_user_id TEXT NOT NULL, evidence_snapshot_sha256 TEXT NOT NULL
+      );
+      CREATE TABLE tahawy_aggregation_compensation_return_entries (case_id TEXT NOT NULL);
+      CREATE TABLE tahawy_aggregation_compensation_case_events (
+        id TEXT PRIMARY KEY, case_id TEXT NOT NULL, sequence INTEGER NOT NULL,
+        event_type TEXT NOT NULL, actor_user_id TEXT NOT NULL, details_json TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL
+      );
+    `);
+    db.exec(readFileSync(new URL("../migrations/0264_tahawy_compensation_reason_bound_approval_events.sql", import.meta.url).pathname, "utf8"));
+    const digest = "a".repeat(64);
+    db.query("INSERT INTO tahawy_aggregation_compensation_cases VALUES ('case-reason','requester')").run();
+    db.query("INSERT INTO tahawy_aggregation_compensation_case_events VALUES ('opened','case-reason',1,'opened','requester','{}','opened-key')").run();
+    db.query("INSERT INTO tahawy_aggregation_compensation_approvals VALUES ('case-reason','owner',?)").run(digest);
+
+    const insertEvent = (id: string, sequence: number, type: string, actor: string, details: unknown) =>
+      db.query("INSERT INTO tahawy_aggregation_compensation_case_events VALUES (?,?,?,?,?,?,?)")
+        .run(id, "case-reason", sequence, type, actor, JSON.stringify(details), id + "-key");
+
+    expect(() => insertEvent("missing-reason", 2, "approved", "owner", {
+      evidenceSnapshotSha256: digest,
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("short-reason", 2, "approved", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: "short",
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("wrong-actor", 2, "approved", "requester", {
+      evidenceSnapshotSha256: digest, approvalReason: "Independent owner review confirms evidence.",
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("wrong-digest", 2, "approved", "owner", {
+      evidenceSnapshotSha256: "b".repeat(64), approvalReason: "Independent owner review confirms evidence.",
+    })).toThrow(/reason-bound evidence/);
+
+    const reason = "Independent owner review confirms evidence.";
+    insertEvent("approved", 2, "approved", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: reason,
+    });
+    db.query("INSERT INTO tahawy_aggregation_compensation_return_entries VALUES ('case-reason')").run();
+    expect(() => insertEvent("wrong-completion-reason", 3, "completed", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: "A different reason with enough characters.",
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("wrong-completion-digest", 3, "completed", "owner", {
+      evidenceSnapshotSha256: "b".repeat(64), approvalReason: reason,
+    })).toThrow(/reason-bound evidence/);
+    insertEvent("completed", 3, "completed", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: reason,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_case_events WHERE case_id='case-reason'").get())
+      .toEqual({ count: 3 });
+  } finally {
+    db.close();
+  }
+});
