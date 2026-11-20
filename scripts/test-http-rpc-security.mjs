@@ -3559,14 +3559,17 @@ INSERT INTO orders (
   const correctionSourceLookup = runWrangler([
     "d1","execute",databaseName,"--local","--persist-to",persistDir,
     "--config",configPath,"--command",
-    "SELECT 'CORRECTION_SOURCE:'||hex(id)||':'||CAST(amount_minor AS TEXT)||':END' FROM budget_surplus_entries WHERE amount_minor>=2 ORDER BY created_at,id LIMIT 1;",
+    "SELECT 'CORRECTION_SOURCES:'||group_concat(hex(id)||':'||CAST(amount_minor AS TEXT),'|')||':END' FROM (SELECT id,amount_minor FROM budget_surplus_entries WHERE amount_minor>=1 ORDER BY created_at,id LIMIT 2) HAVING COUNT(*)=2;",
   ]);
-  const correctionSourceMatch = correctionSourceLookup.match(/CORRECTION_SOURCE:([0-9A-F]+):([0-9]+):END/);
+  const correctionSourceMatch = correctionSourceLookup.match(/CORRECTION_SOURCES:([0-9A-F]+:[0-9]+\\|[0-9A-F]+:[0-9]+):END/);
   if (!correctionSourceMatch) {
-    throw new Error("No positive cash Budget Surplus source of at least two minor units exists for isolated correction RPC tests: " + correctionSourceLookup);
+    throw new Error("Two positive cash Budget Surplus source entries are required for isolated correction RPC and rollback tests: " + correctionSourceLookup);
   }
-  const correctionSourceId = Buffer.from(correctionSourceMatch[1],"hex").toString("utf8");
-  const correctionSourceAmount = correctionSourceMatch[2];
+  const [firstCorrectionSource,secondCorrectionSource] = correctionSourceMatch[1].split("|");
+  const [firstCorrectionSourceHex,correctionSourceAmount] = firstCorrectionSource.split(":");
+  const [secondCorrectionSourceHex] = secondCorrectionSource.split(":");
+  const correctionSourceId = Buffer.from(firstCorrectionSourceHex,"hex").toString("utf8");
+  const rollbackSourceId = Buffer.from(secondCorrectionSourceHex,"hex").toString("utf8");
   const correctionRequestPayload = {
     sourceKind:"cash_minor",
     sourceEntryId:correctionSourceId,
@@ -3637,7 +3640,7 @@ INSERT INTO orders (
 
   // Force a failure inside the atomic approval/reversal/event batch. All three
   // writes must roll back, after which the same approval key must be retryable.
-  const rollbackRequestPayload={...correctionRequestPayload,idempotencyKey:"f82e8182-c316-4f66-e384-c01392838f76"};
+  const rollbackRequestPayload={...correctionRequestPayload,sourceEntryId:rollbackSourceId,idempotencyKey:"f82e8182-c316-4f66-e384-c01392838f76"};
   const rollbackRequest=await postServerFunction(
     correctionRequestId,rollbackRequestPayload,
     {cookie:"swenetr_session=rpc-session-merchant-a"},
