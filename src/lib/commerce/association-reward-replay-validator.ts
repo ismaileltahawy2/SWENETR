@@ -36,11 +36,14 @@ export function isAssociationRewardReplayDistributionValid(input: {
 }): boolean {
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const minorRewardProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
-  const tahawyRecipientIdentityMatch = rewardRows.every((row) =>
-    !minorRewardProducts.has(row.merchant_id)
-    || minorRewardProducts.get(row.merchant_id) === row.matched_product_id
-  );
-  const minorRecipientsHaveTahawyMatch = minorRewardRows.every((row) =>
+  const uniqueTahawyBeneficiaries = new Set(rewardRows.map((row) => row.merchant_id)).size === rewardRows.length;
+  const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
+  const tahawyRecipientIdentityMatch = uniqueTahawyBeneficiaries
+    && rewardRows.every((row) =>
+      minorRewardProducts.has(row.merchant_id)
+      && minorRewardProducts.get(row.merchant_id) === row.matched_product_id
+    );
+  const minorRecipientsHaveTahawyMatch = uniqueMinorBeneficiaries && minorRewardRows.every((row) =>
     rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
   );
   const rewardIdentityMatch = tahawyRecipientIdentityMatch && minorRecipientsHaveTahawyMatch;
