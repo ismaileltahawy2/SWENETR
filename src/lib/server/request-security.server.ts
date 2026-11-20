@@ -25,3 +25,7 @@ export async function passwordHash(password: string, salt: string) {
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: Uint8Array.from(atob(salt), (c) => c.charCodeAt(0)), iterations: 100000, hash: "SHA-256" }, key, 256);
   return btoa(String.fromCharCode(...new Uint8Array(bits)));
 }
+export async function digestHex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
