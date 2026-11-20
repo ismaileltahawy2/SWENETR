@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+
+const cancellation = readFileSync(new URL("../src/lib/api/order-cancellation.functions.ts", import.meta.url), "utf8");
+const fulfillment = readFileSync(new URL("../src/lib/api/order-fulfillment.functions.ts", import.meta.url), "utf8");
+const customerOrders = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
+const commerceExports = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+
+describe("order cancellation authority and inventory boundary", () => {
+  test("merchant cancellation is restricted to the authenticated merchant and owned order", () => {
+    expect(fulfillment).toContain('if (!user || user.role !== "merchant")');
+    expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
+    expect(cancellation).toContain("WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+    expect(cancellation).not.toMatch(/customer_user_id\s*=|actor\.id/);
+  });
+
+  test("stock restoration is coupled to the single successful terminal transition", () => {
+    expect(cancellation).toContain("UPDATE orders SET status='cancelled'");
+    expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+    expect(cancellation).toContain("AND changes()=1");
+    expect(cancellation).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
+    expect(cancellation).toContain("return Boolean(results[0]?.meta?.changes)");
+    expect(cancellation).toContain("return null");
+  });
+
+  test("stockout journey cancellation requires persisted order linkage and no prior allocation", () => {
+    expect(cancellation).toContain("stockout_route_order_intents i ON i.order_id=o.id AND i.journey_id=s.id");
+    expect(cancellation).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id)");
+    expect(cancellation).toContain("je.to_status='cancelled'");
+    expect(cancellation).toContain("cancellation_guard");
+  });
+
+  test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
+    expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
+    expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
+    expect(customerOrders).not.toMatch(/UPDATE orders|INSERT INTO orders|DELETE FROM orders/i);
+    expect(commerceExports).not.toMatch(/cancelMyOrder|cancelCustomerOrder/);
+  });
+});
