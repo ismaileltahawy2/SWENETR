@@ -1100,4 +1100,4 @@ Latest independent duplicate adjudication now blocks new live-currency and TAHAW
 
 ### 52.1 Insufficient evidence remains financially held
 
-The Association financial hold applies to `duplicate_confirmed` and `insufficient_evidence`; only a latest `not_duplicate` outcome clears the adjudication hold. Identity must also remain `verified`. Listing admission continues to block specifically on confirmed duplicate; the two policies are intentionally distinct.
+The Association financial hold applies to `duplicate_confirmed` and `insufficient_evidence`; only a latest `not_duplicate` outcome clears the adjudication hold. Identity must also remain `verified`. Listing admission and Association financial eligibility both block `duplicate_confirmed` and `insufficient_evidence`; only a latest `not_duplicate` outcome clears either hold. Existing listings remain unchanged.
