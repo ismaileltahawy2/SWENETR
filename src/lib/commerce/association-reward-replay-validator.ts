@@ -181,6 +181,10 @@ export function isAssociationRewardReplayDistributionValid(input: {
           ? heldReserveRows.length === 0
           : validHeldReserve;
       }
+      // Older fulfilled allocations predate the dedicated TAHAWY review-hold
+      // table. A positive, explicit held_for_review minor reserve remains valid
+      // legacy evidence when no new-format hold row exists.
+      if (reviewHoldRows.length === 0 && validHeldReserve && surplusRows.length === 0) return true;
       if (reviewHoldRows.length > 0 || heldReserveRows.length > 0) return false;
       return expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible")
         || expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
