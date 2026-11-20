@@ -528,3 +528,11 @@ Financial Association eligibility treats a candidate with no adjudication, `dupl
 
 
 - Association reward guard alignment: both the live-currency reward ledger and TAHAWY reward ledger now reject a missing canonical identity, a non-`verified` identity, an unadjudicated duplicate candidate, or a latest `duplicate_confirmed` / `insufficient_evidence` outcome. The fulfillment SQL predicates were aligned with the same unresolved-outcome policy; database triggers remain the final write boundary. Existing reward rows remain immutable and payout remains disabled.
+
+
+## 32. Currency-safe duplicate financial exposure — 2026-11-21
+
+- Migration `0224_canonical_identity_duplicate_financial_currency_scope.sql` adds a per-candidate/per-identity currency-scope view. It counts distinct allocation currencies and exposes their identifiers without converting or combining amounts.
+- The duplicate-impact API now returns each identity's currency count and currency list. It suppresses all minor-unit monetary totals when more than one currency is present; counts remain available. This prevents EGP minor units and any future foreign-currency minor units from being presented as one additive balance.
+- Regression assertions were added for the scope view and the API's mixed-currency suppression. Tests are authored but NOT EXECUTED; SQL/D1 runtime acceptance remains NOT VERIFIED.
+- This is a reporting-safety guard only. It does not alter allocations, rewards, reserves, surplus, historical orders, FX rates, or settlement behavior.
