@@ -329,3 +329,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the selected allocation, referral-channel/tree versions, vertical/horizontal minor pools, TAHAWY pools, horizontal rule version, and eligibility snapshot hash columns; the order-ID predicate, bind order, and nullable result are unchanged.
 - The coordinator retains fail-closed checks for supported policy versions and matching tree-rule version, and continues to derive expected values from the immutable snapshot. The reader performs no writes.
 - No commission/referral policy or ledger behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 33. Referral V3 replay enrollment cardinality reader extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v3-replay-enrollment-cardinality-reader.ts` to load at most two V3 enrollment IDs for the allocation/order pair.
+- Preserved the exact query, both bind values, and bounded duplicate detection. The coordinator still rejects undefined/non-array results and any result count above one before proceeding.
+- This reader does not load or mutate policy data; the detailed enrollment snapshot remains in its separate reader and all fail-closed policy checks remain in the coordinator.
+- No V3 enrollment, commission, or settlement policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
