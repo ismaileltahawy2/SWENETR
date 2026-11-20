@@ -45,12 +45,15 @@ export function isAssociationRewardReplayDistributionValid(input: {
   minorRewardRows: readonly AssociationMinorRewardReplayRow[];
   heldReserveRows?: readonly AssociationHeldReserveReplayRow[];
 }): boolean {
+  if (!Number.isSafeInteger(input.associationPoolMinor) || input.associationPoolMinor < 0) return false;
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const heldReserveRows = input.heldReserveRows ?? [];
+  const reserveAmount = heldReserveRows[0]?.amount_minor;
   const validHeldReserve = heldReserveRows.length === 1
-    && Number.isSafeInteger(heldReserveRows[0].amount_minor)
-    && heldReserveRows[0].amount_minor >= 0
-    && (heldReserveRows[0].amount_minor > 0 || input.associationPoolMinor === 0)
+    && Number.isSafeInteger(reserveAmount)
+    && reserveAmount >= 0
+    && reserveAmount <= input.associationPoolMinor
+    && (input.associationPoolMinor === 0 ? reserveAmount === 0 : reserveAmount > 0)
     && heldReserveRows[0].reason === "held_for_review"
     && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
