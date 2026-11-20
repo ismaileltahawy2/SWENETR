@@ -174,3 +174,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The coordinator still owns Association reward/reserve/Surplus statements, evidence, and the single atomic D1 batch.
 - No commission percentages, Association policy, or ledger destination rules changed.
 - Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
+
+
+## 14. Commission component accrual statement writer extraction — 2026-11-20
+
+- Added `src/lib/commerce/commission-component-accrual-writer.ts` to prepare the held accrual INSERT statements for the four existing commission components: project, referral tree, transaction referral, and Association.
+- Component ordering, amounts, idempotency-key format, status, SQL predicate, and statement placement before the fulfillment transition are unchanged.
+- The module only prepares statements; it does not execute writes or a D1 batch. The fulfillment coordinator retains statement ordering and the single atomic transaction.
+- No commission allocation percentages, ledger semantics, TAHAWY conversion, or payout behavior changed.
+- Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
