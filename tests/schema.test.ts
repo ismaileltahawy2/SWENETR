@@ -933,7 +933,7 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     .toEqual({ count: 0 });
   db.query(
     "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','commission-split-v2-50-20-20-10','held',?)",
-  ).run("assoc-dup-released-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\\\"identity\\\":\\\"assoc-dup-a\\\"}");
+  ).run("assoc-dup-released-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
   db.query(
     "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
   ).run("assoc-dup-released-live-surplus", "assoc-dup-allocation", 5, "assoc-dup:released-association-live-surplus");
