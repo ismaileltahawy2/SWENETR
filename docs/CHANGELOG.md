@@ -1202,10 +1202,12 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Cashless parity lifecycle correction: migration 0265 now applies reserve conflict guards and diagnostic reporting only to unreversed TAHAWY-only claims. Reversed claims remain in the immutable audit ledger but no longer block legitimate reserve operations. Regression definitions added for both active and reversed claim states; Bun/full-chain runtime remains pending.
 
-## 2026-11-20 — Merchant cancellation atomic rollback regression
+## 2026-11-20 — Merchant cancellation atomic rollback and concurrency regressions
 
 - Extended the disposable local D1 HTTP/RPC harness with a cancellation fixture whose cancelled order-event insert is deliberately aborted by a test-only SQLite trigger.
 - The integration assertion requires the entire D1 batch to fail closed and verifies the persisted order remains accepted, product stock remains at its pre-call value, and no order event or commission allocation is written (accepted|3|0|0).
 - Added a source-boundary regression that requires this rollback fixture and assertion to remain in the local D1 harness.
 - Existing harness coverage also exercises successful one-time stock restoration, duplicate cancellation rejection, and a concurrent cancellation/fulfillment terminal-state race.
-- Status: CODED / SOURCE-READBACK PENDING; no local Bun/Worker/D1 execution was available in this session. CircleCI remains the runtime verification path. No production database, financial ledger, payout, deployment, or Trade sync was touched.
+- Status: CODED / SOURCE-READBACK PENDING; no local Bun/Worker/D1 execution was available in this session. CircleCI remains the runtime verification path. The same harness also tests two concurrent cancellation requests and requires exactly one transition/event/stock restore. No production database, financial ledger, payout, deployment, or Trade sync was touched.
+
+- Concurrency follow-up: added two simultaneous cancellation RPCs against one disposable accepted order; the harness requires exactly one successful transition, one cancellation event, one stock increment, and no commission allocation (cancelled|1|3|0). This remains authored integration coverage until the Worker/D1 harness runs in CI.
