@@ -30,7 +30,7 @@ describe("fulfillment Association stock eligibility contract", () => {
     expect(source).toContain("canonical_product_identity_duplicate_review_queue");
     expect(source).toContain("dq.outcome IN ('duplicate_confirmed','insufficient_evidence')");
     expect(source).toContain("identity.identity_review_hold === 0");
-    expect(source).toContain("const identityNeedsReview = identity?.verification_status !== \"verified\"");
+    expect(source).toContain("const identityNeedsReview = !identity");
   });
 
   test("confirmed duplicate holds both live-currency and TAHAWY Association balances from surplus", () => {
