@@ -6,6 +6,14 @@
 **Current review branch:** `docs/core-architecture-boundary-map-20261114`. The comprehensive inventory and current priority reset are recorded in `docs/SWENETR-ARCHITECTURE-COMPREHENSIVE-INVENTORY-AND-PRIORITY-RESET-20261118.md`. Historical branch, PR and CI references below remain dated snapshots and are not current execution pointers.  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
+## Current execution checkpoint — 2026-11-20
+
+The current exact branch, HEAD, CI state, canonical document roles and controlling priority are maintained in `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`. At this checkpoint the review branch is `docs/core-architecture-boundary-map-20261114` at `ae23c314d8c64e82fe089fff0dd3b480ca22121f`; `main` is `bd7f6a834b3f740dc40969461a0b5c6925824135`. GitHub compare is diverged (8,019 ahead / 60 behind); the exact review-HEAD CircleCI check is pending. A separate documentation branch was created from the review HEAD. Do not merge, rebase, cherry-pick or bulk-copy branches.
+
+The 2026-11-18 comprehensive inventory Phase A–F reset remains controlling. G-01 pointer reconciliation is being closed first; G-02 requires owner review before freezing the core baseline. Continue the authorized evidence work for identity/authorization and SIX/ISO currency provenance. Do not start registry runtime/schema work while source reuse rights, original-byte evidence and full lineage remain blocked. Do not resume AI Mission DAG/policy-release expansion or broad UI/integration work ahead of core gates.
+
+---
+
 ## Current controlling architecture checkpoint — 2026-11-18
 
 The comprehensive inventory, core evidence matrix and context-registry reconciliation linked above are the controlling dependency reset for the next architecture phase. Its Phase A–G sequence supersedes older immediate-next-task wording in historical sections below. Do not resume AI Mission DAG/policy-release expansion, broad test-matrix growth, new integrations or UI feature breadth until the core architecture and evidence gaps identified in that inventory are closed. Historical phase records remain preserved as dated evidence.
