@@ -427,3 +427,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added Bun regression tests for the disabled path, non-V2 policy path, and missing-customer fail-closed path.
 - The atomic statement planner output contract was narrowed to only the values consumed by the coordinator; the Association statement-plan internals remain private to the planner.
 - Static source assertions passed for this change. The newly added Bun tests, full TypeScript check, lint, and D1 integration tests remain unexecuted.
+
+## 44. Fulfilled-order replay integrity regression coverage — 2026-11-20
+
+- Added `tests/fulfilled-order-replay-allocation-resolver.test.ts` to exercise the historical replay allocation resolver across verified sole-path transfer, unverified evidence, legacy V2 channel-rule snapshots, and the dual-vertical V2 order policy.
+- The tests assert that V2 dual-vertical orders preserve the independent vertical and horizontal pools even when only one broad channel is available; they also assert that historical V1 replay transfer is allowed only under the evidence/rule-version gate already enforced by the resolver.
+- Added `tests/association-reward-replay-validator.test.ts` for empty Association replay footprints, equal held TAHAWY rewards with the exact fractional-remainder ledger entry, mismatched minor-unit/TAHAWY recipient identities, and tampered remainder or reward status.
+- These tests cover the pure replay decision/validation layer only. They do not replace the coordinator's persisted SQL integrity query, V3 enrollment/evidence checks, or populated-D1 replay integration tests.
+- Static source assertions passed for test presence, required regression cases, and inclusion under the existing `bun test tests/*.test.ts` script. Bun execution, TypeScript compilation, lint, and D1 integration remain unexecuted in this environment.
