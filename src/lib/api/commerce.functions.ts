@@ -3300,11 +3300,15 @@ export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method
     }
     const eventId = uuid();
     try {
-      await db.prepare(
-        `INSERT INTO canonical_identity_reviewer_authorization_events
-          (id,reviewer_user_id,actor_admin_user_id,action,reason)
-         VALUES (?,?,?,?,?)`,
-      ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason).run();
+      try {
+        await db.prepare(
+          `INSERT INTO canonical_identity_reviewer_authorization_events
+            (id,reviewer_user_id,actor_admin_user_id,action,reason)
+           VALUES (?,?,?,?,?)`,
+        ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason).run();
+      } catch {
+        // Verify by immutable event ID; a committed insert can lose its acknowledgement.
+      }
       const saved = await db.prepare(
         `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
          FROM canonical_identity_reviewer_authorization_events WHERE id=?`,
