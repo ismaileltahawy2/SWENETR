@@ -108,6 +108,7 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
     "rc.reserve_id<>s.reserve_id",
     "rc.currency<>s.currency",
     "rc.amount_minor<=0",
+    "rc.amount_minor>9007199254740991",
 
     "sr.amount_minor<>a.referral_share_minor",
     "SUM(rc.amount_minor)",
