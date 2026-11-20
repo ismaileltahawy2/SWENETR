@@ -388,6 +388,21 @@ test("rejects an Association TAHAWY review hold whose identity snapshot is not a
   })).toBe(false);
 });
 
+test("rejects a partial held reserve that does not conserve the Association minor pool", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 24,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+    reviewHoldRows: [validReviewHold()],
+  })).toBe(false);
+});
+
 test("rejects malformed or duplicated Association review-reserve evidence", () => {
   const malformed = {
     amount_minor: 25,
