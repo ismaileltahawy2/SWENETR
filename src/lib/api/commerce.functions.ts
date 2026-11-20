@@ -3451,6 +3451,7 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
         candidate_id:string;canonical_product_id:string;latest_outcome:string|null;
         allocation_id:string;ledger_entry_type:string;source_row_id:string;
         currency:string;amount_minor:number|null;amount_tahawy:string|null;
+        source_status:string|null;source_reason:string|null;reconciliation_role:string;
       }>();
       const total = count?.total ?? 0;
       return {
