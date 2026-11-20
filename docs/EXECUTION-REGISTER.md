@@ -7453,3 +7453,5 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added focused pure-plan, terminal-guard binding, and replay regression tests.
 - [ ] Run focused Bun tests, full Bun suite, and populated Worker/D1 fulfillment/replay integration tests. CI is not yet accepted for this head.
 - **Status:** CODED / RUNTIME NOT VERIFIED. The changes affect the atomic fulfillment statement plan and read-only replay acceptance; they do not enable payout, release held rewards, change the commission percentage/distribution, or move existing balances.
+
+- [x] Kept the TAHAWY pool out of `confirmed_unearned` when canonical product identity is unverified: the minor-unit Association reserve remains held for review, the TAHAWY component accrual remains held, and replay validation fails closed rather than misclassifying an unresolved identity as confirmed unearned. Added a focused statement-plan regression.
