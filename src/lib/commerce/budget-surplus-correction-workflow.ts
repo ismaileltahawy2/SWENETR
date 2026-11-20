@@ -342,7 +342,11 @@ export async function executeBudgetSurplusCorrection(
               amount_minor,currency,reason_code,executor_user_id,idempotency_key
        FROM budget_surplus_correction_entries
        WHERE idempotency_key=? OR request_id=? LIMIT 1`,
-    ).bind(idempotencyKey, requestId).first<typeof existing extends Promise<infer T> ? T : never>();
+    ).bind(idempotencyKey, requestId).first<{
+        id: string; request_id: string; original_entry_id: string; approval_id: string;
+        allocation_id: string; bucket_key: string; amount_minor: number; currency: string;
+        reason_code: string; executor_user_id: string; idempotency_key: string;
+      }>();
   } catch {
     return { ok: false, reason: "unverified" };
   }
@@ -382,7 +386,11 @@ export async function executeBudgetSurplusCorrection(
                 amount_minor,currency,reason_code,executor_user_id,idempotency_key
          FROM budget_surplus_correction_entries
          WHERE idempotency_key=? OR request_id=? LIMIT 1`,
-      ).bind(idempotencyKey, requestId).first<typeof existing extends Promise<infer T> ? T : never>();
+      ).bind(idempotencyKey, requestId).first<{
+        id: string; request_id: string; original_entry_id: string; approval_id: string;
+        allocation_id: string; bucket_key: string; amount_minor: number; currency: string;
+        reason_code: string; executor_user_id: string; idempotency_key: string;
+      }>();
     } catch {
       return { ok: false, reason: "unverified" };
     }
