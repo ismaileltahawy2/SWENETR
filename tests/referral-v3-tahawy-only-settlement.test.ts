@@ -220,6 +220,12 @@ test("migration 0180 preserves populated historical aggregation claims and exact
 test("cashless V3 held source facts, hold lines, settlement lines, and committed header are immutable", () => {
   const db=cashlessDb();
   try {
+    expect(db.query(
+      "SELECT prepared_by_user_id,json_extract(plan_json,'$.preparedByUserId') AS plan_preparer FROM commission_referral_v3_tahawy_only_settlements WHERE id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).get()).toEqual({ prepared_by_user_id: "owner-user", plan_preparer: "owner-user" });
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_only_settlements SET prepared_by_user_id='recipient-a' WHERE id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).run()).toThrow(/preparer identity is immutable/);
     expect(() => db.query(
       "UPDATE commission_referral_v3_tahawy_holds SET vertical_source_pool_tahawy='999' WHERE id='referral-v3-tahawy-hold:allocation-a'",
     ).run()).toThrow(/identity and source facts are immutable/);
