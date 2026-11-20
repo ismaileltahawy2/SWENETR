@@ -102,11 +102,11 @@ test("Association impact exposes allocation-grain evidence without mixing live m
   );
   expect(evidence).toContain("canonical_product_identity_association_ledger_evidence");
   for (const entryType of [
-    "live_pool",
+    "live_pool_snapshot",
     "live_reward",
     "live_reserve",
     "live_surplus",
-    "tahawy_pool",
+    "tahawy_pool_snapshot",
     "tahawy_reward",
     "tahawy_surplus",
   ]) {
@@ -141,4 +141,42 @@ test("allocation-grain Association evidence endpoint is reviewer-only, bounded, 
   expect(endpoint).toContain("piiExcluded: true");
   expect(endpoint).toContain("monetaryUnitsKeptSeparate: true");
   expect(endpoint).not.toMatch(/customer_phone|customer_name|delivery_address|email/i);
+});
+
+
+test("Association evidence preserves lifecycle state and paired TAHAWY pool provenance", () => {
+  const evidence = readFileSync(
+    join(import.meta.dir, "../migrations/0226_association_ledger_evidence_state_and_provenance.sql"),
+    "utf8",
+  );
+  for (const entryType of [
+    "live_pool_snapshot",
+    "live_reward",
+    "live_reserve",
+    "live_surplus",
+    "tahawy_pool_snapshot",
+    "tahawy_component_accrual",
+    "tahawy_reward",
+    "tahawy_surplus",
+  ]) {
+    expect(evidence).toContain(`'${entryType}'`);
+  }
+  expect(evidence).toContain("source_status");
+  expect(evidence).toContain("source_reason");
+  expect(evidence).toContain("reconciliation_role");
+  expect(evidence).toContain("'pool_ceiling'");
+  expect(evidence).toContain("'paired_pool_accrual'");
+  expect(evidence).toContain("commission_component_accruals");
+  expect(evidence).toContain("c.component_key='association'");
+  expect(evidence).toContain("DROP VIEW IF EXISTS canonical_product_identity_association_ledger_evidence");
+  expect(evidence).not.toMatch(/SUM\\s*\\(|CAST\\s*\\(|REAL/i);
+});
+
+test("Association evidence endpoint returns status, reason, and reconciliation role", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(endpoint).toContain("source_status");
+  expect(endpoint).toContain("source_reason");
+  expect(endpoint).toContain("reconciliation_role");
 });
