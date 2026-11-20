@@ -104,6 +104,7 @@ function database(applyReserveGuards = true) {
     db.exec(readFileSync(new URL("../migrations/0179_tahawy_claim_requires_independent_hold.sql", import.meta.url).pathname, "utf8"));
     db.exec(readFileSync(new URL("../migrations/0184_tahawy_aggregation_compensation_return_ledger.sql", import.meta.url).pathname, "utf8"));
     db.exec(readFileSync(new URL("../migrations/0264_tahawy_compensation_reason_bound_approval_events.sql", import.meta.url).pathname, "utf8"));
+    db.exec(readFileSync(new URL("../migrations/0265_tahawy_only_claim_requires_cashless_allocation.sql", import.meta.url).pathname, "utf8"));
   }
   return db;
 }
