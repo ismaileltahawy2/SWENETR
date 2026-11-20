@@ -1418,8 +1418,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                     FROM canonical_product_identity_duplicate_candidates dc
                     JOIN canonical_product_identity_duplicate_review_queue dq
                       ON dq.candidate_id=dc.id
-                    WHERE dq.latest_adjudication_id IS NOT NULL
-                      AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
+                    WHERE (dq.latest_adjudication_id IS NULL
+                           OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
                       AND (dc.identity_a_id=c.id OR dc.identity_b_id=c.id)
                   ) AS identity_review_hold
            FROM canonical_product_identities c
