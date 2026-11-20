@@ -501,3 +501,16 @@ Added migration `0221_canonical_identity_duplicate_financial_impact_inventory.sq
 ### 40.2 Merchant-facing admission check
 
 `createProduct` now checks the existing canonical key against `canonical_product_identity_listing_admission` before constructing the D1 batch. A confirmed duplicate returns a specific fail-closed response; an admission read failure prevents creation. The database INSERT trigger remains authoritative against races between precheck and write. Static assertion added to `canonical-product-identity.test.ts`; NOT EXECUTED.
+
+
+## 43. Confirmed duplicate Association financial hold (2026-11-20)
+
+Added migration `0222_confirmed_duplicate_association_financial_hold.sql` and updated fulfillment allocation:
+- Fulfillment reads the latest independent adjudication for the order's canonical identity. A latest `duplicate_confirmed` result excludes every merchant candidate from Association reward discovery and marks the Association pool as requiring review.
+- Live-currency Association rewards and TAHAWY Association rewards are independently guarded again at their INSERT boundaries against the latest confirmed duplicate decision.
+- Association live-currency Budget Surplus and TAHAWY Budget Surplus INSERTs are blocked for a confirmed-duplicate order. The application also prevents the no-eligible-merchants TAHAWY branch from posting surplus while identity is under review.
+- Corrected the no-eligible TAHAWY surplus reason from unsupported `no_eligible_merchants` to schema-supported `confirmed_unearned`.
+- Existing Association rewards and financial records are not rewritten. Existing reward remains held; no payout, reserve release, correction or identity merge is enabled.
+- Added static Association fulfillment contract coverage and a SQLite migration-chain integration test proving new reward/surplus rejection and preservation of a pre-existing held reward.
+
+**Verification:** tests authored, NOT EXECUTED. D1 migration runtime NOT VERIFIED; exact-head CI pending. G-04 and G-07 remain OPEN.
