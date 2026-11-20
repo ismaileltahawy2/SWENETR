@@ -51,6 +51,13 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && heldReserveRows[0].reason === "held_for_review"
     && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
+  const validMinorRecipients = uniqueMinorBeneficiaries
+    && input.canonicalProductId !== null
+    && minorRewardRows.every((row) =>
+      row.merchant_id !== input.sellerMerchantId
+      && typeof row.matched_product_id === "string"
+      && row.matched_product_id.trim().length > 0
+    );
   const uniqueTahawyBeneficiaries = new Set(rewardRows.map((row) => row.merchant_id)).size === rewardRows.length;
   // TAHAWY is finer than the live-currency minor unit: a qualified merchant can
   // have a positive TAHAWY entitlement even when the minor-unit share is zero.
@@ -102,7 +109,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
       return false;
     }
   });
-  const minorRecipientsCovered = uniqueMinorBeneficiaries
+  const minorRecipientsCovered = validMinorRecipients
     && minorRewardRows.every((row) =>
       rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
     );
@@ -119,8 +126,8 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + input.allocationId + ":" + keySuffix;
 
   if (input.associationTahawy === 0n) {
-    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries
-      && (heldReserveRows.length === 0 || validHeldReserve);
+    return rewardRows.length === 0 && surplusRows.length === 0
+      && minorRewardRows.length === 0 && heldReserveRows.length === 0;
   }
 
   if (rewardRows.length === 0) {
@@ -129,7 +136,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
       return heldReserveRows.length === 0
         && expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
     }
-    if (!uniqueMinorBeneficiaries || heldReserveRows.length > 0) return false;
+    if (!validMinorRecipients || heldReserveRows.length > 0) return false;
     return expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
   }
 
