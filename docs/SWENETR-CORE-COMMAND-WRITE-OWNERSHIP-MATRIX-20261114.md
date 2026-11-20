@@ -961,3 +961,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - A static regression assertion covers the event matching and ambiguous-acknowledgement branch. Test NOT EXECUTED.
 
 **Still open:** identity merge/deduplication, orphan lifecycle, event retention, reviewer provisioning/rotation and database runtime failure-injection remain unverified. G-04 remains OPEN.
+
+
+## 38. G-04 canonical identity lifecycle guards and orphan inventory (2026-11-20)
+
+**Source ref:** `migrations/0211_canonical_product_identity_lifecycle_guards.sql`; `tests/canonical-product-identity-lifecycle.test.ts`.
+
+- The database rejects in-place edits to the canonical specification and key; corrections must create a distinct identity record.
+- A referenced identity cannot be physically deleted when products, orders or immutable review events point to it.
+- A read-only lifecycle view reports reference counts and distinguishes historical-order, active-listing, reviewed-but-unreferenced and fully unreferenced identity rows.
+- Duplicate canonical keys remain rejected by the existing unique constraint. No automatic fuzzy matching, merge, reference rewrite or orphan deletion was introduced.
+
+**Verification:** static regression assertions authored, NOT EXECUTED. Migration replay and trigger behavior on SQLite/D1 NOT VERIFIED; no test/build/typecheck or exact-head CI success claimed. G-04 remains OPEN.
