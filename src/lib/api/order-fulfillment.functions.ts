@@ -203,6 +203,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const associationDistributionValid = isAssociationRewardReplayDistributionValid({
             orderId: order.id,
             allocationId: replay.allocation_id,
+            associationPoolMinor: expected.associationPoolMinor,
             canonicalProductId: order.canonical_product_id ?? null,
             sellerMerchantId: user.id,
             currency: order.currency,
