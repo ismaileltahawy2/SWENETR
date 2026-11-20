@@ -6,7 +6,7 @@ const base = {
   allocationId: "allocation-replay",
   currency: "EGP",
   ruleVersion: "commission-split-v2-50-20-20-10",
-  associationTahawy: 11n,
+  associationTahawy: 0n,
 };
 
 test("accepts a replay with no Association recipients or remainder entries", () => {
@@ -91,5 +91,16 @@ test("rejects duplicate beneficiaries even when their product identity matches",
     ],
     surplusRows: [{ amount_tahawy: "1", currency: "EGP", reason: "fractional_settlement_remainder", idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder" }],
     minorRewardRows: [duplicate, duplicate],
+  })).toBe(false);
+});
+
+
+test("rejects an empty Association replay when the immutable allocation has a positive TAHAWY pool", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationTahawy: 11n,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
   })).toBe(false);
 });
