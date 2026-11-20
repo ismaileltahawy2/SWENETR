@@ -159,3 +159,11 @@ These are authored tests, not observed runtime results.
 - Code commits: API status hardening `1c9595d539c17f11b715d75b45666e95259892f2`; RPC regression `6af8bdb9ebaf1580c3e2249c896010b912743abf`. Bun/Worker/D1 runtime verification remains pending.
 
 - Final status-query alignment: the requester status `CASE` now derives `reversed` from the exact-match reversal row (`r.id`), not merely the presence of a terminal event. Follow-up API commit: `25f9392f2583338c504f100dca953b8c21683905`.
+
+
+## Owner TAHAWY net-ledger exact-linkage hardening — 2026-11-20
+
+- The cross-surface audit found the owner ledger's TAHAWY net query also joined terminal events by actor but did not constrain the reversal row to the correction case's complete source snapshot and exact approved amount.
+- Tightened that query's reversal-to-case join across source kind, source entry ID, allocation, component, currency, and correction amount. A malformed/mismatched reversal row can no longer be counted in the owner TAHAWY net calculation.
+- This is a source-level query correction; no Bun, Worker, or D1 runtime test has been executed. The owner ledger and all financial operations remain behind the existing verification gate.
+- API commit: `4cf1f291886973d73b1d1d50248791b15b46fb39`.
