@@ -8,11 +8,17 @@ SELECT s.allocation_id,s.bucket_key,s.currency,
          SELECT SUM(CAST(r.amount_text AS INTEGER))
          FROM budget_surplus_correction_reversal_entries r
          JOIN budget_surplus_correction_cases c ON c.id=r.case_id
+         AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id
+         AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key
+         AND r.currency=c.currency AND r.amount_text=c.correction_amount_text
          JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
          JOIN budget_surplus_correction_events e ON e.case_id=c.id
            AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id
          WHERE c.source_kind='cash_minor' AND c.source_entry_id=s.id
            AND c.allocation_id=s.allocation_id AND c.component_key=s.bucket_key
+           AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id
+           AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key
+           AND r.currency=c.currency AND r.amount_text=c.correction_amount_text
        ),0)) AS amount_minor
 FROM budget_surplus_entries s
 GROUP BY s.allocation_id,s.bucket_key,s.currency;
@@ -36,6 +42,9 @@ WHEN EXISTS (
     UNION ALL SELECT 2,0,'allocation-pool',a.association_share_tahawy
     UNION ALL SELECT 2,1,r.id,r.amount_text FROM budget_surplus_correction_reversal_entries r
       JOIN budget_surplus_correction_cases c ON c.id=r.case_id
+         AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id
+         AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key
+         AND r.currency=c.currency AND r.amount_text=c.correction_amount_text
          JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
          JOIN budget_surplus_correction_events e ON e.case_id=c.id
            AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id
@@ -92,6 +101,9 @@ WHEN NEW.component_key='association'
      UNION ALL SELECT 2,0,'allocation-pool',a.association_share_tahawy
      UNION ALL SELECT 2,1,r.id,r.amount_text FROM budget_surplus_correction_reversal_entries r
        JOIN budget_surplus_correction_cases c ON c.id=r.case_id
+         AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id
+         AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key
+         AND r.currency=c.currency AND r.amount_text=c.correction_amount_text
          JOIN budget_surplus_correction_approvals a ON a.case_id=c.id
          JOIN budget_surplus_correction_events e ON e.case_id=c.id
            AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id
