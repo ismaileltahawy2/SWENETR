@@ -74,4 +74,8 @@ test("financial impact labels overlapping identity cases to prevent cross-case d
   expect(handler).toContain("identity_a_duplicate_case_count");
   expect(handler).toContain("identity_b_duplicate_case_count");
   expect(handler).toContain("canonical_product_identity_duplicate_financial_overlap");
+  expect(handler).toContain("identity_a_association_unaccounted_minor_total:number|null");
+  expect(handler).toContain("identity_b_association_unaccounted_minor_total:number|null");
+  expect(handler).toContain("identity_a_new_listing_allowed:number|null");
+  expect(handler).toContain("identity_b_new_listing_allowed:number|null");
 });
