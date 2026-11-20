@@ -221,5 +221,5 @@ test("TAHAWY decimal validation uses a digit-only regex before BigInt parsing", 
   const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
   const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
   const endpoint = source.slice(start, end);
-  expect(endpoint).toContain("!/^\\\\d+$/.test(row.amount_tahawy)");
+  expect(endpoint).toContain("!/^\\d+$/.test(row.amount_tahawy)");
 });
