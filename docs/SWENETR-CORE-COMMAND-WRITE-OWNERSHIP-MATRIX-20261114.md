@@ -803,3 +803,33 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 **Open:** acceptance lost-acknowledgement readback; migration/trigger crosswalk for order status, stock, allocation uniqueness and event cardinality; explicit stock-restoration audit/epoch policy; full cancellation/fulfillment failure-injection and concurrent transition tests; customer-contact purpose/retention; exact-head test/build/CI evidence.
 
 **State:** G-05 lifecycle source trace ADVANCED, NOT CLOSED. Source tests and helper contracts are not proof of execution. No tests, build, D1 migration replay, runtime acceptance, payout, merge or deployment are claimed.
+
+## 29. PR #78 correction ledger and AI workload identity migrations — guard/source trace (2026-11-20)
+
+**Source ref:** PR #78 head `1a2e537499435313fd7619257d9b9c687771878e`; migrations `0209_budget_surplus_linked_correction_ledger.sql` and `0210_ai_service_principal_delegation_foundation.sql`, plus their server workflow/authentication helpers. This is source inspection only.
+
+### 29.1 Budget Surplus correction ledger (0209)
+
+- Four append-only tables persist requests, owner decisions, linked correction entries and sequential independent audits. A partial unique index permits only one open (`pending/approved`) correction per original source entry.
+- Request insertion is bound to an existing Budget Surplus entry and its allocation/order. Database guards require exact source amount, currency and allocation, a fulfilled order, and the requester to be the owning merchant.
+- Approval is limited to a pending request and a different user from the requester. The request may transition only from pending to the matching approval decision; approval evidence itself is immutable.
+- A correction entry is accepted only after an approved request and exact source/allocation/bucket/amount/currency/reason match. Executor must differ from requester and approver. Correction rows cannot be updated or deleted.
+- Audit sequence must increment exactly by one; auditor must differ from requester, approver and executor. Audit rows are append-only.
+- `budget_surplus_effective_entries` adds a negative full-amount linked entry only when the latest audit is `verified`. A latest `exception` contributes no reversal, leaving the original amount effective. The original ledger row is never mutated.
+
+**Important boundary:** the new effective-entry view is not, by itself, proof that every existing Budget Surplus read model or balance calculation has been switched to it. No balance-facing integration or financial activation is claimed. Evidence references are persisted as opaque strings; this migration does not establish that referenced files are authentic, immutable or independently retrievable.
+
+### 29.2 AI workload identity and delegation foundation (0210)
+
+- Six append-only persistence tables cover service principals, status history, credential digests, credential revocations, V2 delegation grants and grant revocations; three views expose active principals, credentials and grants.
+- Credential rows store SHA-256 digests, not bearer secrets. The server verifier parses the current request's Bearer header, hashes the token, and checks validity window, latest principal status and credential revocation on every request.
+- Database guards enforce immutable workload identity, sequenced status events, terminal principal revocation, active-principal credential issuance, exact parent/child task binding, child scope non-expansion, parent-chain constraints and immutable/revocable grants. Active-grant projection also checks task versions/states, expiry, ancestor revocation and principal status.
+- The verifier returns a workload identity; it does not issue credentials, provision/revoke principals, create trusted delegation grants, dispatch tasks or enable a capability. Those operational and orchestration paths remain absent or disabled in the inspected PR.
+
+### 29.3 Endpoint enablement and disposition
+
+- The merchant correction-request endpoint is role-gated and derives amount/currency from the source entry. The owner decision endpoint uses exact configured owner binding and separates requester from approver.
+- Worklist, execution and audit server endpoints deliberately return fail-closed disabled responses because the current runtime does not yet authenticate a dedicated accounting executor/auditor with a persisted delegation grant. Do not replace these identities with ordinary merchant/admin accounts.
+- The pure execution/audit helpers and database schema are not evidence of an enabled runtime path. The effective view is not yet proven wired into the production balance reader.
+
+**State:** migration guard/source trace ADVANCED; correction request/approval paths source-inspected; execution/audit RPCs DISABLED; AI service-principal authentication primitive PRESENT but issuance/provisioning/delegation/dispatch INCOMPLETE; tests authored but NOT EXECUTED; D1 migration replay and exact-head CI NOT VERIFIED. No correction execution, balance adjustment, payout, merge or deployment is claimed.
