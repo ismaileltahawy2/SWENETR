@@ -52,8 +52,12 @@ test("barcode leading zeros remain significant", () => {
   );
 });
 
-test("canonical identity review reconciles an ambiguous batch using exact primary audit evidence", () => {
+test("canonical identity review reconciles ambiguous batches through a caller idempotency key", () => {
   const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const migration = readFileSync(
+    join(import.meta.dir, "../migrations/0230_canonical_product_identity_review_event_idempotency.sql"),
+    "utf8",
+  );
   const start = api.indexOf("export const reviewCanonicalProductIdentity");
   const end = api.indexOf("export const submitPublicMessage", start);
   const handler = api.slice(start, end);
@@ -61,13 +65,18 @@ test("canonical identity review reconciles an ambiguous batch using exact primar
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('requireDb().withSession("first-primary")');
   expect(handler).toContain("const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim()");
-  expect(handler).toContain("let batchAcknowledged = true");
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE idempotency_key=?");
   expect(handler).toContain("batchAcknowledged = false");
-  expect(handler).toContain("matching_event_count === 1");
-  expect(handler).toContain("e.id=? AND e.canonical_product_id=c.id AND e.actor_user_id=?");
-  expect(handler).toContain("e.previous_status=? AND e.new_status=? AND e.note=?");
-  expect(handler).toContain("لا تكرر المراجعة قبل فحص سجل التدقيق");
+  expect(handler).toContain("saved.previous_status === identity.verification_status");
+  expect(handler).toContain("saved.new_status === data.status");
+  expect(handler).toContain("replayed: saved.id !== reviewEventId");
+  expect(handler).toContain("أعد المحاولة بالمفتاح نفسه فقط");
+  expect(handler).not.toContain("matching_event_count");
   expect(handler).not.toContain("تم التراجع عن العملية");
+  expect(migration).toContain("ALTER TABLE canonical_product_identity_events");
+  expect(migration).toContain("idx_canonical_product_identity_events_idempotency");
+  expect(migration).toContain("WHERE idempotency_key IS NOT NULL");
 });
 
 test("new product creation checks duplicate admission before batching and retains database guard", () => {
