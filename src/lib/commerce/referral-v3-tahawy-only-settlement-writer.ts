@@ -47,6 +47,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     evidenceSnapshotId: string;
     evidenceSnapshotSha256: string;
     holdId: string;
+    preparedByUserId: string;
     allocationId: string;
     orderId: string;
     currency: string;
@@ -68,7 +69,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
   const settlementId = `referral-v3-tahawy-only-settlement:${input.allocationId}`;
   try {
     if (![input.enrollmentId,input.evidenceSnapshotId,input.holdId,input.allocationId,input.orderId,
-      input.policyVersion,input.currency].every(clean)
+      input.policyVersion,input.currency,input.preparedByUserId].every(clean)
       || !/^[A-Z]{3}$/.test(input.currency)
       || !/^[0-9a-f]{64}$/.test(input.evidenceSnapshotSha256)
       || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
@@ -136,6 +137,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     }
 
     const canonicalPlan = {
+      preparedByUserId: input.preparedByUserId,
       policyVersion: input.policyVersion, orderId: input.orderId, allocationId: input.allocationId,
       enrollmentId: input.enrollmentId, evidenceSnapshotId: input.evidenceSnapshotId,
       evidenceSnapshotSha256: input.evidenceSnapshotSha256, holdId: input.holdId,
@@ -147,7 +149,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     const planJson = JSON.stringify(canonicalPlan);
     const planSha256 = await sha256Hex(planJson);
     const header = {
-      id: settlementId, hold_id: input.holdId, enrollment_id: input.enrollmentId,
+      id: settlementId, prepared_by_user_id: input.preparedByUserId, hold_id: input.holdId, 
       evidence_snapshot_id: input.evidenceSnapshotId, allocation_id: input.allocationId,
       order_id: input.orderId, policy_version: input.policyVersion, currency: input.currency,
       vertical_source_pool_tahawy: input.sourcePools.vertical,
@@ -157,7 +159,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
 
     readBack = async () => {
       const headers = await db.prepare(`
-        SELECT id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+        SELECT id,prepared_by_user_id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
           currency,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,
           idempotency_key,status,committed_at
         FROM commission_referral_v3_tahawy_only_settlements WHERE idempotency_key=? LIMIT 2
@@ -192,11 +194,11 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
 
     const statements:Statement[]=[db.prepare(`
       INSERT INTO commission_referral_v3_tahawy_only_settlements(
-        id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+        id,prepared_by_user_id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
     `).bind(
-      header.id,header.hold_id,header.enrollment_id,header.evidence_snapshot_id,header.allocation_id,
+      header.id,header.prepared_by_user_id,header.hold_id,header.enrollment_id,header.evidence_snapshot_id,header.allocation_id,
       header.order_id,header.policy_version,header.currency,header.vertical_source_pool_tahawy,
       header.horizontal_source_pool_tahawy,header.plan_json,header.plan_sha256,header.idempotency_key,
     )];
