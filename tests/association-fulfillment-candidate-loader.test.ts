@@ -26,6 +26,27 @@ test("holds candidate discovery when a verified identity has no verification tim
   expect(queries).toHaveLength(1);
 });
 
+test("holds candidate discovery when the verification timestamp is blank", async () => {
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async first<T>() {
+              return { verification_status: "verified", verified_at: "   " } as T;
+            },
+            async all<T>() {
+              return { results: [] as T[] };
+            },
+          };
+        },
+      };
+    },
+  };
+  const result = await loadAssociationFulfillmentCandidates(db, "canonical-product", "seller");
+  expect(result.candidates).toEqual([]);
+});
+
 test("loads candidates only through a verified, timestamped canonical identity", async () => {
   const queries: string[] = [];
   const db = {
