@@ -1076,3 +1076,8 @@ Migration `0219` blocks NEW product insertion and identity reassignment to eithe
 ### 49.1 Migration-chain integration coverage
 
 `tests/schema.test.ts` now includes a real SQLite migration-chain scenario for confirmed duplicate hold, preservation of pre-existing offers, and release after a later independent `not_duplicate` adjudication. Authored, NOT EXECUTED.
+
+
+## 50. Confirmed duplicate stockout route admission
+
+Migration `0220` blocks new legacy stockout route attempts, normalized route chains, and route hops for identities under a confirmed-duplicate hold. Historical route and order snapshots remain unchanged. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
