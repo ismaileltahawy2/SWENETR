@@ -3601,6 +3601,16 @@ INSERT INTO orders (
     || correctionRequestReplay.okValue?.v?.caseId!==correctionCaseId) {
     throw new Error("Correction request replay was not idempotent: "+correctionRequestReplay.body.slice(0,1200));
   }
+
+  const requestedCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-a"});
+  const otherAccountBeforeApproval=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-b"});
+  if(requestedCorrectionStatus.response.status>=500 || requestedCorrectionStatus.okValue?.s!==2
+    || requestedCorrectionStatus.okValue?.v?.requests?.find(x=>x.id===correctionCaseId)?.status!=="requested"
+    || requestedCorrectionStatus.okValue.v.requests.find(x=>x.id===correctionCaseId)?.reversal_id!==null
+    || otherAccountBeforeApproval.response.status>=500 || otherAccountBeforeApproval.okValue?.s!==2
+    || otherAccountBeforeApproval.okValue?.v?.requests?.length!==0) {
+    throw new Error("New correction request status was not immediately visible only to its requester: "+requestedCorrectionStatus.body.slice(0,1000)+" | "+otherAccountBeforeApproval.body.slice(0,1000));
+  }
   const correctionChangedReplay=await postServerFunction(
     correctionRequestId,{...correctionRequestPayload,correctionAmountText:"2"},
     {cookie:"swenetr_session=rpc-session-merchant-a"},
