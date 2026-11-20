@@ -24,7 +24,7 @@ import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid
 
 import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
-import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
+import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { prepareReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-preparer";
@@ -106,6 +106,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const replayV3Enrollment = { results: replayV3EnrollmentIds };
         if (!Array.isArray(replayV3Enrollment.results) || replayV3Enrollment.results.length > 1) {
           return { ok:false as const, message:"سجل اشتراك V3 غير حاسم؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+        }
+        if (replayV3Enrollment.results.length === 1
+          && order.referral_distribution_policy_version !== REFERRAL_DISTRIBUTION_POLICY_V2) {
+          return { ok:false as const, message:"اشتراك V3 غير متوافق مع إصدار سياسة التوزيع المحفوظ للطلب؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
         const replayVerticalSnapshot = order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2
           && replayV3Enrollment.results.length === 0
@@ -228,7 +232,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         channelAvailability,
       );
       const { baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
-      const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
+      const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED)
+        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2;
       const referralV2Preparation = await prepareReferralV2FulfillmentEvidence({
         db: db as never,
         enabled: !referralV3FulfillmentEnabled,
