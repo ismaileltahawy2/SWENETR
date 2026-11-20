@@ -6,6 +6,7 @@ export type AssociationRewardReplayRow = {
   currency: string;
   rule_version: string;
   status: string;
+  eligibility_snapshot: string;
 };
 
 export type AssociationSurplusReplayRow = {
@@ -33,6 +34,8 @@ export type AssociationHeldReserveReplayRow = {
 export function isAssociationRewardReplayDistributionValid(input: {
   orderId: string;
   allocationId: string;
+  canonicalProductId: string | null;
+  sellerMerchantId: string;
   currency: string;
   ruleVersion: string;
   associationTahawy: bigint;
@@ -49,14 +52,34 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
   const uniqueTahawyBeneficiaries = new Set(rewardRows.map((row) => row.merchant_id)).size === rewardRows.length;
-  const minorProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
-  const tahawyRecipientsMatchMinor = uniqueMinorBeneficiaries
-    && uniqueTahawyBeneficiaries
-    && rewardRows.length === minorRewardRows.length
-    && rewardRows.every((row) => minorProducts.get(row.merchant_id) === row.matched_product_id)
+  const tahawySnapshotsValid = rewardRows.every((row) => {
+    try {
+      const snapshot = JSON.parse(row.eligibility_snapshot) as Record<string, unknown>;
+      return input.canonicalProductId !== null
+        && row.merchant_id !== input.sellerMerchantId
+        && snapshot.canonicalProductId === input.canonicalProductId
+        && snapshot.identityVerificationStatus === "verified"
+        && typeof snapshot.identityVerifiedAt === "string"
+        && snapshot.membershipStatus === "active"
+        && snapshot.matchedProductId === row.matched_product_id
+        && snapshot.productStatus === "active"
+        && snapshot.productDeletedAt === null
+        && typeof snapshot.priorFulfilledSales === "number"
+        && Number.isSafeInteger(snapshot.priorFulfilledSales)
+        && snapshot.priorFulfilledSales >= 3
+        && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
+        && snapshot.sellerExcluded === true
+        && typeof snapshot.eligibilityCheckedAtWrite === "string"
+        && snapshot.eligibilityCheckedAtWrite.length > 0;
+    } catch {
+      return false;
+    }
+  });
+  const minorRecipientsCovered = uniqueMinorBeneficiaries
     && minorRewardRows.every((row) =>
       rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
     );
+  const tahawyRecipientsValid = uniqueTahawyBeneficiaries && tahawySnapshotsValid && minorRecipientsCovered;
 
   const expectedSurplus = (
     amount: bigint,
@@ -80,12 +103,10 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
     }
     if (!uniqueMinorBeneficiaries || heldReserveRows.length > 0) return false;
-    const expectedBase = input.associationTahawy / BigInt(minorRewardRows.length);
-    return expectedBase === 0n
-      && expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
+    return expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
   }
 
-  if (!tahawyRecipientsMatchMinor || heldReserveRows.length > 0) return false;
+  if (!tahawyRecipientsValid || heldReserveRows.length > 0) return false;
   const rewardCount = BigInt(rewardRows.length);
   const expectedBase = input.associationTahawy / rewardCount;
   const expectedRemainder = input.associationTahawy % rewardCount;
