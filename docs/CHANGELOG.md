@@ -1130,3 +1130,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Approval now requires a written reason and typed confirmation; reason and evidence digest are bound across approval/completion events and idempotent replay.
 - Added migration 0264 to enforce reason-bound approval event continuity at the database boundary.
 - Status: CODED / SOURCE-CHECKED; focused SQLite migration micro-tests 5/5 passed. Bun, full migration-chain and CI acceptance remain pending. No payout, reserve release, live-currency movement, or SWENETR issuance enabled.
+
+- Follow-up verification note: 15/15 focused source-contract checks passed; 7/7 isolated SQLite trigger micro-cases passed (missing/short reason, wrong approver, wrong digest, mismatched completion reason/digest, and valid lifecycle). The Bun-authored regression suite itself has NOT been executed.
