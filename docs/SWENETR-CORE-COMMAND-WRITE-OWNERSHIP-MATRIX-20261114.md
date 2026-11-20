@@ -913,3 +913,16 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - A restore operation must not implicitly re-enable stockout routes, bypass canonical identity review, or change the order history. Any future product price/currency edit must be new-order-only; existing order price, currency and minor-unit precision snapshots remain immutable.
 
 **State:** soft-delete source trace COMPLETE for the inspected handler/read models; restore/update authority, retention/deletion policy and associated DB guards NOT ESTABLISHED. No restore implementation is added until these rules are designed. G-04 remains OPEN.
+
+
+## 34. G-04 merchant product edit authority and snapshot boundary (2026-11-20)
+
+**Source ref:** `src/lib/api/commerce.functions.ts:updateMerchantProduct`; `tests/merchant-product-primary-write.test.ts`; migrations `0062`, `0098`, `0184`.
+
+- Added a merchant-only update command using a first-primary session. Its writable surface is deliberately limited to title, description, category and the current EGP price.
+- The SQL predicate requires the product ID, authenticated owner and `deleted_at IS NULL`; it cannot restore a deleted row or modify another merchant's product.
+- Currency code and minor-unit precision are read-only in this command. Canonical identity, inventory stock, status and deletion state are also excluded; stock remains owned by the restock/order inventory paths.
+- Exact primary readback gates success on owner, non-deleted state, all requested fields, minor-unit price, EGP and its two-digit precision. Ambiguous write acknowledgements are not treated as failure or success until readback resolves the requested state.
+- Migrations 0062/0098 freeze the order's commercial snapshot, while 0184 binds order currency precision to the product snapshot and prevents rewriting order product/currency precision. Updating the product's current price therefore applies to future orders only.
+
+**Verification:** source and static regression assertions committed; Bun test, typecheck, build, D1 integration and exact-head CI NOT VERIFIED. Restore/retention and canonical identity lifecycle remain open; G-04 remains OPEN.
