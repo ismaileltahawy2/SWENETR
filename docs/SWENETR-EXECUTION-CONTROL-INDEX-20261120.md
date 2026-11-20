@@ -164,3 +164,16 @@ The command ownership matrix section 22 now traces baseline exports 21–25: pub
 The review surfaced a material policy reconciliation item: `recordMyTahawyAggregationChoice` checks authenticated beneficiary ownership and held source entitlement but does not check the actor's role. The approved business rules exclude customers from referral commission and reserve Association for eligible merchants. Trace reward issuance and enforce/verify role eligibility at both creation and claim boundaries before any release. The handler currently rejects direct-live choice and keeps issuance/settlement disabled.
 
 G-03 baseline progress is now **25/38 exports source-inspected**. This is not 25 fully closed authorization reviews; owner-binding lifecycle, role-level TAHAWY eligibility, DTO/data-purpose controls and supporting migration/helper/test evidence remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
+
+
+## 14. G-03 baseline progress — stockout, notifications and held reserve (2026-11-20)
+
+The command ownership matrix section 23 traces baseline exports 26–31: stockout route creation, candidate reads, merchant route history, recipient notifications, notification read acknowledgement and held referral reserve settlement.
+
+The trace confirms:
+- Route creation is merchant-owned and checks the source/receiver sales thresholds, verified canonical identity, exact chain continuation, max-three-hop boundary and two-recipient notification evidence.
+- Candidate/history projections are not authority; the route-creation command revalidates and the order path revalidates submitted route IDs again.
+- Notification reads and updates are recipient-scoped.
+- Held referral reserve settlement independently checks merchant role and fulfilled-order ownership, derives all financial/attribution facts from persisted evidence, and verifies exact reclassification/destination conservation. This remains held accounting, not payout.
+
+G-03 baseline progress is now **31/38 exports source-inspected**. The remaining seven exports are AI approval and task-history/audit operations. This count does not close the role-level TAHAWY eligibility, owner/admin binding lifecycle, public-message inbox access/retention, dashboard field minimization or full helper/DTO/migration/test review. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
