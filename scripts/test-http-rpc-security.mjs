@@ -3690,6 +3690,23 @@ INSERT INTO orders (
     throw new Error("Correction request replay misreported a terminal event attributed to a non-approver: "+mismatchedTerminalReplay.body.slice(0,1200));
   }
 
+  // Restore the legitimate terminal actor, then corrupt the linked reversal amount.
+  // Status must still fail closed because the reversal no longer matches the approved case snapshot.
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,"--command",
+    "UPDATE budget_surplus_correction_events SET actor_user_id=(SELECT approver_user_id FROM budget_surplus_correction_approvals WHERE case_id='"+correctionCaseId+"') WHERE case_id='"+correctionCaseId+"' AND event_type='reversed'; DROP TRIGGER trg_budget_surplus_correction_reversals_immutable; UPDATE budget_surplus_correction_reversal_entries SET amount_text='2' WHERE case_id='"+correctionCaseId+"';"]);
+  const mismatchedReversalReplay=await postServerFunction(
+    correctionRequestId,correctionRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  const mismatchedReversalStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-a"});
+  if(mismatchedReversalReplay.response.status>=500 || mismatchedReversalReplay.okValue?.s!==2
+    || mismatchedReversalReplay.okValue?.v?.status!=="approved"
+    || mismatchedReversalStatus.response.status>=500 || mismatchedReversalStatus.okValue?.s!==2
+    || mismatchedReversalStatus.okValue?.v?.requests?.find(x=>x.id===correctionCaseId)?.status!=="approved"
+    || mismatchedReversalStatus.okValue?.v?.requests?.find(x=>x.id===correctionCaseId)?.reversal_id!==null) {
+    throw new Error("Correction status misreported a reversal whose amount no longer matches its approved source snapshot: "+mismatchedReversalReplay.body.slice(0,1000)+" | "+mismatchedReversalStatus.body.slice(0,1000));
+  }
+
   const requesterCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-a"});
   const crossAccountCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-b"});
   if(requesterCorrectionStatus.response.status>=500 || requesterCorrectionStatus.okValue?.s!==2
