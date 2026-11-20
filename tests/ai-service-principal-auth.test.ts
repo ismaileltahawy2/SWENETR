@@ -128,7 +128,7 @@ describe("AI service-principal bearer authentication", () => {
       .toEqual({ ok: false, reason: "invalid_credential" });
   });
 
-  test("rejects suspended and revoked service principals", async () => {
+  test("rejects suspended service principals", async () => {
     sqlite = new Database(":memory:");
     sqlite.exec("PRAGMA foreign_keys=ON");
     sqlite.exec(readFileSync(new URL("../migrations/0186_ai_task_state_ledger.sql", import.meta.url), "utf8"));
