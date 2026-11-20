@@ -455,7 +455,13 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
       source_mechanism_minor:string|null;source_mechanism_tahawy:string;reason_code:string;
       evidence_snapshot_json:string;evidence_snapshot_sha256:string;created_at:string;
     }>();
-    const cases=[];
+    const cases: Array<{
+      id:string;claimEntryId:string;sourceEntitlementType:string;sourceEntitlementId:string;
+      beneficiaryUserId:string;sourceSettlementId:string;enrollmentId:string;amountMinor:string;
+      amountTahawy:string;sourceCurrency:string;sourceMinorDigits:number;
+      sourceMechanismMinor:string|null;sourceMechanismTahawy:string;reasonCode:string;
+      settlementPreparedByUserId:string|null;evidenceSnapshotSha256:string;createdAt:string;
+    }> = [];
     for (const row of rows.results??[]) {
       const current=await loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id);
       if (!current || current.snapshotJson!==row.evidence_snapshot_json
