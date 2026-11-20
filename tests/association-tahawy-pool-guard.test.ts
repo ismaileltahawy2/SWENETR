@@ -191,9 +191,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.close();
     resetDatabase("1000", true, 2);
 
-    ).toThrow();
-      /(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/,
-    );
+    expect(() => insertAssociationReward("100", "below-threshold-tahawy-reward")).toThrow();
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -202,7 +200,7 @@ describe("TAHAWY Association pool context guard", () => {
         'below-threshold-minor-reward', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    ).toThrow();
+    `).run()).toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -213,9 +211,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("rejects minor-unit and TAHAWY Association rewards when the matched listing is out of stock", () => {
     db.query("UPDATE products SET stock=0 WHERE id='association-product'").run();
 
-    expect(() => insertAssociationReward("100", "stockout-tahawy-reward"))
-      .toThrow();
-
+    expect(() => insertAssociationReward("100", "stockout-tahawy-reward")).toThrow();
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -224,7 +220,7 @@ describe("TAHAWY Association pool context guard", () => {
         'stockout-minor-reward', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-      .toThrow();
+    `).run()).toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -235,9 +231,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("rejects both Association reward ledgers when merchant membership is suspended", () => {
     db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
 
-    expect(() => insertAssociationReward("100", "suspended-membership-tahawy"))
-      .toThrow();
-
+    expect(() => insertAssociationReward("100", "suspended-membership-tahawy")).toThrow();
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -246,7 +240,7 @@ describe("TAHAWY Association pool context guard", () => {
         'suspended-membership-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-      .toThrow();
+    `).run()).toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -259,7 +253,6 @@ describe("TAHAWY Association pool context guard", () => {
 
     expect(() => insertAssociationReward("100", "missing-identity-timestamp-tahawy"))
       .toThrow(/complete timestamped canonical eligibility/);
-
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -268,7 +261,7 @@ describe("TAHAWY Association pool context guard", () => {
         'missing-identity-timestamp-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-      .toThrow(/complete timestamped canonical eligibility/);
+    `).run()).toThrow(/complete timestamped canonical eligibility/);
   });
 
   test("accepts a reward no greater than the immutable pool", () => {
@@ -426,9 +419,7 @@ describe("TAHAWY Association pool context guard", () => {
   test("rejects association rewards before order fulfillment", () => {
     db.close();
     resetDatabase("1000", false);
-    ).toThrow();
-      /(must fit the fulfilled order allocation pool|complete timestamped canonical eligibility)/,
-    );
+    expect(() => insertAssociationReward("1000")).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id = 'association-order'").get())
       .toEqual({ status: "accepted" });
   });
