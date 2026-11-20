@@ -328,3 +328,16 @@ The merchant inventory UI now exposes the snapshot-safe edit command:
 - A static UI regression assertion was added to `merchant-inventory-restock-ui.test.ts`; it has NOT been executed.
 
 **State:** server command and dashboard wiring committed; no browser interaction test, Bun test, typecheck, build or exact-head CI pass is claimed. Restore remains unavailable by design pending explicit lifecycle rules.
+
+
+## 27. G-04 merchant product soft-delete — ambiguous acknowledgement recovery (2026-11-20)
+
+The `deleteMerchantProduct` command previously treated `meta.changes === 0` as the only outcome signal and returned success immediately after the write call. That could misclassify a lost acknowledgement or a concurrent delete. It now:
+- Authenticates the merchant and performs a first-primary ownership/active-row preflight.
+- Attempts an owner-scoped soft delete, setting `status='paused'` and `deleted_at` without physically removing the product.
+- Reads the exact product back from first-primary and reports success only when the same owner/product is paused and has a durable deletion timestamp.
+- Returns a controlled non-success response if preflight or readback is unavailable or the resulting state does not match. No blind retry instruction is given when outcome is uncertain.
+
+The existing `merchant-product-primary-write.test.ts` now asserts the preflight/readback and fail-closed behavior. Test authored but NOT EXECUTED.
+
+**Lifecycle boundary:** stockout route chains/hops and order snapshots are append-only and reference product IDs. Soft deletion preserves those rows but may affect a route's ability to progress; there is no explicit route cancellation/closure lifecycle established in the inspected schema. Do not physically purge product rows or introduce restore until route continuation/closure, retention, historical foreign-key and audit requirements are defined. G-04 remains OPEN.
