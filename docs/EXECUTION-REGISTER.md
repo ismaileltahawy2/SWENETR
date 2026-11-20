@@ -7397,3 +7397,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Each reserve reclassification must resolve to the same committed settlement, allocation, order, and reserve identity. This is read-only verification; it does not create a settlement, release a reserve, or enable payout.
 - Added SQL-source assertions for the committed-header and exact reclassification linkage.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI remain unverified.
+
+## Committed reserve destination replay verification — 2026-11-20
+
+- The fulfilled-order replay reader now independently checks committed settlement component totals and total reserve conservation.
+- Each reclassification must resolve to an exact held referral reward, held transaction-referral reward, or referral Budget Surplus entry with matching allocation/order, amount and currency; destination rows without matching reclassification are rejected.
+- This is a read-only replay guard. It does not write settlement rows, release reserves, or activate payouts.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI remain unverified.
