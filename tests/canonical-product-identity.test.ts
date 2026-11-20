@@ -171,3 +171,25 @@ test("merchant product edit and soft-delete retries are backed by immutable muta
   expect(route).toContain("window.sessionStorage.setItem(storageKey,idempotencyKey)");
   expect(route).toContain("window.sessionStorage.removeItem(storageKey)");
 });
+
+
+test("stockout referral retries reuse the exact route key after dashboard reload", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const route = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const start = api.indexOf("export const createStockoutReferral =");
+  const end = api.indexOf("export const listStockoutReferralCandidates", start);
+  const handler = api.slice(start, end);
+  const uiStart = route.indexOf("const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null]);");
+  const uiEnd = route.indexOf("async function markNotificationRead", uiStart);
+  const ui = route.slice(uiStart, uiEnd);
+
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE r.idempotency_key=?");
+  expect(handler).toContain("notification_count !== 2");
+  expect(handler).toContain("route_status !== expectedStatus");
+  expect(ui).toContain("sw-enetr:stockout-referral:");
+  expect(ui).toContain("window.sessionStorage.getItem(storageKey)");
+  expect(ui).toContain("window.sessionStorage.setItem(storageKey,idempotencyKey)");
+  expect(ui).toContain("window.sessionStorage.removeItem(storageKey)");
+  expect(ui.indexOf("removeItem(storageKey)")).toBeGreaterThan(ui.indexOf("if (result.ok) {"));
+});
