@@ -175,6 +175,21 @@ WHEN NOT EXISTS (
     AND parent.principal_kind='agent'
     AND parent.principal_id=NEW.delegated_by_agent_id
     AND json_extract(child.envelope_json,'$.parentTaskId')=parent.task_id
+    AND NOT EXISTS (
+      WITH RECURSIVE task_ancestors(task_id,parent_task_id,path,cycle) AS (
+        SELECT parent.task_id,json_extract(parent.envelope_json,'$.parentTaskId'),
+          '|' || parent.task_id || '|',0
+        UNION ALL
+        SELECT ancestor.task_id,json_extract(ancestor.envelope_json,'$.parentTaskId'),
+          current.path || ancestor.task_id || '|',
+          instr(current.path,'|' || ancestor.task_id || '|')>0
+        FROM ai_task_runs ancestor
+        JOIN task_ancestors current ON ancestor.task_id=current.parent_task_id
+        WHERE current.cycle=0
+      )
+      SELECT 1 FROM task_ancestors
+      WHERE cycle=1 OR task_id=child.task_id
+    )
     AND json_extract(parent.envelope_json,'$.policyVersion')=NEW.policy_version
     AND json_extract(child.envelope_json,'$.policyVersion')=NEW.policy_version
     AND json_extract(parent.envelope_json,'$.correlationId')=NEW.correlation_id
