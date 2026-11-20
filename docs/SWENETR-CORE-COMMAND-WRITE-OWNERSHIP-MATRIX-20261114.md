@@ -736,3 +736,13 @@ The test creates an in-memory Bun SQLite database and replays every migration fi
 ### 25.4 Disposition
 
 Helper trace now covers the referral reserve's source, merchant-only ancestry, route evidence, deterministic allocation, held ledger writer and exact readback contract. It does not close all G-03 helper paths or G-07/G-08 financial migration/trigger evidence. Tests are present but unexecuted. No live D1, concurrency, migration replay, build or CI acceptance is claimed.
+
+## 26. G-03 owner/admin binding helper — exact identity comparison boundary
+
+**Baseline ref:** `src/lib/commerce/budget-surplus-access.ts`, `src/lib/bindings.server.ts`, and the owner/admin server handlers.
+
+- `canReadBudgetSurplus(actorUserId, configuredOwnerUserId)` fails closed unless both values are non-empty strings after trimming, then compares exact IDs. It contains no role fallback, client-controlled permission, wildcard or default owner.
+- `bindings.server.ts` declares `SWENETR_OWNER_USER_ID` and `SWENETR_ADMIN_USER_ID` as Worker environment bindings, with comments requiring protected server configuration. The owner Budget Surplus GET and project-share mutation call the helper; AI approval, pending approval and global AI audit endpoints compare the authenticated session ID with the protected admin binding.
+- The handler-level identity source is the authenticated session resolved from the server cookie, not a caller-supplied user ID. Unset binding denies access.
+
+**Boundary:** exact session-ID equality is a minimal fail-closed allowlist. The inspected source does not define how the secret is initially provisioned, who may change it, how changes are reviewed, how compromise/revocation is handled, whether step-up/MFA is required, or how emergency access is audited. These are operational identity lifecycle controls and remain open; do not describe the current helper as a full owner/admin security program.
