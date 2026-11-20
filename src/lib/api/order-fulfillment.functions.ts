@@ -17,6 +17,7 @@ import { buildOrderFulfillmentTransitionStatement } from "../commerce/order-fulf
 import { buildRouteFulfilledEvidenceStatement } from "../commerce/route-fulfilled-evidence-writer";
 import { buildRouteChainFulfilledEventStatement } from "../commerce/route-chain-fulfilled-event-writer";
 import { buildRouteChainFulfillmentStatement } from "../commerce/route-chain-fulfillment-writer";
+import { buildCommissionAllocatedEventStatement } from "../commerce/commission-allocated-event-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -1044,7 +1045,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       } = associationRewardStatementPlan;
       statements.push(...associationRewardStatementPlan.statements);
       const commissionEventId = uuid();
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ الحصص المستحقة محمية، وغير المستحقة حُوّلت لفائض الميزانية، والمبالغ الملتبسة قيد المراجعة',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(commissionEventId,order.id,user.id,allocationId));
+      statements.push(buildCommissionAllocatedEventStatement({ db, eventId: commissionEventId, orderId: order.id, actorUserId: user.id, allocationId }));
       // Component accrual statements are inserted before the fulfillment transition.
       // Keep the result index explicit so we verify the order update, not the first accrual.
       const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;
