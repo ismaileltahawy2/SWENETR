@@ -3676,11 +3676,27 @@ INSERT INTO orders (
   if(correctionRollbackRetry.response.status>=500 || correctionRollbackRetry.okValue?.s!==2) {
     throw new Error("Correction approval did not recover after confirmed atomic rollback: "+correctionRollbackRetry.body.slice(0,1200));
   }
+
+  // Simulate corrupted terminal attribution in the disposable D1 fixture.
+  // Read APIs and idempotent request replay must not report a completed reversal.
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,"--command",
+    "DROP TRIGGER trg_budget_surplus_correction_events_immutable; UPDATE budget_surplus_correction_events SET actor_user_id='unrelated-test-actor' WHERE case_id='"+correctionCaseId+"' AND event_type='reversed';"]);
+  const mismatchedTerminalReplay=await postServerFunction(
+    correctionRequestId,correctionRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(mismatchedTerminalReplay.response.status>=500 || mismatchedTerminalReplay.okValue?.s!==2
+    || mismatchedTerminalReplay.okValue?.v?.status!=="approved") {
+    throw new Error("Correction request replay misreported a terminal event attributed to a non-approver: "+mismatchedTerminalReplay.body.slice(0,1200));
+  }
+
   const requesterCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-a"});
   const crossAccountCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-b"});
   if(requesterCorrectionStatus.response.status>=500 || requesterCorrectionStatus.okValue?.s!==2
     || !Array.isArray(requesterCorrectionStatus.okValue?.v?.requests)
     || requesterCorrectionStatus.okValue.v.requests.length!==2
+    || requesterCorrectionStatus.okValue.v.requests.find(x=>x.id===correctionCaseId)?.status!=="approved"
+    || requesterCorrectionStatus.okValue.v.requests.find(x=>x.id===correctionCaseId)?.reversal_id!==null
     || crossAccountCorrectionStatus.response.status>=500 || crossAccountCorrectionStatus.okValue?.s!==2
     || !Array.isArray(crossAccountCorrectionStatus.okValue?.v?.requests)
     || crossAccountCorrectionStatus.okValue.v.requests.length!==0) {
