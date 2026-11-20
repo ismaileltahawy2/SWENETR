@@ -65,6 +65,7 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
               JOIN commission_reserves sr ON sr.id=s.reserve_id
               WHERE s.allocation_id=a.id AND (
                 s.order_id<>o.id OR s.status<>'committed' OR s.committed_at IS NULL
+                OR length(trim(s.idempotency_key))=0 OR length(trim(s.attribution_snapshot))=0
                 OR s.currency<>a.currency OR s.allocation_id<>a.id
                 OR sr.allocation_id<>a.id OR sr.bucket_key<>'referral'
                 OR sr.reason<>'held_for_review' OR sr.status<>'reserved'
@@ -76,6 +77,8 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
                   SELECT 1 FROM commission_reserve_reclassifications rc
                   WHERE rc.settlement_id=s.id AND (
                     rc.allocation_id<>a.id OR rc.reserve_id<>s.reserve_id OR rc.currency<>s.currency OR rc.amount_minor<=0
+                    OR length(trim(rc.idempotency_key))=0 OR length(trim(rc.destination_id))=0
+                    OR NOT ((rc.component_key='referral_tree' AND rc.destination_kind IN ('referral_tree_reward','budget_surplus')) OR (rc.component_key='transaction_referral' AND rc.destination_kind IN ('transaction_referral_reward','budget_surplus')))
                     OR
                     (rc.destination_kind='referral_tree_reward' AND NOT EXISTS (
                       SELECT 1 FROM referral_tree_rewards d
