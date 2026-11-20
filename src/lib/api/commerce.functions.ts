@@ -3399,6 +3399,30 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
               aa.admission_state AS identity_a_admission_state,
               ab.new_listing_allowed AS identity_b_new_listing_allowed,
               ab.admission_state AS identity_b_admission_state,
+              fa.product_count AS identity_a_financial_product_count,
+              fa.order_count AS identity_a_financial_order_count,
+              fa.allocation_count AS identity_a_allocation_count,
+              fa.gross_minor_total AS identity_a_gross_minor_total,
+              fa.commission_minor_total AS identity_a_commission_minor_total,
+              fa.association_pool_minor_total AS identity_a_association_pool_minor_total,
+              fa.association_reward_minor_total AS identity_a_association_reward_minor_total,
+              fa.association_reserve_minor_total AS identity_a_association_reserve_minor_total,
+              fa.association_surplus_minor_total AS identity_a_association_surplus_minor_total,
+              fa.association_unaccounted_minor_total AS identity_a_association_unaccounted_minor_total,
+              fa.association_tahawy_reward_count AS identity_a_association_tahawy_reward_count,
+              fa.association_tahawy_surplus_count AS identity_a_association_tahawy_surplus_count,
+              fb.product_count AS identity_b_financial_product_count,
+              fb.order_count AS identity_b_financial_order_count,
+              fb.allocation_count AS identity_b_allocation_count,
+              fb.gross_minor_total AS identity_b_gross_minor_total,
+              fb.commission_minor_total AS identity_b_commission_minor_total,
+              fb.association_pool_minor_total AS identity_b_association_pool_minor_total,
+              fb.association_reward_minor_total AS identity_b_association_reward_minor_total,
+              fb.association_reserve_minor_total AS identity_b_association_reserve_minor_total,
+              fb.association_surplus_minor_total AS identity_b_association_surplus_minor_total,
+              fb.association_unaccounted_minor_total AS identity_b_association_unaccounted_minor_total,
+              fb.association_tahawy_reward_count AS identity_b_association_tahawy_reward_count,
+              fb.association_tahawy_surplus_count AS identity_b_association_tahawy_surplus_count,
               i.submitted_by_user_id,i.candidate_reason,i.submitted_at,i.latest_adjudication_id,
               i.latest_reviewer_user_id,i.latest_outcome,i.latest_rationale,i.latest_adjudicated_at,
               s.latest_disposition_id,s.disposition_reviewer_user_id,s.disposition,
@@ -3406,6 +3430,10 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
        FROM canonical_product_identity_duplicate_impact i
        LEFT JOIN canonical_product_identity_listing_admission aa ON aa.canonical_product_id=i.identity_a_id
        LEFT JOIN canonical_product_identity_listing_admission ab ON ab.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_impact fa
+         ON fa.candidate_id=i.candidate_id AND fa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_impact fb
+         ON fb.candidate_id=i.candidate_id AND fb.canonical_product_id=i.identity_b_id
        LEFT JOIN canonical_product_identity_duplicate_case_state s ON s.candidate_id=i.candidate_id
        ORDER BY CASE WHEN i.latest_adjudication_id IS NULL THEN 0
                      WHEN s.latest_disposition_id IS NULL THEN 1 ELSE 2 END,
