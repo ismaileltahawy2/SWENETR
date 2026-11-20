@@ -38,3 +38,10 @@ test("duplicate suspicion never merges or rewrites commerce references", () => {
   expect(handler).not.toMatch(/\b(?:UPDATE|DELETE)\s+(?:products|orders|canonical_product_identities)\b/i);
   expect(handler).not.toContain("canonical_product_identities SET");
 });
+
+test("ambiguous insert acknowledgement is resolved by exact first-primary pair readback", () => {
+  expect(handler).toContain("Continue to exact pair readback");
+  expect(handler).toContain("WHERE identity_a_id=? AND identity_b_id=?");
+  expect(handler).toContain("saved.submitted_by_user_id !== actor.id");
+  expect(handler).toContain("saved.reason !== data.reason");
+});
