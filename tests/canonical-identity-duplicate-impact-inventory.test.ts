@@ -212,6 +212,6 @@ test("TAHAWY Association and paired component ledgers reject unreviewed reversal
   expect(guards).toContain("BEFORE INSERT ON commission_component_accruals");
   expect(guards).toContain("trg_commission_component_accrual_no_unreviewed_reversed_update");
   expect(guards).toContain("BEFORE UPDATE OF status ON commission_component_accruals");
-  expect(guards.match(/WHEN NEW\.status = 'reversed'/g)?.length).toBe(2);
+  expect(guards.match(/WHEN NEW\.status = 'reversed'/g)?.length).toBe(3);
   expect(guards).toContain("AND OLD.status IS NOT NEW.status");
 });
