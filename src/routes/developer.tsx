@@ -415,6 +415,7 @@ function DeveloperBudgetSurplusPage() {
       {myCorrectionRequests?.ok === true && myCorrectionRequests.requests.length > 0 ? (
         <section className="sw-dashboard-state" aria-labelledby="my-surplus-correction-requests-title">
           <h2 id="my-surplus-correction-requests-title">متابعة طلبات التصحيح التي قدمتها</h2>
+          <p>تعرض هذه القائمة أحدث 100 طلب كحد أقصى؛ لا يعني غياب الطلبات الأقدم أنها حُذفت من السجل.</p>
           <div className="sw-table-wrap">
             <table>
               <thead><tr><th>رقم الطلب</th><th>الحالة</th><th>القيد الأصلي</th><th>الدفتر</th><th>المبلغ المطلوب</th><th>المبلغ المعكوس</th><th>تاريخ الطلب</th></tr></thead>
