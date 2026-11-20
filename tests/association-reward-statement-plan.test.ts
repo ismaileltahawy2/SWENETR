@@ -73,6 +73,21 @@ test("records the entire TAHAWY Association pool as confirmed unearned when no m
   expect(plan.expectedTahawyRewardCount).toBe(0);
 });
 
+test("creates TAHAWY rewards for every eligible merchant when the minor-unit share rounds to zero", () => {
+  const { prepared, plan } = buildPlan({
+    associationPoolMinor: 1,
+    associationPoolTahawy: 200n,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    rewards: [
+      { merchantId: "merchant-a", amountMinor: 0 },
+      { merchantId: "merchant-b", amountMinor: 0 },
+    ],
+  });
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards"))).toHaveLength(0);
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_reward_tahawy"))).toHaveLength(2);
+  expect(plan.expectedTahawyRewardCount).toBe(2);
+});
+
 test("records the full pool as fractional remainder when the per-merchant TAHAWY base is zero", () => {
   const { plan, prepared } = buildPlan({
     associationPoolMinor: 2,
