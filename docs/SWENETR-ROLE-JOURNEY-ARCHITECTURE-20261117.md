@@ -374,3 +374,13 @@ The GitHub target branch now has a first implemented customer post-order account
 **Status:** CODED on the GitHub working branch only. Focused source-boundary test added; Bun execution, TypeScript, lint, browser/Worker integration and hosted D1 remain unverified. This is not Trade source parity and does not authorize a Trade sync, migration, deploy or public release.
 
 **Next vertical-slice dependency:** add customer order detail and cancellation eligibility as read-only/guarded projections only after the order lifecycle and return/cancellation policy are reconciled; do not expose a customer cancellation command until its exact transition and inventory restoration contract is proven.
+
+
+## 9. Supplier role registration gate — 2026-11-20
+
+- Registration UI now presents Supplier as planned and disabled until the supplier/business onboarding, verification and workspace journey exists.
+- Registration search validation no longer accepts `role=supplier`; the server registration validator also accepts only customer and merchant, so the browser control is not the security boundary.
+- Existing supplier accounts are not deleted or rewritten. Their operational journey remains unimplemented and must not be inferred from the legacy role value.
+- Added source-boundary regression assertions alongside the customer order-history boundary checks.
+
+**Status:** CODED / SOURCE-READBACK REQUIRED; Bun, TypeScript, lint and browser validation remain unrun. No schema migration or existing account mutation.
