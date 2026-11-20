@@ -20,6 +20,8 @@ describe("customer-owned order history boundary", () => {
 
   test("returns a bounded read-only projection without customer contact or delivery data", () => {
     expect(api).toContain("LIMIT 50");
+    expect(api).toContain("LEFT JOIN products p");
+    expect(api).toContain("COALESCE(p.title, 'منتج غير متاح') AS product_title");
     expect(api).toContain("ORDER BY o.created_at DESC, o.id DESC");
     expect(api).toContain("CAST(o.total_minor AS TEXT)");
     expect(api).toContain("o.buyer_commission_minor");
