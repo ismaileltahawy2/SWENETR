@@ -39,14 +39,14 @@ async function seedPrincipal() {
 }
 
 async function seedCredential(input: {
-  token?: string; notBefore?: string; expiresAt?: string;
+  token?: string; credentialId?: string; notBefore?: string; expiresAt?: string;
 } = {}) {
   const token = input.token ?? TOKEN;
   const digest = await digestAiServicePrincipalCredential(token);
   sqlite.query(`INSERT INTO ai_service_principal_credentials
     (credential_id,principal_id,credential_digest,not_before,expires_at,created_at)
-    VALUES ('credential-finance','workload-finance',?,?,?,?)`).run(
-      digest, input.notBefore ?? BEFORE, input.expiresAt ?? AFTER, BEFORE,
+    VALUES (?,'workload-finance',?,?,?,?)`).run(
+      input.credentialId ?? 'credential-finance', digest, input.notBefore ?? BEFORE, input.expiresAt ?? AFTER, BEFORE,
     );
   return digest;
 }
@@ -105,9 +105,12 @@ describe("AI service-principal bearer authentication", () => {
     expect(await authenticateAiServicePrincipal(db, `Bearer ${TOKEN}`, NOW))
       .toEqual({ ok: false, reason: "invalid_credential" });
 
-    sqlite.query("DELETE FROM ai_service_principal_credentials").run();
-    await seedCredential({ notBefore: BEFORE, expiresAt: NOW });
-    expect(await authenticateAiServicePrincipal(db, `Bearer ${TOKEN}`, NOW))
+    const expiredToken = "swenetr_agent_" + "B".repeat(43);
+    await seedCredential({
+      token: expiredToken, credentialId: "credential-finance-expired",
+      notBefore: BEFORE, expiresAt: NOW,
+    });
+    expect(await authenticateAiServicePrincipal(db, `Bearer ${expiredToken}`, NOW))
       .toEqual({ ok: false, reason: "invalid_credential" });
   });
 
