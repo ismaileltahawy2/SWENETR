@@ -465,7 +465,7 @@ statements.push(buildTerminalFulfillmentGuardStatement({
           fulfilledEventId: routeFulfilledEventId,
           fulfilledEvidenceId: routeFulfilledEvidenceId,
           actorId: user.id,
-          preflights: referralV3Preflights!,
+          preflights: v3Preparation.preflights!,
         });
         if (!v3Batch) {
           return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
