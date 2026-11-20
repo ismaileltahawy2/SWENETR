@@ -188,7 +188,7 @@ WHEN NOT EXISTS (
   JOIN ai_service_principal_status_events status ON status.principal_id=principal.principal_id
   WHERE parent.task_id=NEW.parent_task_id
     AND parent.tenant_id=NEW.tenant_id
-    AND parent.state NOT IN ('cancelled','failed','timed_out','rejected')
+    AND parent.state IN ('queued','policy_checked','dispatched','awaiting_approval','executing')
     AND json_extract(child.envelope_json,'$.parentTaskId')=parent.task_id
     AND child.tenant_id=NEW.tenant_id
     AND child.state='queued'
