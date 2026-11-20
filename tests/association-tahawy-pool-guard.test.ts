@@ -258,7 +258,7 @@ describe("TAHAWY Association pool context guard", () => {
     db.query("UPDATE canonical_product_identities SET verified_at=NULL WHERE id='canonical-product'").run();
 
     expect(() => insertAssociationReward("100", "missing-identity-timestamp-tahawy"))
-      .toThrow(/(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/);
+      .toThrow(/complete timestamped canonical eligibility/);
 
     expect(() => db.query(`
       INSERT INTO association_pool_rewards (
@@ -268,7 +268,7 @@ describe("TAHAWY Association pool context guard", () => {
         'missing-identity-timestamp-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    `).run()).toThrow(/(complete timestamped canonical eligibility|three fulfilled sales of the exact canonical product)/);
+      .toThrow(/complete timestamped canonical eligibility/);
   });
 
   test("accepts a reward no greater than the immutable pool", () => {
