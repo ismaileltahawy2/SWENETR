@@ -120,7 +120,7 @@ function CorrectionOperationsPage() {
                   <article className="sw-owner-module" key={item.request_id}>
                     <h2>طلب {item.request_id}</h2>
                     <p>القيد الأصلي: <code>{item.original_entry_id}</code></p>
-                    <p>المبلغ الكامل: {formatMinorCurrency(item.amount_minor, item.currency, item.currency_minor_digits) ?? (item.amount_minor + " " + item.currency)}</p>
+                    <p>المبلغ الكامل: {formatMinorCurrency(item.amount_minor, item.currency, item.currency_minor_digits) ?? (item.amount_minor + " وحدة صغرى (" + item.currency + ")")}</p>
                     <p>مقدم الطلب: <code>{item.requester_user_id}</code> · المعتمد: <code>{item.approver_user_id ?? "—"}</code></p>
                     <p>السبب: {item.reason_code} — {item.reason_text}</p>
                     {worklist.role === "executor" && !item.correction_entry_id && (
