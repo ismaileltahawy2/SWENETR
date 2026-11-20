@@ -1,3 +1,10 @@
+## 2026-11-20 — Customer order-history vertical slice
+
+- Added a session-derived, customer-only `getMyOrders` query with a 50-row bound, exact `customer_user_id` scoping, and a privacy-minimized projection that omits phone and delivery address.
+- Added order status, merchant-listed total, recorded buyer commission and buyer-payable snapshot display to `/account`; guest orders are not silently attributed to a customer account.
+- Removed the customer-facing navigation link to the internal agent-review route.
+- Source-boundary regression added. Bun, TypeScript, lint, browser/Worker and hosted D1 verification remain unrun; GitHub target branch only, no Trade sync or deployment.
+
 
 
 ## 2026-11-20 — TAHAWY pool arithmetic and conservation audit
