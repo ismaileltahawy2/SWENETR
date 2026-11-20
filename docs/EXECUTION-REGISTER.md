@@ -1676,3 +1676,15 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Exact-head CircleCI `ci/circleci: verify`: `pending`. Pending is not a pass; no manual rerun was triggered.
 - Current-source corrections are documented: persisted dashboard/owner monetary displays are precision-aware; release identity is still absent from financial lineage and grouping; non-empty TAHAWY book reads intentionally fail closed; dashboard API response includes phone/address fields not used by the current dashboard UI.
 - No tests, typecheck, lint, build, D1 replay, runtime code, migration, merge, deployment or public release was executed/performed in this batch.
+
+
+### Canonical identity duplicate adjudication and admission controls — 2026-11-20
+
+- Added append-only duplicate candidate evidence, independent adjudication, reviewer authorization events, and independent case disposition (migrations 0212–0218).
+- Added privacy-minimized impact read models for identity/product/order references and latest adjudication/disposition.
+- Added confirmed-duplicate holds for new product listings and new stockout route attempts/chains/hops (migrations 0219–0220). Existing listings, orders, route snapshots, and financial records are not rewritten.
+- Merchant product creation now prechecks the admission view; database triggers remain authoritative against races.
+- Added a PII-free aggregate financial exposure view (migration 0221) reporting live-currency Association pool/reward/reserve/surplus totals and unaccounted minor-unit exposure for both identity sides. TAHAWY is counted by rows only; no numeric coercion or financial mutation.
+- Added static tests and a SQLite migration-chain scenario covering duplicate confirmation, new-listing rejection, historical listing preservation, and reopening after a later independent not_duplicate adjudication.
+- All tests are authored but NOT EXECUTED in this session. D1 migration runtime NOT VERIFIED. Exact-head CircleCI remains pending; no GitHub Actions workflow run is associated with the current head.
+- Open: no automatic identity merge or historical rewrite; financial correction/settlement remains separate and requires its own evidence and approval; G-04 and G-07 remain OPEN. No merge, deployment, or public release.
