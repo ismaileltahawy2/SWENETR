@@ -848,3 +848,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - All six migration SQL bodies and all 17 focused migration fixture cases plus the five TAHAWY net-helper cases have been statically inspected. Runtime execution remains pending; Bun/Wrangler are unavailable in this execution environment. No runtime pass is claimed.
 - No migration was applied to a live database; no financial source rows were changed; no payout, transfer, reserve release, merge, or deployment occurred.
 - Updated `docs/BUDGET-SURPLUS-VERIFICATION-REPORT-20261120.md` and `docs/BUDGET-SURPLUS-CORRECTION-POLICY.md` to reflect the completed source audit and remaining runtime gates.
+
+- Refined the Worker/RPC correction harness to select two distinct positive cash surplus sources; the rollback scenario no longer depends on the first source having a balance of at least two minor units. Verified the source-selection SQL with local SQLite and the output matcher with Node 22; this is not an integration-test pass. Latest CircleCI status on code commit `69a5b356e471444c8e4fba0e0203a2f0fb51e5b2` remained `pending`.
