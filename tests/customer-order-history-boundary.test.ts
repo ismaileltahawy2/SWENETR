@@ -9,12 +9,13 @@ const commerceApi = readFileSync(new URL("../src/lib/api/commerce.functions.ts",
 
 describe("customer-owned order history boundary", () => {
   test("derives the customer from the authenticated session and rejects other roles", () => {
-    expect(api).toContain("const actor = await currentUser()");
-    expect(api).toContain('actor.role !== "customer"');
-    expect(api).toContain("WHERE o.customer_user_id = ?");
-    expect(api).toContain(".bind(actor.id)");
-    expect(api).not.toContain("data.customerUserId");
-    expect(api).not.toContain("data.orderId");
+    const history = api.slice(api.indexOf("export const getMyOrders"), api.indexOf("type CustomerOrderDetail"));
+    expect(history).toContain("const actor = await currentUser()");
+    expect(history).toContain('actor.role !== "customer"');
+    expect(history).toContain("WHERE o.customer_user_id = ?");
+    expect(history).toContain(".bind(actor.id)");
+    expect(history).not.toContain("data.customerUserId");
+    expect(history).not.toContain("data.orderId");
   });
 
   test("returns a bounded read-only projection without customer contact or delivery data", () => {
