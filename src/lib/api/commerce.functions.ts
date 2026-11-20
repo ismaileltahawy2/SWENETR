@@ -1627,25 +1627,59 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }
   const rows = await db.prepare(
     `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
-            e.reason,e.idempotency_key,e.created_at
+            e.reason,e.idempotency_key,e.created_at,
+            c.id AS correction_entry_id,c.created_at AS correction_created_at,
+            ca.decision AS correction_audit_decision
      FROM budget_surplus_entries e
      JOIN commission_allocations a ON a.id=e.allocation_id
      JOIN orders o ON o.id=a.order_id
+     LEFT JOIN budget_surplus_correction_entries c ON c.original_entry_id=e.id
+     LEFT JOIN budget_surplus_correction_audits ca ON ca.correction_entry_id=c.id
      ORDER BY e.created_at DESC,e.id DESC LIMIT 500`
   ).all<{
     id: string; allocation_id: string; bucket_key: string; amount_minor: number;
     currency: string; currency_minor_digits: number | null; reason: string;
-    idempotency_key: string; created_at: string;
+    idempotency_key: string; created_at: string; correction_entry_id: string | null;
+    correction_created_at: string | null; correction_audit_decision: "verified" | "exception" | null;
   }>();
   const totals = await db.prepare(
     `SELECT e.currency,e.bucket_key,o.currency_minor_digits,
-            SUM(e.amount_minor) AS amount_minor,COUNT(*) AS entries
-     FROM budget_surplus_entries e
+            SUM(e.signed_amount_minor) AS amount_minor,
+            SUM(CASE WHEN e.entry_kind='original' THEN e.signed_amount_minor ELSE 0 END) AS gross_amount_minor,
+            SUM(CASE WHEN e.entry_kind='verified_reversal' THEN -e.signed_amount_minor ELSE 0 END) AS verified_reversal_minor,
+            SUM(CASE WHEN e.entry_kind='original' THEN 1 ELSE 0 END) AS entries,
+            SUM(CASE WHEN e.entry_kind='verified_reversal' THEN 1 ELSE 0 END) AS verified_reversals
+     FROM budget_surplus_effective_entries e
      JOIN commission_allocations a ON a.id=e.allocation_id
      JOIN orders o ON o.id=a.order_id
      GROUP BY e.currency,e.bucket_key,o.currency_minor_digits
      ORDER BY e.currency,e.bucket_key,o.currency_minor_digits`
-  ).all<{currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;entries:number}>();
+  ).all<{
+    currency:string;bucket_key:string;currency_minor_digits:number|null;amount_minor:number;
+    gross_amount_minor:number;verified_reversal_minor:number;entries:number;verified_reversals:number;
+  }>();
+  const correctionRequests = await db.prepare(
+    `SELECT r.id,r.original_entry_id,r.allocation_id,r.requester_user_id,
+            r.amount_minor,r.currency,r.reason_code,r.reason_text,r.evidence_refs_json,
+            r.idempotency_key,r.status,r.created_at,
+            a.id AS approval_id,a.approver_user_id,a.decision AS approval_decision,
+            a.decision_reason,a.created_at AS approved_at,
+            c.id AS correction_entry_id,c.executor_user_id,c.created_at AS executed_at,
+            au.auditor_user_id,au.decision AS audit_decision,au.audit_reason,au.created_at AS audited_at
+     FROM budget_surplus_correction_requests r
+     LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+     LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
+     LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
+     ORDER BY r.created_at DESC,r.id DESC LIMIT 500`
+  ).all<{
+    id:string;original_entry_id:string;allocation_id:string;requester_user_id:string;
+    amount_minor:number;currency:string;reason_code:string;reason_text:string;evidence_refs_json:string;
+    idempotency_key:string;status:"pending"|"approved"|"rejected";created_at:string;
+    approval_id:string|null;approver_user_id:string|null;approval_decision:"approved"|"rejected"|null;
+    decision_reason:string|null;approved_at:string|null;correction_entry_id:string|null;
+    executor_user_id:string|null;executed_at:string|null;auditor_user_id:string|null;
+    audit_decision:"verified"|"exception"|null;audit_reason:string|null;audited_at:string|null;
+  }>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -1670,6 +1704,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     ok: true as const,
     entries: rows.results ?? [],
     totals: totals.results ?? [],
+    correctionRequests: correctionRequests.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     projectShareException: projectSharePolicy
