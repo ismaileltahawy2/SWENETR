@@ -14,6 +14,8 @@ test("developer dashboard loads the owner-only TAHAWY compensation queue", () =>
   expect(source).toContain("item.sourceMechanismTahawy");
   expect(source).toContain("item.holdId");
   expect(source).toContain("item.holdLineId");
+  expect(source).toContain("item.claimEntryId");
+  expect(source).toContain("لا يوجد مقابل نقدي في هذا الاستحقاق المستقل");
   expect(source).toContain("evidenceSnapshotSha256");
 });
 
