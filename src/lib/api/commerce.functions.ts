@@ -3464,6 +3464,8 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
           tahawyConsumed: bigint;
           pairedTahawyAccrual: bigint | null;
           latestOutcome: string | null;
+          allocationStatus: string | null;
+          sourceStatusCounts: Record<string, number>;
         }>();
         for (const row of rows.results) {
           let item = byAllocation.get(row.allocation_id);
@@ -3471,14 +3473,17 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
             item = {
               currencySet: new Set<string>(), livePool: null, liveConsumed: 0n,
               tahawyPool: null, tahawyConsumed: 0n, pairedTahawyAccrual: null,
-              latestOutcome: row.latest_outcome,
+              latestOutcome: row.latest_outcome, allocationStatus: null, sourceStatusCounts: {},
             };
             byAllocation.set(row.allocation_id, item);
           }
           item.currencySet.add(row.currency);
+          const statusKey = `${row.ledger_entry_type}:${row.source_status ?? "unknown"}`;
+          item.sourceStatusCounts[statusKey] = (item.sourceStatusCounts[statusKey] ?? 0) + 1;
           if (row.ledger_entry_type === "live_pool_snapshot") {
             if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association pool snapshot");
             item.livePool = BigInt(String(row.amount_minor));
+            item.allocationStatus = row.source_status;
           } else if (["live_reward", "live_reserve", "live_surplus"].includes(row.ledger_entry_type)) {
             if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association ledger amount");
             item.liveConsumed += BigInt(String(row.amount_minor));
@@ -3501,21 +3506,24 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
             allocationId,
             currency: currencyConflict ? null : Array.from(item.currencySet)[0] ?? null,
             latestOutcome: item.latestOutcome,
+            allocationStatus: item.allocationStatus,
+            sourceStatusCounts: item.sourceStatusCounts,
+            basis: "gross_append_only_recorded_facts_not_settlement_balance",
             currencyConflict,
             live: {
               poolMinor: item.livePool?.toString() ?? null,
-              consumedMinor: item.liveConsumed.toString(),
-              remainingMinor: liveRemaining?.toString() ?? null,
-              status: liveRemaining === null ? "missing_pool_snapshot" : liveRemaining < 0n ? "overallocated" : liveRemaining === 0n ? "balanced" : "unallocated",
+              recordedMinor: item.liveConsumed.toString(),
+              remainingAgainstSnapshotMinor: liveRemaining?.toString() ?? null,
+              status: liveRemaining === null ? "missing_pool_snapshot" : liveRemaining < 0n ? "gross_recorded_overallocated" : liveRemaining === 0n ? "gross_recorded_balanced" : "gross_recorded_unallocated",
             },
             tahawy: {
               pool: item.tahawyPool?.toString() ?? null,
               pairedComponentAccrual: item.pairedTahawyAccrual?.toString() ?? null,
               pairedAccrualMatchesPool: item.tahawyPool === null || item.pairedTahawyAccrual === null
                 ? null : item.tahawyPool === item.pairedTahawyAccrual,
-              consumed: item.tahawyConsumed.toString(),
-              remaining: tahawyRemaining?.toString() ?? null,
-              status: tahawyRemaining === null ? "missing_pool_snapshot" : tahawyRemaining < 0n ? "overallocated" : tahawyRemaining === 0n ? "balanced" : "unallocated",
+              recorded: item.tahawyConsumed.toString(),
+              remainingAgainstSnapshot: tahawyRemaining?.toString() ?? null,
+              status: tahawyRemaining === null ? "missing_pool_snapshot" : tahawyRemaining < 0n ? "gross_recorded_overallocated" : tahawyRemaining === 0n ? "gross_recorded_balanced" : "gross_recorded_unallocated",
             },
           };
         });
