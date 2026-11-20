@@ -470,3 +470,8 @@ Added migration `0219_canonical_identity_confirmed_duplicate_listing_hold.sql` a
 - This is a reversible-by-new-evidence admission restriction, not an identity merge. A future correction/release process requires separate adjudication and reviewed migration; no automatic release is provided.
 
 **Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
+
+
+### 40.1 Listing admission integration test
+
+Extended `tests/schema.test.ts` with an in-memory migration-chain scenario: create two identities, authorize two independent reviewers, submit a candidate, confirm duplicate, assert a new listing against either identity is rejected, verify a pre-existing listing remains present, then append a later `not_duplicate` adjudication and assert new listing admission is restored. This exercises the actual ordered migration chain when the test suite runs. Test is authored but NOT EXECUTED in this session.
