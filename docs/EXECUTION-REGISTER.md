@@ -7487,3 +7487,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added regressions for TAHAWY rewards when the minor-unit reward rounds to zero and for snapshots that fail the three-sale threshold.
 - [ ] Run Bun tests and populated D1 integration checks; do not treat the new regressions as runtime-verified until CI completes.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No payout or ledger balance was changed.
+
+## 2026-11-20 — Association canonical verification timestamp gate
+
+- [x] Candidate discovery now requires both `verification_status='verified'` and a non-empty `verified_at` timestamp; a status-only row is treated as unresolved and keeps the Association pool held for review.
+- [x] The minor-unit and TAHAWY reward insert statements independently recheck the timestamp at write time, preventing a race between candidate discovery and the atomic batch.
+- [x] Added focused candidate-loader regressions for missing and present verification timestamps.
+- [ ] Run focused Bun tests and populated D1 transaction tests; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No ledger entries, reserves, or balances were altered.
