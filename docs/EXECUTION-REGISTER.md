@@ -7268,3 +7268,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved the account-scoped `recordMyTahawyAggregationChoice` endpoint into `src/lib/api/tahawy.functions.ts`; the legacy commerce export remains available.
 - Preserved authenticated beneficiary verification, server-derived source facts, fulfilled-order and held-entitlement gates, idempotent claim recording, source-currency precision fail-closed behavior, and the explicit prohibition on direct live-currency settlement and SWENETR issuance.
 - Verification: 11/11 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; Bun/TypeScript/D1/Worker runtime and CI remain unverified.
+
+
+## 2026-11-20 — TAHAWY compensation workflow API boundary
+
+- Moved both `requestMyTahawyAggregationCompensation` and `approveOwnerTahawyAggregationCompensation` into `src/lib/api/tahawy.functions.ts`, keeping their shared source loader in the same bounded context and retaining legacy commerce compatibility exports.
+- Preserved immutable source snapshot/digest checks, requester/owner separation, prohibition on self-approval, approval idempotency, atomic approval + linked claim reversal + return-entry batch, completion readback, and disabled cash payout/live-currency movement/SWENETR issuance.
+- Verification: 15/15 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; no Bun/TypeScript/D1/Worker runtime validation is claimed.
