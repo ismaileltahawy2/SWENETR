@@ -298,3 +298,10 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The exact SQL predicates, order-ID binding, row shapes, and parallel read behavior are preserved.
 - The coordinator still invokes the pure replay validator and determines whether the completed order can be safely acknowledged as already fulfilled. The reader performs no writes.
 - No Association distribution or financial policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 29. Fulfilled-order replay integrity read-boundary extraction — 2026-11-20
+
+- Added `src/lib/commerce/fulfilled-order-replay-integrity-reader.ts` to own the read-only SQL proof that an already-fulfilled order has exactly one matching commission allocation and audit event, four held component accruals, conserved referral and Association minor-unit pools, matching TAHAWY accruals, and required stockout-route evidence.
+- Preserved the full SQL predicate tree, selected row, and all 20 bound values in their original order. The coordinator still derives expected values from the stored policy snapshots and chooses the user-facing replay result.
+- The helper performs no writes and does not weaken fail-closed behavior. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
