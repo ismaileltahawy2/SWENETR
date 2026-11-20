@@ -267,7 +267,7 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
         committed = await db.prepare(
           `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
            FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
-        ).bind(data.idempotencyKey).first<typeof committed extends infer T ? NonNullable<T> : never>();
+        ).bind(data.idempotencyKey).first<{ id: string; product_id: string; merchant_id: string; quantity_added: number; event_kind: string; restock_epoch: number }>();
       } catch {
         // The batch outcome and its primary readback are both unknown. Do not
         // claim success or retry the stock mutation from this request.
@@ -292,7 +292,7 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
       saved = await db.prepare(
         `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
          WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
-      ).bind(eventId,data.productId,actor.id).first<typeof saved extends infer T ? NonNullable<T> : never>();
+      ).bind(eventId,data.productId,actor.id).first<{ id: string; restock_epoch: number; event_kind: string }>();
     } catch {
       return { ok: false as const, message: "تم إرسال إضافة المخزون لكن تعذر تأكيد سجلها الأساسي؛ تحقق من سجل المنتج قبل إعادة المحاولة." };
     }
