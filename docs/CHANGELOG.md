@@ -853,3 +853,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Fixed three correction status queries and the persisted-state verification query so a `reversed` terminal event counts only when its actor matches the independent approver. Added Worker/RPC regression coverage that tampers with the terminal actor in the disposable D1 fixture and expects requester status/idempotent replay to remain `approved`; runtime execution remains pending.
 - Latest inspected API and Worker/RPC regression commits (`8fbe24c15e79aa3d223ec047528b215e0f52c77c`, `df5a30e98cd2bc867205f5909af84844f4420e99`) still reported CircleCI `pending`; no runtime pass is claimed.
+
+
+- Fixed the Budget Surplus cash source no-replace guard to match the canonical `(allocation_id, bucket_key, reason)` uniqueness key from migration 0121; added a regression proving distinct reasons remain insertable within the same allocation/bucket. Runtime validation remains pending.
