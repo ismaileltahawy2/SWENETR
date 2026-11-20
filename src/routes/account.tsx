@@ -3,12 +3,40 @@ import { useEffect, useState } from "react";
 import {
   getAccount,
   getMyDisplayCurrencyPreference,
+  getMyOrders,
   logoutAccount,
   setMyDisplayCurrencyPreference,
 } from "@/lib/api/commerce.functions";
+import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { CUSTOMER_DISPLAY_CURRENCY_CODES, type CustomerDisplayCurrency } from "@/lib/commerce/customer-display-currency";
 
 export const Route = createFileRoute("/account")({ component: AccountPage });
+
+type CustomerOrder = {
+  id: string;
+  product_id: string;
+  product_title: string;
+  quantity: number;
+  unit_price_minor: number;
+  total_minor: string;
+  currency: string;
+  status: "pending" | "accepted" | "fulfilled" | "cancelled";
+  created_at: string;
+  commission_snapshot_required: number | null;
+  buyer_commission_minor: number | null;
+  buyer_payable_total_minor: number | null;
+  commission_policy_version: string | null;
+};
+
+function orderStatusLabel(status: CustomerOrder["status"], language: "ar" | "en") {
+  const labels = {
+    pending: { ar: "قيد انتظار التاجر", en: "Awaiting merchant" },
+    accepted: { ar: "تم قبول الطلب", en: "Accepted" },
+    fulfilled: { ar: "تم إتمام الطلب", en: "Fulfilled" },
+    cancelled: { ar: "ملغي", en: "Cancelled" },
+  };
+  return labels[status][language];
+}
 
 const CURRENCY_LABELS: Record<CustomerDisplayCurrency, { ar: string; en: string }> = {
   EGP: { ar: "الجنيه المصري (EGP)", en: "Egyptian pound (EGP)" },
@@ -39,6 +67,8 @@ function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [ordersMessage, setOrdersMessage] = useState("");
   const isArabic = language === "ar";
   const direction = isArabic ? "rtl" : "ltr";
   const t = (arabic: string, english: string) => isArabic ? arabic : english;
@@ -57,8 +87,8 @@ function AccountPage() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getAccount(), getMyDisplayCurrencyPreference()])
-      .then(([account, preference]) => {
+    void Promise.all([getAccount(), getMyDisplayCurrencyPreference(), getMyOrders()])
+      .then(([account, preference, history]) => {
         if (!active) return;
         if (!account.user) {
           window.location.replace("/login");
@@ -72,12 +102,17 @@ function AccountPage() {
           window.location.replace("/");
           return;
         }
-        if (!preference.ok) {
-          setMessage(preference.message);
-          return;
-        }
         setEmail(account.user.email);
-        setDisplayCurrency(preference.displayCurrency as CustomerDisplayCurrency | null);
+        if (preference.ok) {
+          setDisplayCurrency(preference.displayCurrency as CustomerDisplayCurrency | null);
+        } else {
+          setMessage(preference.message);
+        }
+        if (history.ok) {
+          setOrders(history.orders);
+        } else {
+          setOrdersMessage(history.message);
+        }
         setLoaded(true);
       })
       .catch(() => {
@@ -119,7 +154,6 @@ function AccountPage() {
           <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
         </a>
         <nav>
-          <a href="/agent-approvals">{t("مركز مراجعة الوكلاء", "Agent review center")}</a>
           <a className="sw-nav-cta" href="/">{t("العودة للمتجر ↗", "Back to store ↗")}</a>
         </nav>
       </header>
@@ -173,6 +207,49 @@ function AccountPage() {
                 {t("تسجيل الخروج", "Sign out")}
               </button>
               {message && <p className="sw-form-foot" role="status">{message}</p>}
+            </div>
+          )}
+        </section>
+        <section className="sw-auth-card" aria-labelledby="customer-order-history-title">
+          <div className="sw-console-top">
+            <div><span className="sw-console-live" /> {t("سجل الطلبات", "Order history")}</div>
+            <span>{orders.length} / 50</span>
+          </div>
+          <h2 id="customer-order-history-title">{t("طلباتك", "Your orders")}</h2>
+          {!loaded ? (
+            <p className="sw-form-foot">{t("جارٍ تحميل الطلبات...", "Loading orders...")}</p>
+          ) : ordersMessage ? (
+            <p className="sw-form-foot" role="status">{ordersMessage}</p>
+          ) : orders.length === 0 ? (
+            <p className="sw-form-foot">{t("لا توجد طلبات مرتبطة بهذا الحساب حتى الآن. الطلبات السابقة كضيف لا تُنسب تلقائيًا إلى الحساب.", "No orders are linked to this account yet. Earlier guest orders are not automatically attributed to this account.")}</p>
+          ) : (
+            <div className="sw-form">
+              {orders.map((order) => {
+                const totalMinor = Number(order.total_minor);
+                const totalLabel = Number.isSafeInteger(totalMinor) && totalMinor > 0
+                  ? formatMerchantListedPrice(totalMinor, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  : t("الإجمالي غير متاح", "Total unavailable");
+                const commissionLabel = order.commission_snapshot_required === 1
+                  && Number.isSafeInteger(order.buyer_commission_minor)
+                  && (order.buyer_commission_minor ?? 0) >= 0
+                  ? formatMerchantListedPrice(order.buyer_commission_minor ?? 0, order.currency, language === "ar" ? "ar-EG" : "en-EG")
+                  : null;
+                return (
+                  <article key={order.id} className="sw-order-history-item">
+                    <div className="sw-console-top">
+                      <strong>{order.product_title}</strong>
+                      <span>{orderStatusLabel(order.status, language)}</span>
+                    </div>
+                    <p className="sw-form-foot">{t("رقم الطلب", "Order")}: {order.id}</p>
+                    <p className="sw-form-foot">{t("التاريخ", "Date")}: {new Date(order.created_at).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}</p>
+                    <p className="sw-form-foot">{t("الكمية", "Quantity")}: {order.quantity}</p>
+                    <p className="sw-form-foot">{t("إجمالي سعر التاجر", "Merchant-listed total")}: {totalLabel}</p>
+                    {commissionLabel !== null && (
+                      <p className="sw-form-foot">{t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
