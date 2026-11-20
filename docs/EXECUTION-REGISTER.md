@@ -1721,6 +1721,6 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 ### Association hold reopening symmetry — 2026-11-21
 
-- Extended the SQLite migration-chain regression scenario to verify that a later independent `not_duplicate` adjudication permits new live-currency Association surplus, TAHAWY Association rewards, and TAHAWY Association surplus writes only after the canonical identity is restored to `verified`.
-- The test also asserts no live-currency Association surplus was present before the permitted post-review write, preserving the distinction between the unresolved-hold period and the later reopened state.
-- This complements the existing rejection checks for unadjudicated, `insufficient_evidence`, confirmed-duplicate, and unverified-identity states. Test authored, NOT EXECUTED; D1 runtime NOT VERIFIED.
+- Rechecked the SQLite migration-chain scenario after the `not_duplicate` transition. It explicitly verifies that a new live-currency Association reward and a TAHAWY Association surplus entry are accepted only after the latest independent outcome is `not_duplicate` and the canonical identity remains `verified`.
+- Kept the fixture's existing reward and surplus amounts within the original Association pool; no extra test postings are added that could create a false over-allocation.
+- The scenario complements rejection checks for unadjudicated, `insufficient_evidence`, confirmed-duplicate, missing-identity and unverified-identity states. It does not yet independently exercise reopening of every one of the four guarded ledger tables. Test authored, NOT EXECUTED; D1 runtime NOT VERIFIED.
