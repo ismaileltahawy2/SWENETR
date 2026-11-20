@@ -61,6 +61,8 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     expect(triggers.has("trg_tahawy_only_claim_requires_cashless_allocation")).toBe(true);
     expect(triggers.has("trg_commission_reserve_no_cashless_tahawy_claim")).toBe(true);
     expect(triggers.has("trg_commission_reserve_update_no_cashless_tahawy_claim")).toBe(true);
+    expect(triggers.has("trg_commission_reserve_delete_conflicting_tahawy_claim")).toBe(true);
+    expect(triggers.has("trg_commission_reserve_reclassify_conflicting_tahawy_claim")).toBe(true);
     const cashlessClaimGuard = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_only_claim_requires_cashless_allocation'",
     ).get() as { sql: string };
