@@ -981,3 +981,14 @@ Existing SQLite integration coverage includes verified-absent paths, held unveri
 The private `/developer` workspace now exposes the existing `prepareOwnerReferralV3Settlement` endpoint. The action requires an order ID and a typed confirmation phrase before submission, reports exact plan/transfer counts and idempotent repeats, and labels the operation as a held plan. The server still independently enforces owner authorization and fulfilled V3 enrollment; the UI is not treated as an authorization boundary.
 
 No reserve release, reward payout, live-currency movement, or SWENETR issuance is exposed by this control. A source-boundary test pins the UI invocation and the explicit confirmation gate. Runtime UI and Bun tests remain unexecuted in this environment.
+
+## 54. Immutable V3 settlement preparer attribution (2026-11-20)
+
+The owner-triggered V3 plan previously persisted its evidence and plan digest without recording which authenticated owner initiated preparation. That audit gap is now closed for new V3 plan rows:
+
+- Migration `0262_referral_v3_settlement_preparer_audit.sql` adds `prepared_by_user_id`, requires it to identify an existing user, and requires it to match `plan_json.preparedByUserId`.
+- The authenticated actor ID is passed from the owner-only server function through the V3 orchestrator into the canonical, SHA-256-bound plan.
+- The writer reads the actor back with the settlement header and verifies exact identity. The database prevents later actor mutation.
+- Historical rows remain nullable because their original initiating actor cannot be reconstructed; they are not silently attributed to the current owner.
+
+Regression tests cover payload binding, owner-to-orchestrator propagation, persisted actor identity, and immutability. These test definitions have not been executed in this session. This is audit attribution for plan preparation only; it does not authorize reserve release, payout, or currency movement.
