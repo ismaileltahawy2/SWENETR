@@ -198,3 +198,11 @@ These are authored tests, not observed runtime results.
 - Updated the private owner dashboard to label the correction-case, reversal, TAHAWY source-entry, and cash source-entry detail tables as limited to the latest 500 rows, matching their server query limits.
 - Clarified that cash and TAHAWY net totals above are calculated independently of these bounded detail lists and cover the underlying full ledger query, avoiding the implication that the visible detail window is the complete ledger.
 - Static source update and read-back verified. No runtime UI, typecheck, or browser test was run; CI remains pending.
+
+## Requester correction-history display boundary — 2026-11-20
+
+- Audited `getMyBudgetSurplusCorrectionRequests`: it is requester-scoped and returns the newest 100 cases (`ORDER BY created_at DESC, id DESC LIMIT 100`). The developer page previously rendered this result without disclosing the cap.
+- Added an explicit UI note that the requester history shows at most the latest 100 requests and that older records are not implied to be deleted. No query, authorization, correction state, ledger arithmetic, or financial behavior changed.
+- Reconfirmed the owner ledger's four detail lists (cash entries, TAHAWY entries, correction cases, and correction reversals) each use a 500-row limit; the cash and TAHAWY net totals are separately queried/calculated without those detail-list limits. The page already labels the four capped lists.
+- Status semantics remain fail-closed: requester status is `reversed` only with an exact matching reversal row and matching independent approver terminal event; owner-side `approved` without a verifiable reversal remains visibly unresolved and is not presented as completed reversal.
+- UI source change is authored; browser/runtime/typecheck validation remains pending. No production database or financial state changed.
