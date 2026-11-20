@@ -232,6 +232,28 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("rejects both Association reward ledgers when merchant membership is suspended", () => {
+    db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
+
+    expect(() => insertAssociationReward("100", "suspended-membership-tahawy"))
+      .toThrow(/complete timestamped canonical eligibility/);
+
+    expect(() => db.query(\`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'suspended-membership-minor', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    \`).run()).toThrow(/complete timestamped canonical eligibility/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+
   test("rejects both Association reward ledgers when verified identity has no timestamp", () => {
     db.query("UPDATE canonical_product_identities SET verified_at=NULL WHERE id='canonical-product'").run();
 
