@@ -124,6 +124,7 @@ function createDatabase() {
   sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
   sqlite.exec(migration("0262_referral_v3_settlement_preparer_audit.sql"));
+  sqlite.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
   return sqlite;
 }
 
@@ -260,6 +261,8 @@ test("V3 cashless TAHAWY-only fulfillment settlement persists beneficiary lines 
       .toEqual({status:"held",vertical_source_pool_tahawy:"1000",horizontal_source_pool_tahawy:"0"});
     expect(sqlite.query("SELECT status FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-cashless'").get())
       .toEqual({status:"committed"});
+    expect(sqlite.query("SELECT prepared_by_user_id,json_extract(plan_json,'$.preparedByUserId') AS plan_preparer FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-cashless'").get())
+      .toEqual({prepared_by_user_id:"merchant-a",plan_preparer:"merchant-a"});
     expect(sqlite.query("SELECT recipient_id,source_mechanism,amount_tahawy FROM commission_referral_v3_tahawy_only_settlement_lines WHERE settlement_id=? AND disposition='reward'")
       .get(result.settlementId)).toEqual({recipient_id:"referrer-a",source_mechanism:"vertical",amount_tahawy:"1000"});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-cashless' AND bucket_key='referral'").get())
