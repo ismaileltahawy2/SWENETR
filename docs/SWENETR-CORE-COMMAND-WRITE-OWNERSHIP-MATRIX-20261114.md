@@ -926,3 +926,13 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Migrations 0062/0098 freeze the order's commercial snapshot, while 0184 binds order currency precision to the product snapshot and prevents rewriting order product/currency precision. Updating the product's current price therefore applies to future orders only.
 
 **Verification:** source and static regression assertions committed; Bun test, typecheck, build, D1 integration and exact-head CI NOT VERIFIED. Restore/retention and canonical identity lifecycle remain open; G-04 remains OPEN.
+
+
+## 35. G-04 dashboard integration for current product offer edits (2026-11-20)
+
+- `src/routes/dashboard.tsx` now imports and invokes `updateMerchantProduct` from each merchant inventory row through a bounded edit form.
+- The UI edits only title, category, description and price; it displays an explicit notice that existing order price/currency snapshots are not changed. Currency, canonical identity, stock and deletion/restore are not exposed as editable form fields.
+- On confirmed server success, the editor closes and the dashboard refreshes. Failed or ambiguous responses retain the user's ability to inspect the current product state.
+- `merchant-inventory-restock-ui.test.ts` now includes static assertions for the edit form and API connection.
+
+**Verification:** source wiring and test assertions inspected after commit; test execution, browser interaction, typecheck, build and CI remain NOT VERIFIED.
