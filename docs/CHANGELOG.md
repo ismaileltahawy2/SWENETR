@@ -1094,3 +1094,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Budget Surplus correction bounded context
 
 - Consolidated correction request and owner approval commands in the Budget Surplus API module while preserving compatibility exports and linked-reversal/independent-approval safeguards. Source checks passed; runtime verification remains pending.
+
+
+## 2026-11-20 — Referral settlement evidence bounded context
+
+- Consolidated shared referral settlement evidence loading, materialization planning, owner materialization, committed audit, and evidence preview in the referral-settlement API module. Compatibility exports and held-reserve/read-only boundaries remain. Source checks passed; runtime verification pending.
