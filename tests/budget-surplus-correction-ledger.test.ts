@@ -30,6 +30,7 @@ function createDatabase() {
     .run("correction-order", "correction-product", "correction-requester", "Test customer", "0000000000", "Test address", 1, 40000, 40000, 40000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("correction-allocation", "correction-order", "commission:correction-order", "EGP", 40000, 1000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='correction-order'").run();
   db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
     .run("correction-original", "correction-allocation", "referral", 400, "EGP", "no_referral_attribution", "budget-surplus:correction-original");
   return db;
