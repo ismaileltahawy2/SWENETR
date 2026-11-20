@@ -640,3 +640,53 @@ test("cash-backed source segment with zero cash amount records no zero-value cas
     db.close();
   }
 });
+
+
+test("compensation approval rejects the claimant as approver and rejects a mismatched evidence digest", () => {
+  const db = database();
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+    const snapshot = JSON.stringify({ claimId: "claim-v3", sourceLineId: "v3-line-horizontal-a" });
+    const snapshotSha = "d".repeat(64);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_cases(
+        id,claim_entry_id,source_entitlement_type,source_entitlement_id,
+        beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,
+        reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,
+        amount_minor,amount_tahawy,source_currency,source_minor_digits,reason_code,
+        evidence_snapshot_json,evidence_snapshot_sha256,idempotency_key
+      ) VALUES (
+        'case-independent','claim-v3','referral_v3_settlement_line','v3-line-horizontal-a',
+        'recipient-a','recipient-a','settlement-v3','enrollment-v3',
+        'reserve-v3','hold-v3','hold-line-v3','horizontal','horizontal',
+        250,'1250','EGP',2,'user_requested',?,?,'case-independent-key'
+      )
+    `).run(snapshot, snapshotSha);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('case-independent-opened','case-independent',1,'opened','recipient-a','{}','case-independent-opened-key')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO tahawy_aggregation_compensation_approvals(
+        id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at
+      ) VALUES ('self-approval','case-independent','recipient-a',?,
+        'tahawy-v3-compensation-owner-approval-v1','self-approval-key','2026-11-20T00:00:00Z')
+    `).run(snapshotSha)).toThrow(/must be independent/);
+
+    expect(() => db.query(`
+      INSERT INTO tahawy_aggregation_compensation_approvals(
+        id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at
+      ) VALUES ('wrong-digest','case-independent','owner-user',?,
+        'tahawy-v3-compensation-owner-approval-v1','wrong-digest-key','2026-11-20T00:00:00Z')
+    `).run("e".repeat(64))).toThrow(/must be independent/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_approvals WHERE case_id='case-independent'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
