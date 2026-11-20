@@ -442,3 +442,10 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The source-contract test asserts that the `fulfilled` branch contains no `db.batch`, statement `.run()`, SQL `INSERT`, order `UPDATE`, or UUID creation; it also requires the persisted allocation/integrity readers and Association replay validator to run before a successful replay response.
 - A second assertion fixes the control-flow boundary: new allocation identity generation and atomic batch execution must remain after the completed-order replay branch. This guards against accidentally sending an already-fulfilled retry through the new-fulfillment writer path.
 - Static source assertions passed for all ten coordinator-boundary checks, and the existing Bun test glob includes the new file. This is a source-contract regression guard, not an executed coordinator/D1 integration test; Bun runtime, TypeScript, lint, and database integration remain unverified here.
+
+## 46. Persisted replay integrity reader contract — 2026-11-20
+
+- Added `tests/fulfilled-order-replay-integrity-reader.test.ts` with a deterministic reader stub.
+- The tests assert the exact 20-value bind sequence for the completed-order allocation snapshot, null behavior when the integrity query finds no valid row, and retention of the SQL's unique allocation, idempotency key, single commission audit event, four component accruals, referral conservation, Association accounting, and stockout-route evidence guards.
+- This is a query-contract test only; the stub does not parse or execute SQLite/D1 SQL. Actual schema compatibility and query execution remain part of the unrun D1 integration suite.
+- Static source assertions passed for all ten SQL guard fragments and the bind/null test cases. Bun, TypeScript, and lint execution remain unverified.
