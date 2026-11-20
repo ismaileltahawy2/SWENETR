@@ -7305,3 +7305,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Removed the customer navigation link to `/agent-approvals`; added compact responsive history-card styling.
 - Added `tests/customer-order-history-boundary.test.ts` for actor scoping, bounded/privacy-minimized projection, export and UI route boundaries.
 - Verification status: CODED / SOURCE-READBACK PENDING; Bun, TypeScript, lint, Worker/D1 and browser execution NOT RUN. GitHub working branch only; no Trade sync, production migration, deployment or public release.
+\n\n## 2026-11-20 — Supplier registration gate pending onboarding
+
+- Disabled supplier selection in `/login`, removed supplier from accepted login search roles, and changed registration server validation to accept only `customer` and `merchant` until supplier/business onboarding is implemented.
+- Preserved existing supplier records; no schema changes, data migration or account mutation.
+- Added regression assertions in `tests/customer-order-history-boundary.test.ts`.
+- Verification status: CODED / SOURCE-READBACK REQUIRED; no Bun, TypeScript, lint or browser execution claimed.
