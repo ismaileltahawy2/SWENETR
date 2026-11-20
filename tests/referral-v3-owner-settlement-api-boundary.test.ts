@@ -20,6 +20,7 @@ test("V3 settlement preparation is owner-only and requires one fulfilled enrolle
   expect(handler).toContain("rows.results.length !== 1");
   expect(handler).toContain('rows.results[0].order_status !== "fulfilled"');
   expect(handler).toContain("prepareReferralV3FulfillmentSettlement(");
+  expect(handler).toContain("rows.results[0].allocation_id, actor.id");
 });
 
 test("V3 owner API exposes plan persistence without authorizing reserve release or payout", () => {
