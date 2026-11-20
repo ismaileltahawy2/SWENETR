@@ -1676,3 +1676,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Exact-head CircleCI `ci/circleci: verify`: `pending`. Pending is not a pass; no manual rerun was triggered.
 - Current-source corrections are documented: persisted dashboard/owner monetary displays are precision-aware; release identity is still absent from financial lineage and grouping; non-empty TAHAWY book reads intentionally fail closed; dashboard API response includes phone/address fields not used by the current dashboard UI.
 - No tests, typecheck, lint, build, D1 replay, runtime code, migration, merge, deployment or public release was executed/performed in this batch.
+
+### Workload identity and delegation persistence foundation — 2026-11-20
+
+- Added migration 0210 for immutable tenant-bound AI service principals, append-only lifecycle status, digest-only credentials, credential revocations, immutable parent/child delegation grants and append-only grant revocations.
+- Added SQL constraints/triggers for active workload identity, exact task/tenant/policy/mode/capability/resource binding, root human issuer, nested parent-agent issuer, parent-scope subset, risk ceiling, expiry and terminal revocation. Active-grant view evaluates ancestor revocation/expiry and subject principal status.
+- Added seven focused SQLite tests and local D1 schema smoke checks for six tables, three views and 18 guards. They are authored and remain unexecuted.
+- This does not yet authenticate a service principal, issue grants through a trusted owner RPC, dispatch tasks or execute capabilities. Grant digests are format-checked only until a trusted server issuer recomputes canonical digests. No correction execution/audit RPC was enabled.
+- Exact HEAD for this register update: pending final PR refresh. CircleCI and all tests remain unverified until exact-head results complete.
