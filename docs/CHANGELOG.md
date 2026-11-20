@@ -887,3 +887,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Hardened requester idempotency replay and read-only status so `reversed` requires both the terminal event actor to match the independent approver and the reversal row to match the complete approved source snapshot and amount.
 - Added disposable Worker/RPC regression coverage that corrupts the reversal amount and requires replay/status to remain `approved` with no reversal identifier.
 - Source changes are committed; the Worker/RPC harness and Bun/D1 runtime remain unexecuted. No runtime pass is claimed.
+
+- Follow-up tightened the requester status CASE to require the exact-match reversal row itself before reporting `reversed`; event presence alone is insufficient. Runtime verification remains pending.
