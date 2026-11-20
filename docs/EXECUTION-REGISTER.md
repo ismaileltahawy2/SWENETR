@@ -1,3 +1,10 @@
+## 2026-11-20 — Customer/merchant order cancellation boundary
+
+- [x] Added a focused source-boundary regression for merchant-only cancellation, exact merchant ownership, pending/accepted terminal transition, stock restoration gated by the successful transition, order audit event, and linked stockout journey cancellation before commission allocation.
+- [x] Kept customer order history/detail read-only; no customer cancellation API or UI action was added because no owner-approved customer cancellation/refund policy is recorded.
+- [ ] Execute the new Bun test and the existing cancellation/stock/Worker-D1 integration suite in a supported runtime. Source assertions do not prove SQLite `changes()` behavior, batch rollback, concurrency, or deployed D1 semantics.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No live order, stock, commission, reserve, or production data changed.
+
 # SWENETR — Master Execution Register
 **Baseline checkpoint:** 2026-10-20  
 **Status:** Living execution ledger; additive to the Master Project Plan.  
