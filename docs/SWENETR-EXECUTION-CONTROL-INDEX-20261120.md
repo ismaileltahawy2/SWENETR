@@ -155,3 +155,12 @@ Key boundaries recorded:
 - Agent principals remain rejected by the current task authorization boundary until separately verified delegation identity exists.
 
 G-03 baseline progress is now **15/38 exports source-inspected**. This count is a source-inspection count, not a complete authorization review or test count. The remaining 23 exports and supporting helper/DTO/migration paths remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
+
+
+## 13. G-03 baseline progress — owner/financial read and TAHAWY choices (2026-11-20)
+
+The command ownership matrix section 22 now traces baseline exports 21–25: public aggregate stats, owner-only Budget Surplus read, owner project-share exception metadata update, own TAHAWY aggregation status and own TAHAWY aggregation-choice write.
+
+The review surfaced a material policy reconciliation item: `recordMyTahawyAggregationChoice` checks authenticated beneficiary ownership and held source entitlement but does not check the actor's role. The approved business rules exclude customers from referral commission and reserve Association for eligible merchants. Trace reward issuance and enforce/verify role eligibility at both creation and claim boundaries before any release. The handler currently rejects direct-live choice and keeps issuance/settlement disabled.
+
+G-03 baseline progress is now **25/38 exports source-inspected**. This is not 25 fully closed authorization reviews; owner-binding lifecycle, role-level TAHAWY eligibility, DTO/data-purpose controls and supporting migration/helper/test evidence remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
