@@ -1426,7 +1426,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
            WHERE c.id=?`,
         ).bind(order.canonical_product_id).first<{verification_status:string;identity_review_hold:number}>()
         : null;
-      const identityNeedsReview = identity?.verification_status !== "verified"
+      const identityNeedsReview = !identity
+        || identity.verification_status !== "verified"
         || identity.identity_review_hold === 1;
       const candidates = identity?.verification_status === "verified"
         && identity.identity_review_hold === 0
