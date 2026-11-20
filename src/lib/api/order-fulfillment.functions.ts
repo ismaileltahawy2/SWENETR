@@ -437,6 +437,9 @@ statements.push(buildTerminalFulfillmentGuardStatement({
         if (!order.customer_user_id) {
           return { ok:false as const, message:"لا يمكن تشغيل مسار V3 لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
         }
+        if (!v3Preparation.preflights) {
+          return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
+        }
         const v3Batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
           orderId: order.id,
           merchantId: user.id,
@@ -465,7 +468,7 @@ statements.push(buildTerminalFulfillmentGuardStatement({
           fulfilledEventId: routeFulfilledEventId,
           fulfilledEvidenceId: routeFulfilledEvidenceId,
           actorId: user.id,
-          preflights: v3Preparation.preflights!,
+          preflights: v3Preparation.preflights,
         });
         if (!v3Batch) {
           return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
