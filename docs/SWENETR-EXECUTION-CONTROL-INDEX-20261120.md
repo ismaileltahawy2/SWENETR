@@ -458,3 +458,15 @@ Hardened the duplicate candidate submission, reviewer grant/revoke, and independ
 ## 39. Latest-adjudication disposition scope (2026-11-20)
 
 Added migration `0218_canonical_identity_disposition_latest_adjudication_scope.sql` to rebuild the duplicate case-state view so a disposition is visible only when it references the candidate's current latest adjudication. A later adjudication therefore resets the case to awaiting disposition instead of incorrectly inheriting a previous disposition. Test assertion added; NOT EXECUTED. Migration runtime NOT VERIFIED; CI pending.
+
+
+## 40. Confirmed duplicate identity — new-listing admission hold (2026-11-20)
+
+Added migration `0219_canonical_identity_confirmed_duplicate_listing_hold.sql` and test `tests/canonical-identity-confirmed-duplicate-listing-hold.test.ts`.
+- The latest independent adjudication outcome `duplicate_confirmed` blocks creation of NEW product listings that reference either identity in the candidate pair.
+- Database triggers enforce the hold on product INSERT and on reassignment of an existing product to a held identity; the rule is not dependent on API-only checks.
+- Existing product offers are not paused/deleted/rewritten. Existing orders, route snapshots, commission records, prices, and historical identity references are untouched.
+- The admin impact queue exposes each side's new-listing admission state.
+- This is a reversible-by-new-evidence admission restriction, not an identity merge. A future correction/release process requires separate adjudication and reviewed migration; no automatic release is provided.
+
+**Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
