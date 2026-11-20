@@ -1007,3 +1007,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Notification context
 
 - Added a notification API module for the signed-in user's notification feed and read acknowledgement, retaining legacy commerce exports.
+
+## 2026-11-20 — FX display context
+
+- Added an FX display API module for customer display-currency preferences while preserving legacy commerce exports.
