@@ -160,6 +160,7 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     expectedTahawyRewardCount: associationPlan.expectedTahawyRewardCount,
     associationBaseTahawy: associationPlan.associationBaseTahawy,
     associationRemainderTahawy: associationPlan.associationRemainderTahawy,
+    associationRemainderReason: associationPlan.associationRemainderReason,
   }));
 
   if (input.referralV2Evidence) {
