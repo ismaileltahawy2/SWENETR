@@ -47,7 +47,10 @@ export function isAssociationRewardReplayDistributionValid(input: {
     rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
   );
   const rewardIdentityMatch = tahawyRecipientIdentityMatch && minorRecipientsHaveTahawyMatch;
-  let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0 && minorRewardRows.length === 0;
+  let associationDistributionValid = input.associationTahawy === 0n
+    && rewardRows.length === 0
+    && surplusRows.length === 0
+    && minorRewardRows.length === 0;
   if (rewardRows.length > 0) {
     const rewardCount = BigInt(rewardRows.length);
     const expectedBase = input.associationTahawy / rewardCount;
