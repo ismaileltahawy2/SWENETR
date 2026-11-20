@@ -130,9 +130,9 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
   };
   db.query(`
     INSERT INTO commission_referral_v3_tahawy_only_settlements(
-      id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+      id,prepared_by_user_id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
       vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-    ) VALUES (? ,?,'enrollment-a','evidence-a','allocation-a','order-a',
+    ) VALUES (? ,? ,? ,'enrollment-a','evidence-a','allocation-a','order-a',
       'referral-channel-v3-sole-available-mechanism-transfer','EGP','1000','0',?,? ,?,'preparing')
   `).run(settlementId,"owner-user",holdId,JSON.stringify(plan),"c".repeat(64),settlementId);
   db.query(`
