@@ -51,6 +51,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "commission_referral_v3_settlements",
       "commission_referral_v3_pool_transfers",
       "commission_referral_v3_settlement_lines",
+      "commission_referral_v3_tahawy_only_settlements",
       "merchant_product_stockout_episodes",
       "merchant_product_restock_events",
     ]) expect(tables.has(name)).toBe(true);
@@ -122,6 +123,8 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_settlement_insert_guard",
       "trg_referral_v3_settlement_actor_insert_guard",
       "trg_referral_v3_settlement_actor_immutable",
+      "trg_referral_v3_tahawy_only_settlement_actor_insert_guard",
+      "trg_referral_v3_tahawy_only_settlement_actor_immutable",
       "trg_referral_v3_transfer_insert_guard",
       "trg_referral_v3_settlement_line_insert_guard",
       "trg_referral_v3_settlement_commit_guard",
@@ -215,6 +218,15 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "vertical_source_pool_tahawy", "horizontal_source_pool_tahawy",
       "plan_json", "plan_sha256", "status", "prepared_by_user_id",
     ]) expect(v3SettlementColumns.has(name)).toBe(true);
+
+    const tahawyOnlySettlementColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_tahawy_only_settlements)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of [
+      "hold_id", "enrollment_id", "evidence_snapshot_id", "allocation_id", "order_id",
+      "plan_json", "plan_sha256", "status", "prepared_by_user_id",
+    ]) expect(tahawyOnlySettlementColumns.has(name)).toBe(true);
 
     const v3LineColumns = new Set(
       (db.query("PRAGMA table_info(commission_referral_v3_settlement_lines)").all() as Array<{ name: string }>)
