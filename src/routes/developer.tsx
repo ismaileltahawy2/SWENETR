@@ -536,7 +536,8 @@ function DeveloperBudgetSurplusPage() {
                 <h3><code>{item.id}</code></h3>
                 <p>
                   المستفيد: <code>{item.beneficiaryUserId}</code>
-                  {" · "}الاستحقاق: <code>{item.sourceEntitlementId}</code>
+                  {" · "}قيد المطالبة: <code>{item.claimEntryId}</code>
+                  {" · "}الاستحقاق الأصلي: <code>{item.sourceEntitlementId}</code>
                 </p>
                 <p>
                   نوع المصدر: {item.sourceEntitlementType === "referral_v3_tahawy_only_settlement_line"
@@ -547,7 +548,10 @@ function DeveloperBudgetSurplusPage() {
                 </p>
                 <p>
                   القيمة المصدرية: <code>{item.amountTahawy} TAHAWY</code>
-                  {" · "}المقابل النقدي المحاسبي: <code>{item.amountMinor} {item.sourceCurrency} بوحدات صغرى</code>
+                  {" · "}
+                  {item.sourceMechanismMinor !== null
+                    ? <>المقابل النقدي المحاسبي: <code>{item.amountMinor} {item.sourceCurrency} بوحدات صغرى</code></>
+                    : "لا يوجد مقابل نقدي في هذا الاستحقاق المستقل"}
                 </p>
                 <p>
                   سبب الطلب: <strong>{item.reasonCode}</strong>
