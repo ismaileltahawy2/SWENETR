@@ -1028,3 +1028,7 @@ This workflow records only a linked claim reversal and exact source return entri
 ## 61. Exact compensation completion event linkage (2026-11-20)
 
 The database completion guard now validates more than the approval reason and evidence digest. The completed event's `reversalEntryId` must identify the reversal that compensates the exact original claim; `returnEntryIds` must be a JSON array containing every and only the return rows persisted for that case. Array cardinality and membership are checked against the append-only return ledger using SQLite JSON functions. This prevents a completed audit event from claiming a different reversal, omitting a return leg, or listing unrelated return IDs. The focused SQLite trigger micro-test now covers ten valid/invalid cases; the Bun regression definition and full migration-chain test are authored but not executed.
+
+## 62. Ambiguous approval retry gate (2026-11-20)
+
+The owner UI now blocks retry after an approval request with an ambiguous network result until a fresh, successful, owner-only queue read completes. The original idempotency key and approval reason remain unchanged during this interval. If the queue confirms the case remains pending, the owner can retry using the same key; if the transaction committed, the case disappears from the pending queue. A failed or stale queue read does not unlock the retry control.
