@@ -41,7 +41,7 @@ import { type RegistrationTreeRuleVersion } from "../commerce/registration-refer
 
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, hasEligibleHorizontalReferralChannel, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../commerce/horizontal-referral-eligibility";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildReferralV2FulfillmentEvidencePlan } from "../commerce/referral-v2-fulfillment-evidence-plan";
