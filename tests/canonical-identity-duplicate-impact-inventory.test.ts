@@ -237,3 +237,13 @@ test("Association reconciliation explicitly reports gross ledger evidence, not s
   expect(endpoint).not.toContain("consumedMinor:");
   expect(endpoint).not.toContain("remainingAgainstSnapshotMinor: liveRemaining");
 });
+
+
+test("Association gross evidence discloses that linked Budget Surplus corrections are excluded", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(endpoint).toContain("correctionLedgerIncluded: false as const");
+  expect(endpoint).toContain("budget_surplus_effective_entries");
+  expect(endpoint).toContain("not included in this gross-source evidence projection");
+});
