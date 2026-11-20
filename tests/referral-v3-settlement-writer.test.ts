@@ -92,6 +92,7 @@ function createDatabase(options: {
   sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
   sqlite.exec(migration("0262_referral_v3_settlement_preparer_audit.sql"));
+  sqlite.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -224,6 +225,7 @@ test("cashless V3 settlement persists beneficiary lines against the independent 
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -478,9 +480,10 @@ test("concurrent cashless V3 settlement writers converge on one exact committed 
     expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
     expect(results.filter((result) => result.ok && result.repeated)).toHaveLength(1);
     expect(sqlite.query(
-      "SELECT id,status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-a'",
+      "SELECT id,prepared_by_user_id,status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-a'",
     ).get()).toEqual({
       id: "referral-v3-tahawy-only-settlement:allocation-a",
+      prepared_by_user_id: "merchant-a",
       status: "committed",
       vertical_source_pool_tahawy: "1000",
       horizontal_source_pool_tahawy: "0",
