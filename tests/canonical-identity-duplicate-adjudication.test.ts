@@ -21,6 +21,6 @@ test("adjudication evidence is append-only", () => {
 
 test("review queue exposes latest adjudication without changing identity references", () => {
   expect(sql).toContain("canonical_product_identity_duplicate_review_queue");
-  expect(sql).toContain("ORDER BY x.created_at DESC,x.id DESC LIMIT 1");
+  expect(sql).toContain("ORDER BY x.rowid DESC LIMIT 1");
   expect(sql).not.toMatch(/\b(?:UPDATE|DELETE)\s+(?:products|orders|canonical_product_identities)\b/i);
 });
