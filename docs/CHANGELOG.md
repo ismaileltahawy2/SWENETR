@@ -1222,3 +1222,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Extended the disposable local D1 HTTP/RPC harness to attempt merchant cancellation after a route-bound order has been fulfilled and its commission allocation plus immutable fulfilled-route evidence have been persisted.
 - The command must reject the cancellation and preserve the exact terminal state: fulfilled order, one commission allocation, unchanged reserved stock, no cancellation journey transition, and no cancellation order event (`fulfilled|1|3|0|0|0`).
 - Added a source-boundary assertion for this regression. This is authored integration coverage only; Worker/D1 execution remains pending CI. No production records, reserves, payouts, deployment, or Trade synchronization were changed.
+
+## 2026-11-20 — Concurrent order acceptance and cancellation
+
+- Extended the disposable local D1 HTTP/RPC harness with a pending-order race between merchant acceptance and merchant cancellation.
+- The only accepted outcomes are the valid serialized paths: cancellation directly from pending, or acceptance followed by cancellation. The final order must be cancelled, exactly one cancellation event must exist, stock must be restored once, and no commission allocation may be created. The accepted event must exist if and only if the acceptance RPC committed.
+- Added a source-boundary regression for the fixture and its state assertions. This is authored integration coverage; Bun/Worker/D1 execution and CI acceptance remain unverified.
+- Existing concurrent cancellation/fulfillment coverage remains the terminal-state race guard; this new case covers the nonterminal acceptance transition interleaving with cancellation.
