@@ -1,5 +1,5 @@
--- Confirmed duplicate identities cannot create new Association entitlements or be
--- reclassified as earned-to-surplus value. Existing ledger facts are not rewritten.
+-- Confirmed duplicates and unresolved insufficient-evidence adjudications cannot create
+-- new Association entitlements or be reclassified as earned-to-surplus value. Existing ledger facts are not rewritten.
 CREATE TRIGGER IF NOT EXISTS trg_association_pool_reward_confirmed_duplicate_hold
 BEFORE INSERT ON association_pool_rewards
 WHEN EXISTS (
@@ -11,7 +11,7 @@ WHEN EXISTS (
     ON dq.candidate_id=dc.id
   WHERE o.id=NEW.order_id
     AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome='duplicate_confirmed'
+    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
   SELECT RAISE(ABORT, 'Association reward blocked: canonical identity has confirmed duplicate hold');
@@ -28,7 +28,7 @@ WHEN EXISTS (
     ON dq.candidate_id=dc.id
   WHERE o.id=NEW.order_id
     AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome='duplicate_confirmed'
+    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association reward blocked: canonical identity has confirmed duplicate hold');
@@ -46,7 +46,7 @@ WHEN NEW.bucket_key='association' AND EXISTS (
     ON dq.candidate_id=dc.id
   WHERE a.id=NEW.allocation_id
     AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome='duplicate_confirmed'
+    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
   SELECT RAISE(ABORT, 'Association surplus blocked: canonical identity has confirmed duplicate hold');
@@ -64,7 +64,7 @@ WHEN NEW.component_key='association' AND EXISTS (
     ON dq.candidate_id=dc.id
   WHERE a.id=NEW.allocation_id
     AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome='duplicate_confirmed'
+    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association surplus blocked: canonical identity has confirmed duplicate hold');
