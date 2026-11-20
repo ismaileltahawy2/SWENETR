@@ -987,3 +987,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Moved public product listing, merchant product creation, and merchant product soft deletion into the product API module while preserving compatibility exports.
 - Registration remains in the façade until referral ancestry writes are moved behind a dedicated referral-domain command; restock remains until inventory extraction.
 - Verification: source-level only; runtime and CI remain unverified.
+
+## 2026-11-20 — Inventory context
+
+- Added the inventory API boundary for merchant restocking. The legacy commerce import path remains supported through a compatibility re-export.
