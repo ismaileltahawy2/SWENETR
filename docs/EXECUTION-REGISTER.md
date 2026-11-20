@@ -1724,3 +1724,12 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Rechecked the SQLite migration-chain scenario after the `not_duplicate` transition. It explicitly verifies that a new live-currency Association reward and a TAHAWY Association surplus entry are accepted only after the latest independent outcome is `not_duplicate` and the canonical identity remains `verified`.
 - Kept the fixture's existing reward and surplus amounts within the original Association pool; no extra test postings are added that could create a false over-allocation.
 - The scenario complements rejection checks for unadjudicated, `insufficient_evidence`, confirmed-duplicate, missing-identity and unverified-identity states. It does not yet independently exercise reopening of every one of the four guarded ledger tables. Test authored, NOT EXECUTED; D1 runtime NOT VERIFIED.
+
+
+### Exact-head checkpoint after Association overlap and reopening review — 2026-11-21
+
+- PR #77 remains OPEN, Draft, and unmerged on `docs/execution-control-index-20261120`; current HEAD: `1aa01b6ac51bece44de4926ae87b3c698b63ad0b`.
+- PR reports 34 changed files and 232 commits. Exact-head `ci/circleci: verify` is `pending`; no GitHub Actions workflow run is associated with this SHA. Pending is not a pass.
+- Added migration 0223 and reviewer API fields for per-identity duplicate-case overlap counts. The financial impact amounts remain per candidate/identity; do not sum repeated case rows as if each were a distinct identity balance.
+- Added the focused overlap regression test. Extended schema regression coverage continues to demonstrate live reward and TAHAWY surplus reopening after independent `not_duplicate` while the identity remains verified; it does not yet cover all four ledger tables symmetrically.
+- All tests remain authored but NOT EXECUTED. D1 migration replay/runtime, typecheck, lint, build and browser acceptance remain NOT VERIFIED. No merge, migration execution, payout, reserve release, deployment or publication.
