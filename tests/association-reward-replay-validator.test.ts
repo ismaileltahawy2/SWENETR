@@ -36,6 +36,16 @@ test("accepts a replay with no Association recipients or remainder entries", () 
   })).toBe(true);
 });
 
+test("rejects minor-unit Association recipients when the immutable TAHAWY pool is zero", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationTahawy: 0n,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [{ merchant_id: "merchant-a", matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
 test("accepts equal held rewards and the exact fractional remainder record", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
@@ -202,6 +212,34 @@ test("rejects a positive no-recipient Association pool when its TAHAWY surplus e
     rewardRows: [],
     surplusRows: [],
     minorRewardRows: [],
+  })).toBe(false);
+});
+
+test("rejects a minor-only fractional replay that names the seller as a beneficiary", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [{ merchant_id: base.sellerMerchantId, matched_product_id: "product-x" }],
+  })).toBe(false);
+});
+
+test("rejects a minor-only fractional replay with an empty matched product", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "11",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [{ merchant_id: "merchant-a", matched_product_id: " " }],
   })).toBe(false);
 });
 
