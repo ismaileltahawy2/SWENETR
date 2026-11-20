@@ -1,5 +1,5 @@
--- Confirmed duplicates and unresolved insufficient-evidence adjudications cannot create
--- new Association entitlements or be reclassified as earned-to-surplus value. Existing ledger facts are not rewritten.
+-- Unadjudicated duplicate suspicions, confirmed duplicates, and unresolved insufficient-evidence
+-- adjudications cannot create new Association entitlements or be reclassified as surplus. Existing ledger facts are not rewritten.
 CREATE TRIGGER IF NOT EXISTS trg_association_pool_reward_confirmed_duplicate_hold
 BEFORE INSERT ON association_pool_rewards
 WHEN EXISTS (
