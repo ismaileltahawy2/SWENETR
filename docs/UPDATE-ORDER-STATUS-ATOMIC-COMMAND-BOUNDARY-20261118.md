@@ -242,3 +242,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The SELECT joins, order/merchant/product/canonical-product checks, matching allocation predicate, duplicate-evidence guard, column order, and four bound values are preserved verbatim.
 - The coordinator continues to generate the evidence ID and append this statement at its original position after the order transition, inside the same atomic D1 batch.
 - No reroute limit, merchant eligibility, route mutation, evidence semantics, commission, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 22. Route-chain fulfilled-event statement extraction — 2026-11-20
+
+- Added `src/lib/commerce/route-chain-fulfilled-event-writer.ts` to prepare the existing immutable `order_pending → fulfilled` route-chain event.
+- The INSERT SELECT joins, fulfilled-session requirement, order identity, fulfilled-evidence/allocation/path-hash predicate, literal transition values, idempotency-key format, and four bound values are preserved.
+- The coordinator still generates the event ID and appends the event after the route-session update, within the same atomic D1 batch.
+- No route-state policy, reroute limit, merchant eligibility, commission, or ledger behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
