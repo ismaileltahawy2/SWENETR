@@ -7460,3 +7460,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 
 - [x] Added SQLite migration-level regression proving `confirmed_unearned` can hold the complete Association TAHAWY pool and that any amount above the immutable pool is rejected.
 - [x] Aligned the migration-level fractional-remainder fixture with the production allocation-scoped idempotency key and proved a second same-reason disposition is rejected even when a different idempotency key is supplied.
+
+
+## 2026-11-20 — Association identity-review replay evidence
+
+- [x] Extended the read-only Association replay reader to load the allocation's Association reserve row in addition to TAHAWY rewards, TAHAWY surplus, and minor-unit rewards.
+- [x] Replay validation now distinguishes a genuine `held_for_review` Association reserve from a confirmed-unearned disposition. A positive TAHAWY pool with no beneficiaries is accepted without surplus only when exactly one positive minor-unit reserve is present with `reason='held_for_review'` and `status='reserved'`.
+- [x] Rejected malformed/duplicate reserve evidence and the contradictory state where both a review reserve and TAHAWY surplus are recorded.
+- [x] Added reader and validator regression coverage.
+- [ ] Run focused Bun tests, full Bun suite, and populated Worker/D1 fulfillment/replay integration tests. CI remains pending for the current head.
+- **Status:** CODED / RUNTIME NOT VERIFIED. This changes replay verification only; no ledger, reserve, balance, payout, or production row was modified.
