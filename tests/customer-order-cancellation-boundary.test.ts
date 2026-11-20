@@ -8,6 +8,7 @@ const commerceExports = readFileSync(new URL("../src/lib/api/commerce.functions.
 
 describe("order cancellation authority and inventory boundary", () => {
   test("merchant cancellation is restricted to the authenticated merchant and owned order", () => {
+    expect(fulfillment).toContain('.validator(z.object({ orderId: z.string().trim().min(1).max(120), status: z.enum(["accepted","fulfilled","cancelled"]) }))');
     expect(fulfillment).toContain('if (!user || user.role !== "merchant")');
     expect(fulfillment).toContain("cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote)");
     expect(cancellation).toContain("WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
