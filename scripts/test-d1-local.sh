@@ -446,3 +446,9 @@ printf '%s' "$DELEGATION_VIEW_SQL" | grep -Fq 'ai_active_service_principals' || 
   echo "D1 smoke check failed: active delegation view must require active workload identities" >&2
   exit 1
 }
+DELEGATION_TASK_GUARD_SQL="$(wrangler_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_ai_delegation_grant_v2_task_binding';")"
+printf '%s\\n' "$DELEGATION_TASK_GUARD_SQL"
+printf '%s' "$DELEGATION_TASK_GUARD_SQL" | grep -Fq 'task_ancestors' || {
+  echo "D1 smoke check failed: delegation task guard must reject cyclic parent chains" >&2
+  exit 1
+}
