@@ -28,7 +28,7 @@ describe("fulfillment Association stock eligibility contract", () => {
 
   test("confirmed duplicate adjudication excludes the identity from candidate discovery", () => {
     expect(source).toContain("canonical_product_identity_duplicate_review_queue");
-    expect(source).toContain("dq.outcome='duplicate_confirmed'");
+    expect(source).toContain("dq.outcome IN ('duplicate_confirmed','insufficient_evidence')");
     expect(source).toContain("identity.duplicate_confirmed === 0");
     expect(source).toContain("const identityNeedsReview = identity?.verification_status !== \"verified\"");
   });
@@ -56,7 +56,7 @@ describe("fulfillment Association stock eligibility contract", () => {
     ]) {
       expect(migration).toContain("BEFORE INSERT ON " + table);
     }
-    expect(migration.match(/dq.outcome='duplicate_confirmed'/g)).toHaveLength(4);
+    expect(migration.match(/dq.outcome IN \('duplicate_confirmed','insufficient_evidence'\)/g)).toHaveLength(4);
   });
 
 });
