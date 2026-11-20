@@ -7411,3 +7411,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The fulfilled replay source test now asserts the verifier is SELECT-only, preserving the retry path as a read-only integrity check with no ledger mutation.
 - Reclassification replay requires positive safe-integer minor-unit amounts, matching the schema's safe-integer insertion guard.
 - Coordinator source coverage asserts that an invalid fulfilled replay exits with a review error before the accepted-order gate and cannot fall through into a new allocation.
+- Race retry comparison was upgraded from row counts/sums to deterministic row-level snapshots of reserve, accrual, reward, surplus, settlement, reclassification, and audit identities/amounts/statuses, so same-cardinality mutations are also detected.
