@@ -3230,7 +3230,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }
   const tahawyNetTotals = tahawyNetCalculation.totals;
   const correctionCases = await db.prepare(
-    "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.requester_user_id,c.request_reason,c.created_at,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status,a.approver_user_id FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 500"
+    "SELECT c.id,c.source_kind,c.source_entry_id,c.component_key,c.currency,c.source_amount_text,c.correction_amount_text,c.requester_user_id,c.request_reason,c.created_at,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status,a.approver_user_id FROM budget_surplus_correction_cases c LEFT JOIN budget_surplus_correction_approvals a ON a.case_id=c.id ORDER BY c.created_at DESC,c.id DESC LIMIT 500"
   ).all<{
     id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;component_key:string;
     currency:string;source_amount_text:string;correction_amount_text:string;requester_user_id:string;
@@ -4757,7 +4757,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
 
     const db = requireDb();
     const prior = await db.prepare(
-      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
+      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
       id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
       requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
@@ -4792,7 +4792,7 @@ export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" 
       ]);
     } catch {
       const replay = await db.prepare(
-        "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_events e WHERE e.case_id=c.id AND e.event_type='reversed') THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
+        "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
       ).bind(data.idempotencyKey).first<{
         id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
         requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
@@ -4899,7 +4899,7 @@ export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POS
       ]);
     } catch {
       const persisted = await db.prepare(
-        "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' WHERE a.case_id=? LIMIT 1",
+        "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=? LIMIT 1",
       ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;approval_idempotency_key:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
       if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.approval_idempotency_key===data.idempotencyKey && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
         return { ok: true as const, replayed: true, caseId: data.caseId, reversalId: persisted.reversal_id };
