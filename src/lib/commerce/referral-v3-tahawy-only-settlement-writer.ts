@@ -149,8 +149,9 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     const planJson = JSON.stringify(canonicalPlan);
     const planSha256 = await sha256Hex(planJson);
     const header = {
-      id: settlementId, prepared_by_user_id: input.preparedByUserId, hold_id: input.holdId, 
-      evidence_snapshot_id: input.evidenceSnapshotId, allocation_id: input.allocationId,
+      id: settlementId, prepared_by_user_id: input.preparedByUserId, hold_id: input.holdId,
+      enrollment_id: input.enrollmentId, evidence_snapshot_id: input.evidenceSnapshotId,
+      allocation_id: input.allocationId,
       order_id: input.orderId, policy_version: input.policyVersion, currency: input.currency,
       vertical_source_pool_tahawy: input.sourcePools.vertical,
       horizontal_source_pool_tahawy: input.sourcePools.horizontal,
