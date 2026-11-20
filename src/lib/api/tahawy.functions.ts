@@ -437,6 +437,59 @@ async function loadTahawyV3CompensationSource(
   };
 }
 
+export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ method: "GET" })
+  .validator(z.object({ limit:z.number().int().min(1).max(100).default(50) }))
+  .handler(async ({ data }) => {
+    const actor=await currentUser();
+    const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
+    if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
+      return {ok:false as const,message:"قائمة مراجعة تعويضات TAHAWY متاحة لصاحب المشروع فقط."};
+    }
+    const db=requireDb();
+    const rows=await db.prepare(
+      "SELECT c.id,c.claim_entry_id,c.source_entitlement_type,c.source_entitlement_id,c.beneficiary_user_id,c.source_settlement_id,c.enrollment_id,c.amount_minor,c.amount_tahawy,c.source_currency,c.source_minor_digits,c.source_mechanism_minor,c.source_mechanism_tahawy,c.reason_code,c.evidence_snapshot_json,c.evidence_snapshot_sha256,c.created_at FROM tahawy_aggregation_compensation_cases c JOIN tahawy_aggregation_compensation_case_events opened ON opened.case_id=c.id AND opened.sequence=1 AND opened.event_type='opened' WHERE NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=c.id) AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.event_type IN ('approved','completed','rejected')) ORDER BY c.created_at ASC,c.id ASC LIMIT ?"
+    ).bind(data.limit).all<{
+      id:string;claim_entry_id:string;source_entitlement_type:string;source_entitlement_id:string;
+      beneficiary_user_id:string;source_settlement_id:string;enrollment_id:string;amount_minor:number;
+      amount_tahawy:string;source_currency:string;source_minor_digits:number;
+      source_mechanism_minor:string|null;source_mechanism_tahawy:string;reason_code:string;
+      evidence_snapshot_json:string;evidence_snapshot_sha256:string;created_at:string;
+    }>();
+    const cases=[];
+    for (const row of rows.results??[]) {
+      const current=await loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id);
+      if (!current || current.snapshotJson!==row.evidence_snapshot_json
+        || current.snapshotSha256!==row.evidence_snapshot_sha256
+        || current.sourceEntitlementType!==row.source_entitlement_type
+        || current.sourceEntitlementId!==row.source_entitlement_id
+        || current.sourceSettlementId!==row.source_settlement_id
+        || current.enrollmentId!==row.enrollment_id
+        || current.amountMinor!==row.amount_minor || current.amountTahawy!==row.amount_tahawy
+        || current.sourceCurrency!==row.source_currency
+        || current.sourceMinorDigits!==row.source_minor_digits
+        || current.sourceMechanismMinor!==row.source_mechanism_minor
+        || current.sourceMechanismTahawy!==row.source_mechanism_tahawy) {
+        return {ok:false as const,message:"توجد حالة تعويض لا تطابق لقطة المصدر الحالية؛ أُوقفت القائمة للمراجعة ولا يمكن اعتمادها."};
+      }
+      const snapshot=JSON.parse(current.snapshotJson) as {
+        settlement?:{preparedByUserId?:string|null};
+      };
+      cases.push({
+        id:row.id,claimEntryId:row.claim_entry_id,sourceEntitlementType:row.source_entitlement_type,
+        sourceEntitlementId:row.source_entitlement_id,beneficiaryUserId:row.beneficiary_user_id,
+        sourceSettlementId:row.source_settlement_id,enrollmentId:row.enrollment_id,
+        amountMinor:String(row.amount_minor),amountTahawy:row.amount_tahawy,
+        sourceCurrency:row.source_currency,sourceMinorDigits:row.source_minor_digits,
+        sourceMechanismMinor:row.source_mechanism_minor,sourceMechanismTahawy:row.source_mechanism_tahawy,
+        reasonCode:row.reason_code,settlementPreparedByUserId:snapshot.settlement?.preparedByUserId??null,
+        evidenceSnapshotSha256:row.evidence_snapshot_sha256,createdAt:row.created_at,
+      });
+    }
+    return {ok:true as const,cases,limit:data.limit,reviewOnly:true as const,
+      financialBoundary:{reversalCreated:false as const,returnPosted:false as const,payoutEnabled:false as const,
+        liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const}};
+  });
+
 export const requestMyTahawyAggregationCompensation = createServerFn({ method: "POST" })
   .validator(z.object({
     claimEntryId:z.string().trim().min(1).max(180),
@@ -509,6 +562,8 @@ export const requestMyTahawyAggregationCompensation = createServerFn({ method: "
 export const approveOwnerTahawyAggregationCompensation = createServerFn({ method: "POST" })
   .validator(z.object({
     caseId:z.string().trim().min(1).max(180),
+    approvalReason:z.string().trim().min(10).max(500),
+    confirmationPhrase:z.literal("اعتماد تعويض تجميع الطحاوي"),
     idempotencyKey:z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
@@ -523,10 +578,12 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     ).bind(data.caseId).first<{id:string;approver_user_id:string;idempotency_key:string;claim_entry_id:string}>();
     if (existingApproval) {
       const completed=await db.prepare(
-        "SELECT id FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
-      ).bind(data.caseId).first<{id:string}>();
+        "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
+      ).bind(data.caseId).first<{id:string;approval_reason:string|null;evidence_snapshot_sha256:string|null}>();
       if (completed && existingApproval.approver_user_id===actor.id
-        && existingApproval.idempotency_key===data.idempotencyKey) {
+        && existingApproval.idempotency_key===data.idempotencyKey
+        && completed.approval_reason===data.approvalReason
+        && completed.evidence_snapshot_sha256===existingApproval.evidence_snapshot_sha256) {
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(data.caseId).all<{id:string}>();
@@ -580,8 +637,9 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         .bind(approvalId,c.id,actor.id,c.evidence_snapshot_sha256,
           "tahawy-v3-compensation-owner-approval-v1",data.idempotencyKey,approvedAt),
       db.prepare("INSERT INTO tahawy_aggregation_compensation_case_events(id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key) VALUES (?,?,2,'approved',?,?,?)")
-        .bind(approvedEventId,c.id,actor.id,JSON.stringify({evidenceSnapshotSha256:c.evidence_snapshot_sha256}),
-          "tahawy-compensation-case-approved:"+c.id),
+        .bind(approvedEventId,c.id,actor.id,JSON.stringify({
+          evidenceSnapshotSha256:c.evidence_snapshot_sha256,approvalReason:data.approvalReason,
+        }),"tahawy-compensation-case-approved:"+c.id),
       db.prepare("INSERT INTO tahawy_aggregation_book_entries(id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) SELECT ?,account_user_id,'reversal',route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,choice_policy_version,?,id FROM tahawy_aggregation_book_entries WHERE id=? AND entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=?)")
         .bind(reversalId,reversalKey,c.claim_entry_id,c.claim_entry_id),
     ];
@@ -613,12 +671,14 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
         financialBoundary:{payoutEnabled:false as const,liveCurrencyMoved:false as const,swenetrIssuanceEnabled:false as const,budgetSurplusChanged:false as const}};
     } catch {
       const completed=await db.prepare(
-        "SELECT id FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
-      ).bind(c.id).first<{id:string}>();
+        "SELECT id,json_extract(details_json,'$.approvalReason') AS approval_reason,json_extract(details_json,'$.evidenceSnapshotSha256') AS evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_case_events WHERE case_id=? AND event_type='completed' LIMIT 1"
+      ).bind(c.id).first<{id:string;approval_reason:string|null;evidence_snapshot_sha256:string|null}>();
       const approval=await db.prepare(
-        "SELECT id,approver_user_id,idempotency_key FROM tahawy_aggregation_compensation_approvals WHERE case_id=? LIMIT 1"
-      ).bind(c.id).first<{id:string;approver_user_id:string;idempotency_key:string}>();
-      if (completed && approval?.approver_user_id===actor.id && approval.idempotency_key===data.idempotencyKey) {
+        "SELECT id,approver_user_id,idempotency_key,evidence_snapshot_sha256 FROM tahawy_aggregation_compensation_approvals WHERE case_id=? LIMIT 1"
+      ).bind(c.id).first<{id:string;approver_user_id:string;idempotency_key:string;evidence_snapshot_sha256:string}>();
+      if (completed && approval?.approver_user_id===actor.id && approval.idempotency_key===data.idempotencyKey
+        && completed.approval_reason===data.approvalReason
+        && completed.evidence_snapshot_sha256===approval.evidence_snapshot_sha256) {
         const returns=await db.prepare(
           "SELECT id FROM tahawy_aggregation_compensation_return_entries WHERE case_id=? ORDER BY instrument_kind"
         ).bind(c.id).all<{id:string}>();
