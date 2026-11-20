@@ -34,3 +34,15 @@ test("API reconciles an ambiguous insert acknowledgement by exact primary readba
   expect(handler).toContain("WHERE id=?");
   expect(handler).toContain("saved.rationale!==data.rationale");
 });
+
+test("one immutable disposition per adjudication makes retries idempotent", () => {
+  const idempotencySql = readFileSync(
+    join(import.meta.dir, "../migrations/0217_canonical_identity_duplicate_disposition_idempotency.sql"),
+    "utf8",
+  );
+  expect(idempotencySql).toContain("CREATE UNIQUE INDEX IF NOT EXISTS");
+  expect(idempotencySql).toContain("ON canonical_product_identity_duplicate_dispositions(adjudication_id)");
+  expect(handler).toContain("ON CONFLICT(adjudication_id) DO NOTHING");
+  expect(handler).toContain("WHERE adjudication_id=?");
+  expect(handler).toContain("saved.rationale!==data.rationale");
+});
