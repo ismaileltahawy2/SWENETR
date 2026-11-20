@@ -1163,3 +1163,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added a regression that seeds a pre-migration conflicting row and verifies the diagnostic view reports the claim and reserve identities.
 
 - Isolated SQLite recheck of the current 0265 trigger/view SQL passed 4/4 live cases: reserve-first rejection, cashless claim acceptance, late reserve insert rejection, and reserve reclassification rejection. The legacy-conflict diagnostic view returned the expected claim/reserve pair. This is not a full migration-chain or Bun test run.
+
+- TAHAWY-only claim replay hardening: both the initial idempotency lookup and the concurrent-insert recovery lookup now fail closed when the claimed source allocation has a referral cash reserve. This prevents a pre-0265 conflicting claim from being returned as a successful idempotent replay. No historical ledger row is mutated. Added a focused API-boundary assertion for both lookup paths; Bun runtime execution remains unverified.
