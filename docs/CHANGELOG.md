@@ -1,6 +1,6 @@
 ## 2026-11-20 — Customer order-detail timeline
 
-- Added a customer-owned detail query and on-demand `/account` timeline for created, accepted, fulfilled and cancelled lifecycle events.
+- Updated both customer history and detail queries to retain orders if a product listing is unavailable, using a safe fallback title.\n- Added a customer-owned detail query and on-demand `/account` timeline for created, accepted, fulfilled and cancelled lifecycle events.
 - The order ID is not treated as authority: the query enforces exact customer ownership from the authenticated session. Private contact fields, internal audit events, actor IDs and event notes are omitted; event output is capped at 20.
 - The detail view is read-only. Customer cancellation remains unavailable until its authorization and inventory-restoration policy is explicitly implemented and verified.
 - Source-boundary regressions added; runtime/Bun/TypeScript/Worker/D1 validation remains pending.
