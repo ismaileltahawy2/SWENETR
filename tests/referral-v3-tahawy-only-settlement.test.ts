@@ -511,3 +511,33 @@ test("owner-approved cashless V3 compensation returns only the exact TAHAWY line
     db.close();
   }
 });
+
+
+test("TAHAWY-only settlement preparer guard binds the canonical plan and existing user", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec("PRAGMA foreign_keys=ON");
+    db.exec("CREATE TABLE users(id TEXT PRIMARY KEY)");
+    db.exec("CREATE TABLE commission_referral_v3_tahawy_only_settlements(id TEXT PRIMARY KEY,plan_json TEXT NOT NULL)");
+    db.query("INSERT INTO users(id) VALUES ('owner-a')").run();
+    db.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
+
+    db.query(
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('valid','{\\"preparedByUserId\\":\\"owner-a\\"}','owner-a')",
+    ).run();
+    expect(() => db.query(
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('missing','{}',NULL)",
+    ).run()).toThrow(/authenticated preparer/);
+    expect(() => db.query(
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('mismatch','{\\"preparedByUserId\\":\\"other\\"}','owner-a')",
+    ).run()).toThrow(/authenticated preparer/);
+    expect(() => db.query(
+      "INSERT INTO commission_referral_v3_tahawy_only_settlements(id,plan_json,prepared_by_user_id) VALUES ('unknown','{\\"preparedByUserId\\":\\"ghost\\"}','ghost')",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_only_settlements SET prepared_by_user_id='other' WHERE id='valid'",
+    ).run()).toThrow(/preparer identity is immutable/);
+  } finally {
+    db.close();
+  }
+});
