@@ -991,3 +991,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Inventory context
 
 - Added the inventory API boundary for merchant restocking. The legacy commerce import path remains supported through a compatibility re-export.
+
+## 2026-11-20 — Route discovery context
+
+- Added a route API module for public stockout route discovery while preserving the existing commerce import path.
