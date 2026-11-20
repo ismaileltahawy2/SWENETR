@@ -53,6 +53,25 @@ WHEN NEW.sequence<>COALESCE((
         SELECT a.evidence_snapshot_sha256
         FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=NEW.case_id
       )
+      OR json_extract(NEW.details_json,'$.reversalEntryId') IS NOT (
+        SELECT b.id
+        FROM tahawy_aggregation_book_entries b
+        JOIN tahawy_aggregation_compensation_cases c ON c.id=NEW.case_id
+        WHERE b.entry_kind='reversal' AND b.compensates_entry_id=c.claim_entry_id
+      )
+      OR json_type(NEW.details_json,'$.returnEntryIds') IS NOT 'array'
+      OR json_array_length(NEW.details_json,'$.returnEntryIds')<>(
+        SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries r
+        WHERE r.case_id=NEW.case_id
+      )
+      OR EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_return_entries r
+        WHERE r.case_id=NEW.case_id
+          AND NOT EXISTS (
+            SELECT 1 FROM json_each(NEW.details_json,'$.returnEntryIds') j
+            WHERE j.value=r.id
+          )
+      )
     )
   )
   OR (
