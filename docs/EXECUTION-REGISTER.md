@@ -7470,3 +7470,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added reader and validator regression coverage.
 - [ ] Run focused Bun tests, full Bun suite, and populated Worker/D1 fulfillment/replay integration tests. CI remains pending for the current head.
 - **Status:** CODED / RUNTIME NOT VERIFIED. This changes replay verification only; no ledger, reserve, balance, payout, or production row was modified.
+
+## 2026-11-20 — Association reserve terminal-guard hardening
+
+- [x] Extended the atomic fulfillment terminal guard to reject more than one Association reserve row and reject any Association reserve whose reason is not `held_for_review`, whose status is not `reserved`, or whose amount is non-positive.
+- [x] Kept the existing Association minor-unit conservation equation in the same guard, so the stricter reserve-state predicate is checked atomically with the reward/reserve/surplus total.
+- [x] Added a focused regression assertion for duplicate and malformed reserve evidence.
+- [ ] Run focused Bun tests, full suite, and populated D1 transaction tests; CI is not yet verified.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No reserve or balance rows were changed.
