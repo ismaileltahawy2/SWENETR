@@ -469,7 +469,7 @@ The required canonical tuple is `(currency, currency_minor_digits, currency_defi
 
 ## 18. Budget Surplus linked-correction RPCs — PR #78 G-03 extension (2026-11-20)
 
-**Inspection ref:** `feat/budget-surplus-linked-corrections-20261120`, observed PR #78 head `9736583d4721a675b9c9b1dd121eb497baf0657f`. This section extends the baseline inventory; it does not change the five original core-command traces or claim runtime acceptance.
+**Inspection ref:** `feat/budget-surplus-linked-corrections-20261120`, rechecked against PR #78 head `d10675a78c7bea9dca12f5f500edaf3a694e7d48`. This section extends the baseline inventory; it does not change the five original core-command traces or claim runtime acceptance.
 
 ### 18.1 Six-export actor/resource/data-purpose matrix
 
@@ -496,7 +496,7 @@ PR #78 also adds migration `0210_ai_service_principal_delegation_foundation.sql`
 
 ### 18.4 G-03 disposition
 
-All six additional exports are now represented in this actor/resource/data-purpose matrix. This closes the **inventory omission** identified in the execution-control index; it does **not** close G-03 authorization or runtime acceptance. Remaining work is: (1) trace `canReadBudgetSurplus` and the owner-binding lifecycle; (2) define and validate evidence-reference provenance/access/retention; (3) connect execution/audit only to authenticated, revocable, scoped service principals; (4) test endpoint-level denial and positive paths plus concurrent idempotent retries against a supported D1 environment; and (5) finish the baseline 38-export/helper/DTO/migration review. No handler, schema, financial behavior, merge or activation is authorized by this documentation update.
+All six additional exports are now represented in this actor/resource/data-purpose matrix. This closes the **inventory omission** identified in the execution-control index; it does **not** close G-03 authorization or runtime acceptance. Remaining work is: (1) resolve the owner-binding provisioning, rotation and revocation lifecycle (the helper's exact-match behavior is now traced in section 18.5); (2) define and validate evidence-reference provenance/access/retention; (3) connect execution/audit only to authenticated, revocable, scoped service principals; (4) test endpoint-level denial and positive paths plus concurrent idempotent retries against a supported D1 environment; and (5) finish the baseline 38-export/helper/DTO/migration review. No handler, schema, financial behavior, merge or activation is authorized by this documentation update.
 
 ### 18.5 Owner access helper and delegation-foundation boundary
 
