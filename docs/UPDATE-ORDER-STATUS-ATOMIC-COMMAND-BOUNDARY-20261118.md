@@ -103,3 +103,21 @@ These boundaries can be extracted incrementally from the existing function. Do n
 - No production/Trade source sync or deployment is part of this extraction task.
 
 **Conclusion:** keep `updateOrderStatus` as one atomic command boundary while reducing its internal coupling through typed planners and ownership-specific statement builders. The next safe code slice is a behavior-preserving extraction with exact SQL/result-order regression tests, but it must wait until the P0 policy snapshot blockers and current CI diagnosis are resolved.
+
+## 8. Implementation update — 2026-11-20
+
+The first behavior-preserving extraction slice is now present on the active branch:
+
+- The merchant order-status server function and its fulfillment-only evidence/planning helpers were moved from `src/lib/api/commerce.functions.ts` to `src/lib/api/order-fulfillment.functions.ts`.
+- `commerce.functions.ts` retains the compatibility re-export for `updateOrderStatus`; `registerAccount` remains local because account, session and registration ancestry are written atomically.
+- The extraction preserves the original single `db.batch` assembly, explicit fulfillment-transition result index, conditional-write guards, commission allocation/accrual statements, reserve and Budget Surplus accounting checks, route evidence, and V3 feature-gated batch assembly. No separate D1 transaction or external side effect was introduced.
+- Acceptance and cancellation remain delegated to their existing atomic command modules. They do not import the new fulfillment module, so this extraction introduces no reverse dependency through those modules.
+
+### Evidence status
+
+- Source-contract assertions for extraction boundaries, compatibility export, registration preservation, batch/result-index preservation and accounting-guard presence: **8/8 passed**.
+- Static named-import occurrence scan for the new module: **no unused named imports detected**.
+- Full TypeScript typecheck, ESLint, Bun tests and local D1 integration tests: **not run in this environment**.
+- Exact-head CircleCI status for commit `07c75925b74347a4868cfa65f6ee6058ccfd3a59`: **pending** at the time of this update.
+
+This is a module-boundary extraction only. It does not resolve or amend the policy reconciliation items listed above, does not activate payouts, and does not authorize deployment. The next safe slice is to extract the pure commission snapshot/allocation planning from the command while leaving all database writes in the same atomic batch; do not proceed to independent writers or separate batches.
