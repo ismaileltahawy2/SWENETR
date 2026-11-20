@@ -11,6 +11,7 @@ import { loadAssociationFulfillmentCandidates } from "../commerce/association-fu
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
 import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
+import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -677,13 +678,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         }
         const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
         const v3Enrollment = replayV3Enrollment.results.length === 1
-          ? await db.prepare(
-              "SELECT policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256 FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 1",
-            ).bind(replayAllocation.id,order.id).first<{
-              policy_version:string;currency:string;vertical_source_pool_minor:number;horizontal_source_pool_minor:number;
-              vertical_source_pool_tahawy:string;horizontal_source_pool_tahawy:string;tree_weighting_rule_version:string;
-              horizontal_referral_rule_version:string;horizontal_eligibility_snapshot_sha256:string;
-            }>()
+          ? await loadReferralV3ReplayEnrollment(db as never, replayAllocation.id, order.id)
           : null;
         if (replayV3Enrollment.results.length === 1 && !v3Enrollment) {
           return { ok:false as const, message:"تعذر تحميل سجل سياسة V3 المرتبط بالتخصيص؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
