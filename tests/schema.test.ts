@@ -871,6 +871,14 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   db.query(
     "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
   ).run("assoc-dup-candidate", "assoc-dup-a", "assoc-dup-b", "assoc-dup-submitter", "Exact identity specifications require independent adjudication");
+
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-pending-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/unresolved identity review hold/);
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-dup-pending-surplus", "assoc-dup-allocation", 5, "assoc-dup:pending-association-surplus")).toThrow(/unresolved identity review hold/);
+
   db.query(
     "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
   ).run("assoc-dup-reviewer-grant", "assoc-dup-reviewer", "assoc-dup-admin", "Independent reviewer authority granted");
