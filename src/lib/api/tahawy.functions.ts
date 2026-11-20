@@ -360,7 +360,6 @@ async function loadTahawyV3CompensationSource(
     line_amount_tahawy:string; source_mechanism:string; effective_mechanism:string;
     settlement_id:string; enrollment_id:string; hold_id:string; settlement_allocation_id:string;
     settlement_order_id:string; settlement_evidence_snapshot_id:string; settlement_policy_version:string;
-     settlement_order_id:string; settlement_evidence_snapshot_id:string; settlement_policy_version:string;
      settlement_currency:string; settlement_status:string; settlement_prepared_by_user_id:string|null; vertical_source_pool_tahawy:string; horizontal_source_pool_tahawy:string;
     hold_evidence_snapshot_sha256:string; hold_allocation_id:string; hold_order_id:string;
     hold_line_id:string; hold_line_source_mechanism:string; hold_line_amount_tahawy:string;
@@ -417,7 +416,6 @@ async function loadTahawyV3CompensationSource(
       allocationId:row.settlement_allocation_id,orderId:row.settlement_order_id,
       evidenceSnapshotId:row.settlement_evidence_snapshot_id,policyVersion:row.settlement_policy_version,
       evidenceSnapshotId:row.settlement_evidence_snapshot_id,policyVersion:row.settlement_policy_version,
-      preparedByUserId:row.settlement_prepared_by_user_id,
     hold:{
       id:row.hold_id,status:row.hold_status,enrollmentId:row.hold_enrollment_id,
       evidenceSnapshotId:row.hold_evidence_snapshot_id,
