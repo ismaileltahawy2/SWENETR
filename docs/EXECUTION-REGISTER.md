@@ -1681,6 +1681,6 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 - Added migration 0210 for immutable tenant-bound AI service principals, append-only lifecycle status, digest-only credentials, credential revocations, immutable parent/child delegation grants and append-only grant revocations.
 - Added SQL constraints/triggers for active workload identity, exact task/tenant/policy/mode/capability/resource binding, parent/child workload-principal identity, nested parent-agent issuer, parent-scope subset, risk ceiling, expiry and terminal revocation. Active-grant view evaluates ancestor revocation/expiry and subject principal status.
-- Added ten focused SQLite tests and local D1 schema smoke checks for six tables, three views and 19 guards plus V2 grant-column and active-parent-version checks. They are authored and remain unexecuted.
+- Added eleven focused SQLite tests and local D1 schema smoke checks for six tables, three views and 19 guards plus V2 grant-column and active-parent-version checks. They are authored and remain unexecuted.
 - This does not yet authenticate a service principal, issue grants through a trusted owner RPC, dispatch tasks or execute capabilities. Grant digests are format-checked only until a trusted server issuer recomputes canonical digests. No correction execution/audit RPC was enabled.
 - Exact HEAD for this register update: pending final PR refresh. CircleCI and all tests remain unverified until exact-head results complete.
