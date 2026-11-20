@@ -7564,11 +7564,13 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Run Bun and D1 replay tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
 
-## 2026-11-20 — Zero-minor-unit Association TAHAWY review hold
+## 2026-11-20 — Zero-minor-unit Association TAHAWY review evidence
 
-- [x] Closed the edge case where the 10% Association TAHAWY component is positive while largest-remainder allocation gives the Association zero live-currency minor units. If identity is under review, the statement plan now writes a zero-value `held_for_review` reserve marker instead of leaving no replay evidence.
-- [x] Terminal fulfillment and replay integrity permit that zero marker only when the immutable `association_pool_minor` is exactly zero; all negative values and zero markers against a positive minor pool remain invalid.
-- [x] Replay validation now receives the immutable Association minor pool and accepts a zero-value review marker only for that zero-minor case.
-- [x] Added statement-plan, terminal-guard, replay-reader, and replay-validator regressions.
-- [ ] Run full Bun/SQLite migration tests and populated D1 integration tests; runtime verification remains pending.
-- **Status:** CODED / RUNTIME NOT VERIFIED. The marker is audit evidence only; no spendable balance is created.
+- [x] Replaced the rejected zero-value cash-reserve marker design. Existing commission-reserve invariants require strictly positive minor-unit amounts, so a zero-value reserve row is not valid.
+- [x] Added migration `0268_association_tahawy_identity_review_holds.sql` with a dedicated immutable TAHAWY review-hold evidence table. It records the full held TAHAWY amount, allocation/order/product identity, currency/rule, exact identity status/timestamp snapshot, reason, and allocation-scoped idempotency key.
+- [x] The insert trigger accepts only a genuinely unverified identity or a missing/blank verification timestamp, and rejects holds when identity is already fully verified. Updates and deletes are blocked.
+- [x] Fulfillment planning writes this evidence whenever the Association TAHAWY pool is positive and identity requires review, including when the minor-unit pool is zero. Positive minor pools continue to use the existing positive-value cash reserve.
+- [x] The terminal guard and replay-integrity reader verify the exact review-hold count and immutable allocation evidence; replay validation requires the review hold to match the full TAHAWY pool and the expected identity snapshot.
+- [x] Added plan, migration, reader, terminal-guard, and replay-validator regressions, including full fractional remainder when the TAHAWY share has no minor-unit recipients.
+- [ ] Run Bun tests, full migration suite, and populated D1 integration tests; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. The new table records a held entitlement, not a payout or spendable balance.
