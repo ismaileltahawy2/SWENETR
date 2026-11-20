@@ -27,6 +27,7 @@ function prepareGuard(input: {
     merchantId: "merchant-guard",
     allocationId: input.allocationId,
     expectedTahawyRewardCount: 0,
+    expectedAssociationReviewHoldCount: 0,
     associationBaseTahawy: 0n,
     associationRemainderTahawy: input.remainder,
     associationRemainderReason: input.reason,
@@ -60,6 +61,16 @@ test("terminal guard requires the complete confirmed-unearned TAHAWY pool for an
   expect(result.values).toContain("budget-surplus-tahawy:allocation-no-eligible:association-no-eligible");
   expect(result.values).toContain("2500");
   expect(result.values).toContain(1);
+});
+
+test("terminal guard binds the expected Association identity review hold count", () => {
+  const result = prepareGuard({
+    allocationId: "allocation-review-hold",
+    remainder: 0n,
+    reason: null,
+  });
+  expect(result.sql).toContain("association_tahawy_review_holds");
+  expect(result.values).toContain(0);
 });
 
 test("terminal guard requires the exact fractional remainder and allocation-scoped key", () => {
