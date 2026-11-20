@@ -131,6 +131,10 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
 
     "a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor",
     "ar.status<>'held'",
+    "ar.merchant_id=o.merchant_id",
+    "length(trim(ar.eligibility_snapshot))=0",
+    "length(trim(bs.idempotency_key))=0",
+
     "ar.rule_version<>a.rule_version",
     "bs.reason NOT IN ('no_eligible_merchants','fractional_minor_unit_remainder')",
     "association_reward_tahawy ar",
