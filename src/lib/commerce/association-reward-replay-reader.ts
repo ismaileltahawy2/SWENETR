@@ -13,7 +13,7 @@ export type AssociationRewardReplayReader = {
   };
 };
 
-const ASSOCIATION_TAHAWY_REWARDS_SQL = "SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
+const ASSOCIATION_TAHAWY_REWARDS_SQL = "SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
 const ASSOCIATION_TAHAWY_SURPLUS_SQL = "SELECT amount_tahawy,currency,reason,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'";
 const ASSOCIATION_MINOR_REWARDS_SQL = "SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
 const ASSOCIATION_HELD_RESERVE_SQL = "SELECT amount_minor,reason,status FROM commission_reserves WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='association'";
