@@ -132,3 +132,40 @@ test("merchant product creation retries reuse one exact payload key and cannot c
   expect(route.indexOf("removeItem(storageKey)")).toBeGreaterThan(route.indexOf("if (r.ok) {"));
   expect(route).toContain("catch (err)");
 });
+
+
+test("merchant product edit and soft-delete retries are backed by immutable mutation receipts", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const route = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const migration = readFileSync(
+    join(import.meta.dir, "../migrations/0233_merchant_product_mutation_idempotency.sql"),
+    "utf8",
+  );
+  const updateStart = api.indexOf("export const updateMerchantProduct =");
+  const updateEnd = api.indexOf("/**\n * Explicit merchant replenishment", updateStart);
+  const update = api.slice(updateStart, updateEnd);
+  const deleteStart = api.indexOf("export const deleteMerchantProduct =");
+  const deleteEnd = api.indexOf("export const listPublicMerchants", deleteStart);
+  const remove = api.slice(deleteStart, deleteEnd);
+
+  expect(migration).toContain("UNIQUE (merchant_id,idempotency_key)");
+  expect(migration).toContain("mutation_type IN ('update','soft_delete')");
+  expect(migration).toContain("trg_merchant_product_mutation_events_no_update");
+  expect(migration).toContain("trg_merchant_product_mutation_events_no_delete");
+  for (const handler of [update, remove]) {
+    expect(handler).toContain("idempotencyKey: z.string().uuid()");
+    expect(handler).toContain("FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=?");
+    expect(handler).toContain("request_hash");
+    expect(handler).toContain("await db.batch([");
+    expect(handler).toContain("WHERE changes()=1");
+    expect(handler).toContain("replayed:saved.id !== eventId");
+  }
+  expect(update).toContain("mutation_type !== \"update\"");
+  expect(remove).toContain("mutation_type !== \"soft_delete\"");
+  expect(route).toContain("productUpdateIdempotencyKeys");
+  expect(route).toContain("productDeleteIdempotencyKeys");
+  expect(route).toContain("sw-enetr:product-update:");
+  expect(route).toContain("sw-enetr:product-delete:");
+  expect(route).toContain("window.sessionStorage.setItem(storageKey,idempotencyKey)");
+  expect(route).toContain("window.sessionStorage.removeItem(storageKey)");
+});
