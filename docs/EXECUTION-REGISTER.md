@@ -7459,3 +7459,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Tightened the expected TAHAWY recipient count to include every qualified candidate, rather than silently filtering candidates whose product mapping is absent; the terminal guard now rejects incomplete candidate-to-product identity evidence. Added a focused regression.
 
 - [x] Added SQLite migration-level regression proving `confirmed_unearned` can hold the complete Association TAHAWY pool and that any amount above the immutable pool is rejected.
+- [x] Aligned the migration-level fractional-remainder fixture with the production allocation-scoped idempotency key and proved a second same-reason disposition is rejected even when a different idempotency key is supplied.
