@@ -1293,6 +1293,46 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const sharedRouteJourneyIsolation = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE starting_route_id='" + persistedRouteId + "' AND status='order_pending')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE starting_route_id='" + persistedRouteId + "' AND status='cancelled')||'|'||(SELECT route_status FROM stockout_referral_routes WHERE id='" + persistedRouteId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id='" + secondRoutedOrderId + "' AND to_status='cancelled');"]);
   if (!sharedRouteJourneyIsolation.includes("1|1|restock_notified|4|1")) throw new Error("Cancelling one customer's journey affected a second session, reusable route edge, stock restoration or journey audit: " + sharedRouteJourneyIsolation);
+
+  // A journey-event failure must roll back the order cancellation, stock
+  // restoration and journey transition together; after removing the injected
+  // failure, the same order must still be cancellable exactly once.
+  const failureJourneyKey = "10000000-0000-4000-8000-000000000052";
+  const failureJourneyCheckout = await postServerFunction(placeOrderId, {
+    ...routedCheckoutPayload,
+    customerName: "Journey Cancellation Failure Customer",
+    phone: "01000000052",
+    idempotencyKey: failureJourneyKey,
+  });
+  if (failureJourneyCheckout.response.status >= 500 || !(failureJourneyCheckout.okValue?.t === 2 && failureJourneyCheckout.okValue?.s === 2)) {
+    throw new Error("Could not create isolated routed order for journey-cancellation rollback: HTTP " + failureJourneyCheckout.response.status + " " + failureJourneyCheckout.body.slice(0, 900));
+  }
+  const failureJourneyOrderOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + failureJourneyKey + "';"]);
+  const failureJourneyOrderId = failureJourneyOrderOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!failureJourneyOrderId) throw new Error("Could not recover isolated journey-cancellation order ID: " + failureJourneyOrderOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_fail_journey_cancellation_event BEFORE INSERT ON stockout_route_chain_events WHEN NEW.to_status='cancelled' AND NEW.order_id='" + failureJourneyOrderId + "' BEGIN SELECT RAISE(ABORT,'injected journey cancellation event failure'); END;"]);
+  const failedJourneyCancellation = await postServerFunction(id, { orderId: failureJourneyOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (failedJourneyCancellation.response.status >= 500 || !(failedJourneyCancellation.okValue?.t === 2 && failedJourneyCancellation.okValue?.s === 3)) {
+    throw new Error("Injected journey-cancellation event failure did not fail closed: HTTP " + failedJourneyCancellation.response.status + " " + failedJourneyCancellation.body.slice(0, 900));
+  }
+  const failedJourneyCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||s.status||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + failureJourneyOrderId + "';"]);
+  if (!failedJourneyCancellationState.includes("pending|3|0|0|order_pending|0")) {
+    throw new Error("Journey-cancellation batch failure left a partial order, stock, allocation or journey event: " + failedJourneyCancellationState);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_journey_cancellation_event;"]);
+  const retriedJourneyCancellation = await postServerFunction(id, { orderId: failureJourneyOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (retriedJourneyCancellation.response.status >= 500 || !(retriedJourneyCancellation.okValue?.t === 2 && retriedJourneyCancellation.okValue?.s === 2)) {
+    throw new Error("Journey cancellation did not succeed after the injected audit failure was removed: HTTP " + retriedJourneyCancellation.response.status + " " + retriedJourneyCancellation.body.slice(0, 900));
+  }
+  const retriedJourneyCancellationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='cancelled')||'|'||s.status||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.order_id=o.id AND je.to_status='cancelled') FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE o.id='" + failureJourneyOrderId + "';"]);
+  if (!retriedJourneyCancellationState.includes("cancelled|4|1|cancelled|1")) {
+    throw new Error("Successful retry after injected failure did not persist one complete cancellation and stock restoration: " + retriedJourneyCancellationState);
+  }
+  console.log("[http-rpc-security] injected stockout journey cancellation event failure rolled back the complete batch; retry then committed exactly once.");
   const routedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028';"]);
   const routedOrderId = routedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
