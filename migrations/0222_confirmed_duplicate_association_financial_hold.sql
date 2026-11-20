@@ -14,7 +14,7 @@ WHEN EXISTS (
     AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
-  SELECT RAISE(ABORT, 'Association reward blocked: canonical identity has confirmed duplicate hold');
+  SELECT RAISE(ABORT, 'Association reward blocked: canonical identity has unresolved identity review hold');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_reward_confirmed_duplicate_hold
@@ -31,7 +31,7 @@ WHEN EXISTS (
     AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
-  SELECT RAISE(ABORT, 'TAHAWY Association reward blocked: canonical identity has confirmed duplicate hold');
+  SELECT RAISE(ABORT, 'TAHAWY Association reward blocked: canonical identity has unresolved identity review hold');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_association_budget_surplus_confirmed_duplicate_hold
@@ -49,7 +49,7 @@ WHEN NEW.bucket_key='association' AND EXISTS (
     AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
-  SELECT RAISE(ABORT, 'Association surplus blocked: canonical identity has confirmed duplicate hold');
+  SELECT RAISE(ABORT, 'Association surplus blocked: canonical identity has unresolved identity review hold');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_surplus_confirmed_duplicate_hold
@@ -67,5 +67,5 @@ WHEN NEW.component_key='association' AND EXISTS (
     AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
 )
 BEGIN
-  SELECT RAISE(ABORT, 'TAHAWY Association surplus blocked: canonical identity has confirmed duplicate hold');
+  SELECT RAISE(ABORT, 'TAHAWY Association surplus blocked: canonical identity has unresolved identity review hold');
 END;
