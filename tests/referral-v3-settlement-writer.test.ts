@@ -91,6 +91,7 @@ function createDatabase(options: {
   sqlite.exec(migration("0178_link_tahawy_hold_to_mixed_v3_settlements.sql"));
   sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
+  sqlite.exec(migration("0262_referral_v3_settlement_preparer_audit.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -736,7 +737,7 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
 
 async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools = { vertical: 1000n, horizontal: 1000n }) {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion,
@@ -765,7 +766,7 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools =
 
 async function createTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -794,7 +795,7 @@ async function createTransferredPayload() {
 
 async function createHeldTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -821,7 +822,7 @@ async function createHeldTransferredPayload() {
 
 async function createFractionalHorizontalPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -1704,6 +1705,7 @@ test("V3 writer persists TAHAWY-only source lines when minor-unit pool is zero",
     });
     const payload = await buildReferralV3SettlementPersistencePayload({
       settlementId: "referral-v3-settlement:allocation-a",
+      preparedByUserId: "merchant-a",
       enrollmentId: "referral-v3-enrollment:allocation-a",
       evidenceSnapshotId: "referral-v3-evidence:allocation-a",
       evidenceSnapshotSha256: "d".repeat(64),
