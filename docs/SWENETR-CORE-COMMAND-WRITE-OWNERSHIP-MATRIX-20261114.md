@@ -973,3 +973,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Duplicate canonical keys remain rejected by the existing unique constraint. No automatic fuzzy matching, merge, reference rewrite or orphan deletion was introduced.
 
 **Verification:** static regression assertions authored, NOT EXECUTED. Migration replay and trigger behavior on SQLite/D1 NOT VERIFIED; no test/build/typecheck or exact-head CI success claimed. G-04 remains OPEN.
+
+
+## 39. Protected canonical identity lifecycle inventory (2026-11-20)
+
+**Source ref:** `src/lib/api/commerce.functions.ts:getCanonicalProductIdentityLifecycle`; `tests/canonical-product-identity-lifecycle-api.test.ts`.
+
+- Read-only GET endpoint; requires the configured reviewer identity binding and uses first-primary.
+- Bounded to 250 rows, prioritizes unreferenced identities, and includes product/order/review-event reference counts plus aggregate lifecycle totals.
+- Does not return customer contact/address or order-level records. No identity mutation, merge, reassignment or deletion is possible through this endpoint.
+- Read errors fail closed. Static tests authored, NOT EXECUTED.
+
+**Boundary:** inventory is not authorization to merge or delete. G-04 remains OPEN.
