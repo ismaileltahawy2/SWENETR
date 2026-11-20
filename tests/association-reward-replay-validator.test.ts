@@ -307,6 +307,25 @@ test("accepts a positive TAHAWY pool held for identity review when the Associati
   })).toBe(true);
 });
 
+test("accepts a review hold when the canonical identity row is missing", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 25,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+    reviewHoldRows: [{
+      ...validReviewHold(),
+      identity_verification_status: null,
+      identity_verified_at: null,
+    }],
+  })).toBe(true);
+});
+
 test("preserves legacy identity-review replay backed by the positive minor reserve", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
