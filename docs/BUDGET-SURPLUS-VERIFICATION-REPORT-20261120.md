@@ -141,3 +141,11 @@ These are authored tests, not observed runtime results.
 - This repeated signature strengthens the diagnosis that GitHub-hosted runner allocation/dispatch is the immediate CI blocker. It does not validate the code and does not prove a test failure.
 - The repository workflow configuration targets `ubuntu-24.04` and contains checkout, Bun installation, dependency installation, typecheck, test, and build steps; none of those steps started in the inspected jobs.
 - No further retry was issued in this pass to avoid repeating an infrastructure-only attempt without a changed runner condition. CircleCI remains pending, and all D1/Worker runtime gates remain open.
+
+
+## Follow-up source immutability audit — 2026-11-20
+
+- Re-read the original TAHAWY surplus source schema in migration `0068`: source rows have unconditional UPDATE and DELETE rejection triggers. The later canonical-value guard in migration `0261` is therefore not bypassable by updating an existing TAHAWY surplus source row.
+- Re-read the Association TAHAWY reward schema in migration `0069`: amount and allocation facts are immutable, while only the lifecycle status is mutable; the terminal-state guard in migration `0080` prevents reopening a reversed reward. This supports the insert-time canonical checks and fail-closed legacy-row checks in migration `0261`.
+- Re-read migrations `0256` and `0259` against the API's current status and persisted-state queries. The request, approval, reversal and terminal event remain separately recorded; the terminal actor must equal the independent approver before the reversal is reflected in cash/TAHAWY net views or API status.
+- No new source-level correctness defect was identified in this pass. No production data or ledger rows were modified. Runtime migration-chain, Bun, D1 and Worker/RPC verification remains outstanding.
