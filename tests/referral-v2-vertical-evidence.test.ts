@@ -1189,3 +1189,100 @@ test("migration 0252 commits a held vertical pool alongside a separately reclass
     db.close();
   }
 });
+
+test("V2 replay loader rejects re-hashed snapshots bound to another merchant or customer", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  if (!plan) throw new Error("expected a valid insert plan");
+  const args = {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  };
+  for (const [field, value] of [["merchantId", "merchant-attacker"], ["customerId", "customer-attacker"]] as const) {
+    const snapshot = JSON.parse(plan.expected.snapshot_json);
+    snapshot[field] = value;
+    const snapshotJson = JSON.stringify(snapshot);
+    const tamperedRow = {
+      ...plan.expected,
+      snapshot_json: snapshotJson,
+      snapshot_sha256: await sha256Hex(snapshotJson),
+    };
+    const db: ReferralV2VerticalEvidenceDb = {
+      prepare() {
+        return {
+          bind() { return this; },
+          async all<T>() { return { results: [tamperedRow] as T[] }; },
+        };
+      },
+    };
+    expect(await loadReferralV2VerticalEvidenceSnapshot(db, args)).toBeNull();
+  }
+});
+
+test("V2 replay loader rejects re-hashed snapshots for another order or allocation", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  if (!plan) throw new Error("expected a valid insert plan");
+  const args = {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  };
+  for (const [field, value] of [["orderId", "order-attacker"], ["allocationId", "allocation-attacker"]] as const) {
+    const snapshot = JSON.parse(plan.expected.snapshot_json);
+    snapshot[field] = value;
+    const snapshotJson = JSON.stringify(snapshot);
+    const tamperedRow = {
+      ...plan.expected,
+      snapshot_json: snapshotJson,
+      snapshot_sha256: await sha256Hex(snapshotJson),
+    };
+    const db: ReferralV2VerticalEvidenceDb = {
+      prepare() {
+        return {
+          bind() { return this; },
+          async all<T>() { return { results: [tamperedRow] as T[] }; },
+        };
+      },
+    };
+    expect(await loadReferralV2VerticalEvidenceSnapshot(db, args)).toBeNull();
+  }
+});
+
+test("V2 replay loader binds the complete order, allocation, principal and policy identity to SQL", async () => {
+  const plan = await buildReferralV2VerticalEvidenceInsertPlan(input);
+  if (!plan) throw new Error("expected a valid insert plan");
+  let observedSql = "";
+  let observedValues: unknown[] = [];
+  const db: ReferralV2VerticalEvidenceDb = {
+    prepare(sql: string) {
+      observedSql = sql;
+      return {
+        bind(...values: unknown[]) { observedValues = values; return this; },
+        async all<T>() { return { results: [plan.expected] as T[] }; },
+      };
+    },
+  };
+  const loaded = await loadReferralV2VerticalEvidenceSnapshot(db, {
+    orderId: input.orderId,
+    allocationId: input.allocationId,
+    merchantId: input.merchantId,
+    customerId: input.customerId,
+    treeRuleVersion: input.treeRuleVersion,
+    distributionPolicyVersion: input.distributionPolicyVersion,
+  });
+  expect(loaded).not.toBeNull();
+  expect(observedValues).toEqual([
+    input.orderId, input.allocationId, input.merchantId, input.customerId,
+    input.treeRuleVersion, input.distributionPolicyVersion,
+    input.treeRuleVersion, input.distributionPolicyVersion,
+  ]);
+  expect(observedSql).toContain("o.status='fulfilled'");
+  expect(observedSql).toContain("o.merchant_id=? AND o.customer_user_id=?");
+  expect(observedSql).toContain("LIMIT 2");
+});
