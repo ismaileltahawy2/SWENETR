@@ -216,7 +216,7 @@ describe("TAHAWY Association pool context guard", () => {
     expect(() => insertAssociationReward("100", "stockout-tahawy-reward"))
       .toThrow(/positive available stock/);
 
-    expect(() => db.query(\`
+    expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
         amount_minor, currency, status, eligibility_snapshot
@@ -224,7 +224,7 @@ describe("TAHAWY Association pool context guard", () => {
         'stockout-minor-reward', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    \`).run()).toThrow(/positive available stock/);
+    `).run()).toThrow(/positive available stock/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
@@ -238,7 +238,7 @@ describe("TAHAWY Association pool context guard", () => {
     expect(() => insertAssociationReward("100", "missing-identity-timestamp-tahawy"))
       .toThrow(/timestamped verified canonical identity/);
 
-    expect(() => db.query(\`
+    expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
         amount_minor, currency, status, eligibility_snapshot
@@ -246,7 +246,7 @@ describe("TAHAWY Association pool context guard", () => {
         'missing-identity-timestamp-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    \`).run()).toThrow(/timestamped verified canonical identity/);
+    `).run()).toThrow(/timestamped verified canonical identity/);
   });
 
   test("accepts a reward no greater than the immutable pool", () => {
