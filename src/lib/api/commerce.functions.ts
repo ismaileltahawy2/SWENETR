@@ -242,6 +242,75 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   return { ok: true as const, id, canonicalProductId: product.canonical_product_id, identityStatus: product.canonical_product_id ? "unverified" as const : "missing" as const };
 });
 /**
+ * Merchant edits update the current offer only. Existing orders retain their
+ * immutable unit-price, total, currency and precision snapshots.
+ */
+export const updateMerchantProduct = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    title: z.string().trim().min(2).max(100),
+    description: z.string().trim().max(600).default(""),
+    category: z.string().trim().min(2).max(120),
+    price: z.number().positive().max(100000000).refine((price) => {
+      try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; }
+    }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لتعديل المنتج." };
+    }
+
+    const currencyMinorDigits = getCurrencyMinorDigits("EGP");
+    const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+    try {
+      await db.prepare(
+        `UPDATE products
+         SET title=?,description=?,category=?,price_minor=?
+         WHERE id=? AND owner_id=? AND deleted_at IS NULL`,
+      ).bind(data.title,data.description,data.category,priceMinor,data.productId,actor.id).run();
+    } catch {
+      // The write may have committed despite a lost acknowledgement. Resolve
+      // only the exact requested current-offer snapshot before reporting success.
+    }
+
+    let saved: {
+      id:string; owner_id:string; title:string; description:string; category:string;
+      price_minor:number; currency:string; currency_minor_digits:number|null;
+      deleted_at:string|null;
+    } | null;
+    try {
+      saved = await db.prepare(
+        "SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,deleted_at FROM products WHERE id=? AND owner_id=?",
+      ).bind(data.productId,actor.id).first<{
+        id:string; owner_id:string; title:string; description:string; category:string;
+        price_minor:number; currency:string; currency_minor_digits:number|null;
+        deleted_at:string|null;
+      }>();
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد تعديل المنتج من قاعدة البيانات الأساسية. راجع بيانات المنتج قبل إعادة المحاولة." };
+    }
+
+    const exact = !!saved
+      && saved.id === data.productId
+      && saved.owner_id === actor.id
+      && saved.deleted_at === null
+      && saved.title === data.title
+      && saved.description === data.description
+      && saved.category === data.category
+      && saved.price_minor === priceMinor
+      && saved.currency === "EGP"
+      && saved.currency_minor_digits === currencyMinorDigits;
+    if (!exact) {
+      return { ok: false as const, message: "لم يثبت حفظ بيانات المنتج المطلوبة؛ تحقق من ملكيته وحالته وراجع قائمة المنتجات." };
+    }
+
+    return { ok: true as const, productId: saved.id, priceMinor: saved.price_minor,
+      currency: saved.currency, currencyMinorDigits: saved.currency_minor_digits };
+  });
+
+/**
  * Explicit merchant replenishment is the only application path that starts a
  * restock epoch. Order cancellation restores reserved stock through its own
  * audited order transition and never writes this ledger.
