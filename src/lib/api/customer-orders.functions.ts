@@ -62,9 +62,7 @@ export const getMyOrders = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 
-type CustomerOrderDetail = CustomerOrderRow & {
-  merchant_id: string;
-};
+type CustomerOrderDetail = CustomerOrderRow;
 
 type CustomerOrderEvent = {
   event_type: "created" | "accepted" | "fulfilled" | "cancelled";
@@ -103,8 +101,7 @@ export const getMyOrderDetails = createServerFn({ method: "GET" })
         o.commission_snapshot_required,
         o.buyer_commission_minor,
         o.buyer_payable_total_minor,
-        o.commission_policy_version,
-        o.merchant_id
+        o.commission_policy_version
       FROM orders o
       LEFT JOIN products p ON p.id = o.product_id
       WHERE o.id = ? AND o.customer_user_id = ?
