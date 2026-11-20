@@ -30,6 +30,8 @@ describe("fulfillment Association stock eligibility contract", () => {
     expect(source).toContain("canonical_product_identity_duplicate_review_queue");
     expect(source).toContain("dq.outcome IN ('duplicate_confirmed','insufficient_evidence')");
     expect(source).toContain("identity.identity_review_hold === 0");
+    expect(source).not.toContain("dq.latest_adjudication_id IS NOT NULL AND dq.outcome='duplicate_confirmed'");
+    expect(source.match(/dq.latest_adjudication_id IS NULL OR dq.outcome IN \('duplicate_confirmed','insufficient_evidence'\)/g)).toHaveLength(3);
     expect(source).toContain("const identityNeedsReview = !identity");
   });
 
