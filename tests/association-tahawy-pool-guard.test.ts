@@ -290,7 +290,7 @@ describe("TAHAWY Association pool context guard", () => {
 
     db.query("UPDATE canonical_product_identities SET verification_status='verified', verified_at='2026-10-26T00:00:00Z' WHERE id='canonical-product'").run();
     expect(() => insertAssociationReward("100", "reward-after-review-hold"))
-      .toThrow(/cannot coexist with a TAHAWY identity review hold/);
+      .toThrow(/cannot coexist with an identity review hold/);
     expect(() => db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
