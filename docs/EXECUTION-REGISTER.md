@@ -7173,3 +7173,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved `listPublicMerchants` into `src/lib/api/product.functions.ts` as part of the product/store discovery boundary.
 - Retained the commerce named compatibility export; the query behavior and public visibility remain unchanged.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Additional API context slices
+
+- Extracted merchant dashboard read API into `merchant-dashboard.functions.ts`.
+- Extracted canonical product identity review into `product.functions.ts`, preserving privileged actor gate and paired audit-event atomicity.
+- Extracted the fail-closed FX reporting conversion guard into `fx-display.functions.ts`.
+- Extracted public message intake into `public-message.functions.ts`, preserving shared IP rate limiting.
+- Retained legacy commerce compatibility exports for all moved operations.
+- Classification: CODED / NOT TESTED.
