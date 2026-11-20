@@ -522,3 +522,6 @@ Financial Association eligibility treats a candidate with no adjudication, `dupl
 
 
 - Pending-evidence refinement: a submitted duplicate candidate is itself an unresolved review state before any adjudication exists. New listings, new stockout routes, Association rewards, and Association surplus remain blocked until the latest independent outcome is `not_duplicate`; pre-existing listings and financial facts remain untouched.
+
+
+- Identity-integrity refinement: database-level Association surplus guards also reject orders with a missing canonical identity or an identity whose verification status is not `verified`. A verified identity with no unresolved duplicate candidate can still route genuinely unearned Association value to Budget Surplus. The TAHAWY no-eligible branch uses the existing schema-supported `confirmed_unearned` reason.
