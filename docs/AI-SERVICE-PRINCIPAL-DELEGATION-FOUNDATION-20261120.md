@@ -1,6 +1,6 @@
 # AI Service-Principal and Delegation Persistence Foundation — 2026-11-20
 
-**Status:** Persistence contract implemented in migration 0210; runtime authentication, grant issuance, task dispatch and execution remain disabled.
+**Status:** Persistence contract implemented in migration 0210 and a server-only bearer verifier/current-request resolver added. No credential issuance endpoint, mission/task integration, grant issuance, dispatch or execution is enabled.
 
 ## Scope delivered
 
@@ -23,8 +23,10 @@ Database guards require a queued agent child task, exact parent-task linkage, ma
 
 This is a persistence foundation, not an authentication or execution system.
 
-- No service credential verifier or secure token-issuance endpoint exists yet.
-- No server-derived service-principal context resolver exists yet.
+- A server-only bearer verifier now hashes the presented high-entropy token and checks its digest, time window, credential revocation and latest service-principal status on every request.
+- A current-request adapter reads the Authorization header server-side; no mission/task endpoint consumes this identity yet.
+- No secure token issuance, rotation or owner-controlled credential revocation endpoint exists yet.
+- No persisted mission ledger/requester-ownership binding is present in this foundation; the grant requester must still be matched to trusted mission context by a future server integration.
 - No owner-facing grant issuance/revocation RPC exists yet.
 - No dispatcher, claim protocol, execution lease, effect adapter or executable capability was added.
 - No budget-surplus correction executor/auditor RPC was enabled.
@@ -36,15 +38,16 @@ The service-principal and grant tables are currently dormant. Do not create prod
 ## Verification authored
 
 - `tests/ai-service-principal-delegation-foundation.test.ts`: eleven SQLite tests cover identity immutability, digest-only credential storage, credential revocation, V2 mission/requester/agent/task binding, scope and mode escalation rejection, nested delegation, ancestor revocation propagation, terminal principal revocation, parent-version invalidation, cycle rejection and immutable grant evidence.
+- `tests/ai-service-principal-auth.test.ts`: six tests cover valid bearer resolution, malformed/missing credentials, not-before/expiry, credential revocation, suspended principals, invalid clocks and unavailable persistence.
 - `scripts/test-d1-local.sh`: local-only smoke checks for all six tables, three views and 19 database guards and V2 grant-column checks, plus revoked-grant filtering.
 - These tests and the D1 replay have not yet been executed in this authoring environment. CircleCI exact-head status is the authoritative pending verification.
 
 ## Next gated work
 
 1. Validate the migration and focused SQLite tests on the exact PR head.
-2. Design a server-only workload credential verifier and principal resolver; prove credential rotation, expiry, revocation and replay resistance.
-3. Add trusted parent-agent grant issuance and append-only revocation, bound to the authenticated mission requester, with canonical digest recomputation and exact readback; keep principal provisioning/revocation owner-controlled.
-4. Add cancellation/expiry propagation and race tests across parent and child tasks.
+2. Add owner-controlled service-principal provisioning and one-time high-entropy credential issuance/rotation/revocation, with exact readback and lost-ack recovery; the verifier is present but no issuer endpoint exists.
+3. Establish persisted mission ownership/requester context, then integrate the current-request principal resolver with the V2 validator and persisted active-grant lookup.
+4. Add trusted parent-agent grant issuance and append-only revocation with canonical digest recomputation, exact readback, cancellation/expiry propagation and race tests.
 5. Only after those controls pass, consider a narrowly scoped correction-executor identity. Executor and auditor must remain separate principals, and the current correction RPCs stay fail-closed until their complete independent authorization path is proven.
 
 No production migration, deployment, merge, financial balance change or public activation is authorized by this document.
