@@ -7390,3 +7390,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Association reserve rows are capped at one per allocation and must remain positive, held-for-review, and reserved. Existing aggregate pool conservation checks remain in place.
 - Added SQL-source assertions for these reserve identity constraints.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI are not yet verified.
+
+## Committed referral reserve settlement replay boundary — 2026-11-20
+
+- Fulfilled-order replay now fails closed when a referral reserve settlement remains preparing, lacks committed_at, or does not identify the exact fulfilled order and held referral reserve.
+- Each reserve reclassification must resolve to the same committed settlement, allocation, order, and reserve identity. This is read-only verification; it does not create a settlement, release a reserve, or enable payout.
+- Added SQL-source assertions for the committed-header and exact reclassification linkage.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI remain unverified.
