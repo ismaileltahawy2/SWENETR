@@ -1709,3 +1709,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 
 
 - Association reward guard alignment: both the live-currency reward ledger and TAHAWY reward ledger now reject a missing canonical identity, a non-`verified` identity, an unadjudicated duplicate candidate, or a latest `duplicate_confirmed` / `insufficient_evidence` outcome. The fulfillment SQL predicates were aligned with the same unresolved-outcome policy; database triggers remain the final write boundary. Existing reward rows remain immutable and payout remains disabled.
+
+
+### Duplicate-case financial exposure overlap guard — 2026-11-21
+
+- Review of migration 0221 confirmed its financial exposure is intentionally calculated per candidate and per identity. If one canonical identity participates in multiple duplicate candidates, the same historical orders and balances appear once in each relevant case row; summing rows across cases would therefore double-count that identity's exposure.
+- Added migration 0223 with a read-only, non-monetary overlap view counting distinct duplicate cases per canonical identity. The duplicate-review API now returns that count separately for identity A and identity B, so case-level exposure is explicitly labeled before any reviewer performs a cross-case roll-up.
+- No financial amount, ledger row, order, product, identity, or adjudication is changed. This is a reporting guard, not a de-duplication or correction journal.
+- Static regression coverage authored. Tests NOT EXECUTED; migration replay/D1 runtime NOT VERIFIED; exact-head CI not yet rechecked. G-04/G-07 remain OPEN.
