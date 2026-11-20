@@ -514,3 +514,8 @@ Added migration `0222_confirmed_duplicate_association_financial_hold.sql` and up
 - Added static Association fulfillment contract coverage and a SQLite migration-chain integration test proving new reward/surplus rejection and preservation of a pre-existing held reward.
 
 **Verification:** tests authored, NOT EXECUTED. D1 migration runtime NOT VERIFIED; exact-head CI pending. G-04 and G-07 remain OPEN.
+
+
+### 43.1 Unresolved adjudication outcome handling
+
+Financial Association eligibility now treats both `duplicate_confirmed` and `insufficient_evidence` as unresolved holds. Only a latest `not_duplicate` adjudication clears the duplicate-review hold (subject to the identity remaining `verified`). This is deliberately distinct from listing admission: the listing hold remains tied to `duplicate_confirmed`, while insufficient evidence prevents financial entitlement/surplus classification until a definitive outcome is recorded. Database triggers and fulfillment query use the same two unresolved outcomes.
