@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { loadFulfilledOrderReplayIntegrity } from "../src/lib/commerce/fulfilled-order-replay-integrity-reader";
+import { readFileSync } from "node:fs";
+
+const referralSettlementMigration = readFileSync(new URL("../migrations/0122_referral_reserve_reclassification_ledger.sql", import.meta.url), "utf8");
 
 function createReader(result: { id: string } | null) {
   const calls: Array<{ sql: string; values: unknown[] }> = [];
@@ -137,6 +140,25 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
     "stockout_route_chain_sessions",
   ]) {
     expect(sql).toContain(fragment);
+  }
+});
+
+test("referral reserve settlement schema commits only fully conserved exact destinations", () => {
+  for (const fragment of [
+    "CREATE TRIGGER trg_commission_referral_settlement_commit_guard",
+    "NEW.status='committed'",
+    "SUM(x.amount_minor)",
+    "x.component_key='referral_tree'",
+    "x.component_key='transaction_referral'",
+    "r.amount_minor",
+    "d.status='held'",
+    "d.amount_minor=x.amount_minor",
+    "d.bucket_key='referral'",
+    "d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')",
+    "trg_commission_reserve_reclassifications_immutable",
+    "trg_commission_referral_settlements_no_delete",
+  ]) {
+    expect(referralSettlementMigration).toContain(fragment);
   }
 });
 
