@@ -2012,79 +2012,8 @@ export { getOwnerCommissionRateRestatementBatchPreview } from "./commission.func
 export { getOwnerLegacyOrderCommissionSnapshotGapPreview } from "./budget-surplus.functions";
 export { getOwnerBudgetSurplusLedger } from "./budget-surplus.functions";
 
-export const updateOwnerProjectShareException = createServerFn({ method: "POST" })
-  .validator(z.object({
-    enabled: z.boolean(),
-    idempotencyKey: z.string().uuid(),
-    reason: z.string().trim().min(10).max(500),
-    confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
-  }))
-  .handler(async ({ data }) => {
-    const actor = await currentUser();
-    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
-    if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
-      return { ok: false as const, code: "forbidden" as const, message: "إعداد استثناء حصة المشروع متاح لصاحب المشروع فقط." };
-    }
+export { updateOwnerProjectShareException } from "./owner-policy.functions";
 
-    const db = requireDb();
-    const prior = await db.prepare(
-      "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
-    ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
-    if (prior) {
-      if (prior.actor_user_id !== actor.id || prior.next_enabled !== (data.enabled ? 1 : 0) || prior.reason !== data.reason) {
-        return { ok: false as const, code: "idempotency_conflict" as const, message: "مفتاح العملية مستخدم لطلب مختلف." };
-      }
-      return { ok: true as const, replayed: true, changed: true, enabled: prior.next_enabled === 1, version: prior.next_version };
-    }
-
-    const attempts = await incrementRateLimit(db, "owner-policy:" + actor.id);
-    if (attempts > 10) {
-      return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد محاولات تعديل الإعداد. حاول لاحقًا." };
-    }
-
-    const current = await db.prepare(
-      "SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'"
-    ).first<{enabled:number;version:number}>();
-    if (!current) {
-      return { ok: false as const, code: "unavailable" as const, message: "إعداد استثناء حصة المشروع غير مهيأ بأمان." };
-    }
-
-    const nextEnabled = data.enabled ? 1 : 0;
-    if (current.enabled === nextEnabled) {
-      return { ok: true as const, replayed: false, changed: false, enabled: current.enabled === 1, version: current.version };
-    }
-
-    const nextVersion = current.version + 1;
-    const timestamp = new Date().toISOString();
-    const eventId = uuid();
-    const action = data.enabled ? "enabled" : "disabled";
-    try {
-      await db.batch([
-        db.prepare(
-          "INSERT INTO owner_policy_audit_events (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,previous_version,next_version,idempotency_key,reason,created_at) VALUES (?,'project_share_exception',?,?,?,?,?,?,?,?,?)"
-        ).bind(eventId, actor.id, action, current.enabled, nextEnabled, current.version, nextVersion, data.idempotencyKey, data.reason, timestamp),
-        db.prepare(
-          "UPDATE owner_policy_settings SET enabled=?,version=?,updated_by=?,updated_at=? WHERE policy_key='project_share_exception' AND enabled=? AND version=? AND EXISTS (SELECT 1 FROM owner_policy_audit_events e WHERE e.id=? AND e.policy_key='project_share_exception' AND e.actor_user_id=? AND e.next_enabled=? AND e.next_version=?)"
-        ).bind(nextEnabled, nextVersion, actor.id, timestamp, current.enabled, current.version, eventId, actor.id, nextEnabled, nextVersion),
-      ]);
-    } catch {
-      const replay = await db.prepare(
-        "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
-      ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
-      if (replay && replay.actor_user_id === actor.id && replay.next_enabled === nextEnabled && replay.reason === data.reason) {
-        return { ok: true as const, replayed: true, changed: true, enabled: replay.next_enabled === 1, version: replay.next_version };
-      }
-      return { ok: false as const, code: "conflict" as const, message: "تغيرت حالة الإعداد بالتزامن أو تعذر تسجيل التدقيق؛ لم يُعتمد التعديل." };
-    }
-
-    const saved = await db.prepare(
-      "SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'"
-    ).first<{enabled:number;version:number}>();
-    if (!saved || saved.enabled !== nextEnabled || saved.version !== nextVersion) {
-      return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من حفظ الإعداد؛ يلزم تدقيق الحالة قبل إعادة المحاولة." };
-    }
-    return { ok: true as const, replayed: false, changed: true, enabled: saved.enabled === 1, version: saved.version };
-  });
 
 /**
  * Account-scoped, read-only aggregation status. This does not create a claim,
