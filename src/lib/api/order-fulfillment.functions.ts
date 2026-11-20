@@ -851,7 +851,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         order.referral_distribution_policy_version,
         channelAvailability,
       );
-      const { commissionMinor, baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
+      const { baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
       let fulfillmentAllocation = allocation;
       let fulfillmentTahawyAllocation = tahawyAllocation;
