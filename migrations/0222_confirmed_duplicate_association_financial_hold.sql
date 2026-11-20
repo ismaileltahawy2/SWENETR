@@ -10,8 +10,8 @@ WHEN EXISTS (
   JOIN canonical_product_identity_duplicate_review_queue dq
     ON dq.candidate_id=dc.id
   WHERE o.id=NEW.order_id
-    AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
+    AND (dq.latest_adjudication_id IS NULL
+     OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
 )
 BEGIN
   SELECT RAISE(ABORT, 'Association reward blocked: canonical identity has unresolved identity review hold');
@@ -27,8 +27,8 @@ WHEN EXISTS (
   JOIN canonical_product_identity_duplicate_review_queue dq
     ON dq.candidate_id=dc.id
   WHERE o.id=NEW.order_id
-    AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
+    AND (dq.latest_adjudication_id IS NULL
+     OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
 )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association reward blocked: canonical identity has unresolved identity review hold');
@@ -45,8 +45,8 @@ WHEN NEW.bucket_key='association' AND EXISTS (
   JOIN canonical_product_identity_duplicate_review_queue dq
     ON dq.candidate_id=dc.id
   WHERE a.id=NEW.allocation_id
-    AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
+    AND (dq.latest_adjudication_id IS NULL
+     OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
 )
 BEGIN
   SELECT RAISE(ABORT, 'Association surplus blocked: canonical identity has unresolved identity review hold');
@@ -63,8 +63,8 @@ WHEN NEW.component_key='association' AND EXISTS (
   JOIN canonical_product_identity_duplicate_review_queue dq
     ON dq.candidate_id=dc.id
   WHERE a.id=NEW.allocation_id
-    AND dq.latest_adjudication_id IS NOT NULL
-    AND dq.outcome IN ('duplicate_confirmed','insufficient_evidence')
+    AND (dq.latest_adjudication_id IS NULL
+     OR dq.outcome IN ('duplicate_confirmed','insufficient_evidence'))
 )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association surplus blocked: canonical identity has unresolved identity review hold');
