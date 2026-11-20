@@ -21,6 +21,15 @@ SELECT
     JOIN orders o ON o.id=a.order_id WHERE r.bucket_key='association' AND o.canonical_product_id=c.identity_a_id) AS association_reserve_minor_total,
   (SELECT COALESCE(SUM(s.amount_minor),0) FROM budget_surplus_entries s JOIN commission_allocations a ON a.id=s.allocation_id
     JOIN orders o ON o.id=a.order_id WHERE s.bucket_key='association' AND o.canonical_product_id=c.identity_a_id) AS association_surplus_minor_total,
+  (SELECT COALESCE(SUM(a.association_pool_minor),0) FROM commission_allocations a JOIN orders o ON o.id=a.order_id
+    WHERE o.canonical_product_id=c.identity_a_id)
+  - (SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r JOIN orders o ON o.id=r.order_id
+    WHERE o.canonical_product_id=c.identity_a_id)
+  - (SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id
+    JOIN orders o ON o.id=a.order_id WHERE r.bucket_key='association' AND o.canonical_product_id=c.identity_a_id)
+  - (SELECT COALESCE(SUM(s.amount_minor),0) FROM budget_surplus_entries s JOIN commission_allocations a ON a.id=s.allocation_id
+    JOIN orders o ON o.id=a.order_id WHERE s.bucket_key='association' AND o.canonical_product_id=c.identity_a_id)
+    AS association_unaccounted_minor_total,
   (SELECT COUNT(*) FROM association_reward_tahawy r JOIN orders o ON o.id=r.order_id
     WHERE o.canonical_product_id=c.identity_a_id) AS association_tahawy_reward_count,
   (SELECT COUNT(*) FROM budget_surplus_tahawy_entries s JOIN commission_allocations a ON a.id=s.allocation_id
@@ -46,6 +55,15 @@ SELECT
     JOIN orders o ON o.id=a.order_id WHERE r.bucket_key='association' AND o.canonical_product_id=c.identity_b_id) AS association_reserve_minor_total,
   (SELECT COALESCE(SUM(s.amount_minor),0) FROM budget_surplus_entries s JOIN commission_allocations a ON a.id=s.allocation_id
     JOIN orders o ON o.id=a.order_id WHERE s.bucket_key='association' AND o.canonical_product_id=c.identity_b_id) AS association_surplus_minor_total,
+  (SELECT COALESCE(SUM(a.association_pool_minor),0) FROM commission_allocations a JOIN orders o ON o.id=a.order_id
+    WHERE o.canonical_product_id=c.identity_b_id)
+  - (SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r JOIN orders o ON o.id=r.order_id
+    WHERE o.canonical_product_id=c.identity_b_id)
+  - (SELECT COALESCE(SUM(r.amount_minor),0) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id
+    JOIN orders o ON o.id=a.order_id WHERE r.bucket_key='association' AND o.canonical_product_id=c.identity_b_id)
+  - (SELECT COALESCE(SUM(s.amount_minor),0) FROM budget_surplus_entries s JOIN commission_allocations a ON a.id=s.allocation_id
+    JOIN orders o ON o.id=a.order_id WHERE s.bucket_key='association' AND o.canonical_product_id=c.identity_b_id)
+    AS association_unaccounted_minor_total,
   (SELECT COUNT(*) FROM association_reward_tahawy r JOIN orders o ON o.id=r.order_id
     WHERE o.canonical_product_id=c.identity_b_id) AS association_tahawy_reward_count,
   (SELECT COUNT(*) FROM budget_surplus_tahawy_entries s JOIN commission_allocations a ON a.id=s.allocation_id
