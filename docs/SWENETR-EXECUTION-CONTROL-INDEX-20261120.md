@@ -208,3 +208,9 @@ The trace confirms at source level that:
 Additional G-03 blockers recorded: owner/admin protected binding lifecycle is not evidenced; public-message inbox read/review was not found and master-plan evidence says it is not implemented; merchant dashboard wildcard order projection still includes contact fields; TAHAWY claim role check remains defense-in-depth work.
 
 **State:** 38/38 baseline exports inventoried; referral-settlement helper chain source-traced; G-03 closure still IN PROGRESS; tests NOT RUN; migration replay/runtime acceptance NOT VERIFIED; exact-head CI remains unverified/pending as last observed. No financial release, payout, merge or deployment.
+
+## 17. G-03 owner/admin identity boundary — helper-level confirmation (2026-11-20)
+
+The command ownership matrix section 26 records the exact owner/admin binding mechanism. Owner Budget Surplus access uses authenticated session ID equality with protected `SWENETR_OWNER_USER_ID`; AI approval/global audit paths use authenticated session ID equality with protected `SWENETR_ADMIN_USER_ID`. Missing bindings fail closed. The helper does not implement role fallback or client-supplied identity.
+
+The operational provisioning, rotation, revocation, compromise response, step-up/MFA and break-glass lifecycle remain undocumented in the inspected source. G-03 stays open until those controls and the remaining data-purpose/DTO/test evidence are resolved.
