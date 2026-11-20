@@ -32,3 +32,19 @@ test("V3 owner API exposes plan persistence without authorizing reserve release 
   expect(handler).not.toContain("UPDATE commission_reserves");
   expect(handler).not.toContain("payout");
 });
+
+
+test("legacy V2 materialization refuses V3-enrolled allocations before building a legacy plan", () => {
+  const start = source.indexOf("export const materializeOwnerReferralEntitlements");
+  const end = source.indexOf("/** Read-only owner reconciliation", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const legacy = source.slice(start, end);
+  const enrollmentRead = legacy.indexOf("commission_referral_v3_policy_enrollments");
+  const v3Guard = legacy.indexOf("v3_settlement_requires_v3_endpoint");
+  const legacyWriter = legacy.indexOf("writeReferralSettlementMaterialization(");
+  expect(enrollmentRead).toBeGreaterThanOrEqual(0);
+  expect(v3Guard).toBeGreaterThan(enrollmentRead);
+  expect(legacyWriter).toBeGreaterThan(v3Guard);
+  expect(legacy.slice(v3Guard, legacyWriter)).toContain("v3_enrollment_ambiguous");
+});
