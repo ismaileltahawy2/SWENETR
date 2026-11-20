@@ -40,7 +40,7 @@ test("terminal guard SQL placeholder count matches its bound parameters", () => 
     remainder: 1n,
     reason: "fractional_settlement_remainder",
   });
-  expect((result.sql.match(/\\?/g) ?? []).length).toBe(result.values.length);
+  expect((result.sql.match(/\?/g) ?? []).length).toBe(result.values.length);
 });
 
 test("terminal guard rejects duplicate or malformed Association reserve evidence", () => {
