@@ -266,3 +266,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The event type, Arabic audit note, allocation-existence predicate, column order, and four bound values are preserved.
 - The coordinator still owns event ID creation and appends the event at the same position before terminal guards and within the existing atomic D1 batch.
 - This is a statement-composition extraction only; no accounting status, commission percentage/distribution, reserve handling, or settlement behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 25. Referral V2 fulfillment fail-closed sentinel extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v2-fulfillment-sentinel-writer.ts` to prepare the conditional `fulfillment_guard` audit INSERT used when the expected V2 evidence snapshot is absent or mismatched.
+- The SQL, `SELECT ?,NULL` shape, `NOT EXISTS` predicate, eight bind values, and their order are preserved.
+- The coordinator still generates the sentinel ID and appends the sentinel after the V2 evidence insert and ancestry guard; the terminal fulfillment guard continues to detect a missing sentinel through the existing atomic batch.
+- No V2 eligibility, evidence validation, ancestry policy, commission, or settlement behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
