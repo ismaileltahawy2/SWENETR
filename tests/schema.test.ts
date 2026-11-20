@@ -789,6 +789,10 @@ test("confirmed duplicate identity blocks only new listings and latest non-dupli
     "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
   ).run("duplicate-candidate", "identity-a", "identity-b", "dup-submitter", "Exact identity specifications require independent comparison");
 
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-pending-listing", "dup-merchant", "Pending review listing", "General", 10000, 1, "identity-b")).toThrow();
+
   db.query(
     "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
   ).run("adjudication-confirmed", "duplicate-candidate", "dup-reviewer-one", "duplicate_confirmed", "Both identity records describe the same exact specification");
