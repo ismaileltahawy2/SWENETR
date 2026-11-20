@@ -69,3 +69,25 @@ test("adjudication writes reconcile ambiguous acknowledgements by caller idempot
     handler.indexOf("FROM canonical_identity_active_reviewers"),
   );
 });
+
+
+test("reviewer write idempotency migration preserves legacy rows and uniquely claims new keys", () => {
+  const migration = readFileSync(
+    join(import.meta.dir, "../migrations/0229_canonical_identity_review_write_idempotency.sql"),
+    "utf8",
+  );
+  expect(migration.match(/ADD COLUMN idempotency_key TEXT/g)?.length).toBe(2);
+  expect(migration).toContain("idx_canonical_identity_reviewer_authorization_idempotency");
+  expect(migration).toContain("idx_canonical_identity_duplicate_adjudication_idempotency");
+  expect(migration.match(/WHERE idempotency_key IS NOT NULL/g)?.length).toBe(2);
+  const grant = bodyOf("setCanonicalIdentityReviewerAuthorization");
+  const adjudication = bodyOf("adjudicateCanonicalProductIdentityDuplicate");
+  for (const handler of [grant, adjudication]) {
+    expect(handler).toContain("idempotencyKey: z.string().uuid()");
+    expect(handler).toContain("replayed: true as const");
+    expect(handler).toContain("WHERE idempotency_key=?");
+  }
+  expect(adjudication.indexOf("WHERE idempotency_key=?")).toBeLessThan(
+    adjudication.indexOf("FROM canonical_identity_active_reviewers"),
+  );
+});
