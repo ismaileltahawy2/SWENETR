@@ -15,7 +15,8 @@ beforeEach(() => {
     CREATE TABLE budget_surplus_entries (
       id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT,
       amount_minor INTEGER, currency TEXT, reason TEXT,
-      idempotency_key TEXT UNIQUE, created_at TEXT
+      idempotency_key TEXT UNIQUE, created_at TEXT,
+      UNIQUE (allocation_id, bucket_key, reason)
     );
     CREATE TABLE budget_surplus_tahawy_entries (
       id TEXT PRIMARY KEY, allocation_id TEXT, component_key TEXT,
@@ -342,6 +343,18 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('replacement-cash-allocation-bucket','allocation-1','referral',499,'EGP',
         'no_referral_attribution','replacement-cash-allocation-key')
     `).run()).toThrow(/cannot be replaced/);
+
+    // Migration 0121 deliberately permits multiple cash surplus reasons within
+    // one allocation/bucket. The no-replace guard must not block that valid row.
+    db.query("INSERT INTO commission_allocations (id,referral_share_minor,association_pool_minor,project_share_minor,association_share_tahawy) VALUES ('allocation-distinct-reason',100,0,0,'0')").run();
+    db.query(`
+      INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('cash-distinct-reason','allocation-distinct-reason','referral',1,'EGP',
+        'referral_minor_unit_remainder','cash-distinct-reason-key')
+    `).run();
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='cash-distinct-reason'").get())
+      .toEqual({ amount_minor: 1 });
     expect(() => db.query(`
       INSERT OR REPLACE INTO budget_surplus_tahawy_entries
         (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
