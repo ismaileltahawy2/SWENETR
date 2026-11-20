@@ -10,7 +10,7 @@ export type ReferralV3SettlementWriterDb = {
 };
 
 type HeaderRow = {
-  id: string; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
+  id: string; prepared_by_user_id: string; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
   tahawy_hold_id: string | null; allocation_id: string; order_id: string; policy_version: string; currency: string;
   vertical_source_pool_minor: number; horizontal_source_pool_minor: number;
   vertical_source_pool_tahawy: string; horizontal_source_pool_tahawy: string;
@@ -38,7 +38,7 @@ const isCanonicalInteger = (value: unknown): value is string =>
 
 function validatePayload(payload: ReferralV3SettlementPersistencePayload): void {
   const header = payload.settlement;
-  if (![header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId,
+  if (![header.id, header.preparedByUserId, header.enrollmentId, header.evidenceSnapshotId, header.reserveId,
     header.allocationId, header.orderId, header.policyVersion, header.currency,
     header.planJson, header.planSha256, header.idempotencyKey].every(isClean)
     || !/^[A-Z]{3}$/.test(header.currency)
@@ -60,6 +60,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
   try { plan = JSON.parse(header.planJson) as Record<string, unknown>; }
   catch { throw new TypeError("V3 settlement plan JSON is invalid"); }
   if (JSON.stringify(plan) !== header.planJson
+    || plan.preparedByUserId !== header.preparedByUserId
     || plan.ruleVersion !== header.policyVersion || plan.orderId !== header.orderId
     || plan.allocationId !== header.allocationId || plan.enrollmentId !== header.enrollmentId
     || plan.evidenceSnapshotId !== header.evidenceSnapshotId || plan.reserveId !== header.reserveId
@@ -191,12 +192,12 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
 async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3SettlementPersistencePayload) {
   const header = payload.settlement;
   const headers = await db.prepare(
-    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status,committed_at FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
+    "SELECT id,prepared_by_user_id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status,committed_at FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
   ).bind(header.idempotencyKey).all<HeaderRow>();
   if (!Array.isArray(headers.results) || headers.results.length !== 1) return null;
   const actualHeader = headers.results[0];
   const expectedHeader = {
-    id: header.id, enrollment_id: header.enrollmentId, evidence_snapshot_id: header.evidenceSnapshotId,
+    id: header.id, prepared_by_user_id: header.preparedByUserId, enrollment_id: header.enrollmentId, evidence_snapshot_id: header.evidenceSnapshotId,
     reserve_id: header.reserveId, tahawy_hold_id: header.tahawyHoldId,
     allocation_id: header.allocationId, order_id: header.orderId,
     policy_version: header.policyVersion, currency: header.currency,
@@ -343,12 +344,12 @@ export async function persistReferralV3SettlementPlan(
     }
     statements.push(db.prepare(`
       INSERT INTO commission_referral_v3_settlements(
-        id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,
+        id,prepared_by_user_id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
         horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
     `).bind(
-      header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId, header.tahawyHoldId,
+      header.id, header.preparedByUserId, header.enrollmentId, header.evidenceSnapshotId, header.reserveId, header.tahawyHoldId,
       header.allocationId, header.orderId, header.policyVersion, header.currency,
       header.verticalSourcePoolMinor, header.horizontalSourcePoolMinor,
       header.verticalSourcePoolTahawy, header.horizontalSourcePoolTahawy,
