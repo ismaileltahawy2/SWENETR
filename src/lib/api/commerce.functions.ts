@@ -1685,6 +1685,19 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     executor_user_id:string|null;executed_at:string|null;auditor_user_id:string|null;
     audit_decision:"verified"|"exception"|null;audit_reason:string|null;audited_at:string|null;
   }>();
+  const correctionAudits = await db.prepare(
+    `SELECT au.id,au.correction_entry_id,au.audit_sequence,au.auditor_user_id,
+            au.decision,au.audit_reason,au.idempotency_key,au.created_at,
+            r.id AS request_id
+     FROM budget_surplus_correction_audits au
+     JOIN budget_surplus_correction_entries ce ON ce.id=au.correction_entry_id
+     JOIN budget_surplus_correction_requests r ON r.id=ce.request_id
+     ORDER BY au.created_at DESC,au.correction_entry_id,au.audit_sequence DESC LIMIT 1000`
+  ).all<{
+    id:string;correction_entry_id:string;audit_sequence:number;auditor_user_id:string;
+    decision:"verified"|"exception";audit_reason:string;idempotency_key:string;
+    created_at:string;request_id:string;
+  }>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
@@ -1710,6 +1723,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     entries: rows.results ?? [],
     totals: totals.results ?? [],
     correctionRequests: correctionRequests.results ?? [],
+    correctionAudits: correctionAudits.results ?? [],
     tahawyEntries: tahawyEntries.results ?? [],
     tahawyCounts: tahawyCounts.results ?? [],
     projectShareException: projectSharePolicy
