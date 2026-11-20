@@ -236,6 +236,12 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-cancel','rpc-product-cancel','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-cancel-event-failure','rpc-merchant-a','RPC cancellation rollback fixture',1000,'EGP',3,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-cancel-event-failure','rpc-product-cancel-event-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',2,1000,2000,2000,'EGP','accepted','pending');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill';
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
@@ -317,6 +323,12 @@ INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
+CREATE TRIGGER rpc_force_cancellation_event_failure
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='cancelled' AND NEW.order_id='rpc-order-cancel-event-failure'
+BEGIN
+  SELECT RAISE(ABORT, 'forced cancellation audit failure');
+END;
 CREATE TRIGGER rpc_force_order_insert_failure
 BEFORE INSERT ON orders
 WHEN NEW.product_id='rpc-product-insert-failure'
@@ -1880,6 +1892,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const cancelledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
   if (!cancelledRetryState.includes("cancelled|1|5|0")) throw new Error("Cancellation retry changed stock/events/allocation: " + cancelledRetryState);
   console.log("[http-rpc-security] cancellation restored stock once; retry was idempotently denied.");
+
+  // Force the cancellation audit insert to abort after the guarded status and
+  // inventory statements have run. The D1 batch must roll the whole operation
+  // back, leaving the order accepted and stock untouched.
+  const cancellationRollback = await postServerFunction(id, { orderId: "rpc-order-cancel-event-failure", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (cancellationRollback.response.status >= 500 || !(cancellationRollback.okValue?.t === 2 && cancellationRollback.okValue?.s === 3)) {
+    throw new Error("Forced cancellation audit failure did not fail closed: HTTP " + cancellationRollback.response.status + " " + cancellationRollback.body.slice(0, 800));
+  }
+  const cancellationRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel-event-failure')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel-event-failure')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel-event-failure') AS state FROM orders WHERE id='rpc-order-cancel-event-failure';"]);
+  if (!cancellationRollbackState.includes("accepted|3|0|0")) {
+    throw new Error("Cancellation batch failure left a partial status, stock, event or allocation write: " + cancellationRollbackState);
+  }
+  console.log("[http-rpc-security] forced cancellation audit failure rolled back status and stock atomically.");
 
   // Drop the HTTP response after the Worker has committed fulfillment. The
   // same request must then reconcile the committed allocation and terminal
