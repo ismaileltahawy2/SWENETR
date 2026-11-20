@@ -142,3 +142,16 @@ Important unresolved controls from this tranche:
 - Public catalog/merchant/route reads are narrow projections; route IDs are revalidated at order placement and are not authorization tokens.
 
 G-03 progress is **13/38 baseline exports source-inspected**, plus six PR #78 exports inventoried in section 18. This is not 19/44 completed authorization reviews: endpoint-level helper, DTO, migration and test evidence is still incomplete, and several items above remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
+
+
+## 12. G-03 baseline progress — AI read and supplier prepare (2026-11-20)
+
+The command ownership matrix section 20 now traces baseline exports 14–15: `readAiCommerceResource` and `prepareAiSupplierWorkspace`, including their session-bound task factory, capability registry, authorization preflight, read projections and persisted task-result/replay behavior.
+
+Key boundaries recorded:
+- AI commerce read capabilities are human-session-only, role/resource scoped and statically `executionEnabled:false`; the adapter persists task/audit/result records but does not mutate commerce resources.
+- Merchant order read projections omit customer phone, name and delivery address; SQL repeats merchant ownership. Customer history/timeline queries repeat customer ownership and restrict event types.
+- Supplier workspace preparation is supplier-role-only, profile-only and prepare-only. It persists task evidence, not a supplier commercial profile; offers, inventory and order actions remain blocked.
+- Agent principals remain rejected by the current task authorization boundary until separately verified delegation identity exists.
+
+G-03 baseline progress is now **15/38 exports source-inspected**. This count is a source-inspection count, not a complete authorization review or test count. The remaining 23 exports and supporting helper/DTO/migration paths remain open. No tests, build, migration replay, D1 runtime acceptance or CI success is claimed.
