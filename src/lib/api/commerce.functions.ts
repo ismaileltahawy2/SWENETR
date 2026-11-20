@@ -128,7 +128,7 @@ export { updateOwnerProjectShareException } from "./owner-policy.functions";
 export { getMyTahawyAggregationLedgerStatus } from "./tahawy.functions";
 export { recordMyTahawyAggregationChoice } from "./tahawy.functions";
 
-export { requestMyTahawyAggregationCompensation, approveOwnerTahawyAggregationCompensation } from "./tahawy.functions";
+export { getOwnerTahawyAggregationCompensationQueue, requestMyTahawyAggregationCompensation, approveOwnerTahawyAggregationCompensation } from "./tahawy.functions";
 
 export { requestMyBudgetSurplusCorrection, approveOwnerBudgetSurplusCorrection } from "./budget-surplus.functions";
 
