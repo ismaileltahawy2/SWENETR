@@ -149,6 +149,9 @@ test("records an explicit TAHAWY identity review hold when the minor pool is zer
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(true);
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.expectedAssociationReviewHoldCount).toBe(1);
+  for (const statement of prepared) {
+    expect((statement.sql.match(/\\?/g) ?? []).length).toBe(statement.values.length);
+  }
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"))).toBe(true);
 });
 
@@ -163,6 +166,7 @@ test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical id
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.associationRemainderReason).toBeNull();
   expect(plan.expectedTahawyRewardCount).toBe(0);
+  expect(plan.expectedAssociationReviewHoldCount).toBe(1);
 });
 
 
