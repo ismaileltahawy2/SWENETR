@@ -69,3 +69,14 @@ test("canonical identity review reconciles an ambiguous batch using exact primar
   expect(handler).toContain("لا تكرر المراجعة قبل فحص سجل التدقيق");
   expect(handler).not.toContain("تم التراجع عن العملية");
 });
+
+test("new product creation checks duplicate admission before batching and retains database guard", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const createProduct = createServerFn");
+  const end = api.indexOf("export const updateMerchantProduct", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("canonical_product_identity_listing_admission");
+  expect(handler).toContain("admission?.new_listing_allowed === 0");
+  expect(handler).toContain("تعذر التحقق من أهلية الهوية قبل إنشاء العرض");
+  expect(handler).toContain("await db.batch(statements)");
+});
