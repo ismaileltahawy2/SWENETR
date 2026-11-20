@@ -167,3 +167,12 @@ These are authored tests, not observed runtime results.
 - Tightened that query's reversal-to-case join across source kind, source entry ID, allocation, component, currency, and correction amount. A malformed/mismatched reversal row can no longer be counted in the owner TAHAWY net calculation.
 - This is a source-level query correction; no Bun, Worker, or D1 runtime test has been executed. The owner ledger and all financial operations remain behind the existing verification gate.
 - API commit: `4cf1f291886973d73b1d1d50248791b15b46fb39`.
+
+
+## Database pool-cap exact reversal linkage hardening — 2026-11-20
+
+- Direct inspection of migration 0259 found the cash net view and both TAHAWY Association pool-cap triggers trusted the independent approver's terminal event but did not independently verify that the reversal row still matched the correction case's complete source identity and exact amount.
+- Hardened migration 0259 so cash netting and both TAHAWY pool-cap calculations count only reversal rows matching source kind, source entry ID, allocation, component, currency, and approved correction amount.
+- Added two migration-fixture regressions that deliberately corrupt the reversal amount after removing immutability triggers in the disposable in-memory database. Cash net must retain the full source amount; TAHAWY pool capacity must not be released. Fixture now contains 19 cases.
+- The owner TAHAWY net query was separately hardened to the same exact-linkage rule. Commits: migration `f8002a352eb6dfffef94f3acc92fb71512030169`; fixture `62de723da1f37b417605b9bd0a5738b38b7f37a5`; owner ledger query `4cf1f291886973d73b1d1d50248791b15b46fb39`.
+- Static source review only. The 19-case Bun fixture, complete D1 migration chain, Worker/RPC harness, and CI have not passed runtime verification. Financial verification gate remains open.
