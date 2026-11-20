@@ -951,13 +951,27 @@ The held component has no release workflow yet. Evidence resolution must be impl
 
 ## 51. V3 fulfillment / held-reserve boundary checkpoint (2026-11-20)
 
-A branch-level source trace confirms that the V3 fulfillment coordinator is an evidence-and-reservation boundary, not a settlement executor:
+A branch-level trace confirms that the V3 fulfillment coordinator is an evidence-and-reservation boundary, separate from the later owner-triggered settlement-plan operation:
 
-- V3 fulfillment is enabled only by the exact opt-in Worker binding value and the expected distribution policy.
-- The atomic fulfillment batch creates the commission allocation, V3 enrollment, fulfillment evidence, and invariant guards. It does not create V3 settlement rows, legacy settlement rows, reserve reclassifications, referral reward rows, Budget Surplus entries, or payout instructions.
-- The terminal invariant requires the original combined referral reserve to remain exactly one row for the allocation, at the full referral amount, with reason `held_for_review` and status `reserved`. It also rejects pre-existing settlement, reclassification, reward, and referral-surplus rows for the same allocation.
-- The older `writeReferralSettlementMaterialization` writer is not imported or called by the active `order-fulfillment.functions.ts` coordinator. Its presence is not evidence that V3 reserves can be settled.
+- V3 fulfillment is enabled only by the exact opt-in Worker binding value and expected distribution policy.
+- The atomic fulfillment batch creates the commission allocation, V3 enrollment, fulfillment evidence, and invariant guards. It does not create V3 settlement rows, reclassify the reserve, post legacy reward rows, or pay beneficiaries.
+- The terminal invariant requires the original combined referral reserve to remain exactly one row for the allocation, at the full referral amount, with reason `held_for_review` and status `reserved`. It rejects pre-existing V3/legacy settlement, reclassification, reward, and referral-surplus rows for that allocation.
+- The older `writeReferralSettlementMaterialization` writer is not imported or called by the active order-fulfillment coordinator. It is the legacy V1/V2 path and is not compatible with a V3 enrollment.
 
-A regression test now pins these boundaries. This is source-level protection only; it does not establish SQLite/D1 runtime behavior. No reserve was consumed, no entitlement was paid, and no production activation was performed.
+Regression coverage was added to pin the fulfillment/held-reserve boundary. This source-level test does not replace SQLite/D1 execution.
 
-**Next implementation gate:** define and review a V3-specific settlement contract that reconciles the complete vertical and horizontal source pools against held entitlements and any permitted referral Budget Surplus, with one atomic reserve reclassification and immutable audit record. Do not reuse the legacy writer until its schema, policy versions, evidence contract, and conservation triggers are proven compatible with V3.
+## 52. Existing V3 settlement-plan implementation and owner gate (2026-11-20)
+
+Further repository-tree inspection located the V3 settlement implementation that was not found during the earlier path-only inspection. The controlling implementation already exists in:
+
+- `src/lib/commerce/referral-v3-fulfillment-settlement.ts` — owner-triggered orchestration: requires exactly one V3 enrollment, validates source pools and reserve identity, loads fulfilled-order evidence, persists the immutable evidence snapshot, builds minor-unit and TAHAWY plans, and dispatches either mixed-unit or TAHAWY-only persistence.
+- `src/lib/commerce/referral-v3-settlement-plan.ts` and `referral-v3-settlement-persistence-payload.ts` — mechanism transfer and recipient-line planning, exact minor-unit and TAHAWY conservation, deterministic semantic idempotency.
+- `src/lib/commerce/referral-v3-settlement-writer.ts` — atomic append-only plan persistence, SQL commit guards, immutable read-back of header, reserve, transfers, and lines.
+- `migrations/0167` through `0180` — V3 settlement ledger, legacy-writer locks, arbitrary-precision TAHAWY conservation, and the independent TAHAWY-only hold/claim path.
+- `src/lib/api/referral-settlement.functions.ts` — `prepareOwnerReferralV3Settlement` is a separate owner-only endpoint. It requires one fulfilled enrolled allocation and returns explicit false flags for reserve release, reward payout, SWENETR issuance, and live-currency movement.
+
+Existing SQLite integration coverage includes verified-absent paths, held unverified paths, vertical beneficiaries, horizontal stockout beneficiaries, multi-hop routes, mechanism-pool transfer, and TAHAWY-only settlement. The writer suite also covers rollback on line/commit failure, exact read-back, lost acknowledgement, concurrent same-key retries, conflicting plans, immutability, and legacy-writer exclusion. These are repository test definitions; they have not been executed in this session.
+
+**Current boundary:** V3 settlement-plan persistence is implemented, but it is not a reserve-consumption or payout operation. The cash reserve remains `reserved`; reward lines are immutable planned entitlements, not paid balances. The TAHAWY-only path uses its separate hold ledger. Do not describe the V3 plan as cash settlement or payout.
+
+**Next implementation gate:** verify the owner endpoint's API/UI invocation and run the existing SQLite suites on a supported Bun runtime. Then audit any missing negative cases in the V3 orchestration boundary. Keep reserve release, live-currency payout, and SWENETR issuance disabled until their separate approvals and reconciliation controls exist.
