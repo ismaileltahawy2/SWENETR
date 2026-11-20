@@ -6,7 +6,7 @@ Scope: correction workflow, net-pool conservation, TAHAWY exact arithmetic, and 
 
 ## Executive result
 
-**NOT COMPLETE — runtime verification is blocked.** Source review found and fixed one deterministic correctness issue in TAHAWY net aggregation. Authenticated Worker/RPC regression coverage has been added to the isolated test harness. The relevant CircleCI check for the new RPC test commit was observed as `pending`; no CI pass is claimed.
+**NOT COMPLETE — runtime verification is blocked.** Direct source review now covers all six migrations (0256–0261) and the complete correction regression fixture. The migration fixture contains 17 authored cases, not 13 as previously recorded; two additional terminal-actor attribution regressions were added in this pass. Source review also found and fixed one deterministic correctness issue in TAHAWY net aggregation. Authenticated Worker/RPC regression coverage has been added to the isolated test harness. The relevant CircleCI check for the RPC test commit was observed as `pending`; no CI pass is claimed.
 
 No production D1 database was accessed or changed. No production correction, payout, transfer, reserve release, merge, or deployment occurred.
 
@@ -14,8 +14,8 @@ No production D1 database was accessed or changed. No production correction, pay
 
 | # | Gate | Result | Evidence / remaining work |
 |---|---|---|---|
-| 1 | Inspect migrations 0256–0261 and trigger lineage | **PARTIAL** | Directly inspected 0256, 0257, 0258 and 0260. 0259 and 0261 were only checked indirectly through the local D1 harness's expected trigger/view SQL assertions; their complete source files still require direct review. |
-| 2 | Inspect the 13 migration regressions and 5 TAHAWY net cases | **PARTIAL** | The TAHAWY helper suite has five authored cases after adding row-order coverage. The 13-case migration fixture was not located for direct review in this pass. |
+| 1 | Inspect migrations 0256–0261 and trigger lineage | **SOURCE REVIEW COMPLETE** | Directly inspected all six SQL bodies and the final trigger/view replacement sequence. Runtime application and post-migration D1 assertions remain pending. |
+| 2 | Inspect the migration regressions and 5 TAHAWY net cases | **SOURCE REVIEW COMPLETE** | Directly inspected all 17 authored migration-fixture cases and all five TAHAWY net cases. Added two more cases for cash and TAHAWY terminal events attributed to a non-approver. None has been run with Bun. |
 | 3 | Run focused Bun tests and full Bun suite | **BLOCKED** | This execution environment has Node.js 22 but no Bun binary and no checked-out repository. Neither `bun test` nor `bun run test` was executed. |
 | 4 | Run the complete ordered local D1 migration chain | **BLOCKED** | The checked-in harness is pinned to `wrangler.d1-test.jsonc`, the `swenetr-d1-test-only` database, a zero placeholder database ID, and `--local` only. Wrangler is unavailable here; the chain was not run. |
 | 5 | Add and execute authenticated Worker/RPC tests | **AUTHORED / NOT EXECUTED** | `scripts/test-http-rpc-security.mjs` now covers correction request intake, configured-owner request denial, non-owner approval denial, request replay/conflict, requester-scoped status, source-row preservation, concurrent approvals, and forced batch rollback/retry. |
@@ -75,11 +75,20 @@ These are authored tests, not observed runtime results.
 
 ## Required closeout sequence
 
-1. Directly retrieve and review migration 0259 and 0261, then verify the complete 0256–0261 trigger replacement/creation order.
-2. Locate and inspect the 13-case migration regression fixture and all five TAHAWY net tests.
-3. Run focused Bun tests, then the full `bun run test`.
-4. Run `bun run test:d1:local` against the test-only local D1 configuration; require exact migration-ledger parity and a clean foreign-key check.
-5. Run `bun run build:cloudflare` and `bun run test:http-rpc-security`; inspect the exact-head CircleCI job and logs.
-6. Confirm concurrent approval single-winner behavior, atomic rollback, and idempotent retry in the disposable D1 database. Only then close the verification gate.
+1. Run the 17-case correction migration fixture and five TAHAWY net tests with Bun.
+2. Run the full `bun run test` suite.
+3. Run `bun run test:d1:local` against the test-only local D1 configuration; require exact migration-ledger parity, all six correction migrations applied in order, the expected final trigger/view bodies, and a clean foreign-key check.
+4. Run `bun run build:cloudflare` and `bun run test:http-rpc-security`; inspect the exact-head CI job and logs.
+5. Confirm concurrent approval single-winner behavior, atomic rollback, idempotent retry, and wrong-terminal-actor non-release in the disposable D1 database.
+6. Only close the verification gate after all runtime outputs are captured and reviewed.
 
 **Release boundary:** keep correction execution and all financial release paths fail-closed until all six gates have actual runtime evidence.
+
+
+## 2026-11-20 — Full correction migration and regression fixture source audit
+
+- Retrieved and directly inspected all six migration SQL files, 0256 through 0261, and the actual fixture `tests/budget-surplus-linked-corrections.test.ts`.
+- Corrected a stale inventory count: the fixture contained 15 cases before this pass, not 13. Added two more regression cases, bringing it to 17: a wrong-actor terminal `reversed` event must not reduce the cash net view or release TAHAWY Association pool capacity.
+- Confirmed 0259 replaces the cash net view and both TAHAWY pool-cap triggers so only a terminal event whose actor matches the independent approver counts as a completed reversal. Confirmed 0261 rejects non-canonical TAHAWY source/reward text and fails closed if malformed legacy rows already exist in the affected pool.
+- Confirmed the 0256 source snapshot and exact cumulative reversal guards, 0257 initial pool-conservation wiring, 0258 append-only correction evidence no-replace guards, and 0260 original-source no-replace guards. The 0259 replacement is necessary because 0257 initially nets reversal rows before terminal completion.
+- Static source audit is complete for this six-migration chain and its focused fixture. Runtime Bun/D1 execution remains blocked in this environment; no test pass is claimed.
