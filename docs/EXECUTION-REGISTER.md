@@ -7414,3 +7414,4 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Race retry comparison was upgraded from row counts/sums to deterministic row-level snapshots of reserve, accrual, reward, surplus, settlement, reclassification, and audit identities/amounts/statuses, so same-cardinality mutations are also detected.
 - The race snapshot includes allocation identity/status/rule/currency/gross and commission split, alongside fully qualified reserve identity/bucket/amount/reason/status.
 - Race retry equality now covers order-linked route session/path hash, ordered hop chain, fulfilled evidence, and terminal journey event facts in addition to the financial ledgers.
+- Association replay also rejects seller self-beneficiaries, blank eligibility snapshots, and blank cash/TAHAWY surplus idempotency keys.
