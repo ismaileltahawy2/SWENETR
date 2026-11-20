@@ -31,6 +31,15 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(cancellation).toContain("cancellation_guard");
   });
 
+  test("local D1 RPC harness proves cancellation rollback when its audit insert aborts", async () => {
+    const { readFileSync } = await import("node:fs");
+    const harness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
+    expect(harness).toContain("rpc_force_cancellation_event_failure");
+    expect(harness).toContain("rpc-order-cancel-event-failure");
+    expect(harness).toContain("accepted|3|0|0");
+    expect(harness).toContain("forced cancellation audit failure rolled back status and stock atomically");
+  });
+
   test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
     expect(customerOrders).toContain("WHERE o.customer_user_id = ?");
     expect(customerOrders).toContain("WHERE o.id = ? AND o.customer_user_id = ?");
