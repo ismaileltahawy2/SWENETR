@@ -68,6 +68,19 @@ function DeveloperBudgetSurplusPage() {
   const [requestSaving, setRequestSaving] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
   const [myCorrectionRequests, setMyCorrectionRequests] = useState<MyCorrectionRequestsResult | null>(null);
+  const [requestStatusRefreshing, setRequestStatusRefreshing] = useState(false);
+
+  async function refreshMyCorrectionRequests() {
+    if (requestStatusRefreshing) return;
+    setRequestStatusRefreshing(true);
+    try {
+      setMyCorrectionRequests(await getMyBudgetSurplusCorrectionRequests());
+    } catch {
+      setMyCorrectionRequests(null);
+    } finally {
+      setRequestStatusRefreshing(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -227,8 +240,12 @@ function DeveloperBudgetSurplusPage() {
       try {
         const refreshedRequests = await getMyBudgetSurplusCorrectionRequests();
         setMyCorrectionRequests(refreshedRequests);
+        if (!refreshedRequests.ok) {
+          setRequestFeedback("تم تسجيل الطلب، لكن تعذرت قراءة حالة المتابعة. استخدم تحديث القائمة لمراجعة الحالة.");
+        }
       } catch {
-        setRequestFeedback("تم تسجيل الطلب، لكن تعذرت إعادة تحميل قائمة المتابعة. حدّث الصفحة لمراجعة حالته.");
+        setMyCorrectionRequests(null);
+        setRequestFeedback("تم تسجيل الطلب، لكن تعذرت إعادة تحميل قائمة المتابعة. استخدم تحديث القائمة لمراجعة حالته.");
       }
       setRequestSourceEntryId("");
       setRequestCorrectionAmount("");
@@ -428,10 +445,21 @@ function DeveloperBudgetSurplusPage() {
         </section>
       ) : null}
 
-      {myCorrectionRequests?.ok === true && myCorrectionRequests.requests.length > 0 ? (
-        <section className="sw-dashboard-state" aria-labelledby="my-surplus-correction-requests-title">
+      {(myCorrectionRequests?.ok !== true || myCorrectionRequests.requests.length > 0) ? (
+        <section className="sw-dashboard-state" aria-labelledby="my-surplus-correction-requests-title" aria-busy={requestStatusRefreshing}>
           <h2 id="my-surplus-correction-requests-title">متابعة طلبات التصحيح التي قدمتها</h2>
           <p>تعرض هذه القائمة أحدث 100 طلب كحد أقصى؛ لا يعني غياب الطلبات الأقدم أنها حُذفت من السجل.</p>
+          <button type="button" className="sw-nav-cta" disabled={requestStatusRefreshing}
+            onClick={() => void refreshMyCorrectionRequests()}>
+            {requestStatusRefreshing ? "جارٍ تحديث الحالة…" : "تحديث حالة الطلبات"}
+          </button>
+          {myCorrectionRequests === null ? (
+            <p role="alert">تعذر تحميل حالة الطلبات. لا تعتبر القائمة الفارغة دليلاً على عدم تسجيل طلب؛ حدّث الحالة للمراجعة.</p>
+          ) : !myCorrectionRequests.ok ? (
+            <p role="alert">{myCorrectionRequests.message}</p>
+          ) : myCorrectionRequests.requests.length === 0 ? (
+            <p>لا توجد طلبات تصحيح مسجلة لهذا الحساب ضمن أحدث 100 طلب.</p>
+          ) : (
           <div className="sw-table-wrap">
             <table>
               <thead><tr><th>رقم الطلب</th><th>الحالة</th><th>القيد الأصلي</th><th>الدفتر</th><th>المبلغ المطلوب</th><th>المبلغ المعكوس</th><th>تاريخ الطلب</th></tr></thead>
@@ -450,6 +478,7 @@ function DeveloperBudgetSurplusPage() {
               </tbody>
             </table>
           </div>
+          )}
         </section>
       ) : null}
 
