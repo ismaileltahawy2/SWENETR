@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection } from "../src/lib/commerce/budget-surplus-correction-workflow";
+import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection, executeBudgetSurplusCorrection, auditBudgetSurplusCorrection } from "../src/lib/commerce/budget-surplus-correction-workflow";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -356,6 +356,155 @@ test("only one pending or approved correction request may exist per original ent
     })).toThrow(/UNIQUE constraint failed/);
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_requests").get())
       .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("correction execution and independent verified audit are separate idempotent steps", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    const request = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(request.ok).toBe(true);
+    if (!request.ok) throw new Error("expected correction request");
+
+    const approval = await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      {
+        requestId: request.requestId,
+        decision: "approved",
+        decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+        idempotencyKey: "budget-surplus-approval-key-0002",
+      },
+    );
+    expect(approval.ok).toBe(true);
+
+    const executionInput = {
+      requestId: request.requestId,
+      idempotencyKey: "budget-surplus-execution-key-0001",
+    };
+    const executed = await executeBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-executor", role: "merchant" },
+      "correction-executor",
+      executionInput.requestId,
+      executionInput.idempotencyKey,
+    );
+    expect(executed).toMatchObject({ ok: true, repeated: false, requestId: request.requestId });
+    if (!executed.ok) throw new Error("expected correction execution");
+    expect(db.query("SELECT SUM(signed_amount_minor) AS balance FROM budget_surplus_effective_entries").get())
+      .toEqual({ balance: 400 });
+
+    const replay = await executeBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-executor", role: "merchant" },
+      "correction-executor",
+      executionInput.requestId,
+      executionInput.idempotencyKey,
+    );
+    expect(replay).toMatchObject({ ok: true, repeated: true, correctionEntryId: executed.correctionEntryId });
+
+    const auditInput = {
+      correctionEntryId: executed.correctionEntryId,
+      decision: "verified" as const,
+      auditReason: "Independently reconciled original, approval, amount and reversal.",
+      idempotencyKey: "budget-surplus-audit-key-0001",
+    };
+    expect(await auditBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-executor", role: "merchant" },
+      "correction-auditor",
+      auditInput,
+    )).toEqual({ ok: false, reason: "forbidden" });
+
+    const audited = await auditBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-auditor", role: "merchant" },
+      "correction-auditor",
+      auditInput,
+    );
+    expect(audited).toMatchObject({ ok: true, repeated: false, decision: "verified" });
+    expect(db.query("SELECT SUM(signed_amount_minor) AS balance FROM budget_surplus_effective_entries").get())
+      .toEqual({ balance: 0 });
+
+    const auditReplay = await auditBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-auditor", role: "merchant" },
+      "correction-auditor",
+      auditInput,
+    );
+    expect(auditReplay).toMatchObject({ ok: true, repeated: true, decision: "verified" });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_entries").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_audits").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("executor and auditor identities must be separate from every prior correction actor", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    const request = await requestBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-requester", role: "merchant" },
+      requestInput,
+    );
+    expect(request.ok).toBe(true);
+    if (!request.ok) throw new Error("expected correction request");
+    await decideBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      {
+        requestId: request.requestId,
+        decision: "approved",
+        decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+        idempotencyKey: "budget-surplus-approval-key-0003",
+      },
+    );
+
+    expect(await executeBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-owner", role: "merchant" },
+      "correction-owner",
+      request.requestId,
+      "budget-surplus-execution-key-0002",
+    )).toEqual({ ok: false, reason: "role_collision" });
+
+    const executed = await executeBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-executor", role: "merchant" },
+      "correction-executor",
+      request.requestId,
+      "budget-surplus-execution-key-0003",
+    );
+    expect(executed.ok).toBe(true);
+    if (!executed.ok) throw new Error("expected correction execution");
+
+    expect(await auditBudgetSurplusCorrection(
+      adapter,
+      { id: "correction-executor", role: "merchant" },
+      "correction-executor",
+      {
+        correctionEntryId: executed.correctionEntryId,
+        decision: "verified",
+        auditReason: "Independently reconciled original, approval, amount and reversal.",
+        idempotencyKey: "budget-surplus-audit-key-0002",
+      },
+    )).toEqual({ ok: false, reason: "role_collision" });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_audits").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
