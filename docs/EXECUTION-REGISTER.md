@@ -7349,3 +7349,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Stockout journey follow-up: the local D1 HTTP/RPC harness now injects a failure into the journey cancellation-event insert for a real route-bound test order. It requires full rollback to pending order / unchanged reserved stock / zero cancellation event / zero commission allocation / order_pending journey / zero cancelled journey events, then removes the trigger and retries the same cancellation, requiring one committed order cancellation, one stock restoration, and one journey cancellation event. This integration path is authored but not yet runtime-executed in this session.
 
 - Routed cancellation retry control: after the injected journey-event failure is removed, the harness retries the same order cancellation successfully, then issues a duplicate cancellation and requires a safe rejection with unchanged stock and exactly one order-cancellation event plus one journey-cancellation event. The full expected committed state remains cancelled|4|1|cancelled|1.
+
+
+## 2026-11-20 — Post-fulfillment routed cancellation boundary
+
+- Extended the disposable local D1 HTTP/RPC harness to attempt merchant cancellation after a route-bound order has been fulfilled and its commission allocation plus immutable fulfilled-route evidence have been persisted.
+- The command must reject the cancellation and preserve the exact terminal state: fulfilled order, one commission allocation, unchanged reserved stock, no cancellation journey transition, and no cancellation order event (`fulfilled|1|3|0|0|0`).
+- Added a source-boundary assertion for this regression. This is authored integration coverage only; Worker/D1 execution remains pending CI. No production records, reserves, payouts, deployment, or Trade synchronization were changed.
