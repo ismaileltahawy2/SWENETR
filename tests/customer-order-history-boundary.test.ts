@@ -4,6 +4,8 @@ import { describe, expect, test } from "bun:test";
 const api = readFileSync(new URL("../src/lib/api/customer-orders.functions.ts", import.meta.url), "utf8");
 const exports = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const account = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+const login = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+const commerceApi = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
 describe("customer-owned order history boundary", () => {
   test("derives the customer from the authenticated session and rejects other roles", () => {
@@ -33,4 +35,13 @@ describe("customer-owned order history boundary", () => {
     expect(account).toContain("الطلبات السابقة كضيف لا تُنسب تلقائيًا");
     expect(account).not.toContain('href="/agent-approvals"');
   });
+  test("keeps supplier role non-operational until onboarding is implemented", () => {
+    expect(login).not.toContain('search.role === "supplier"');
+    expect(login).not.toContain('role === "supplier"');
+    expect(login).toContain('name="role" disabled');
+    expect(login).toContain("قريبًا بعد استكمال التوثيق");
+    expect(commerceApi).toContain('role: z.enum(["customer", "merchant"])');
+    expect(commerceApi).not.toContain('role: z.enum(["customer", "merchant", "supplier"])');
+  });
+
 });
