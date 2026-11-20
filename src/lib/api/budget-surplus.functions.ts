@@ -3,8 +3,11 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
+import { incrementRateLimit } from "../server/request-security.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { calculateTahawyNetTotals } from "../commerce/budget-surplus-net";
+
+const uuid = () => crypto.randomUUID();
 
 export const getOwnerLegacyOrderCommissionSnapshotGapPreview = createServerFn({ method: "GET" }).validator(z.object({
   offset: z.number().int().min(0).max(1_000_000).default(0),
@@ -186,3 +189,184 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
  * Owner-only, explicitly confirmed project-share policy update.
  * This changes policy metadata only; it does not move funds or bypass ledger guards.
  */
+
+export const requestMyBudgetSurplusCorrection = createServerFn({ method: "POST" })
+  .validator(z.object({
+    sourceKind: z.enum(["cash_minor", "tahawy"]),
+    sourceEntryId: z.string().trim().min(1).max(128),
+    correctionAmountText: z.string().min(1).max(120).regex(/^[1-9][0-9]*$/),
+    requestReason: z.string().trim().min(10).max(500),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const actor = await currentUser();
+    if (!actor) return { ok: false as const, code: "unauthenticated" as const, message: "سجّل الدخول لتقديم طلب تصحيح." };
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    if (!ownerId) return { ok: false as const, code: "unavailable" as const, message: "تعذر التحقق من صاحب المشروع؛ أوقف النظام طلب التصحيح." };
+    if (actor.id === ownerId) {
+      return { ok: false as const, code: "independent_requester_required" as const, message: "يجب أن يصدر طلب التصحيح من حساب مستقل عن صاحب المشروع حتى يتمكن صاحب المشروع من اعتماده بصورة مستقلة." };
+    }
+
+    const db = requireDb();
+    const prior = await db.prepare(
+      "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
+      requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
+    }>();
+    if (prior) {
+      if (prior.requester_user_id !== actor.id || prior.source_kind !== data.sourceKind ||
+          prior.source_entry_id !== data.sourceEntryId || prior.correction_amount_text !== data.correctionAmountText ||
+          prior.request_reason !== data.requestReason) {
+        return { ok: false as const, code: "idempotency_conflict" as const, message: "مفتاح الطلب مستخدم لطلب تصحيح مختلف." };
+      }
+      return { ok: true as const, replayed: true, caseId: prior.id, status: prior.status };
+    }
+
+    const attempts = await incrementRateLimit(db, "budget-surplus-correction-request:" + actor.id);
+    if (attempts > 5) return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد طلبات التصحيح المسموح بها مؤقتًا." };
+
+    const source = await loadBudgetSurplusCorrectionSource(db, data.sourceKind, data.sourceEntryId);
+    if (!source || !/^[1-9][0-9]*$/.test(source.amount_text) ||
+        compareCanonicalPositiveIntegerText(data.correctionAmountText, source.amount_text) > 0) {
+      return { ok: false as const, code: "invalid_source_or_amount" as const, message: "القيد الأصلي غير موجود أو أن مبلغ التصحيح يتجاوز قيمته الأصلية." };
+    }
+
+    const caseId = uuid();
+    try {
+      await db.batch([
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_cases (id,source_kind,source_entry_id,allocation_id,component_key,currency,source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        ).bind(caseId,data.sourceKind,source.id,source.allocation_id,source.component_key,source.currency,source.amount_text,data.correctionAmountText,actor.id,data.requestReason,data.idempotencyKey),
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'requested',?)",
+        ).bind(uuid(),caseId,actor.id),
+      ]);
+    } catch {
+      const replay = await db.prepare(
+        "SELECT c.id,c.source_kind,c.source_entry_id,c.correction_amount_text,c.requester_user_id,c.request_reason,CASE WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text WHERE a.case_id=c.id) THEN 'reversed' WHEN EXISTS (SELECT 1 FROM budget_surplus_correction_approvals a WHERE a.case_id=c.id) THEN 'approved' ELSE 'requested' END AS status FROM budget_surplus_correction_cases c WHERE c.idempotency_key=? LIMIT 1",
+      ).bind(data.idempotencyKey).first<{
+        id:string;source_kind:string;source_entry_id:string;correction_amount_text:string;
+        requester_user_id:string;request_reason:string;status:"requested"|"approved"|"reversed";
+      }>();
+      if (replay && replay.requester_user_id===actor.id && replay.source_kind===data.sourceKind &&
+          replay.source_entry_id===data.sourceEntryId && replay.correction_amount_text===data.correctionAmountText &&
+          replay.request_reason===data.requestReason) {
+        return { ok: true as const, replayed: true, caseId: replay.id, status: replay.status };
+      }
+      return { ok: false as const, code: "request_conflict" as const, message: "تعذر تسجيل الطلب بصورة مؤكدة؛ راجع سجل الطلبات قبل إعادة المحاولة." };
+    }
+    return { ok: true as const, replayed: false, caseId, status: "requested" as const };
+  });
+
+/**
+ * Owner-only correction execution. Approval, linked reversal, and terminal
+ * event are committed in one D1 batch. The original surplus row is untouched.
+ */
+export const approveOwnerBudgetSurplusCorrection = createServerFn({ method: "POST" })
+  .validator(z.object({
+    caseId: z.string().trim().min(1).max(128),
+    approvalReason: z.string().trim().min(10).max(500),
+    idempotencyKey: z.string().uuid(),
+    confirmationPhrase: z.literal("اعتماد تصحيح فائض الميزانية"),
+  }))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const actor = await currentUser();
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+      return { ok: false as const, code: "forbidden" as const, message: "اعتماد تصحيح فائض الميزانية متاح لصاحب المشروع فقط." };
+    }
+    const db = requireDb();
+    const priorByKey = await db.prepare(
+      "SELECT case_id,approver_user_id,approval_reason FROM budget_surplus_correction_approvals WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{case_id:string;approver_user_id:string;approval_reason:string}>();
+    if (priorByKey) {
+      if (priorByKey.case_id!==data.caseId || priorByKey.approver_user_id!==actor.id || priorByKey.approval_reason!==data.approvalReason) {
+        return { ok: false as const, code: "idempotency_conflict" as const, message: "مفتاح الاعتماد مستخدم لعملية مختلفة." };
+      }
+      const completed = await db.prepare(
+        "SELECT r.id FROM budget_surplus_correction_cases c JOIN budget_surplus_correction_approvals a ON a.case_id=c.id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE c.id=? AND a.idempotency_key=? AND a.approver_user_id=? AND a.approval_reason=? AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text LIMIT 1",
+      ).bind(data.caseId,data.idempotencyKey,actor.id,data.approvalReason).first<{id:string}>();
+      return completed
+        ? { ok: true as const, replayed: true, caseId: data.caseId, reversalId: completed.id }
+        : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد سابق دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل قبل أي إعادة محاولة." };
+    }
+
+    const attempts = await incrementRateLimit(db, "budget-surplus-correction-approve:" + actor.id);
+    if (attempts > 10) return { ok: false as const, code: "rate_limited" as const, message: "تم تجاوز عدد محاولات الاعتماد المسموح بها مؤقتًا." };
+
+    const correction = await db.prepare(
+      "SELECT id,source_kind,source_entry_id,allocation_id,component_key,currency,source_amount_text,correction_amount_text,requester_user_id FROM budget_surplus_correction_cases WHERE id=? LIMIT 1",
+    ).bind(data.caseId).first<{
+      id:string;source_kind:"cash_minor"|"tahawy";source_entry_id:string;allocation_id:string;
+      component_key:string;currency:string;source_amount_text:string;correction_amount_text:string;requester_user_id:string;
+    }>();
+    if (!correction) return { ok: false as const, code: "not_found" as const, message: "طلب التصحيح غير موجود." };
+    if (correction.requester_user_id===actor.id) {
+      return { ok: false as const, code: "not_independent" as const, message: "لا يجوز لصاحب الطلب اعتماد طلبه." };
+    }
+
+    const existingApproval = await db.prepare(
+      "SELECT id,approver_user_id,approval_reason,idempotency_key FROM budget_surplus_correction_approvals WHERE case_id=? LIMIT 1",
+    ).bind(data.caseId).first<{id:string;approver_user_id:string;approval_reason:string;idempotency_key:string}>();
+    if (existingApproval) {
+      if (existingApproval.approver_user_id===actor.id && existingApproval.approval_reason===data.approvalReason && existingApproval.idempotency_key===data.idempotencyKey) {
+        const reversal = await db.prepare(
+          "SELECT r.id FROM budget_surplus_correction_cases c JOIN budget_surplus_correction_approvals a ON a.case_id=c.id JOIN budget_surplus_correction_reversal_entries r ON r.case_id=c.id JOIN budget_surplus_correction_events e ON e.case_id=c.id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE c.id=? AND a.approver_user_id=? AND a.approval_reason=? AND r.source_kind=c.source_kind AND r.source_entry_id=c.source_entry_id AND r.allocation_id=c.allocation_id AND r.component_key=c.component_key AND r.currency=c.currency AND r.amount_text=c.correction_amount_text LIMIT 1",
+        ).bind(data.caseId,actor.id,data.approvalReason).first<{id:string}>();
+        return reversal
+          ? { ok: true as const, replayed: true, caseId: data.caseId, reversalId: reversal.id }
+          : { ok: false as const, code: "incomplete_prior_attempt" as const, message: "يوجد اعتماد دون اكتمال مطابق للقيد الأصلي؛ يلزم تدقيق السجل." };
+      }
+      return { ok: false as const, code: "already_approved" as const, message: "طلب التصحيح سبق اعتماده بواسطة اعتماد مستقل آخر." };
+    }
+
+    const source = await loadBudgetSurplusCorrectionSource(db,correction.source_kind,correction.source_entry_id);
+    if (!source || source.id!==correction.source_entry_id || source.allocation_id!==correction.allocation_id ||
+        source.component_key!==correction.component_key || source.currency!==correction.currency ||
+        source.amount_text!==correction.source_amount_text) {
+      return { ok: false as const, code: "source_snapshot_changed" as const, message: "بيانات القيد الأصلي لا تطابق لقطة الطلب؛ أوقف الاعتماد." };
+    }
+    if (compareCanonicalPositiveIntegerText(correction.correction_amount_text,source.amount_text)>0) {
+      return { ok: false as const, code: "amount_exceeds_source" as const, message: "مبلغ التصحيح يتجاوز القيمة الأصلية." };
+    }
+
+    const approvalId=uuid();
+    const reversalId=uuid();
+    try {
+      await db.batch([
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_approvals (id,case_id,approver_user_id,approval_reason,idempotency_key) VALUES (?,?,?,?,?)",
+        ).bind(approvalId,data.caseId,actor.id,data.approvalReason,data.idempotencyKey),
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'approved',?)",
+        ).bind(uuid(),data.caseId,actor.id),
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_reversal_entries (id,case_id,source_kind,source_entry_id,allocation_id,component_key,currency,amount_text,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+        ).bind(reversalId,data.caseId,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text,"budget-surplus-reversal:"+data.idempotencyKey),
+        db.prepare(
+          "INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES (?,?,'reversed',?)",
+        ).bind(uuid(),data.caseId,actor.id),
+      ]);
+    } catch {
+      const persisted = await db.prepare(
+        "SELECT a.approver_user_id,a.approval_reason,a.idempotency_key AS approval_idempotency_key,r.id AS reversal_id,r.source_kind,r.source_entry_id,r.allocation_id,r.component_key,r.currency,r.amount_text,e.actor_user_id AS terminal_actor FROM budget_surplus_correction_approvals a JOIN budget_surplus_correction_reversal_entries r ON r.case_id=a.case_id JOIN budget_surplus_correction_events e ON e.case_id=a.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE a.case_id=? LIMIT 1",
+      ).bind(data.caseId).first<{approver_user_id:string;approval_reason:string;approval_idempotency_key:string;reversal_id:string;source_kind:string;source_entry_id:string;allocation_id:string;component_key:string;currency:string;amount_text:string;terminal_actor:string}>();
+      if (persisted && persisted.approver_user_id===actor.id && persisted.approval_reason===data.approvalReason && persisted.approval_idempotency_key===data.idempotencyKey && persisted.terminal_actor===actor.id && persisted.source_kind===correction.source_kind && persisted.source_entry_id===correction.source_entry_id && persisted.allocation_id===correction.allocation_id && persisted.component_key===correction.component_key && persisted.currency===correction.currency && persisted.amount_text===correction.correction_amount_text) {
+        return { ok: true as const, replayed: true, caseId: data.caseId, reversalId: persisted.reversal_id };
+      }
+      return { ok: false as const, code: "approval_conflict" as const, message: "لم يمكن إثبات اكتمال الاعتماد والقيد العكسي؛ أوقف إعادة المحاولة لحين تدقيق السجل." };
+    }
+    const verified = await db.prepare(
+      "SELECT r.id FROM budget_surplus_correction_reversal_entries r JOIN budget_surplus_correction_approvals a ON a.case_id=r.case_id JOIN budget_surplus_correction_events e ON e.case_id=r.case_id AND e.event_type='reversed' AND e.actor_user_id=a.approver_user_id WHERE r.case_id=? AND a.approver_user_id=? AND r.source_kind=? AND r.source_entry_id=? AND r.allocation_id=? AND r.component_key=? AND r.currency=? AND r.amount_text=? LIMIT 1",
+    ).bind(data.caseId,actor.id,correction.source_kind,correction.source_entry_id,correction.allocation_id,correction.component_key,correction.currency,correction.correction_amount_text).first<{id:string}>();
+    if (!verified) {
+      return { ok: false as const, code: "verification_failed" as const, message: "تعذر التحقق من اكتمال القيد العكسي؛ يلزم تدقيق السجل قبل إعادة المحاولة." };
+    }
+    return { ok: true as const, replayed: false, caseId: data.caseId, reversalId: verified.id };
+  });
+
+
+/** Account-scoped read-only status for the authenticated correction requester. */
