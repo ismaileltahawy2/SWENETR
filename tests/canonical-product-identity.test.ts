@@ -179,7 +179,7 @@ test("stockout referral retries reuse the exact route key after dashboard reload
   const start = api.indexOf("export const createStockoutReferral =");
   const end = api.indexOf("export const listStockoutReferralCandidates", start);
   const handler = api.slice(start, end);
-  const uiStart = route.indexOf("const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null]);");
+  const uiStart = route.indexOf("const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId]);");
   const uiEnd = route.indexOf("async function markNotificationRead", uiStart);
   const ui = route.slice(uiStart, uiEnd);
 
