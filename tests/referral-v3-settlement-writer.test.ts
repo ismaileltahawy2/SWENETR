@@ -542,9 +542,12 @@ test("concurrent cashless V3 writers reject a conflicting but individually eligi
     expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
     expect(results.filter((result) => !result.ok && result.reason === "settlement_unverified")).toHaveLength(1);
     expect(sqlite.query(
-      "SELECT id,status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-a'",
+      "SELECT id,prepared_by_user_id,hold_id,enrollment_id,status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-a'",
     ).get()).toEqual({
       id: "referral-v3-tahawy-only-settlement:allocation-a",
+      prepared_by_user_id: "merchant-a",
+      hold_id: "referral-v3-tahawy-hold:allocation-a",
+      enrollment_id: "enrollment-a",
       status: "committed",
       vertical_source_pool_tahawy: "1000",
       horizontal_source_pool_tahawy: "0",
