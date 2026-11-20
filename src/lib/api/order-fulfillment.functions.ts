@@ -18,6 +18,7 @@ import { buildRouteFulfilledEvidenceStatement } from "../commerce/route-fulfille
 import { buildRouteChainFulfilledEventStatement } from "../commerce/route-chain-fulfilled-event-writer";
 import { buildRouteChainFulfillmentStatement } from "../commerce/route-chain-fulfillment-writer";
 import { buildCommissionAllocatedEventStatement } from "../commerce/commission-allocated-event-writer";
+import { buildReferralV2FulfillmentSentinelStatement } from "../commerce/referral-v2-fulfillment-sentinel-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -1068,15 +1069,17 @@ statements.push(buildTerminalFulfillmentGuardStatement({
         statements.splice(fulfillmentTransitionResultIndex + 1, 0,
           db.prepare(referralV2FulfillmentEvidence.evidenceInsert.sql).bind(...referralV2FulfillmentEvidence.evidenceInsert.values));
         statements.push(referralV2FulfillmentEvidence.ancestryGuard as never);
-        statements.push(db.prepare(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
-          SELECT ?,NULL,'fulfillment_guard','',?
-          WHERE NOT EXISTS (
-            SELECT 1 FROM commission_referral_v2_vertical_evidence_snapshots s
-            WHERE s.id=? AND s.allocation_id=? AND s.order_id=? AND s.merchant_id=?
-              AND s.customer_user_id=? AND s.snapshot_sha256=?
-          )`).bind(uuid(),user.id,referralV2FulfillmentEvidence.evidenceInsert.expected.id,
-            allocationId,order.id,user.id,order.customer_user_id,
-            referralV2FulfillmentEvidence.evidenceInsert.expected.snapshot_sha256));
+        statements.push(buildReferralV2FulfillmentSentinelStatement({
+            db,
+            sentinelId: uuid(),
+            actorUserId: user.id,
+            evidenceId: referralV2FulfillmentEvidence.evidenceInsert.expected.id,
+            allocationId,
+            orderId: order.id,
+            merchantId: user.id,
+            customerId: order.customer_user_id,
+            snapshotSha256: referralV2FulfillmentEvidence.evidenceInsert.expected.snapshot_sha256,
+          })
       }
       let batchStatements: unknown[] = statements;
       let actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex;
