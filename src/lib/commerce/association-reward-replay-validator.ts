@@ -34,6 +34,7 @@ export type AssociationHeldReserveReplayRow = {
 export function isAssociationRewardReplayDistributionValid(input: {
   orderId: string;
   allocationId: string;
+  associationPoolMinor: number;
   canonicalProductId: string | null;
   sellerMerchantId: string;
   currency: string;
@@ -48,7 +49,8 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const heldReserveRows = input.heldReserveRows ?? [];
   const validHeldReserve = heldReserveRows.length === 1
     && Number.isSafeInteger(heldReserveRows[0].amount_minor)
-    && heldReserveRows[0].amount_minor > 0
+    && heldReserveRows[0].amount_minor >= 0
+    && (heldReserveRows[0].amount_minor > 0 || input.associationPoolMinor === 0)
     && heldReserveRows[0].reason === "held_for_review"
     && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
