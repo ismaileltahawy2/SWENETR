@@ -34,6 +34,15 @@ function prepareGuard(input: {
   return prepared!;
 }
 
+test("terminal guard SQL placeholder count matches its bound parameters", () => {
+  const result = prepareGuard({
+    allocationId: "allocation-bind-arity",
+    remainder: 1n,
+    reason: "fractional_settlement_remainder",
+  });
+  expect((result.sql.match(/\\?/g) ?? []).length).toBe(result.values.length);
+});
+
 test("terminal guard rejects duplicate or malformed Association reserve evidence", () => {
   const source = readFileSync("src/lib/commerce/terminal-fulfillment-guard-writer.ts", "utf8");
   expect(source).toContain("commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association')<=1");
