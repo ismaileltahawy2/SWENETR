@@ -179,3 +179,17 @@ test("rejected Budget Surplus correction request cannot produce a reversal entry
     db.close();
   }
 });
+
+test("only the merchant owning the fulfilled source order may request its Budget Surplus correction", () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("unrelated-merchant", "Unrelated Merchant", "unrelated-merchant@example.invalid", "hash", "salt", "merchant");
+    expect(() => insertRequest(db, { requester: "unrelated-merchant" }))
+      .toThrow(/exact original entry amount, currency and allocation/);
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_correction_requests").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
