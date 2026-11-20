@@ -1717,3 +1717,10 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added migration 0223 with a read-only, non-monetary overlap view counting distinct duplicate cases per canonical identity. The duplicate-review API now returns that count separately for identity A and identity B, so case-level exposure is explicitly labeled before any reviewer performs a cross-case roll-up.
 - No financial amount, ledger row, order, product, identity, or adjudication is changed. This is a reporting guard, not a de-duplication or correction journal.
 - Static regression coverage authored. Tests NOT EXECUTED; migration replay/D1 runtime NOT VERIFIED; exact-head CI not yet rechecked. G-04/G-07 remain OPEN.
+
+
+### Association hold reopening symmetry — 2026-11-21
+
+- Extended the SQLite migration-chain regression scenario to verify that a later independent `not_duplicate` adjudication permits new live-currency Association surplus, TAHAWY Association rewards, and TAHAWY Association surplus writes only after the canonical identity is restored to `verified`.
+- The test also asserts no live-currency Association surplus was present before the permitted post-review write, preserving the distinction between the unresolved-hold period and the later reopened state.
+- This complements the existing rejection checks for unadjudicated, `insufficient_evidence`, confirmed-duplicate, and unverified-identity states. Test authored, NOT EXECUTED; D1 runtime NOT VERIFIED.
