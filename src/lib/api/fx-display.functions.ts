@@ -79,3 +79,16 @@ async function loadBudgetSurplusCorrectionSource(
  * creates an immutable request; it never changes the surplus balance. The
  * configured project owner is the independent approver and final executor.
  */
+
+export const createOrderReportingConversion = createServerFn({ method: "POST" }).validator(z.object({
+  orderId: z.string().trim().min(1).max(120),
+  rateSnapshotId: z.string().trim().min(1).max(120),
+})).handler(async () => {
+  return {
+    ok: false as const,
+    message: "تحويلات أسعار الصرف للتقارير المالية متوقفة؛ أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط.",
+  };
+});
+
+/** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
+export { reviewCanonicalProductIdentity } from "./product.functions";
