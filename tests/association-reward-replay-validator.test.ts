@@ -276,6 +276,33 @@ test("accepts a positive TAHAWY pool held for identity review when the Associati
   })).toBe(true);
 });
 
+test("accepts a zero-value review marker only when the immutable minor-unit pool is zero", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationPoolMinor: 0,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 0,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+  })).toBe(true);
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationPoolMinor: 25,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{
+      amount_minor: 0,
+      reason: "held_for_review",
+      status: "reserved",
+    }],
+  })).toBe(false);
+});
+
 test("rejects malformed or duplicated Association review-reserve evidence", () => {
   const malformed = {
     amount_minor: 25,
