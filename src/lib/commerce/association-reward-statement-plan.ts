@@ -15,6 +15,7 @@ export type AssociationRewardStatementPlan = {
   associationRemainderTahawy: bigint;
   associationRemainderReason: "confirmed_unearned" | "fractional_settlement_remainder" | null;
   expectedTahawyRewardCount: number;
+  expectedAssociationReviewHoldCount: number;
   expectedRewardCount: number;
 };
 
@@ -40,6 +41,8 @@ export function buildAssociationRewardStatementPlan(input: {
   rewards: readonly AssociationMinorRewardInput[];
   matchedProductByMerchant: ReadonlyMap<string, string>;
   identityNeedsReview: boolean;
+  identityVerificationStatus?: string | null;
+  identityVerifiedAt?: string | null;
   createId: () => string;
 }): AssociationRewardStatementPlan {
   const statements: unknown[] = [];
@@ -92,6 +95,14 @@ export function buildAssociationRewardStatementPlan(input: {
     ));
   }
 
+  const expectedAssociationReviewHoldCount = input.identityNeedsReview && input.associationPoolTahawy > 0n ? 1 : 0;
+  if (expectedAssociationReviewHoldCount === 1) {
+    statements.push(input.db.prepare("INSERT INTO association_tahawy_review_holds (id,allocation_id,order_id,canonical_product_id,amount_tahawy,currency,rule_version,identity_verification_status,identity_verified_at,reason,status,idempotency_key) SELECT ?,a.id,o.id,o.canonical_product_id,a.association_share_tahawy,a.currency,a.rule_version,?,?,'canonical_identity_needs_review','held','association-tahawy-review-hold:' || a.id FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE ?=1 AND a.id=? AND a.association_share_tahawy>0 AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy r WHERE r.allocation_id=a.id) AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association') AND NOT EXISTS (SELECT 1 FROM association_tahawy_review_holds h WHERE h.allocation_id=a.id)").bind(
+      input.createId(), input.identityVerificationStatus ?? null, input.identityVerifiedAt ?? null,
+      expectedAssociationReviewHoldCount, input.allocationId,
+    ));
+  }
+
   const expectedRewardCount = input.rewards.filter((reward) =>
     reward.amountMinor > 0 && input.matchedProductByMerchant.has(reward.merchantId)
   ).length;
@@ -115,6 +126,7 @@ export function buildAssociationRewardStatementPlan(input: {
     associationRemainderTahawy,
     associationRemainderReason,
     expectedTahawyRewardCount,
+    expectedAssociationReviewHoldCount,
     expectedRewardCount,
   };
 }
