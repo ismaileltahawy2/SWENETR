@@ -6,9 +6,9 @@ function createDb() {
   const prepared: Prepared[] = [];
   const db = {
     prepare(sql: string) {
-      const statement = {
+      const statement: Prepared = {
         sql,
-        values: [] as unknown[],
+        values: [],
         bind(...values: unknown[]) {
           statement.values = values;
           prepared.push(statement);
