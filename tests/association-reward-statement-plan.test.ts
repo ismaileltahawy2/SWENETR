@@ -56,6 +56,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
   for (const statement of prepared) {
     expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
   }
+  expect(prepared.some((statement) => statement.sql.includes("'priorFulfilledSales'"))).toBe(true);
 });
 
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
