@@ -2,6 +2,7 @@ import { loadReferralV3FulfillmentPreflights } from "./referral-v3-fulfillment-b
 import { buildCommissionFulfillmentPlan } from "./commission-fulfillment-plan";
 
 type FulfillmentPlan = ReturnType<typeof buildCommissionFulfillmentPlan>;
+type ReferralV3Preflights = Awaited<ReturnType<typeof loadReferralV3FulfillmentPreflights>>;
 
 export async function prepareReferralV3FulfillmentAllocation(input: {
   db: never;
@@ -14,7 +15,7 @@ export async function prepareReferralV3FulfillmentAllocation(input: {
   tahawyAllocation: FulfillmentPlan["tahawyAllocation"];
   baseTahawyAllocation: FulfillmentPlan["baseTahawyAllocation"];
 }): Promise<
-  | { ok: true; allocation: FulfillmentPlan["allocation"]; tahawyAllocation: FulfillmentPlan["tahawyAllocation"] }
+  | { ok: true; allocation: FulfillmentPlan["allocation"]; tahawyAllocation: FulfillmentPlan["tahawyAllocation"]; preflights: ReferralV3Preflights | null }
   | { ok: false; message: string }
 > {
   const hasReferralShare = input.allocation.referralTreeShareMinor
@@ -27,6 +28,7 @@ export async function prepareReferralV3FulfillmentAllocation(input: {
       ok: true,
       allocation: input.allocation,
       tahawyAllocation: input.tahawyAllocation,
+      preflights: null,
     };
   }
 
@@ -75,5 +77,6 @@ export async function prepareReferralV3FulfillmentAllocation(input: {
       referralTreeTahawy: input.baseTahawyAllocation.referralTreeTahawy,
       transactionReferralTahawy: input.baseTahawyAllocation.transactionReferralTahawy,
     },
+    preflights,
   };
 }
