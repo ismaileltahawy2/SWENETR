@@ -6,6 +6,7 @@ function prepareGuard(input: {
   allocationId: string;
   remainder: bigint;
   reason: "confirmed_unearned" | "fractional_settlement_remainder" | null;
+  reviewHoldCount?: number;
 }) {
   let prepared: { sql: string; values: unknown[] } | undefined;
   const db = {
@@ -27,7 +28,7 @@ function prepareGuard(input: {
     merchantId: "merchant-guard",
     allocationId: input.allocationId,
     expectedTahawyRewardCount: 0,
-    expectedAssociationReviewHoldCount: 0,
+    expectedAssociationReviewHoldCount: input.reviewHoldCount ?? 0,
     associationBaseTahawy: 0n,
     associationRemainderTahawy: input.remainder,
     associationRemainderReason: input.reason,
@@ -68,9 +69,10 @@ test("terminal guard binds the expected Association identity review hold count",
     allocationId: "allocation-review-hold",
     remainder: 0n,
     reason: null,
+    reviewHoldCount: 1,
   });
   expect(result.sql).toContain("association_tahawy_review_holds");
-  expect(result.values).toContain(0);
+  expect(result.values).toContain(1);
 });
 
 test("terminal guard requires the exact fractional remainder and allocation-scoped key", () => {
