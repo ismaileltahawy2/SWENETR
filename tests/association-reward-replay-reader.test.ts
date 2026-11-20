@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { loadAssociationRewardReplayRows } from "../src/lib/commerce/association-reward-replay-reader";
 
-test("loads Association held-for-review reserve evidence alongside the three replay ledgers", async () => {
+test("loads Association reward, surplus, reserve, and identity review hold evidence", async () => {
   const queries: string[] = [];
   const db = {
     prepare(sql: string) {
@@ -20,6 +20,20 @@ test("loads Association held-for-review reserve evidence alongside the three rep
               if (sql.includes("FROM association_pool_rewards")) {
                 return { results: [] as T[] };
               }
+              if (sql.includes("FROM association_tahawy_review_holds")) {
+                return { results: [{
+                  order_id: "order-replay-reader",
+                  canonical_product_id: "canonical-product",
+                  amount_tahawy: "2500",
+                  currency: "EGP",
+                  rule_version: "commission-split-v2-50-20-20-10",
+                  identity_verification_status: "unverified",
+                  identity_verified_at: null,
+                  reason: "canonical_identity_needs_review",
+                  status: "held",
+                  idempotency_key: "association-tahawy-review-hold:allocation-replay",
+                }] as T[] };
+              }
               if (sql.includes("FROM commission_reserves")) {
                 return {
                   results: [{
@@ -37,6 +51,18 @@ test("loads Association held-for-review reserve evidence alongside the three rep
     },
   };
   const result = await loadAssociationRewardReplayRows(db, "order-replay-reader");
+  expect(result.reviewHoldRows).toEqual([{
+    order_id: "order-replay-reader",
+    canonical_product_id: "canonical-product",
+    amount_tahawy: "2500",
+    currency: "EGP",
+    rule_version: "commission-split-v2-50-20-20-10",
+    identity_verification_status: "unverified",
+    identity_verified_at: null,
+    reason: "canonical_identity_needs_review",
+    status: "held",
+    idempotency_key: "association-tahawy-review-hold:allocation-replay",
+  }]);
   expect(result.heldReserveRows).toEqual([{
     amount_minor: 25,
     reason: "held_for_review",
