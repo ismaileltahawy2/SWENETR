@@ -40,6 +40,7 @@ const sha256Hex = async (value: string): Promise<string> => {
 export type ReferralV3SettlementPersistencePayload = {
   settlement: {
     id: string;
+    preparedByUserId: string;
     enrollmentId: string;
     evidenceSnapshotId: string;
     reserveId: string;
@@ -73,6 +74,7 @@ export type ReferralV3SettlementPersistencePayload = {
 
 export async function buildReferralV3SettlementPersistencePayload(input: {
   settlementId: string;
+  preparedByUserId: string;
   enrollmentId: string;
   evidenceSnapshotId: string;
   evidenceSnapshotSha256: string;
@@ -104,7 +106,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   };
 }): Promise<ReferralV3SettlementPersistencePayload> {
   const clean = (value: string) => value.length > 0 && value.trim() === value;
-  if (![input.settlementId, input.enrollmentId, input.evidenceSnapshotId, input.reserveId, input.allocationId, input.orderId]
+  if (![input.settlementId, input.preparedByUserId, input.enrollmentId, input.evidenceSnapshotId, input.reserveId, input.allocationId, input.orderId]
     .every(clean) || !/^[A-Z]{3}$/.test(input.currency)
     || !/^[0-9a-f]{64}$/.test(input.evidenceSnapshotSha256)
     || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
@@ -153,6 +155,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
 
   const canonicalPlan = {
     ruleVersion: input.policyVersion,
+    preparedByUserId: input.preparedByUserId,
     orderId: input.orderId,
     allocationId: input.allocationId,
     enrollmentId: input.enrollmentId,
@@ -176,6 +179,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   return {
     settlement: {
       id: input.settlementId,
+      preparedByUserId: input.preparedByUserId,
       enrollmentId: input.enrollmentId,
       evidenceSnapshotId: input.evidenceSnapshotId,
       reserveId: input.reserveId,
