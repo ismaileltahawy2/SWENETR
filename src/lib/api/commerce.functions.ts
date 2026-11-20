@@ -3431,6 +3431,8 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
               aa.admission_state AS identity_a_admission_state,
               ab.new_listing_allowed AS identity_b_new_listing_allowed,
               ab.admission_state AS identity_b_admission_state,
+              oa.candidate_case_count AS identity_a_duplicate_case_count,
+              ob.candidate_case_count AS identity_b_duplicate_case_count,
               fa.product_count AS identity_a_financial_product_count,
               fa.order_count AS identity_a_financial_order_count,
               fa.allocation_count AS identity_a_allocation_count,
@@ -3462,6 +3464,8 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
        FROM canonical_product_identity_duplicate_impact i
        LEFT JOIN canonical_product_identity_listing_admission aa ON aa.canonical_product_id=i.identity_a_id
        LEFT JOIN canonical_product_identity_listing_admission ab ON ab.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_overlap oa ON oa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_overlap ob ON ob.canonical_product_id=i.identity_b_id
        LEFT JOIN canonical_product_identity_duplicate_financial_impact fa
          ON fa.candidate_id=i.candidate_id AND fa.canonical_product_id=i.identity_a_id
        LEFT JOIN canonical_product_identity_duplicate_financial_impact fb
@@ -3475,7 +3479,9 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
       candidate_id:string;identity_a_id:string;identity_a_canonical_key:string;
       identity_a_verification_status:string;identity_a_product_reference_count:number;
       identity_a_order_reference_count:number;identity_a_lifecycle_state:string;
-      identity_b_id:string;identity_b_canonical_key:string;identity_b_verification_status:string;
+      identity_b_id:string;identity_b_canonical_key:string;
+      identity_a_duplicate_case_count:number;identity_b_duplicate_case_count:number;
+      identity_b_verification_status:string;
       identity_b_product_reference_count:number;identity_b_order_reference_count:number;
       identity_b_lifecycle_state:string;submitted_by_user_id:string;candidate_reason:string;
       submitted_at:string;latest_adjudication_id:string|null;latest_reviewer_user_id:string|null;
