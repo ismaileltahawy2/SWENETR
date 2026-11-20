@@ -301,6 +301,22 @@ test("rejects malformed or duplicated Association review-reserve evidence", () =
   })).toBe(false);
 });
 
+test("rejects fractional or unsafe Association review-reserve amounts", () => {
+  for (const amount_minor of [0.5, Number.MAX_SAFE_INTEGER + 1]) {
+    expect(isAssociationRewardReplayDistributionValid({
+      ...base,
+      rewardRows: [],
+      surplusRows: [],
+      minorRewardRows: [],
+      heldReserveRows: [{
+        amount_minor,
+        reason: "held_for_review",
+        status: "reserved",
+      }],
+    })).toBe(false);
+  }
+});
+
 test("does not accept an Association review reserve and a surplus disposition simultaneously", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
