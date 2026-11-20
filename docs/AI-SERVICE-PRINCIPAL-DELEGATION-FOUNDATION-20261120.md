@@ -34,7 +34,7 @@ The service-principal and grant tables are currently dormant. Do not create prod
 ## Verification authored
 
 - `tests/ai-service-principal-delegation-foundation.test.ts`: nine SQLite tests cover identity immutability, digest-only credential storage, credential revocation, exact task/principal binding, child scope/expiry escalation rejection, ancestor revocation propagation, terminal principal revocation and immutable grant evidence.
-- `scripts/test-d1-local.sh`: local-only smoke checks for all six tables, three views and 18 database guards, plus revoked-grant filtering.
+- `scripts/test-d1-local.sh`: local-only smoke checks for all six tables, three views and 19 database guards, plus revoked-grant filtering.
 - These tests and the D1 replay have not yet been executed in this authoring environment. CircleCI exact-head status is the authoritative pending verification.
 
 ## Next gated work
