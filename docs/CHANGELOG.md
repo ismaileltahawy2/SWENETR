@@ -895,3 +895,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Hardened the owner-side TAHAWY net query to count a reversal only when its full source identity and exact amount match the correction case, in addition to the independent approver's terminal event.
 - Static source change only; runtime Bun/D1/Worker verification remains pending.
+
+
+## 2026-11-20 — Exact reversal identity enforced by pool guards
+
+- Migration 0259 now requires cash and TAHAWY reversal rows to match the correction case's source kind, source entry, allocation, component, currency, and exact approved amount before netting or releasing pool capacity.
+- Added cash and TAHAWY corruption regressions; the focused fixture now contains 19 cases. Owner-side TAHAWY net calculation uses the same exact-linkage rule.
+- Source changes are committed; Bun/D1/Worker runtime verification remains pending.
