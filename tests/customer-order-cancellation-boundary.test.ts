@@ -36,6 +36,9 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("rpc_force_cancellation_event_failure");
     expect(harness).toContain("rpc-order-cancel-event-failure");
     expect(harness).toContain("accepted|3|0|0");
+    expect(harness).toContain("rpc-order-cancel-concurrent");
+    expect(harness).toContain("concurrentCancelWinners !== 1");
+    expect(harness).toContain("cancelled|1|3|0");
     expect(harness).toContain("forced cancellation audit failure rolled back status and stock atomically");
   });
 
