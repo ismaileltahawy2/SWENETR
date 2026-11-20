@@ -1079,7 +1079,7 @@ statements.push(buildTerminalFulfillmentGuardStatement({
             merchantId: user.id,
             customerId: order.customer_user_id,
             snapshotSha256: referralV2FulfillmentEvidence.evidenceInsert.expected.snapshot_sha256,
-          })
+          }));
       }
       let batchStatements: unknown[] = statements;
       let actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex;
