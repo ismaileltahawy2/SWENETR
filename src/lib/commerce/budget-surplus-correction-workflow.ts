@@ -58,7 +58,7 @@ export async function requestBudgetSurplusCorrection(
   if (!actor?.id) return { ok: false, reason: "unauthenticated" };
   if (actor.role !== "merchant") return { ok: false, reason: "forbidden" };
   if (!input.originalEntryId.trim() || !input.reasonCode.trim()
-    || input.reasonText.trim().length < 10 || input.evidenceRefs.length > 20
+    || input.reasonText.trim().length < 10 || input.evidenceRefs.length < 1 || input.evidenceRefs.length > 20
     || input.evidenceRefs.some((ref) => !ref.trim()) || !input.idempotencyKey.trim()) {
     return { ok: false, reason: "source_not_eligible" };
   }
