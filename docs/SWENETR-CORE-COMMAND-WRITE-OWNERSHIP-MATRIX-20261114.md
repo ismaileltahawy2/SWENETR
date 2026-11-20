@@ -1096,3 +1096,8 @@ The merchant create-product command now performs a first-primary duplicate-admis
 ## 52. Association financial hold for confirmed duplicate identities
 
 Latest independent duplicate adjudication now blocks new live-currency and TAHAWY Association rewards and blocks Association Budget Surplus entries for affected orders. Fulfillment candidate discovery is suppressed and the full Association component remains held for review. TAHAWY no-eligible surplus uses the schema-supported `confirmed_unearned` reason and is suppressed when identity review is required. Existing ledger rows are unchanged. Tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04/G-07 remain OPEN.
+
+
+### 52.1 Insufficient evidence remains financially held
+
+The Association financial hold applies to `duplicate_confirmed` and `insufficient_evidence`; only a latest `not_duplicate` outcome clears the adjudication hold. Identity must also remain `verified`. Listing admission continues to block specifically on confirmed duplicate; the two policies are intentionally distinct.
