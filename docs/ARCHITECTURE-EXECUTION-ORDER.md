@@ -1587,6 +1587,6 @@ Added `docs/AI-POLICY-RELEASE-REGISTRY-PERSISTENCE-DESIGN-20261118.md`. Four con
 
 - Added migration `0210_ai_service_principal_delegation_foundation.sql` for tenant-bound immutable service principals, append-only lifecycle events, digest-only credential records, credential revocation, immutable parent/child delegation grants and append-only grant revocation.
 - Added database guards for task/tenant/principal/policy/mode/capability/resource binding, root human issuer identity, nested issuer identity, parent-scope subset, risk ceiling, expiry and terminal revocation. Active-grant projection checks the full ancestor chain.
-- Added nine focused SQLite tests and local-only D1 smoke checks for six tables, three views and 18 guards. Authored, not yet executed.
+- Added nine focused SQLite tests and local-only D1 smoke checks for six tables, three views and 19 guards. Authored, not yet executed.
 - Explicitly does not implement a credential verifier, authenticated principal resolver, owner grant RPC, dispatcher, execution lease or executable capability. The schema is dormant; the Budget Surplus correction execution/audit RPCs remain fail-closed.
 - Next gate: exact-head migration/test verification, then a separate server-only credential verifier and authenticated owner-controlled grant issuance with canonical digest recomputation and race/revocation tests. No production activation is authorized.
