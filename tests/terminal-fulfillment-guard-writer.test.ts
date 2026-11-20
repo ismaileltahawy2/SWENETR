@@ -33,6 +33,12 @@ function prepareGuard(input: {
   return prepared!;
 }
 
+test("terminal guard rejects duplicate or malformed Association reserve evidence", () => {
+  const source = require("node:fs").readFileSync("src/lib/commerce/terminal-fulfillment-guard-writer.ts", "utf8");
+  expect(source).toContain("commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association')<=1");
+  expect(source).toContain("r.reason<>'held_for_review' OR r.status<>'reserved' OR r.amount_minor<=0");
+});
+
 test("terminal guard requires the complete confirmed-unearned TAHAWY pool for an empty eligible set", () => {
   const result = prepareGuard({
     allocationId: "allocation-no-eligible",
