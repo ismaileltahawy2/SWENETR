@@ -164,6 +164,8 @@ test("merchant product edit and soft-delete retries are backed by immutable muta
   expect(remove).toContain("mutation_type !== \"soft_delete\"");
   expect(route).toContain("productUpdateIdempotencyKeys");
   expect(route).toContain("productDeleteIdempotencyKeys");
+  expect(route).toContain("restockIdempotencyKeys");
+  expect(route).toContain("sw-enetr:product-restock:");
   expect(route).toContain("sw-enetr:product-update:");
   expect(route).toContain("sw-enetr:product-delete:");
   expect(route).toContain("window.sessionStorage.setItem(storageKey,idempotencyKey)");
