@@ -916,6 +916,11 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
   ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
 
+  db.query(
+    "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
+  ).run("assoc-dup-released-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:released-association-tahawy-surplus");
+
+
 
   expect(db.query("SELECT status,amount_minor FROM association_pool_rewards WHERE id='assoc-dup-existing-reward'").get())
     .toEqual({ status: "held", amount_minor: 5 });
