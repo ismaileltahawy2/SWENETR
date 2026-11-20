@@ -7261,3 +7261,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extracted the owner-only project-share exception setting command into `src/lib/api/owner-policy.functions.ts`; `commerce.functions.ts` retains the legacy compatibility export.
 - Preserved owner authorization, confirmation phrase validation, idempotency conflict detection, rate limiting, audit-event plus optimistic-version update in one D1 batch, concurrent replay handling, and post-write readback verification. No commission rate, allocation, ledger, or settlement rule was changed.
 - Verification: 9/9 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; TypeScript, Bun, D1/Worker runtime and CI remain unverified.
+
+
+## 2026-11-20 — TAHAWY aggregation-choice API boundary
+
+- Moved the account-scoped `recordMyTahawyAggregationChoice` endpoint into `src/lib/api/tahawy.functions.ts`; the legacy commerce export remains available.
+- Preserved authenticated beneficiary verification, server-derived source facts, fulfilled-order and held-entitlement gates, idempotent claim recording, source-currency precision fail-closed behavior, and the explicit prohibition on direct live-currency settlement and SWENETR issuance.
+- Verification: 11/11 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; Bun/TypeScript/D1/Worker runtime and CI remain unverified.
