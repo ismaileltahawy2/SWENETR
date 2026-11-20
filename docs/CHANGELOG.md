@@ -1138,3 +1138,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Owner UI retry safety: an ambiguous approval response now locks the action until a fresh successful queue read; the same idempotency key and approval reason are retained for any permitted retry.
 
 - Corrected the cashless compensation evidence object so settlement, hold, and hold-line are separate sibling sections; the owner queue now explicitly revalidates hold and hold-line IDs and displays both source mechanisms and exact hold identities.
+
+- Latest focused source-contract verification after snapshot-shape, hold-identity, and retry-gate changes: 12/12 checks passed. Isolated SQLite trigger logic remains 10/10 cases passed; no Bun runtime, full migration-chain, typecheck, lint, or CI pass is claimed.
