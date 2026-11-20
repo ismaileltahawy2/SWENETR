@@ -7519,3 +7519,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added SQLite regressions for both minor-unit and TAHAWY reward tables with `verified_at=NULL`.
 - [ ] Run the new migrations and focused Bun/SQLite suite; CI is pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No production migration was applied.
+
+## 2026-11-20 — Complete Association database eligibility and terminal SQL repair
+
+- [x] Expanded migration `0267_association_reward_verified_timestamp_guard.sql` to require the complete eligibility boundary for both Association ledgers: matching fulfilled order/allocation/currency, seller exclusion, active membership, active non-deleted listing, positive stock, timestamped verified canonical identity, and at least three fulfilled sales of the exact canonical product.
+- [x] Added the fulfilled-sales count to the immutable minor-unit reward eligibility snapshot, matching the evidence already stored for TAHAWY rewards.
+- [x] Repaired a duplicated SQL conjunction in the terminal fulfillment guard and corrected escaped SQL template delimiters in the SQLite regression test.
+- [x] Updated regression assertions for the stricter database guard and added coverage that the minor-unit snapshot carries the sales-threshold evidence.
+- [ ] Run Bun unit tests, migration suite, and populated D1 integration tests; no runtime success is claimed.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No production migrations, financial records, stock, or payouts were changed.
