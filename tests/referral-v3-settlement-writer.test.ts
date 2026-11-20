@@ -269,6 +269,7 @@ test("TAHAWY-only writer recovers a committed batch after its acknowledgement is
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -313,6 +314,7 @@ test("TAHAWY-only writer fails closed when its batch rolls back on a line insert
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -355,6 +357,7 @@ test("TAHAWY-only settlement rolls back all plan rows when its final commit tran
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -398,6 +401,7 @@ test("cashless V3 settlement preserves the original TAHAWY pool through a comple
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -454,6 +458,7 @@ test("concurrent cashless V3 settlement writers converge on one exact committed 
     const input = {
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -511,6 +516,7 @@ test("concurrent cashless V3 writers reject a conflicting but individually eligi
     const makeInput = (recipientId: "merchant-b" | "merchant-c") => ({
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
       evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a",
       allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
       policyVersion: POLICY,
       sourcePools: { vertical: "1000", horizontal: "0" },
@@ -572,7 +578,8 @@ test("cashless V3 settlement SQL rejects a beneficiary outside the immutable evi
     const plan = {
       policyVersion: POLICY, orderId: "order-a", allocationId: "allocation-a",
       enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
-      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId, currency: "EGP",
+      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      preparedByUserId: "merchant-a", currency: "EGP",
       sourcePools: { verticalTahawy: "1000", horizontalTahawy: "0" },
       transfers: [], lines: [],
     };
