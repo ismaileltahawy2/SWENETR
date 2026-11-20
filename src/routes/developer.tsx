@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
 import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
+import { approveOwnerTahawyAggregationCompensation, getOwnerTahawyAggregationCompensationQueue } from "@/lib/api/tahawy.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -9,6 +10,7 @@ type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
 type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
+type TahawyCompensationQueueResult = Awaited<ReturnType<typeof getOwnerTahawyAggregationCompensationQueue>>;
 
 const ownerModules = [
   {
@@ -76,6 +78,13 @@ function DeveloperBudgetSurplusPage() {
   const [v3SettlementBusy, setV3SettlementBusy] = useState(false);
   const [v3SettlementResult, setV3SettlementResult] = useState<V3SettlementResult | null>(null);
   const [v3SettlementError, setV3SettlementError] = useState<string | null>(null);
+  const [tahawyCompensationQueue, setTahawyCompensationQueue] = useState<TahawyCompensationQueueResult | null>(null);
+  const [tahawyCompensationRefreshing, setTahawyCompensationRefreshing] = useState(false);
+  const [tahawyApprovalReasons, setTahawyApprovalReasons] = useState<Record<string,string>>({});
+  const [tahawyApprovalConfirmations, setTahawyApprovalConfirmations] = useState<Record<string,string>>({});
+  const [tahawyApprovalKeys, setTahawyApprovalKeys] = useState<Record<string,string>>({});
+  const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
+  const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
 
 
   async function prepareV3ReferralSettlementPlan() {
@@ -94,6 +103,71 @@ function DeveloperBudgetSurplusPage() {
       setV3SettlementError("تعذر إثبات نتيجة إعداد الخطة. أعد المحاولة بالمعرّف نفسه؛ العملية مصممة للتكرار الآمن ولا تصرف الأموال.");
     } finally {
       setV3SettlementBusy(false);
+    }
+  }
+
+  async function refreshTahawyCompensationQueue() {
+    if (tahawyCompensationRefreshing) return;
+    setTahawyCompensationRefreshing(true);
+    try {
+      setTahawyCompensationQueue(await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } }));
+    } catch {
+      setTahawyCompensationQueue(null);
+    } finally {
+      setTahawyCompensationRefreshing(false);
+    }
+  }
+
+  async function approveTahawyCompensation(caseId: string) {
+    const approvalReason = (tahawyApprovalReasons[caseId] ?? "").trim();
+    const confirmation = tahawyApprovalConfirmations[caseId] ?? "";
+    if (approvalReason.length < 10 || confirmation.trim() !== "اعتماد تعويض تجميع الطحاوي"
+      || tahawyApprovalBusy !== null) return;
+    setTahawyApprovalBusy(caseId);
+    setTahawyApprovalFeedback(null);
+    const idempotencyKey = tahawyApprovalKeys[caseId] ?? crypto.randomUUID();
+    if (!tahawyApprovalKeys[caseId]) {
+      setTahawyApprovalKeys((current) => ({ ...current, [caseId]: idempotencyKey }));
+    }
+    try {
+      const response = await approveOwnerTahawyAggregationCompensation({
+        data: {
+          caseId, approvalReason, confirmationPhrase: "اعتماد تعويض تجميع الطحاوي", idempotencyKey,
+        },
+      });
+      if (!response.ok) {
+        setTahawyApprovalKeys((current) => {
+          const next = { ...current };
+          delete next[caseId];
+          return next;
+        });
+        setTahawyApprovalFeedback(response.message);
+        await refreshTahawyCompensationQueue();
+        return;
+      }
+      setTahawyApprovalKeys((current) => {
+        const next = { ...current };
+        delete next[caseId];
+        return next;
+      });
+      setTahawyApprovalReasons((current) => ({ ...current, [caseId]: "" }));
+      setTahawyApprovalConfirmations((current) => ({ ...current, [caseId]: "" }));
+      setTahawyApprovalFeedback(
+        response.repeated
+          ? "الاعتماد والقيد العكسي والإرجاع المرتبط مسجلة مسبقًا بالمفتاح والسبب نفسيهما."
+          : "تم تسجيل الاعتماد المستقل والقيد العكسي والإرجاع المرتبط. لم يحدث صرف أو تحويل إلى محفظة نقدية.",
+      );
+      await refreshTahawyCompensationQueue();
+    } catch {
+      // Keep the idempotency key and drafts when the response is ambiguous.
+      setTahawyApprovalFeedback("تعذر إثبات نتيجة الاعتماد. احتفظنا بمفتاح التكرار؛ حدّث القائمة قبل أي محاولة جديدة.");
+      try {
+        setTahawyCompensationQueue(await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } }));
+      } catch {
+        setTahawyCompensationQueue(null);
+      }
+    } finally {
+      setTahawyApprovalBusy(null);
     }
   }
 
@@ -120,6 +194,9 @@ function DeveloperBudgetSurplusPage() {
     void getMyBudgetSurplusCorrectionRequests()
       .then((response) => { if (active) setMyCorrectionRequests(response); })
       .catch(() => { if (active) setMyCorrectionRequests(null); });
+    void getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } })
+      .then((response) => { if (active) setTahawyCompensationQueue(response); })
+      .catch(() => { if (active) setTahawyCompensationQueue(null); });
     return () => { active = false; };
   }, []);
 
