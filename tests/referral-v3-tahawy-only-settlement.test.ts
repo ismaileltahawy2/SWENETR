@@ -64,6 +64,7 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
   db.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   db.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
   db.exec(migration("0184_tahawy_aggregation_compensation_return_ledger.sql"));
+  db.exec(migration("0263_tahawy_only_settlement_preparer_audit.sql"));
 
   db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b'),('owner-user')").run();
   db.query("INSERT INTO orders(id,status) VALUES ('order-a','fulfilled')").run();
@@ -116,6 +117,7 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
 
   const settlementId="referral-v3-tahawy-only-settlement:allocation-a";
   const plan={
+    preparedByUserId:"owner-user",
     policyVersion:"referral-channel-v3-sole-available-mechanism-transfer",
     orderId:"order-a",allocationId:"allocation-a",enrollmentId:"enrollment-a",
     evidenceSnapshotId:"evidence-a",evidenceSnapshotSha256:evidenceSha,holdId,currency:"EGP",
@@ -132,7 +134,7 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
       vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
     ) VALUES (? ,?,'enrollment-a','evidence-a','allocation-a','order-a',
       'referral-channel-v3-sole-available-mechanism-transfer','EGP','1000','0',?,? ,?,'preparing')
-  `).run(settlementId,holdId,JSON.stringify(plan),"c".repeat(64),settlementId);
+  `).run(settlementId,"owner-user",holdId,JSON.stringify(plan),"c".repeat(64),settlementId);
   db.query(`
     INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
       id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,
