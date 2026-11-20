@@ -7383,3 +7383,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added a focused source regression for acceptMerchantOrderAtomically: exact merchant ownership and pending state are required; the accepted event is conditional on the successful state transition; a missing event causes the batch guard to fail and roll back.
 - The updateOrderStatus endpoint must delegate acceptance to this helper rather than performing a separate state write.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun execution remains unverified.
+
+## Fulfilled replay reserve identity checks — 2026-11-20
+
+- Strengthened the read-only fulfilled-order replay query to require exactly one full referral reserve for non-zero referral pools and reject incorrect reserve amount, reason, status, or non-positive values.
+- Association reserve rows are capped at one per allocation and must remain positive, held-for-review, and reserved. Existing aggregate pool conservation checks remain in place.
+- Added SQL-source assertions for these reserve identity constraints.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun/D1 runtime and CI are not yet verified.
