@@ -791,7 +791,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added migration 0259: net cash and TAHAWY pool accounting now recognize a reversal only after its matching terminal `reversed` event exists and is attributed to the independent approver. An approval plus reversal row without terminal completion does not release allocation capacity or reduce the displayed net surplus. Added regression cases for both ledgers and D1 smoke assertions.
 - UI now preserves request/approval idempotency keys across ambiguous network retries, preventing a retry from silently becoming a new logical operation.
 
-- Migrations 0258 and 0259 complete the correction guard sequence: explicit no-replace immutability, followed by net accounting that recognizes only terminally completed reversals. The focused correction migration test file now contains 13 authored cases, plus 4 authored exact TAHAWY net-calculation cases; none has been run with Bun.
+- Migrations 0258 and 0259 complete the correction guard sequence: explicit no-replace immutability, followed by net accounting that recognizes only terminally completed reversals. The focused correction migration test file contained 15 authored cases, plus 4 authored exact TAHAWY net-calculation cases; none has been run with Bun.
 
 - Requester status read now exposes the reversal amount only when the matching owner-attributed terminal `reversed` event exists; an incomplete approval/reversal row remains in the approved/in-review state with no completed amount displayed.
 
