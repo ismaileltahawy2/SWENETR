@@ -971,3 +971,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Added an explicit refresh path and visible error/empty states to requester correction history so failed reads cannot look like an empty history.
 - A confirmed correction request now reports separately when the subsequent status read fails; users can refresh status without resubmitting the request.
 - Added Worker RPC harness assertions for immediate requester visibility of a pending request and isolation from other accounts. Harness execution remains pending.
+## 2026-11-20 — Correction terminal-state wording
+
+- Requester history now distinguishes a proven linked reversal from an approval whose reversal is not proven and therefore requires audit; it no longer describes the latter as routine pending completion.
