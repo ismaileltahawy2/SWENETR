@@ -108,7 +108,7 @@ No merge, rebase, cherry-pick, force-push, branch deletion, migration execution,
 
 Continue with the Phase A closure and the P0 evidence work already authorized:
 1. Update stale branch/HEAD/CI pointers in the controlling execution records while preserving historical snapshots.
-2. Finish the 38-export baseline actor/authorization and delegated helper evidence gaps; extend the same matrix to the six additional PR #78 correction exports before any integration.
+2. Finish the 38-export baseline actor/authorization and delegated helper evidence gaps; the six PR #78 correction exports are now traced in matrix section 18, with RPC execution/audit still fail-closed and evidence/identity gaps open.
 3. Continue the SIX/ISO written-use-rights request and byte-preserving official source capture; record exact failure/success evidence.
 4. Complete the remaining monetary writer/read-model/export/UI descendant inventory and exact amount transport/aggregation review.
 5. Only after those dependencies close, prepare the coordinated currency release and core architecture implementation packet for separate owner review.
@@ -123,7 +123,7 @@ A source-level comparison was performed between `docs/core-architecture-boundary
 - The reviewed core baseline contains 38 exported server functions.
 - PR #78 adds six exports: `getMyBudgetSurplusCorrectionSources`, `getBudgetSurplusCorrectionWorklist`, `requestBudgetSurplusCorrectionServer`, `decideBudgetSurplusCorrectionServer`, `executeBudgetSurplusCorrectionServer`, and `auditBudgetSurplusCorrectionServer`.
 - The PR #78 feature branch therefore contains 44 exported server functions. The six additions are not yet reconciled into the 38-export actor/resource matrix; this is an explicit G-03 evidence delta, not a claim that the matrix or authorization review is complete.
-- Static inspection confirms that the execution and audit RPCs return `execution_disabled`; the worklist is disabled. Merchant source-read/request and owner decision endpoints are present and require inclusion in the actor/resource/data-purpose review.
+- Static inspection confirms that the execution and audit RPCs return `execution_disabled`; the worklist is disabled. Section 18 of the command ownership matrix now records all six endpoint actors, resources, data purposes, write/readback behavior, tests and residual gaps. Merchant source-read/request and owner decision endpoints are source-inspected; evidence-reference provenance and owner-binding lifecycle remain open.
 - PR #78 exact head: `bebcc2e83d1d40371da1d981a9e0a2d23cdc22d8`. Its `ci/circleci: verify` status was observed as `pending`; GitHub Actions returned no associated PR workflow runs. No tests, build, migration replay or runtime acceptance are claimed by this source comparison.
 - PR #78 remains Draft/open/unmerged. This addendum does not authorize merge, migration execution, production writes, execution/audit activation, payout, deployment or public release.
 
