@@ -65,6 +65,7 @@ test("cashless compensation returns only the exact TAHAWY source pool and never 
 
 test("owner compensation queue is read-only and revalidates every pending evidence snapshot", () => {
   const handler = queueHandler();
+  expect(handler).toContain('setResponseHeader("Cache-Control","private, no-store")');
   expect(handler).toContain("canReadBudgetSurplus(actor.id,ownerId)");
   expect(handler).toContain("NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals");
   expect(handler).toContain("loadTahawyV3CompensationSource(db,row.claim_entry_id,row.beneficiary_user_id)");
