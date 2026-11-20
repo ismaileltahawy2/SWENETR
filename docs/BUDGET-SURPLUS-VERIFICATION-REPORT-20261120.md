@@ -183,3 +183,11 @@ These are authored tests, not observed runtime results.
 - Extended the focused SQLite migration fixture with two additional adversarial cases: a terminal cash reversal whose `source_entry_id` is altered after removing the immutability trigger in the in-memory test database, and the equivalent TAHAWY Association case.
 - Expected behavior: cash net retains the full original source amount; TAHAWY pool-cap logic does not release capacity. The fixture now contains 21 authored cases. These cases have not been run under Bun.
 - Test commit: `ef98e4b013c01b73405abae84a03a71fa9a8e850`.
+
+
+## Gross-source versus net-balance read-path audit — 2026-11-20
+
+- Re-inspected the commission-allocation replay/readback path and the referral-settlement preview/materialization readback. Their source-row sums are used as immutable allocation-conservation evidence; they are not presented as the current Budget Surplus net balance and must remain tied to the original allocation snapshot.
+- Re-inspected the owner-only Budget Surplus ledger endpoint. It returns original cash/TAHAWY source entries and counts separately from cash net totals and BigInt-calculated TAHAWY net totals. Cash net totals come from the completed-reversal view; TAHAWY net totals include only reversal rows matching the complete correction case snapshot and an independent approver's terminal event.
+- Re-inspected the net calculation helper and migrations 0257, 0259, and 0261. Cash corrections remain linked to their source entries and completed lifecycle; TAHAWY arithmetic remains decimal-text/BigInt based and fails closed for malformed amounts or negative net totals. No additional source-level defect was identified in the inspected paths.
+- No code or ledger data was changed in this pass. This was a GitHub source review only; it does not establish frontend rendering correctness or runtime behavior. Bun, full SQLite/D1 migration-chain, Worker/RPC, and CI runtime verification remain outstanding.
