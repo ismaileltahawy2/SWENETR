@@ -1089,3 +1089,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — TAHAWY compensation workflow bounded context
 
 - Consolidated compensation request and owner approval endpoints with their shared evidence loader in the TAHAWY API module. Legacy exports remain; linked reversal and return-entry safeguards are unchanged. Source checks passed; runtime validation remains pending.
+
+
+## 2026-11-20 — Budget Surplus correction bounded context
+
+- Consolidated correction request and owner approval commands in the Budget Surplus API module while preserving compatibility exports and linked-reversal/independent-approval safeguards. Source checks passed; runtime verification remains pending.
