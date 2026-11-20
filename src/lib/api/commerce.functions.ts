@@ -3319,6 +3319,7 @@ export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method
     reviewerUserId: z.string().trim().min(1).max(120),
     action: z.enum(["grant","revoke"]),
     reason: z.string().trim().min(10).max(1000),
+    idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
@@ -3330,30 +3331,43 @@ export const setCanonicalIdentityReviewerAuthorization = createServerFn({ method
     if (data.reviewerUserId === actor.id) {
       return { ok: false as const, message: "لا يجوز منح المسؤول صلاحية تحكيم مستقلة لنفسه." };
     }
-    const eventId = uuid();
     try {
+      const prior = await db.prepare(
+        `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
+         FROM canonical_identity_reviewer_authorization_events WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;reviewer_user_id:string;actor_admin_user_id:string;action:string;reason:string;
+      }>();
+      if (prior) {
+        const exact = prior.reviewer_user_id === data.reviewerUserId
+          && prior.actor_admin_user_id === actor.id && prior.action === data.action && prior.reason === data.reason;
+        return exact
+          ? { ok: true as const, eventId: prior.id, action: data.action, replayed: true as const }
+          : { ok: false as const, message: "مفتاح العملية مستخدم لتغيير صلاحية مختلف." };
+      }
+      const eventId = uuid();
       try {
         await db.prepare(
           `INSERT INTO canonical_identity_reviewer_authorization_events
-            (id,reviewer_user_id,actor_admin_user_id,action,reason)
-           VALUES (?,?,?,?,?)`,
-        ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason).run();
+            (id,reviewer_user_id,actor_admin_user_id,action,reason,idempotency_key)
+           VALUES (?,?,?,?,?,?)`,
+        ).bind(eventId,data.reviewerUserId,actor.id,data.action,data.reason,data.idempotencyKey).run();
       } catch {
-        // Verify by immutable event ID; a committed insert can lose its acknowledgement.
+        // A lost acknowledgement is resolved by the same caller-supplied idempotency key.
       }
       const saved = await db.prepare(
         `SELECT id,reviewer_user_id,actor_admin_user_id,action,reason
-         FROM canonical_identity_reviewer_authorization_events WHERE id=?`,
-      ).bind(eventId).first<{
+         FROM canonical_identity_reviewer_authorization_events WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
         id:string;reviewer_user_id:string;actor_admin_user_id:string;action:string;reason:string;
       }>();
-      if (!saved || saved.id !== eventId || saved.reviewer_user_id !== data.reviewerUserId
+      if (!saved || saved.reviewer_user_id !== data.reviewerUserId
           || saved.actor_admin_user_id !== actor.id || saved.action !== data.action || saved.reason !== data.reason) {
-        return { ok: false as const, message: "لم يثبت حفظ تغيير صلاحية المراجع؛ افحص سجل التفويض قبل إعادة المحاولة." };
+        return { ok: false as const, message: "لم يثبت حفظ تغيير صلاحية المراجع؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
       }
-      return { ok: true as const, eventId, action: data.action };
+      return { ok: true as const, eventId: saved.id, action: data.action, replayed: false as const };
     } catch {
-      return { ok: false as const, message: "تعذر حفظ أو تأكيد سجل تفويض المراجع من قاعدة البيانات الأساسية." };
+      return { ok: false as const, message: "تعذر تأكيد تغيير صلاحية المراجع؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
     }
   });
 
@@ -3363,6 +3377,7 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
     candidateId: z.string().trim().min(1).max(120),
     outcome: z.enum(["duplicate_confirmed","not_duplicate","insufficient_evidence"]),
     rationale: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
@@ -3381,28 +3396,39 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
       ).bind(actor.id).first<{reviewer_user_id:string}>();
       if (!authorization) return { ok: false as const, message: "حسابك غير مفوض حاليًا للتحكيم المستقل." };
 
+      const prior = await db.prepare(
+        `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
+         FROM canonical_product_identity_duplicate_adjudications WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
+        id:string;candidate_id:string;reviewer_user_id:string;outcome:string;rationale:string;
+      }>();
+      if (prior) {
+        const exact = prior.candidate_id === data.candidateId && prior.reviewer_user_id === actor.id
+          && prior.outcome === data.outcome && prior.rationale === data.rationale;
+        return exact
+          ? { ok: true as const, adjudicationId: prior.id, outcome: data.outcome, replayed: true as const }
+          : { ok: false as const, message: "مفتاح العملية مستخدم لقرار تحكيم مختلف." };
+      }
       const adjudicationId = uuid();
-      // Resolve ambiguous acknowledgements by reading the generated immutable ID
-      // from the first-primary database before reporting failure.
       try {
         await db.prepare(
           `INSERT INTO canonical_product_identity_duplicate_adjudications
-            (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)`,
-        ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale).run();
+            (id,candidate_id,reviewer_user_id,outcome,rationale,idempotency_key) VALUES (?,?,?,?,?,?)`,
+        ).bind(adjudicationId,data.candidateId,actor.id,data.outcome,data.rationale,data.idempotencyKey).run();
       } catch {
-        // Continue to exact readback; a thrown acknowledgement may follow commit.
+        // A lost acknowledgement is resolved by the same caller-supplied idempotency key.
       }
       const saved = await db.prepare(
         `SELECT id,candidate_id,reviewer_user_id,outcome,rationale
-         FROM canonical_product_identity_duplicate_adjudications WHERE id=?`,
-      ).bind(adjudicationId).first<{
+         FROM canonical_product_identity_duplicate_adjudications WHERE idempotency_key=?`,
+      ).bind(data.idempotencyKey).first<{
         id:string;candidate_id:string;reviewer_user_id:string;outcome:string;rationale:string;
       }>();
-      if (!saved || saved.id !== adjudicationId || saved.candidate_id !== data.candidateId
+      if (!saved || saved.candidate_id !== data.candidateId
           || saved.reviewer_user_id !== actor.id || saved.outcome !== data.outcome || saved.rationale !== data.rationale) {
-        return { ok: false as const, message: "لم يثبت حفظ قرار التحكيم؛ افحص سجل القرارات قبل إعادة المحاولة." };
+        return { ok: false as const, message: "لم يثبت حفظ قرار التحكيم؛ أعد المحاولة بالمفتاح نفسه فقط بعد التحقق من السجل." };
       }
-      return { ok: true as const, adjudicationId, outcome: data.outcome };
+      return { ok: true as const, adjudicationId: saved.id, outcome: data.outcome, replayed: false as const };
     } catch {
       return { ok: false as const, message: "تعذر حفظ أو تأكيد قرار التحكيم من قاعدة البيانات الأساسية." };
     }
