@@ -82,7 +82,7 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
   const sql = calls[0]?.sql ?? "";
 
   expect(sql.trimStart().startsWith("SELECT o.id")).toBe(true);
-  expect(sql).not.toMatch(/\\b(INSERT|UPDATE|DELETE|REPLACE)\\b/i);
+  expect(sql).not.toMatch(/\b(INSERT|UPDATE|DELETE|REPLACE)\b/i);
 
   for (const fragment of [
     "o.status='fulfilled'",
