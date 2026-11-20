@@ -27,6 +27,19 @@ export type AssociationHeldReserveReplayRow = {
   status: string;
 };
 
+export type AssociationReviewHoldReplayRow = {
+  order_id: string;
+  canonical_product_id: string | null;
+  amount_tahawy: string;
+  currency: string;
+  rule_version: string;
+  identity_verification_status: string | null;
+  identity_verified_at: string | null;
+  reason: string;
+  status: string;
+  idempotency_key: string;
+};
+
 /**
  * Verify that replayed Association TAHAWY, minor-unit recipients, and fractional
  * remainder records still reconcile to the immutable fulfillment allocation.
@@ -44,18 +57,39 @@ export function isAssociationRewardReplayDistributionValid(input: {
   surplusRows: readonly AssociationSurplusReplayRow[];
   minorRewardRows: readonly AssociationMinorRewardReplayRow[];
   heldReserveRows?: readonly AssociationHeldReserveReplayRow[];
+  reviewHoldRows?: readonly AssociationReviewHoldReplayRow[];
 }): boolean {
   if (!Number.isSafeInteger(input.associationPoolMinor) || input.associationPoolMinor < 0) return false;
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const heldReserveRows = input.heldReserveRows ?? [];
+  const reviewHoldRows = input.reviewHoldRows ?? [];
   const reserveAmount = heldReserveRows[0]?.amount_minor ?? -1;
-  const validHeldReserve = heldReserveRows.length === 1
+  const validHeldReserve = input.associationPoolMinor > 0
+    && heldReserveRows.length === 1
     && Number.isSafeInteger(reserveAmount)
-    && reserveAmount >= 0
+    && reserveAmount > 0
     && reserveAmount <= input.associationPoolMinor
-    && (input.associationPoolMinor === 0 ? reserveAmount === 0 : reserveAmount > 0)
     && heldReserveRows[0].reason === "held_for_review"
     && heldReserveRows[0].status === "reserved";
+  const reviewHold = reviewHoldRows[0];
+  const identitySnapshotNeedsReview = reviewHold !== undefined && (
+    input.canonicalProductId === null
+      ? reviewHold.identity_verification_status === null && reviewHold.identity_verified_at === null
+      : reviewHold.identity_verification_status !== null
+        && (reviewHold.identity_verification_status !== "verified"
+          || typeof reviewHold.identity_verified_at !== "string"
+          || reviewHold.identity_verified_at.trim().length === 0)
+  );
+  const validReviewHold = reviewHoldRows.length === 1
+    && reviewHold.order_id === input.orderId
+    && reviewHold.canonical_product_id === input.canonicalProductId
+    && reviewHold.amount_tahawy === input.associationTahawy.toString()
+    && reviewHold.currency === input.currency
+    && reviewHold.rule_version === input.ruleVersion
+    && identitySnapshotNeedsReview
+    && reviewHold.reason === "canonical_identity_needs_review"
+    && reviewHold.status === "held"
+    && reviewHold.idempotency_key === "association-tahawy-review-hold:" + input.allocationId;
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
   const validMinorRecipients = uniqueMinorBeneficiaries
     && input.canonicalProductId !== null
@@ -133,20 +167,26 @@ export function isAssociationRewardReplayDistributionValid(input: {
 
   if (input.associationTahawy === 0n) {
     return rewardRows.length === 0 && surplusRows.length === 0
-      && minorRewardRows.length === 0 && heldReserveRows.length === 0;
+      && minorRewardRows.length === 0 && heldReserveRows.length === 0
+      && reviewHoldRows.length === 0;
   }
 
   if (rewardRows.length === 0) {
     if (minorRewardRows.length === 0) {
-      if (validHeldReserve && surplusRows.length === 0) return true;
-      return heldReserveRows.length === 0
-        && expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
+      if (validReviewHold && surplusRows.length === 0) {
+        return input.associationPoolMinor === 0
+          ? heldReserveRows.length === 0
+          : validHeldReserve;
+      }
+      if (reviewHoldRows.length > 0 || heldReserveRows.length > 0) return false;
+      return expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible")
+        || expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
     }
-    if (!validMinorRecipients || heldReserveRows.length > 0) return false;
+    if (!validMinorRecipients || heldReserveRows.length > 0 || reviewHoldRows.length > 0) return false;
     return expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
   }
 
-  if (!tahawyRecipientsValid || heldReserveRows.length > 0) return false;
+  if (!tahawyRecipientsValid || heldReserveRows.length > 0 || reviewHoldRows.length > 0) return false;
   const rewardCount = BigInt(rewardRows.length);
   const expectedBase = input.associationTahawy / rewardCount;
   const expectedRemainder = input.associationTahawy % rewardCount;
