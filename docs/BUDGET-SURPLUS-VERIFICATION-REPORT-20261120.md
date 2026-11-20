@@ -110,3 +110,13 @@ These are authored tests, not observed runtime results.
 - Code commits: API status fix `8fbe24c15e79aa3d223ec047528b215e0f52c77c`; Worker/RPC regression `df5a30e98cd2bc867205f5909af84844f4420e99`. Runtime Bun/Wrangler and D1 execution remains pending.
 
 - Latest inspected API commit: `8fbe24c15e79aa3d223ec047528b215e0f52c77c`; latest Worker/RPC regression commit: `df5a30e98cd2bc867205f5909af84844f4420e99`. CircleCI `ci/circleci: verify` remained `pending` on both at the latest status check. The correction status fix is source-reviewed but not runtime-verified.
+
+
+## Cash source no-replace key alignment — 2026-11-20
+
+- Cross-checked migration 0260 against the original cash Budget Surplus table rebuild in migration 0121. The canonical cash uniqueness key is `(allocation_id, bucket_key, reason)`, not merely `(allocation_id, bucket_key)`.
+- Found that the cash no-replace trigger was broader than the actual unique key and could reject a legitimate second surplus entry for the same allocation/bucket when its reason differed.
+- Narrowed the trigger collision predicate to include `reason=NEW.reason`, preserving protection against replacement of an existing logical source row while allowing distinct documented reasons.
+- Updated the linked-corrections fixture to model the real cash unique constraint and added a regression that inserts a distinct reason into the same allocation/bucket. Existing same-reason collision assertions remain.
+- Commits: migration `490f8388f3a8c3b6783e5c1f2f1da7e48f843459`; regression fixture `8dc4546486730a46b81ca256d6284a9106ee8bbe`.
+- This is a source-reviewed fix with authored regression coverage only. Bun/D1 runtime execution and CI remain pending; no test pass is claimed.
