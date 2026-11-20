@@ -47,6 +47,10 @@ WHEN NOT EXISTS (
       WHERE r.allocation_id=a.id
     )
     AND NOT EXISTS (
+      SELECT 1 FROM association_pool_rewards r
+      WHERE r.allocation_id=a.id
+    )
+    AND NOT EXISTS (
       SELECT 1 FROM budget_surplus_tahawy_entries s
       WHERE s.allocation_id=a.id AND s.component_key='association'
     )
@@ -81,4 +85,37 @@ CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_review_hold_no_delete
 BEFORE DELETE ON association_tahawy_review_holds
 BEGIN
   SELECT RAISE(ABORT, 'Association TAHAWY review hold evidence cannot be deleted');
+END;
+
+-- Enforce mutual exclusion in the reverse write order as well. A review hold
+-- must never coexist with a reward or an Association TAHAWY surplus disposition.
+CREATE TRIGGER IF NOT EXISTS trg_association_pool_reward_no_review_hold
+BEFORE INSERT ON association_pool_rewards
+WHEN EXISTS (
+  SELECT 1 FROM association_tahawy_review_holds h
+  WHERE h.allocation_id=NEW.allocation_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association minor reward cannot coexist with a TAHAWY identity review hold');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_reward_no_review_hold
+BEFORE INSERT ON association_reward_tahawy
+WHEN EXISTS (
+  SELECT 1 FROM association_tahawy_review_holds h
+  WHERE h.allocation_id=NEW.allocation_id
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association TAHAWY reward cannot coexist with an identity review hold');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_surplus_no_review_hold
+BEFORE INSERT ON budget_surplus_tahawy_entries
+WHEN NEW.component_key='association'
+ AND EXISTS (
+   SELECT 1 FROM association_tahawy_review_holds h
+   WHERE h.allocation_id=NEW.allocation_id
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'Association TAHAWY surplus cannot coexist with an identity review hold');
 END;
