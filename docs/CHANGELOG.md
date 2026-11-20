@@ -1003,3 +1003,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Order placement context
 
 - Added the order API boundary for order placement, preserving the legacy commerce export and existing handler logic. Shared hexadecimal request hashing now resides in request-security infrastructure.
+
+## 2026-11-20 — Notification context
+
+- Added a notification API module for the signed-in user's notification feed and read acknowledgement, retaining legacy commerce exports.
