@@ -1027,3 +1027,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added dedicated API modules for Budget Surplus audit/read operations and TAHAWY aggregation ledger status.
 - Kept prior commerce API export names intact for compatibility.
+
+## 2026-11-20 — Commission API boundary
+
+- Added a dedicated commission API module for the owner-only historical rate restatement preview, retaining its read-only and fail-closed behavior.
