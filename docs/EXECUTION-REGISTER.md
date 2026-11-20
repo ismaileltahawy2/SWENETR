@@ -7197,3 +7197,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The handler remains read-only: no allocation mutation, reserve release, collection, payout, or settlement is performed.
 - The old `commerce.functions.ts` export name remains available.
 - Classification: CODED / NOT TESTED.
+
+
+## 2026-11-20 — Public statistics bounded-context extraction
+
+- Status: CODED / NOT TESTED.
+- `getPublicStats` now lives in `src/lib/api/public-stats.functions.ts`; the legacy `commerce.functions.ts` export remains as a compatibility façade.
+- The endpoint remains read-only and returns aggregate counts only. No financial, referral, identity, or order-state behavior changed.
+- Required validation still outstanding: TypeScript, Bun tests, and authenticated Worker/D1 runtime execution. Do not treat source inspection as runtime acceptance.
