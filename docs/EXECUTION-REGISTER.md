@@ -7154,3 +7154,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved the original order placement handler body and its idempotency, rate-limit, buyer commission snapshot, and stockout route snapshot controls.
 - Settlement/fulfillment status mutation remains in the commerce orchestration façade pending explicit finance/referral/association command ownership.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Notification API boundary
+
+- Extracted authenticated notification listing and read acknowledgement into `src/lib/api/notification.functions.ts`, preserving commerce compatibility exports.
+- Preserved user scoping and the existing read update behavior.
+- Classification: CODED / NOT TESTED.
