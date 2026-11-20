@@ -7541,3 +7541,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a statement-plan regression requiring the nonblank timestamp predicate in all generated reward statements.
 - [ ] Await CI and run the focused SQLite suite; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
+
+## 2026-11-20 — Isolated SQLite verification of Association eligibility triggers
+
+- [x] Executed an isolated in-memory SQLite simulation of the two database trigger paths with valid eligibility and nine invalid variants: NULL/blank verification timestamp, suspended membership, stockout, inactive/deleted listing, fewer than three fulfilled exact-product sales, unfulfilled order, and seller self-beneficiary.
+- [x] Both minor-unit and TAHAWY paths accepted the valid case and rejected every invalid case in the isolated simulation.
+- [ ] This is not a substitute for the repository Bun migration suite or populated D1 integration tests; those remain unverified and CI must be inspected separately.
+- **Status:** ISOLATED SQLITE TRIGGER SIMULATION PASSED / PROJECT RUNTIME NOT VERIFIED.
