@@ -194,3 +194,17 @@ This is an **inventory/source-inspection milestone only**, not authorization clo
 The AI approval endpoint and global approval/audit views are bound to the configured admin ID, but the current capability registry remains read/prepare-only and all capabilities are disabled for execution. Approval evidence does not enable dispatch. Service-principal schema does not yet provide authenticated agent identity.
 
 **State:** baseline export inventory CODED/source-inspected; G-03 authorization closure IN PROGRESS; endpoint-level tests NOT VERIFIED; D1 runtime acceptance NOT VERIFIED; CI exact-head PENDING as last observed. No tests/build/migration replay or runtime acceptance is claimed.
+
+## 16. G-03 helper trace — referral authority and test-source reconciliation (2026-11-20)
+
+The command ownership matrix section 25 now traces the held referral reserve helper chain from source eligibility through merchant-only ancestry resolution, stockout route snapshot validation, deterministic tree/horizontal distribution, held destination creation and exact readback.
+
+The trace confirms at source level that:
+- Customer ancestry is not loaded into the vertical referral beneficiary set; resolved ancestry accounts must be merchants.
+- Horizontal beneficiaries are source merchants in the exact fulfilled route snapshot; the terminal executor is excluded unless it was a source on an earlier hop. Sales threshold and three-per-restock-epoch entitlement checks are performed from persisted route/order facts.
+- Settlement requires a server-authenticated merchant actor who owns the fulfilled order. No client financial facts are accepted. The D1 batch creates held rewards, evidence, surplus remainders, reclassification and audit; it does not pay beneficiaries.
+- The SQLite/Bun test source contains replay, race, lost-acknowledgement, rollback, actor rejection, customer-ancestry exclusion, payout-disabled and conservation scenarios. The suite was not run in this work session.
+
+Additional G-03 blockers recorded: owner/admin protected binding lifecycle is not evidenced; public-message inbox read/review was not found and master-plan evidence says it is not implemented; merchant dashboard wildcard order projection still includes contact fields; TAHAWY claim role check remains defense-in-depth work.
+
+**State:** 38/38 baseline exports inventoried; referral-settlement helper chain source-traced; G-03 closure still IN PROGRESS; tests NOT RUN; migration replay/runtime acceptance NOT VERIFIED; exact-head CI remains unverified/pending as last observed. No financial release, payout, merge or deployment.
