@@ -2,7 +2,7 @@
 
 **Decision:** Owner-approved on 2026-11-19  
 **Implementation checkpoint:** 2026-11-20  
-**Status:** Schema, database guards, merchant request and owner decision server workflows, and owner read-model integration authored; accounting execution, independent audit server workflows and UI integration remain unimplemented or unverified  
+**Status:** Schema, database guards, merchant request and owner decision server workflows, owner read-model integration, merchant request UI and owner decision UI authored; accounting execution and independent audit server workflows remain unimplemented or unverified  
 **Branch:** `feat/budget-surplus-linked-corrections-20261120`
 
 ## 1. Approved policy
@@ -37,7 +37,7 @@ The first-primary server workflow now supports:
 - Approval/rejection only by the configured owner identity through `SWENETR_OWNER_USER_ID` and `canReadBudgetSurplus`.
 - Atomic approval evidence plus request-state transition, with exact readback after a potentially lost D1 acknowledgement.
 
-These operations create a request and record a decision only. They do not create a reversing entry or change the balance.
+The merchant workspace now lists eligible source entries and submits evidence-backed requests without accepting client-supplied amounts. The private owner control center displays request/approval/execution/audit lineage, presents gross/reversal/net totals separately, and allows the owner to approve or reject pending requests. These operations create a request and record a decision only. They do not create a reversing entry or change the balance.
 
 ## 4. Controls that remain application responsibilities
 
@@ -70,4 +70,4 @@ The `getOwnerBudgetSurplusLedger` server read now exposes correction links and t
 
 ## 7. Explicit non-authorization
 
-This branch adds schema, tests, merchant request and owner decision endpoints, and owner read-model exposure. It does not add accounting execution or independent audit endpoints or UI controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
+This branch adds schema, tests, merchant request and owner decision endpoints, and owner read-model exposure. It does not add accounting execution or independent audit endpoints or controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
