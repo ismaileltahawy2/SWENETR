@@ -25,3 +25,10 @@ test("historical settlements with unrecoverable preparer identity remain auditab
   expect(loader).not.toContain("settlement_prepared_by_user_id !==");
   expect(loader).not.toContain("!row.settlement_prepared_by_user_id");
 });
+
+
+test("cashless compensation evidence keeps settlement, hold, and hold-line as distinct snapshot facts", () => {
+  const loader = compensationSourceLoader();
+  expect(loader).toContain("preparedByUserId:row.settlement_prepared_by_user_id,\n    },\n    hold:{");
+  expect(loader).toContain("holdLine:{");
+});
