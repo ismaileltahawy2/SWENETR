@@ -31,8 +31,7 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(cancellation).toContain("cancellation_guard");
   });
 
-  test("local D1 RPC harness proves cancellation rollback when its audit insert aborts", async () => {
-    const { readFileSync } = await import("node:fs");
+  test("local D1 RPC harness proves cancellation rollback when its audit insert aborts", () => {
     const harness = readFileSync(new URL("../scripts/test-http-rpc-security.mjs", import.meta.url), "utf8");
     expect(harness).toContain("rpc_force_cancellation_event_failure");
     expect(harness).toContain("rpc-order-cancel-event-failure");
