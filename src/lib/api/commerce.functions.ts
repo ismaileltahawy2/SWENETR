@@ -1852,7 +1852,13 @@ export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POS
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
-    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    const env = bindings();
+    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
+    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
+    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
+    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
+      return { ok: false as const, reason: "forbidden" as const };
+    }
     return decideBudgetSurplusCorrection(db, actor, ownerId, data);
   });
 
@@ -1869,7 +1875,13 @@ export const executeBudgetSurplusCorrectionServer = createServerFn({ method: "PO
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
-    const executorId = bindings().SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
+    const env = bindings();
+    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
+    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
+    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
+    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
+      return { ok: false as const, reason: "forbidden" as const };
+    }
     return executeBudgetSurplusCorrection(db, actor, executorId, data.requestId, data.idempotencyKey);
   });
 
@@ -1887,7 +1899,13 @@ export const auditBudgetSurplusCorrectionServer = createServerFn({ method: "POST
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
-    const auditorId = bindings().SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
+    const env = bindings();
+    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
+    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
+    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
+    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
+      return { ok: false as const, reason: "forbidden" as const };
+    }
     return auditBudgetSurplusCorrection(db, actor, auditorId, data);
   });
 
