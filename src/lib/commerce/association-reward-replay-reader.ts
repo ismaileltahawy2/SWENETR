@@ -2,6 +2,7 @@ import type {
   AssociationRewardReplayRow,
   AssociationSurplusReplayRow,
   AssociationMinorRewardReplayRow,
+  AssociationHeldReserveReplayRow,
 } from "./association-reward-replay-validator";
 
 export type AssociationRewardReplayReader = {
@@ -15,6 +16,7 @@ export type AssociationRewardReplayReader = {
 const ASSOCIATION_TAHAWY_REWARDS_SQL = "SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
 const ASSOCIATION_TAHAWY_SURPLUS_SQL = "SELECT amount_tahawy,currency,reason,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'";
 const ASSOCIATION_MINOR_REWARDS_SQL = "SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
+const ASSOCIATION_HELD_RESERVE_SQL = "SELECT amount_minor,reason,status FROM commission_reserves WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='association'";
 
 /** Read the three Association ledger views together for completed-order replay verification. */
 export async function loadAssociationRewardReplayRows(
@@ -24,15 +26,18 @@ export async function loadAssociationRewardReplayRows(
   rewardRows: AssociationRewardReplayRow[];
   surplusRows: AssociationSurplusReplayRow[];
   minorRewardRows: AssociationMinorRewardReplayRow[];
+  heldReserveRows: AssociationHeldReserveReplayRow[];
 }> {
-  const [rewards, surplus, minorRewards] = await Promise.all([
+  const [rewards, surplus, minorRewards, heldReserves] = await Promise.all([
     db.prepare(ASSOCIATION_TAHAWY_REWARDS_SQL).bind(orderId).all<AssociationRewardReplayRow>(),
     db.prepare(ASSOCIATION_TAHAWY_SURPLUS_SQL).bind(orderId).all<AssociationSurplusReplayRow>(),
     db.prepare(ASSOCIATION_MINOR_REWARDS_SQL).bind(orderId).all<AssociationMinorRewardReplayRow>(),
+    db.prepare(ASSOCIATION_HELD_RESERVE_SQL).bind(orderId).all<AssociationHeldReserveReplayRow>(),
   ]);
   return {
     rewardRows: rewards.results ?? [],
     surplusRows: surplus.results ?? [],
     minorRewardRows: minorRewards.results ?? [],
+    heldReserveRows: heldReserves.results ?? [],
   };
 }
