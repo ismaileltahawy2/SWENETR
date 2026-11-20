@@ -27,7 +27,7 @@ import { type RegistrationTreeRuleVersion } from "../commerce/registration-refer
 import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V2 } from "../commerce/referral-channel-allocation";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
-import { loadReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-loader";
+import { prepareReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-preparer";
 
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
@@ -229,26 +229,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       );
       const { baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
-      let referralV2FulfillmentEvidence: Awaited<ReturnType<typeof buildReferralV2FulfillmentEvidencePlan>> | null = null;
-      if (!referralV3FulfillmentEnabled
-        && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
-        if (!order.customer_user_id) {
-          return { ok:false as const, message:"لا يمكن تثبيت لقطة الإحالة الرأسية لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
-        }
-        referralV2FulfillmentEvidence = await loadReferralV2FulfillmentEvidence(
-          db, {
-            orderId: order.id,
-            allocationId,
-            merchantId: user.id,
-            customerId: order.customer_user_id,
-            actorId: user.id,
-            treeRuleVersion: order.referral_tree_rule_version,
-          },
-        );
-        if (!referralV2FulfillmentEvidence) {
-          return { ok:false as const, message:"تعذر تثبيت أدلة مساري الإحالة الرأسية وحارس ثباتها وقت إتمام الطلب؛ أوقفنا العملية دون إنشاء قيود مالية." };
-        }
+      const referralV2Preparation = await prepareReferralV2FulfillmentEvidence({
+        db: db as never,
+        enabled: !referralV3FulfillmentEnabled,
+        policyVersion: order.referral_distribution_policy_version,
+        orderId: order.id,
+        allocationId,
+        merchantId: user.id,
+        customerId: order.customer_user_id,
+        treeRuleVersion: order.referral_tree_rule_version,
+      });
+      if (!referralV2Preparation.ok) {
+        return { ok:false as const, message:referralV2Preparation.message };
       }
+      const referralV2FulfillmentEvidence = referralV2Preparation.evidence;
       const v3Preparation = await prepareReferralV3FulfillmentAllocation({
         db: db as never,
         enabled: referralV3FulfillmentEnabled,
