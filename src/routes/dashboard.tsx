@@ -189,10 +189,16 @@ function DashboardPage() {
       return;
     }
     const requestIdentity = JSON.stringify([productId, quantity]);
+    const storageKey = `sw-enetr:product-restock:${requestIdentity}`;
     let idempotencyKey = restockIdempotencyKeys.current.get(requestIdentity);
     if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      restockIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      restockIdempotencyKeys.current.set(requestIdentity,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
     }
     setBusy(true);
     setMessage("");
@@ -202,6 +208,7 @@ function DashboardPage() {
       });
       if (result.ok) {
         restockIdempotencyKeys.current.delete(requestIdentity);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
         setRestockQuantities((items) => ({ ...items, [productId]: "" }));
         setMessage(result.repeated
           ? "تم التحقق من إضافة المخزون السابقة دون تكرارها."
