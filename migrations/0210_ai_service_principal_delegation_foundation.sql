@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS ai_delegation_grants (
   parent_grant_id TEXT REFERENCES ai_delegation_grants(grant_id),
   parent_task_id TEXT NOT NULL REFERENCES ai_task_runs(task_id),
   child_task_id TEXT NOT NULL UNIQUE REFERENCES ai_task_runs(task_id),
+  issuer_kind TEXT NOT NULL CHECK (issuer_kind IN ('human','agent')),
+  issuer_id TEXT NOT NULL CHECK (length(trim(issuer_id)) BETWEEN 1 AND 128),
   subject_principal_id TEXT NOT NULL REFERENCES ai_service_principals(principal_id),
   capability_ids_json TEXT NOT NULL CHECK (json_valid(capability_ids_json) AND json_type(capability_ids_json)='array'),
   resource_scope_json TEXT NOT NULL CHECK (json_valid(resource_scope_json) AND json_type(resource_scope_json)='array'),
@@ -179,13 +181,27 @@ WHEN NOT EXISTS (
     AND child.tenant_id=NEW.tenant_id
     AND child.principal_kind='agent'
     AND child.principal_id=principal.principal_id
+    AND json(NEW.capability_ids_json)=json(json_extract(child.envelope_json,'$.capabilityIds'))
+    AND json(NEW.resource_scope_json)=json(json_extract(child.envelope_json,'$.resourceScope'))
+    AND json_extract(child.envelope_json,'$.policyVersion')=NEW.policy_version
+    AND ((NEW.parent_grant_id IS NULL AND parent.principal_kind='human'
+          AND NEW.issuer_kind='human' AND NEW.issuer_id=parent.principal_id)
+      OR (NEW.parent_grant_id IS NOT NULL AND NEW.issuer_kind='agent'
+          AND EXISTS (SELECT 1 FROM ai_delegation_grants issuing_parent
+            WHERE issuing_parent.grant_id=NEW.parent_grant_id
+              AND issuing_parent.subject_principal_id=NEW.issuer_id)))
     AND child.mode=NEW.mode
     AND principal.tenant_id=NEW.tenant_id
     AND status.sequence=(SELECT MAX(s.sequence) FROM ai_service_principal_status_events s WHERE s.principal_id=principal.principal_id)
     AND status.status='active'
     AND julianday(NEW.issued_at)>=julianday(parent.created_at)
     AND julianday(NEW.expires_at)<=julianday(json_extract(parent.envelope_json,'$.expiresAt'))
-    AND (parent.principal_kind='human' OR NEW.parent_grant_id IS NOT NULL)
+    AND (NEW.parent_grant_id IS NOT NULL OR (
+      NOT EXISTS (SELECT 1 FROM json_each(NEW.capability_ids_json) requested
+        WHERE NOT EXISTS (SELECT 1 FROM json_each(json_extract(parent.envelope_json,'$.capabilityIds')) allowed WHERE allowed.value=requested.value))
+      AND NOT EXISTS (SELECT 1 FROM json_each(NEW.resource_scope_json) requested
+        WHERE NOT EXISTS (SELECT 1 FROM json_each(json_extract(parent.envelope_json,'$.resourceScope')) allowed WHERE json(allowed.value)=json(requested.value)))
+    ))
 )
 BEGIN
   SELECT RAISE(ABORT, 'delegation grant must bind the exact active parent, child and service principal');
