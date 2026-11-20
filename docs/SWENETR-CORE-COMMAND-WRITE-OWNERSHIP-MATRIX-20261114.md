@@ -1071,3 +1071,8 @@ Case-state projection now exposes a disposition only when its `adjudication_id` 
 ## 49. Confirmed duplicate listing admission boundary
 
 Migration `0219` blocks NEW product insertion and identity reassignment to either side of a pair whose latest adjudication is `duplicate_confirmed`. Existing listings, orders, routes, commission entries, and snapshots are not rewritten or disabled. Admin impact queue reports the admission state for both identities. This is not a merge and has no automatic release. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+### 49.1 Migration-chain integration coverage
+
+`tests/schema.test.ts` now includes a real SQLite migration-chain scenario for confirmed duplicate hold, preservation of pre-existing offers, and release after a later independent `not_duplicate` adjudication. Authored, NOT EXECUTED.
