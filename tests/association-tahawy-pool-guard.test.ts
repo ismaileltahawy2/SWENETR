@@ -238,7 +238,7 @@ describe("TAHAWY Association pool context guard", () => {
     expect(() => insertAssociationReward("100", "suspended-membership-tahawy"))
       .toThrow(/complete timestamped canonical eligibility/);
 
-    expect(() => db.query(\`
+    expect(() => db.query(`
       INSERT INTO association_pool_rewards (
         id, allocation_id, order_id, merchant_id, matched_product_id,
         amount_minor, currency, status, eligibility_snapshot
@@ -246,7 +246,7 @@ describe("TAHAWY Association pool context guard", () => {
         'suspended-membership-minor', 'association-allocation', 'association-order',
         'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
       )
-    \`).run()).toThrow(/complete timestamped canonical eligibility/);
+    `).run()).toThrow(/complete timestamped canonical eligibility/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
