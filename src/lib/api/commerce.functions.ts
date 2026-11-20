@@ -3221,3 +3221,61 @@ export const getCanonicalProductIdentityLifecycle = createServerFn({ method: "GE
     return { ok: false as const, message: "تعذر قراءة سجل دورة حياة الهويات من قاعدة البيانات الأساسية." };
   }
 });
+
+
+/**
+ * Records a reviewer-supplied suspicion that two canonical identities may
+ * describe the same specification. Evidence only: no merge or reassignment.
+ */
+export const submitCanonicalIdentityDuplicateCandidate = createServerFn({ method: "POST" })
+  .validator(z.object({
+    firstIdentityId: z.string().trim().min(1).max(120),
+    secondIdentityId: z.string().trim().min(1).max(120),
+    reason: z.string().trim().min(10).max(1000),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+    if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+      return { ok: false as const, message: "تسجيل الاشتباه في تكرار الهوية متاح للمراجع المخوّل فقط." };
+    }
+    if (data.firstIdentityId === data.secondIdentityId) {
+      return { ok: false as const, message: "يجب اختيار هويتين مختلفتين." };
+    }
+
+    const [identityA, identityB] = [data.firstIdentityId, data.secondIdentityId].sort();
+    const candidateId = uuid();
+    try {
+      await db.prepare(
+        `INSERT INTO canonical_product_identity_duplicate_candidates
+          (id,identity_a_id,identity_b_id,submitted_by_user_id,reason)
+         SELECT ?,?,?,?,?
+         WHERE EXISTS (SELECT 1 FROM canonical_product_identities WHERE id=?)
+           AND EXISTS (SELECT 1 FROM canonical_product_identities WHERE id=?)
+         ON CONFLICT(identity_a_id,identity_b_id) DO NOTHING`,
+      ).bind(candidateId,identityA,identityB,actor.id,data.reason,identityA,identityB).run();
+    } catch {
+      return { ok: false as const, message: "تعذر تسجيل دليل الاشتباه في قاعدة البيانات الأساسية." };
+    }
+
+    try {
+      const saved = await db.prepare(
+        `SELECT id,identity_a_id,identity_b_id,submitted_by_user_id,reason
+         FROM canonical_product_identity_duplicate_candidates
+         WHERE identity_a_id=? AND identity_b_id=? LIMIT 1`,
+      ).bind(identityA,identityB).first<{
+        id:string;identity_a_id:string;identity_b_id:string;
+        submitted_by_user_id:string;reason:string;
+      }>();
+      if (!saved || saved.identity_a_id !== identityA || saved.identity_b_id !== identityB) {
+        return { ok: false as const, message: "لم يثبت حفظ دليل الاشتباه؛ راجع سجل المراجعة قبل إعادة المحاولة." };
+      }
+      if (saved.submitted_by_user_id !== actor.id || saved.reason !== data.reason) {
+        return { ok: false as const, message: "يوجد سجل سابق لهذا الزوج من الهويات؛ لم يتم استبدال الدليل الأصلي." };
+      }
+      return { ok: true as const, candidateId: saved.id, message: "تم تسجيل الاشتباه للمراجعة فقط؛ لم يحدث دمج أو تغيير في المنتجات والطلبات." };
+    } catch {
+      return { ok: false as const, message: "تعذر تأكيد سجل الاشتباه من قاعدة البيانات الأساسية." };
+    }
+  });
