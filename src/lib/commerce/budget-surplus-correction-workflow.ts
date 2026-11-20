@@ -40,7 +40,7 @@ function sameRequest(
     && row.requester_user_id === actor.id
     && row.original_entry_id === input.originalEntryId
     && row.reason_code === input.reasonCode.trim()
-    && row.reason_text === input.reasonText
+    && row.reason_text === input.reasonText.trim()
     && row.evidence_refs_json === JSON.stringify(input.evidenceRefs)
     && row.idempotency_key === input.idempotencyKey;
 }
@@ -83,7 +83,7 @@ export async function requestBudgetSurplusCorrection(
     return { ok: false, reason: "source_not_eligible" };
   }
 
-  const evidenceRefsJson = JSON.stringify(input.evidenceRefs);
+  const evidenceRefsJson = JSON.stringify(input.evidenceRefs.map((ref) => ref.trim()));
   let existing: {
     id: string; original_entry_id: string; requester_user_id: string; reason_code: string;
     reason_text: string; evidence_refs_json: string; idempotency_key: string;
@@ -163,17 +163,26 @@ export async function decideBudgetSurplusCorrection(
     return { ok: false, reason: "request_not_pending" };
   }
 
-  const current = await db.prepare(
-    `SELECT r.id,r.requester_user_id,r.status,a.id AS approval_id,
-            a.approver_user_id,a.decision,a.decision_reason,a.idempotency_key AS approval_idempotency_key
-     FROM budget_surplus_correction_requests r
-     LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
-     WHERE r.id=? LIMIT 1`,
-  ).bind(input.requestId).first<{
+  let current: {
     id: string; requester_user_id: string; status: "pending" | "approved" | "rejected";
     approval_id: string | null; approver_user_id: string | null; decision: "approved" | "rejected" | null;
     decision_reason: string | null; approval_idempotency_key: string | null;
-  }>();
+  } | null;
+  try {
+    current = await db.prepare(
+      `SELECT r.id,r.requester_user_id,r.status,a.id AS approval_id,
+              a.approver_user_id,a.decision,a.decision_reason,a.idempotency_key AS approval_idempotency_key
+       FROM budget_surplus_correction_requests r
+       LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(input.requestId).first<{
+      id: string; requester_user_id: string; status: "pending" | "approved" | "rejected";
+      approval_id: string | null; approver_user_id: string | null; decision: "approved" | "rejected" | null;
+      decision_reason: string | null; approval_idempotency_key: string | null;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
   if (!current) return { ok: false, reason: "request_not_pending" };
   if (current.requester_user_id === actor.id) return { ok: false, reason: "self_approval" };
   if (current.approval_id) {
@@ -208,16 +217,24 @@ export async function decideBudgetSurplusCorrection(
     // distinguishes a committed retry from a conflicting or partial state.
   }
 
-  const readback = await db.prepare(
-    `SELECT r.id,r.status,a.id AS approval_id,a.approver_user_id,
-            a.decision,a.decision_reason,a.idempotency_key
-     FROM budget_surplus_correction_requests r
-     JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
-     WHERE r.id=? LIMIT 1`,
-  ).bind(input.requestId).first<{
+  let readback: {
     id: string; status: string; approval_id: string; approver_user_id: string;
     decision: string; decision_reason: string; idempotency_key: string;
-  }>();
+  } | null;
+  try {
+    readback = await db.prepare(
+      `SELECT r.id,r.status,a.id AS approval_id,a.approver_user_id,
+              a.decision,a.decision_reason,a.idempotency_key
+       FROM budget_surplus_correction_requests r
+       JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(input.requestId).first<{
+      id: string; status: string; approval_id: string; approver_user_id: string;
+      decision: string; decision_reason: string; idempotency_key: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
   if (readback && readback.status === input.decision
     && readback.approval_id === approvalId
     && readback.approver_user_id === actor.id
@@ -227,16 +244,24 @@ export async function decideBudgetSurplusCorrection(
     return { ok: true, repeated: !batchAcknowledged, requestId: current.id, approvalId, decision: input.decision };
   }
 
-  const recovered = await db.prepare(
-    `SELECT r.id,r.status,a.id AS approval_id,a.approver_user_id,
-            a.decision,a.decision_reason,a.idempotency_key
-     FROM budget_surplus_correction_requests r
-     JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
-     WHERE r.id=? LIMIT 1`,
-  ).bind(input.requestId).first<{
+  let recovered: {
     id: string; status: string; approval_id: string; approver_user_id: string;
     decision: string; decision_reason: string; idempotency_key: string;
-  }>();
+  } | null;
+  try {
+    recovered = await db.prepare(
+      `SELECT r.id,r.status,a.id AS approval_id,a.approver_user_id,
+              a.decision,a.decision_reason,a.idempotency_key
+       FROM budget_surplus_correction_requests r
+       JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(input.requestId).first<{
+      id: string; status: string; approval_id: string; approver_user_id: string;
+      decision: string; decision_reason: string; idempotency_key: string;
+    }>();
+  } catch {
+    return { ok: false, reason: "unverified" };
+  }
   if (recovered && recovered.status === input.decision
     && recovered.approver_user_id === actor.id
     && recovered.decision === input.decision
