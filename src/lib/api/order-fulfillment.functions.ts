@@ -189,6 +189,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
           commissionRuleVersion: expected.ruleVersion,
           referralChannelRuleVersion: replayAllocation.referral_channel_rule_version,
+          referralTreeRuleVersion: order.referral_tree_rule_version,
+          referralDistributionPolicyVersion: order.referral_distribution_policy_version,
           commissionTahawy: expectedTahawy.commissionTahawy.toString(),
           projectTahawy: expectedTahawy.projectTahawy.toString(),
           referralTreeTahawy: expectedTahawy.referralTreeTahawy.toString(),
