@@ -1051,3 +1051,8 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 ## 45. Unified duplicate-case workflow projection
 
 The duplicate impact queue now includes the latest separate disposition and aggregate counts for pending adjudication, pending disposition, and separate-migration referrals. It remains first-primary, reviewer-authorized, bounded to 100 rows, and excludes customer contact/address PII. Read model only; no mutation of identity or commerce records. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 46. Duplicate disposition idempotency
+
+A unique index enforces one immutable disposition per adjudication. API retries resolve through exact first-primary readback; identical retries are idempotent, while conflicting payloads cannot overwrite the original record. Changed disposition requires a new adjudication. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
