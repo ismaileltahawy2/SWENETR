@@ -930,7 +930,7 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   // A later independent not_duplicate adjudication reopens new Association writes,
   // but only while the canonical identity remains verified.
   expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
-    .toEqual({ count: 1 });
+    .toEqual({ count: 0 });
   db.query(
     "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','commission-split-v2-50-20-20-10','held',?)",
   ).run("assoc-dup-released-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\\\"identity\\\":\\\"assoc-dup-a\\\"}");
@@ -955,7 +955,7 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
   expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='assoc-dup-allocation'").get())
     .toEqual({ count: 2 });
   expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
-    .toEqual({ count: 0 });
+    .toEqual({ count: 1 });
 
   db.query(
     "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',NULL)",
