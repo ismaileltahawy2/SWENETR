@@ -6,7 +6,7 @@ import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, dist
 import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
-import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection } from "../commerce/budget-surplus-correction-workflow";
+import { requestBudgetSurplusCorrection, decideBudgetSurplusCorrection, executeBudgetSurplusCorrection, auditBudgetSurplusCorrection } from "../commerce/budget-surplus-correction-workflow";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
@@ -1784,6 +1784,41 @@ export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POS
     const actor = await currentUser(db);
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     return decideBudgetSurplusCorrection(db, actor, ownerId, data);
+  });
+
+/**
+ * Execute the approved reversing entry through the dedicated accounting
+ * principal. This creates an immutable correction fact; it does not affect
+ * the effective balance until the separate audit is verified.
+ */
+export const executeBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    requestId: z.string().trim().min(1).max(128),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const executorId = bindings().SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
+    return executeBudgetSurplusCorrection(db, actor, executorId, data.requestId, data.idempotencyKey);
+  });
+
+/**
+ * Record the independent audit decision. Only a verified decision offsets
+ * the original entry in the effective Budget Surplus view.
+ */
+export const auditBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
+  .validator(z.object({
+    correctionEntryId: z.string().trim().min(1).max(128),
+    decision: z.enum(["verified", "exception"]),
+    auditReason: z.string().trim().min(10).max(2000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    const auditorId = bindings().SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
+    return auditBudgetSurplusCorrection(db, actor, auditorId, data);
   });
 
 /**
