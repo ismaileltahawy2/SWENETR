@@ -50,5 +50,5 @@ export function buildCommissionFulfillmentPlan(
     ),
   };
 
-  return { commissionMinor, allocation, tahawyAllocation };
+  return { commissionMinor, baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation };
 }
