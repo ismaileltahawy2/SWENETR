@@ -290,3 +290,10 @@ These are authored tests, not observed runtime results.
 - No business policy, commission, referral weighting, historical snapshot, database schema, or hosted data was intentionally changed.
 
 **Evidence classification:** source-level extraction and compatibility checks completed; TypeScript/Bun tests/build/Worker/D1 runtime are **NOT RUN**. This is CODED, not TESTED.
+
+## Inventory context extraction — 2026-11-20
+
+- Moved `restockMerchantProduct` into `src/lib/api/inventory.functions.ts`; the commerce module retains a named compatibility re-export.
+- Preserved merchant-only authorization, ownership and active-product checks, safe stock arithmetic, exact idempotency-key replay matching, conditional stock update, event append, concurrent-winner resolution and failure readback.
+- The operation remains one atomic D1 batch for stock mutation plus restock evidence. No inventory rows were changed.
+- Source-level extraction only; no Bun, TypeScript, Worker or D1 runtime test was run.
