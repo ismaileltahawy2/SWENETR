@@ -7205,3 +7205,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - `getPublicStats` now lives in `src/lib/api/public-stats.functions.ts`; the legacy `commerce.functions.ts` export remains as a compatibility façade.
 - The endpoint remains read-only and returns aggregate counts only. No financial, referral, identity, or order-state behavior changed.
 - Required validation still outstanding: TypeScript, Bun tests, and authenticated Worker/D1 runtime execution. Do not treat source inspection as runtime acceptance.
+
+
+## 2026-11-20 — Order cancellation command boundary
+
+- Status: CODED / NOT TESTED.
+- Extracted the atomic merchant cancellation batch to `order-cancellation.functions.ts` and delegated from the existing `updateOrderStatus` compatibility endpoint.
+- The order state guard, stock restoration, order audit event, route-session cancellation, route audit event, and fail-closed batch sentinel remain in one D1 batch. Fulfillment and commission/referral settlement remain in the orchestrator pending separate domain commands and explicit atomicity proofs.
+- No policy, schema, migration, or financial state changed. TypeScript/Bun and authenticated Worker/D1 runtime validation remain open.
