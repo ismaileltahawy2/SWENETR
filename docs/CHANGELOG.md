@@ -1161,3 +1161,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Added read-only view `tahawy_only_claim_referral_reserve_conflicts` to surface legacy TAHAWY-only claims that coexist with referral reserves. Historical rows are not silently rewritten; remediation requires inspection of the exact production evidence.
 - Added a regression that seeds a pre-migration conflicting row and verifies the diagnostic view reports the claim and reserve identities.
+
+- Isolated SQLite recheck of the current 0265 trigger/view SQL passed 4/4 live cases: reserve-first rejection, cashless claim acceptance, late reserve insert rejection, and reserve reclassification rejection. The legacy-conflict diagnostic view returned the expected claim/reserve pair. This is not a full migration-chain or Bun test run.
