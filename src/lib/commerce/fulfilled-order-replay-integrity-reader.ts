@@ -57,7 +57,7 @@ const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = `
             AND a.association_share_tahawy=?
             AND a.tahawy_rule_version=?
             AND (SELECT COUNT(*) FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='referral')=CASE WHEN a.referral_share_minor>0 THEN 1 ELSE 0 END
-            AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='referral' AND (cr.amount_minor<>a.referral_share_minor OR cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<0 OR (cr.amount_minor=0 AND a.association_pool_minor<>0)))
+            AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='referral' AND (cr.amount_minor<>a.referral_share_minor OR cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<=0))
             AND (SELECT COUNT(*) FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='association')<=1
             AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=a.id AND cr.bucket_key='association' AND (cr.reason<>'held_for_review' OR cr.status<>'reserved' OR cr.amount_minor<=0))
             AND NOT EXISTS (
