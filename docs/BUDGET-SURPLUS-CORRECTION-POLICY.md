@@ -57,3 +57,7 @@ Migration 0257 integrates approved reversals into the originating allocation-poo
 ## 7. Verification gates
 
 Migration 0257 (net pool conservation), migration 0258 (correction evidence no-replace immutability), migration 0259 (terminal-completion-only netting), migration 0260 (original source no-replace immutability), migration 0261 (canonical TAHAWY pool amounts), and their focused regression cases are authored. The TAHAWY net-calculation suite now has five cases, including reversal-before-credit row ordering. Runtime verification remains pending: run the complete ordered local D1 migration chain, focused Bun tests, authenticated Worker/RPC tests, and true D1 concurrent approval tests. Do not claim these checks passed until their outputs are available.
+
+## Verification source-audit update — 2026-11-20
+
+All six correction migrations (0256–0261), the 17-case `tests/budget-surplus-linked-corrections.test.ts` fixture, and the five-case TAHAWY net helper suite have now been directly inspected. Two additional fixture cases ensure that a terminal `reversed` event attributed to an actor other than the independent approver cannot reduce either cash net surplus or TAHAWY Association pool usage. This is source-level review only; Bun, local D1, Worker/RPC and concurrency execution remain pending.
