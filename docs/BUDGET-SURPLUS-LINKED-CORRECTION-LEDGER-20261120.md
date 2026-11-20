@@ -24,7 +24,7 @@ Migration `0209_budget_surplus_linked_correction_ledger.sql` adds four append-on
 | `budget_surplus_correction_entries` | One immutable full-amount reversal per original entry, linked to request and approval, with a distinct executor |
 | `budget_surplus_correction_audits` | One immutable independent audit decision per correction, verified or exception |
 
-Database guards enforce exact original amount/currency/allocation matching, a pending request before approval, requester/approver separation, approval before execution, exact original bucket/amount/currency matching, distinct executor, distinct auditor, unique source correction, immutable records, and no deletion. The request may transition only from pending to an approval-backed approved/rejected terminal state.
+Database guards enforce that the requester is the merchant who owns the fulfilled source order, exact original amount/currency/allocation matching, a pending request before approval, requester/approver separation, approval before execution, exact original bucket/amount/currency matching, distinct executor, distinct auditor, unique source correction, immutable records, and no deletion. The request may transition only from pending to an approval-backed approved/rejected terminal state.
 
 The view `budget_surplus_effective_entries` exposes original entries as positive amounts and verified correction entries as negative amounts. Corrections with no audit or an audit decision of `exception` do not affect the effective balance.
 
