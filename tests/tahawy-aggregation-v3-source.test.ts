@@ -725,12 +725,17 @@ test("migration 0264 enforces independent reason-bound approval and completion e
   try {
     db.exec(`
       CREATE TABLE tahawy_aggregation_compensation_cases (
-        id TEXT PRIMARY KEY, requester_user_id TEXT NOT NULL
+        id TEXT PRIMARY KEY, requester_user_id TEXT NOT NULL, claim_entry_id TEXT NOT NULL
+      );
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY, entry_kind TEXT NOT NULL, compensates_entry_id TEXT
       );
       CREATE TABLE tahawy_aggregation_compensation_approvals (
         case_id TEXT NOT NULL, approver_user_id TEXT NOT NULL, evidence_snapshot_sha256 TEXT NOT NULL
       );
-      CREATE TABLE tahawy_aggregation_compensation_return_entries (case_id TEXT NOT NULL);
+      CREATE TABLE tahawy_aggregation_compensation_return_entries (
+        id TEXT PRIMARY KEY, case_id TEXT NOT NULL
+      );
       CREATE TABLE tahawy_aggregation_compensation_case_events (
         id TEXT PRIMARY KEY, case_id TEXT NOT NULL, sequence INTEGER NOT NULL,
         event_type TEXT NOT NULL, actor_user_id TEXT NOT NULL, details_json TEXT NOT NULL,
@@ -739,7 +744,7 @@ test("migration 0264 enforces independent reason-bound approval and completion e
     `);
     db.exec(readFileSync(new URL("../migrations/0264_tahawy_compensation_reason_bound_approval_events.sql", import.meta.url).pathname, "utf8"));
     const digest = "a".repeat(64);
-    db.query("INSERT INTO tahawy_aggregation_compensation_cases VALUES ('case-reason','requester')").run();
+    db.query("INSERT INTO tahawy_aggregation_compensation_cases VALUES ('case-reason','requester','claim-reason')").run();
     db.query("INSERT INTO tahawy_aggregation_compensation_case_events VALUES ('opened','case-reason',1,'opened','requester','{}','opened-key')").run();
     db.query("INSERT INTO tahawy_aggregation_compensation_approvals VALUES ('case-reason','owner',?)").run(digest);
 
@@ -764,15 +769,27 @@ test("migration 0264 enforces independent reason-bound approval and completion e
     insertEvent("approved", 2, "approved", "owner", {
       evidenceSnapshotSha256: digest, approvalReason: reason,
     });
-    db.query("INSERT INTO tahawy_aggregation_compensation_return_entries VALUES ('case-reason')").run();
+    db.query("INSERT INTO tahawy_aggregation_book_entries VALUES ('reversal-reason','reversal','claim-reason')").run();
+    db.query("INSERT INTO tahawy_aggregation_compensation_return_entries VALUES ('return-reason','case-reason')").run();
     expect(() => insertEvent("wrong-completion-reason", 3, "completed", "owner", {
       evidenceSnapshotSha256: digest, approvalReason: "A different reason with enough characters.",
+      reversalEntryId: "reversal-reason", returnEntryIds: ["return-reason"],
     })).toThrow(/reason-bound evidence/);
     expect(() => insertEvent("wrong-completion-digest", 3, "completed", "owner", {
       evidenceSnapshotSha256: "b".repeat(64), approvalReason: reason,
+      reversalEntryId: "reversal-reason", returnEntryIds: ["return-reason"],
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("wrong-reversal-id", 3, "completed", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: reason,
+      reversalEntryId: "another-reversal", returnEntryIds: ["return-reason"],
+    })).toThrow(/reason-bound evidence/);
+    expect(() => insertEvent("missing-return-id", 3, "completed", "owner", {
+      evidenceSnapshotSha256: digest, approvalReason: reason,
+      reversalEntryId: "reversal-reason", returnEntryIds: [],
     })).toThrow(/reason-bound evidence/);
     insertEvent("completed", 3, "completed", "owner", {
       evidenceSnapshotSha256: digest, approvalReason: reason,
+      reversalEntryId: "reversal-reason", returnEntryIds: ["return-reason"],
     });
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_case_events WHERE case_id='case-reason'").get())
       .toEqual({ count: 3 });
