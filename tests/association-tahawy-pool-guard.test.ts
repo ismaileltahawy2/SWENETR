@@ -372,6 +372,20 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("rejects zero-value minor-unit Association reward rows", () => {
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'zero-minor-association-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 0, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run()).toThrow(/Association minor-unit reward must be positive/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+
   test("accepts a reward no greater than the immutable pool", () => {
     insertAssociationReward("1000");
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
