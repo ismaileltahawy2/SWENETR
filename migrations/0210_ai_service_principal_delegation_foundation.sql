@@ -72,10 +72,10 @@ CREATE TABLE IF NOT EXISTS ai_delegation_grants (
   revocation_ref TEXT NOT NULL UNIQUE CHECK (length(trim(revocation_ref)) BETWEEN 1 AND 128),
   grant_digest TEXT NOT NULL CHECK (length(grant_digest)=71 AND substr(grant_digest,1,7)='sha256:'),
   CHECK (delegated_by_agent_id<>delegate_agent_id),
-  CHECK (requester_kind<>'agent' OR requester_id<>delegate_agent_id),
   CHECK (julianday(expires_at)>julianday(issued_at)),
-  CHECK (json_array_length(resources_json)>0),
-  CHECK (json_array_length(capability_ids_json)>0)
+  CHECK (parent_task_version<=9007199254740991),
+  CHECK (json_array_length(resources_json) BETWEEN 1 AND 50),
+  CHECK (json_array_length(capability_ids_json) BETWEEN 1 AND 30)
 );
 
 CREATE TABLE IF NOT EXISTS ai_delegation_grant_revocations (
@@ -185,6 +185,16 @@ WHEN NOT EXISTS (
     AND issuer_status.status='active'
     AND delegate_status.sequence=(SELECT MAX(s.sequence) FROM ai_service_principal_status_events s WHERE s.principal_id=delegate.principal_id)
     AND delegate_status.status='active'
+    AND json_array_length(NEW.capability_ids_json)=(SELECT COUNT(DISTINCT value) FROM json_each(NEW.capability_ids_json))
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(NEW.resources_json) resource
+      GROUP BY json_extract(resource.value,'$.type'),json_extract(resource.value,'$.id'),json_extract(resource.value,'$.tenantId')
+      HAVING COUNT(*)>1
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM json_each(NEW.resources_json) resource
+      WHERE json_extract(resource.value,'$.tenantId')<>NEW.tenant_id
+    )
     AND NEW.mode_ceiling<>'execute'
     AND parent.mode<>'execute' AND child.mode<>'execute'
     AND ((NEW.mode_ceiling='read' AND parent.mode='read')
@@ -264,6 +274,20 @@ WHEN EXISTS (
            OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events status WHERE status.principal_id=a.delegate_principal_id AND status.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.delegate_principal_id) AND status.status='active')
       )
       OR EXISTS (
+        WITH RECURSIVE ancestors(grant_id,parent_task_id,delegated_by_principal_id,delegate_principal_id,expires_at,revocation_ref) AS (
+          SELECT parent_grant.grant_id,parent_grant.parent_task_id,parent_grant.delegated_by_principal_id,parent_grant.delegate_principal_id,parent_grant.expires_at,parent_grant.revocation_ref
+          UNION ALL
+          SELECT ancestor.grant_id,ancestor.parent_task_id,ancestor.delegated_by_principal_id,ancestor.delegate_principal_id,ancestor.expires_at,ancestor.revocation_ref
+          FROM ai_delegation_grants ancestor
+          JOIN ancestors child ON ancestor.child_task_id=child.parent_task_id
+        )
+        SELECT 1 FROM ancestors a
+        WHERE julianday(NEW.issued_at)>=julianday(a.expires_at)
+           OR EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.revocation_ref=a.revocation_ref)
+           OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events status WHERE status.principal_id=a.delegated_by_principal_id AND status.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.delegated_by_principal_id) AND status.status='active')
+           OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events status WHERE status.principal_id=a.delegate_principal_id AND status.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.delegate_principal_id) AND status.status='active')
+      )
+      OR EXISTS (
         SELECT 1 FROM json_each(NEW.capability_ids_json) requested
         WHERE NOT EXISTS (
           SELECT 1 FROM json_each(parent_grant.capability_ids_json) allowed
@@ -294,6 +318,7 @@ BEFORE INSERT ON ai_delegation_grant_revocations
 WHEN NOT EXISTS (
   SELECT 1 FROM ai_delegation_grants g
   WHERE g.grant_id=NEW.grant_id AND g.revocation_ref=NEW.revocation_ref
+    AND julianday(NEW.revoked_at)>=julianday(g.issued_at)
 )
 BEGIN SELECT RAISE(ABORT, 'revocation must bind the grant reserved revocation reference'); END;
 
