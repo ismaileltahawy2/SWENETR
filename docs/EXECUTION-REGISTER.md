@@ -7442,3 +7442,14 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [ ] Reconcile the fulfillment writer's no-eligible-merchant path: current writer creates the minor-unit Association Budget Surplus entry but does not create an Association TAHAWY surplus entry for the unallocated TAHAWY pool. Keep replay fail-closed until the intended TAHAWY surplus representation is implemented and tested; do not invent a ledger reason or mutate financial policy.
 - [ ] Run focused Bun tests and Worker/D1 replay integration checks.
 - **Status:** CODED / RUNTIME NOT VERIFIED. This is stricter read-only replay acceptance; no ledger rows, balances, reserves, payouts, or production data were changed.
+
+
+## 2026-11-20 — Association TAHAWY unearned/floor remainder conservation
+
+- [x] Association fulfillment now records the full TAHAWY pool as `confirmed_unearned` in `budget_surplus_tahawy_entries` when no merchants qualify; this uses the already-approved schema reason and a distinct allocation-scoped idempotency key.
+- [x] When eligible merchants exist but the per-merchant TAHAWY floor is zero, the entire pool is recorded as `fractional_settlement_remainder`; when the floor is positive, only the exact modulo remainder is recorded.
+- [x] The terminal fulfillment guard now requires the exact expected surplus count, amount, reason, and allocation-scoped idempotency key; it continues to require exact reward count and per-recipient floor amount.
+- [x] Replay validation recognizes the two legitimate no-reward cases only when the corresponding complete surplus evidence is present; missing positive-pool evidence remains fail-closed. Duplicate minor-unit beneficiaries are rejected even when the TAHAWY pool is zero.
+- [x] Added focused pure-plan, terminal-guard binding, and replay regression tests.
+- [ ] Run focused Bun tests, full Bun suite, and populated Worker/D1 fulfillment/replay integration tests. CI is not yet accepted for this head.
+- **Status:** CODED / RUNTIME NOT VERIFIED. The changes affect the atomic fulfillment statement plan and read-only replay acceptance; they do not enable payout, release held rewards, change the commission percentage/distribution, or move existing balances.
