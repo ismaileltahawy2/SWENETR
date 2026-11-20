@@ -7572,6 +7572,7 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added reverse-order mutual-exclusion triggers so no minor reward, TAHAWY reward, or Association TAHAWY surplus can be inserted after a review hold exists; the hold insert itself also rejects pre-existing rewards/surplus.
 - [x] Fulfillment planning writes this evidence whenever the Association TAHAWY pool is positive and identity requires review, including when the minor-unit pool is zero. Positive minor pools continue to use the existing positive-value cash reserve.
 - [x] The terminal guard and replay-integrity reader verify the exact review-hold count and immutable allocation evidence; replay validation requires the review hold to match the full TAHAWY pool and the expected identity snapshot.
+- [x] Preserved legacy replay for older allocations with a positive `held_for_review` minor reserve but no dedicated TAHAWY hold row; zero-minor legacy holds without explicit evidence remain fail-closed.
 - [x] Added plan, migration, reader, terminal-guard, and replay-validator regressions, including full fractional remainder when the TAHAWY share has no minor-unit recipients.
 - [ ] Run Bun tests, full migration suite, and populated D1 integration tests; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. The new table records a held entitlement, not a payout or spendable balance.
