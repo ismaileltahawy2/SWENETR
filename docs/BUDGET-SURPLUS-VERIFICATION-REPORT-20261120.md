@@ -214,3 +214,11 @@ These are authored tests, not observed runtime results.
 - Requester history is strictly scoped by the authenticated actor ID, ordered newest-first with deterministic ID tie-break, and capped at 100; the UI now discloses this boundary. Status becomes `reversed` only when the terminal event actor matches the independent approver and the reversal row matches the case's source kind, source ID, allocation, component, currency, and exact correction amount. An approval without that complete evidence remains `approved`, not `reversed`.
 - Rechecked the cash minor-unit storage guard: source entries are constrained to positive JavaScript-safe integer minor units, supporting the integer conversion used by the cash net view. TAHAWY remains decimal-text and avoids SQLite numeric casts in net aggregation.
 - This pass found no additional code defect warranting a change. No additional code was changed; no runtime, browser, migration-chain, Worker, or D1 test was executed. CI status on the latest documentation commit must be evaluated separately and does not substitute for those runtime checks.
+
+## Final arithmetic-path cross-check — 2026-11-20
+
+- Re-read migration 0259's cash net view and TAHAWY Association pool-cap triggers alongside the owner API query and `calculateTahawyNetTotals`.
+- Cash reversals are included only when the case, source identity, allocation, component, currency, exact amount, independent approval, and matching terminal actor all agree. The source amount is bounded by the safe-integer source guard; per-source reversal totals are constrained by the correction trigger.
+- TAHAWY owner totals consume all source credits and only exact, independently approved, terminally completed reversals; `BigInt` aggregation checks canonical positive decimal text and performs the negative-net check after aggregation, independent of row order.
+- Migration 0261 is present as `0261_tahawy_surplus_canonical_pool_amounts.sql`; it rejects non-canonical new source/reward amounts and blocks new writes into an affected pool containing malformed legacy rows. The earlier audit references to 0261 are therefore confirmed against the actual migration path.
+- No further code defect identified in this read-only cross-check. No code or financial records changed. SQL/Bun/D1/Worker runtime execution and successful CI remain outstanding.
