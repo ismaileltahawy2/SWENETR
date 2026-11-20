@@ -7138,3 +7138,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Preserved the full recursive route eligibility query and its existing bounds and filters.
 - Journey mutations remain queued for a separate route-command extraction so transaction and referral attribution behavior can move together.
 - Classification: CODED / NOT TESTED.
+
+## 2026-11-20 — Stockout route command boundary
+
+- Extracted five stockout route operations into `src/lib/api/route.functions.ts`: referral creation, journey start, journey-hop append, eligible candidate listing, and merchant referral-history listing.
+- Kept the commerce API named compatibility exports unchanged for existing route consumers.
+- Preserved idempotency, merchant eligibility, verified product identity, bounded routing, cycle prevention, rate limiting, and transactional evidence writes.
+- Order placement and financial settlement remain separate next boundaries.
+- Classification: CODED / NOT TESTED.
