@@ -3454,12 +3454,79 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
         source_status:string|null;source_reason:string|null;reconciliation_role:string;
       }>();
       const total = count?.total ?? 0;
+      const truncated = total > rows.results.length;
+      const reconciliation = truncated ? null : (() => {
+        const byAllocation = new Map<string, {
+          currencySet: Set<string>;
+          livePool: bigint | null;
+          liveConsumed: bigint;
+          tahawyPool: bigint | null;
+          tahawyConsumed: bigint;
+          pairedTahawyAccrual: bigint | null;
+          latestOutcome: string | null;
+        }>();
+        for (const row of rows.results) {
+          let item = byAllocation.get(row.allocation_id);
+          if (!item) {
+            item = {
+              currencySet: new Set<string>(), livePool: null, liveConsumed: 0n,
+              tahawyPool: null, tahawyConsumed: 0n, pairedTahawyAccrual: null,
+              latestOutcome: row.latest_outcome,
+            };
+            byAllocation.set(row.allocation_id, item);
+          }
+          item.currencySet.add(row.currency);
+          if (row.ledger_entry_type === "live_pool_snapshot") {
+            if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association pool snapshot");
+            item.livePool = BigInt(String(row.amount_minor));
+          } else if (["live_reward", "live_reserve", "live_surplus"].includes(row.ledger_entry_type)) {
+            if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association ledger amount");
+            item.liveConsumed += BigInt(String(row.amount_minor));
+          } else if (row.ledger_entry_type === "tahawy_pool_snapshot") {
+            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY pool snapshot");
+            item.tahawyPool = BigInt(row.amount_tahawy);
+          } else if (row.ledger_entry_type === "tahawy_component_accrual") {
+            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY component accrual");
+            item.pairedTahawyAccrual = BigInt(row.amount_tahawy);
+          } else if (["tahawy_reward", "tahawy_surplus"].includes(row.ledger_entry_type)) {
+            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY ledger amount");
+            item.tahawyConsumed += BigInt(row.amount_tahawy);
+          }
+        }
+        return Array.from(byAllocation.entries()).map(([allocationId, item]) => {
+          const currencyConflict = item.currencySet.size !== 1;
+          const liveRemaining = item.livePool === null ? null : item.livePool - item.liveConsumed;
+          const tahawyRemaining = item.tahawyPool === null ? null : item.tahawyPool - item.tahawyConsumed;
+          return {
+            allocationId,
+            currency: currencyConflict ? null : Array.from(item.currencySet)[0] ?? null,
+            latestOutcome: item.latestOutcome,
+            currencyConflict,
+            live: {
+              poolMinor: item.livePool?.toString() ?? null,
+              consumedMinor: item.liveConsumed.toString(),
+              remainingMinor: liveRemaining?.toString() ?? null,
+              status: liveRemaining === null ? "missing_pool_snapshot" : liveRemaining < 0n ? "overallocated" : liveRemaining === 0n ? "balanced" : "unallocated",
+            },
+            tahawy: {
+              pool: item.tahawyPool?.toString() ?? null,
+              pairedComponentAccrual: item.pairedTahawyAccrual?.toString() ?? null,
+              pairedAccrualMatchesPool: item.tahawyPool === null || item.pairedTahawyAccrual === null
+                ? null : item.tahawyPool === item.pairedTahawyAccrual,
+              consumed: item.tahawyConsumed.toString(),
+              remaining: tahawyRemaining?.toString() ?? null,
+              status: tahawyRemaining === null ? "missing_pool_snapshot" : tahawyRemaining < 0n ? "overallocated" : tahawyRemaining === 0n ? "balanced" : "unallocated",
+            },
+          };
+        });
+      })();
       return {
         ok: true as const,
         rows: rows.results,
         total,
         limit: 500,
-        truncated: total > rows.results.length,
+        truncated,
+        reconciliation,
         piiExcluded: true as const,
         monetaryUnitsKeptSeparate: true as const,
       };
