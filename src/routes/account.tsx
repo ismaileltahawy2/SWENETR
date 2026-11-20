@@ -4,6 +4,7 @@ import {
   getAccount,
   getMyDisplayCurrencyPreference,
   getMyOrders,
+  getMyOrderDetails,
   logoutAccount,
   setMyDisplayCurrencyPreference,
 } from "@/lib/api/commerce.functions";
@@ -27,6 +28,26 @@ type CustomerOrder = {
   buyer_payable_total_minor: number | null;
   commission_policy_version: string | null;
 };
+
+type CustomerOrderEvent = {
+  event_type: "created" | "accepted" | "fulfilled" | "cancelled";
+  created_at: string;
+};
+
+type CustomerOrderDetail = {
+  order: CustomerOrder;
+  events: CustomerOrderEvent[];
+};
+
+function orderEventLabel(event: CustomerOrderEvent["event_type"], language: "ar" | "en") {
+  const labels = {
+    created: { ar: "تم تسجيل الطلب", en: "Order placed" },
+    accepted: { ar: "قبِل التاجر الطلب", en: "Accepted by merchant" },
+    fulfilled: { ar: "تم إتمام الطلب", en: "Order fulfilled" },
+    cancelled: { ar: "تم إلغاء الطلب", en: "Order cancelled" },
+  };
+  return labels[event][language];
+}
 
 function orderStatusLabel(status: CustomerOrder["status"], language: "ar" | "en") {
   const labels = {
@@ -69,6 +90,10 @@ function AccountPage() {
   const [email, setEmail] = useState("");
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [ordersMessage, setOrdersMessage] = useState("");
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [orderDetails, setOrderDetails] = useState<Record<string, CustomerOrderDetail>>({});
+  const [detailsLoadingId, setDetailsLoadingId] = useState<string | null>(null);
+  const [detailsMessage, setDetailsMessage] = useState("");
   const isArabic = language === "ar";
   const direction = isArabic ? "rtl" : "ltr";
   const t = (arabic: string, english: string) => isArabic ? arabic : english;
@@ -125,6 +150,33 @@ function AccountPage() {
       });
     return () => { active = false; };
   }, []);
+
+  async function toggleOrderDetails(orderId: string) {
+    if (expandedOrderId === orderId) {
+      setExpandedOrderId(null);
+      setDetailsMessage("");
+      return;
+    }
+    setExpandedOrderId(orderId);
+    setDetailsMessage("");
+    if (orderDetails[orderId]) return;
+    setDetailsLoadingId(orderId);
+    try {
+      const result = await getMyOrderDetails({ data: { orderId } });
+      if (!result.ok) {
+        setDetailsMessage(result.message);
+        return;
+      }
+      setOrderDetails((current) => ({
+        ...current,
+        [orderId]: { order: result.order, events: result.events },
+      }));
+    } catch {
+      setDetailsMessage(t("تعذر تحميل تفاصيل الطلب. حاول مرة أخرى.", "Could not load order details. Please try again."));
+    } finally {
+      setDetailsLoadingId(null);
+    }
+  }
 
   async function savePreference() {
     setBusy(true);
@@ -248,6 +300,36 @@ function AccountPage() {
                     <p className="sw-form-foot">{t("رقم الطلب", "Order")}: {order.id}</p>
                     <p className="sw-form-foot">{t("التاريخ", "Date")}: {new Date(order.created_at).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}</p>
                     <p className="sw-form-foot">{t("الكمية", "Quantity")}: {order.quantity}</p>
+                    <button className="sw-button sw-submit sw-order-detail-toggle" type="button" onClick={() => void toggleOrderDetails(order.id)} aria-expanded={expandedOrderId === order.id}>
+                      {detailsLoadingId === order.id
+                        ? t("جارٍ تحميل التفاصيل...", "Loading details...")
+                        : expandedOrderId === order.id
+                          ? t("إخفاء التفاصيل", "Hide details")
+                          : t("عرض تفاصيل الطلب", "View order details")}
+                    </button>
+                    {expandedOrderId === order.id && (
+                      <div className="sw-order-detail-panel">
+                        {detailsMessage && <p className="sw-form-foot" role="status">{detailsMessage}</p>}
+                        {detailsLoadingId === order.id && <p className="sw-form-foot">{t("جارٍ تحميل سجل الطلب...", "Loading order timeline...")}</p>}
+                        {orderDetails[order.id] && (
+                          <>
+                            <p className="sw-form-foot">{t("سعر الوحدة عند إنشاء الطلب", "Unit price at order creation")}: {formatMerchantListedPrice(orderDetails[order.id].order.unit_price_minor, orderDetails[order.id].order.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+                            <h3>{t("التسلسل الزمني", "Order timeline")}</h3>
+                            {orderDetails[order.id].events.length === 0
+                              ? <p className="sw-form-foot">{t("لا تتوفر أحداث حالة مسجلة للعرض.", "No customer-visible lifecycle events are available.")}</p>
+                              : <ol className="sw-order-timeline">
+                                  {orderDetails[order.id].events.map((event, index) => (
+                                    <li key={event.event_type + ":" + event.created_at + ":" + index}>
+                                      <strong>{orderEventLabel(event.event_type, language)}</strong>
+                                      <span>{new Date(event.created_at).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}</span>
+                                    </li>
+                                  ))}
+                                </ol>}
+                            <p className="sw-form-foot">{t("الإلغاء متاح حاليًا من خلال التاجر وفق حالة الطلب؛ لا ينفذ هذا العرض أي تغيير على الطلب.", "Cancellation is currently handled by the merchant according to order state; this detail view does not change the order.")}</p>
+                          </>
+                        )}
+                      </div>
+                    )}
                     <p className="sw-form-foot">{t("إجمالي سعر التاجر", "Merchant-listed total")}: {totalLabel}</p>
                     {commissionLabel !== null && (
                       <p className="sw-form-foot">{t("عمولة المشتري المسجلة", "Recorded buyer commission")}: {commissionLabel}</p>
