@@ -1671,6 +1671,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
      FROM budget_surplus_correction_requests r
      JOIN commission_allocations ca ON ca.id=r.allocation_id
      JOIN orders o ON o.id=ca.order_id
+     JOIN commission_allocations ca ON ca.id=r.allocation_id
+     JOIN orders o ON o.id=ca.order_id
      LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
      LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
      LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
@@ -1784,7 +1786,7 @@ export const getBudgetSurplusCorrectionWorklist = createServerFn({ method: "GET"
     return { ok: false as const, message: "لوحة عمليات التصحيح غير متاحة لهذا الحساب أو لم تكتمل إعدادات الصلاحيات." };
   }
   const result = await db.prepare(
-    `SELECT r.id AS request_id,r.original_entry_id,r.amount_minor,r.currency,
+    `SELECT r.id AS request_id,r.original_entry_id,r.amount_minor,r.currency,o.currency_minor_digits,
             r.reason_code,r.reason_text,r.status,r.requester_user_id,
             a.approver_user_id,c.id AS correction_entry_id,c.executor_user_id,
             au.audit_sequence,au.auditor_user_id,au.decision AS audit_decision,
@@ -1803,7 +1805,7 @@ export const getBudgetSurplusCorrectionWorklist = createServerFn({ method: "GET"
      )
      ORDER BY r.created_at ASC,r.id ASC LIMIT 200`
   ).bind(actor.id === executorId ? 1 : 0, actor.id === auditorId ? 1 : 0).all<{
-    request_id:string;original_entry_id:string;amount_minor:number;currency:string;
+    request_id:string;original_entry_id:string;amount_minor:number;currency:string;currency_minor_digits:number|null;
     reason_code:string;reason_text:string;status:"pending"|"approved"|"rejected";
     requester_user_id:string;approver_user_id:string|null;correction_entry_id:string|null;
     executor_user_id:string|null;audit_sequence:number|null;auditor_user_id:string|null;
