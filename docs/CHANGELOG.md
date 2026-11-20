@@ -1,5 +1,10 @@
 
 
+## 2026-11-20 — TAHAWY pool arithmetic and conservation audit
+
+- Cross-checked the arbitrary-precision net calculator, correction fixture, exact-linked reversal queries, TAHAWY Association pool-cap triggers, canonical amount guards, and immutable reward ledger. No additional static defect established; runtime execution remains pending.
+
+
 ## 2026-11-20 — Worker RPC concurrency and rollback coverage cross-check
 
 - Confirmed the disposable Worker RPC harness contains concurrent competing owner approvals (one winner/one denial), source immutability checks, injected batch-failure rollback and same-key retry, idempotency replay/conflict checks, terminal actor/reversal-amount tampering checks, and requester-scoped history. This is source-level coverage confirmation only; runtime execution remains pending.
