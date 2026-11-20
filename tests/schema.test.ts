@@ -807,3 +807,76 @@ test("confirmed duplicate identity blocks only new listings and latest non-dupli
     "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
   ).run("allowed-after-reassessment", "dup-merchant", "Allowed listing", "General", 10000, 1, "identity-b")).not.toThrow();
 });
+
+
+test("confirmed duplicate adjudication blocks new Association rewards and surplus without rewriting old reward facts", () => {
+  const insertUser = db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  );
+  for (const [id, role] of [
+    ["assoc-dup-admin", "customer"],
+    ["assoc-dup-submitter", "customer"],
+    ["assoc-dup-reviewer", "customer"],
+    ["assoc-dup-seller", "merchant"],
+    ["assoc-dup-merchant-one", "merchant"],
+    ["assoc-dup-merchant-two", "merchant"],
+  ] as const) {
+    insertUser.run(id, id, id + "@example.test", "hash", "salt", role);
+  }
+
+  const insertIdentity = db.query(
+    "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,'new',?,'verified',datetime('now'))",
+  );
+  insertIdentity.run("assoc-dup-a", "Acme", "Exact Model", '["acme","exact-model"]');
+  insertIdentity.run("assoc-dup-b", "Acme", "Other Model", '["acme","other-model"]');
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-seller-product", "assoc-dup-seller", "Seller Product", "assoc-dup-a");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-product-one", "assoc-dup-merchant-one", "Eligible Product One", "assoc-dup-a");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',5,'active',?)",
+  ).run("assoc-dup-product-two", "assoc-dup-merchant-two", "Eligible Product Two", "assoc-dup-a");
+
+  seedThreeFulfilledAssociationSales("assoc-dup-merchant-one", "assoc-dup-product-one", "assoc-dup-a", "assoc-dup-one");
+  seedThreeFulfilledAssociationSales("assoc-dup-merchant-two", "assoc-dup-product-two", "assoc-dup-a", "assoc-dup-two");
+
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)",
+  ).run("assoc-dup-order", "assoc-dup-seller-product", "assoc-dup-seller", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP", "assoc-dup-a");
+  db.query(
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+  ).run("assoc-dup-allocation", "assoc-dup-order", "assoc-dup:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='assoc-dup-order'").run();
+
+  db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-existing-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-one", "assoc-dup-product-one", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}");
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
+  ).run("assoc-dup-candidate", "assoc-dup-a", "assoc-dup-b", "assoc-dup-submitter", "Exact identity specifications require independent adjudication");
+  db.query(
+    "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,? ,?,'grant',?)",
+  ).run("assoc-dup-reviewer-grant", "assoc-dup-reviewer", "assoc-dup-admin", "Independent reviewer authority granted");
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,'duplicate_confirmed',?)",
+  ).run("assoc-dup-confirmed", "assoc-dup-candidate", "assoc-dup-reviewer", "The identity records describe the same canonical product specification");
+
+  expect(() => db.query(
+    "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+  ).run("assoc-dup-new-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", 5, "EGP", "{\"identity\":\"assoc-dup-a\"}")).toThrow(/confirmed duplicate hold/);
+
+  expect(() => db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-dup-surplus", "assoc-dup-allocation", 5, "assoc-dup:association-surplus")).toThrow(/confirmed duplicate hold/);
+
+  expect(db.query("SELECT status,amount_minor FROM association_pool_rewards WHERE id='assoc-dup-existing-reward'").get())
+    .toEqual({ status: "held", amount_minor: 5 });
+  expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='assoc-dup-allocation'").get())
+    .toEqual({ count: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
+    .toEqual({ count: 0 });
+});
