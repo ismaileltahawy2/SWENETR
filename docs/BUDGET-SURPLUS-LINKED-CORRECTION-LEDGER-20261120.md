@@ -2,7 +2,7 @@
 
 **Decision:** Owner-approved on 2026-11-19  
 **Implementation checkpoint:** 2026-11-20  
-**Status:** Schema, database guards, merchant request and owner decision server workflows, owner read-model integration, merchant request UI and owner decision UI authored; accounting execution and independent audit server workflows remain unimplemented or unverified  
+**Status:** Schema, database guards, merchant request and owner decision workflows authored; owner read-model and merchant/owner UI authored; accounting execution and independent audit RPCs deliberately fail closed pending a verifiable service-principal/delegation model; tests are authored but not executed  
 **Branch:** `feat/budget-surplus-linked-corrections-20261120`
 
 ## 1. Approved policy
@@ -39,22 +39,21 @@ The first-primary server workflow now supports:
 
 The merchant workspace now lists eligible source entries and submits evidence-backed requests without accepting client-supplied amounts. The private owner control center displays request/approval/execution/audit lineage, presents gross/reversal/net totals separately, and allows the owner to approve or reject pending requests. These operations create a request and record a decision only. They do not create a reversing entry or change the balance.
 
-## 4. Controls that remain application responsibilities
+## 4. Identity boundary and deliberate fail-closed state
 
-The repository's current AI authorization preflight explicitly rejects `mode="execute"` with `execution_disabled`, and agent principals are rejected until an independent delegation identity is verified. The current `users` table is a human-account model; the new correction schema's executor/auditor foreign keys therefore do not yet establish trusted AI service identities. Do not enable execution or audit endpoints by treating an ordinary merchant/admin account as an accounting or audit agent. A dedicated, owner-controlled service-principal identity and delegation model must be established first.
+The repository's current AI authorization preflight explicitly rejects `mode="execute"` with `execution_disabled`, and agent principals are rejected until an independent delegation identity is verified. The current `users` table and session resolver represent human accounts; environment variables containing user IDs do not prove a trusted accounting service principal, authenticated agent identity, or revocable delegation grant. The executor/auditor workflow functions are implemented as isolated ledger operations and have source-level tests, but their public server RPCs and worklist deliberately return `execution_disabled`. Do not enable them by assigning ordinary merchant/admin accounts. A dedicated, owner-controlled service-principal identity, persisted delegation/grant lifecycle, revocation check and audit authority must be implemented and tested first.
 
-The database cannot resolve deployment bindings. Before any approval endpoint is enabled, the server must:
-- Resolve the actor from the first-primary authenticated session.
-- Verify the approver against `SWENETR_OWNER_USER_ID` using the existing fail-closed `canReadBudgetSurplus` policy.
-- Configure `SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID` and `SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID` as distinct, dedicated authenticated principals; neither may equal the requester or owner approver, and the auditor must also differ from the executor.
-- Reject self-approval and any requester/approver/executor/auditor identity collision before persistence.
+The owner approval endpoint remains separate and is bound only to `SWENETR_OWNER_USER_ID` via the existing fail-closed `canReadBudgetSurplus` policy. Before execution/audit can be enabled, the architecture must:
+- Resolve the principal from a verifiable authenticated service identity, not a caller-supplied or environment-only user ID.
+- Persist owner-issued delegation grants with exact capability/resource scope, expiry, nonce uniqueness and revocation state.
+- Prove executor and auditor are distinct from requester/approver and from each other at the database boundary.
 - Derive original amount, allocation, currency, bucket and source identity from the database; never trust client-supplied financial values.
 - Use exact idempotency replay with full payload equality and first-primary readback.
 - Keep execution and independent audit as separate authorized operations.
 
 ## 5. Read-model integration
 
-The `getOwnerBudgetSurplusLedger` server read exposes correction links and the request/approval/execution/latest-audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. The merchant dashboard includes the source-entry correction request form, and the developer ledger includes owner approve/reject controls and latest audit state. The restricted `/correction-operations` route provides separate executor and auditor worklists/actions, including exception-to-verified re-audit. All mutating endpoints fail closed unless owner, executor and auditor IDs are configured and pairwise distinct. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
+The `getOwnerBudgetSurplusLedger` server read exposes correction links and the request/approval/execution/latest-audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. The merchant dashboard includes the source-entry correction request form, and the developer ledger includes owner approve/reject controls and latest audit state. The `/correction-operations` route is a UI shell only; its worklist and mutation RPCs deliberately fail closed until the service-principal/delegation boundary is implemented. It must not be presented as an operational accounting console. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
 
 ## 6. Acceptance matrix
 
@@ -70,7 +69,8 @@ The `getOwnerBudgetSurplusLedger` server read exposes correction links and the r
 10. Exact retry returns the same persisted outcome; changed-payload retry conflicts.
 11. Post-commit acknowledgement-loss recovery verifies the exact request, approval, correction and audit chain.
 12. Fresh SQLite migration replay, Bun tests, typecheck, build, exact-head CI and hosted Worker/D1 concurrency evidence are required before any release claim.
+13. Service-principal authentication, owner-issued persisted delegation, expiry/revocation, and separate executor/auditor proof must pass before the execution/audit RPCs can be enabled.
 
 ## 7. Explicit non-authorization
 
-This branch adds schema, tests, merchant request and owner decision endpoints, and owner read-model exposure. It does not add accounting execution or independent audit endpoints or controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
+This branch adds schema, internal correction execution/audit ledger functions, merchant request and owner decision endpoints, and owner read-model exposure. The public execution/audit RPCs and worklist remain deliberately disabled; no correction can be executed through the UI. It does not enable payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
