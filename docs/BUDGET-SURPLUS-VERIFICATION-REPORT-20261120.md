@@ -92,3 +92,11 @@ These are authored tests, not observed runtime results.
 - Confirmed 0259 replaces the cash net view and both TAHAWY pool-cap triggers so only a terminal event whose actor matches the independent approver counts as a completed reversal. Confirmed 0261 rejects non-canonical TAHAWY source/reward text and fails closed if malformed legacy rows already exist in the affected pool.
 - Confirmed the 0256 source snapshot and exact cumulative reversal guards, 0257 initial pool-conservation wiring, 0258 append-only correction evidence no-replace guards, and 0260 original-source no-replace guards. The 0259 replacement is necessary because 0257 initially nets reversal rows before terminal completion.
 - Static source audit is complete for this six-migration chain and its focused fixture. Runtime Bun/D1 execution remains blocked in this environment; no test pass is claimed.
+
+
+## Worker/RPC harness refinement — 2026-11-20
+
+- Changed the isolated correction API harness to select two distinct positive cash Budget Surplus source rows. The concurrent approval scenario uses the first source; the forced rollback/retry scenario uses the second. This avoids assuming one source has at least two minor units and prevents the first completed correction from consuming capacity needed by the rollback test.
+- Verified the two-row SQLite `group_concat` selection query with a local SQLite in-memory check and verified the corresponding Node 22 output matcher against a representative uppercase-hex result. This validates only the selector/matcher logic, not the Worker or D1 integration harness.
+- Latest test-source commit: `69a5b356e471444c8e4fba0e0203a2f0fb51e5b2`; latest Worker/RPC harness refinement commit: `761a8776b8c7e63575d61fd2016eb8a3c45b9a93`. CircleCI `ci/circleci: verify` remained `pending` on the latest inspected code commit `69a5b356e471444c8e4fba0e0203a2f0fb51e5b2`.
+- The local execution container has Node.js 22.16.0 but no Bun or Wrangler, and DNS resolution for `bun.com` is unavailable. Repository tests, migrations, Worker build, and authenticated RPC harness therefore remain unexecuted here.
