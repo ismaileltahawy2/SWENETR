@@ -1733,3 +1733,11 @@ Extended `tests/ai-policy-release-resolver.test.ts` to verify a changed top-leve
 - Added migration 0223 and reviewer API fields for per-identity duplicate-case overlap counts. The financial impact amounts remain per candidate/identity; do not sum repeated case rows as if each were a distinct identity balance.
 - Added the focused overlap regression test. Extended schema regression coverage continues to demonstrate live reward and TAHAWY surplus reopening after independent `not_duplicate` while the identity remains verified; it does not yet cover all four ledger tables symmetrically.
 - All tests remain authored but NOT EXECUTED. D1 migration replay/runtime, typecheck, lint, build and browser acceptance remain NOT VERIFIED. No merge, migration execution, payout, reserve release, deployment or publication.
+
+
+### 2026-11-21 — Currency-safe duplicate financial exposure
+
+- Added migration 0224, `canonical_product_identity_duplicate_financial_currency_scope`, to count distinct allocation currencies per candidate/identity.
+- Updated `getCanonicalProductIdentityDuplicateImpactQueue` to expose currency count/list and return NULL for minor-unit financial totals whenever an identity spans multiple currencies. It retains non-monetary counts. No FX conversion is introduced.
+- Added static regression assertions. Tests NOT EXECUTED; D1 migration/runtime, typecheck, lint, build and browser acceptance NOT VERIFIED.
+- The same change also removed duplicate property declarations in the API's inferred row type introduced during the preceding queue-field extension.
