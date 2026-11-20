@@ -33,7 +33,7 @@ WHERE e.action='grant'
     SELECT latest.id
     FROM canonical_identity_reviewer_authorization_events latest
     WHERE latest.reviewer_user_id=e.reviewer_user_id
-    ORDER BY latest.created_at DESC,latest.id DESC
+    ORDER BY latest.rowid DESC
     LIMIT 1
   );
 
