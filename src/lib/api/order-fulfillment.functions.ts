@@ -11,7 +11,8 @@ import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid
 
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
-import { loadVerifiedReferralV3RoleAncestry, type ReferralV3RoleAncestryResult } from "../commerce/referral-v3-role-ancestry-loader";
+import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
+import { toVerifiedRoleAncestry } from "../commerce/referral-role-ancestry";
 
 import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 
@@ -47,25 +48,7 @@ type HorizontalReferralEligibilityDecision = {
   reason: HorizontalReferralEligibilityReason;
   snapshotJson: string;
 };
-function toVerifiedRoleAncestry(
-  result: ReferralV3RoleAncestryResult,
-): ReturnType<typeof resolveOrderReferralAncestry> {
-  if (result.evidence.state === "unverified") {
-    return {
-      ok: false, reason: "unverified_ancestry",
-      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
-    };
-  }
-  if (result.evidence.state === "verified_absent") {
-    return resolveOrderReferralAncestry(result.evidence.subjectId, []);
-  }
-  return {
-    ok: true,
-    rootToLeafUserIds: result.beneficiaryIdsRootToLeaf,
-    edgeIdsRootToLeaf: result.edgeIdsRootToLeaf,
-    ruleVersions: result.ruleVersions,
-  };
-}
+
 
 type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
