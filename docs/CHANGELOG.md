@@ -1,3 +1,8 @@
+## 2026-11-20 — Merchant order command input bound
+
+- Tightened the shared merchant order-status command's `orderId` validator to trim whitespace and enforce a 1–120 character bound before dispatching accept, fulfill or cancel operations.
+- Extended the cancellation boundary regression to pin this input contract. This is request validation hardening; it does not change permitted order states or cancellation policy. Runtime tests remain unexecuted.
+
 ## 2026-11-20 — Merchant cancellation boundary regression
 
 - Added `tests/customer-order-cancellation-boundary.test.ts` to pin the authenticated merchant-role gate, exact merchant/order ownership, pending/accepted-only transition, stock restoration tied to the single successful state change, and cancellation audit event.
