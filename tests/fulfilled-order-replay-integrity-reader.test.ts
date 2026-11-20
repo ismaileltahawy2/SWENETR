@@ -138,6 +138,10 @@ test("fulfilled replay SQL retains unique allocation, audit, policy identity, ac
 
     "ar.rule_version<>a.rule_version",
     "bs.reason NOT IN ('no_eligible_merchants','fractional_minor_unit_remainder')",
+    "association_tahawy_review_holds h",
+    "h.reason<>'canonical_identity_needs_review'",
+    "h.status<>'held'",
+    "h.idempotency_key<>'association-tahawy-review-hold:' || a.id",
     "association_reward_tahawy ar",
     "budget_surplus_tahawy_entries bs",
     "bs.reason NOT IN ('confirmed_unearned','fractional_settlement_remainder','reviewed_correction')",
