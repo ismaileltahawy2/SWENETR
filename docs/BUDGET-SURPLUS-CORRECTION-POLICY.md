@@ -61,3 +61,5 @@ Migration 0257 (net pool conservation), migration 0258 (correction evidence no-r
 ## Verification source-audit update — 2026-11-20
 
 All six correction migrations (0256–0261), the 17-case `tests/budget-surplus-linked-corrections.test.ts` fixture, and the five-case TAHAWY net helper suite have now been directly inspected. Two additional fixture cases ensure that a terminal `reversed` event attributed to an actor other than the independent approver cannot reduce either cash net surplus or TAHAWY Association pool usage. This is source-level review only; Bun, local D1, Worker/RPC and concurrency execution remain pending.
+
+- Requester-facing and idempotency status must classify a correction as `reversed` only when the terminal event actor matches the independent approver recorded for that case. A mismatched terminal event must leave the request at `approved` and must not expose a reversal identifier.
