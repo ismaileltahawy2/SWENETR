@@ -32,7 +32,6 @@ import { loadReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfi
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
-import { type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
