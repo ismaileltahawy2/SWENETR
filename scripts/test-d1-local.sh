@@ -353,3 +353,43 @@ printf '%s' "$AI_CAPABILITY_SQL_CHECK" | grep -Fq "SELECT 1 FROM dependency_walk
   echo "D1 smoke check failed: final 0208 dependency-cycle guard is missing cycle rejection" >&2
   exit 1
 }
+
+# Budget Surplus correction protocol smoke checks. The correction ledger must be
+# present after a clean local migration replay, with append-only guards and the
+# verified-only balance projection. These checks never touch remote D1.
+for TABLE in budget_surplus_correction_requests budget_surplus_correction_approvals budget_surplus_correction_entries budget_surplus_correction_audits; do
+  CORRECTION_TABLE_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\n' "$CORRECTION_TABLE_CHECK"
+  printf '%s' "$CORRECTION_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: Budget Surplus correction table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_budget_surplus_correction_request_matches_source trg_budget_surplus_correction_request_no_replace trg_budget_surplus_correction_request_update trg_budget_surplus_correction_request_no_delete trg_budget_surplus_correction_approval_guards trg_budget_surplus_correction_approval_no_update trg_budget_surplus_correction_approval_no_delete trg_budget_surplus_correction_entry_guards trg_budget_surplus_correction_entry_no_update trg_budget_surplus_correction_entry_no_delete trg_budget_surplus_correction_audit_guards trg_budget_surplus_correction_audit_no_update trg_budget_surplus_correction_audit_no_delete; do
+  CORRECTION_TRIGGER_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$CORRECTION_TRIGGER_CHECK"
+  printf '%s' "$CORRECTION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: Budget Surplus correction guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+CORRECTION_VIEW="budget_surplus_effective_entries"
+CORRECTION_VIEW_CHECK="$(wrangler_d1 execute "$DATABASE" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='$CORRECTION_VIEW';")"
+printf '%s\n' "$CORRECTION_VIEW_CHECK"
+printf '%s' "$CORRECTION_VIEW_CHECK" | grep -Fq "$CORRECTION_VIEW" || {
+  echo "D1 smoke check failed: verified-only Budget Surplus correction view is missing" >&2
+  exit 1
+}
+
+CORRECTION_VIEW_SQL="$(wrangler_d1 execute "$DATABASE" --command "SELECT sql FROM sqlite_master WHERE type='view' AND name='$CORRECTION_VIEW';")"
+printf '%s\n' "$CORRECTION_VIEW_SQL"
+printf '%s' "$CORRECTION_VIEW_SQL" | grep -Fq "a.decision='verified'" || {
+  echo "D1 smoke check failed: unverified correction entries must not affect the effective balance" >&2
+  exit 1
+}
+printf '%s' "$CORRECTION_VIEW_SQL" | grep -Fq "MAX(latest.audit_sequence)" || {
+  echo "D1 smoke check failed: effective balance must use only the latest audit decision" >&2
+  exit 1
+}
