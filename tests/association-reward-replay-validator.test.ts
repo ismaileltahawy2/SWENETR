@@ -27,6 +27,19 @@ const validSnapshot = (matchedProductId = "product-x") => JSON.stringify({
   eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
 });
 
+const validReviewHold = () => ({
+  order_id: base.orderId,
+  canonical_product_id: base.canonicalProductId,
+  amount_tahawy: base.associationTahawy.toString(),
+  currency: base.currency,
+  rule_version: base.ruleVersion,
+  identity_verification_status: "unverified",
+  identity_verified_at: null,
+  reason: "canonical_identity_needs_review",
+  status: "held",
+  idempotency_key: "association-tahawy-review-hold:" + base.allocationId,
+});
+
 test("accepts a replay with no Association recipients or remainder entries", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
@@ -274,32 +287,33 @@ test("accepts a positive TAHAWY pool held for identity review when the Associati
       reason: "held_for_review",
       status: "reserved",
     }],
+    reviewHoldRows: [validReviewHold()],
   })).toBe(true);
 });
 
-test("accepts a zero-value review marker only when the immutable minor-unit pool is zero", () => {
+test("accepts an explicit TAHAWY review hold when the minor-unit pool is zero", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
     associationPoolMinor: 0,
     rewardRows: [],
     surplusRows: [],
     minorRewardRows: [],
-    heldReserveRows: [{
-      amount_minor: 0,
-      reason: "held_for_review",
-      status: "reserved",
-    }],
+    heldReserveRows: [],
+    reviewHoldRows: [validReviewHold()],
   })).toBe(true);
+});
+
+test("rejects an Association TAHAWY review hold whose identity snapshot is not actually under review", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
-    associationPoolMinor: 25,
     rewardRows: [],
     surplusRows: [],
     minorRewardRows: [],
-    heldReserveRows: [{
-      amount_minor: 0,
-      reason: "held_for_review",
-      status: "reserved",
+    heldReserveRows: [{ amount_minor: 25, reason: "held_for_review", status: "reserved" }],
+    reviewHoldRows: [{
+      ...validReviewHold(),
+      identity_verification_status: "verified",
+      identity_verified_at: "2026-10-25T00:00:00Z",
     }],
   })).toBe(false);
 });
@@ -361,5 +375,6 @@ test("does not accept an Association review reserve and a surplus disposition si
       reason: "held_for_review",
       status: "reserved",
     }],
+    reviewHoldRows: [validReviewHold()],
   })).toBe(false);
 });
