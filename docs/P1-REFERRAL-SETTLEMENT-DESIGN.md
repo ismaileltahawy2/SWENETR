@@ -1000,3 +1000,10 @@ A consistency defect was found between the V3 payload builder and persistence wr
 ## 56. V3 / legacy settlement dispatch isolation (2026-11-20)
 
 The owner-only legacy `materializeOwnerReferralEntitlements` endpoint now checks V3 enrollment cardinality before building any legacy materialization. Duplicate/ambiguous enrollment fails closed; one V3 enrollment returns `v3_settlement_requires_v3_endpoint`. This makes the separate V3 endpoint the only supported plan-preparation path for enrolled allocations and avoids relying solely on downstream legacy-writer SQL triggers to reject a mismatched policy. A source-boundary test pins the guard before the legacy writer call.
+
+
+## 57. Immutable preparer attribution for TAHAWY-only V3 plans (2026-11-20)
+
+The cashless TAHAWY-only settlement ledger now records the same authenticated preparer identity as the mixed-unit V3 settlement ledger. Migration `0263_tahawy_only_settlement_preparer_audit.sql` adds a nullable historical attribution column, requires new rows to bind it to `plan_json.preparedByUserId` and an existing user, and prevents later mutation. The V3 orchestrator passes the authenticated owner identity into the TAHAWY-only writer; the writer includes it in the canonical SHA-256-bound plan and verifies it during exact read-back. Historical rows remain nullable rather than being assigned a guessed actor.
+
+Regression definitions now cover writer persistence/read-back and the fulfillment-to-TAHAWY-only path. This is audit attribution only: the separate TAHAWY hold remains held, no live-currency reserve is created, and no payout or SWENETR issuance is enabled. Runtime execution remains pending on a supported Bun runner.
