@@ -866,3 +866,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - The job-log endpoint returned `BlobNotFound`; the failure is classified as runner/dispatch infrastructure evidence, not a source-test failure or a successful verification.
 - A focused SQLite check of migration 0260's no-replace collision predicate passed for distinct-reason insertion and same-reason/idempotency/ID replacement rejection. This isolated SQL check is not a Bun test, full migration-chain run, D1 integration test, or Worker/RPC pass.
 - CircleCI remains pending. The Budget Surplus runtime verification gate remains open.
+
+
+## 2026-11-20 — Repeated CI runner allocation failure consolidated
+
+- Three independent GitHub Actions jobs for the Budget Surplus correction work failed before any step executed. All reported `runner_id=0`, an empty runner name, and no steps; the most recent job retained the same signature after one retry.
+- The workflow targets `ubuntu-24.04`; checkout, Bun setup, dependency installation, typecheck, tests, and builds did not start. This is classified as a runner allocation/dispatch blocker, not a code-test result.
+- No additional retry was issued without a changed runner condition. CircleCI remains pending; no runtime verification is claimed.
