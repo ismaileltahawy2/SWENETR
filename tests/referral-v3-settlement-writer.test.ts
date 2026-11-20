@@ -1736,3 +1736,25 @@ test("V3 writer persists TAHAWY-only source lines when minor-unit pool is zero",
     sqlite.close();
   }
 });
+
+
+test("V3 settlement plan stores the authenticated preparer in the hashed immutable record", async () => {
+  const sqlite = createDatabase();
+  try {
+    const payload = await createPayload();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toMatchObject({ ok: true, repeated: false });
+    const stored = sqlite.query(
+      "SELECT prepared_by_user_id,json_extract(plan_json,'$.preparedByUserId') AS plan_preparer FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'",
+    ).get();
+    expect(stored).toEqual({ prepared_by_user_id: "merchant-a", plan_preparer: "merchant-a" });
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_settlements SET prepared_by_user_id='merchant-b' WHERE allocation_id='allocation-a'",
+    ).run()).toThrow(/preparer identity is immutable/);
+    expect(sqlite.query(
+      "SELECT prepared_by_user_id FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({ prepared_by_user_id: "merchant-a" });
+  } finally {
+    sqlite.close();
+  }
+});
