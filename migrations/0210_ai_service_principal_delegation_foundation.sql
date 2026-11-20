@@ -209,13 +209,6 @@ WHEN NOT EXISTS (
         WHERE json(allowed.value)=json(requested.value)
       )
     )
-    AND NOT EXISTS (
-      SELECT 1 FROM json_each(NEW.capability_ids_json) requested
-      WHERE NOT EXISTS (
-        SELECT 1 FROM json_each(NEW.resources_json) resource
-        JOIN json_each('[]') unused ON 1=0
-      )
-    )
 )
 BEGIN SELECT RAISE(ABORT, 'V2 delegation grant must bind exact active tasks, agents, tenant, policy, mode and parent scope'); END;
 
@@ -256,6 +249,20 @@ WHEN EXISTS (
       OR parent_grant.mode_ceiling='read' AND NEW.mode_ceiling='prepare'
       OR parent_grant.risk_ceiling='low' AND NEW.risk_ceiling='material'
       OR julianday(NEW.expires_at)>julianday(parent_grant.expires_at)
+      OR EXISTS (
+        WITH RECURSIVE ancestors(grant_id,parent_task_id,delegated_by_principal_id,delegate_principal_id,expires_at,revocation_ref) AS (
+          SELECT parent_grant.grant_id,parent_grant.parent_task_id,parent_grant.delegated_by_principal_id,parent_grant.delegate_principal_id,parent_grant.expires_at,parent_grant.revocation_ref
+          UNION ALL
+          SELECT ancestor.grant_id,ancestor.parent_task_id,ancestor.delegated_by_principal_id,ancestor.delegate_principal_id,ancestor.expires_at,ancestor.revocation_ref
+          FROM ai_delegation_grants ancestor
+          JOIN ancestors child ON ancestor.child_task_id=child.parent_task_id
+        )
+        SELECT 1 FROM ancestors a
+        WHERE julianday(NEW.issued_at)>=julianday(a.expires_at)
+           OR EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.revocation_ref=a.revocation_ref)
+           OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events status WHERE status.principal_id=a.delegated_by_principal_id AND status.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.delegated_by_principal_id) AND status.status='active')
+           OR NOT EXISTS (SELECT 1 FROM ai_service_principal_status_events status WHERE status.principal_id=a.delegate_principal_id AND status.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=a.delegate_principal_id) AND status.status='active')
+      )
       OR EXISTS (
         SELECT 1 FROM json_each(NEW.capability_ids_json) requested
         WHERE NOT EXISTS (
