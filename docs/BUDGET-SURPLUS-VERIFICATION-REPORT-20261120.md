@@ -297,3 +297,10 @@ These are authored tests, not observed runtime results.
 - Preserved merchant-only authorization, ownership and active-product checks, safe stock arithmetic, exact idempotency-key replay matching, conditional stock update, event append, concurrent-winner resolution and failure readback.
 - The operation remains one atomic D1 batch for stock mutation plus restock evidence. No inventory rows were changed.
 - Source-level extraction only; no Bun, TypeScript, Worker or D1 runtime test was run.
+
+## Route context foundation — 2026-11-20
+
+- Moved the public stockout route-discovery read operation `listPublicStockoutRouteOptions` into `src/lib/api/route.functions.ts`; retained its legacy named export from `commerce.functions.ts`.
+- Preserved the recursive route-path query, product ownership and canonical identity joins, verified-identity/year checks, open stockout episode and three-fulfilled-sale eligibility predicates, zero-inventory constraints, cycle prevention, four-hop bound and result limit.
+- This slice extracts the public route read boundary only. Journey creation, hop append, referral attribution and notifications remain in the existing façade until their command and transaction boundaries are moved together.
+- Source-level extraction only; runtime tests not run.
