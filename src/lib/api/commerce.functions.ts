@@ -1661,20 +1661,22 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }>();
   const correctionRequests = await db.prepare(
     `SELECT r.id,r.original_entry_id,r.allocation_id,r.requester_user_id,
-            r.amount_minor,r.currency,r.reason_code,r.reason_text,r.evidence_refs_json,
+            r.amount_minor,r.currency,o.currency_minor_digits,r.reason_code,r.reason_text,r.evidence_refs_json,
             r.idempotency_key,r.status,r.created_at,
             a.id AS approval_id,a.approver_user_id,a.decision AS approval_decision,
             a.decision_reason,a.created_at AS decision_at,
             c.id AS correction_entry_id,c.executor_user_id,c.created_at AS executed_at,
             au.auditor_user_id,au.decision AS audit_decision,au.audit_reason,au.created_at AS audited_at
      FROM budget_surplus_correction_requests r
+     JOIN commission_allocations ca ON ca.id=r.allocation_id
+     JOIN orders o ON o.id=ca.order_id
      LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
      LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
      LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
      ORDER BY r.created_at DESC,r.id DESC LIMIT 500`
   ).all<{
     id:string;original_entry_id:string;allocation_id:string;requester_user_id:string;
-    amount_minor:number;currency:string;reason_code:string;reason_text:string;evidence_refs_json:string;
+    amount_minor:number;currency:string;currency_minor_digits:number|null;reason_code:string;reason_text:string;evidence_refs_json:string;
     idempotency_key:string;status:"pending"|"approved"|"rejected";created_at:string;
     approval_id:string|null;approver_user_id:string|null;approval_decision:"approved"|"rejected"|null;
     decision_reason:string|null;decision_at:string|null;correction_entry_id:string|null;
