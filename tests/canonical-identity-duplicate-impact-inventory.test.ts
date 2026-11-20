@@ -39,3 +39,26 @@ test("impact queue includes latest case disposition and process summary", () => 
   expect(handler).toContain("awaiting_disposition_count");
   expect(handler).toContain("migration_referral_count");
 });
+
+test("financial impact inventory reconciles live-currency Association exposure without PII", () => {
+  const financial = readFileSync(
+    join(import.meta.dir, "../migrations/0221_canonical_identity_duplicate_financial_impact_inventory.sql"),
+    "utf8",
+  );
+  expect(financial).toContain("canonical_product_identity_duplicate_financial_impact");
+  expect(financial).toContain("gross_minor_total");
+  expect(financial).toContain("commission_minor_total");
+  expect(financial).toContain("association_pool_minor_total");
+  expect(financial).toContain("association_reward_minor_total");
+  expect(financial).toContain("association_reserve_minor_total");
+  expect(financial).toContain("association_surplus_minor_total");
+  expect(financial).toContain("association_unaccounted_minor_total");
+  expect(financial).toContain("association_tahawy_reward_count");
+  expect(financial).not.toMatch(/customer_name|customer_phone|delivery_address|email/i);
+});
+
+test("review queue returns financial impact for both identities", () => {
+  expect(handler).toContain("canonical_product_identity_duplicate_financial_impact");
+  expect(handler).toContain("identity_a_association_unaccounted_minor_total");
+  expect(handler).toContain("identity_b_association_unaccounted_minor_total");
+});
