@@ -1033,3 +1033,16 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - No identity merge, product/order reassignment, route rewrite, commission rewrite, or historical snapshot mutation.
 
 **Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
+
+
+## 44. Duplicate case disposition governance
+
+**Source ref:** `migrations/0216_canonical_identity_duplicate_disposition_governance.sql`; `recordCanonicalIdentityDuplicateDisposition`; `tests/canonical-identity-duplicate-disposition.test.ts`.
+
+- Append-only dispositions: close without change, request more evidence, or refer for a separately reviewed migration.
+- Must reference the exact latest adjudication and be entered by an active reviewer distinct from submitter and adjudicator.
+- The separate-migration referral is permitted only when latest adjudication is `duplicate_confirmed`.
+- First-primary exact readback reconciles ambiguous insert acknowledgements.
+- No merge, key rewrite, product/order/route/commission reassignment, or historical snapshot mutation is performed.
+
+**Verification:** test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
