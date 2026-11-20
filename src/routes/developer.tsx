@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { getOwnerBudgetSurplusLedger, updateOwnerProjectShareException, decideBudgetSurplusCorrectionServer } from "@/lib/api/commerce.functions";
 import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
@@ -60,6 +60,9 @@ function DeveloperBudgetSurplusPage() {
   const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
   const [projectShareSaving, setProjectShareSaving] = useState(false);
   const [projectShareFeedback, setProjectShareFeedback] = useState<string | null>(null);
+  const [correctionDecisionReasons, setCorrectionDecisionReasons] = useState<Record<string, string>>({});
+  const [correctionSavingId, setCorrectionSavingId] = useState<string | null>(null);
+  const [correctionFeedback, setCorrectionFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +125,44 @@ function DeveloperBudgetSurplusPage() {
       setProjectShareFeedback("تعذر التحقق من نتيجة حفظ الإعداد. راجع سجل التدقيق قبل إعادة المحاولة.");
     } finally {
       setProjectShareSaving(false);
+    }
+  }
+
+  async function decideCorrection(requestId: string, decision: "approved" | "rejected") {
+    const decisionReason = correctionDecisionReasons[requestId]?.trim() ?? "";
+    if (decisionReason.length < 10 || correctionSavingId !== null) return;
+    setCorrectionSavingId(requestId);
+    setCorrectionFeedback(null);
+    try {
+      const response = await decideBudgetSurplusCorrectionServer({
+        data: {
+          requestId,
+          decision,
+          decisionReason,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      if (!response.ok) {
+        setCorrectionFeedback(`تعذر تسجيل القرار: ${response.reason}. أعد تحميل الدفتر قبل إعادة المحاولة.`);
+        return;
+      }
+      const refreshed = await getOwnerBudgetSurplusLedger();
+      if (!refreshed.ok) {
+        setResult({ ok: false, message: "تعذر تحميل دفتر الفائض بأمان." });
+        setCorrectionFeedback("تم تسجيل القرار أو استعادته، لكن تعذرت القراءة الراجعة للدفتر. يلزم تحديث الصفحة والتحقق من السجل.");
+        return;
+      }
+      setResult(refreshed);
+      setCorrectionDecisionReasons((previous) => ({ ...previous, [requestId]: "" }));
+      setCorrectionFeedback(
+        response.decision === "approved"
+          ? "تم تسجيل موافقة المالك. لم يُنشأ قيد عكسي ولم يتغير الرصيد."
+          : "تم تسجيل رفض الطلب. لم يحدث أي تغيير مالي.",
+      );
+    } catch {
+      setCorrectionFeedback("تعذر التحقق من نتيجة القرار. حدّث الدفتر وتحقق من سجل الموافقات قبل إعادة المحاولة.");
+    } finally {
+      setCorrectionSavingId(null);
     }
   }
 
@@ -286,16 +327,61 @@ function DeveloperBudgetSurplusPage() {
           {result.totals.length === 0 ? <p>لا توجد قيود فائض مسجلة حتى الآن.</p> : (
             <div className="sw-table-wrap">
               <table>
-                <thead><tr><th>العملة</th><th>دقة العملة</th><th>المصدر</th><th>عدد القيود</th><th>الإجمالي</th></tr></thead>
+                <thead><tr><th>العملة</th><th>دقة العملة</th><th>المصدر</th><th>القيود الأصلية</th><th>الإجمالي الأصلي</th><th>العكس المدقق</th><th>الصافي الفعلي</th></tr></thead>
                 <tbody>
                   {result.totals.map((total) => (
                     <tr key={total.currency + ":" + total.currency_minor_digits + ":" + total.bucket_key}>
                       <td>{total.currency}</td><td>{total.currency_minor_digits ?? "غير معروفة"}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
+                      <td>{formatBudgetSurplusMinor(total.gross_amount_minor, total.currency, total.currency_minor_digits)}</td>
+                      <td>{formatBudgetSurplusMinor(total.verified_reversal_minor, total.currency, total.currency_minor_digits)}</td>
                       <td>{formatBudgetSurplusMinor(total.amount_minor, total.currency, total.currency_minor_digits)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          <h2>طلبات تصحيح فائض الميزانية</h2>
+          <p>الموافقة تسجل قرار المالك فقط؛ لا تنشئ قيدًا عكسيًا ولا تغيّر الرصيد. التنفيذ والتدقيق المستقل مرحلتان منفصلتان.</p>
+          {correctionFeedback && <p role="status">{correctionFeedback}</p>}
+          {result.correctionRequests.length === 0 ? <p>لا توجد طلبات تصحيح.</p> : (
+            <div className="sw-owner-policy-audit-list">
+              {result.correctionRequests.map((request) => (
+                <article key={request.id} className="sw-owner-module">
+                  <h3>طلب {request.id}</h3>
+                  <p>القيد الأصلي: <code>{request.original_entry_id}</code></p>
+                  <p>المبلغ الكامل: {formatBudgetSurplusMinor(request.amount_minor, request.currency, result.entries.find((entry) => entry.id === request.original_entry_id)?.currency_minor_digits)}</p>
+                  <p>مقدم الطلب: <code>{request.requester_user_id}</code> · الحالة: <strong>{request.status}</strong></p>
+                  <p>السبب: {request.reason_code} — {request.reason_text}</p>
+                  {request.approval_id && <p>قرار المالك: {request.approval_decision} · <code>{request.approver_user_id}</code> · {request.decision_reason}</p>}
+                  {request.correction_entry_id && <p>القيد العكسي: <code>{request.correction_entry_id}</code> · المنفذ: <code>{request.executor_user_id}</code></p>}
+                  {request.audit_decision && <p>التدقيق المستقل: <strong>{request.audit_decision}</strong> · المدقق: <code>{request.auditor_user_id}</code> · {request.audit_reason}</p>}
+                  {request.status === "pending" && (
+                    <div className="sw-owner-policy-form">
+                      <label htmlFor={`correction-decision-${request.id}`}>سبب القرار (10 أحرف على الأقل)</label>
+                      <textarea
+                        id={`correction-decision-${request.id}`}
+                        rows={3}
+                        minLength={10}
+                        maxLength={2000}
+                        value={correctionDecisionReasons[request.id] ?? ""}
+                        disabled={correctionSavingId !== null}
+                        onChange={(event) => setCorrectionDecisionReasons((previous) => ({ ...previous, [request.id]: event.currentTarget.value }))}
+                      />
+                      <button type="button" className="sw-nav-cta"
+                        disabled={(correctionDecisionReasons[request.id]?.trim().length ?? 0) < 10 || correctionSavingId !== null}
+                        onClick={() => void decideCorrection(request.id, "approved")}>
+                        {correctionSavingId === request.id ? "جارٍ تسجيل القرار..." : "موافقة المالك"}
+                      </button>
+                      <button type="button" className="sw-nav-cta"
+                        disabled={(correctionDecisionReasons[request.id]?.trim().length ?? 0) < 10 || correctionSavingId !== null}
+                        onClick={() => void decideCorrection(request.id, "rejected")}>
+                        رفض الطلب
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
             </div>
           )}
           <h2>قيود فائض TAHAWY الدقيقة</h2>
