@@ -948,3 +948,16 @@ The owner approved fulfillment of an otherwise valid sale when vertical ancestry
 Migration 0252 adds the V2 held-component ledger and balance view. The V2 writer inserts the held component and horizontal destinations atomically; the commit guard reconciles the two components independently; exact read-back and owner audit include the held row. The source reserve remains reserved and no payout/release is enabled.
 
 The held component has no release workflow yet. Evidence resolution must be implemented separately with immutable evidence, idempotent resolution, and an owner audit before any held amount can be distributed or reclassified. Source tests and migration chain are authored but not executed; CI remains pending. V3 remains gated.
+
+## 51. V3 fulfillment / held-reserve boundary checkpoint (2026-11-20)
+
+A branch-level source trace confirms that the V3 fulfillment coordinator is an evidence-and-reservation boundary, not a settlement executor:
+
+- V3 fulfillment is enabled only by the exact opt-in Worker binding value and the expected distribution policy.
+- The atomic fulfillment batch creates the commission allocation, V3 enrollment, fulfillment evidence, and invariant guards. It does not create V3 settlement rows, legacy settlement rows, reserve reclassifications, referral reward rows, Budget Surplus entries, or payout instructions.
+- The terminal invariant requires the original combined referral reserve to remain exactly one row for the allocation, at the full referral amount, with reason `held_for_review` and status `reserved`. It also rejects pre-existing settlement, reclassification, reward, and referral-surplus rows for the same allocation.
+- The older `writeReferralSettlementMaterialization` writer is not imported or called by the active `order-fulfillment.functions.ts` coordinator. Its presence is not evidence that V3 reserves can be settled.
+
+A regression test now pins these boundaries. This is source-level protection only; it does not establish SQLite/D1 runtime behavior. No reserve was consumed, no entitlement was paid, and no production activation was performed.
+
+**Next implementation gate:** define and review a V3-specific settlement contract that reconciles the complete vertical and horizontal source pools against held entitlements and any permitted referral Budget Surplus, with one atomic reserve reclassification and immutable audit record. Do not reuse the legacy writer until its schema, policy versions, evidence contract, and conservation triggers are proven compatible with V3.
