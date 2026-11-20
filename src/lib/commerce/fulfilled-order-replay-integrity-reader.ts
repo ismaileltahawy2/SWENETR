@@ -17,6 +17,8 @@ export type FulfilledOrderReplayIntegrityInput = {
   commissionRateRuleVersion: string;
   commissionRuleVersion: string;
   referralChannelRuleVersion: string;
+  referralTreeRuleVersion: string;
+  referralDistributionPolicyVersion: string;
   commissionTahawy: string;
   projectTahawy: string;
   referralTreeTahawy: string;
@@ -46,6 +48,8 @@ export async function loadFulfilledOrderReplayIntegrity(
     input.commissionRateRuleVersion,
     input.commissionRuleVersion,
     input.referralChannelRuleVersion,
+    input.referralTreeRuleVersion,
+    input.referralDistributionPolicyVersion,
     input.commissionTahawy,
     input.projectTahawy,
     input.referralTreeTahawy,
