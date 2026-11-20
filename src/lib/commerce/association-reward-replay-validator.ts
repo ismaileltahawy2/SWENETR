@@ -39,9 +39,10 @@ export function isAssociationRewardReplayDistributionValid(input: {
   rewardRows: readonly AssociationRewardReplayRow[];
   surplusRows: readonly AssociationSurplusReplayRow[];
   minorRewardRows: readonly AssociationMinorRewardReplayRow[];
-  heldReserveRows: readonly AssociationHeldReserveReplayRow[];
+  heldReserveRows?: readonly AssociationHeldReserveReplayRow[];
 }): boolean {
-  const { rewardRows, surplusRows, minorRewardRows, heldReserveRows } = input;
+  const { rewardRows, surplusRows, minorRewardRows } = input;
+  const heldReserveRows = input.heldReserveRows ?? [];
   const validHeldReserve = heldReserveRows.length === 1
     && heldReserveRows[0].amount_minor > 0
     && heldReserveRows[0].reason === "held_for_review"
@@ -68,7 +69,8 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + input.allocationId + ":" + keySuffix;
 
   if (input.associationTahawy === 0n) {
-    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries && heldReserveRows.length <= 1;
+    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries
+      && (heldReserveRows.length === 0 || validHeldReserve);
   }
 
   if (rewardRows.length === 0) {
@@ -77,7 +79,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
       return heldReserveRows.length === 0
         && expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
     }
-    if (!uniqueMinorBeneficiaries) return false;
+    if (!uniqueMinorBeneficiaries || heldReserveRows.length > 0) return false;
     const expectedBase = input.associationTahawy / BigInt(minorRewardRows.length);
     return expectedBase === 0n
       && expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
