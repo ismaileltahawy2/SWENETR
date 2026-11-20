@@ -7504,3 +7504,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added candidate-loader and SQLite regressions proving stockout listings cannot receive either Association reward type.
 - [ ] Run the new migration and focused Bun tests in a populated local D1-compatible test environment; runtime verification remains pending.
 - **Status:** CODED / RUNTIME NOT VERIFIED. This enforces the existing no-Association-at-stockout rule; no live inventory or financial data was changed.
+
+## 2026-11-20 — Association replay compatibility for legacy snapshots
+
+- [x] Kept historical TAHAWY reward rows replayable only when their older snapshot format is paired with the exact matching minor-unit recipient row.
+- [x] New-format snapshots are validated against canonical identity, seller exclusion, active membership/listing, positive stock, and at least three fulfilled exact-product sales.
+- [x] Added a regression proving legacy snapshots without matching minor-unit evidence are rejected while exact paired historical rows remain verifiable.
+- [ ] Await focused Bun and full CI results.
+- **Status:** CODED / RUNTIME NOT VERIFIED. Historical ledger rows were not rewritten.
