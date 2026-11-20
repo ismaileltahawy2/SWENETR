@@ -4,8 +4,9 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { digestHex } from "../server/request-security.server";
-import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
+import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -922,9 +923,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=p.owner_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3 GROUP BY p.owner_id ORDER BY p.owner_id")
             .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
         : { results: [] as Array<{merchant_id:string;product_id:string}> };
-      const candidateRows = candidates.results ?? [];
-      const distribution = distributeAssociationPool(allocation.associationPoolMinor,user.id,candidateRows.map((row) => row.merchant_id));
-      const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id,row.product_id]));
+      const associationFulfillmentPlan = buildAssociationFulfillmentPlan(
+        allocation.associationPoolMinor,
+        user.id,
+        candidates.results ?? [],
+      );
+      const { distribution, matchedProductByMerchant } = associationFulfillmentPlan;
       // Hoist immutable row identities once so later evidence snapshots can bind
       // to the exact rows inserted by this same fulfillment statement plan.
       const routeFulfilledEvidenceId = uuid();
