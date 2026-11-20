@@ -319,6 +319,26 @@ test("accepts an explicit TAHAWY review hold when the minor-unit pool is zero", 
   })).toBe(true);
 });
 
+test("rejects duplicate or altered Association TAHAWY review-hold evidence", () => {
+  const valid = validReviewHold();
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{ amount_minor: 25, reason: "held_for_review", status: "reserved" }],
+    reviewHoldRows: [valid, valid],
+  })).toBe(false);
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [],
+    surplusRows: [],
+    minorRewardRows: [],
+    heldReserveRows: [{ amount_minor: 25, reason: "held_for_review", status: "reserved" }],
+    reviewHoldRows: [{ ...valid, amount_tahawy: "10" }],
+  })).toBe(false);
+});
+
 test("rejects an Association TAHAWY review hold whose identity snapshot is not actually under review", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
