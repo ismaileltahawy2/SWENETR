@@ -343,3 +343,11 @@ These are authored tests, not observed runtime results.
 - Moved `submitPublicMessage` into `src/lib/api/public-message.functions.ts`, preserving IP validation, shared rate limiting, input validation and database insertion.
 - All operations retain named compatibility exports through `commerce.functions.ts`.
 - No policy, financial ledger, production record or payout was changed. Source-level extraction only; runtime tests not run.
+
+## Additional finance and TAHAWY read boundaries — 2026-11-20
+
+- Extracted `getMyBudgetSurplusCorrectionRequests` and `getOwnerLegacyOrderCommissionSnapshotGapPreview` into `src/lib/api/budget-surplus.functions.ts`. Requester scoping, owner authorization, pagination, private no-store headers and explicit read-only financial boundary are retained.
+- Extracted `getMyTahawyAggregationLedgerStatus` into `src/lib/api/tahawy.functions.ts`. Existing FX-provenance fail-closed behavior, per-currency grouping, provisional-only planning fields, and disabled issuance/settlement/trading flags are retained.
+- Both APIs remain available through legacy named exports from `commerce.functions.ts`.
+- No correction request was approved, no reversal was posted, and no TAHAWY balance or live-currency settlement was changed.
+- Source-level extraction only; runtime tests remain NOT RUN.
