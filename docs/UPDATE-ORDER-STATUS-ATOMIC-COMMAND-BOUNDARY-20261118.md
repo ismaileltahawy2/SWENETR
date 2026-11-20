@@ -145,3 +145,13 @@ Source-level verification performed after the extraction:
 - The resulting `commissionMinor`, `allocation` and `tahawyAllocation` continue into the existing allocation INSERT and accounting statement assembly.
 - Replay reconciliation remains on its existing independently recomputed expected-value path.
 - Full typecheck, lint, Bun tests and populated-D1 integration tests have not been executed in this environment; this source verification is not a substitute for them.
+
+
+## 11. Commission planner base-component contract completion — 2026-11-20
+
+- Extended the pure fulfillment planner result to expose both the original base component splits and the policy-resolved allocation splits.
+- This preserves the existing V3 fulfillment behavior, which intentionally persists the original independent broad-mechanism source pools while later settlement handles evidence-driven transfers.
+- The command continues to use the policy-resolved values for legacy/V2 behavior and the base values for the existing V3 source-pool snapshot.
+- No arithmetic, policy, persistence ordering, or atomic-batch behavior changed.
+
+Source checks verify both base and resolved minor-unit/TAHAWY components remain wired to their original consumers. Runtime typecheck and integration tests remain pending.
