@@ -914,3 +914,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Reviewed commission-allocation replay and referral-settlement readback against the original allocation snapshot; these checks retain gross source facts for conservation and do not represent current net surplus.
 - Confirmed the owner ledger API exposes source entries/counts separately from cash net totals and TAHAWY net totals. The net paths recognize only fully linked completed corrections; TAHAWY uses arbitrary-precision BigInt calculation and fails closed on malformed/negative results.
 - No code change was required. Static GitHub source review only; frontend rendering and Bun/D1/Worker/RPC runtime checks remain unverified.
+
+
+## 2026-11-20 — Owner ledger detail-window disclosure
+
+- Updated the owner dashboard to disclose the latest-500-row limits on correction, reversal, TAHAWY-entry, and cash-entry detail tables, and distinguished those bounded lists from full net totals.
+- Static read-back verified; runtime UI/typecheck/browser validation remains pending.
