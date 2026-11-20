@@ -55,14 +55,37 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const tahawySnapshotsValid = rewardRows.every((row) => {
     try {
       const snapshot = JSON.parse(row.eligibility_snapshot) as Record<string, unknown>;
-      return input.canonicalProductId !== null
+      const identityBound = input.canonicalProductId !== null
         && row.merchant_id !== input.sellerMerchantId
         && snapshot.canonicalProductId === input.canonicalProductId
-        && snapshot.identityVerificationStatus === "verified"
+        && snapshot.matchedProductId === row.matched_product_id
+        && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
+        && typeof snapshot.eligibilityCheckedAtWrite === "string"
+        && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
+      if (!identityBound) return false;
+
+      const extendedProofKeys = [
+        "identityVerificationStatus",
+        "identityVerifiedAt",
+        "membershipStatus",
+        "productStatus",
+        "productDeletedAt",
+        "stockAtEligibility",
+        "priorFulfilledSales",
+        "sellerExcluded",
+      ];
+      const hasExtendedProof = extendedProofKeys.some((key) => key in snapshot);
+      if (!hasExtendedProof) {
+        // Historical rows predate the extended snapshot. Preserve replay only
+        // when the legacy TAHAWY recipient also has its positive minor-unit row.
+        return minorRewardRows.some((minor) =>
+          minor.merchant_id === row.merchant_id && minor.matched_product_id === row.matched_product_id
+        );
+      }
+      return snapshot.identityVerificationStatus === "verified"
         && typeof snapshot.identityVerifiedAt === "string"
         && snapshot.identityVerifiedAt.trim().length > 0
         && snapshot.membershipStatus === "active"
-        && snapshot.matchedProductId === row.matched_product_id
         && snapshot.productStatus === "active"
         && snapshot.productDeletedAt === null
         && typeof snapshot.stockAtEligibility === "number"
@@ -71,10 +94,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && typeof snapshot.priorFulfilledSales === "number"
         && Number.isSafeInteger(snapshot.priorFulfilledSales)
         && snapshot.priorFulfilledSales >= 3
-        && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
-        && snapshot.sellerExcluded === true
-        && typeof snapshot.eligibilityCheckedAtWrite === "string"
-        && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
+        && snapshot.sellerExcluded === true;
     } catch {
       return false;
     }
