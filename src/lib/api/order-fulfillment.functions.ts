@@ -48,7 +48,7 @@ import { buildReferralV2FulfillmentEvidencePlan } from "../commerce/referral-v2-
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
-import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
+import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 
@@ -682,7 +682,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         let expected: typeof baseExpected;
         let expectedTahawy: typeof baseExpectedTahawy;
         if (v3Enrollment) {
-          const v3Pools = resolveReferralV3ReplaySourcePools(v3Enrollment, {
+          const v3Pools = resolveAndValidateReferralV3ReplayAllocation(v3Enrollment, {
             currency: order.currency,
             treeWeightingRuleVersion: order.referral_tree_rule_version,
             verticalSourcePoolMinor: baseExpected.referralTreeShareMinor,
@@ -691,12 +691,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             horizontalSourcePoolTahawy: baseExpectedTahawy.transactionReferralTahawy.toString(),
             horizontalReferralRuleVersion: replayAllocation.horizontal_referral_rule_version ?? "",
             horizontalEligibilitySnapshotSha256: replayAllocation.horizontal_referral_eligibility_snapshot_sha256 ?? "",
-          });
-          if (!v3Pools
-            || replayAllocation.referral_tree_share_minor !== v3Pools.referralTreeShareMinor
-            || replayAllocation.transaction_referral_share_minor !== v3Pools.transactionReferralShareMinor
-            || replayAllocation.referral_tree_share_tahawy !== v3Pools.referralTreeShareTahawy
-            || replayAllocation.transaction_referral_share_tahawy !== v3Pools.transactionReferralShareTahawy) {
+          }, replayAllocation);
+          if (!v3Pools) {
             return { ok:false as const, message:"لقطة مصادر V3 لا تطابق توزيع العمولة الأصلي؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
           }
           const evidenceRows = await loadReferralV3ReplayEvidenceSnapshots(db as never, replayAllocation.id, order.id);
