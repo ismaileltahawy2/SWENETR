@@ -220,8 +220,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
 
   let product: { id:string; owner_id:string; title:string; description:string; category:string; price_minor:number; currency:string; currency_minor_digits:number; stock:number; canonical_product_id:string|null } | null;
   try {
-    product = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,canonical_product_id FROM products WHERE id=? AND owner_id=?")
-      .bind(id,user.id).first();
+    product = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,canonical_product_id,(SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id FROM products WHERE id=? AND owner_id=?")
+      .bind(canonicalKey,id,user.id).first();
   } catch {
     return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. لا تعاود الإضافة قبل مراجعة قائمة المنتجات." };
   }
@@ -236,7 +236,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     && product.currency === "EGP"
     && product.currency_minor_digits === currencyMinorDigits
     && product.stock === data.stock
-    && (canonicalKey === null ? product.canonical_product_id === null : !!product.canonical_product_id);
+    && product.canonical_product_id === product.expected_canonical_product_id;
   if (!exact) return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا بالبيانات المطلوبة؛ راجع قائمة المنتجات قبل إعادة المحاولة." };
 
   return { ok: true as const, id, canonicalProductId: product.canonical_product_id, identityStatus: product.canonical_product_id ? "unverified" as const : "missing" as const };
