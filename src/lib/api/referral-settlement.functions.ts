@@ -41,7 +41,7 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
       return { ok: false as const, reason: "v3_fulfilled_enrollment_not_found" as const };
     }
     const prepared = await prepareReferralV3FulfillmentSettlement(
-      db as never, data.orderId, rows.results[0].allocation_id,
+      db as never, data.orderId, rows.results[0].allocation_id, actor.id,
     );
     if (!prepared.ok) {
       return { ok: false as const, reason: prepared.reason };
