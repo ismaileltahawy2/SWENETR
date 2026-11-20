@@ -1476,3 +1476,18 @@ Migration 0252 has now been source-inspected at its exact path: `migrations/0252
 The next architectural step is **not** a payout or reserve release. First, preserve the current held amount as an unresolved historical fact and establish the evidence-resolution contract against fulfillment-time evidence only. The new design gate is `docs/P1-V2-HELD-COMPONENT-RESOLUTION-DESIGN.md`. A current live referral-tree query cannot retroactively prove the order-time path. Missing, conflicting, or unverifiable proof remains held. Verified-present routing must use the original tree-rule and currency/precision snapshots. Verified-absent Budget Surplus treatment remains an explicit policy gate until owner confirmation.
 
 Regression source now covers invalid held amounts, overlap, component-pool mismatch, safe-integer overflow, and the installed migration 0252 table/view/trigger structure. These tests are AUTHORED / NOT EXECUTED. Acceptance still requires Bun execution, the complete ordered migration chain on populated disposable data, exact-head passing CI, and independent-client hosted D1 contention evidence. Do not add migration 0253 or a resolver until the historical evidence source and the verified-absent destination policy are confirmed. Keep reserve release, payout, live-currency movement, production migration, merge, deployment, and V3 disabled.
+
+## Execution-mode decision — 2026-11-20
+
+The owner has explicitly reprioritized work from repeated review-only cycles to implementation of the approved target architecture. Continue implementation on `fix/commission-reserve-terminal-states`; this does not authorize merging to `main`, synchronizing the primary Trade source, applying migrations to hosted D1, public deployment, or financial operations.
+
+**Active implementation track: bounded-context decomposition (A1/A2 foundation).**
+
+1. Extract shared server-side identity/session context without changing cookie, session lookup, database binding, or principal semantics.
+2. Move identity-owned transport operations behind the identity API boundary while routing registration ancestry through an explicit referral-domain command (do not let identity write referral tables directly).
+3. Extract product/store, inventory, order, route, finance and referral services one vertical slice at a time. Existing `commerce.functions.ts` exports remain compatibility façades until consumers are migrated.
+4. Preserve each command's existing authorization, idempotency, SQL write set, batch/transaction boundary, audit events and historical policy snapshots.
+5. Add targeted regression coverage with each slice. Mark CODED separately from TESTED; CI/runtime evidence remains independently scoped.
+6. Do not modify referral percentages, tree weighting, financial allocation, reserve settlement or payouts as part of structural decomposition. Those require the latest owner-approved policy contract and dedicated versioned implementation.
+
+**First implementation slice:** `src/lib/server/identity-context.server.ts` now owns `PublicUser`, `cookieValue`, `setSessionCookie`, `requireDb` and `currentUser`; `commerce.functions.ts` imports these primitives. The 44 existing `requireDb` call sites and 35 `currentUser` call sites were retained. Source refactor is CODED at commit `6c76838a9173d275074a4446026256b928a6a84c`; tests/build have not yet run.
