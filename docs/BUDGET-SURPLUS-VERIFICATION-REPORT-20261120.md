@@ -149,3 +149,11 @@ These are authored tests, not observed runtime results.
 - Re-read the Association TAHAWY reward schema in migration `0069`: amount and allocation facts are immutable, while only the lifecycle status is mutable; the terminal-state guard in migration `0080` prevents reopening a reversed reward. This supports the insert-time canonical checks and fail-closed legacy-row checks in migration `0261`.
 - Re-read migrations `0256` and `0259` against the API's current status and persisted-state queries. The request, approval, reversal and terminal event remain separately recorded; the terminal actor must equal the independent approver before the reversal is reflected in cash/TAHAWY net views or API status.
 - No new source-level correctness defect was identified in this pass. No production data or ledger rows were modified. Runtime migration-chain, Bun, D1 and Worker/RPC verification remains outstanding.
+
+
+## Exact reversal linkage status hardening — 2026-11-20
+
+- A deeper idempotency/read-status audit found that requester replay classified a case as `reversed` when the independent approver's terminal event existed, but did not also require the linked reversal row to match the case's source kind, source ID, allocation, component, currency, and exact correction amount.
+- Hardened all three requester idempotency/status expressions and the requester status endpoint join so a terminal event without an exact matching reversal row remains `approved` and exposes no reversal ID.
+- Extended the disposable Worker/RPC harness to corrupt the reversal amount after restoring the legitimate approver attribution; both idempotent replay and requester status must remain fail-closed. The harness change is authored only and has not been executed.
+- Code commits: API status hardening `1c9595d539c17f11b715d75b45666e95259892f2`; RPC regression `6af8bdb9ebaf1580c3e2249c896010b912743abf`. Bun/Worker/D1 runtime verification remains pending.
