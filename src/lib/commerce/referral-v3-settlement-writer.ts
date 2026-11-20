@@ -10,7 +10,7 @@ export type ReferralV3SettlementWriterDb = {
 };
 
 type HeaderRow = {
-  id: string; prepared_by_user_id: string; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
+  id: string; prepared_by_user_id: string | null; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
   tahawy_hold_id: string | null; allocation_id: string; order_id: string; policy_version: string; currency: string;
   vertical_source_pool_minor: number; horizontal_source_pool_minor: number;
   vertical_source_pool_tahawy: string; horizontal_source_pool_tahawy: string;
