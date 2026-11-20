@@ -658,7 +658,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   const db = requireDb();
-  let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
     const cancelled = await cancelMerchantOrderAtomically(db,data.orderId,user.id,eventNote);
@@ -1225,8 +1224,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     if (!accepted) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
     return { ok: true as const };
   }
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-  return { ok: true as const };
 });
 
 
