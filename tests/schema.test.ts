@@ -755,3 +755,55 @@ test("full migration replay installs all referral reward compensation guards exa
   expect(triggers.filter((trigger) => trigger.sql.includes("BEFORE INSERT"))).toHaveLength(2);
   expect(triggers.filter((trigger) => trigger.sql.includes("terminal and immutable"))).toHaveLength(2);
 });
+
+
+test("confirmed duplicate identity blocks only new listings and latest non-duplicate adjudication reopens admission", () => {
+  const insertUser = db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  );
+  insertUser.run("dup-admin", "Admin", "dup-admin@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-submitter", "Submitter", "dup-submitter@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-reviewer-one", "Reviewer One", "dup-reviewer-one@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-reviewer-two", "Reviewer Two", "dup-reviewer-two@example.test", "hash", "salt", "customer");
+  insertUser.run("dup-merchant", "Merchant", "dup-merchant@example.test", "hash", "salt", "merchant");
+
+  const insertIdentity = db.query(
+    "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'unverified')",
+  );
+  insertIdentity.run("identity-a", "Acme", "Model A", "new", '["a"]');
+  insertIdentity.run("identity-b", "Acme", "Model B", "new", '["b"]');
+
+  db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("existing-identity-a", "dup-merchant", "Existing listing", "General", 10000, 1, "identity-a");
+
+  const grantReviewer = (reviewerId: string, eventId: string) => {
+    db.query(
+      "INSERT INTO canonical_identity_reviewer_authorization_events (id,reviewer_user_id,actor_admin_user_id,action,reason) VALUES (?,?,?,'grant',?)",
+    ).run(eventId, reviewerId, "dup-admin", "Independent duplicate review authority granted");
+  };
+  grantReviewer("dup-reviewer-one", "grant-reviewer-one");
+  grantReviewer("dup-reviewer-two", "grant-reviewer-two");
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_candidates (id,identity_a_id,identity_b_id,submitted_by_user_id,reason) VALUES (?,?,?,?,?)",
+  ).run("duplicate-candidate", "identity-a", "identity-b", "dup-submitter", "Exact identity specifications require independent comparison");
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-confirmed", "duplicate-candidate", "dup-reviewer-one", "duplicate_confirmed", "Both identity records describe the same exact specification");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("blocked-new-listing", "dup-merchant", "Blocked listing", "General", 10000, 1, "identity-b")).toThrow();
+
+  expect(db.query("SELECT id FROM products WHERE id='existing-identity-a'").get()).toBeTruthy();
+
+  db.query(
+    "INSERT INTO canonical_product_identity_duplicate_adjudications (id,candidate_id,reviewer_user_id,outcome,rationale) VALUES (?,?,?,?,?)",
+  ).run("adjudication-not-duplicate", "duplicate-candidate", "dup-reviewer-two", "not_duplicate", "Independent review found these specifications are not identical");
+
+  expect(() => db.query(
+    "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'EGP',?,'active',?)",
+  ).run("allowed-after-reassessment", "dup-merchant", "Allowed listing", "General", 10000, 1, "identity-b")).not.toThrow();
+});
