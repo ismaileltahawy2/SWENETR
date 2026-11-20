@@ -1491,3 +1491,8 @@ The owner has explicitly reprioritized work from repeated review-only cycles to 
 6. Do not modify referral percentages, tree weighting, financial allocation, reserve settlement or payouts as part of structural decomposition. Those require the latest owner-approved policy contract and dedicated versioned implementation.
 
 **First implementation slice:** `src/lib/server/identity-context.server.ts` now owns `PublicUser`, `cookieValue`, `setSessionCookie`, `requireDb` and `currentUser`; `commerce.functions.ts` imports these primitives. The 44 existing `requireDb` call sites and 35 `currentUser` call sites were retained. Source refactor is CODED at commit `6c76838a9173d275074a4446026256b928a6a84c`; tests/build have not yet run.
+
+
+### TAHAWY compensation evidence continuity — 2026-11-20
+
+The cash-backed and cashless V3 compensation-source loader now snapshots the original settlement preparer identity alongside settlement, source-line, hold, and order evidence. This completes the audit link between who prepared the immutable V3 plan and a later beneficiary compensation request. The preparer field remains nullable for legacy rows; historical identity is not guessed. A focused source-boundary test was added. This is CODED / SOURCE-CHECKED only; Bun execution, complete migration-chain tests, and exact-head CI are still required. The change does not alter owner-only independent approval, cash-reserve or TAHAWY-hold state, or payout/issuance boundaries.
