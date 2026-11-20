@@ -7213,3 +7213,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Extracted the atomic merchant cancellation batch to `order-cancellation.functions.ts` and delegated from the existing `updateOrderStatus` compatibility endpoint.
 - The order state guard, stock restoration, order audit event, route-session cancellation, route audit event, and fail-closed batch sentinel remain in one D1 batch. Fulfillment and commission/referral settlement remain in the orchestrator pending separate domain commands and explicit atomicity proofs.
 - No policy, schema, migration, or financial state changed. TypeScript/Bun and authenticated Worker/D1 runtime validation remain open.
+
+## 2026-11-20 — Atomic order acceptance command extraction
+
+- Status: CODED / NOT TESTED.
+- Added `src/lib/api/order-acceptance.functions.ts` and moved the pending-to-accepted merchant order transition into `acceptMerchantOrderAtomically`.
+- Preserved merchant ownership and pending-state guards, the accepted audit-event insert, the exact-event/state `acceptance_guard` rollback sentinel, and the single atomic D1 batch.
+- The existing `updateOrderStatus` server function remains the compatibility endpoint and delegates acceptance to the new command. Its Arabic failure messages and successful response shape are preserved.
+- Cancellation remains isolated in `order-cancellation.functions.ts`; fulfillment, commission allocation, referral evidence, and settlement remain in the existing orchestration boundary.
+- No policy, schema, migration, or financial state changed. TypeScript/Bun and authenticated Worker/D1 runtime validation remain open.
