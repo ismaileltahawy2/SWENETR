@@ -501,6 +501,89 @@ function DeveloperBudgetSurplusPage() {
         </section>
       )}
 
+      <section className="sw-dashboard-state" aria-labelledby="tahawy-compensation-review-title"
+        aria-busy={tahawyCompensationRefreshing || tahawyApprovalBusy !== null}>
+        <p className="sw-overline">OWNER ONLY · TAHAWY COMPENSATION</p>
+        <h2 id="tahawy-compensation-review-title">طلبات تعويض تجميع TAHAWY</h2>
+        <p>
+          تعرض القائمة الطلبات المفتوحة بعد إعادة مطابقة لقطة المصدر الحالية مع اللقطة المحفوظة.
+          الاعتماد ينشئ قيدًا عكسيًا مرتبطًا وقيود إرجاع للمصدر فقط؛ لا يحرر الاحتياطي ولا يصرف
+          أموالًا ولا يحوّلها إلى محفظة نقدية ولا يصدر وحدات SWENETR.
+        </p>
+        <button type="button" className="sw-nav-cta" disabled={tahawyCompensationRefreshing}
+          onClick={() => void refreshTahawyCompensationQueue()}>
+          {tahawyCompensationRefreshing ? "جارٍ تحديث طلبات التعويض…" : "تحديث طلبات التعويض"}
+        </button>
+        {tahawyCompensationQueue === null ? (
+          <p role="alert">تعذر تحميل قائمة التعويضات. لا تعتبر القائمة الفارغة دليلًا على عدم وجود طلبات؛ أعد التحديث.</p>
+        ) : !tahawyCompensationQueue.ok ? (
+          <p role="alert">{tahawyCompensationQueue.message}</p>
+        ) : tahawyCompensationQueue.cases.length === 0 ? (
+          <p>لا توجد طلبات تعويض مفتوحة ضمن أحدث {tahawyCompensationQueue.limit} طلبًا.</p>
+        ) : (
+          <div className="sw-owner-policy-audit">
+            {tahawyCompensationQueue.cases.map((item) => (
+              <article className="sw-owner-module" key={item.id}>
+                <h3><code>{item.id}</code></h3>
+                <p>
+                  المستفيد: <code>{item.beneficiaryUserId}</code>
+                  {" · "}الاستحقاق: <code>{item.sourceEntitlementId}</code>
+                </p>
+                <p>
+                  نوع المصدر: {item.sourceEntitlementType === "referral_v3_tahawy_only_settlement_line"
+                    ? "دفتر TAHAWY المستقل" : "دفتر الإحالة النقدي وTAHAWY"}
+                  {" · "}المسار: {item.sourceMechanismTahawy}
+                  {" · "}مُعدّ الخطة الأصلية: <code>{item.settlementPreparedByUserId ?? "غير متاح في السجل التاريخي"}</code>
+                </p>
+                <p>
+                  القيمة المصدرية: <code>{item.amountTahawy} TAHAWY</code>
+                  {" · "}المقابل النقدي المحاسبي: <code>{item.amountMinor} {item.sourceCurrency} بوحدات صغرى</code>
+                </p>
+                <p>
+                  سبب الطلب: <strong>{item.reasonCode}</strong>
+                  {" · "}التسوية: <code>{item.sourceSettlementId}</code>
+                </p>
+                <p>بصمة دليل المصدر: <code>{item.evidenceSnapshotSha256}</code></p>
+                <small>تاريخ الطلب: <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString("ar-EG")}</time></small>
+                <div className="sw-owner-policy-form">
+                  <label htmlFor={`tahawy-approval-reason-${item.id}`}>سبب الاعتماد (10 أحرف على الأقل)</label>
+                  <textarea
+                    id={`tahawy-approval-reason-${item.id}`}
+                    value={tahawyApprovalReasons[item.id] ?? ""}
+                    minLength={10}
+                    maxLength={500}
+                    rows={3}
+                    disabled={tahawyApprovalBusy !== null || Boolean(tahawyApprovalKeys[item.id])}
+                    onChange={(event) => setTahawyApprovalReasons((current) => ({ ...current, [item.id]: event.currentTarget.value }))}
+                  />
+                  <label htmlFor={`tahawy-approval-confirmation-${item.id}`}>اكتب عبارة التأكيد التالية كما هي: اعتماد تعويض تجميع الطحاوي</label>
+                  <input
+                    id={`tahawy-approval-confirmation-${item.id}`}
+                    value={tahawyApprovalConfirmations[item.id] ?? ""}
+                    maxLength={100}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={tahawyApprovalBusy !== null || Boolean(tahawyApprovalKeys[item.id])}
+                    onChange={(event) => setTahawyApprovalConfirmations((current) => ({ ...current, [item.id]: event.currentTarget.value }))}
+                  />
+                  <button type="button" className="sw-nav-cta"
+                    disabled={tahawyApprovalBusy !== null
+                      || (tahawyApprovalReasons[item.id] ?? "").trim().length < 10
+                      || (tahawyApprovalConfirmations[item.id] ?? "").trim() !== "اعتماد تعويض تجميع الطحاوي"}
+                    onClick={() => void approveTahawyCompensation(item.id)}>
+                    {tahawyApprovalBusy === item.id ? "جارٍ التحقق من الاعتماد…" : "اعتماد مستقل وتسجيل القيد العكسي"}
+                  </button>
+                  {tahawyApprovalKeys[item.id] ? (
+                    <small>نتيجة المحاولة السابقة غير محسومة؛ أُبقي مفتاح التكرار والنص كما هما. حدّث القائمة قبل أي إجراء آخر.</small>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        {tahawyApprovalFeedback ? <p role="status">{tahawyApprovalFeedback}</p> : null}
+      </section>
+
       <section className="sw-dashboard-state" aria-labelledby="owner-security-title">
         <h2 id="owner-security-title">طبقات الحماية</h2>
         <ul>
