@@ -414,6 +414,7 @@ async function loadTahawyV3CompensationSource(
       allocationId:row.settlement_allocation_id,orderId:row.settlement_order_id,
       evidenceSnapshotId:row.settlement_evidence_snapshot_id,policyVersion:row.settlement_policy_version,
       preparedByUserId:row.settlement_prepared_by_user_id,
+    },
     hold:{
       id:row.hold_id,status:row.hold_status,enrollmentId:row.hold_enrollment_id,
       evidenceSnapshotId:row.hold_evidence_snapshot_id,
