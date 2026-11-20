@@ -1059,3 +1059,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Moved the owner-only Budget Surplus ledger view into `budget-surplus.functions.ts`, preserving its compatibility export from `commerce.functions.ts`.
 - Preserved cash and TAHAWY views, exact TAHAWY net arithmetic, correction/reversal audit history, project-share policy audit, owner authorization, and private/no-store response handling.
 - Read-only extraction; no ledger or policy writes. Status: CODED / NOT TESTED.
+
+## 2026-11-20 — Owner Referral V3 preparation API extraction
+
+- Isolated the owner-only V3 referral settlement preparation endpoint in `referral-settlement.functions.ts` while preserving the `commerce.functions.ts` compatibility export.
+- Kept fulfilled-order/enrollment checks and the no-payout/no-reserve-release financial boundary intact. Status: CODED / NOT TESTED.
