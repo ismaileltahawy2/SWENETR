@@ -44,7 +44,6 @@ import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, lo
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
-import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 
