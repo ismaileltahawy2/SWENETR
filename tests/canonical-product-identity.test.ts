@@ -116,5 +116,8 @@ test("merchant product creation retries reuse one exact payload key and cannot c
   expect(route).toContain("productCreationIdempotencyKeys");
   expect(route).toContain("JSON.stringify(productPayload)");
   expect(route).toContain("productCreationIdempotencyKeys.current.delete(payloadSignature)");
+  expect(route).toContain("window.sessionStorage.getItem(storageKey)");
+  expect(route).toContain("window.sessionStorage.setItem(storageKey, idempotencyKey)");
+  expect(route).toContain("window.sessionStorage.removeItem(storageKey)");
   expect(route).toContain("crypto.randomUUID()");
 });
