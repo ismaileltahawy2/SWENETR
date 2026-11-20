@@ -1053,3 +1053,9 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Kept the order state update, accepted audit event, and exact state/event rollback sentinel in one D1 batch.
 - Preserved the legacy `updateOrderStatus` endpoint and its response semantics; cancellation and fulfillment remain separate paths.
 - Status: CODED / NOT TESTED. No business-policy or financial-settlement behavior changed.
+
+## 2026-11-20 — Owner Budget Surplus ledger read API extraction
+
+- Moved the owner-only Budget Surplus ledger view into `budget-surplus.functions.ts`, preserving its compatibility export from `commerce.functions.ts`.
+- Preserved cash and TAHAWY views, exact TAHAWY net arithmetic, correction/reversal audit history, project-share policy audit, owner authorization, and private/no-store response handling.
+- Read-only extraction; no ledger or policy writes. Status: CODED / NOT TESTED.
