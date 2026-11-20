@@ -210,3 +210,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The command coordinator still determines the resolved referral share and appends the prepared statement at the original position after component accrual preparation. The vertical and horizontal source pools remain distinct in the allocation snapshot; no attribution is inferred by this writer.
 - No commission percentages, referral entitlement, reserve release, payout, or ledger policy changed. The writer does not execute SQL or create a transaction; the existing single D1 batch and terminal conservation guard remain authoritative.
 - Source-level assertions after the extraction: pending final verification. Typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
+
+
+## 18. Terminal fulfillment conservation-guard writer extraction — 2026-11-20
+
+- Added `src/lib/commerce/terminal-fulfillment-guard-writer.ts` to prepare the existing terminal `fulfillment_guard` statement.
+- The SQL predicate and all ten bound values are preserved, including commission-event uniqueness, fulfilled order/allocation identity, horizontal-decision completeness, referral and Association minor-unit conservation, four component accruals, route evidence, Association TAHAWY reward count/amount/status, and fractional-remainder checks.
+- The coordinator still supplies evidence-derived values and appends the guard at the original position in the same D1 batch. The writer only prepares the statement; it does not execute SQL.
+- No eligibility, commission, reserve, surplus, payout, or ledger policy changed. Typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
