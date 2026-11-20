@@ -327,3 +327,10 @@ These are authored tests, not observed runtime results.
 - Retained both named compatibility exports from `commerce.functions.ts`.
 - Preserved authenticated-user scoping and the existing read-state update predicate; no notification records were modified.
 - Source-level extraction only; no runtime test was run.
+
+## FX display preference boundary — 2026-11-20
+
+- Moved `getMyDisplayCurrencyPreference` and `setMyDisplayCurrencyPreference` into `src/lib/api/fx-display.functions.ts`.
+- Retained the existing commerce named exports for compatibility.
+- Preserved customer-only access, supported-currency validation, private/no-store response handling, and the existing database update behavior. No exchange-rate source, commission report, order currency snapshot, or financial calculation was changed.
+- Source-level extraction only; runtime tests not run.
