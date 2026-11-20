@@ -70,4 +70,5 @@ test("loads candidates only through a verified, timestamped canonical identity",
   expect(result.candidates).toEqual([{ merchant_id: "merchant-a", product_id: "product-a" }]);
   expect(queries[1]).toContain("c.verification_status='verified' AND c.verified_at IS NOT NULL");
   expect(queries[1]).toContain("p.stock>0");
+  expect(queries[1]).toContain("length(trim(c.verified_at))>0");
 });
