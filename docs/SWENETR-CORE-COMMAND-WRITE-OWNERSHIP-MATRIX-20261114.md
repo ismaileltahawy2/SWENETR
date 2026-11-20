@@ -469,7 +469,7 @@ The required canonical tuple is `(currency, currency_minor_digits, currency_defi
 
 ## 18. Budget Surplus linked-correction RPCs — PR #78 G-03 extension (2026-11-20)
 
-**Inspection ref:** `feat/budget-surplus-linked-corrections-20261120`, rechecked against PR #78 head `1c9d264704133f22fdc9454275d7708795c4df17`. This section extends the baseline inventory; it does not change the five original core-command traces or claim runtime acceptance.
+**Inspection ref:** `feat/budget-surplus-linked-corrections-20261120`, rechecked against PR #78 head `3a173d77ce3bbc2c0c8582ff1ff0b404105a987c`. This section extends the baseline inventory; it does not change the five original core-command traces or claim runtime acceptance.
 
 ### 18.1 Six-export actor/resource/data-purpose matrix
 
