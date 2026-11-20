@@ -693,6 +693,27 @@ test("compensation approval rejects the claimant as approver and rejects a misma
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_approvals WHERE case_id='case-independent'",
     ).get()).toEqual({ count: 0 });
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_approvals(
+        id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at
+      ) VALUES ('owner-approval','case-independent','owner-user',?,
+        'tahawy-v3-compensation-owner-approval-v1','owner-approval-key','2026-11-20T00:00:00Z')
+    `).run(snapshotSha);
+    expect(() => db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('short-reason','case-independent',2,'approved','owner-user',?,'short-reason-key')
+    `).run(JSON.stringify({ evidenceSnapshotSha256: snapshotSha, approvalReason: "short" })))
+      .toThrow(/reason-bound evidence/);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('owner-approved','case-independent',2,'approved','owner-user',?,'owner-approved-key')
+    `).run(JSON.stringify({
+      evidenceSnapshotSha256: snapshotSha,
+      approvalReason: "Independent owner review confirms the source evidence.",
+    }));
+
   } finally {
     db.close();
   }
