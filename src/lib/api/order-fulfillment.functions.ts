@@ -8,6 +8,7 @@ import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedC
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
+import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 
 import { hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
@@ -962,20 +963,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         db.prepare("UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE order_id=? AND status='order_pending' AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=? AND e.allocation_id=? AND e.journey_id=stockout_route_chain_sessions.id AND e.terminal_hop_id=stockout_route_chain_sessions.terminal_hop_id AND e.path_snapshot_sha256=stockout_route_chain_sessions.path_snapshot_sha256)").bind(order.id,order.id,allocationId),
         db.prepare("INSERT INTO stockout_route_chain_events (id,journey_id,order_id,from_status,to_status,idempotency_key,note) SELECT ?,s.id,o.id,'order_pending','fulfilled',?,'Bound order fulfilled with allocation and immutable path evidence' FROM stockout_route_chain_sessions s JOIN orders o ON o.id=s.order_id WHERE o.id=? AND o.status='fulfilled' AND s.status='fulfilled' AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id AND e.journey_id=s.id AND e.allocation_id=? AND e.path_snapshot_sha256=s.path_snapshot_sha256)").bind(routeFulfilledEventId,"journey-fulfilled:"+order.id,order.id,allocationId),
       ];
-      const horizontalEligibilityDecisionStatements = horizontalEligibilityDecisionRows.map(({ id, decision }) =>
-        db.prepare(`INSERT INTO horizontal_referral_eligibility_decisions
-          (id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,policy_version,
-           prior_fulfilled_sales,stock_at_decision,stockout_episode_id,entitlement_count_before,
-           entitlement_sequence,eligible,reason,snapshot_json,idempotency_key)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-          .bind(
-            id,order.id,allocationId,decision.merchantId,decision.canonicalProductId,decision.routeHopId,
-            HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,decision.priorFulfilledSales,decision.stockAtDecision,
-            decision.stockoutEpisodeId,decision.entitlementCountBefore,decision.entitlementSequence,
-            decision.eligible ? 1 : 0,decision.reason,decision.snapshotJson,
-            "horizontal-referral-eligibility:"+order.id+":"+decision.merchantId,
-          ),
-      );
+      const horizontalEligibilityDecisionStatements = buildHorizontalEligibilityDecisionStatements({
+        db: db as never,
+        orderId: order.id,
+        allocationId,
+        policyVersion: HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+        rows: horizontalEligibilityDecisionRows,
+      });
       const componentAccrualStatements = buildCommissionComponentAccrualStatements({
         db: db as never,
         allocationId,
