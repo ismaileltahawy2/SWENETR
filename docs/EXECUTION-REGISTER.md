@@ -7189,3 +7189,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Added `tahawy.functions.ts` for the authenticated TAHAWY aggregation ledger status view.
 - Preserved the legacy `commerce.functions.ts` exports.
 - Classification: CODED / NOT TESTED; read-only paths only, no ledger mutations.
+
+## 2026-11-20 — Commission read-only API boundary
+
+- Added `src/lib/api/commission.functions.ts` and moved the owner-only historical commission-rate restatement preview into it.
+- Preserved the existing owner authorization, fulfilled-order and terminal-allocation guards, deterministic preview calculation, and fail-closed error response.
+- The handler remains read-only: no allocation mutation, reserve release, collection, payout, or settlement is performed.
+- The old `commerce.functions.ts` export name remains available.
+- Classification: CODED / NOT TESTED.
