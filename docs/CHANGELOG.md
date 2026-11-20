@@ -1099,3 +1099,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Referral settlement evidence bounded context
 
 - Consolidated shared referral settlement evidence loading, materialization planning, owner materialization, committed audit, and evidence preview in the referral-settlement API module. Compatibility exports and held-reserve/read-only boundaries remain. Source checks passed; runtime verification pending.
+
+## 2026-11-20 — TAHAWY compensation evidence preparer attribution
+
+- Extended both cash-backed and cashless compensation-source snapshots to include the original V3 settlement preparer identity from the immutable settlement header.
+- Preserved nullable attribution for historical settlements whose preparer cannot be reconstructed; no inferred backfill or change to claim eligibility.
+- Added a source-boundary regression definition covering both source branches and historical nullable behavior.
+- Status: CODED / SOURCE-CHECKED; Bun and full runtime tests NOT EXECUTED. No reserve release, payout, wallet movement, or issuance enabled.
