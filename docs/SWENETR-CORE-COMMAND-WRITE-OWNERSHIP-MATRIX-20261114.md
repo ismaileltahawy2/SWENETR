@@ -900,3 +900,16 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - The existing merchant primary-write test now asserts the atomic batch, identity subquery, exact identity readback and localized retry warning.
 
 **Verification boundary:** implementation and static test assertions are committed to the working PR branch. The test has NOT been run; no typecheck, build, D1 runtime test, migration replay or CI success is claimed. Product update/restore/retention, canonical identity lifecycle and order-history snapshot controls remain open; G-04 remains OPEN.
+
+
+## 33. G-04 product soft-delete and missing lifecycle operations (2026-11-20)
+
+**Source ref:** `src/lib/api/commerce.functions.ts:deleteMerchantProduct`; `src/lib/commerce/catalog-queries.ts`; `src/lib/commerce/merchant-inventory-queries.ts`; migration `0013_product_owner_immutable_after_orders.sql`.
+
+- Merchant deletion is a soft delete scoped by both product ID and authenticated owner ID. It pauses the product and stamps `deleted_at`; it does not physically delete the row.
+- Public catalog and merchant inventory projections exclude soft-deleted rows.
+- No product update or restore server function was located in the inspected API module. This does not rule out another write path elsewhere in the repository.
+- Migration 0013 prevents owner changes after orders exist; it is not a deletion-retention or restore guard.
+- A restore operation must not implicitly re-enable stockout routes, bypass canonical identity review, or change the order history. Any future product price/currency edit must be new-order-only; existing order price, currency and minor-unit precision snapshots remain immutable.
+
+**State:** soft-delete source trace COMPLETE for the inspected handler/read models; restore/update authority, retention/deletion policy and associated DB guards NOT ESTABLISHED. No restore implementation is added until these rules are designed. G-04 remains OPEN.
