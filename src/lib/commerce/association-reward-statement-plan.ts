@@ -79,7 +79,7 @@ export function buildAssociationRewardStatementPlan(input: {
   }
 
   const expectedTahawyRewardCount = associationBaseTahawy > 0n
-    ? input.eligibleMerchantIds.filter((merchantId) => input.matchedProductByMerchant.has(merchantId)).length
+    ? input.eligibleMerchantIds.length
     : 0;
   if (associationRemainderTahawy > 0n && associationRemainderReason) {
     const idempotencyKey = associationRemainderReason === "confirmed_unearned"
