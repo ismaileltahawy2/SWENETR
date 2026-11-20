@@ -10,7 +10,6 @@ import { buildRouteChainFulfillmentStatement } from "./route-chain-fulfillment-w
 import { buildCommissionAllocatedEventStatement } from "./commission-allocated-event-writer";
 import { buildReferralV2FulfillmentSentinelStatement } from "./referral-v2-fulfillment-sentinel-writer";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-referral-eligibility";
-import type { AssociationRewardStatementPlan } from "./association-reward-statement-plan";
 
 type StatementPlanDb = {
   prepare(sql: string): { bind(...values: unknown[]): unknown };
@@ -59,7 +58,6 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
 }): {
   statements: unknown[];
   fulfillmentTransitionResultIndex: number;
-  associationPlan: AssociationRewardStatementPlan;
 } {
   const statements: unknown[] = [
     // The allocation must exist before the database permits the order transition.
@@ -182,5 +180,5 @@ export function buildOrderFulfillmentAtomicStatementPlan(input: {
     }));
   }
 
-  return { statements, fulfillmentTransitionResultIndex, associationPlan };
+  return { statements, fulfillmentTransitionResultIndex };
 }
