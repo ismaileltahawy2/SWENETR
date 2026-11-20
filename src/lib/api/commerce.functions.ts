@@ -221,27 +221,33 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const canonicalKey = data.brand && data.model ? createCanonicalProductKey(data) : null;
   const currencyMinorDigits = getCurrencyMinorDigits("EGP");
   const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+  const creationPayloadHash = await digestKey(JSON.stringify({
+    title:data.title,description:data.description,category:data.category,priceMinor,stock:data.stock,
+    brand:data.brand,model:data.model,manufacturingYear:data.manufacturingYear,variant:data.variant,
+    capacitySpec:data.capacitySpec,memorySpec:data.memorySpec,color:data.color,condition:data.condition,
+    regionVersion:data.regionVersion,barcode:data.barcode,currency:"EGP",currencyMinorDigits,
+  }));
 
   // Resolve a previous exact creation before current admission checks. A replay
   // acknowledges the already-created product; it never creates a second listing.
   try {
     const prior = await db.prepare(
       `SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,
-              p.currency_minor_digits,p.stock,p.canonical_product_id,
+              p.currency_minor_digits,p.stock,p.canonical_product_id,p.creation_payload_hash,
               (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
               (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
        FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
     ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
       id:string;owner_id:string;title:string;description:string;category:string;
       price_minor:number;currency:string;currency_minor_digits:number;stock:number;
-      canonical_product_id:string|null;expected_canonical_product_id:string|null;
+      canonical_product_id:string|null;creation_payload_hash:string|null;expected_canonical_product_id:string|null;
       identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
     }>();
     if (prior) {
       const exact = prior.title === data.title && prior.description === data.description
         && prior.category === data.category && prior.price_minor === priceMinor
         && prior.currency === "EGP" && prior.currency_minor_digits === currencyMinorDigits
-        && prior.stock === data.stock
+        && prior.stock === data.stock && prior.creation_payload_hash === creationPayloadHash
         && prior.canonical_product_id === prior.expected_canonical_product_id;
       return exact
         ? { ok: true as const, id: prior.id, canonicalProductId: prior.canonical_product_id,
@@ -274,10 +280,10 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const statements = [
     ...(canonicalKey ? [db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey)] : []),
     db.prepare(`INSERT INTO products
-      (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,creation_idempotency_key)
-      SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?),?
+      (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,creation_idempotency_key,creation_payload_hash)
+      SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?),?,?
       WHERE ? IS NULL OR EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?)`)
-      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,data.idempotencyKey,canonicalKey,canonicalKey),
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,data.idempotencyKey,creationPayloadHash,canonicalKey,canonicalKey),
   ];
 
   try {
@@ -319,6 +325,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     && product.currency === "EGP"
     && product.currency_minor_digits === currencyMinorDigits
     && product.stock === data.stock
+    && product.creation_payload_hash === creationPayloadHash
     && product.canonical_product_id === product.expected_canonical_product_id;
   if (!exact || !product) {
     return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا؛ أعد المحاولة بالمفتاح نفسه فقط بعد مراجعة قائمة المنتجات." };
