@@ -123,6 +123,7 @@ function createDatabase() {
   sqlite.exec(migration("0178_link_tahawy_hold_to_mixed_v3_settlements.sql"));
   sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
+  sqlite.exec(migration("0262_referral_v3_settlement_preparer_audit.sql"));
   return sqlite;
 }
 
@@ -191,6 +192,7 @@ test("V3 fulfillment settlement orchestrator persists one verified absent-path p
       db as never,
       "order-a",
       "allocation-a",
+      "merchant-a",
     );
 
     expect(result).toMatchObject({ ok: true, repeated: false, evidenceRepeated: false, transferCount: 0 });
@@ -250,7 +252,7 @@ test("V3 cashless TAHAWY-only fulfillment settlement persists beneficiary lines 
     `).run(POLICY,TREE_RULE,HORIZONTAL_RULE,eligibilityDigest);
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-cashless'").run();
     const db=createD1Adapter(sqlite);
-    const result=await prepareReferralV3FulfillmentSettlement(db as never,"order-cashless","allocation-cashless");
+    const result=await prepareReferralV3FulfillmentSettlement(db as never,"order-cashless","allocation-cashless","merchant-a");
     expect(result).toMatchObject({ok:true,repeated:false,evidenceRepeated:false,lineCount:1,transferCount:0});
     if(!result.ok) throw new Error("Expected cashless TAHAWY-only V3 settlement");
     expect(result.settlementId).toBe("referral-v3-tahawy-only-settlement:allocation-cashless");
@@ -314,6 +316,7 @@ test("V3 fulfillment settlement keeps transferred pools held when the remaining 
       createD1Adapter(sqlite) as never,
       "order-a",
       "allocation-a",
+      "merchant-a",
     );
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("Expected unresolved evidence to persist as held V3 lines");
@@ -472,6 +475,7 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       createD1Adapter(sqlite) as never,
       "order-a",
       "allocation-a",
+      "merchant-a",
     );
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("Expected verified vertical beneficiaries to produce a V3 plan");
@@ -613,6 +617,7 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
       createD1Adapter(sqlite) as never,
       "order-a",
       "allocation-a",
+      "merchant-a",
     );
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("Expected the verified horizontal merchant path to settle");
@@ -898,8 +903,8 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       .toEqual({ status: "reserved", amount_minor: 150 });
 
     const [settlementA, settlementB] = await Promise.all([
-      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
-      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
+      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a", "merchant-a"),
+      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a", "merchant-a"),
     ]);
     expect(settlementA.ok).toBe(true);
     expect(settlementB.ok).toBe(true);
@@ -917,7 +922,7 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' AND disposition_reason='verified_absent'").get())
       .toEqual({ count: settlement.lineCount });
 
-    const replay = await prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a");
+    const replay = await prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a", "merchant-a");
     expect(replay).toMatchObject({
       ok: true,
       repeated: true,
@@ -1231,6 +1236,7 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       createD1Adapter(sqlite) as never,
       "order-a",
       "allocation-a",
+      "merchant-a",
     );
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error("Expected the verified multi-hop horizontal path to settle");
