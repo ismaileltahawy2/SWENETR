@@ -3256,7 +3256,7 @@ export const submitCanonicalIdentityDuplicateCandidate = createServerFn({ method
          ON CONFLICT(identity_a_id,identity_b_id) DO NOTHING`,
       ).bind(candidateId,identityA,identityB,actor.id,data.reason,identityA,identityB).run();
     } catch {
-      return { ok: false as const, message: "تعذر تسجيل دليل الاشتباه في قاعدة البيانات الأساسية." };
+      // Continue to exact pair readback; commit may have succeeded before acknowledgement loss.
     }
 
     try {
