@@ -13,6 +13,7 @@ import { loadAssociationRewardReplayRows } from "../commerce/association-reward-
 import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
 import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-replay-allocation-reader";
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
+import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
 import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
@@ -646,9 +647,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || replayAllocation.referral_tree_rule_version !== order.referral_tree_rule_version) {
           return { ok:false as const, message:"إصدار توزيع الإحالة غير معروف؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
-        const replayV3Enrollment = await db.prepare(
-          "SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 2",
-        ).bind(replayAllocation.id,order.id).all<{id:string}>();
+        const replayV3EnrollmentIds = await loadReferralV3ReplayEnrollmentIds(db as never, replayAllocation.id, order.id);
+        const replayV3Enrollment = { results: replayV3EnrollmentIds };
         if (!Array.isArray(replayV3Enrollment.results) || replayV3Enrollment.results.length > 1) {
           return { ok:false as const, message:"سجل اشتراك V3 غير حاسم؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
