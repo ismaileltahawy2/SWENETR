@@ -3365,3 +3365,55 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
       return { ok: false as const, message: "تعذر حفظ أو تأكيد قرار التحكيم من قاعدة البيانات الأساسية." };
     }
   });
+
+
+/** Privacy-minimized, bounded duplicate-review queue with reference impact counts. */
+export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor) return { ok: false as const, message: "يجب تسجيل الدخول." };
+  try {
+    const isOwnerAdmin = Boolean(configuredAdminId && actor.id === configuredAdminId);
+    const reviewer = isOwnerAdmin ? true : await db.prepare(
+      `SELECT reviewer_user_id FROM canonical_identity_active_reviewers WHERE reviewer_user_id=?`,
+    ).bind(actor.id).first<{reviewer_user_id:string}>();
+    if (!reviewer) return { ok: false as const, message: "هذه القائمة متاحة للمراجعين المفوضين فقط." };
+
+    const rows = await db.prepare(
+      `SELECT candidate_id,identity_a_id,identity_a_canonical_key,identity_a_verification_status,
+              identity_a_product_reference_count,identity_a_order_reference_count,identity_a_lifecycle_state,
+              identity_b_id,identity_b_canonical_key,identity_b_verification_status,
+              identity_b_product_reference_count,identity_b_order_reference_count,identity_b_lifecycle_state,
+              submitted_by_user_id,candidate_reason,submitted_at,latest_adjudication_id,
+              latest_reviewer_user_id,latest_outcome,latest_rationale,latest_adjudicated_at
+       FROM canonical_product_identity_duplicate_impact
+       ORDER BY CASE WHEN latest_adjudication_id IS NULL THEN 0 ELSE 1 END,
+                submitted_at ASC,candidate_id ASC
+       LIMIT 100`,
+    ).all<{
+      candidate_id:string;identity_a_id:string;identity_a_canonical_key:string;
+      identity_a_verification_status:string;identity_a_product_reference_count:number;
+      identity_a_order_reference_count:number;identity_a_lifecycle_state:string;
+      identity_b_id:string;identity_b_canonical_key:string;identity_b_verification_status:string;
+      identity_b_product_reference_count:number;identity_b_order_reference_count:number;
+      identity_b_lifecycle_state:string;submitted_by_user_id:string;candidate_reason:string;
+      submitted_at:string;latest_adjudication_id:string|null;latest_reviewer_user_id:string|null;
+      latest_outcome:string|null;latest_rationale:string|null;latest_adjudicated_at:string|null;
+    }>();
+    const summary = await db.prepare(
+      `SELECT COUNT(*) AS candidate_count,
+              SUM(CASE WHEN latest_adjudication_id IS NULL THEN 1 ELSE 0 END) AS awaiting_review_count,
+              SUM(CASE WHEN latest_outcome='duplicate_confirmed' THEN 1 ELSE 0 END) AS confirmed_duplicate_count,
+              SUM(CASE WHEN latest_outcome='not_duplicate' THEN 1 ELSE 0 END) AS not_duplicate_count,
+              SUM(CASE WHEN latest_outcome='insufficient_evidence' THEN 1 ELSE 0 END) AS insufficient_evidence_count
+       FROM canonical_product_identity_duplicate_impact`,
+    ).first<{
+      candidate_count:number;awaiting_review_count:number|null;confirmed_duplicate_count:number|null;
+      not_duplicate_count:number|null;insufficient_evidence_count:number|null;
+    }>();
+    return { ok: true as const, rows: rows.results, summary, limit: 100, piiExcluded: true as const };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة قائمة أثر بلاغات التكرار من قاعدة البيانات الأساسية." };
+  }
+});
