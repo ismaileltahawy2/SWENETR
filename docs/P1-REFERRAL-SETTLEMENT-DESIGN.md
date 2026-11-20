@@ -1007,3 +1007,8 @@ The owner-only legacy `materializeOwnerReferralEntitlements` endpoint now checks
 The cashless TAHAWY-only settlement ledger now records the same authenticated preparer identity as the mixed-unit V3 settlement ledger. Migration `0263_tahawy_only_settlement_preparer_audit.sql` adds a nullable historical attribution column, requires new rows to bind it to `plan_json.preparedByUserId` and an existing user, and prevents later mutation. The V3 orchestrator passes the authenticated owner identity into the TAHAWY-only writer; the writer includes it in the canonical SHA-256-bound plan and verifies it during exact read-back. Historical rows remain nullable rather than being assigned a guessed actor.
 
 Regression definitions now cover writer persistence/read-back and the fulfillment-to-TAHAWY-only path. This is audit attribution only: the separate TAHAWY hold remains held, no live-currency reserve is created, and no payout or SWENETR issuance is enabled. Runtime execution remains pending on a supported Bun runner.
+
+
+## 58. Compensation evidence binds the original settlement preparer (2026-11-20)
+
+The TAHAWY compensation source loader now includes the original V3 settlement preparer identity in the immutable compensation evidence snapshot for both cash-backed and cashless settlement lines. The snapshot therefore connects the claimant's source line and hold evidence to the owner identity that prepared the original plan. The attribution is nullable for historical settlement rows where the original preparer cannot be reconstructed; no identity is inferred or backfilled. This change does not alter claim eligibility, reserve balances, hold status, compensation approval authority, or payout boundaries.
