@@ -192,3 +192,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Column order, parameter order, eligibility policy version, eligible boolean encoding, idempotency-key format, and insertion position ahead of component accruals and fulfillment remain unchanged.
 - No eligibility threshold, entitlement limit, route membership, stockout/restock behavior, or financial distribution policy changed.
 - Statement execution remains inside the existing single D1 batch; no runtime test or typecheck is claimed.
+
+
+## 16. Association reward statement-plan extraction — 2026-11-20
+
+- Added `src/lib/commerce/association-reward-statement-plan.ts` to prepare the existing Association minor-unit reward, TAHAWY reward, fractional TAHAWY remainder, review-reserve, and Budget Surplus statements.
+- The SQL-level write-boundary eligibility checks, exact-product identity joins, three fulfilled-sale threshold, seller exclusion, held statuses, idempotency keys, and floor/remainder arithmetic are preserved.
+- The helper returns the same derived floor amount and expected TAHAWY reward count consumed by the existing terminal fulfillment guard.
+- The coordinator still owns candidate discovery, identity evidence, statement insertion order, fulfillment guard, and the single atomic D1 batch.
+- No payout, eligibility, commission-rate, or ledger policy was changed. Runtime typecheck and D1 integration tests remain unexecuted.
