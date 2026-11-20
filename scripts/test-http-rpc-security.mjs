@@ -3561,7 +3561,7 @@ INSERT INTO orders (
     "--config",configPath,"--command",
     "SELECT 'CORRECTION_SOURCES:'||group_concat(hex(id)||':'||CAST(amount_minor AS TEXT),'|')||':END' FROM (SELECT id,amount_minor FROM budget_surplus_entries WHERE amount_minor>=1 ORDER BY created_at,id LIMIT 2) HAVING COUNT(*)=2;",
   ]);
-  const correctionSourceMatch = correctionSourceLookup.match(/CORRECTION_SOURCES:([0-9A-F]+:[0-9]+\\|[0-9A-F]+:[0-9]+):END/);
+  const correctionSourceMatch = correctionSourceLookup.match(/CORRECTION_SOURCES:([0-9A-F]+:[0-9]+\|[0-9A-F]+:[0-9]+):END/);
   if (!correctionSourceMatch) {
     throw new Error("Two positive cash Budget Surplus source entries are required for isolated correction RPC and rollback tests: " + correctionSourceLookup);
   }
