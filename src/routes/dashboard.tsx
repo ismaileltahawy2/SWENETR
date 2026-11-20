@@ -368,11 +368,17 @@ function DashboardPage() {
       return;
     }
     const routeChainId = activeChainIds[0];
-    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId]);
+    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null]);
+    const storageKey = `sw-enetr:stockout-referral:${requestIdentity}`;
     let idempotencyKey = referralIdempotencyKeys.current.get(requestIdentity);
     if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      referralIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      referralIdempotencyKeys.current.set(requestIdentity,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
     }
     setBusy(true);
     setMessage("");
@@ -388,6 +394,7 @@ function DashboardPage() {
       setMessage(result.ok ? result.message ?? "تم تسجيل الإحالة." : result.message);
       if (result.ok) {
         referralIdempotencyKeys.current.delete(requestIdentity);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
         setRouteOriginId("");
         setRouteReceiverId("");
         await refresh();
