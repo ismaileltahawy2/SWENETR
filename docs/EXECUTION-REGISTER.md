@@ -7370,3 +7370,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The post-retry D1 read asserts unchanged product stock, zero commission allocation/component accrual/reserve/commission-allocation event, and zero referral-tree, transaction-referral, Association, Association-TAHAWY, and allocation-linked Budget Surplus entries.
 - Added source-boundary assertions for the replay request, rejection contract, and persisted financial/inventory checks.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED. The harness is not runtime-verified until Bun + Worker + local D1 executes; no CI success is claimed.
+
+## Cancellation/fulfillment race replay integrity — 2026-11-20
+
+- The disposable Worker RPC race test now retries whichever terminal transition won: cancellation replay must be rejected; fulfillment replay must pass the existing persisted-allocation integrity verifier.
+- Before/after D1 snapshots compare order state/events, stock, allocation/split, component accruals, reserves, referral and Association rewards, TAHAWY, Budget Surplus, settlement/reclassification and route evidence.
+- The fulfilled outcome is constrained to one allocation, one commission event, four distinct component accruals, and zero invalid accrual rows. The cancelled outcome must have no financial allocation artifacts.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED; no local Bun/Worker/D1 execution or CI pass is claimed.
