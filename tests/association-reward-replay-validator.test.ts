@@ -4,10 +4,26 @@ import { isAssociationRewardReplayDistributionValid } from "../src/lib/commerce/
 const base = {
   orderId: "order-replay",
   allocationId: "allocation-replay",
+  canonicalProductId: "canonical-product-x",
+  sellerMerchantId: "seller-merchant",
   currency: "EGP",
   ruleVersion: "commission-split-v2-50-20-20-10",
   associationTahawy: 11n,
 };
+
+const validSnapshot = (matchedProductId = "product-x") => JSON.stringify({
+  canonicalProductId: base.canonicalProductId,
+  identityVerificationStatus: "verified",
+  identityVerifiedAt: "2026-10-25T00:00:00Z",
+  membershipStatus: "active",
+  matchedProductId,
+  productStatus: "active",
+  productDeletedAt: null,
+  priorFulfilledSales: 3,
+  ruleVersion: "association-tahawy-v2-floor-remainder",
+  sellerExcluded: true,
+  eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
+});
 
 test("accepts a replay with no Association recipients or remainder entries", () => {
   expect(isAssociationRewardReplayDistributionValid({
@@ -23,8 +39,8 @@ test("accepts equal held rewards and the exact fractional remainder record", () 
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
     rewardRows: [
-      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
-      { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
+      { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
     ],
     surplusRows: [{
       amount_tahawy: "1",
@@ -43,7 +59,7 @@ test("rejects a replay when a minor-unit recipient has no matching TAHAWY recipi
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
     rewardRows: [
-      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
     ],
     surplusRows: [],
     minorRewardRows: [{ merchant_id: "merchant-b", matched_product_id: "product-x" }],
@@ -52,8 +68,8 @@ test("rejects a replay when a minor-unit recipient has no matching TAHAWY recipi
 
 test("rejects an altered remainder amount or an incorrect reward status", () => {
   const rewardRows = [
-    { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "released" },
-    { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+    { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "released", eligibility_snapshot: validSnapshot() },
+    { order_id: base.orderId, merchant_id: "merchant-b", matched_product_id: "product-x", amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
   ];
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
@@ -71,11 +87,35 @@ test("rejects an altered remainder amount or an incorrect reward status", () => 
   })).toBe(false);
 });
 
-test("rejects TAHAWY-only recipients that have no matching minor-unit reward", () => {
+test("accepts a TAHAWY beneficiary whose minor-unit reward rounded down to zero", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
     rewardRows: [
-      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
+    ],
+    surplusRows: [],
+    minorRewardRows: [],
+  })).toBe(true);
+});
+
+test("rejects a TAHAWY recipient whose immutable eligibility snapshot does not prove the three-sale threshold", () => {
+  const invalidSnapshot = JSON.stringify({
+    canonicalProductId: base.canonicalProductId,
+    identityVerificationStatus: "verified",
+    identityVerifiedAt: "2026-10-25T00:00:00Z",
+    membershipStatus: "active",
+    matchedProductId: "product-x",
+    productStatus: "active",
+    productDeletedAt: null,
+    priorFulfilledSales: 2,
+    ruleVersion: "association-tahawy-v2-floor-remainder",
+    sellerExcluded: true,
+    eligibilityCheckedAtWrite: "2026-11-20 17:00:00",
+  });
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    rewardRows: [
+      { order_id: base.orderId, merchant_id: "merchant-a", matched_product_id: "product-x", amount_tahawy: "11", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: invalidSnapshot },
     ],
     surplusRows: [],
     minorRewardRows: [],
@@ -87,8 +127,8 @@ test("rejects duplicate beneficiaries even when their product identity matches",
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
     rewardRows: [
-      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
-      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held" },
+      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
+      { order_id: base.orderId, ...duplicate, amount_tahawy: "5", currency: "EGP", rule_version: base.ruleVersion, status: "held", eligibility_snapshot: validSnapshot() },
     ],
     surplusRows: [{ amount_tahawy: "1", currency: "EGP", reason: "fractional_settlement_remainder", idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder" }],
     minorRewardRows: [duplicate, duplicate],
