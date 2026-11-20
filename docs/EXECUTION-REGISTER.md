@@ -7289,3 +7289,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved the shared `loadReferralSettlementPreviewEvidence` loader, materialization builder, owner materialization command, committed-settlement audit, and evidence-preview endpoint into `src/lib/api/referral-settlement.functions.ts`.
 - Preserved legacy commerce exports, allocation and commission snapshot validation, route-journey evidence checks, V2/V3 ancestry paths, atomic materialization writer and readback verifier, conservation reconciliation, and read-only/held-reserve boundaries.
 - Removed unused/duplicate imports after extraction. Verification: 14/14 focused source assertions passed after GitHub read-back. Status: CODED / NOT TESTED; TypeScript/Bun and Worker/D1 runtime remain unverified.
+
+
+## 2026-11-20 — Post-extraction commerce facade hygiene
+
+- Removed unused imports left by the API bounded-context extractions. The central API file now retains only `registerAccount` and `updateOrderStatus` as local server-function endpoints; order cancellation and acceptance continue to delegate to their atomic helpers.
+- Deliberately retained `registerAccount` because user/session/referral ancestry creation is a single atomic workflow, and retained the fulfillment branch of `updateOrderStatus` because its commission, inventory/order transition, and V3 evidence writes share one guarded D1 batch. Splitting either without a command boundary would risk partial state.
+- Verification: 5/5 source assertions passed; runtime tests remain pending.
