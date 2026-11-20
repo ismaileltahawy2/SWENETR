@@ -162,6 +162,25 @@ describe("AI service-principal and delegation persistence foundation", () => {
     } finally { db.close(); }
   });
 
+  test("does not issue a child grant from an already revoked ancestor", () => {
+    const db = createDatabase();
+    try {
+      insertTask(db, { taskId: parentTaskId, parentTaskId: null, principalKind: "human", principalId: "owner-1" });
+      insertTask(db, { taskId: childTaskId, parentTaskId, principalKind: "agent", principalId: "agent-finance-1" });
+      insertPrincipal(db);
+      insertGrant(db, { grantId: "grant-root-0001", parentGrantId: null, parentTaskId, childTaskId });
+      db.query(`INSERT INTO ai_delegation_grant_revocations
+        (revocation_id,grant_id,reason_code,actor_kind,actor_id,revoked_at)
+        VALUES ('rev-root','grant-root-0001','owner_revoked','human','owner-1',?)`).run(now);
+      const nestedTask = "nested-task-0001";
+      insertTask(db, { taskId: nestedTask, parentTaskId: childTaskId, principalKind: "agent", principalId: "agent-finance-1" });
+      expect(() => insertGrant(db, {
+        grantId: "grant-child-after-revoke", parentGrantId: "grant-root-0001",
+        parentTaskId: childTaskId, childTaskId: nestedTask,
+      })).toThrow("child delegation must be a strict subset of its active parent grant");
+    } finally { db.close(); }
+  });
+
   test("makes service-principal revocation terminal and removes its grants from the active view", () => {
     const db = createDatabase();
     try {
