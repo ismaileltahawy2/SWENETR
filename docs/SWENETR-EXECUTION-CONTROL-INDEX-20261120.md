@@ -387,3 +387,14 @@ Added migration `0212_canonical_identity_duplicate_candidate_evidence.sql` and r
 - Re-submission does not overwrite the original evidence; exact readback is required before success is reported.
 
 Static regression test `tests/canonical-identity-duplicate-candidate.test.ts` authored, NOT EXECUTED. This records a human suspicion only; it does not establish that the pair is truly duplicate and does not authorize merge. A separate independent adjudication and migration design is still required. G-04 remains OPEN.
+
+
+## 32. Independent duplicate identity adjudication evidence (2026-11-20)
+
+Added migration `0213_canonical_identity_duplicate_independent_adjudication.sql` and static test `tests/canonical-identity-duplicate-adjudication.test.ts`.
+- Adjudication outcomes are constrained to `duplicate_confirmed`, `not_duplicate`, or `insufficient_evidence`.
+- The database rejects an adjudicator whose user ID equals the original candidate submitter.
+- Adjudication records are append-only; the review-queue view exposes the latest decision while retaining all evidence.
+- An adjudication does not merge identities or rewrite products, orders, stockout routes, or historical snapshots.
+
+**Boundary:** no adjudication API or UI is enabled yet. The current single configured admin identity is not sufficient to safely represent two-person review. A separately governed reviewer authorization/allowlist and its lifecycle must be designed before an endpoint can write adjudications. Static test authored, NOT EXECUTED; migration runtime NOT VERIFIED. G-04 remains OPEN.
