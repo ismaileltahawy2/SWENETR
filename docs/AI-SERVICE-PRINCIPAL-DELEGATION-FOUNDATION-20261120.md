@@ -17,7 +17,7 @@ The persisted grant projection follows the existing `AgentDelegationGrantV2` con
 
 Three read views expose active principals, active credentials and active grants. The active grant view recursively checks the complete ancestor chain, so revoking or expiring a parent grant, or revoking any subject service principal in the chain, makes descendant grants inactive.
 
-Database guards require a queued agent child task, exact parent-task linkage, matching tenant and service-principal identity, a currently active service principal, matching task mode/policy/capability/resource envelope, and a human issuer matching the root human task. Nested grants must be issued by the parent grant's subject and remain within its capabilities, exact resource scope, mode, risk ceiling and expiry. Grant, identity and revocation evidence cannot be updated or deleted.
+Database guards require a queued agent child task, exact parent-task linkage, matching tenant and service-principal identity, a currently active service principal, matching task mode/policy/capability/resource envelope, and active issuer/delegate workload principals matching the parent and child agent IDs. The grant requester is persisted; its match to the authenticated mission requester remains a trusted server-side validation, not a database assertion. Nested grants must be issued by the parent grant's subject and remain within its capabilities, exact resource scope, mode, risk ceiling and expiry. Grant, identity and revocation evidence cannot be updated or deleted.
 
 ## Deliberate limits
 
