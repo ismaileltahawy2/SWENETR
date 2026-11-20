@@ -198,16 +198,48 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const id = uuid();
-  let canonicalProductId: string | null = null;
-  if (data.brand && data.model) {
-    const canonicalKey = createCanonicalProductKey(data);
-    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
-    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
-    canonicalProductId = identity?.id ?? null;
-  }
+  const canonicalKey = data.brand && data.model ? createCanonicalProductKey(data) : null;
   const currencyMinorDigits = getCurrencyMinorDigits("EGP");
-  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyMinorDigits),currencyMinorDigits,data.stock,canonicalProductId).run();
-  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+  const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
+
+  // Identity creation and product creation must commit or roll back together.
+  // The product resolves an existing canonical identity inside the same D1 batch,
+  // so a failed product insert cannot leave an unreferenced identity behind.
+  const statements = [
+    ...(canonicalKey ? [db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey)] : []),
+    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) SELECT ?,?,?,?,?,?,'EGP',?,?,'active',(SELECT id FROM canonical_product_identities WHERE canonical_key=?) WHERE ? IS NULL OR EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?)")
+      .bind(id,user.id,data.title,data.description,data.category,priceMinor,currencyMinorDigits,data.stock,canonicalKey,canonicalKey,canonicalKey),
+  ];
+
+  try {
+    await db.batch(statements);
+  } catch {
+    // A lost acknowledgement is not proof of rollback. Resolve the generated
+    // product ID from the primary before telling the merchant to retry.
+  }
+
+  let product: { id:string; owner_id:string; title:string; description:string; category:string; price_minor:number; currency:string; currency_minor_digits:number; stock:number; canonical_product_id:string|null } | null;
+  try {
+    product = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,canonical_product_id FROM products WHERE id=? AND owner_id=?")
+      .bind(id,user.id).first();
+  } catch {
+    return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. لا تعاود الإضافة قبل مراجعة قائمة المنتجات." };
+  }
+
+  const exact = !!product
+    && product.id === id
+    && product.owner_id === user.id
+    && product.title === data.title
+    && product.description === data.description
+    && product.category === data.category
+    && product.price_minor === priceMinor
+    && product.currency === "EGP"
+    && product.currency_minor_digits === currencyMinorDigits
+    && product.stock === data.stock
+    && (canonicalKey === null ? product.canonical_product_id === null : !!product.canonical_product_id);
+  if (!exact) return { ok: false as const, message: "لم يثبت حفظ المنتج كاملًا بالبيانات المطلوبة؛ راجع قائمة المنتجات قبل إعادة المحاولة." };
+
+  return { ok: true as const, id, canonicalProductId: product.canonical_product_id, identityStatus: product.canonical_product_id ? "unverified" as const : "missing" as const };
 });
 /**
  * Explicit merchant replenishment is the only application path that starts a
