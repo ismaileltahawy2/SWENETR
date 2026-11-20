@@ -7534,3 +7534,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a database regression proving that a suspended Association merchant cannot receive either the minor-unit or TAHAWY reward, even when the product identity, stock, and historical sales evidence otherwise qualify.
 - [ ] Run focused Bun/SQLite tests and wait for CI.
 - **Status:** CODED / RUNTIME NOT VERIFIED.
+
+## 2026-11-20 — Association nonblank verification timestamp at atomic write
+
+- [x] Added `length(trim(c.verified_at))>0` to every minor-unit and TAHAWY reward insert predicate, closing the race where a verification timestamp could be replaced with whitespace after candidate discovery.
+- [x] Added a statement-plan regression requiring the nonblank timestamp predicate in all generated reward statements.
+- [ ] Await CI and run the focused SQLite suite; runtime verification remains pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED.
