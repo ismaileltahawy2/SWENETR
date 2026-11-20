@@ -3,7 +3,7 @@
 CREATE TABLE IF NOT EXISTS canonical_product_identity_duplicate_adjudications (
   id TEXT PRIMARY KEY NOT NULL,
   candidate_id TEXT NOT NULL REFERENCES canonical_product_identity_duplicate_candidates(id),
-  reviewer_user_id TEXT NOT NULL,
+  reviewer_user_id TEXT NOT NULL REFERENCES users(id),
   outcome TEXT NOT NULL CHECK(outcome IN ('duplicate_confirmed','not_duplicate','insufficient_evidence')),
   rationale TEXT NOT NULL CHECK(length(trim(rationale)) BETWEEN 10 AND 2000),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
