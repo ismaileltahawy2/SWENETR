@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isCompleteOrderCancellationReadback } from "../src/lib/commerce/order-placement-idempotency";
+import { isCompleteOrderAcceptanceReadback, isCompleteOrderCancellationReadback } from "../src/lib/commerce/order-placement-idempotency";
 import { assessOrderPlacementReplay, matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type OrderPlacementReplayEvidence, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
 import { executeD1BatchWithReadback } from "../src/lib/commerce/d1-batch-readback";
 
@@ -262,4 +262,26 @@ test("a concurrent cancellation retry recognizes the winner's single durable eve
     cancellation_event_count: 1,
     has_exact_cancellation_event: 1,
   })).toBe(true);
+});
+
+
+test("acceptance replay requires one exact durable event by the owning merchant", () => {
+  expect(isCompleteOrderAcceptanceReadback({
+    status: "accepted",
+    acceptance_event_count: 1,
+    has_exact_acceptance_event: 1,
+  })).toBe(true);
+});
+
+test("acceptance replay rejects missing, duplicate, foreign-actor, or non-accepted evidence", () => {
+  for (const evidence of [
+    null,
+    undefined,
+    { status: "pending", acceptance_event_count: 1, has_exact_acceptance_event: 1 },
+    { status: "accepted", acceptance_event_count: 0, has_exact_acceptance_event: 0 },
+    { status: "accepted", acceptance_event_count: 2, has_exact_acceptance_event: 1 },
+    { status: "accepted", acceptance_event_count: 1, has_exact_acceptance_event: 0 },
+  ]) {
+    expect(isCompleteOrderAcceptanceReadback(evidence)).toBe(false);
+  }
 });
