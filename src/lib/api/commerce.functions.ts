@@ -352,6 +352,7 @@ export const updateMerchantProduct = createServerFn({ method: "POST" })
     price: z.number().positive().max(100000000).refine((price) => {
       try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; }
     }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"),
+    idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
@@ -359,53 +360,59 @@ export const updateMerchantProduct = createServerFn({ method: "POST" })
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لتعديل المنتج." };
     }
-
     const currencyMinorDigits = getCurrencyMinorDigits("EGP");
     const priceMinor = majorToMinorUnits(data.price, currencyMinorDigits);
-    try {
-      await db.prepare(
-        `UPDATE products
-         SET title=?,description=?,category=?,price_minor=?
-         WHERE id=? AND owner_id=? AND deleted_at IS NULL`,
-      ).bind(data.title,data.description,data.category,priceMinor,data.productId,actor.id).run();
-    } catch {
-      // The write may have committed despite a lost acknowledgement. Resolve
-      // only the exact requested current-offer snapshot before reporting success.
+    const requestHash = await digestKey(JSON.stringify({
+      mutationType:"update",productId:data.productId,title:data.title,
+      description:data.description,category:data.category,priceMinor,currency:"EGP",
+      currencyMinorDigits,
+    }));
+    const prior = await db.prepare(
+      "SELECT id,product_id,mutation_type,request_hash FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+    ).bind(actor.id,data.idempotencyKey).first<{
+      id:string;product_id:string;mutation_type:string;request_hash:string;
+    }>();
+    if (prior) {
+      if (prior.product_id !== data.productId || prior.mutation_type !== "update" || prior.request_hash !== requestHash) {
+        return { ok: false as const, message: "مفتاح التعديل مستخدم لبيانات مختلفة؛ لم يتم تنفيذ تعديل جديد." };
+      }
+      return { ok: true as const, productId:prior.product_id, replayed:true as const };
     }
 
-    let saved: {
-      id:string; owner_id:string; title:string; description:string; category:string;
-      price_minor:number; currency:string; currency_minor_digits:number|null;
-      deleted_at:string|null;
-    } | null;
+    const eventId = uuid();
+    const resultSnapshot = JSON.stringify({
+      title:data.title,description:data.description,category:data.category,
+      priceMinor,currency:"EGP",currencyMinorDigits,
+    });
+    try {
+      await db.batch([
+        db.prepare(
+          `UPDATE products SET title=?,description=?,category=?,price_minor=?
+           WHERE id=? AND owner_id=? AND deleted_at IS NULL AND currency='EGP' AND currency_minor_digits=?`,
+        ).bind(data.title,data.description,data.category,priceMinor,data.productId,actor.id,currencyMinorDigits),
+        db.prepare(
+          `INSERT INTO merchant_product_mutation_events
+           (id,merchant_id,product_id,idempotency_key,mutation_type,request_hash,result_json)
+           SELECT ?,?,?,?,'update',?,? WHERE changes()=1`,
+        ).bind(eventId,actor.id,data.productId,data.idempotencyKey,requestHash,resultSnapshot),
+      ]);
+    } catch {
+      // The batch may have committed even if its acknowledgement was lost.
+    }
+    let saved: {id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string} | null;
     try {
       saved = await db.prepare(
-        "SELECT id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,deleted_at FROM products WHERE id=? AND owner_id=?",
-      ).bind(data.productId,actor.id).first<{
-        id:string; owner_id:string; title:string; description:string; category:string;
-        price_minor:number; currency:string; currency_minor_digits:number|null;
-        deleted_at:string|null;
+        "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+      ).bind(actor.id,data.idempotencyKey).first<{
+        id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
       }>();
     } catch {
-      return { ok: false as const, message: "تعذر تأكيد تعديل المنتج من قاعدة البيانات الأساسية. راجع بيانات المنتج قبل إعادة المحاولة." };
+      return { ok:false as const,message:"تعذر تأكيد نتيجة التعديل من سجل العمليات الأساسي؛ أعد المحاولة بالمفتاح نفسه فقط." };
     }
-
-    const exact = !!saved
-      && saved.id === data.productId
-      && saved.owner_id === actor.id
-      && saved.deleted_at === null
-      && saved.title === data.title
-      && saved.description === data.description
-      && saved.category === data.category
-      && saved.price_minor === priceMinor
-      && saved.currency === "EGP"
-      && saved.currency_minor_digits === currencyMinorDigits;
-    if (!exact) {
-      return { ok: false as const, message: "لم يثبت حفظ بيانات المنتج المطلوبة؛ تحقق من ملكيته وحالته وراجع قائمة المنتجات." };
+    if (!saved || saved.product_id !== data.productId || saved.mutation_type !== "update" || saved.request_hash !== requestHash || saved.result_json !== resultSnapshot) {
+      return { ok:false as const,message:"لم يثبت حفظ التعديل؛ راجع المنتج قبل إعادة المحاولة بالمفتاح نفسه." };
     }
-
-    return { ok: true as const, productId: saved.id, priceMinor: saved.price_minor,
-      currency: saved.currency, currencyMinorDigits: saved.currency_minor_digits };
+    return { ok:true as const,productId:saved.product_id,replayed:saved.id !== eventId };
   });
 
 /**
@@ -508,54 +515,59 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
   });
 
 export const deleteMerchantProduct = createServerFn({ method: "POST" })
-  .validator(z.object({ productId: z.string().trim().min(1).max(120) }))
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    idempotencyKey: z.string().uuid(),
+  }))
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
-    const user = await currentUser(db);
-    if (!user || user.role !== "merchant") {
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
     }
+    const requestHash = await digestKey(JSON.stringify({mutationType:"soft_delete",productId:data.productId}));
+    const prior = await db.prepare(
+      "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+    ).bind(actor.id,data.idempotencyKey).first<{
+      id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
+    }>();
+    if (prior) {
+      if (prior.product_id !== data.productId || prior.mutation_type !== "soft_delete" || prior.request_hash !== requestHash) {
+        return { ok:false as const,message:"مفتاح الحذف مستخدم لعملية مختلفة؛ لم يتم تنفيذ حذف جديد." };
+      }
+      return { ok:true as const,productId:prior.product_id,replayed:true as const };
+    }
 
-    let before: { id:string; owner_id:string; status:string; deleted_at:string|null } | null;
+    const eventId = uuid();
+    const resultSnapshot = JSON.stringify({status:"paused",deleted:true});
     try {
-      before = await db.prepare(
-        "SELECT id,owner_id,status,deleted_at FROM products WHERE id=? AND owner_id=?",
-      ).bind(data.productId,user.id).first<{
-        id:string; owner_id:string; status:string; deleted_at:string|null;
+      await db.batch([
+        db.prepare(
+          "UPDATE products SET status='paused',deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND owner_id=? AND deleted_at IS NULL",
+        ).bind(data.productId,actor.id),
+        db.prepare(
+          `INSERT INTO merchant_product_mutation_events
+           (id,merchant_id,product_id,idempotency_key,mutation_type,request_hash,result_json)
+           SELECT ?,?,?,?,'soft_delete',?,? WHERE changes()=1`,
+        ).bind(eventId,actor.id,data.productId,data.idempotencyKey,requestHash,resultSnapshot),
+      ]);
+    } catch {
+      // Resolve a possibly committed delete from its immutable mutation event.
+    }
+    let saved: {id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string} | null;
+    try {
+      saved = await db.prepare(
+        "SELECT id,product_id,mutation_type,request_hash,result_json FROM merchant_product_mutation_events WHERE merchant_id=? AND idempotency_key=? LIMIT 1",
+      ).bind(actor.id,data.idempotencyKey).first<{
+        id:string;product_id:string;mutation_type:string;request_hash:string;result_json:string;
       }>();
     } catch {
-      return { ok: false as const, message: "تعذر التحقق من المنتج قبل الحذف. لم يتم تأكيد أي تغيير." };
+      return { ok:false as const,message:"تعذر تأكيد نتيجة الحذف من سجل العمليات الأساسي؛ أعد المحاولة بالمفتاح نفسه فقط." };
     }
-    if (!before || before.owner_id !== user.id || before.deleted_at !== null) {
-      return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+    if (!saved || saved.product_id !== data.productId || saved.mutation_type !== "soft_delete" || saved.request_hash !== requestHash || saved.result_json !== resultSnapshot) {
+      return { ok:false as const,message:"لم يثبت اكتمال الحذف؛ راجع حالة المنتج قبل إعادة المحاولة بالمفتاح نفسه." };
     }
-
-    try {
-      await db.prepare(
-        "UPDATE products SET status='paused', deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND owner_id=? AND deleted_at IS NULL",
-      ).bind(data.productId,user.id).run();
-    } catch {
-      // A failed acknowledgement can follow a committed soft delete.
-      // The primary readback below is the only success criterion.
-    }
-
-    let after: { id:string; owner_id:string; status:string; deleted_at:string|null } | null;
-    try {
-      after = await db.prepare(
-        "SELECT id,owner_id,status,deleted_at FROM products WHERE id=? AND owner_id=?",
-      ).bind(data.productId,user.id).first<{
-        id:string; owner_id:string; status:string; deleted_at:string|null;
-      }>();
-    } catch {
-      return { ok: false as const, message: "تعذر تأكيد نتيجة الحذف من قاعدة البيانات الأساسية. راجع قائمة المنتجات قبل إعادة المحاولة." };
-    }
-
-    if (!after || after.id !== data.productId || after.owner_id !== user.id
-      || after.status !== "paused" || !after.deleted_at) {
-      return { ok: false as const, message: "لم يثبت اكتمال حذف المنتج؛ راجع حالته قبل إعادة المحاولة." };
-    }
-
-    return { ok: true as const, productId: after.id, deletedAt: after.deleted_at };
+    return { ok:true as const,productId:saved.product_id,replayed:saved.id !== eventId };
   });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
   return listPublicMerchantSummaries(requireDb());
