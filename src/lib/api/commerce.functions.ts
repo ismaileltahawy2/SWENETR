@@ -3395,11 +3395,17 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
               i.identity_a_product_reference_count,i.identity_a_order_reference_count,i.identity_a_lifecycle_state,
               i.identity_b_id,i.identity_b_canonical_key,i.identity_b_verification_status,
               i.identity_b_product_reference_count,i.identity_b_order_reference_count,i.identity_b_lifecycle_state,
+              aa.new_listing_allowed AS identity_a_new_listing_allowed,
+              aa.admission_state AS identity_a_admission_state,
+              ab.new_listing_allowed AS identity_b_new_listing_allowed,
+              ab.admission_state AS identity_b_admission_state,
               i.submitted_by_user_id,i.candidate_reason,i.submitted_at,i.latest_adjudication_id,
               i.latest_reviewer_user_id,i.latest_outcome,i.latest_rationale,i.latest_adjudicated_at,
               s.latest_disposition_id,s.disposition_reviewer_user_id,s.disposition,
               s.disposition_rationale,s.disposition_at
        FROM canonical_product_identity_duplicate_impact i
+       LEFT JOIN canonical_product_identity_listing_admission aa ON aa.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_listing_admission ab ON ab.canonical_product_id=i.identity_b_id
        LEFT JOIN canonical_product_identity_duplicate_case_state s ON s.candidate_id=i.candidate_id
        ORDER BY CASE WHEN i.latest_adjudication_id IS NULL THEN 0
                      WHEN s.latest_disposition_id IS NULL THEN 1 ELSE 2 END,
