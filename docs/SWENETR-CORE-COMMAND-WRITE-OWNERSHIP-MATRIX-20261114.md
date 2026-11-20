@@ -746,3 +746,32 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - The handler-level identity source is the authenticated session resolved from the server cookie, not a caller-supplied user ID. Unset binding denies access.
 
 **Boundary:** exact session-ID equality is a minimal fail-closed allowlist. The inspected source does not define how the secret is initially provisioned, who may change it, how changes are reviewed, how compromise/revocation is handled, whether step-up/MFA is required, or how emergency access is audited. These are operational identity lifecycle controls and remain open; do not describe the current helper as a full owner/admin security program.
+
+## 27. G-04 product and inventory authority — initial source trace
+
+**Baseline ref:** `commerce.functions.ts` product commands and `catalog-queries.ts`, `merchant-inventory-queries.ts`, `canonical-product-identity.ts`, `restock-event-sql.ts`, `merchant-listed-price.ts`.
+
+| Operation | Authority and source of truth | Evidence and residual gap |
+|---|---|---|
+| Public catalog | Read-only projection from active, non-deleted products; fields are explicit, capped at 60. | No seller account/contact identifiers. Exact stock and listed price are public; confirm that is intentional product policy. |
+| Merchant inventory | Read-only query requires non-empty merchant ID and repeats `owner_id=?`; explicit minimal projection, capped at 50. | Excludes orders, customer data, verification internals and dashboard aggregates. Preserve this narrower read model for AI and UI consumers. |
+| Product creation | Authenticated merchant role; owner ID comes from session. Price is converted to EGP minor units using currency precision helper; initial stock is bounded to 1,000,000. | Canonical identity is created/reused only when both brand and model are present, initially `unverified`; listing insert is a separate statement after identity work. A failed listing insert can leave an unreferenced identity; no transaction/readback guard is visible in this handler. No automatic identity verification. |
+| Canonical identity key | Deterministic NFKC/trim/whitespace/case normalization for specification text; barcode preserves leading zeros and punctuation, normalizing only Unicode and outer whitespace. Missing/different specs intentionally do not match. | Conservative exact-key design reduces false-positive product matches. Verification status is a separate privileged lifecycle; no fuzzy similarity path is used here. |
+| Restock | Authenticated merchant role; event insert scopes exact product ID + owner ID, active/non-deleted status and stock cap. Event key binds product, merchant and quantity; replay returns the persisted event. | The event SQL records previous/add/resulting stock, event kind and merchant+canonical-product restock epoch. A database trigger applies stock increment; the handler reads back the exact event. Trigger definition and full migration order still need explicit review. |
+| Soft delete | Authenticated merchant; conditional update scoped by product ID + owner ID; sets paused and deleted timestamp. | No physical delete. Existing order snapshots and canonical identity remain. Restore/retention lifecycle remains to be traced. |
+| Order placement / stock reservation | Public POST, optional authenticated customer binding; derives seller, price, currency precision, canonical identity and stock from product row; verifies product active/non-deleted/owned by merchant. | One D1 batch conditionally decrements stock, inserts order and created event, and optionally stores route intent/snapshot. Sentinel guards force rollback if expected order/event/route evidence is incomplete. Stable idempotency key and exact readback prevent duplicate stock reservation. Payment is not active in this request-only flow. |
+
+### 27.1 Ownership boundary and G-04/G-05 handoff
+
+- Product listing and inventory read models are separate; public listing is not a command authority.
+- The merchant API is the only explicit restock-event insertion path observed in this source trace. Cancellation stock restoration is a distinct order lifecycle path and must not be treated as a restock epoch.
+- Product stock is still physically stored on `products.stock`; Inventory is a logical domain authority, not a separate physical aggregate/table in this baseline.
+- Order placement is the first cross-domain write: product stock reservation, order creation, lifecycle event and optional route snapshot must commit/reconcile together.
+- The order placement validator currently permits anonymous and non-customer sessions; only a customer-role session is linked as `customer_user_id`. Guest order retrieval/support and non-customer session behavior remain policy questions.
+- Product identity create/reuse and product listing insert are separate operations. Decide whether orphan canonical identities are acceptable lifecycle records or whether a later transaction/outbox/cleanup contract is required.
+
+### 27.2 Disposition
+
+**G-04 initial source trace:** public catalog, merchant inventory, create/restock/soft-delete and canonical identity source inspected. **Not closed:** trigger/migration crosswalk, product identity review lifecycle, failed-create orphan handling, restore/retention, price/currency snapshot update policy, and inventory-vs-product physical ownership decision.
+
+**G-05 initial source trace:** order placement and reservation path source-inspected. **Not closed:** full status transition helper/trigger map, cancellation/fulfillment cross-domain evidence, contact-data access purpose/retention, and migration/replay/concurrency tests. No tests or runtime acceptance are claimed.
