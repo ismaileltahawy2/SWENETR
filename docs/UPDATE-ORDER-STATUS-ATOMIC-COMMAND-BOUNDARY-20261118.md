@@ -201,3 +201,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The helper returns the same derived floor amount and expected TAHAWY reward count consumed by the existing terminal fulfillment guard.
 - The coordinator still owns candidate discovery, identity evidence, statement insertion order, fulfillment guard, and the single atomic D1 batch.
 - No payout, eligibility, commission-rate, or ledger policy was changed. Runtime typecheck and D1 integration tests remain unexecuted.
+
+
+## 17. Referral commission reserve statement-writer extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-commission-reserve-writer.ts` to prepare the existing held referral-reserve INSERT statement.
+- The writer returns no statement for a non-positive referral share; for a positive share it preserves the original SQL, bucket key (`referral`), `held_for_review` reason, allocation-existence predicate, parameter order, and generated-ID timing.
+- The command coordinator still determines the resolved referral share and appends the prepared statement at the original position after component accrual preparation. The vertical and horizontal source pools remain distinct in the allocation snapshot; no attribution is inferred by this writer.
+- No commission percentages, referral entitlement, reserve release, payout, or ledger policy changed. The writer does not execute SQL or create a transaction; the existing single D1 batch and terminal conservation guard remain authoritative.
+- Source-level assertions after the extraction: pending final verification. Typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
