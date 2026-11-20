@@ -312,3 +312,11 @@ These are authored tests, not observed runtime results.
 - Preserved merchant authorization, route idempotency/replay checks, request rate limiting, verified canonical identity and year matching, three-sale eligibility, open stockout episode checks, no-stock conditions, maximum three referrals, maximum four journey hops, cycle prevention, append-only hop/event evidence, and atomic D1 batches/guards.
 - The route context now owns the stockout referral creation and traversal API surface. Order placement and financial/referral settlement remain outside this extraction.
 - Source-level structure and export checks completed. No TypeScript/Bun/build/Worker/D1 runtime test was run.
+
+## Order placement context extraction — 2026-11-20
+
+- Moved `placeOrder` into `src/lib/api/order.functions.ts`; `commerce.functions.ts` retains the named compatibility export.
+- Extracted the hexadecimal SHA-256 digest helper into the shared request-security module and updated existing commerce callers to use the same implementation.
+- Preserved the order placement handler body without intentional business-logic edits, including request idempotency/replay resolution, IP and account throttling, buyer-paid commission price snapshot validation, merchant-listed price handling, stockout journey snapshot validation, and existing database batch semantics.
+- This is an order API ownership extraction only. The settlement-heavy `updateOrderStatus` operation remains in the commerce orchestration module until its commission/referral/association/finance command dependencies are separated explicitly; no commission policy or settlement code was rewritten here.
+- Source-level structure checks completed. No Bun/TypeScript/build/Worker/D1 runtime test was run.
