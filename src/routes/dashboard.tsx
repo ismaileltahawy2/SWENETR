@@ -144,14 +144,32 @@ function DashboardPage() {
       stock,
     };
     const payloadSignature = JSON.stringify(productPayload);
-    const idempotencyKey = productCreationIdempotencyKeys.current.get(payloadSignature) ?? crypto.randomUUID();
-    productCreationIdempotencyKeys.current.set(payloadSignature, idempotencyKey);
+    const storageKey = `sw-enetr:product-create:${payloadSignature}`;
+    let idempotencyKey = productCreationIdempotencyKeys.current.get(payloadSignature);
+    if (!idempotencyKey) {
+      try {
+        const storedKey = window.sessionStorage.getItem(storageKey);
+        if (storedKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storedKey)) {
+          idempotencyKey = storedKey;
+        }
+      } catch {
+        // In-memory retry protection remains available when session storage is blocked.
+      }
+      idempotencyKey ??= crypto.randomUUID();
+      productCreationIdempotencyKeys.current.set(payloadSignature, idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey, idempotencyKey); } catch {
+        // The same mounted form still retains the key in its ref map.
+      }
+    }
 
     setBusy(true);
     try {
       const r = await createProduct({ data: { ...productPayload, idempotencyKey } });
       if (r.ok) {
         productCreationIdempotencyKeys.current.delete(payloadSignature);
+        try { window.sessionStorage.removeItem(storageKey); } catch {
+          // A stale key is harmless: a subsequent intentional submission has a different payload or new key.
+        }
         setMessage(r.replayed ? "تم تأكيد إضافة المنتج السابق دون إنشاء نسخة مكررة." : "تمت إضافة المنتج بنجاح.");
         el.reset();
         await refresh();
