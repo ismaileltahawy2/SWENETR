@@ -1031,3 +1031,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Commission API boundary
 
 - Added a dedicated commission API module for the owner-only historical rate restatement preview, retaining its read-only and fail-closed behavior.
+
+
+## 2026-11-20 — Public aggregate statistics API extraction
+
+- Moved the read-only `getPublicStats` endpoint into `src/lib/api/public-stats.functions.ts`; `commerce.functions.ts` retains a compatibility re-export for existing consumers.
+- Preserved the aggregate-only query (registration, active product, order, and fulfilled-order counts). No row-level personal data is returned and no business or financial state is mutated.
+- Source-level extraction only; TypeScript/Bun/Worker/D1 runtime validation remains pending.
