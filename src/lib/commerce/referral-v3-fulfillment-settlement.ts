@@ -150,6 +150,7 @@ export async function prepareReferralV3FulfillmentSettlement(
         evidenceSnapshotId: evidenceWrite.snapshotId,
         evidenceSnapshotSha256: evidenceWrite.snapshotSha256,
         holdId: hold.holdId,
+        preparedByUserId,
         allocationId,
         orderId,
         currency: enrollment.currency,
