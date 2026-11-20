@@ -198,6 +198,7 @@ WHEN NOT EXISTS (
     AND json(NEW.resource_scope_json)=json(json_extract(child.envelope_json,'$.resourceScope'))
     AND json_extract(child.envelope_json,'$.policyVersion')=NEW.policy_version
     AND ((NEW.parent_grant_id IS NULL AND parent.principal_kind='human'
+          AND json_extract(parent.envelope_json,'$.parentTaskId') IS NULL
           AND NEW.issuer_kind='human' AND NEW.issuer_id=parent.principal_id)
       OR (NEW.parent_grant_id IS NOT NULL AND NEW.issuer_kind='agent'
           AND EXISTS (SELECT 1 FROM ai_delegation_grants issuing_parent
@@ -229,6 +230,19 @@ AND NOT EXISTS (
     AND parent.tenant_id=NEW.tenant_id
     AND julianday(parent.expires_at)>julianday(NEW.issued_at)
     AND NOT EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.grant_id=parent.grant_id)
+    AND NOT EXISTS (
+      WITH RECURSIVE ancestors(grant_id,parent_grant_id,subject_principal_id,expires_at) AS (
+        SELECT parent.grant_id,parent.parent_grant_id,parent.subject_principal_id,parent.expires_at
+        UNION ALL
+        SELECT ancestor.grant_id,ancestor.parent_grant_id,ancestor.subject_principal_id,ancestor.expires_at
+        FROM ai_delegation_grants ancestor
+        JOIN ancestors child ON ancestor.grant_id=child.parent_grant_id
+      )
+      SELECT 1 FROM ancestors a
+      WHERE julianday(NEW.issued_at)>=julianday(a.expires_at)
+         OR EXISTS (SELECT 1 FROM ai_delegation_grant_revocations revoked WHERE revoked.grant_id=a.grant_id)
+         OR NOT EXISTS (SELECT 1 FROM ai_active_service_principals active WHERE active.principal_id=a.subject_principal_id)
+    )
     AND parent.child_task_id=NEW.parent_task_id
     AND parent.mode=NEW.mode
     AND julianday(NEW.issued_at)<julianday(parent.expires_at)
