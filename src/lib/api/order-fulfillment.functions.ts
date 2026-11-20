@@ -43,6 +43,8 @@ import { buildReferralV2FulfillmentEvidencePlan } from "../commerce/referral-v2-
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { resolveHorizontalReferralEligibilityEvidence, type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
+import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
+import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
 import { acceptMerchantOrderAtomically } from "./order-acceptance.functions";
 
