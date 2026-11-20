@@ -53,12 +53,13 @@ export async function prepareReferralV3FulfillmentSettlement(
   db: ReferralV3FulfillmentSettlementDb,
   orderId: string,
   allocationId: string,
+  preparedByUserId: string,
 ): Promise<
   | { ok: true; settlementId: string; repeated: boolean; evidenceRepeated: boolean; lineCount: number; transferCount: number }
   | { ok: false; reason: "settlement_unverified" }
 > {
   try {
-    if (!clean(orderId) || !clean(allocationId)) return { ok: false, reason: "settlement_unverified" };
+    if (!clean(orderId) || !clean(allocationId) || !clean(preparedByUserId)) return { ok: false, reason: "settlement_unverified" };
     const enrollmentResult = await db.prepare(
       "SELECT id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version FROM commission_referral_v3_policy_enrollments WHERE order_id=? AND allocation_id=? LIMIT 2",
     ).bind(orderId, allocationId).all<EnrollmentRow>();
@@ -174,6 +175,7 @@ export async function prepareReferralV3FulfillmentSettlement(
     if (!reserveId) return { ok: false, reason: "settlement_unverified" };
     const payload = await buildReferralV3SettlementPersistencePayload({
       settlementId: `referral-v3-settlement:${allocationId}`,
+      preparedByUserId,
       enrollmentId: enrollment.id,
       evidenceSnapshotId: evidenceWrite.snapshotId,
       evidenceSnapshotSha256: evidenceWrite.snapshotSha256,
