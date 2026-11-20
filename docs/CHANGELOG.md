@@ -1156,3 +1156,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Identity boundary review: settlement preparer is audit provenance only; claimant/requester is derived from the beneficiary-owned claim; the configured owner is the approver and must differ from the requester. No unapproved preparer-versus-approver exclusion was invented.
 
 - Identity boundary source verification: 4/4 focused checks passed for beneficiary-authenticated requests, requester-bound idempotent replay, requester-authored opening events, and the API regression contract.
+
+- Added an API-boundary regression for `recordMyTahawyAggregationChoice` to pin the allocation-scoped referral-reserve exclusion; 5/5 focused source checks pass across the API handler, regression, and bidirectional database guards.
