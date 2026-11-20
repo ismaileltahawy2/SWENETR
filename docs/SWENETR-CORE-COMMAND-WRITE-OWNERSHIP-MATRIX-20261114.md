@@ -700,3 +700,39 @@ The direct merchant dashboard is merchant-owner-scoped, but the query uses `SELE
 ### 25.5 Disposition
 
 The 38 baseline exports and six PR #78 correction exports have source-level inventories. G-03 remains open for the helper/route/worker/connector sweep, privileged binding operations, contact-data purpose/retention, dashboard DTO minimization, explicit role-defense tests, migration/trigger crosswalk and exact runtime evidence. No source handler or migration was changed in this review.
+
+## 25. G-03 helper-level trace — referral settlement eligibility, merchant-only ancestry and held reserve writer
+
+**Baseline ref:** `docs/core-architecture-boundary-map-20261114`, `referral-settlement-attribution.ts`, `referral-ancestry-loader.ts`, `referral-distribution.ts`, `transaction-referral-target.ts`, `referral-settlement-writer.ts`, and `tests/referral-settlement-writer-sqlite.test.ts`.
+
+### 25.1 Attribution and beneficiary authority
+
+1. `loadVerifiedReferralSettlementAttribution` accepts only an allocation ID. It independently resolves one fulfilled order/allocation and one reserved referral reserve with the expected v2 split and exact amount conservation. Caller-supplied beneficiary IDs, amounts and currency are not accepted.
+2. Customer ancestry is deliberately not loaded. Vertical ancestry is loaded only for merchant subjects (seller and route participants); every resolved ancestor ID is looked up in `users` and must have role `merchant`. Invalid, duplicate, unverified, cyclic, over-depth or unreadable ancestry fails closed.
+3. The vertical distributor receives the verified root-to-leaf merchant path and uses geometric weights 1, 2, 4 … with largest-remainder conservation. No horizontal customer referral path exists in this resolver.
+4. Horizontal participants are derived only from immutable fulfilled stockout route snapshots. The chain must be contiguous, complete, canonical-product/year consistent and bounded to three hops. Each source merchant must have at least three actual fulfilled sales, and a durable entitlement count below three in the same restock epoch. The terminal/executing merchant remains evidence but is excluded from the beneficiary set unless it was a source on an earlier hop.
+5. `settleHeldReferralReserve` independently requires a server-authenticated merchant actor and verifies that the allocation's fulfilled order belongs to that actor. It creates held reward rows, path/route-role evidence, horizontal entitlement counters, Budget Surplus remainder, reserve reclassification and immutable audit evidence in one D1 batch. It accepts no client amount, beneficiary, currency or payout status.
+6. Exact readback verifies every destination set, route evidence, audit, reserve consumed/pending/gross balances and total conservation. A confirmed pre-commit rollback permits one attribution rebuild; an ambiguous commit never rebuilds blindly. Same-allocation replay is stable and exact.
+
+### 25.2 Test source evidence (not execution evidence)
+
+`tests/referral-settlement-writer-sqlite.test.ts` includes cases for:
+- held no-attribution reserve to Budget Surplus and exact same-key replay;
+- pre-commit failure/retry, lost acknowledgement after commit, concurrent same-allocation attempts;
+- rollback on audit/reward insert failure;
+- non-merchant and non-owning actor rejection;
+- merchant ancestry reward allocation while customer ancestry is ignored;
+- held-only status, payout-disabled triggers, reversal compensation boundary and conservation.
+
+The test creates an in-memory Bun SQLite database and replays every migration file in numeric order before fixtures. This is strong test-source coverage for the helper path, but the file was **not executed in this work session**; do not report the assertions as passing. The fixture proves one merchant ancestor and explicit customer exclusion, not every possible mixed/deep/invalid chain or all concurrent cross-allocation entitlement races.
+
+### 25.3 Remaining authority questions
+
+- `SWENETR_OWNER_USER_ID` and `SWENETR_ADMIN_USER_ID` are protected Worker bindings and fail closed when absent. The repository source inspected here does not establish their provisioning, rotation, break-glass, revocation, MFA/step-up or approval lifecycle. Exact account-ID binding is a gate, not a complete owner/admin identity program.
+- `public_messages` is written by the public form. Repository search at this baseline found no corresponding inbox SELECT/read endpoint; the master plan records that admin inbox/review, retention and deletion are not implemented. Treat messages as unreviewed intake; do not expose them to AI or staff tooling until a dedicated least-privilege read workflow and retention policy exist.
+- `getMerchantDashboardReadModel` still has a broad `orders.*` projection, while the dedicated merchant-order read model omits customer contact/address. This remains a field-minimization issue even though merchant ownership is scoped.
+- The TAHAWY aggregation-choice endpoint's lack of an independent actor-role check is a defense-in-depth gap to close at claim time. Settlement attribution prevents customer referral-tree ancestry from becoming a reward, but this does not replace explicit merchant-role checks for Association and referral claim APIs.
+
+### 25.4 Disposition
+
+Helper trace now covers the referral reserve's source, merchant-only ancestry, route evidence, deterministic allocation, held ledger writer and exact readback contract. It does not close all G-03 helper paths or G-07/G-08 financial migration/trigger evidence. Tests are present but unexecuted. No live D1, concurrency, migration replay, build or CI acceptance is claimed.
