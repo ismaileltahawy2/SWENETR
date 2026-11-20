@@ -176,3 +176,10 @@ These are authored tests, not observed runtime results.
 - Added two migration-fixture regressions that deliberately corrupt the reversal amount after removing immutability triggers in the disposable in-memory database. Cash net must retain the full source amount; TAHAWY pool capacity must not be released. Fixture now contains 19 cases.
 - The owner TAHAWY net query was separately hardened to the same exact-linkage rule. Commits: migration `f8002a352eb6dfffef94f3acc92fb71512030169`; fixture `62de723da1f37b417605b9bd0a5738b38b7f37a5`; owner ledger query `4cf1f291886973d73b1d1d50248791b15b46fb39`.
 - Static source review only. The 19-case Bun fixture, complete D1 migration chain, Worker/RPC harness, and CI have not passed runtime verification. Financial verification gate remains open.
+
+
+## Source-entry identity corruption regressions — 2026-11-20
+
+- Extended the focused SQLite migration fixture with two additional adversarial cases: a terminal cash reversal whose `source_entry_id` is altered after removing the immutability trigger in the in-memory test database, and the equivalent TAHAWY Association case.
+- Expected behavior: cash net retains the full original source amount; TAHAWY pool-cap logic does not release capacity. The fixture now contains 21 authored cases. These cases have not been run under Bun.
+- Test commit: `ef98e4b013c01b73405abae84a03a71fa9a8e850`.
