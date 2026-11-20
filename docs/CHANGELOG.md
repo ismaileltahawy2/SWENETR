@@ -902,3 +902,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Migration 0259 now requires cash and TAHAWY reversal rows to match the correction case's source kind, source entry, allocation, component, currency, and exact approved amount before netting or releasing pool capacity.
 - Added cash and TAHAWY corruption regressions; the focused fixture now contains 19 cases. Owner-side TAHAWY net calculation uses the same exact-linkage rule.
 - Source changes are committed; Bun/D1/Worker runtime verification remains pending.
+
+
+## 2026-11-20 — Source identity mismatch regression coverage
+
+- Added cash and TAHAWY adversarial fixture cases proving that a reversal linked to a different source entry cannot reduce net cash surplus or release TAHAWY Association capacity. Focused fixture now contains 21 authored cases; runtime execution remains pending.
