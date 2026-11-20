@@ -45,4 +45,15 @@ describe("exact TAHAWY Budget Surplus net calculation", () => {
       { allocation_id:"a",component_key:"association",currency:"EGP",amount_text:"11",entry_side:"reversal" },
     ])).toMatchObject({ ok:false,code:"negative_net" });
   });
+  test("is independent of SQL row-return order when reversals precede credits", () => {
+    const result = calculateTahawyNetTotals([
+      { allocation_id:"a",component_key:"association",currency:"EGP",amount_text:"20",entry_side:"reversal" },
+      { allocation_id:"a",component_key:"association",currency:"EGP",amount_text:"100",entry_side:"credit" },
+    ]);
+    expect(result).toEqual({
+      ok:true,
+      totals:[{ allocation_id:"a",component_key:"association",currency:"EGP",amount_tahawy:"80" }],
+    });
+  });
+
 });
