@@ -7478,3 +7478,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a focused regression assertion for duplicate and malformed reserve evidence.
 - [ ] Run focused Bun tests, full suite, and populated D1 transaction tests; CI is not yet verified.
 - **Status:** CODED / RUNTIME NOT VERIFIED. No reserve or balance rows were changed.
+
+## 2026-11-20 — Association TAHAWY fractional-recipient replay
+
+- [x] Removed an invalid assumption that every TAHAWY recipient must also have a positive minor-unit reward. The Association minor-unit share can round to zero for all eligible merchants while the finer TAHAWY share remains distributable.
+- [x] Expanded each TAHAWY reward's immutable eligibility snapshot with canonical identity, verification state, membership state, exact product state, three-sale count, seller exclusion, and write timestamp.
+- [x] Replay validation now checks each TAHAWY recipient against that immutable eligibility proof; minor-unit reward recipients must be covered by TAHAWY recipients, but the reverse is no longer required.
+- [x] Added regressions for TAHAWY rewards when the minor-unit reward rounds to zero and for snapshots that fail the three-sale threshold.
+- [ ] Run Bun tests and populated D1 integration checks; do not treat the new regressions as runtime-verified until CI completes.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No payout or ledger balance was changed.
