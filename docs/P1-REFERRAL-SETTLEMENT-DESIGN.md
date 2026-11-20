@@ -1032,3 +1032,7 @@ The database completion guard now validates more than the approval reason and ev
 ## 62. Ambiguous approval retry gate (2026-11-20)
 
 The owner UI now blocks retry after an approval request with an ambiguous network result until a fresh, successful, owner-only queue read completes. The original idempotency key and approval reason remain unchanged during this interval. If the queue confirms the case remains pending, the owner can retry using the same key; if the transaction committed, the case disappears from the pending queue. A failed or stale queue read does not unlock the retry control.
+
+## 63. Cashless source snapshot structure and hold identity revalidation (2026-11-20)
+
+A further source inspection found that the cashless compensation evidence object had the hold and hold-line nested under the settlement object because its settlement object was not closed before the hold fields. The snapshot is now structurally aligned with the cash-backed source shape: settlement, hold, and hold-line are sibling evidence sections. The owner queue also explicitly compares the current hold and hold-line IDs to the immutable compensation case columns, in addition to comparing the full serialized snapshot and digest. The owner review displays both cash and TAHAWY source mechanisms plus the exact hold, hold-line, and enrollment IDs.
