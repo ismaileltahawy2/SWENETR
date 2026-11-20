@@ -3177,3 +3177,47 @@ export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async
   });
   return { ok: true as const, tasks };
 });
+
+
+/**
+ * Protected reviewer inventory for canonical identity lifecycle triage.
+ * Read-only: it never merges, rewrites references, or deletes identity rows.
+ */
+export const getCanonicalProductIdentityLifecycle = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "سجل دورة حياة الهوية متاح للمراجع المخوّل فقط." };
+  }
+
+  try {
+    const rows = await db.prepare(
+      `SELECT i.id,i.brand,i.model,i.variant,i.capacity_spec,i.memory_spec,i.color,
+              i.condition,i.region_version,i.barcode,i.canonical_key,i.verification_status,
+              i.verified_at,i.created_at,l.product_reference_count,l.order_reference_count,
+              l.review_event_count,l.lifecycle_state
+       FROM canonical_product_identities i
+       JOIN canonical_product_identity_lifecycle l ON l.id=i.id
+       ORDER BY CASE l.lifecycle_state
+         WHEN 'orphaned_unreferenced' THEN 0
+         WHEN 'reviewed_unreferenced' THEN 1
+         WHEN 'listing_referenced' THEN 2 ELSE 3 END,
+         i.created_at ASC,i.id ASC
+       LIMIT 250`,
+    ).all<{
+      id:string;brand:string;model:string;variant:string;capacity_spec:string;
+      memory_spec:string;color:string;condition:string;region_version:string;
+      barcode:string;canonical_key:string;verification_status:string;
+      verified_at:string|null;created_at:string;product_reference_count:number;
+      order_reference_count:number;review_event_count:number;lifecycle_state:string;
+    }>();
+    const counts = await db.prepare(
+      `SELECT lifecycle_state,COUNT(*) AS identity_count
+       FROM canonical_product_identity_lifecycle GROUP BY lifecycle_state`,
+    ).all<{lifecycle_state:string;identity_count:number}>();
+    return { ok: true as const, rows: rows.results, counts: counts.results, limit: 250 };
+  } catch {
+    return { ok: false as const, message: "تعذر قراءة سجل دورة حياة الهويات من قاعدة البيانات الأساسية." };
+  }
+});
