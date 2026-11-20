@@ -7424,3 +7424,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added regression cases for TAHAWY-only beneficiaries and duplicate beneficiary rows.
 - [ ] Run the focused Bun test, full Bun suite, and Worker/D1 replay/fulfillment integration checks.
 - **Status:** CODED / RUNTIME NOT VERIFIED. This change affects read-only replay acceptance only; it does not mutate balances, issue TAHAWY, release reserves, authorize payouts, or change commission policy.
+
+
+## 2026-11-20 — Fulfilled-order replay allocation identity
+
+- [x] Corrected the replay evidence reader to return both the verified order ID and the exact persisted commission allocation ID.
+- [x] Corrected Association TAHAWY replay validation to derive its allocation-scoped surplus idempotency key from allocation_id, not the order ID.
+- [x] Updated reader regression fixtures and asserted the allocation identity projection.
+- [ ] Run focused Bun tests and the Worker/D1 fulfilled-order replay integration path.
+- **Status:** CODED / RUNTIME NOT VERIFIED. The change is read-only replay identity handling; it does not create or alter financial rows, release reserves, issue TAHAWY, authorize payouts, merge, or deploy.
