@@ -41,7 +41,7 @@ function sameRequest(
     && row.original_entry_id === input.originalEntryId
     && row.reason_code === input.reasonCode.trim()
     && row.reason_text === input.reasonText.trim()
-    && row.evidence_refs_json === JSON.stringify(input.evidenceRefs)
+    && row.evidence_refs_json === JSON.stringify(input.evidenceRefs.map((ref) => ref.trim()))
     && row.idempotency_key === input.idempotencyKey;
 }
 
