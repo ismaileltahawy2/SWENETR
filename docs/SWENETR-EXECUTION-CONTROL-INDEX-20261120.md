@@ -398,3 +398,14 @@ Added migration `0213_canonical_identity_duplicate_independent_adjudication.sql`
 - An adjudication does not merge identities or rewrite products, orders, stockout routes, or historical snapshots.
 
 **Boundary:** no adjudication API or UI is enabled yet. The current single configured admin identity is not sufficient to safely represent two-person review. A separately governed reviewer authorization/allowlist and its lifecycle must be designed before an endpoint can write adjudications. Static test authored, NOT EXECUTED; migration runtime NOT VERIFIED. G-04 remains OPEN.
+
+
+## 33. Independent reviewer authorization and adjudication activation (2026-11-20)
+
+Added migration `0214_canonical_identity_reviewer_authorization.sql`, API commands `setCanonicalIdentityReviewerAuthorization` and `adjudicateCanonicalProductIdentityDuplicate`, and static test `tests/canonical-identity-reviewer-authorization.test.ts`.
+- Only the configured owner-admin can append grant/revoke events; self-grant is rejected.
+- Reviewer authority is derived from the latest append-only event. Ordering uses SQLite `rowid` rather than second-resolution timestamps, avoiding ambiguous same-second event order.
+- Database trigger independently requires active reviewer authority when an adjudication is inserted; a reviewer cannot adjudicate their own submitted candidate.
+- Adjudication outcomes and rationale are appended and read back exactly. They do not merge identities or alter product/order references.
+
+**Verification:** tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Owner-admin remains a single configured authority and reviewer identities must be explicitly provisioned. G-04 remains OPEN; no merge/reassignment workflow is enabled.
