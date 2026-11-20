@@ -270,3 +270,23 @@ These are authored tests, not observed runtime results.
 - Identified a requester-facing wording mismatch: the `approved` label said the reversal was still being completed, although approval and reversal are designed as one atomic batch and an `approved`-only status is a fail-closed incomplete/inconsistent state requiring ledger review, not an ordinary background step.
 - Corrected the label to explicitly state that the reversal is not proven and the case requires audit. The `reversed` label now states that the linked reversal was proven.
 - Static review only. No database fixture or Worker/D1 runtime was executed in this pass; no financial rows were changed.
+
+## Bounded-context implementation progress — 2026-11-20
+
+**Implemented code slices (not runtime-tested):**
+
+- Identity/session foundation: `src/lib/server/identity-context.server.ts` owns the shared principal type, cookie parsing/writing, database binding access and current-user resolution.
+- Request-security primitives: `src/lib/server/request-security.server.ts` owns client-IP extraction, keyed digest, password hashing and shared rate-limit persistence. Commerce and identity call the same implementations; existing limiter keys, windows, thresholds, password derivation parameters and cookie behavior were preserved in the extraction.
+- Identity transport: `src/lib/api/identity.functions.ts` now owns login, logout and current-account server functions. `commerce.functions.ts` re-exports them as compatibility exports so existing route imports remain valid. Registration remains in the commerce façade for now because account creation, initial session and verified referral ancestry are one atomic cross-domain batch; moving it before extracting the referral command would blur ownership and risk breaking atomicity.
+- Product/store vertical slice: `src/lib/api/product.functions.ts` now owns public product listing, merchant product creation and merchant product soft deletion. The existing commerce module re-exports these functions for compatibility. Customer-only indicative CBE display remains inside the product listing operation; merchant-listed price remains the fallback on FX failure. Restock remains in commerce until the separate inventory boundary is extracted.
+
+**Preservation checks performed against source:**
+
+- Existing login route still imports `getAccount` and `loginAccount` from `commerce.functions`; compatibility re-exports remain present.
+- Identity endpoints and product operations no longer have local implementations in `commerce.functions.ts`.
+- Product create retains merchant authorization, canonical product identity, exact currency conversion and atomic initial restock-event batch.
+- Product deletion remains a merchant-owned soft delete.
+- Existing rate-limit helper call sites in commerce remain routed through the extracted shared helper.
+- No business policy, commission, referral weighting, historical snapshot, database schema, or hosted data was intentionally changed.
+
+**Evidence classification:** source-level extraction and compatibility checks completed; TypeScript/Bun tests/build/Worker/D1 runtime are **NOT RUN**. This is CODED, not TESTED.
