@@ -3436,25 +3436,29 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
               fa.product_count AS identity_a_financial_product_count,
               fa.order_count AS identity_a_financial_order_count,
               fa.allocation_count AS identity_a_allocation_count,
-              fa.gross_minor_total AS identity_a_gross_minor_total,
-              fa.commission_minor_total AS identity_a_commission_minor_total,
-              fa.association_pool_minor_total AS identity_a_association_pool_minor_total,
-              fa.association_reward_minor_total AS identity_a_association_reward_minor_total,
-              fa.association_reserve_minor_total AS identity_a_association_reserve_minor_total,
-              fa.association_surplus_minor_total AS identity_a_association_surplus_minor_total,
-              fa.association_unaccounted_minor_total AS identity_a_association_unaccounted_minor_total,
+              ca.currency_count AS identity_a_financial_currency_count,
+              ca.currencies AS identity_a_financial_currencies,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.gross_minor_total END AS identity_a_gross_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.commission_minor_total END AS identity_a_commission_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_pool_minor_total END AS identity_a_association_pool_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_reward_minor_total END AS identity_a_association_reward_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_reserve_minor_total END AS identity_a_association_reserve_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_surplus_minor_total END AS identity_a_association_surplus_minor_total,
+              CASE WHEN COALESCE(ca.currency_count,0)<=1 THEN fa.association_unaccounted_minor_total END AS identity_a_association_unaccounted_minor_total,
               fa.association_tahawy_reward_count AS identity_a_association_tahawy_reward_count,
               fa.association_tahawy_surplus_count AS identity_a_association_tahawy_surplus_count,
               fb.product_count AS identity_b_financial_product_count,
               fb.order_count AS identity_b_financial_order_count,
               fb.allocation_count AS identity_b_allocation_count,
-              fb.gross_minor_total AS identity_b_gross_minor_total,
-              fb.commission_minor_total AS identity_b_commission_minor_total,
-              fb.association_pool_minor_total AS identity_b_association_pool_minor_total,
-              fb.association_reward_minor_total AS identity_b_association_reward_minor_total,
-              fb.association_reserve_minor_total AS identity_b_association_reserve_minor_total,
-              fb.association_surplus_minor_total AS identity_b_association_surplus_minor_total,
-              fb.association_unaccounted_minor_total AS identity_b_association_unaccounted_minor_total,
+              cb.currency_count AS identity_b_financial_currency_count,
+              cb.currencies AS identity_b_financial_currencies,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.gross_minor_total END AS identity_b_gross_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.commission_minor_total END AS identity_b_commission_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_pool_minor_total END AS identity_b_association_pool_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_reward_minor_total END AS identity_b_association_reward_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_reserve_minor_total END AS identity_b_association_reserve_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_surplus_minor_total END AS identity_b_association_surplus_minor_total,
+              CASE WHEN COALESCE(cb.currency_count,0)<=1 THEN fb.association_unaccounted_minor_total END AS identity_b_association_unaccounted_minor_total,
               fb.association_tahawy_reward_count AS identity_b_association_tahawy_reward_count,
               fb.association_tahawy_surplus_count AS identity_b_association_tahawy_surplus_count,
               i.submitted_by_user_id,i.candidate_reason,i.submitted_at,i.latest_adjudication_id,
@@ -3466,6 +3470,10 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
        LEFT JOIN canonical_product_identity_listing_admission ab ON ab.canonical_product_id=i.identity_b_id
        LEFT JOIN canonical_product_identity_duplicate_financial_overlap oa ON oa.canonical_product_id=i.identity_a_id
        LEFT JOIN canonical_product_identity_duplicate_financial_overlap ob ON ob.canonical_product_id=i.identity_b_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_currency_scope ca
+         ON ca.candidate_id=i.candidate_id AND ca.canonical_product_id=i.identity_a_id
+       LEFT JOIN canonical_product_identity_duplicate_financial_currency_scope cb
+         ON cb.candidate_id=i.candidate_id AND cb.canonical_product_id=i.identity_b_id
        LEFT JOIN canonical_product_identity_duplicate_financial_impact fa
          ON fa.candidate_id=i.candidate_id AND fa.canonical_product_id=i.identity_a_id
        LEFT JOIN canonical_product_identity_duplicate_financial_impact fb
@@ -3480,13 +3488,14 @@ export const getCanonicalProductIdentityDuplicateImpactQueue = createServerFn({ 
       identity_a_verification_status:string;identity_a_product_reference_count:number;
       identity_a_order_reference_count:number;identity_a_lifecycle_state:string;
       identity_b_id:string;identity_b_canonical_key:string;
-      identity_a_duplicate_case_count:number;identity_b_duplicate_case_count:number;
       identity_b_verification_status:string;
       identity_b_product_reference_count:number;identity_b_order_reference_count:number;
       identity_b_lifecycle_state:string;
       identity_a_new_listing_allowed:number|null;identity_a_admission_state:string|null;
       identity_b_new_listing_allowed:number|null;identity_b_admission_state:string|null;
       identity_a_duplicate_case_count:number|null;identity_b_duplicate_case_count:number|null;
+      identity_a_financial_currency_count:number|null;identity_a_financial_currencies:string|null;
+      identity_b_financial_currency_count:number|null;identity_b_financial_currencies:string|null;
       identity_a_financial_product_count:number|null;identity_a_financial_order_count:number|null;
       identity_a_allocation_count:number|null;identity_a_gross_minor_total:number|null;
       identity_a_commission_minor_total:number|null;identity_a_association_pool_minor_total:number|null;
