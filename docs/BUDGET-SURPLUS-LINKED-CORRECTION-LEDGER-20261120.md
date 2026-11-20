@@ -54,7 +54,7 @@ The database cannot resolve deployment bindings. Before any approval endpoint is
 
 ## 5. Read-model integration
 
-The `getOwnerBudgetSurplusLedger` server read exposes correction links and the request/approval/execution/latest-audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. This is API-layer integration only; the owner UI still needs to render the added correction data and must not label gross amounts as net. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
+The `getOwnerBudgetSurplusLedger` server read exposes correction links and the request/approval/execution/latest-audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. The merchant dashboard includes the source-entry correction request form, and the developer ledger includes owner approve/reject controls and latest audit state. Dedicated executor and auditor worklists/actions still need UI integration; do not infer that the workflow is operational until the protected identity bindings are configured and verified. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
 
 ## 6. Acceptance matrix
 
