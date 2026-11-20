@@ -1636,6 +1636,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
      JOIN orders o ON o.id=a.order_id
      LEFT JOIN budget_surplus_correction_entries c ON c.original_entry_id=e.id
      LEFT JOIN budget_surplus_correction_audits ca ON ca.correction_entry_id=c.id
+       AND ca.audit_sequence=(SELECT MAX(latest.audit_sequence) FROM budget_surplus_correction_audits latest WHERE latest.correction_entry_id=c.id)
      ORDER BY e.created_at DESC,e.id DESC LIMIT 500`
   ).all<{
     id: string; allocation_id: string; bucket_key: string; amount_minor: number;
@@ -1673,6 +1674,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
      LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
      LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
      LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
+       AND au.audit_sequence=(SELECT MAX(latest.audit_sequence) FROM budget_surplus_correction_audits latest WHERE latest.correction_entry_id=c.id)
      ORDER BY r.created_at DESC,r.id DESC LIMIT 500`
   ).all<{
     id:string;original_entry_id:string;allocation_id:string;requester_user_id:string;
