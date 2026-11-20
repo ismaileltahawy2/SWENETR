@@ -1154,3 +1154,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Final focused source-contract pass for migration 0265 and the claim API: 11/11 checks passed. Five isolated SQLite cases passed for reserve-first rejection, claim-first acceptance, late reserve insertion/reclassification rejection, and unrelated reserve allowance. Full Bun tests, typecheck, lint, and full migration-chain runtime remain unverified pending CI.
 
 - Identity boundary review: settlement preparer is audit provenance only; claimant/requester is derived from the beneficiary-owned claim; the configured owner is the approver and must differ from the requester. No unapproved preparer-versus-approver exclusion was invented.
+
+- Identity boundary source verification: 4/4 focused checks passed for beneficiary-authenticated requests, requester-bound idempotent replay, requester-authored opening events, and the API regression contract.
