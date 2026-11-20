@@ -887,3 +887,16 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - The existing SQLite integration test source loads the migration set and covers first/restock epochs, duplicate canonical listings, stale-stock races, idempotency, immutability, reservation/cancellation not advancing epochs, and rollback when stock restoration is suppressed.
 
 **State:** order transition graph and core inventory/restock/route entitlement DB guards SOURCE-INSPECTED; application readback failure handling UPDATED. SQLite integration tests are present but NOT EXECUTED in this session; migration replay against target D1, Bun tests, typecheck/build and exact-head CI remain unverified. G-04/G-05 remain OPEN pending runtime evidence and residual product/order data lifecycle controls.
+
+
+## 32. G-04 merchant product creation — atomic identity/product write and readback (2026-11-20)
+
+**Source ref:** `docs/execution-control-index-20261120`; `src/lib/api/commerce.functions.ts:createProduct`; `tests/merchant-product-primary-write.test.ts`.
+
+- Prior behavior wrote a new canonical identity separately from its product. A later product insert failure could therefore leave an identity with no product reference.
+- The create path now batches the optional canonical identity insert and product insert together. The product INSERT resolves the identity ID by canonical key within the same batch; the product is not inserted against an absent supplied identity.
+- The handler then performs a first-primary readback and compares the generated ID, merchant owner, product text, category, minor-unit price, EGP currency precision, stock and exact canonical identity ID. It reports success only after this comparison.
+- An ambiguous batch error is reconciled by the generated product ID. A failed or incomplete readback returns a controlled fail-closed response and tells the merchant to inspect the product list before retrying.
+- The existing merchant primary-write test now asserts the atomic batch, identity subquery, exact identity readback and localized retry warning.
+
+**Verification boundary:** implementation and static test assertions are committed to the working PR branch. The test has NOT been run; no typecheck, build, D1 runtime test, migration replay or CI success is claimed. Product update/restore/retention, canonical identity lifecycle and order-history snapshot controls remain open; G-04 remains OPEN.
