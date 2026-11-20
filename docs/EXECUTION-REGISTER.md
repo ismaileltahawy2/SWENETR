@@ -7222,3 +7222,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - The existing `updateOrderStatus` server function remains the compatibility endpoint and delegates acceptance to the new command. Its Arabic failure messages and successful response shape are preserved.
 - Cancellation remains isolated in `order-cancellation.functions.ts`; fulfillment, commission allocation, referral evidence, and settlement remain in the existing orchestration boundary.
 - No policy, schema, migration, or financial state changed. TypeScript/Bun and authenticated Worker/D1 runtime validation remain open.
+
+## 2026-11-20 — Owner Budget Surplus ledger read API extraction
+
+- Status: CODED / NOT TESTED.
+- Moved the owner-only `getOwnerBudgetSurplusLedger` read endpoint into `src/lib/api/budget-surplus.functions.ts`.
+- Preserved owner authorization, private/no-store response headers, cash and TAHAWY ledger reads, exact-string TAHAWY net calculation, correction-case/reversal audit reads, and project-share policy/audit visibility.
+- Kept the legacy `commerce.functions.ts` named export as a compatibility façade.
+- The operation remains read-only. No correction, reversal, approval, policy mutation, payout, or balance mutation was moved or executed.
+- TypeScript/Bun and authenticated Worker/D1 runtime validation remain outstanding.
