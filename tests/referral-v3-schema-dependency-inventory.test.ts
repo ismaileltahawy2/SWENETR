@@ -57,6 +57,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     ]) expect(tables.has(name)).toBe(true);
 
     expect(views.has("commission_referral_reserve_balances")).toBe(true);
+    expect(views.has("tahawy_only_claim_referral_reserve_conflicts")).toBe(true);
     expect(triggers.has("trg_tahawy_only_claim_requires_cashless_allocation")).toBe(true);
     expect(triggers.has("trg_commission_reserve_no_cashless_tahawy_claim")).toBe(true);
     expect(triggers.has("trg_commission_reserve_update_no_cashless_tahawy_claim")).toBe(true);
