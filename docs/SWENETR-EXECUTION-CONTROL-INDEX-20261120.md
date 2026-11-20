@@ -227,3 +227,15 @@ Confirmed source boundaries:
 - Product stock remains physically on `products.stock`; inventory is a logical authority in this baseline. Order placement is a cross-domain write and needs a complete G-05 transition/trigger review.
 
 **State:** G-04 initial source trace IN PROGRESS; G-05 order-reservation trace IN PROGRESS; migration/trigger review NOT VERIFIED; tests NOT RUN; runtime acceptance NOT VERIFIED. No implementation change to runtime commerce code was made in this tranche.
+
+## 19. G-05 order lifecycle source trace — state transitions and held accounting (2026-11-20)
+
+The command ownership matrix section 28 now traces the merchant order lifecycle in `updateOrderStatus` across acceptance, cancellation and fulfillment, including the fulfillment recovery helper and held referral settlement boundary.
+
+Confirmed from source:
+- Acceptance is owner-scoped and conditional on `pending`, with one actor-bound audit event and a rollback sentinel. Its batch-error path currently has no exact primary readback; lost acknowledgement remains an open recovery gap.
+- Cancellation is owner-scoped and limited to `pending/accepted`; status, one-time stock restoration and one cancellation event are batched. Replay requires exactly one matching event by the same merchant, and ambiguous outcomes are reconciled before any second stock mutation.
+- Fulfillment is owner-scoped and limited to `accepted`; it derives financial facts from the order snapshot, creates the unique commission allocation, four held component accruals and route evidence, then validates exact accounting/route readback. Ambiguous batch outcomes use the fulfillment recovery helper; retry is limited to held referral settlement.
+- Referral settlement remains held accounting with merchant-owned fulfilled-order attribution and conservation checks. No payout is enabled by this path.
+
+**State:** G-05 lifecycle source trace ADVANCED, NOT CLOSED. Acceptance lost-acknowledgement handling, order/stock/allocation migration-trigger crosswalk, failure-injection/concurrency tests, contact-data purpose/retention and exact-head runtime/CI evidence remain open. No test execution, build, D1 runtime acceptance or payout is claimed.
