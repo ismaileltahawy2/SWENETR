@@ -856,3 +856,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 
 - Fixed the Budget Surplus cash source no-replace guard to match the canonical `(allocation_id, bucket_key, reason)` uniqueness key from migration 0121; added a regression proving distinct reasons remain insertable within the same allocation/bucket. Runtime validation remains pending.
+
+- Recorded the latest pending CircleCI status for the Budget Surplus correction branch; no runtime verification pass is claimed.
