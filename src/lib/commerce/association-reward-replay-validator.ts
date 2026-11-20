@@ -47,6 +47,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
   const { rewardRows, surplusRows, minorRewardRows } = input;
   const heldReserveRows = input.heldReserveRows ?? [];
   const validHeldReserve = heldReserveRows.length === 1
+    && Number.isSafeInteger(heldReserveRows[0].amount_minor)
     && heldReserveRows[0].amount_minor > 0
     && heldReserveRows[0].reason === "held_for_review"
     && heldReserveRows[0].status === "reserved";
