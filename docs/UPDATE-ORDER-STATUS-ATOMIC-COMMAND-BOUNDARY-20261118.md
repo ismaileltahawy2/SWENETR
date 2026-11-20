@@ -164,3 +164,13 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The fulfillment command still owns evidence loading, fail-closed handling, insertion position, guard execution, post-insert snapshot sentinel, and the single atomic D1 batch.
 - No referral eligibility, distribution, role, ancestry, snapshot schema, SQL predicate, or financial policy was changed.
 - Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
+
+
+## 13. Association fulfillment composition extraction — 2026-11-20
+
+- Added `src/lib/commerce/association-fulfillment-plan.ts` to compose the existing association-pool equal distribution with the candidate merchant → exact product-row mapping.
+- Candidate discovery remains in the fulfillment coordinator: verified canonical identity, active membership/product, non-seller merchant, and the existing three fulfilled-sales threshold are still enforced by the original SQL query.
+- The helper does not infer eligibility, alter exact-product matching, change the three-sale threshold, or persist rewards. It delegates amount splitting to the existing `distributeAssociationPool` implementation.
+- The coordinator still owns Association reward/reserve/Surplus statements, evidence, and the single atomic D1 batch.
+- No commission percentages, Association policy, or ledger destination rules changed.
+- Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted in this environment.
