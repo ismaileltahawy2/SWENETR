@@ -31,6 +31,8 @@ const input = {
   commissionRateRuleVersion: "commission-rate-v2-250bp",
   commissionRuleVersion: "commission-split-v2-50-20-20-10",
   referralChannelRuleVersion: "referral-channel-v2-full-share-to-sole-verified-path",
+  referralTreeRuleVersion: "registration-referral-weight-v1",
+  referralDistributionPolicyVersion: "referral-distribution-v2-dual-vertical-independent-channels",
   commissionTahawy: "25000000000",
   projectTahawy: "12500000000",
   referralTreeTahawy: "5000000000",
@@ -56,6 +58,8 @@ test("fulfilled replay reader binds the complete immutable allocation and TAHAWY
     input.commissionRateRuleVersion,
     input.commissionRuleVersion,
     input.referralChannelRuleVersion,
+    input.referralTreeRuleVersion,
+    input.referralDistributionPolicyVersion,
     input.commissionTahawy,
     input.projectTahawy,
     input.referralTreeTahawy,
@@ -69,7 +73,7 @@ test("fulfilled replay reader binds the complete immutable allocation and TAHAWY
   ]);
 });
 
-test("fulfilled replay SQL retains unique allocation, audit, accrual, conservation and route evidence guards", async () => {
+test("fulfilled replay SQL retains unique allocation, audit, policy identity, accrual, conservation and route evidence guards", async () => {
   const { db, calls } = createReader({ id: input.orderId });
   await loadFulfilledOrderReplayIntegrity(db, input);
   const sql = calls[0]?.sql ?? "";
@@ -80,6 +84,8 @@ test("fulfilled replay SQL retains unique allocation, audit, accrual, conservati
     "a.idempotency_key='commission:' || o.id",
     "(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1",
     "(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4",
+    "a.referral_tree_rule_version=?",
+    "a.referral_distribution_policy_version=?",
     "a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor",
     "SUM(ar.amount_minor)",
     "SUM(r.amount_minor)",
