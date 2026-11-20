@@ -25,3 +25,14 @@ test("merchant inventory exposes the authoritative restock workflow with stable 
   expect(handler).toContain("INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL");
   expect(handler).toContain("restockEpochStarted");
 });
+
+test("merchant inventory connects the snapshot-safe product offer editor", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  expect(dashboard).toContain("updateMerchantProduct");
+  expect(dashboard).toContain("async function editProduct");
+  expect(dashboard).toContain("تعديل العرض");
+  expect(dashboard).toContain("يؤثر التعديل على العروض والطلبات الجديدة فقط");
+  expect(dashboard).toContain("editingProductId === p.id");
+  expect(api).toContain("export const updateMerchantProduct");
+});
