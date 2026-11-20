@@ -999,3 +999,7 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — Stockout route commands
 
 - Expanded the route API context to own stockout referral creation, route journey start and hop append, eligible candidate discovery, and merchant route history. Legacy commerce exports remain available.
+
+## 2026-11-20 — Order placement context
+
+- Added the order API boundary for order placement, preserving the legacy commerce export and existing handler logic. Shared hexadecimal request hashing now resides in request-security infrastructure.
