@@ -218,3 +218,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The SQL predicate and all ten bound values are preserved, including commission-event uniqueness, fulfilled order/allocation identity, horizontal-decision completeness, referral and Association minor-unit conservation, four component accruals, route evidence, Association TAHAWY reward count/amount/status, and fractional-remainder checks.
 - The coordinator still supplies evidence-derived values and appends the guard at the original position in the same D1 batch. The writer only prepares the statement; it does not execute SQL.
 - No eligibility, commission, reserve, surplus, payout, or ledger policy changed. Typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 19. Commission allocation insert-plan extraction — 2026-11-20
+
+- Added `src/lib/commerce/commission-allocation-insert-plan.ts` to build the existing `commission_allocations` INSERT SQL/value plan.
+- The SQL text, SELECT/EXISTS predicates, column order, literal pending status, idempotency key, NULL referral-user field, and all 33 bound values retain their original order and values.
+- The coordinator still constructs the D1 prepared statement and retains it at index zero before the fulfillment transition. The extracted module is pure and performs no database writes.
+- No commission percentages, referral allocation, eligibility, TAHAWY, reserve, surplus, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
