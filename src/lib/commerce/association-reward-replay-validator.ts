@@ -52,6 +52,9 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
   const uniqueTahawyBeneficiaries = new Set(rewardRows.map((row) => row.merchant_id)).size === rewardRows.length;
+  // TAHAWY is finer than the live-currency minor unit: a qualified merchant can
+  // have a positive TAHAWY entitlement even when the minor-unit share is zero.
+  // New snapshots therefore prove eligibility independently of the minor ledger.
   const tahawySnapshotsValid = rewardRows.every((row) => {
     try {
       const snapshot = JSON.parse(row.eligibility_snapshot) as Record<string, unknown>;
