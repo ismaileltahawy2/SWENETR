@@ -496,3 +496,8 @@ Added migration `0221_canonical_identity_duplicate_financial_impact_inventory.sq
 - No financial rows are changed, no reserve is released, no surplus is posted, and no historical order is rewritten.
 
 **Verification:** static tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Any financial correction remains a separate approved append-only workflow. G-07 remains OPEN.
+
+
+### 40.2 Merchant-facing admission check
+
+`createProduct` now checks the existing canonical key against `canonical_product_identity_listing_admission` before constructing the D1 batch. A confirmed duplicate returns a specific fail-closed response; an admission read failure prevents creation. The database INSERT trigger remains authoritative against races between precheck and write. Static assertion added to `canonical-product-identity.test.ts`; NOT EXECUTED.
