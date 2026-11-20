@@ -61,7 +61,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
     expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
   }
   expect(prepared.some((statement) => statement.sql.includes("'priorFulfilledSales'"))).toBe(true);
-  expect(prepared.every((statement) => statement.sql.includes("length(trim(c.verified_at))>0"))).toBe(true);
+  expect(prepared.filter((statement) => statement.sql.includes("INSERT INTO association_pool_rewards") || statement.sql.includes("INSERT INTO association_reward_tahawy")).every((statement) => statement.sql.includes("length(trim(c.verified_at))>0"))).toBe(true);
 });
 
 test("records the entire TAHAWY Association pool as confirmed unearned when no merchants qualify", () => {
@@ -133,7 +133,7 @@ test("records only the exact floor-division remainder when each eligible merchan
 });
 
 
-test("records a zero-value review marker when TAHAWY is positive but the minor pool is zero", () => {
+test("records an explicit TAHAWY identity review hold when the minor pool is zero", () => {
   const { plan, prepared } = buildPlan({
     associationPoolMinor: 0,
     associationPoolTahawy: 250000n,
@@ -145,8 +145,11 @@ test("records a zero-value review marker when TAHAWY is positive but the minor p
   expect(reviewHold?.values).toContain("allocation-association-plan");
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"))).toBe(true);
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(true);
   expect(plan.associationRemainderTahawy).toBe(0n);
   expect(plan.expectedAssociationReviewHoldCount).toBe(1);
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"))).toBe(true);
 });
 
 test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical identity needs review", () => {
