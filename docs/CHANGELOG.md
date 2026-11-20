@@ -1152,3 +1152,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Race-order hardening for migration 0265: the database now blocks both a TAHAWY-only claim when a referral reserve already exists and a later referral reserve insert/reclassification when a TAHAWY-only claim already exists for the allocation. Five isolated SQLite trigger cases passed, including unrelated allocation/bucket controls.
 
 - Final focused source-contract pass for migration 0265 and the claim API: 11/11 checks passed. Five isolated SQLite cases passed for reserve-first rejection, claim-first acceptance, late reserve insertion/reclassification rejection, and unrelated reserve allowance. Full Bun tests, typecheck, lint, and full migration-chain runtime remain unverified pending CI.
+
+- Identity boundary review: settlement preparer is audit provenance only; claimant/requester is derived from the beneficiary-owned claim; the configured owner is the approver and must differ from the requester. No unapproved preparer-versus-approver exclusion was invented.
