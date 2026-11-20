@@ -60,6 +60,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && snapshot.canonicalProductId === input.canonicalProductId
         && snapshot.identityVerificationStatus === "verified"
         && typeof snapshot.identityVerifiedAt === "string"
+        && snapshot.identityVerifiedAt.trim().length > 0
         && snapshot.membershipStatus === "active"
         && snapshot.matchedProductId === row.matched_product_id
         && snapshot.productStatus === "active"
@@ -73,7 +74,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && snapshot.ruleVersion === "association-tahawy-v2-floor-remainder"
         && snapshot.sellerExcluded === true
         && typeof snapshot.eligibilityCheckedAtWrite === "string"
-        && snapshot.eligibilityCheckedAtWrite.length > 0;
+        && snapshot.eligibilityCheckedAtWrite.trim().length > 0;
     } catch {
       return false;
     }
