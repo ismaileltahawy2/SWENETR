@@ -1,3 +1,20 @@
+# Current execution checkpoint — 2026-11-20
+
+- Current control index: `docs/SWENETR-EXECUTION-CONTROL-INDEX-20261120.md`.
+- Review base branch: `docs/core-architecture-boundary-map-20261114`; exact HEAD `ae23c314d8c64e82fe089fff0dd3b480ca22121f`.
+- `main` exact HEAD: `bd7f6a834b3f740dc40969461a0b5c6925824135`.
+- GitHub compare: diverged, 8,019 commits ahead / 60 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`. Counts are not a merge plan.
+- Exact review-HEAD `ci/circleci: verify`: **pending** (observed 2026-11-18 09:07:21 UTC). Pending is not success.
+- PR #76 remains Draft/open/unmerged and is the core architecture review line. PR #75 remains Draft/open/unmerged and is subordinate AI control-plane work.
+- A new isolated branch `docs/execution-control-index-20261120` was created from the exact review HEAD. No existing branch was rewritten.
+- Controlling priority remains the 2026-11-18 Phase A–F reset: close core architecture, identity, product/inventory/order, currency/financial lineage, persistence/security, and UI-contract evidence before expanding AI Mission DAG, integrations or UI breadth.
+- SIX/ISO List One reuse rights and original-byte capture remain unresolved. No registry schema/seed/release/activation or precision-writer change is authorized by the existing D5 evidence-only approval.
+- This checkpoint is documentation-only. No tests were run; no runtime, schema, financial data, payout, settlement, merge, deployment or public publication was changed.
+
+This entry supersedes only the stale *current pointer* fields above; dated historical snapshots remain intact.
+
+---
+
 # SWENETR — Execution Register
 
 **Branch:** `docs/core-architecture-boundary-map-20261114`  
