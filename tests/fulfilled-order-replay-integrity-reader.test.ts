@@ -1,0 +1,98 @@
+import { expect, test } from "bun:test";
+import { loadFulfilledOrderReplayIntegrity } from "../src/lib/commerce/fulfilled-order-replay-integrity-reader";
+
+function createReader(result: { id: string } | null) {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const db = {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async first<T>() {
+              calls.push({ sql, values });
+              return result as T | null;
+            },
+          };
+        },
+      };
+    },
+  };
+  return { db, calls };
+}
+
+const input = {
+  orderId: "order-replay",
+  merchantId: "merchant-replay",
+  expectedCommissionMinor: 250,
+  expectedProjectShareMinor: 125,
+  expectedReferralTreeShareMinor: 50,
+  expectedTransactionReferralShareMinor: 50,
+  expectedAssociationPoolMinor: 25,
+  commissionRateRuleVersion: "commission-rate-v2-250bp",
+  commissionRuleVersion: "commission-split-v2-50-20-20-10",
+  referralChannelRuleVersion: "referral-channel-v2-full-share-to-sole-verified-path",
+  commissionTahawy: "25000000000",
+  projectTahawy: "12500000000",
+  referralTreeTahawy: "5000000000",
+  transactionReferralTahawy: "5000000000",
+  associationTahawy: "2500000000",
+  tahawyRuleVersion: "commission-tahawy-v1-50-20-20-10",
+};
+
+test("fulfilled replay reader binds the complete immutable allocation and TAHAWY snapshot", async () => {
+  const { db, calls } = createReader({ id: input.orderId });
+  const result = await loadFulfilledOrderReplayIntegrity(db, input);
+
+  expect(result).toEqual({ id: input.orderId });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.values).toEqual([
+    input.orderId,
+    input.merchantId,
+    input.expectedCommissionMinor,
+    input.expectedProjectShareMinor,
+    input.expectedReferralTreeShareMinor,
+    input.expectedTransactionReferralShareMinor,
+    input.expectedAssociationPoolMinor,
+    input.commissionRateRuleVersion,
+    input.commissionRuleVersion,
+    input.referralChannelRuleVersion,
+    input.commissionTahawy,
+    input.projectTahawy,
+    input.referralTreeTahawy,
+    input.transactionReferralTahawy,
+    input.associationTahawy,
+    input.tahawyRuleVersion,
+    input.projectTahawy,
+    input.referralTreeTahawy,
+    input.transactionReferralTahawy,
+    input.associationTahawy,
+  ]);
+});
+
+test("fulfilled replay SQL retains unique allocation, audit, accrual, conservation and route evidence guards", async () => {
+  const { db, calls } = createReader({ id: input.orderId });
+  await loadFulfilledOrderReplayIntegrity(db, input);
+  const sql = calls[0]?.sql ?? "";
+
+  for (const fragment of [
+    "o.status='fulfilled'",
+    "(SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1",
+    "a.idempotency_key='commission:' || o.id",
+    "(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1",
+    "(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4",
+    "a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor",
+    "SUM(ar.amount_minor)",
+    "SUM(r.amount_minor)",
+    "stockout_route_fulfilled_evidence",
+    "stockout_route_chain_sessions",
+  ]) {
+    expect(sql).toContain(fragment);
+  }
+});
+
+test("returns null when persisted replay evidence does not satisfy the integrity query", async () => {
+  const { db, calls } = createReader(null);
+  const result = await loadFulfilledOrderReplayIntegrity(db, input);
+  expect(result).toBeNull();
+  expect(calls).toHaveLength(1);
+});
