@@ -64,6 +64,9 @@ export function isAssociationRewardReplayDistributionValid(input: {
         && snapshot.matchedProductId === row.matched_product_id
         && snapshot.productStatus === "active"
         && snapshot.productDeletedAt === null
+        && typeof snapshot.stockAtEligibility === "number"
+        && Number.isSafeInteger(snapshot.stockAtEligibility)
+        && snapshot.stockAtEligibility > 0
         && typeof snapshot.priorFulfilledSales === "number"
         && Number.isSafeInteger(snapshot.priorFulfilledSales)
         && snapshot.priorFulfilledSales >= 3
