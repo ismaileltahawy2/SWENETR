@@ -72,6 +72,9 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("raceStateAfterRetry");
     expect(harness).toContain("group_concat(item, ',')");
     expect(harness).toContain("commission_component_accruals");
+    expect(harness).toContain("gross_minor||");
+    expect(harness).toContain("cr.id||':'||cr.bucket_key");
+
     expect(harness).toContain("association_reward_tahawy");
     expect(harness).toContain("commission_reserve_reclassifications");
     expect(harness).toContain("budget_surplus_tahawy_entries");
