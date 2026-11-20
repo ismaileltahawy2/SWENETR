@@ -873,3 +873,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Three independent GitHub Actions jobs for the Budget Surplus correction work failed before any step executed. All reported `runner_id=0`, an empty runner name, and no steps; the most recent job retained the same signature after one retry.
 - The workflow targets `ubuntu-24.04`; checkout, Bun setup, dependency installation, typecheck, tests, and builds did not start. This is classified as a runner allocation/dispatch blocker, not a code-test result.
 - No additional retry was issued without a changed runner condition. CircleCI remains pending; no runtime verification is claimed.
+
+
+## 2026-11-20 — TAHAWY source immutability audit
+
+- Confirmed from migrations 0068 and 0069 that TAHAWY surplus source facts and Association TAHAWY reward amount/allocation facts reject updates and deletes. Migration 0080 additionally locks reversed Association reward terminal status.
+- Confirmed the insert-time canonical guards in migration 0261 are paired with immutable source facts; no update bypass was found.
+- No new code change was required. Runtime verification remains pending.
