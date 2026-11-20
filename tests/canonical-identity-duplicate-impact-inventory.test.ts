@@ -247,3 +247,44 @@ test("Association gross evidence discloses that linked Budget Surplus correction
   expect(endpoint).toContain("budget_surplus_effective_entries");
   expect(endpoint).toContain("not included in this gross-source evidence projection");
 });
+
+
+test("reviewer authorization and duplicate adjudication writes are idempotent across retries", () => {
+  const authorizationMigration = readFileSync(
+    join(import.meta.dir, "../migrations/0214_canonical_identity_reviewer_authorization.sql"),
+    "utf8",
+  );
+  const adjudicationMigration = readFileSync(
+    join(import.meta.dir, "../migrations/0213_canonical_identity_duplicate_independent_adjudication.sql"),
+    "utf8",
+  );
+  const idempotencyMigration = readFileSync(
+    join(import.meta.dir, "../migrations/0229_canonical_identity_review_write_idempotency.sql"),
+    "utf8",
+  );
+  const authStart = source.indexOf("export const setCanonicalIdentityReviewerAuthorization");
+  const authEnd = source.indexOf("/** Authorized independent reviewer records", authStart);
+  const auth = source.slice(authStart, authEnd);
+  const adjudicationStart = source.indexOf("export const adjudicateCanonicalProductIdentityDuplicate");
+  const adjudicationEnd = source.indexOf("/** Privacy-minimized", adjudicationStart);
+  const adjudication = source.slice(adjudicationStart, adjudicationEnd);
+
+  expect(idempotencyMigration).toContain("ADD COLUMN idempotency_key TEXT");
+  expect(idempotencyMigration).toContain("idx_canonical_identity_reviewer_authorization_idempotency");
+  expect(idempotencyMigration).toContain("idx_canonical_identity_duplicate_adjudication_idempotency");
+  expect(idempotencyMigration).toContain("WHERE idempotency_key IS NOT NULL");
+  expect(authorizationMigration).toContain("canonical_identity_reviewer_authorization_events");
+  expect(adjudicationMigration).toContain("canonical_product_identity_duplicate_adjudications");
+
+  for (const endpoint of [auth, adjudication]) {
+    expect(endpoint).toContain("idempotencyKey: z.string().uuid()");
+    expect(endpoint).toContain("WHERE idempotency_key=?");
+    expect(endpoint).toContain("replayed: true as const");
+    expect(endpoint).toContain("replayed: false as const");
+    expect(endpoint).toContain("استخدم مفتاح العملية نفسه");
+  }
+  expect(auth).toContain("prior.actor_admin_user_id === actor.id");
+  expect(adjudication).toContain("prior.reviewer_user_id === actor.id");
+  expect(auth).toContain("idempotency_key)");
+  expect(adjudication).toContain("idempotency_key)");
+});
