@@ -1086,3 +1086,8 @@ Migration `0220` blocks new legacy stockout route attempts, normalized route cha
 ## 51. Duplicate identity financial exposure read model
 
 Migration `0221` adds a read-only aggregate view per candidate identity side. It reports order/allocation/gross/commission counts and live-currency Association pool/reward/reserve/surplus totals, plus the unaccounted minor-unit difference. TAHAWY is represented by record counts only to preserve exact decimal text. The admin queue exposes both sides. PII excluded; no financial mutation or historical rewrite. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-07 remains OPEN.
+
+
+### 49.2 Product creation admission precheck
+
+The merchant create-product command now performs a first-primary duplicate-admission precheck and fails closed with a specific response; the database trigger remains the race-safe enforcement boundary. Test authored, NOT EXECUTED.
