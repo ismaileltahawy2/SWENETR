@@ -85,3 +85,23 @@ test("authenticated notification and stockout read/write handlers share primary 
     expect(handler).not.toContain("requireDb().prepare(");
   }
 });
+
+test("merchant product edits are owner-scoped, primary-backed and preserve order snapshots", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const updateMerchantProduct");
+  const end = api.indexOf("export const replenishMerchantProductStock", start);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('requireDb().withSession("first-primary")');
+  expect(handler).toContain("currentUser(db)");
+  expect(handler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(handler).toContain("SET title=?,description=?,category=?,price_minor=?");
+  expect(handler).toContain("currency_minor_digits");
+  expect(handler).toContain("saved.price_minor === priceMinor");
+  expect(handler).toContain("saved.currency_minor_digits === currencyMinorDigits");
+  expect(handler).not.toContain("SET currency=");
+  expect(handler).not.toContain("SET canonical_product_id=");
+  expect(handler).not.toContain("SET stock=");
+  expect(handler).not.toContain("SET deleted_at=");
+});
