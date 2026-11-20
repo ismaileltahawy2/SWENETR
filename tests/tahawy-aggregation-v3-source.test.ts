@@ -806,7 +806,8 @@ test("migration 0265 blocks cashless TAHAWY claims when the allocation has a ref
     db.exec(`
       CREATE TABLE tahawy_aggregation_book_entries (
         id TEXT PRIMARY KEY, entry_kind TEXT NOT NULL,
-        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL
+        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL,
+        compensates_entry_id TEXT
       );
       CREATE TABLE commission_referral_v3_tahawy_only_settlement_lines (
         id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL
@@ -823,7 +824,7 @@ test("migration 0265 blocks cashless TAHAWY claims when the allocation has a ref
     db.query("INSERT INTO commission_referral_v3_tahawy_only_settlement_lines VALUES ('line-cashless','settlement-cashless')").run();
     db.query("INSERT INTO commission_reserves VALUES ('reserve-referral','allocation-cashless','referral')").run();
     const insertClaim = () => db.query(
-      "INSERT INTO tahawy_aggregation_book_entries VALUES ('claim-cashless','claim','referral_v3_tahawy_only_settlement_line','line-cashless')"
+      "INSERT INTO tahawy_aggregation_book_entries (id,entry_kind,source_entitlement_type,source_entitlement_id) VALUES ('claim-cashless','claim','referral_v3_tahawy_only_settlement_line','line-cashless')"
     ).run();
     expect(() => insertClaim()).toThrow(/requires an allocation with no referral cash reserve/);
     db.query("DELETE FROM commission_reserves WHERE id='reserve-referral'").run();
@@ -845,7 +846,8 @@ test("migration 0265 exposes pre-existing TAHAWY-only claims that conflict with 
     db.exec(`
       CREATE TABLE tahawy_aggregation_book_entries (
         id TEXT PRIMARY KEY, account_user_id TEXT NOT NULL, entry_kind TEXT NOT NULL,
-        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL
+        source_entitlement_type TEXT NOT NULL, source_entitlement_id TEXT NOT NULL,
+        compensates_entry_id TEXT
       );
       CREATE TABLE commission_referral_v3_tahawy_only_settlement_lines (
         id TEXT PRIMARY KEY, settlement_id TEXT NOT NULL
@@ -860,7 +862,9 @@ test("migration 0265 exposes pre-existing TAHAWY-only claims that conflict with 
       INSERT INTO commission_referral_v3_tahawy_only_settlements VALUES ('legacy-settlement','legacy-allocation');
       INSERT INTO commission_referral_v3_tahawy_only_settlement_lines VALUES ('legacy-line','legacy-settlement');
       INSERT INTO commission_reserves VALUES ('legacy-referral-reserve','legacy-allocation','referral','reserved',700);
-      INSERT INTO tahawy_aggregation_book_entries VALUES (
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,source_entitlement_type,source_entitlement_id
+      ) VALUES (
         'legacy-cashless-claim','beneficiary','claim',
         'referral_v3_tahawy_only_settlement_line','legacy-line'
       );
@@ -882,6 +886,23 @@ test("migration 0265 exposes pre-existing TAHAWY-only claims that conflict with 
     ).run()).toThrow(/cannot be deleted while a TAHAWY-only claim exists/);
     expect(db.query("SELECT claim_entry_id,reserve_id FROM tahawy_only_claim_referral_reserve_conflicts").all())
       .toEqual([{ claim_entry_id: "legacy-cashless-claim", reserve_id: "legacy-referral-reserve" }]);
+    db.query("INSERT INTO commission_referral_v3_tahawy_only_settlements VALUES ('reversed-settlement','reversed-allocation')").run();
+    db.query("INSERT INTO commission_referral_v3_tahawy_only_settlement_lines VALUES ('reversed-line','reversed-settlement')").run();
+    db.query("INSERT INTO commission_reserves VALUES ('reversed-referral-reserve','reversed-allocation','referral','reserved',300)").run();
+    db.query(
+      "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,source_entitlement_type,source_entitlement_id) VALUES ('reversed-claim','beneficiary','claim','referral_v3_tahawy_only_settlement_line','reversed-line')",
+    ).run();
+    db.query(
+      "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,source_entitlement_type,source_entitlement_id,compensates_entry_id) VALUES ('reversed-entry','beneficiary','reversal','referral_v3_tahawy_only_settlement_line','reversed-line','reversed-claim')",
+    ).run();
+    expect(db.query("SELECT claim_entry_id FROM tahawy_only_claim_referral_reserve_conflicts WHERE allocation_id='reversed-allocation'").all())
+      .toEqual([]);
+    expect(() => db.query(
+      "DELETE FROM commission_reserves WHERE id='reversed-referral-reserve'",
+    ).run()).not.toThrow();
+    expect(() => db.query(
+      "INSERT INTO commission_reserves VALUES ('reversed-new-reserve','reversed-allocation','referral','reserved',300)",
+    ).run()).not.toThrow();
   } finally {
     db.close();
   }
