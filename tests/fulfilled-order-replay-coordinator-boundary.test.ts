@@ -28,6 +28,21 @@ test("completed-order replay remains a read-only branch before new fulfillment a
   expect(replayBranch).toContain("return { ok: false as const");
 });
 
+test("invalid fulfilled financial or Association replay fails closed without entering fresh allocation", () => {
+  const replay = fulfilledReplayBranch();
+  const integrity = replay.indexOf("loadFulfilledOrderReplayIntegrity");
+  const associationCheck = replay.indexOf("isAssociationRewardReplayDistributionValid");
+  const success = replay.indexOf("if (associationDistributionValid)");
+  const failure = replay.indexOf("تعذّر إثبات تطابق جميع القيود المالية");
+  const acceptedGate = replay.indexOf('if (order.status !== "accepted")');
+  expect(integrity).toBeGreaterThanOrEqual(0);
+  expect(associationCheck).toBeGreaterThan(integrity);
+  expect(success).toBeGreaterThan(associationCheck);
+  expect(failure).toBeGreaterThan(success);
+  expect(acceptedGate).toBeGreaterThan(failure);
+  expect(replay).toContain("if (replay?.id === order.id)");
+});
+
 test("new allocation and atomic batch construction occur only after replay handling", () => {
   const replayStart = coordinatorSource.indexOf('if (order.status === "fulfilled") {');
   const replayEnd = coordinatorSource.indexOf('if (order.status !== "accepted")', replayStart);
