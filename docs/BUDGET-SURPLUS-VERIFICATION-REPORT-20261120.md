@@ -191,3 +191,10 @@ These are authored tests, not observed runtime results.
 - Re-inspected the owner-only Budget Surplus ledger endpoint. It returns original cash/TAHAWY source entries and counts separately from cash net totals and BigInt-calculated TAHAWY net totals. Cash net totals come from the completed-reversal view; TAHAWY net totals include only reversal rows matching the complete correction case snapshot and an independent approver's terminal event.
 - Re-inspected the net calculation helper and migrations 0257, 0259, and 0261. Cash corrections remain linked to their source entries and completed lifecycle; TAHAWY arithmetic remains decimal-text/BigInt based and fails closed for malformed amounts or negative net totals. No additional source-level defect was identified in the inspected paths.
 - No code or ledger data was changed in this pass. This was a GitHub source review only; it does not establish frontend rendering correctness or runtime behavior. Bun, full SQLite/D1 migration-chain, Worker/RPC, and CI runtime verification remain outstanding.
+
+
+## Owner ledger detail-window disclosure — 2026-11-20
+
+- Updated the private owner dashboard to label the correction-case, reversal, TAHAWY source-entry, and cash source-entry detail tables as limited to the latest 500 rows, matching their server query limits.
+- Clarified that cash and TAHAWY net totals above are calculated independently of these bounded detail lists and cover the underlying full ledger query, avoiding the implication that the visible detail window is the complete ledger.
+- Static source update and read-back verified. No runtime UI, typecheck, or browser test was run; CI remains pending.
