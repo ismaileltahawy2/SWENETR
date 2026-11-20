@@ -7377,3 +7377,9 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Before/after D1 snapshots compare order state/events, stock, allocation/split, component accruals, reserves, referral and Association rewards, TAHAWY, Budget Surplus, settlement/reclassification and route evidence.
 - The fulfilled outcome is constrained to one allocation, one commission event, four distinct component accruals, and zero invalid accrual rows. The cancelled outcome must have no financial allocation artifacts.
 - Evidence status: CODED / SOURCE-READBACK REQUIRED; no local Bun/Worker/D1 execution or CI pass is claimed.
+
+## Atomic merchant acceptance source contract — 2026-11-20
+
+- Added a focused source regression for acceptMerchantOrderAtomically: exact merchant ownership and pending state are required; the accepted event is conditional on the successful state transition; a missing event causes the batch guard to fail and roll back.
+- The updateOrderStatus endpoint must delegate acceptance to this helper rather than performing a separate state write.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED; Bun execution remains unverified.
