@@ -11,6 +11,7 @@ import { loadAssociationFulfillmentCandidates } from "../commerce/association-fu
 import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
 import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
+import { resolveLegacyFulfilledReplayAllocation } from "../commerce/fulfilled-order-replay-allocation-resolver";
 import { loadFulfilledOrderReplayAllocation } from "../commerce/fulfilled-order-replay-allocation-reader";
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
 import { loadReferralV3ReplayEnrollmentIds } from "../commerce/referral-v3-replay-enrollment-cardinality-reader";
@@ -713,23 +714,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             transactionReferralTahawy: BigInt(v3Pools.transactionReferralShareTahawy),
           };
         } else {
-          const versionedChannelAvailability = {
-            ...channelAvailability,
-            evidenceVerified:channelAvailability.evidenceVerified
-              && replayAllocation.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
-          };
-          expected = {
-            ...baseExpected,
-            ...resolveReferralDistributionMinorShares(
-              order.referral_distribution_policy_version,baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
-            ),
-          };
-          expectedTahawy = {
-            ...baseExpectedTahawy,
-            ...resolveReferralDistributionTahawyShares(
-              order.referral_distribution_policy_version,baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
-            ),
-          };
+          const legacyReplayAllocation = resolveLegacyFulfilledReplayAllocation({
+            policyVersion: order.referral_distribution_policy_version,
+            baseExpected,
+            baseExpectedTahawy,
+            availability: channelAvailability,
+            referralChannelRuleVersion: replayAllocation.referral_channel_rule_version,
+          });
+          expected = legacyReplayAllocation.expected;
+          expectedTahawy = legacyReplayAllocation.expectedTahawy;
         }
         const replay = await loadFulfilledOrderReplayIntegrity(db as never, {
           orderId: order.id,
