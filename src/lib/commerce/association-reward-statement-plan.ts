@@ -13,6 +13,7 @@ export type AssociationRewardStatementPlan = {
   statements: unknown[];
   associationBaseTahawy: bigint;
   associationRemainderTahawy: bigint;
+  associationRemainderReason: "confirmed_unearned" | "fractional_settlement_remainder" | null;
   expectedTahawyRewardCount: number;
   expectedRewardCount: number;
 };
@@ -60,7 +61,10 @@ export function buildAssociationRewardStatementPlan(input: {
     : 0n;
   const associationRemainderTahawy = associationCount > 0n
     ? input.associationPoolTahawy % associationCount
-    : 0n;
+    : input.associationPoolTahawy;
+  const associationRemainderReason = associationRemainderTahawy > 0n
+    ? associationCount === 0n ? "confirmed_unearned" as const : "fractional_settlement_remainder" as const
+    : null;
   for (const merchantId of input.eligibleMerchantIds) {
     const matchedProductId = input.matchedProductByMerchant.get(merchantId);
     if (!matchedProductId || !input.canonicalProductId) continue;
@@ -77,10 +81,13 @@ export function buildAssociationRewardStatementPlan(input: {
   const expectedTahawyRewardCount = associationBaseTahawy > 0n
     ? input.eligibleMerchantIds.filter((merchantId) => input.matchedProductByMerchant.has(merchantId)).length
     : 0;
-  if (associationRemainderTahawy > 0n && expectedTahawyRewardCount > 0) {
-    statements.push(input.db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?, 'fractional_settlement_remainder',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND (SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.allocation_id=a.id)=? AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association' AND s.reason='fractional_settlement_remainder')").bind(
+  if (associationRemainderTahawy > 0n && associationRemainderReason) {
+    const idempotencyKey = associationRemainderReason === "confirmed_unearned"
+      ? "budget-surplus-tahawy:" + input.allocationId + ":association-no-eligible"
+      : "budget-surplus-tahawy:" + input.allocationId + ":association-floor-remainder";
+    statements.push(input.db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?,?,? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND (SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.allocation_id=a.id)=? AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association')").bind(
       input.createId(), input.allocationId, associationRemainderTahawy.toString(),
-      input.currency, "budget-surplus-tahawy:" + input.allocationId + ":association-floor-remainder",
+      input.currency, associationRemainderReason, idempotencyKey,
       input.allocationId, expectedTahawyRewardCount,
     ));
   }
@@ -106,6 +113,7 @@ export function buildAssociationRewardStatementPlan(input: {
     statements,
     associationBaseTahawy,
     associationRemainderTahawy,
+    associationRemainderReason,
     expectedTahawyRewardCount,
     expectedRewardCount,
   };
