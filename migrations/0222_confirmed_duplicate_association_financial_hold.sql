@@ -1,0 +1,71 @@
+-- Confirmed duplicate identities cannot create new Association entitlements or be
+-- reclassified as earned-to-surplus value. Existing ledger facts are not rewritten.
+CREATE TRIGGER IF NOT EXISTS trg_association_pool_reward_confirmed_duplicate_hold
+BEFORE INSERT ON association_pool_rewards
+WHEN EXISTS (
+  SELECT 1
+  FROM orders o
+  JOIN canonical_product_identity_duplicate_candidates dc
+    ON dc.identity_a_id=o.canonical_product_id OR dc.identity_b_id=o.canonical_product_id
+  JOIN canonical_product_identity_duplicate_review_queue dq
+    ON dq.candidate_id=dc.id
+  WHERE o.id=NEW.order_id
+    AND dq.latest_adjudication_id IS NOT NULL
+    AND dq.outcome='duplicate_confirmed'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association reward blocked: canonical identity has confirmed duplicate hold');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_reward_confirmed_duplicate_hold
+BEFORE INSERT ON association_reward_tahawy
+WHEN EXISTS (
+  SELECT 1
+  FROM orders o
+  JOIN canonical_product_identity_duplicate_candidates dc
+    ON dc.identity_a_id=o.canonical_product_id OR dc.identity_b_id=o.canonical_product_id
+  JOIN canonical_product_identity_duplicate_review_queue dq
+    ON dq.candidate_id=dc.id
+  WHERE o.id=NEW.order_id
+    AND dq.latest_adjudication_id IS NOT NULL
+    AND dq.outcome='duplicate_confirmed'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY Association reward blocked: canonical identity has confirmed duplicate hold');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_budget_surplus_confirmed_duplicate_hold
+BEFORE INSERT ON budget_surplus_entries
+WHEN NEW.bucket_key='association' AND EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  JOIN orders o ON o.id=a.order_id
+  JOIN canonical_product_identity_duplicate_candidates dc
+    ON dc.identity_a_id=o.canonical_product_id OR dc.identity_b_id=o.canonical_product_id
+  JOIN canonical_product_identity_duplicate_review_queue dq
+    ON dq.candidate_id=dc.id
+  WHERE a.id=NEW.allocation_id
+    AND dq.latest_adjudication_id IS NOT NULL
+    AND dq.outcome='duplicate_confirmed'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association surplus blocked: canonical identity has confirmed duplicate hold');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_tahawy_surplus_confirmed_duplicate_hold
+BEFORE INSERT ON budget_surplus_tahawy_entries
+WHEN NEW.component_key='association' AND EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  JOIN orders o ON o.id=a.order_id
+  JOIN canonical_product_identity_duplicate_candidates dc
+    ON dc.identity_a_id=o.canonical_product_id OR dc.identity_b_id=o.canonical_product_id
+  JOIN canonical_product_identity_duplicate_review_queue dq
+    ON dq.candidate_id=dc.id
+  WHERE a.id=NEW.allocation_id
+    AND dq.latest_adjudication_id IS NOT NULL
+    AND dq.outcome='duplicate_confirmed'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY Association surplus blocked: canonical identity has confirmed duplicate hold');
+END;
