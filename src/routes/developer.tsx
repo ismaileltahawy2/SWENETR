@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { approveOwnerBudgetSurplusCorrection, getMyBudgetSurplusCorrectionRequests, getOwnerBudgetSurplusLedger, requestMyBudgetSurplusCorrection, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { prepareOwnerReferralV3Settlement } from "@/lib/api/referral-settlement.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
 type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 type MyCorrectionRequestsResult = Awaited<ReturnType<typeof getMyBudgetSurplusCorrectionRequests>>;
+type V3SettlementResult = Awaited<ReturnType<typeof prepareOwnerReferralV3Settlement>>;
 
 const ownerModules = [
   {
@@ -69,6 +71,31 @@ function DeveloperBudgetSurplusPage() {
   const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
   const [myCorrectionRequests, setMyCorrectionRequests] = useState<MyCorrectionRequestsResult | null>(null);
   const [requestStatusRefreshing, setRequestStatusRefreshing] = useState(false);
+  const [v3SettlementOrderId, setV3SettlementOrderId] = useState("");
+  const [v3SettlementConfirmation, setV3SettlementConfirmation] = useState("");
+  const [v3SettlementBusy, setV3SettlementBusy] = useState(false);
+  const [v3SettlementResult, setV3SettlementResult] = useState<V3SettlementResult | null>(null);
+  const [v3SettlementError, setV3SettlementError] = useState<string | null>(null);
+
+
+  async function prepareV3ReferralSettlementPlan() {
+    const orderId = v3SettlementOrderId.trim();
+    if (!orderId || v3SettlementConfirmation.trim() !== "إعداد خطة إحالة V3" || v3SettlementBusy) return;
+    setV3SettlementBusy(true);
+    setV3SettlementResult(null);
+    setV3SettlementError(null);
+    try {
+      const response = await prepareOwnerReferralV3Settlement({ data: { orderId } });
+      setV3SettlementResult(response);
+      if (response.ok) {
+        setV3SettlementConfirmation("");
+      }
+    } catch {
+      setV3SettlementError("تعذر إثبات نتيجة إعداد الخطة. أعد المحاولة بالمعرّف نفسه؛ العملية مصممة للتكرار الآمن ولا تصرف الأموال.");
+    } finally {
+      setV3SettlementBusy(false);
+    }
+  }
 
   async function refreshMyCorrectionRequests() {
     if (requestStatusRefreshing) return;
@@ -651,6 +678,39 @@ function DeveloperBudgetSurplusPage() {
           )}
         </section>
       ) : null}
+
+      <section className="sw-dashboard-state" aria-labelledby="v3-referral-settlement-title">
+        <p className="sw-overline">OWNER ONLY · V3 REFERRAL PLAN</p>
+        <h2 id="v3-referral-settlement-title">إعداد خطة تسوية الإحالات V3</h2>
+        <p>هذه العملية تحفظ خطة استحقاقات غير مدفوعة بعد التحقق من الطلب المكتمل وأدلة الإحالة. لا تستهلك احتياطي العمولة، ولا تصرف مكافآت، ولا تحرك عملة حية أو تصدر SWENETR.</p>
+        <div className="sw-form-grid">
+          <label>معرّف الطلب المكتمل
+            <input value={v3SettlementOrderId} onChange={(event) => {
+              setV3SettlementOrderId(event.target.value);
+              setV3SettlementResult(null);
+              setV3SettlementError(null);
+            }} maxLength={120} autoComplete="off" />
+          </label>
+          <label>عبارة التأكيد
+            <input value={v3SettlementConfirmation} onChange={(event) => setV3SettlementConfirmation(event.target.value)} autoComplete="off" />
+          </label>
+          <p>اكتب: إعداد خطة إحالة V3</p>
+          <button type="button" disabled={v3SettlementBusy || !v3SettlementOrderId.trim() || v3SettlementConfirmation.trim() !== "إعداد خطة إحالة V3"} onClick={() => void prepareV3ReferralSettlementPlan()}>
+            {v3SettlementBusy ? "جارٍ التحقق وحفظ الخطة…" : "إعداد خطة الاستحقاقات المعلّقة"}
+          </button>
+        </div>
+        {v3SettlementError ? <p role="alert">{v3SettlementError}</p> : null}
+        {v3SettlementResult ? (v3SettlementResult.ok ? (
+          <div role="status">
+            <p>{v3SettlementResult.repeated ? "الخطة موجودة مسبقًا وتم التحقق من تطابقها." : "تم حفظ خطة الاستحقاقات والتحقق من قراءتها."}</p>
+            <p>معرّف الخطة: <code>{v3SettlementResult.settlementId}</code></p>
+            <p>عدد أسطر الخطة: {v3SettlementResult.lineCount} · تحويلات بين المسارين: {v3SettlementResult.transferCount}</p>
+            <p>الاحتياطي غير محرر · الصرف غير مفعّل · لا توجد حركة عملة حية.</p>
+          </div>
+        ) : (
+          <p role="alert">{("message" in v3SettlementResult && v3SettlementResult.message) || ("reason" in v3SettlementResult && v3SettlementResult.reason) || "تعذر التحقق من خطة الإحالة."}</p>
+        )) : null}
+      </section>
     </main>
   );
 }
