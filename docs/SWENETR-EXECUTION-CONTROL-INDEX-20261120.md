@@ -262,3 +262,18 @@ The acceptance lost-acknowledgement gap identified in section 28 was addressed i
 Migration crosswalk: baseline 0002 constrains the status vocabulary but does not itself enforce the transition graph or audit-event cardinality. Stock restoration is a direct product stock update in the cancellation batch; a dedicated stock movement audit and DB-level order transition graph remain open. Migration 0116 is a route-recipient role guard, not an order lifecycle trigger.
 
 **Verification:** source changes committed; tests authored but not run. Typecheck/build/D1 replay and exact-head CI remain unverified. G-05 remains OPEN.
+
+## 22. G-04/G-05 migration crosswalk and restock readback hardening (2026-11-20)
+
+Corrected the earlier migration assessment: order lifecycle DB transition enforcement already exists in migration 0010, supplemented by merchant/product consistency guard 0011 and allocated-order cancellation guard 0012.
+
+Added matrix section 31 for the durable inventory event model:
+- Migration 0172 owns explicit merchant restocks, validates prior stock and restock epoch, applies stock from an append-only event, and excludes cancellation restores by design.
+- Migration 0173 binds new stockout route snapshots to durable source restock epochs.
+- Migration 0174 enforces the three horizontal entitlements per merchant/canonical product/restock epoch with exact route/fulfillment evidence.
+- Migration 0178 prevents referral settlement commit without the exact entitlement and route evidence.
+- Hardened `replenishMerchantProductStock` so a failed post-write or recovery readback returns a controlled fail-closed result rather than allowing the readback exception to escape. The response warns against retrying until the product ledger is checked.
+
+The SQLite integration test source covers epoch sequencing, cross-listing canonical identity, stale stock races, idempotency, immutability, cancellation separation and rollback. It has not been run here.
+
+**State:** migration and application source crosswalk advanced; Bun/SQLite integration, D1 migration replay, typecheck/build and exact-head CI remain unverified. G-04/G-05 remain OPEN.
