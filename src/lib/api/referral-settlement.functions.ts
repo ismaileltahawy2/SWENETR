@@ -622,6 +622,15 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
+  const v3Enrollments = await db.prepare(
+    "SELECT id FROM commission_referral_v3_policy_enrollments WHERE order_id=? LIMIT 2",
+  ).bind(data.orderId).all<{id:string}>();
+  if (!Array.isArray(v3Enrollments.results) || v3Enrollments.results.length > 1) {
+    return { ok:false as const, reason:"v3_enrollment_ambiguous" as const };
+  }
+  if (v3Enrollments.results.length === 1) {
+    return { ok:false as const, reason:"v3_settlement_requires_v3_endpoint" as const };
+  }
   const existing = await db.prepare(
     "SELECT id,status,referral_tree_rule_version,referral_distribution_policy_version FROM commission_referral_settlements WHERE order_id=?",
   ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion;referral_distribution_policy_version:string}>();
