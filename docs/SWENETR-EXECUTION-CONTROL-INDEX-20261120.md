@@ -484,3 +484,15 @@ Added `migrations/0220_canonical_identity_duplicate_stockout_route_hold.sql`.
 - This closes a bypass where an existing active listing could otherwise seed a new stockout route after the identity pair was adjudicated as duplicate.
 - Existing route attempts, chains, hops, order snapshots, orders, fulfillment evidence and financial records are not modified or deleted.
 - Static coverage added to `canonical-identity-confirmed-duplicate-listing-hold.test.ts`; NOT EXECUTED. Migration runtime NOT VERIFIED; CI pending.
+
+
+## 42. Duplicate identity financial exposure inventory (2026-11-20)
+
+Added migration `0221_canonical_identity_duplicate_financial_impact_inventory.sql` and extended `getCanonicalProductIdentityDuplicateImpactQueue`.
+- Read-only, PII-free per-candidate/per-identity aggregation: products, orders, commission allocations, gross sales, commission totals, Association pool, Association rewards, Association reserves, and Association Budget Surplus.
+- Calculates the live-currency minor-unit Association amount not yet represented by rewards, reserves, or surplus. This is an exposure indicator, not a correcting journal entry or proof of settlement.
+- TAHAWY exposure is represented by reward/surplus row counts only. No numeric coercion is applied to its precision-preserving decimal text.
+- The endpoint returns the aggregates for both identities; no customer names, phone numbers, addresses, or email are selected.
+- No financial rows are changed, no reserve is released, no surplus is posted, and no historical order is rewritten.
+
+**Verification:** static tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Any financial correction remains a separate approved append-only workflow. G-07 remains OPEN.
