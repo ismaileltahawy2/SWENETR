@@ -28,8 +28,10 @@ test("merchant product deletion authorizes ownership and mutates on the same fir
 
   expect(handler).toContain('const db = requireDb().withSession("first-primary")');
   expect(handler).toContain("const user = await currentUser(db)");
-  expect(handler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
-  expect(handler).toContain("db.prepare(");
+  expect(handler).toContain("SELECT id,owner_id,status,deleted_at FROM products WHERE id=? AND owner_id=?");
+  expect(handler).toContain("UPDATE products SET status='paused', deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(handler).toContain("after.status !== \"paused\" || !after.deleted_at");
+  expect(handler).toContain("تعذر تأكيد نتيجة الحذف من قاعدة البيانات الأساسية");
   expect(handler).not.toContain("await currentUser()");
   expect(handler).not.toContain("requireDb().prepare(");
 });
