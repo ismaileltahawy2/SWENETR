@@ -1,3 +1,10 @@
+
+
+## 2026-11-20 — Requester correction-history limit made explicit
+
+- The requester-scoped correction status endpoint returns at most the latest 100 requests. Added a clear notice to the developer page so this bounded history is not mistaken for the complete account history or for deletion of older requests.
+- Rechecked owner-ledger detail limits (500 each) against unbounded net-total queries and verified that an approved-but-unverified correction remains distinct from a completed reversal.
+- UI change authored; browser/runtime/typecheck validation remains pending. No financial state changed.
 ## 2026-11-19 — V3 referral depth storage aligned with operational ancestry budget
 
 - Fixed the mismatch between uncapped BigInt geometric weighting / the 1,024-edge fail-closed ancestry reader and migration 0167's 0..64 V3 settlement-line depth constraint.
