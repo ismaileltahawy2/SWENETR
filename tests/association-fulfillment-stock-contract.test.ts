@@ -39,6 +39,7 @@ describe("fulfillment Association stock eligibility contract", () => {
     const settlement = source.slice(start, end);
     expect(settlement).toContain("identityNeedsReview ? 1 : 0");
     expect(settlement).toContain("'confirmed_unearned'");
+    expect(settlement).toContain("budget-surplus-tahawy:\"+allocationId+\":association-no-eligible-merchants\",allocationId,identityNeedsReview ? 1 : 0");
     expect(settlement).not.toContain("'no_eligible_merchants'");
   });
 
