@@ -78,6 +78,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
 export { loginAccount, logoutAccount, getAccount } from "./identity.functions";
 export { placeOrder } from "./order.functions";
 export { listMyNotifications, markMyNotificationRead } from "./notification.functions";
+export { getMyOrders } from "./customer-orders.functions";
 export { getMyDisplayCurrencyPreference, setMyDisplayCurrencyPreference } from "./fx-display.functions";
 export { listProducts, createProduct, deleteMerchantProduct } from "./product.functions";
 export { listPublicStockoutRouteOptions, createStockoutReferral, startStockoutRouteJourney, appendStockoutRouteJourneyHop, listStockoutReferralCandidates, listMyStockoutReferrals } from "./route.functions";
