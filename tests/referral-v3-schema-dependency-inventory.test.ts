@@ -120,6 +120,8 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_evidence_snapshot_facts_immutable",
       "trg_referral_v3_evidence_snapshots_no_delete",
       "trg_referral_v3_settlement_insert_guard",
+      "trg_referral_v3_settlement_actor_insert_guard",
+      "trg_referral_v3_settlement_actor_immutable",
       "trg_referral_v3_transfer_insert_guard",
       "trg_referral_v3_settlement_line_insert_guard",
       "trg_referral_v3_settlement_commit_guard",
@@ -211,7 +213,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "enrollment_id", "evidence_snapshot_id", "reserve_id", "allocation_id", "order_id",
       "vertical_source_pool_minor", "horizontal_source_pool_minor",
       "vertical_source_pool_tahawy", "horizontal_source_pool_tahawy",
-      "plan_json", "plan_sha256", "status",
+      "plan_json", "plan_sha256", "status", "prepared_by_user_id",
     ]) expect(v3SettlementColumns.has(name)).toBe(true);
 
     const v3LineColumns = new Set(
