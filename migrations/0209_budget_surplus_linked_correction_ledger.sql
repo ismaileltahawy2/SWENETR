@@ -51,13 +51,18 @@ CREATE TABLE IF NOT EXISTS budget_surplus_correction_entries (
 
 CREATE TABLE IF NOT EXISTS budget_surplus_correction_audits (
   id TEXT PRIMARY KEY,
-  correction_entry_id TEXT NOT NULL UNIQUE REFERENCES budget_surplus_correction_entries(id),
+  correction_entry_id TEXT NOT NULL REFERENCES budget_surplus_correction_entries(id),
+  audit_sequence INTEGER NOT NULL CHECK (typeof(audit_sequence)='integer' AND audit_sequence > 0),
   auditor_user_id TEXT NOT NULL REFERENCES users(id),
   decision TEXT NOT NULL CHECK (decision IN ('verified','exception')),
   audit_reason TEXT NOT NULL CHECK (length(trim(audit_reason)) > 0),
   idempotency_key TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (correction_entry_id, audit_sequence)
 );
+
+CREATE INDEX IF NOT EXISTS idx_budget_surplus_correction_audits_latest
+  ON budget_surplus_correction_audits(correction_entry_id, audit_sequence DESC);
 
 -- Request must point to the exact original amount, currency, allocation and bucket.
 CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_request_matches_source
@@ -196,8 +201,12 @@ CREATE TRIGGER IF NOT EXISTS trg_budget_surplus_correction_audit_guards
 BEFORE INSERT ON budget_surplus_correction_audits
 WHEN EXISTS (
   SELECT 1 FROM budget_surplus_correction_audits a
-  WHERE a.id=NEW.id OR a.correction_entry_id=NEW.correction_entry_id
-     OR a.idempotency_key=NEW.idempotency_key
+  WHERE a.id=NEW.id OR a.idempotency_key=NEW.idempotency_key
+)
+OR NEW.audit_sequence <> (
+  SELECT COALESCE(MAX(a.audit_sequence),0)+1
+  FROM budget_surplus_correction_audits a
+  WHERE a.correction_entry_id=NEW.correction_entry_id
 )
 OR NOT EXISTS (
   SELECT 1
@@ -250,4 +259,10 @@ SELECT
   c.created_at
 FROM budget_surplus_correction_entries c
 JOIN budget_surplus_correction_audits a
-  ON a.correction_entry_id=c.id AND a.decision='verified';
+  ON a.correction_entry_id=c.id
+ AND a.audit_sequence=(
+   SELECT MAX(latest.audit_sequence)
+   FROM budget_surplus_correction_audits latest
+   WHERE latest.correction_entry_id=c.id
+ )
+ AND a.decision='verified';
