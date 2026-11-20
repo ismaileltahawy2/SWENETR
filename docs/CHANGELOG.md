@@ -1142,3 +1142,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Latest focused source-contract verification after snapshot-shape, hold-identity, and retry-gate changes: 12/12 checks passed. Isolated SQLite trigger logic remains 10/10 cases passed; no Bun runtime, full migration-chain, typecheck, lint, or CI pass is claimed.
 
 - Owner review completeness: expose and revalidate the exact reserve ID, show the claim entry and source IDs, separate cash and TAHAWY mechanisms, and label cashless claims as having no cash counterpart.
+
+- Latest review-queue verification after adding reserve/hold/source identifiers: 15/15 focused source-contract checks passed. This remains source inspection only; Bun tests, TypeScript, lint, and full migration-chain execution have not run.
