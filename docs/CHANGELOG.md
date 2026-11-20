@@ -1165,3 +1165,6 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Isolated SQLite recheck of the current 0265 trigger/view SQL passed 4/4 live cases: reserve-first rejection, cashless claim acceptance, late reserve insert rejection, and reserve reclassification rejection. The legacy-conflict diagnostic view returned the expected claim/reserve pair. This is not a full migration-chain or Bun test run.
 
 - TAHAWY-only claim replay hardening: both the initial idempotency lookup and the concurrent-insert recovery lookup now fail closed when the claimed source allocation has a referral cash reserve. This prevents a pre-0265 conflicting claim from being returned as a successful idempotent replay. No historical ledger row is mutated. Added a focused API-boundary assertion for both lookup paths; Bun runtime execution remains unverified.
+
+
+- Legacy TAHAWY-only claim conflict preservation: migration 0265 now prevents deletion or reclassification of a referral reserve when a pre-existing TAHAWY-only claim exists for the same allocation. The diagnostic view therefore cannot be made to hide such a conflict through reserve lifecycle mutation. Regression definitions added; Bun/full migration-chain execution remains pending.
