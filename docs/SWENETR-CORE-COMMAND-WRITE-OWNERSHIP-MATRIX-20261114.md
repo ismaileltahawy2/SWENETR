@@ -997,3 +997,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Existing evidence is never overwritten; the API verifies exact readback and fails closed.
 
 **Verification:** static tests authored, NOT EXECUTED. Candidate status is suspicion only, not a confirmed duplicate. No merge or reassignment operation exists. G-04 remains OPEN.
+
+
+## 41. Independent adjudication evidence for suspected duplicate identities (2026-11-20)
+
+**Source ref:** `migrations/0213_canonical_identity_duplicate_independent_adjudication.sql`; `tests/canonical-identity-duplicate-adjudication.test.ts`.
+
+- Allowed outcomes: confirmed duplicate, not duplicate, insufficient evidence.
+- Database enforces that the reviewer differs from the original submitter; evidence is immutable and append-only.
+- A read-only queue view returns the latest adjudication while preserving prior evidence.
+- No identity merge, product/order reassignment, route rewrite, or historical snapshot mutation is permitted by this layer.
+
+**Not enabled:** no adjudication API/UI. A single configured administrator is not a valid independent-review model. Multi-reviewer authorization and lifecycle remain a prerequisite. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED. G-04 remains OPEN.
