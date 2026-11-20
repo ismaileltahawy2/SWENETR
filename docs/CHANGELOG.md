@@ -1150,3 +1150,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Focused cashless-eligibility source verification: 9/9 checks passed. A separate isolated SQLite trigger exercise passed 3/3 cases: reject a TAHAWY-only claim when the same allocation has a referral reserve, allow it when no referral reserve exists, and allow unrelated reserve buckets. The Bun regression and complete migration-chain tests are authored but not executed.
 
 - Race-order hardening for migration 0265: the database now blocks both a TAHAWY-only claim when a referral reserve already exists and a later referral reserve insert/reclassification when a TAHAWY-only claim already exists for the allocation. Five isolated SQLite trigger cases passed, including unrelated allocation/bucket controls.
+
+- Final focused source-contract pass for migration 0265 and the claim API: 11/11 checks passed. Five isolated SQLite cases passed for reserve-first rejection, claim-first acceptance, late reserve insertion/reclassification rejection, and unrelated reserve allowance. Full Bun tests, typecheck, lint, and full migration-chain runtime remain unverified pending CI.
