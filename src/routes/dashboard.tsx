@@ -325,7 +325,7 @@ function DashboardPage() {
   }
   async function requestCorrection(entryId: string) {
     const reasonText = correctionReasons[entryId]?.trim() ?? "";
-    const evidenceRefs = (correctionEvidenceRefs[entryId] ?? "").split(/\\r?\\n/).map((value) => value.trim()).filter(Boolean);
+    const evidenceRefs = (correctionEvidenceRefs[entryId] ?? "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
     if (reasonText.length < 10 || evidenceRefs.length === 0 || correctionRequestBusyId !== null) {
       setMessage("اكتب سببًا واضحًا وأضف مرجع دليل واحدًا على الأقل قبل إرسال طلب التصحيح.");
       return;
