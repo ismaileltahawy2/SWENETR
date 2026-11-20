@@ -96,44 +96,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
 export { loginAccount, logoutAccount, getAccount } from "./identity.functions";
-export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  const rows = products.results ?? [];
-
-  // Public visitors, merchants, suppliers, and customers without a foreign
-  // display preference always receive the original merchant-listed prices.
-  const actor = await currentUser();
-  if (!actor || actor.role !== "customer") return { products: rows };
-  const preference = await db.prepare(
-    "SELECT customer_display_currency FROM users WHERE id=? AND role='customer' LIMIT 1",
-  ).bind(actor.id).first<{ customer_display_currency: string | null }>();
-  const targetCurrency = preference?.customer_display_currency;
-  if (!targetCurrency || targetCurrency === "EGP" || !isCustomerDisplayCurrency(targetCurrency)) {
-    return { products: rows };
-  }
-  const hasEligibleEgpPrice = rows.some((product) =>
-    product.currency === "EGP"
-    && Number.isSafeInteger(product.price_minor)
-    && product.price_minor > 0
-  );
-  if (!hasEligibleEgpPrice) return { products: rows };
-
-  // Customer-specific price output must never be shared by a browser or edge
-  // cache. One direct CBE fetch serves all eligible EGP products in this request;
-  // the observation stays in memory and is discarded after the response.
-  setResponseHeader("Cache-Control", "private, no-store");
-  try {
-    const observation = await fetchCbeOfficialRates({ fetcher: fetch });
-    return {
-      products: addCbeIndicativeDisplayPrices(rows, targetCurrency, observation),
-    };
-  } catch {
-    // FX display is optional. Never hide or replace the merchant's original price.
-    return { products: rows };
-  }
-});
-
+export { listProducts, createProduct, deleteMerchantProduct } from "./product.functions";
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const rows = await db.prepare(
@@ -278,31 +241,6 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
   }>();
   return { routes: rows.results ?? [] };
 });
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
-  const db = requireDb();
-  const id = uuid();
-  let canonicalProductId: string | null = null;
-  if (data.brand && data.model) {
-    const canonicalKey = createCanonicalProductKey(data);
-    await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
-    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
-    canonicalProductId = identity?.id ?? null;
-  }
-  const statements = [
-    db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)")
-      .bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId),
-  ];
-  if (data.stock > 0) {
-    statements.push(
-      db.prepare("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) VALUES (?,?,?,?,?,'new_listing_stock',?,0,?,?)")
-        .bind(uuid(),user.id,id,canonicalProductId,user.id,data.stock,data.stock,"new-listing-stock:"+id),
-    );
-  }
-  await db.batch(statements);
-  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
-});
 /** Add inventory to a merchant-owned listing and explicitly close its stockout episode. */
 export const restockMerchantProduct = createServerFn({ method: "POST" })
   .validator(z.object({
@@ -383,13 +321,6 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
     return { ok: true as const, repeated: false as const, eventId, stock: product.stock + data.quantity };
   });
 
-export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
-  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
-  return { ok: true as const };
-});
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
   const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
