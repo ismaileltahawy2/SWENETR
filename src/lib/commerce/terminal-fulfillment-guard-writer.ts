@@ -20,7 +20,7 @@ export function buildTerminalFulfillmentGuardStatement(input: {
   merchantId: string;
   allocationId: string;
   expectedTahawyRewardCount: number;
-  associationBaseTahawy: string;
+  associationBaseTahawy: bigint;
   associationRemainderTahawy: bigint;
   associationRemainderReason: "confirmed_unearned" | "fractional_settlement_remainder" | null;
 }): unknown {
@@ -32,7 +32,7 @@ export function buildTerminalFulfillmentGuardStatement(input: {
     input.merchantId,
     input.allocationId,
     input.expectedTahawyRewardCount,
-    input.associationBaseTahawy,
+    input.associationBaseTahawy.toString(),
     input.associationRemainderTahawy > 0n ? 1 : 0,
     input.associationRemainderTahawy.toString(),
     input.associationRemainderReason ?? "",
