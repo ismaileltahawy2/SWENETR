@@ -341,3 +341,15 @@ The `deleteMerchantProduct` command previously treated `meta.changes === 0` as t
 The existing `merchant-product-primary-write.test.ts` now asserts the preflight/readback and fail-closed behavior. Test authored but NOT EXECUTED.
 
 **Lifecycle boundary:** stockout route chains/hops and order snapshots are append-only and reference product IDs. Soft deletion preserves those rows but may affect a route's ability to progress; there is no explicit route cancellation/closure lifecycle established in the inspected schema. Do not physically purge product rows or introduce restore until route continuation/closure, retention, historical foreign-key and audit requirements are defined. G-04 remains OPEN.
+
+
+## 28. G-04 canonical identity review — ambiguous batch reconciliation (2026-11-20)
+
+The owner-only `reviewCanonicalProductIdentity` path previously returned an unconditional failure when `db.batch` threw. That was unsafe because a lost acknowledgement can follow a committed identity-state transition and audit event. The handler now:
+- Keeps the existing protected `SWENETR_ADMIN_USER_ID` gate and first-primary session.
+- Treats a thrown batch as an ambiguous acknowledgement, not proof of rollback.
+- Reads the identity and the exact review event back from first-primary, matching event ID, identity ID, actor, previous status, requested new status and exact note.
+- Reports success only when the current identity state equals the requested state, the verified timestamp agrees with the requested state, and exactly one matching audit event exists.
+- Returns a controlled unresolved outcome if readback is unavailable or the exact state/event pair cannot be proven; the message instructs the operator to inspect the audit log before retrying.
+
+A static assertion was added to `canonical-product-identity.test.ts`. It is authored but NOT EXECUTED. This does not establish identity merge, duplicate resolution, orphan retention or full reviewer lifecycle. G-04 remains OPEN.
