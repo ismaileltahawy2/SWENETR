@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS budget_surplus_correction_requests (
 CREATE INDEX IF NOT EXISTS idx_budget_surplus_correction_requests_status
   ON budget_surplus_correction_requests(status, created_at, id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_surplus_correction_one_open_per_source
+  ON budget_surplus_correction_requests(original_entry_id)
+  WHERE status IN ('pending','approved');
+
 CREATE TABLE IF NOT EXISTS budget_surplus_correction_approvals (
   id TEXT PRIMARY KEY,
   request_id TEXT NOT NULL UNIQUE REFERENCES budget_surplus_correction_requests(id),
