@@ -40,7 +40,8 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../commerce/horizo
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { loadReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-loader";
 
-import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
+import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
+import { prepareReferralV3FulfillmentAllocation } from "../commerce/referral-v3-fulfillment-allocation-preparer";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
 import { type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
@@ -240,9 +241,6 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       );
       const { baseAllocation, allocation, baseTahawyAllocation, tahawyAllocation } = fulfillmentPlan;
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
-      let fulfillmentAllocation = allocation;
-      let fulfillmentTahawyAllocation = tahawyAllocation;
-      let referralV3Preflights: Awaited<ReturnType<typeof loadReferralV3FulfillmentPreflights>> | null = null;
       let referralV2FulfillmentEvidence: Awaited<ReturnType<typeof buildReferralV2FulfillmentEvidencePlan>> | null = null;
       if (!referralV3FulfillmentEnabled
         && order.referral_distribution_policy_version === REFERRAL_DISTRIBUTION_POLICY_V2) {
@@ -263,37 +261,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           return { ok:false as const, message:"تعذر تثبيت أدلة مساري الإحالة الرأسية وحارس ثباتها وقت إتمام الطلب؛ أوقفنا العملية دون إنشاء قيود مالية." };
         }
       }
-      if (referralV3FulfillmentEnabled && (allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor > 0
-        || tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy > 0n)) {
-        if (!order.customer_user_id) {
-          return { ok:false as const, message:"لا يمكن تشغيل مسار V3 لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
-        }
-        try {
-          referralV3Preflights = await loadReferralV3FulfillmentPreflights(
-            db as never, order.id, user.id, order.customer_user_id,
-          );
-        } catch {
-          return { ok:false as const, message:"تعذر قراءة أدلة الإحالة اللازمة لمسار V3؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية." };
-        }
-        const { merchantAncestry, customerAncestry, routePreflight } = referralV3Preflights;
-        if (!merchantAncestry.evidence.authoritativeComplete
-          || !customerAncestry.evidence.authoritativeComplete
-          || !routePreflight.evidence.authoritativeComplete) {
-          return { ok:false as const, message:"تعذر التحقق الكامل من مسارات الإحالة الرأسية والأفقية؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية." };
-        }
-        // Keep the original broad-mechanism source pools immutable at fulfillment.
-        // V3 evidence-driven transfers are calculated and ledgered only by settlement.
-        fulfillmentAllocation = {
-          ...allocation,
-          referralTreeShareMinor: baseAllocation.referralTreeShareMinor,
-          transactionReferralShareMinor: baseAllocation.transactionReferralShareMinor,
-        };
-        fulfillmentTahawyAllocation = {
-          ...tahawyAllocation,
-          referralTreeTahawy: baseTahawyAllocation.referralTreeTahawy,
-          transactionReferralTahawy: baseTahawyAllocation.transactionReferralTahawy,
-        };
-      }
+      const v3Preparation = await prepareReferralV3FulfillmentAllocation({
+        db: db as never,
+        enabled: referralV3FulfillmentEnabled,
+        orderId: order.id,
+        merchantId: user.id,
+        customerId: order.customer_user_id,
+        allocation,
+        baseAllocation,
+        tahawyAllocation,
+        baseTahawyAllocation,
+      });
+      if (!v3Preparation.ok) return { ok:false as const, message:v3Preparation.message };
+      const fulfillmentAllocation = v3Preparation.allocation;
+      const fulfillmentTahawyAllocation = v3Preparation.tahawyAllocation;
       const referralShareMinor = fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const associationCandidates = await loadAssociationFulfillmentCandidates(
