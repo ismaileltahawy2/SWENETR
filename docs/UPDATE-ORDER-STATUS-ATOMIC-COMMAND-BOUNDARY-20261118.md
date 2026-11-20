@@ -274,3 +274,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The SQL, `SELECT ?,NULL` shape, `NOT EXISTS` predicate, eight bind values, and their order are preserved.
 - The coordinator still generates the sentinel ID and appends the sentinel after the V2 evidence insert and ancestry guard; the terminal fulfillment guard continues to detect a missing sentinel through the existing atomic batch.
 - No V2 eligibility, evidence validation, ancestry policy, commission, or settlement behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 26. Association candidate read-boundary extraction — 2026-11-20
+
+- Added `src/lib/commerce/association-fulfillment-candidate-loader.ts` to own the canonical-product identity lookup and eligible association merchant query.
+- Preserved both SQL statements and their bind order, including active membership, exact canonical product equality, seller exclusion, active/non-deleted product checks, and the minimum three fulfilled sales predicate.
+- Reads remain sequential because candidate discovery depends on verified identity. The coordinator still owns association distribution and reward statement planning.
+- This extraction does not change Association eligibility, payout, remainder, or review policy. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
