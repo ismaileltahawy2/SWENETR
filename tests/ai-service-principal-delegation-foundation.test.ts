@@ -245,6 +245,19 @@ describe("AI service-principal and V2 delegation persistence foundation", () => 
     } finally { db.close(); }
   });
 
+  test("rejects cyclic parent-task ancestry before persisting a grant", () => {
+    const db = createDatabase();
+    try {
+      insertTask(db, { taskId: parentTaskId, parentTaskId: childTaskId, agentId: "orchestrator" });
+      insertTask(db, { taskId: childTaskId, parentTaskId, agentId: "order-specialist" });
+      insertPrincipal(db, { principalId: "workload-orchestrator", agentId: "orchestrator" });
+      insertPrincipal(db, { principalId: "workload-specialist", agentId: "order-specialist" });
+      expect(() => insertGrant(db, {
+        grantId: "55555555-5555-4555-8555-555555555555", parentTaskId, childTaskId,
+      })).toThrow("V2 delegation grant must bind exact active tasks");
+    } finally { db.close(); }
+  });
+
   test("parent task version changes invalidate its persisted grants", () => {
     const db = createDatabase();
     try {
