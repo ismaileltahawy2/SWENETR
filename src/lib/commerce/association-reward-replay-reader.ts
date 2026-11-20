@@ -18,7 +18,7 @@ const ASSOCIATION_TAHAWY_SURPLUS_SQL = "SELECT amount_tahawy,currency,reason,ide
 const ASSOCIATION_MINOR_REWARDS_SQL = "SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)";
 const ASSOCIATION_HELD_RESERVE_SQL = "SELECT amount_minor,reason,status FROM commission_reserves WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='association'";
 
-/** Read the three Association ledger views together for completed-order replay verification. */
+/** Read Association reward, surplus, and reserve evidence together for completed-order replay verification. */
 export async function loadAssociationRewardReplayRows(
   db: AssociationRewardReplayReader,
   orderId: string,
