@@ -4,28 +4,24 @@ import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
-import { setSessionCookie, type PublicUser } from "../server/identity-context.server";
-import { digestHex, digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
-import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
-import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+
+import { digestHex } from "../server/request-security.server";
+import { calculateCommissionMinor, calculateFixedCommissionComponents } from "../commerce/commission-allocation";
+import { calculateCommissionTahawy, splitCommissionTahawy } from "../commerce/commission-tahawy";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
-import { loadVerifiedReferralV3RoleAncestry, type ReferralV3RoleAncestryResult } from "../commerce/referral-v3-role-ancestry-loader";
+import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { buildVersionedVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { type RegistrationTreeRuleVersion } from "../commerce/registration-referral-weighting";
 import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
-import {
-  REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
-  REFERRAL_DISTRIBUTION_POLICY_V1,REFERRAL_DISTRIBUTION_POLICY_V2,
-  resolveReferralDistributionMinorShares,resolveReferralDistributionTahawyShares,
-} from "../commerce/referral-channel-allocation";
+import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REFERRAL_DISTRIBUTION_POLICY_V1, REFERRAL_DISTRIBUTION_POLICY_V2, resolveReferralDistributionMinorShares, resolveReferralDistributionTahawyShares } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
-import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, LEGACY_HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, hasEligibleHorizontalReferralChannel, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { writeReferralSettlementMaterialization, type ReferralSettlementMaterialization } from "../commerce/referral-settlement-writer";
 import { reconcileHeldReferralSettlement } from "../commerce/referral-settlement-audit";
 import { verifyReferralSettlementMaterialization } from "../commerce/referral-settlement-materialization-verifier";
-import { buildReferralV2VerticalEvidenceInsertPlan, loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
+import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
 export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" })
