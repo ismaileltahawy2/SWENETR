@@ -337,3 +337,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the exact query, both bind values, and bounded duplicate detection. The coordinator still rejects undefined/non-array results and any result count above one before proceeding.
 - This reader does not load or mutate policy data; the detailed enrollment snapshot remains in its separate reader and all fail-closed policy checks remain in the coordinator.
 - No V3 enrollment, commission, or settlement policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 34. Legacy fulfilled-replay share resolution extraction — 2026-11-20
+
+- Added `src/lib/commerce/fulfilled-order-replay-allocation-resolver.ts` to compose the existing policy-versioned minor-unit and TAHAWY referral share resolvers for legacy (non-V3) completed-order replay.
+- Preserved the rule that legacy channel evidence is trusted for sole-path fallback only when the persisted referral-channel rule version is V2; V1 remains unverified for that fallback. Both independent V2 vertical pools remain governed by the existing pure allocation functions.
+- The coordinator still selects V3 versus legacy handling and passes the immutable stored rule version. No SQL, ledger writes, source-pool values, or commission percentages changed.
+- Source-level checks only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
