@@ -180,3 +180,22 @@ test("Association evidence endpoint returns status, reason, and reconciliation r
   expect(endpoint).toContain("source_reason");
   expect(endpoint).toContain("reconciliation_role");
 });
+
+
+test("Association reviewer API reconciles each allocation using exact native-unit arithmetic", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(endpoint).toContain("new Map<string");
+  expect(endpoint).toContain("BigInt(String(row.amount_minor))");
+  expect(endpoint).toContain("BigInt(row.amount_tahawy)");
+  expect(endpoint).toContain("pairedAccrualMatchesPool");
+  expect(endpoint).toContain("currencyConflict");
+  expect(endpoint).toContain('"overallocated"');
+  expect(endpoint).toContain('"balanced"');
+  expect(endpoint).toContain('"unallocated"');
+  expect(endpoint).toContain("const reconciliation = truncated ? null");
+  expect(endpoint).toContain("Number.isSafeInteger(row.amount_minor)");
+  expect(endpoint).not.toContain("Number(row.amount_tahawy)");
+  expect(endpoint).not.toContain("parseFloat(row.amount_tahawy)");
+});
