@@ -87,6 +87,7 @@ test("non-live V3 settlement refuses an enrolled allocation whose order is not a
     db as never,
     "order-a",
     "allocation-a",
+    "actor-a",
   );
   expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
   expect(batchCalls).toBe(0);
