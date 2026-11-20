@@ -7363,3 +7363,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Required invariant: final state is cancelled; cancellation RPC commits exactly once; stock returns to its original level exactly once; no commission allocation is present; the accepted event count is one only when the acceptance RPC committed first.
 - Allowed serialization paths: pending → cancelled, or pending → accepted → cancelled. A cancellation-first execution must reject the later acceptance transition.
 - Evidence status: CODED / SOURCE-READBACK PENDING. The harness has not been run locally; Bun, Worker/D1 runtime, and CI remain unverified.
+
+## Post-race cancellation replay immutability — 2026-11-20
+
+- Extended the pending-order acceptance/cancellation race fixture with a subsequent duplicate cancellation RPC. The replay must return a business rejection and preserve the exact terminal state and event counts.
+- The post-retry D1 read asserts unchanged product stock, zero commission allocation/component accrual/reserve/commission-allocation event, and zero referral-tree, transaction-referral, Association, Association-TAHAWY, and allocation-linked Budget Surplus entries.
+- Added source-boundary assertions for the replay request, rejection contract, and persisted financial/inventory checks.
+- Evidence status: CODED / SOURCE-READBACK REQUIRED. The harness is not runtime-verified until Bun + Worker + local D1 executes; no CI success is claimed.
