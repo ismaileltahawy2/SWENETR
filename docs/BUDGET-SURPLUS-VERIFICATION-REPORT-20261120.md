@@ -108,3 +108,5 @@ These are authored tests, not observed runtime results.
 - Updated all three status expressions to require a join between the terminal event and the approval record with `event.actor_user_id = approval.approver_user_id`. Also constrained the post-batch persisted-state verification query to the same actor match.
 - Extended the isolated Worker/RPC harness to corrupt the terminal actor in the disposable D1 fixture after a successful approval, then verify that idempotent request replay and requester status report `approved`, not `reversed`, and expose no reversal ID. This is authored regression coverage only; the harness has not run.
 - Code commits: API status fix `8fbe24c15e79aa3d223ec047528b215e0f52c77c`; Worker/RPC regression `df5a30e98cd2bc867205f5909af84844f4420e99`. Runtime Bun/Wrangler and D1 execution remains pending.
+
+- Latest inspected API commit: `8fbe24c15e79aa3d223ec047528b215e0f52c77c`; latest Worker/RPC regression commit: `df5a30e98cd2bc867205f5909af84844f4420e99`. CircleCI `ci/circleci: verify` remained `pending` on both at the latest status check. The correction status fix is source-reviewed but not runtime-verified.
