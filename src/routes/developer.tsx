@@ -541,7 +541,8 @@ function DeveloperBudgetSurplusPage() {
                 <p>
                   نوع المصدر: {item.sourceEntitlementType === "referral_v3_tahawy_only_settlement_line"
                     ? "دفتر TAHAWY المستقل" : "دفتر الإحالة النقدي وTAHAWY"}
-                  {" · "}المسار: {item.sourceMechanismTahawy}
+                  {" · "}المسار النقدي: {item.sourceMechanismMinor ?? "غير منطبق"}
+                  {" · "}مسار TAHAWY: {item.sourceMechanismTahawy}
                   {" · "}مُعدّ الخطة الأصلية: <code>{item.settlementPreparedByUserId ?? "غير متاح في السجل التاريخي"}</code>
                 </p>
                 <p>
@@ -551,6 +552,11 @@ function DeveloperBudgetSurplusPage() {
                 <p>
                   سبب الطلب: <strong>{item.reasonCode}</strong>
                   {" · "}التسوية: <code>{item.sourceSettlementId}</code>
+                </p>
+                <p>
+                  معرّف الحجز: <code>{item.holdId}</code>
+                  {" · "}معرّف سطر الحجز: <code>{item.holdLineId}</code>
+                  {" · "}التسجيل: <code>{item.enrollmentId}</code>
                 </p>
                 <p>بصمة دليل المصدر: <code>{item.evidenceSnapshotSha256}</code></p>
                 <small>تاريخ الطلب: <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString("ar-EG")}</time></small>
