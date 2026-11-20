@@ -449,10 +449,10 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
     }
     const db=requireDb();
     const rows=await db.prepare(
-      "SELECT c.id,c.claim_entry_id,c.source_entitlement_type,c.source_entitlement_id,c.beneficiary_user_id,c.source_settlement_id,c.enrollment_id,c.amount_minor,c.amount_tahawy,c.source_currency,c.source_minor_digits,c.source_mechanism_minor,c.source_mechanism_tahawy,c.reason_code,c.evidence_snapshot_json,c.evidence_snapshot_sha256,c.created_at FROM tahawy_aggregation_compensation_cases c JOIN tahawy_aggregation_compensation_case_events opened ON opened.case_id=c.id AND opened.sequence=1 AND opened.event_type='opened' WHERE NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=c.id) AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.event_type IN ('approved','completed','rejected')) ORDER BY c.created_at ASC,c.id ASC LIMIT ?"
+      "SELECT c.id,c.claim_entry_id,c.source_entitlement_type,c.source_entitlement_id,c.beneficiary_user_id,c.source_settlement_id,c.enrollment_id,c.hold_id,c.hold_line_id,c.amount_minor,c.amount_tahawy,c.source_currency,c.source_minor_digits,c.source_mechanism_minor,c.source_mechanism_tahawy,c.reason_code,c.evidence_snapshot_json,c.evidence_snapshot_sha256,c.created_at FROM tahawy_aggregation_compensation_cases c JOIN tahawy_aggregation_compensation_case_events opened ON opened.case_id=c.id AND opened.sequence=1 AND opened.event_type='opened' WHERE NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=c.id) AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_compensation_case_events e WHERE e.case_id=c.id AND e.event_type IN ('approved','completed','rejected')) ORDER BY c.created_at ASC,c.id ASC LIMIT ?"
     ).bind(data.limit).all<{
       id:string;claim_entry_id:string;source_entitlement_type:string;source_entitlement_id:string;
-      beneficiary_user_id:string;source_settlement_id:string;enrollment_id:string;amount_minor:number;
+      beneficiary_user_id:string;source_settlement_id:string;enrollment_id:string;hold_id:string;hold_line_id:string;amount_minor:number;
       amount_tahawy:string;source_currency:string;source_minor_digits:number;
       source_mechanism_minor:string|null;source_mechanism_tahawy:string;reason_code:string;
       evidence_snapshot_json:string;evidence_snapshot_sha256:string;created_at:string;
@@ -486,6 +486,7 @@ export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ metho
         id:row.id,claimEntryId:row.claim_entry_id,sourceEntitlementType:row.source_entitlement_type,
         sourceEntitlementId:row.source_entitlement_id,beneficiaryUserId:row.beneficiary_user_id,
         sourceSettlementId:row.source_settlement_id,enrollmentId:row.enrollment_id,
+        holdId:row.hold_id,holdLineId:row.hold_line_id,
         amountMinor:String(row.amount_minor),amountTahawy:row.amount_tahawy,
         sourceCurrency:row.source_currency,sourceMinorDigits:row.source_minor_digits,
         sourceMechanismMinor:row.source_mechanism_minor,sourceMechanismTahawy:row.source_mechanism_tahawy,
