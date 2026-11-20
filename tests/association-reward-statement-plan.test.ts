@@ -54,7 +54,7 @@ test("binds exactly one SQL value for every Association statement placeholder", 
     ],
   });
   for (const statement of prepared) {
-    expect((statement.sql.match(/\\?/g) ?? []).length).toBe(statement.values.length);
+    expect((statement.sql.match(/\?/g) ?? []).length).toBe(statement.values.length);
   }
 });
 
