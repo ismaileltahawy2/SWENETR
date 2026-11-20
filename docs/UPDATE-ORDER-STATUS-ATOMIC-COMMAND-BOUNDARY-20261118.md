@@ -396,3 +396,15 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Added an explicit fail-closed guard if the V3 batch path is reached without the preflight result. This prevents an accidental second read path and ensures the batch plan consumes the evidence that passed the coordinator's authoritative-completeness checks.
 - This fixes an integration defect in the preceding extraction: the coordinator's old preflight variable had been removed while its downstream reference remained. No commission, eligibility, source-pool, ledger, or settlement policy changed.
 - Source assertions verify the handoff and fail-closed behavior. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 41. Atomic fulfillment statement-plan extraction — 2026-11-20
+
+- Extracted the legacy/V2 fulfillment statement composition into `src/lib/commerce/order-fulfillment-atomic-statement-plan.ts`.
+- The new bounded module prepares the allocation insert, horizontal eligibility decisions, TAHAWY component accruals, order transition, route fulfillment evidence/events, referral reserves, Association rewards, commission allocation event, terminal guard, and optional V2 evidence/ancestry/sentinel statements.
+- Preserved the statement sequence: allocation insert first; horizontal eligibility decisions and component accruals before the order transition; referral reserve before Association statements; commission event before terminal guard; optional V2 evidence immediately after the transition, followed by ancestry guard and sentinel.
+- Preserved the transition result index formula as `1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length`.
+- The API coordinator still owns the V3 batch-plan replacement, the single atomic `db.batch`, and both allocation/transition affected-row checks. Allocation insert SQL/values remain available to the V3 planner.
+- The extraction retains the existing ID creation order by passing the same UUID factory and pre-generated route/evidence IDs into the statement planner.
+- No commission percentages, referral eligibility, Association eligibility, ledger destinations, reserve states, or settlement policy changed.
+- Static source assertions are the only verification performed for this extraction; TypeScript compilation, lint, Bun tests, and D1 runtime/integration tests have not been run in this environment.
