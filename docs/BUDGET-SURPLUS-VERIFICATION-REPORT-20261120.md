@@ -124,3 +124,11 @@ These are authored tests, not observed runtime results.
 
 - Latest branch-head documentation commit after the cash no-replace correction: `377a4c0802474d7dbc3a025904d2a968f5c87611`. Its `ci/circleci: verify` status was checked and remained `pending`; the CircleCI job URL is `https://app.circleci.com/workflow/e73e84ce-e093-4d0f-9be9-8c16d46fd483/job/f239ef2f-b6aa-49f6-aa28-8d0b1872971e`. This is not a test result.
 - Tightened the fixture assertion to prove two different cash reasons coexist within the same allocation and bucket (not merely in separate allocations). The focused fixture remains 17 test cases; Bun/D1 execution is still pending.
+
+
+## CI infrastructure retry evidence — 2026-11-20
+
+- Inspected GitHub Actions run `44654283894` for branch commit `2d1a203a16699cc78e41f6ec75027acdf09e5deb`. The first attempt failed within three seconds; the job record had `runner_id=0`, an empty `runner_name`, and no executed steps.
+- Retried the failed job once through GitHub Actions. Attempt 2 also failed within three seconds with the same runner-unassigned signature (`runner_id=0`, empty runner name, no steps). The workflow job logs endpoint returned `BlobNotFound`, so no application/test failure can be diagnosed from this run.
+- This is evidence of a runner/dispatch infrastructure failure, not evidence that the code or tests passed or failed. No source files or migrations were changed for this retry.
+- CircleCI `ci/circleci: verify` remained `pending` on the same code commit at the latest check. Bun/D1/Worker runtime gates remain open; no runtime pass is claimed.
