@@ -251,3 +251,10 @@ These are authored tests, not observed runtime results.
 - Confirmed the owner endpoint separately retrieves full-ledger grouped counts and cash net totals while the detail list remains limited to the latest 500 source rows. The UI discloses the detail limit and states that net totals are computed from the full ledger.
 - The page does not silently aggregate or reformat raw cash amounts. No source-level UI precision defect was established, so no code change was warranted.
 - This was static source inspection only. Browser rendering, typecheck, Bun tests, D1 execution, and Worker/RPC runtime remain unverified; no financial state or production data was changed.
+
+## Correction approval UI lifecycle and uncertain-response reconciliation — 2026-11-20
+
+- Re-read the owner approval handler and requester status flow. The UI already retains an approval idempotency key across uncertain network outcomes, disables duplicate in-flight submission, clears the key only after a confirmed success, and the server verifies the exact linked reversal before returning success.
+- Identified a stale-state gap: a definitive rejection such as `already_approved`, or a lost response after a possible commit, previously left the owner page displaying the pre-request case status until a manual reload. This could leave an already-approved case visually actionable even though the server correctly rejects another approval.
+- Updated `src/routes/developer.tsx` to best-effort reload the authoritative owner ledger after a rejection or uncertain transport error. The uncertain-outcome path retains the same idempotency key for safe replay and continues to tell the owner that the result is not yet proven; no client-side success is inferred from the refresh alone.
+- Static source review confirms the change is limited to UI reconciliation and does not alter approval, reversal, source-ledger, or financial calculations. No browser/UI test harness was found in the inspected route/test inventory; typecheck, Bun tests, browser behavior, Worker/D1 runtime, and CI remain unverified.
