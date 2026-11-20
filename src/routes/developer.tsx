@@ -467,7 +467,7 @@ function DeveloperBudgetSurplusPage() {
                 {myCorrectionRequests.requests.map((item) => (
                   <tr key={item.id}>
                     <td><code>{item.id}</code></td>
-                    <td>{item.status === "requested" ? "بانتظار مراجعة المالك" : item.status === "approved" ? "اعتماد مسجل — جارٍ استكمال المراجعة" : "تم تسجيل القيد العكسي"}</td>
+                    <td>{item.status === "requested" ? "بانتظار مراجعة المالك" : item.status === "approved" ? "اعتماد مسجل — القيد العكسي غير مثبت؛ يلزم التدقيق" : "تم إثبات القيد العكسي المرتبط"}</td>
                     <td><code>{item.source_entry_id}</code></td>
                     <td>{item.source_kind === "cash_minor" ? "نقدي" : "TAHAWY"}</td>
                     <td><code>{item.correction_amount_text} {item.source_kind === "cash_minor" ? "وحدة صغرى" : "TAHAWY"}</code></td>
