@@ -21,7 +21,7 @@ Database guards require a queued agent child task, exact parent-task linkage, ma
 
 ## Deliberate limits
 
-This is a persistence foundation, not an authentication or execution system.
+This is a persistence foundation plus an isolated credential-verification component, not an integrated mission authentication or execution system.
 
 - A server-only bearer verifier now hashes the presented high-entropy token and checks its digest, time window, credential revocation and latest service-principal status on every request.
 - A current-request adapter reads the Authorization header server-side; no mission/task endpoint consumes this identity yet.
