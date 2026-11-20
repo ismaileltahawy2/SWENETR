@@ -1,0 +1,62 @@
+# SWENETR — Budget Surplus Linked Correction Ledger
+
+**Decision:** Owner-approved on 2026-11-19  
+**Implementation checkpoint:** 2026-11-20  
+**Status:** Schema and database guards authored; server workflows and read-model integration not yet implemented or verified  
+**Branch:** `feat/budget-surplus-linked-corrections-20261120`
+
+## 1. Approved policy
+
+A Budget Surplus entry is never edited or deleted. A correction is a new, linked reversing entry for the **exact full amount** of the original entry, in the same currency, allocation and bucket. The original record remains intact.
+
+The approval must be independent and performed by the configured project owner. The requester, approver, executor and independent auditor must be distinct principals. The accounting executor cannot approve the request or audit its own execution. The correction changes the effective balance only after an independent audit records `verified`; an `exception` does not offset the original.
+
+This protocol does not authorize payout, reserve release, transfer, netting against another source family, or any live money movement.
+
+## 2. Implemented schema slice
+
+Migration `0209_budget_surplus_linked_correction_ledger.sql` adds four append-only evidence tables:
+
+| Table | Purpose |
+|---|---|
+| `budget_surplus_correction_requests` | Requester, exact original entry, full amount/currency, reason, evidence references, idempotency and pending/approved/rejected state |
+| `budget_surplus_correction_approvals` | One immutable owner decision per request, with approver identity, decision reason and idempotency |
+| `budget_surplus_correction_entries` | One immutable full-amount reversal per original entry, linked to request and approval, with a distinct executor |
+| `budget_surplus_correction_audits` | One immutable independent audit decision per correction, verified or exception |
+
+Database guards enforce exact original amount/currency/allocation matching, a pending request before approval, requester/approver separation, approval before execution, exact original bucket/amount/currency matching, distinct executor, distinct auditor, unique source correction, immutable records, and no deletion. The request may transition only from pending to an approval-backed approved/rejected terminal state.
+
+The view `budget_surplus_effective_entries` exposes original entries as positive amounts and verified correction entries as negative amounts. Corrections with no audit or an audit decision of `exception` do not affect the effective balance.
+
+## 3. Controls that remain application responsibilities
+
+The database cannot resolve deployment bindings. Before any approval endpoint is enabled, the server must:
+- Resolve the actor from the first-primary authenticated session.
+- Verify the approver against `SWENETR_OWNER_USER_ID` using the existing fail-closed `canReadBudgetSurplus` policy.
+- Reject self-approval and any requester/approver/executor/auditor identity collision before persistence.
+- Derive original amount, allocation, currency, bucket and source identity from the database; never trust client-supplied financial values.
+- Use exact idempotency replay with full payload equality and first-primary readback.
+- Keep execution and independent audit as separate authorized operations.
+
+## 4. Read-model integration still required
+
+The current `getOwnerBudgetSurplusLedger` reads raw `budget_surplus_entries` and its gross totals. It has not yet been changed to read `budget_surplus_effective_entries`. Until that integration is complete, the current UI must not present gross totals as correction-adjusted balances. The API should expose original entries, correction links, approval status, audit status, gross, verified reversals and net totals distinctly. TAHAWY Budget Surplus remains a separate ledger and must not be mixed into this fiat correction view.
+
+## 5. Acceptance matrix
+
+1. Exact full-amount correction; same allocation, currency and bucket.
+2. Wrong amount, currency, allocation or original entry rejected.
+3. Self-approval rejected; non-owner approver rejected by server authorization.
+4. Rejected or pending request cannot create a correction.
+5. Execution before approval rejected.
+6. Requester, approver, executor and auditor must be pairwise distinct.
+7. Duplicate source correction, request, approval, audit or idempotency identity rejected, including replacement attempts.
+8. Original and correction facts cannot be updated or deleted.
+9. Only a verified independent audit changes the effective balance; exception and unaudited correction remain visible but do not offset it.
+10. Exact retry returns the same persisted outcome; changed-payload retry conflicts.
+11. Post-commit acknowledgement-loss recovery verifies the exact request, approval, correction and audit chain.
+12. Fresh SQLite migration replay, Bun tests, typecheck, build, exact-head CI and hosted Worker/D1 concurrency evidence are required before any release claim.
+
+## 6. Explicit non-authorization
+
+This branch adds schema and tests only. It does not add server request/approval/execution endpoints, does not alter the existing Budget Surplus API or UI totals, and does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
