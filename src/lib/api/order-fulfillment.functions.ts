@@ -8,6 +8,7 @@ import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedC
 import { buildCommissionFulfillmentPlan } from "../commerce/commission-fulfillment-plan";
 import { buildAssociationFulfillmentPlan } from "../commerce/association-fulfillment-plan";
 import { loadAssociationFulfillmentCandidates } from "../commerce/association-fulfillment-candidate-loader";
+import { isAssociationRewardReplayDistributionValid } from "../commerce/association-reward-replay-validator";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -806,40 +807,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             db.prepare("SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
               .bind(order.id).all<{merchant_id:string;matched_product_id:string}>(),
           ]);
-          const rewardRows = associationRewards.results ?? [];
-          const surplusRows = associationSurplus.results ?? [];
-          const minorRewardRows = associationMinorRewards.results ?? [];
-          const minorRewardProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
-          const tahawyRecipientIdentityMatch = rewardRows.every((row) =>
-            !minorRewardProducts.has(row.merchant_id)
-            || minorRewardProducts.get(row.merchant_id) === row.matched_product_id
-          );
-          const minorRecipientsHaveTahawyMatch = minorRewardRows.every((row) =>
-            rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
-          );
-          const rewardIdentityMatch = tahawyRecipientIdentityMatch && minorRecipientsHaveTahawyMatch;
-          let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0 && minorRewardRows.length === 0;
-          if (rewardRows.length > 0) {
-            const rewardCount = BigInt(rewardRows.length);
-            const expectedBase = expectedTahawy.associationTahawy / rewardCount;
-            const expectedRemainder = expectedTahawy.associationTahawy % rewardCount;
-            const rewardsMatch = expectedBase > 0n && rewardRows.every((row) =>
-              row.order_id === order.id
-              && row.amount_tahawy === expectedBase.toString()
-              && row.currency === order.currency
-              && row.rule_version === expected.ruleVersion
-              && row.status === "held"
-            );
-            const surplusMatch = expectedRemainder === 0n
-              ? surplusRows.length === 0
-              : surplusRows.length === 1
-                && surplusRows[0].amount_tahawy === expectedRemainder.toString()
-                && surplusRows[0].currency === order.currency
-                && surplusRows[0].reason === "fractional_settlement_remainder"
-                && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + replay.id + ":association-floor-remainder";
-            associationDistributionValid = rewardsMatch && surplusMatch && rewardIdentityMatch;
-          }
-          associationDistributionValid = associationDistributionValid && rewardIdentityMatch;
+          const associationDistributionValid = isAssociationRewardReplayDistributionValid({
+            orderId: order.id,
+            allocationId: replay.id,
+            currency: order.currency,
+            ruleVersion: expected.ruleVersion,
+            associationTahawy: expectedTahawy.associationTahawy,
+            rewardRows: associationRewards.results ?? [],
+            surplusRows: associationSurplus.results ?? [],
+            minorRewardRows: associationMinorRewards.results ?? [],
+          });
           if (associationDistributionValid) {
             return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وتوزيع الجمعية وسجل التدقيق. لم تُنشأ قيود جديدة." };
           }
