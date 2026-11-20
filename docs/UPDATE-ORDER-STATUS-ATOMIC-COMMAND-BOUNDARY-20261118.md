@@ -234,3 +234,11 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The SQL predicate still requires the exact order, merchant, accepted state, and matching commission-allocation row; all three bound values remain in the same order.
 - The coordinator retains statement index zero for allocation insertion and index one for this transition, including the existing derived result-index logic for later statements.
 - The writer only prepares the statement; it does not execute or commit. No order-state policy, commission, reserve, surplus, or referral behavior changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 21. Route-fulfilled evidence statement extraction — 2026-11-20
+
+- Added `src/lib/commerce/route-fulfilled-evidence-writer.ts` to prepare the existing immutable `stockout_route_fulfilled_evidence` INSERT.
+- The SELECT joins, order/merchant/product/canonical-product checks, matching allocation predicate, duplicate-evidence guard, column order, and four bound values are preserved verbatim.
+- The coordinator continues to generate the evidence ID and append this statement at its original position after the order transition, inside the same atomic D1 batch.
+- No reroute limit, merchant eligibility, route mutation, evidence semantics, commission, or ledger policy changed. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
