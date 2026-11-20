@@ -636,7 +636,7 @@ test("cash-backed mixed-unit V3 settlement references its independent TAHAWY hol
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
     expect(result.ok).toBe(true);
     expect(sqlite.query(
-      "SELECT reserve_id,tahawy_hold_id,status FROM commission_referral_v3_settlements WHERE id='settlement-a'",
+      "SELECT reserve_id,tahawy_hold_id,status FROM commission_referral_v3_settlements WHERE id='referral-v3-settlement:allocation-a'",
     ).get()).toEqual({
       reserve_id: "reserve-a",
       tahawy_hold_id: "referral-v3-tahawy-hold:allocation-a",
@@ -737,7 +737,7 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
 
 async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools = { vertical: 1000n, horizontal: 1000n }) {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion,
@@ -766,7 +766,7 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools =
 
 async function createTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -795,7 +795,7 @@ async function createTransferredPayload() {
 
 async function createHeldTransferredPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -822,7 +822,7 @@ async function createHeldTransferredPayload() {
 
 async function createFractionalHorizontalPayload() {
   return buildReferralV3SettlementPersistencePayload({
-    settlementId: "settlement-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
+    settlementId: "referral-v3-settlement:allocation-a", preparedByUserId: "merchant-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
@@ -1077,7 +1077,7 @@ test("V3 writer atomically persists source-conserved plan and reads back exact c
   try {
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
     expect(result).toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 0 });
-    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE id='settlement-a'").get())
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE id='referral-v3-settlement:allocation-a'").get())
       .toEqual({ status: "committed" });
     expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved", amount_minor: 200 });
