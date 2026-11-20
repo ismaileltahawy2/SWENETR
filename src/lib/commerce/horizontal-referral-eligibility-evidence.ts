@@ -12,7 +12,7 @@ export type HorizontalReferralEligibilityDb = {
   prepare(sql: string): {
     bind(...values: unknown[]): {
       first<T>(): Promise<T | null>;
-      all<T>(): Promise<{ results?: T[] }>;
+      all<T>(): Promise<{ results: T[] }>;
     };
   };
 };
