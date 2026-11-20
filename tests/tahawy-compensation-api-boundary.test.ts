@@ -106,4 +106,8 @@ test("TAHAWY-only aggregation choice excludes allocations with a referral cash r
   expect(handler).toContain("NOT EXISTS (");
   expect(handler).toContain("SELECT 1 FROM commission_reserves cr");
   expect(handler).toContain("cr.allocation_id=s.allocation_id AND cr.bucket_key='referral'");
+  // Both the initial idempotent replay and the concurrent-insert recovery must
+  // reject a legacy TAHAWY-only claim that now conflicts with a cash reserve.
+  expect(handler.split("b.source_entitlement_type <> 'referral_v3_tahawy_only_settlement_line'").length - 1).toBe(2);
+  expect(handler).toContain("JOIN commission_reserves cr ON cr.allocation_id=s.allocation_id AND cr.bucket_key='referral'");
 });
