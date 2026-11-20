@@ -117,6 +117,18 @@ BEGIN
   SELECT RAISE(ABORT, 'service principal status sequence must be contiguous');
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_ai_service_principal_revoked_is_terminal
+BEFORE INSERT ON ai_service_principal_status_events
+WHEN EXISTS (
+  SELECT 1 FROM ai_service_principal_status_events previous
+  WHERE previous.principal_id=NEW.principal_id
+    AND previous.sequence=(SELECT MAX(latest.sequence) FROM ai_service_principal_status_events latest WHERE latest.principal_id=NEW.principal_id)
+    AND previous.status='revoked'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'revoked service principal identity cannot be reactivated');
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_ai_service_principal_status_no_update
 BEFORE UPDATE ON ai_service_principal_status_events
 BEGIN
@@ -179,6 +191,7 @@ WHEN NOT EXISTS (
     AND parent.state NOT IN ('cancelled','failed','timed_out','rejected')
     AND json_extract(child.envelope_json,'$.parentTaskId')=parent.task_id
     AND child.tenant_id=NEW.tenant_id
+    AND child.state='queued'
     AND child.principal_kind='agent'
     AND child.principal_id=principal.principal_id
     AND json(NEW.capability_ids_json)=json(json_extract(child.envelope_json,'$.capabilityIds'))
