@@ -46,3 +46,12 @@ test("one immutable disposition per adjudication makes retries idempotent", () =
   expect(handler).toContain("WHERE adjudication_id=?");
   expect(handler).toContain("saved.rationale!==data.rationale");
 });
+
+test("a new adjudication invalidates the previous disposition in the case-state projection", () => {
+  const scopeSql = readFileSync(
+    join(import.meta.dir, "../migrations/0218_canonical_identity_disposition_latest_adjudication_scope.sql"),
+    "utf8",
+  );
+  expect(scopeSql).toContain("DROP VIEW IF EXISTS canonical_product_identity_duplicate_case_state");
+  expect(scopeSql).toContain("latest.adjudication_id=q.latest_adjudication_id");
+});
