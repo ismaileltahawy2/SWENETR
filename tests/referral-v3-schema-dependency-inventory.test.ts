@@ -151,6 +151,9 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     ).get() as { sql: string };
     expect(compensationEventTrigger.sql).toContain("$.approvalReason");
     expect(compensationEventTrigger.sql).toContain("$.evidenceSnapshotSha256");
+    expect(compensationEventTrigger.sql).toContain("$.reversalEntryId");
+    expect(compensationEventTrigger.sql).toContain("$.returnEntryIds");
+    expect(compensationEventTrigger.sql).toContain("json_each");
     expect(compensationEventTrigger.sql).toContain("reason-bound evidence");
 
     for (const name of [
