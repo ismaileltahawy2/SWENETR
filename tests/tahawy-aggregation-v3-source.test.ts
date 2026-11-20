@@ -871,6 +871,17 @@ test("migration 0265 exposes pre-existing TAHAWY-only claims that conflict with 
         claim_entry_id: "legacy-cashless-claim", allocation_id: "legacy-allocation",
         reserve_id: "legacy-referral-reserve", reserve_status: "reserved", reserve_amount_minor: 700,
       }]);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET bucket_key='other_bucket' WHERE id='legacy-referral-reserve'",
+    ).run()).toThrow(/cannot be reclassified while a TAHAWY-only claim exists/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET allocation_id='different-allocation' WHERE id='legacy-referral-reserve'",
+    ).run()).toThrow(/cannot be reclassified while a TAHAWY-only claim exists/);
+    expect(() => db.query(
+      "DELETE FROM commission_reserves WHERE id='legacy-referral-reserve'",
+    ).run()).toThrow(/cannot be deleted while a TAHAWY-only claim exists/);
+    expect(db.query("SELECT claim_entry_id,reserve_id FROM tahawy_only_claim_referral_reserve_conflicts").all())
+      .toEqual([{ claim_entry_id: "legacy-cashless-claim", reserve_id: "legacy-referral-reserve" }]);
   } finally {
     db.close();
   }
