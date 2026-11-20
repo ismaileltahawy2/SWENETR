@@ -78,3 +78,42 @@ JOIN commission_reserves cr
  AND cr.bucket_key='referral'
 WHERE b.entry_kind='claim'
   AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line';
+
+-- Preserve visibility of pre-existing conflicts: a conflicting referral reserve
+-- cannot be deleted or reclassified away from the allocation while its claim exists.
+-- Historical remediation must use an explicit, separately audited correction path.
+CREATE TRIGGER trg_commission_reserve_delete_conflicting_tahawy_claim
+BEFORE DELETE ON commission_reserves
+WHEN OLD.bucket_key='referral'
+ AND EXISTS (
+   SELECT 1
+   FROM tahawy_aggregation_book_entries b
+   JOIN commission_referral_v3_tahawy_only_settlement_lines l
+     ON l.id=b.source_entitlement_id
+   JOIN commission_referral_v3_tahawy_only_settlements s
+     ON s.id=l.settlement_id
+   WHERE b.entry_kind='claim'
+     AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND s.allocation_id=OLD.allocation_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'conflicting referral reserve cannot be deleted while a TAHAWY-only claim exists');
+END;
+
+CREATE TRIGGER trg_commission_reserve_reclassify_conflicting_tahawy_claim
+BEFORE UPDATE OF allocation_id,bucket_key ON commission_reserves
+WHEN OLD.bucket_key='referral'
+ AND EXISTS (
+   SELECT 1
+   FROM tahawy_aggregation_book_entries b
+   JOIN commission_referral_v3_tahawy_only_settlement_lines l
+     ON l.id=b.source_entitlement_id
+   JOIN commission_referral_v3_tahawy_only_settlements s
+     ON s.id=l.settlement_id
+   WHERE b.entry_kind='claim'
+     AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line'
+     AND s.allocation_id=OLD.allocation_id
+ )
+BEGIN
+  SELECT RAISE(ABORT,'conflicting referral reserve cannot be reclassified while a TAHAWY-only claim exists');
+END;
