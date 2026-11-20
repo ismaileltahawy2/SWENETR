@@ -1,0 +1,60 @@
+export type FulfilledOrderReplayReader = {
+  prepare(sql: string): {
+    bind(...values: unknown[]): {
+      first<T>(): Promise<T | null>;
+    };
+  };
+};
+
+export type FulfilledOrderReplayIntegrityInput = {
+  orderId: string;
+  merchantId: string;
+  expectedCommissionMinor: number;
+  expectedProjectShareMinor: number;
+  expectedReferralTreeShareMinor: number;
+  expectedTransactionReferralShareMinor: number;
+  expectedAssociationPoolMinor: number;
+  commissionRateRuleVersion: string;
+  commissionRuleVersion: string;
+  referralChannelRuleVersion: string;
+  commissionTahawy: string;
+  projectTahawy: string;
+  referralTreeTahawy: string;
+  transactionReferralTahawy: string;
+  associationTahawy: string;
+  tahawyRuleVersion: string;
+};
+
+const FULFILLED_ORDER_REPLAY_INTEGRITY_SQL = "\n          SELECT o.id\n          FROM orders o\n          JOIN commission_allocations a ON a.order_id=o.id\n          JOIN order_events e ON e.order_id=o.id AND e.event_type='commission_allocated'\n          WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled'\n            AND (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1\n            AND a.idempotency_key='commission:' || o.id\n            AND (SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1\n            AND a.currency=o.currency\n            AND a.gross_minor=o.commission_basis_minor\n            AND a.commission_minor=?\n            AND a.project_share_minor=?\n            AND a.referral_tree_share_minor=?\n            AND a.transaction_referral_share_minor=?\n            AND a.association_pool_minor=?\n            AND a.commission_rate_rule_version=?\n            AND a.rule_version=?\n            AND a.referral_channel_rule_version=?\n            AND a.referral_tree_rule_version=o.referral_tree_rule_version\n            AND a.referral_distribution_policy_version=o.referral_distribution_policy_version\n            AND a.commission_tahawy=?\n            AND a.project_share_tahawy=?\n            AND a.referral_tree_share_tahawy=?\n            AND a.transaction_referral_share_tahawy=?\n            AND a.association_share_tahawy=?\n            AND a.tahawy_rule_version=?\n            AND a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor\n            AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4\n            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':project' AND ca.amount_tahawy=?)\n            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':referral_tree' AND ca.amount_tahawy=?)\n            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':transaction_referral' AND ca.amount_tahawy=?)\n            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':association' AND ca.amount_tahawy=?)\n            AND COALESCE((SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor) FROM commission_referral_reserve_balances b WHERE b.allocation_id=a.id),0)\n              + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=a.id),0)\n              + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=a.id),0)\n              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor\n            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)\n              + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)\n              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor\n            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)\n              OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe JOIN stockout_route_order_intents i ON i.id=fe.route_intent_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND i.order_id=o.id))\n            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.journey_id IS NOT NULL)\n              OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_events je ON je.journey_id=s.id WHERE i.order_id=o.id AND s.order_id=o.id AND s.status='fulfilled' AND je.to_status='fulfilled' AND je.order_id=o.id AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.journey_id=s.id AND fe.terminal_hop_id=s.terminal_hop_id AND fe.path_snapshot_sha256=s.path_snapshot_sha256 AND fe.allocation_id=a.id)))\n        ";
+
+/**
+ * Read and verify the complete immutable commission/reward/route footprint
+ * for an already-fulfilled order. This query is read-only and creates no entries.
+ */
+export async function loadFulfilledOrderReplayIntegrity(
+  db: FulfilledOrderReplayReader,
+  input: FulfilledOrderReplayIntegrityInput,
+): Promise<{ id: string } | null> {
+  return db.prepare(FULFILLED_ORDER_REPLAY_INTEGRITY_SQL).bind(
+    input.orderId,
+    input.merchantId,
+    input.expectedCommissionMinor,
+    input.expectedProjectShareMinor,
+    input.expectedReferralTreeShareMinor,
+    input.expectedTransactionReferralShareMinor,
+    input.expectedAssociationPoolMinor,
+    input.commissionRateRuleVersion,
+    input.commissionRuleVersion,
+    input.referralChannelRuleVersion,
+    input.commissionTahawy,
+    input.projectTahawy,
+    input.referralTreeTahawy,
+    input.transactionReferralTahawy,
+    input.associationTahawy,
+    input.tahawyRuleVersion,
+    input.projectTahawy,
+    input.referralTreeTahawy,
+    input.transactionReferralTahawy,
+    input.associationTahawy,
+  ).first<{ id: string }>();
+}
