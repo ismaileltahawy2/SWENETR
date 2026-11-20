@@ -1132,3 +1132,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Status: CODED / SOURCE-CHECKED; focused SQLite migration micro-tests 5/5 passed. Bun, full migration-chain and CI acceptance remain pending. No payout, reserve release, live-currency movement, or SWENETR issuance enabled.
 
 - Follow-up verification note: 15/15 focused source-contract checks passed; 7/7 isolated SQLite trigger micro-cases passed (missing/short reason, wrong approver, wrong digest, mismatched completion reason/digest, and valid lifecycle). The Bun-authored regression suite itself has NOT been executed.
+
+- Follow-up hardening: migration 0264 now binds the completed event to the exact reversal row and exact complete set of source-return row IDs. Ten isolated SQLite trigger micro-cases passed (eight rejected invalid states, two accepted valid lifecycle events); Bun and full migration-chain tests remain unexecuted.
