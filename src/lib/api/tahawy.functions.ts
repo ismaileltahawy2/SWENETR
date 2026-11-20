@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { currentUser, requireDb } from "../server/identity-context.server";
@@ -440,6 +441,7 @@ async function loadTahawyV3CompensationSource(
 export const getOwnerTahawyAggregationCompensationQueue = createServerFn({ method: "GET" })
   .validator(z.object({ limit:z.number().int().min(1).max(100).default(50) }))
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control","private, no-store");
     const actor=await currentUser();
     const ownerId=bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id,ownerId)) {
