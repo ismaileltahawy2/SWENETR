@@ -1773,50 +1773,15 @@ export const getMyBudgetSurplusCorrectionSources = createServerFn({ method: "GET
  * auditor. Owner identity collisions fail closed; no financial source fields
  * are accepted from the browser.
  */
+/**
+ * Worklist access remains disabled until the platform has a persisted,
+ * authenticated service-principal/delegation model. User-ID environment
+ * bindings alone are not sufficient to establish accounting-agent identity.
+ */
 export const getBudgetSurplusCorrectionWorklist = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb().withSession("first-primary");
-  const actor = await currentUser(db);
-  const env = bindings();
-  const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
-  const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
-  const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
-  if (!actor || !ownerId || !executorId || !auditorId
-    || new Set([ownerId, executorId, auditorId]).size !== 3
-    || (actor.id !== executorId && actor.id !== auditorId)) {
-    return { ok: false as const, message: "لوحة عمليات التصحيح غير متاحة لهذا الحساب أو لم تكتمل إعدادات الصلاحيات." };
-  }
-  const result = await db.prepare(
-    `SELECT r.id AS request_id,r.original_entry_id,r.amount_minor,r.currency,o.currency_minor_digits,
-            r.reason_code,r.reason_text,r.status,r.requester_user_id,
-            a.approver_user_id,c.id AS correction_entry_id,c.executor_user_id,
-            au.audit_sequence,au.auditor_user_id,au.decision AS audit_decision,
-            au.audit_reason,au.created_at AS audited_at
-     FROM budget_surplus_correction_requests r
-     JOIN commission_allocations ca ON ca.id=r.allocation_id
-     JOIN orders o ON o.id=ca.order_id
-     LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
-     LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
-     LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
-       AND au.audit_sequence=(SELECT MAX(latest.audit_sequence)
-         FROM budget_surplus_correction_audits latest
-         WHERE latest.correction_entry_id=c.id)
-     WHERE (
-       (?=1 AND r.status='approved' AND c.id IS NULL)
-       OR
-       (?=1 AND c.id IS NOT NULL AND (au.id IS NULL OR au.decision='exception'))
-     )
-     ORDER BY r.created_at ASC,r.id ASC LIMIT 200`
-  ).bind(actor.id === executorId ? 1 : 0, actor.id === auditorId ? 1 : 0).all<{
-    request_id:string;original_entry_id:string;amount_minor:number;currency:string;currency_minor_digits:number|null;
-    reason_code:string;reason_text:string;status:"pending"|"approved"|"rejected";
-    requester_user_id:string;approver_user_id:string|null;correction_entry_id:string|null;
-    executor_user_id:string|null;audit_sequence:number|null;auditor_user_id:string|null;
-    audit_decision:"verified"|"exception"|null;audit_reason:string|null;audited_at:string|null;
-  }>();
   return {
-    ok: true as const,
-    role: actor.id === executorId ? "executor" as const : "auditor" as const,
-    items: result.results ?? [],
+    ok: false as const,
+    message: "عمليات التنفيذ والتدقيق معلّقة حتى اكتمال هوية الوكيل المحاسبي والتفويض الموثق.",
   };
 });
 
@@ -1852,13 +1817,7 @@ export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POS
   .handler(async ({ data }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
-    const env = bindings();
-    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
-    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
-    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
-    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
-      return { ok: false as const, reason: "forbidden" as const };
-    }
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     return decideBudgetSurplusCorrection(db, actor, ownerId, data);
   });
 
@@ -1867,27 +1826,25 @@ export const decideBudgetSurplusCorrectionServer = createServerFn({ method: "POS
  * principal. This creates an immutable correction fact; it does not affect
  * the effective balance until the separate audit is verified.
  */
+/**
+ * Deliberately fail-closed. The current authenticated-user model cannot prove
+ * a dedicated accounting service principal or a persisted delegation grant.
+ * The pure ledger workflow remains covered by tests, but this RPC is not enabled.
+ */
 export const executeBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
   .validator(z.object({
     requestId: z.string().trim().min(1).max(128),
     idempotencyKey: z.string().uuid(),
   }))
-  .handler(async ({ data }) => {
-    const db = requireDb().withSession("first-primary");
-    const actor = await currentUser(db);
-    const env = bindings();
-    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
-    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
-    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
-    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
-      return { ok: false as const, reason: "forbidden" as const };
-    }
-    return executeBudgetSurplusCorrection(db, actor, executorId, data.requestId, data.idempotencyKey);
-  });
+  .handler(async () => ({ ok: false as const, reason: "execution_disabled" as const }));
 
 /**
  * Record the independent audit decision. Only a verified decision offsets
  * the original entry in the effective Budget Surplus view.
+ */
+/**
+ * Deliberately fail-closed until a separately authenticated auditor principal
+ * and revocable delegation/identity evidence are available.
  */
 export const auditBudgetSurplusCorrectionServer = createServerFn({ method: "POST" })
   .validator(z.object({
@@ -1896,18 +1853,7 @@ export const auditBudgetSurplusCorrectionServer = createServerFn({ method: "POST
     auditReason: z.string().trim().min(10).max(2000),
     idempotencyKey: z.string().uuid(),
   }))
-  .handler(async ({ data }) => {
-    const db = requireDb().withSession("first-primary");
-    const actor = await currentUser(db);
-    const env = bindings();
-    const ownerId = env.SWENETR_OWNER_USER_ID?.trim();
-    const executorId = env.SWENETR_BUDGET_SURPLUS_EXECUTOR_USER_ID?.trim();
-    const auditorId = env.SWENETR_BUDGET_SURPLUS_AUDITOR_USER_ID?.trim();
-    if (!ownerId || !executorId || !auditorId || new Set([ownerId, executorId, auditorId]).size !== 3) {
-      return { ok: false as const, reason: "forbidden" as const };
-    }
-    return auditBudgetSurplusCorrection(db, actor, auditorId, data);
-  });
+  .handler(async () => ({ ok: false as const, reason: "execution_disabled" as const }));
 
 /**
  * Owner-only, explicitly confirmed project-share policy update.
