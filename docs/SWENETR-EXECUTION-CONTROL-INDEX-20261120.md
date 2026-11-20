@@ -453,3 +453,8 @@ Added migration `0217_canonical_identity_duplicate_disposition_idempotency.sql` 
 ## 38. Duplicate-review write-path lost-ack reconciliation (2026-11-20)
 
 Hardened the duplicate candidate submission, reviewer grant/revoke, and independent adjudication APIs. Each insert now continues to exact first-primary readback after an ambiguous write acknowledgement rather than immediately reporting failure. Candidate submission verifies the canonical pair, submitter, and original reason; authorization verifies immutable event ID, actor, action, and reason; adjudication verifies immutable ID, candidate, reviewer, outcome, and rationale. Added static assertions in the corresponding tests. These remain authored tests, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending.
+
+
+## 39. Latest-adjudication disposition scope (2026-11-20)
+
+Added migration `0218_canonical_identity_disposition_latest_adjudication_scope.sql` to rebuild the duplicate case-state view so a disposition is visible only when it references the candidate's current latest adjudication. A later adjudication therefore resets the case to awaiting disposition instead of incorrectly inheriting a previous disposition. Test assertion added; NOT EXECUTED. Migration runtime NOT VERIFIED; CI pending.
