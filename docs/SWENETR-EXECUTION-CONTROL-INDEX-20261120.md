@@ -409,3 +409,8 @@ Added migration `0214_canonical_identity_reviewer_authorization.sql`, API comman
 - Adjudication outcomes and rationale are appended and read back exactly. They do not merge identities or alter product/order references.
 
 **Verification:** tests authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. Owner-admin remains a single configured authority and reviewer identities must be explicitly provisioned. G-04 remains OPEN; no merge/reassignment workflow is enabled.
+
+
+### 33.1 Referential-integrity hardening
+
+Follow-up schema hardening adds foreign-key references from duplicate-candidate submitters, adjudicators, reviewer grantees and owner-admin grant actors to `users(id)`. Reviewer grants can no longer be recorded for nonexistent account IDs, and reviewer/adjudicator evidence remains tied to actual account records. Static assertions updated; tests remain NOT EXECUTED and migration runtime remains NOT VERIFIED.
