@@ -1022,3 +1022,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Moved canonical product identity review into the product context.
 - Moved the disabled FX financial-reporting conversion guard into the FX display context.
 - Added a dedicated public-message intake API module with the existing shared request throttling.
+
+## 2026-11-20 — Budget Surplus and TAHAWY read APIs
+
+- Added dedicated API modules for Budget Surplus audit/read operations and TAHAWY aggregation ledger status.
+- Kept prior commerce API export names intact for compatibility.
