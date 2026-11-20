@@ -300,7 +300,12 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
               (SELECT id FROM canonical_product_identities WHERE canonical_key=?) AS expected_canonical_product_id,
               (SELECT verification_status FROM canonical_product_identities WHERE id=p.canonical_product_id) AS identity_verification_status
        FROM products p WHERE p.owner_id=? AND p.creation_idempotency_key=? LIMIT 1`,
-    ).bind(canonicalKey,user.id,data.idempotencyKey).first<typeof product extends infer T ? NonNullable<T> : never>();
+    ).bind(canonicalKey,user.id,data.idempotencyKey).first<{
+      id:string;owner_id:string;title:string;description:string;category:string;
+      price_minor:number;currency:string;currency_minor_digits:number;stock:number;
+      canonical_product_id:string|null;expected_canonical_product_id:string|null;
+      identity_verification_status:"unverified"|"verified"|"held"|"rejected"|null;
+    }>();
   } catch {
     return { ok: false as const, message: "تعذر تأكيد نتيجة إضافة المنتج من قاعدة البيانات الأساسية. أعد المحاولة بالمفتاح نفسه فقط." };
   }
