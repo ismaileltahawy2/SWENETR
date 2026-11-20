@@ -20,6 +20,12 @@ export type AssociationMinorRewardReplayRow = {
   matched_product_id: string;
 };
 
+export type AssociationHeldReserveReplayRow = {
+  amount_minor: number;
+  reason: string;
+  status: string;
+};
+
 /**
  * Verify that replayed Association TAHAWY, minor-unit recipients, and fractional
  * remainder records still reconcile to the immutable fulfillment allocation.
@@ -33,8 +39,13 @@ export function isAssociationRewardReplayDistributionValid(input: {
   rewardRows: readonly AssociationRewardReplayRow[];
   surplusRows: readonly AssociationSurplusReplayRow[];
   minorRewardRows: readonly AssociationMinorRewardReplayRow[];
+  heldReserveRows: readonly AssociationHeldReserveReplayRow[];
 }): boolean {
-  const { rewardRows, surplusRows, minorRewardRows } = input;
+  const { rewardRows, surplusRows, minorRewardRows, heldReserveRows } = input;
+  const validHeldReserve = heldReserveRows.length === 1
+    && heldReserveRows[0].amount_minor > 0
+    && heldReserveRows[0].reason === "held_for_review"
+    && heldReserveRows[0].status === "reserved";
   const uniqueMinorBeneficiaries = new Set(minorRewardRows.map((row) => row.merchant_id)).size === minorRewardRows.length;
   const uniqueTahawyBeneficiaries = new Set(rewardRows.map((row) => row.merchant_id)).size === rewardRows.length;
   const minorProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
@@ -57,12 +68,14 @@ export function isAssociationRewardReplayDistributionValid(input: {
     && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + input.allocationId + ":" + keySuffix;
 
   if (input.associationTahawy === 0n) {
-    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries;
+    return rewardRows.length === 0 && surplusRows.length === 0 && uniqueMinorBeneficiaries && heldReserveRows.length <= 1;
   }
 
   if (rewardRows.length === 0) {
     if (minorRewardRows.length === 0) {
-      return expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
+      if (validHeldReserve && surplusRows.length === 0) return true;
+      return heldReserveRows.length === 0
+        && expectedSurplus(input.associationTahawy, "confirmed_unearned", "association-no-eligible");
     }
     if (!uniqueMinorBeneficiaries) return false;
     const expectedBase = input.associationTahawy / BigInt(minorRewardRows.length);
@@ -70,7 +83,7 @@ export function isAssociationRewardReplayDistributionValid(input: {
       && expectedSurplus(input.associationTahawy, "fractional_settlement_remainder", "association-floor-remainder");
   }
 
-  if (!tahawyRecipientsMatchMinor) return false;
+  if (!tahawyRecipientsMatchMinor || heldReserveRows.length > 0) return false;
   const rewardCount = BigInt(rewardRows.length);
   const expectedBase = input.associationTahawy / rewardCount;
   const expectedRemainder = input.associationTahawy % rewardCount;
