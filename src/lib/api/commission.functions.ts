@@ -175,3 +175,163 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     },
   };
 });
+
+const uuid = () => crypto.randomUUID();
+
+export const createOwnerCommissionRateRestatementPreview = createServerFn({ method: "POST" }).validator(z.object({
+  allocationId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "تسجيل معاينة التسوية التاريخية متاح لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const source = await db.prepare(
+    "SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=?"
+  ).bind(data.allocationId).first<{
+    id: string;
+    order_id: string;
+    currency: string;
+    gross_minor: number;
+    commission_minor: number;
+    commission_rate_rule_version: string;
+    rule_version: string;
+    allocation_status: string;
+    order_status: string;
+  }>();
+  if (!source) return { ok: false as const, message: "سجل العمولة التاريخي غير موجود." };
+  if (source.order_status !== "fulfilled") {
+    return { ok: false as const, message: "لا يمكن تسجيل معاينة لطلب غير مكتمل؛ تم عزله للمراجعة." };
+  }
+  if (!["eligible", "held", "payable", "paid"].includes(source.allocation_status)) {
+    return { ok: false as const, message: "حالة سجل العمولة غير نهائية أو ملغاة؛ لا يمكن إنشاء معاينة له." };
+  }
+  let preview: ReturnType<typeof calculateCommissionRateRestatementPreview>;
+  try {
+    preview = calculateCommissionRateRestatementPreview({
+      allocationId: source.id,
+      orderId: source.order_id,
+      currency: source.currency,
+      grossMinor: source.gross_minor,
+      commissionMinor: source.commission_minor,
+      commissionRateRuleVersion: source.commission_rate_rule_version,
+      splitRuleVersion: source.rule_version,
+    });
+  } catch {
+    return { ok: false as const, message: "مصدر العمولة لا يطابق سجل 1% التاريخي المعتمد؛ لم تُسجل معاينة." };
+  }
+  const idempotencyKey = "commission-rate-restatement-preview:" + source.id + ":" + preview.targetRateRuleVersion;
+  const existing = await db.prepare(
+    "SELECT id,source_allocation_id,source_order_id,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor,precision_provenance FROM commission_rate_restatement_previews WHERE source_allocation_id=? AND target_rate_rule_version=?"
+  ).bind(source.id, preview.targetRateRuleVersion).first<{
+    id: string;
+    source_allocation_id: string;
+    source_order_id: string;
+    currency: string;
+    gross_minor: number;
+    source_commission_minor: number;
+    target_commission_minor: number;
+    total_delta_minor: number;
+    precision_provenance: "legacy_unknown";
+  }>();
+  if (existing) {
+    const reconciliation = await db.prepare(
+      "SELECT component_count,aggregate_source_minor,aggregate_target_minor,aggregate_delta_minor,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id=?"
+    ).bind(existing.id).first<{
+      component_count: number;
+      aggregate_source_minor: number;
+      aggregate_target_minor: number;
+      aggregate_delta_minor: number;
+      reconciliation_state: string;
+    }>();
+    if (!reconciliation || reconciliation.reconciliation_state !== "balanced") {
+      return { ok: false as const, message: "توجد معاينة سابقة غير مكتملة أو غير متوازنة؛ يلزم فحص يدوي ولا يجوز استبدالها.", previewId: existing.id };
+    }
+    return {
+      ok: true as const,
+      created: false,
+      previewId: existing.id,
+      preview,
+      reconciliation,
+      financialBoundary: {
+        previewLedgerWritesPerformed: false as const,
+        financialWritesPerformed: false as const,
+        buyerReceivableCreatedMinor: "0",
+        cashCollectedMinor: null,
+        beneficiaryPayableCreatedMinor: "0",
+        receivablePostingEnabled: false as const,
+        collectionEnabled: false as const,
+        settlementEnabled: false as const,
+      },
+    };
+  }
+
+  const previewId = uuid();
+  const statements = [
+    db.prepare(
+      "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM commission_rate_restatement_previews WHERE source_allocation_id=? AND target_rate_rule_version=?) AND NOT EXISTS (SELECT 1 FROM commission_rate_restatement_previews WHERE idempotency_key=?)"
+    ).bind(
+      previewId,source.id,source.order_id,idempotencyKey,preview.sourceRateRuleVersion,
+      preview.targetRateRuleVersion,preview.sourceSplitRuleVersion,preview.targetSplitRuleVersion,
+      source.currency,source.gross_minor,preview.sourceCommissionMinor,preview.targetCommissionMinor,
+      preview.totalDeltaMinor,source.id,preview.targetRateRuleVersion,idempotencyKey,
+    ),
+    ...preview.components.map((component) => db.prepare(
+      "INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM commission_rate_restatement_previews WHERE id=? AND idempotency_key=?)"
+    ).bind(
+      uuid(),previewId,component.componentKey,component.reconciliationRole,
+      component.sourceMinor,component.targetMinor,component.deltaMinor,previewId,idempotencyKey,
+    )),
+  ];
+  try {
+    await db.batch(statements);
+  } catch {
+    // A concurrent request may have won the unique source/target key. Reconcile below.
+  }
+  const recorded = await db.prepare(
+    "SELECT id,source_allocation_id,source_order_id,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor,precision_provenance FROM commission_rate_restatement_previews WHERE source_allocation_id=? AND target_rate_rule_version=?"
+  ).bind(source.id,preview.targetRateRuleVersion).first<{
+    id: string;
+    source_allocation_id: string;
+    source_order_id: string;
+    currency: string;
+    gross_minor: number;
+    source_commission_minor: number;
+    target_commission_minor: number;
+    total_delta_minor: number;
+    precision_provenance: "legacy_unknown";
+  }>();
+  if (!recorded) {
+    return { ok: false as const, message: "تعذر حفظ المعاينة أو تأكيدها؛ لم تُنشأ أي مستحقات أو تحصيلات." };
+  }
+  const reconciliation = await db.prepare(
+    "SELECT component_count,aggregate_source_minor,aggregate_target_minor,aggregate_delta_minor,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id=?"
+  ).bind(recorded.id).first<{
+    component_count: number;
+    aggregate_source_minor: number;
+    aggregate_target_minor: number;
+    aggregate_delta_minor: number;
+    reconciliation_state: string;
+  }>();
+  if (!reconciliation || reconciliation.reconciliation_state !== "balanced") {
+    return { ok: false as const, message: "تم العثور على سجل معاينة غير متوازن؛ تم إيقاف أي إجراء لاحق للمراجعة.", previewId: recorded.id };
+  }
+  return {
+    ok: true as const,
+    created: recorded.id === previewId,
+    previewId: recorded.id,
+    preview,
+    reconciliation,
+    financialBoundary: {
+      previewLedgerWritesPerformed: recorded.id === previewId,
+      financialWritesPerformed: false as const,
+      buyerReceivableCreatedMinor: "0",
+      cashCollectedMinor: null,
+      beneficiaryPayableCreatedMinor: "0",
+      receivablePostingEnabled: false as const,
+      collectionEnabled: false as const,
+      settlementEnabled: false as const,
+    },
+  };
+});
