@@ -16,6 +16,8 @@ function bodyOf(name: string) {
 
 test("reviewer authorization is append-only and latest action controls current authority", () => {
   expect(migration).toContain("canonical_identity_reviewer_authorization_events");
+  expect(migration).toContain("reviewer_user_id TEXT NOT NULL REFERENCES users(id)");
+  expect(migration).toContain("actor_admin_user_id TEXT NOT NULL REFERENCES users(id)");
   expect(migration).toContain("CHECK(action IN ('grant','revoke'))");
   expect(migration).toContain("CHECK(reviewer_user_id <> actor_admin_user_id)");
   expect(migration).toContain("BEFORE UPDATE");
