@@ -985,3 +985,15 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 - Read errors fail closed. Static tests authored, NOT EXECUTED.
 
 **Boundary:** inventory is not authorization to merge or delete. G-04 remains OPEN.
+
+
+## 40. Suspected duplicate identity evidence submission (2026-11-20)
+
+**Source ref:** `migrations/0212_canonical_identity_duplicate_candidate_evidence.sql`; `src/lib/api/commerce.functions.ts:submitCanonicalIdentityDuplicateCandidate`; `tests/canonical-identity-duplicate-candidate.test.ts`.
+
+- Reviewer-only, first-primary endpoint; both IDs must exist and differ.
+- Stores an immutable, deterministically ordered pair and reviewer-supplied reason; one candidate per pair.
+- Database update/delete are blocked. No product/order/identity reference or verification state is modified.
+- Existing evidence is never overwritten; the API verifies exact readback and fails closed.
+
+**Verification:** static tests authored, NOT EXECUTED. Candidate status is suspicion only, not a confirmed duplicate. No merge or reassignment operation exists. G-04 remains OPEN.
