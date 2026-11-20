@@ -6,12 +6,13 @@ const base = {
   allocationId: "allocation-replay",
   currency: "EGP",
   ruleVersion: "commission-split-v2-50-20-20-10",
-  associationTahawy: 0n,
+  associationTahawy: 11n,
 };
 
 test("accepts a replay with no Association recipients or remainder entries", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
+    associationTahawy: 0n,
     rewardRows: [],
     surplusRows: [],
     minorRewardRows: [],
