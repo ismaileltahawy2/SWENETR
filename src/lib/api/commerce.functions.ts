@@ -1790,6 +1790,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   identityId: z.string().min(1).max(120),
   status: z.enum(["verified","held","rejected"]),
   note: z.string().trim().min(5).max(500),
+  idempotencyKey: z.string().uuid(),
 })).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
   const actor = await currentUser(db);
@@ -1800,6 +1801,25 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
+
+  try {
+    const prior = await db.prepare(
+      `SELECT id,canonical_product_id,actor_user_id,new_status,note
+       FROM canonical_product_identity_events WHERE idempotency_key=?`,
+    ).bind(data.idempotencyKey).first<{
+      id:string;canonical_product_id:string;actor_user_id:string;new_status:string;note:string;
+    }>();
+    if (prior) {
+      const exact = prior.canonical_product_id === data.identityId && prior.actor_user_id === actor.id
+        && prior.new_status === data.status && prior.note === data.note;
+      return exact
+        ? { ok: true as const, eventId: prior.id, status: data.status, replayed: true as const,
+            message: "تم تأكيد إيصال المراجعة السابقة دون إنشاء مراجعة جديدة." }
+        : { ok: false as const, message: "مفتاح العملية مستخدم لمراجعة هوية مختلفة." };
+    }
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من مفتاح المراجعة؛ لا تنشئ مفتاحًا جديدًا قبل فحص سجل التدقيق." };
+  }
   const verifiedAt = data.status === "verified";
   const reviewEventId = uuid();
   let batchAcknowledged = true;
@@ -1807,8 +1827,8 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
     await db.batch([
       db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
         .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
-      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
-        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note),
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note,idempotency_key) SELECT ?,?,?,?,?,?,? WHERE changes()=1")
+        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note,data.idempotencyKey),
       // A missing audit row deliberately violates NOT NULL, keeping the state
       // transition and its independent review evidence atomic.
       db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
@@ -1819,37 +1839,38 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
     batchAcknowledged = false;
   }
 
-  let evidence: {
-    id:string; verification_status:string; verified_at:string|null;
-    matching_event_count:number;
+  let saved: {
+    id:string;canonical_product_id:string;actor_user_id:string;
+    previous_status:string;new_status:string;note:string;
   } | null;
   try {
-    evidence = await db.prepare(
-      `SELECT c.id,c.verification_status,c.verified_at,
-        (SELECT COUNT(*) FROM canonical_product_identity_events e
-         WHERE e.id=? AND e.canonical_product_id=c.id AND e.actor_user_id=?
-           AND e.previous_status=? AND e.new_status=? AND e.note=?) AS matching_event_count
-       FROM canonical_product_identities c WHERE c.id=?`,
-    ).bind(reviewEventId,actor.id,identity.verification_status,data.status,data.note,data.identityId)
-      .first<{id:string;verification_status:string;verified_at:string|null;matching_event_count:number}>();
+    saved = await db.prepare(
+      `SELECT id,canonical_product_id,actor_user_id,previous_status,new_status,note
+       FROM canonical_product_identity_events WHERE idempotency_key=?`,
+    ).bind(data.idempotencyKey).first<{
+      id:string;canonical_product_id:string;actor_user_id:string;
+      previous_status:string;new_status:string;note:string;
+    }>();
   } catch {
-    return { ok: false as const, message: "تعذر تأكيد نتيجة مراجعة الهوية من قاعدة البيانات الأساسية. لا تكرر المراجعة قبل فحص سجل التدقيق." };
+    return { ok: false as const, message: "تعذر تأكيد نتيجة مراجعة الهوية؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
   }
 
-  const exactReview = !!evidence
-    && evidence.id === data.identityId
-    && evidence.verification_status === data.status
-    && evidence.matching_event_count === 1
-    && (verifiedAt ? !!evidence.verified_at : evidence.verified_at === null);
+  const exactReview = !!saved
+    && saved.canonical_product_id === data.identityId
+    && saved.actor_user_id === actor.id
+    && saved.previous_status === identity.verification_status
+    && saved.new_status === data.status
+    && saved.note === data.note;
   if (!exactReview) {
     return { ok: false as const, message: batchAcknowledged
-      ? "لم يثبت تطابق حالة الهوية مع سجل التدقيق؛ لم يتم تأكيد المراجعة."
-      : "نتيجة المراجعة غير محسومة بعد فقدان تأكيد الكتابة؛ افحص سجل التدقيق قبل إعادة المحاولة." };
+      ? "لم يثبت حفظ حدث المراجعة بالمفتاح المطلوب."
+      : "نتيجة المراجعة غير محسومة بعد فقدان تأكيد الكتابة؛ أعد المحاولة بالمفتاح نفسه فقط." };
   }
 
-  return { ok: true as const, status: data.status, message: data.status === "verified"
-    ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
-    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." }
+  return { ok: true as const, eventId: saved.id, status: data.status, replayed: saved.id !== reviewEventId,
+    message: data.status === "verified"
+      ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
+      : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." }
 });
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
