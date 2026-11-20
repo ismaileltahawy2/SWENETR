@@ -498,6 +498,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const legacyOrderSnapshotGapPreviewId = findRpcId("getOwnerLegacyOrderCommissionSnapshotGapPreview");
   const batchRestatementPreviewId = findRpcId("getOwnerCommissionRateRestatementBatchPreview");
   const persistRestatementPreviewId = findRpcId("createOwnerCommissionRateRestatementPreview");
+  const correctionRequestId = findRpcId("requestMyBudgetSurplusCorrection");
+  const correctionApprovalId = findRpcId("approveOwnerBudgetSurplusCorrection");
+  const myCorrectionRequestsId = findRpcId("getMyBudgetSurplusCorrectionRequests");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -3549,6 +3552,138 @@ INSERT INTO orders (
   console.log("[http-rpc-security] authenticated merchant restock closed its exact stockout episode, exact replay was idempotent, altered replay was rejected, and cross-merchant restock was denied.");
 
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
+
+
+  // Budget Surplus correction API: exercise the real authenticated Worker RPC
+  // against the disposable local D1 database after the commerce fixtures exist.
+  const correctionSourceLookup = runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",configPath,"--command",
+    "SELECT 'CORRECTION_SOURCE:'||hex(id)||':'||CAST(amount_minor AS TEXT)||':END' FROM budget_surplus_entries WHERE amount_minor>=2 ORDER BY created_at,id LIMIT 1;",
+  ]);
+  const correctionSourceMatch = correctionSourceLookup.match(/CORRECTION_SOURCE:([0-9A-F]+):([0-9]+):END/);
+  if (!correctionSourceMatch) {
+    throw new Error("No positive cash Budget Surplus source of at least two minor units exists for isolated correction RPC tests: " + correctionSourceLookup);
+  }
+  const correctionSourceId = Buffer.from(correctionSourceMatch[1],"hex").toString("utf8");
+  const correctionSourceAmount = correctionSourceMatch[2];
+  const correctionRequestPayload = {
+    sourceKind:"cash_minor",
+    sourceEntryId:correctionSourceId,
+    correctionAmountText:"1",
+    requestReason:"Isolated Worker RPC correction regression",
+    idempotencyKey:"a37f3c3d-78c1-4a11-9e3f-7b6e5d4c3a21",
+  };
+  const ownerCannotRequestCorrection = await postServerFunction(
+    correctionRequestId,
+    {...correctionRequestPayload,idempotencyKey:"b48a4d4e-89d2-4b22-af40-8c7f6e5d4b32"},
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if (ownerCannotRequestCorrection.response.status>=500 || ownerCannotRequestCorrection.okValue?.s!==3) {
+    throw new Error("Configured owner was able to submit their own correction request: "+ownerCannotRequestCorrection.body.slice(0,1200));
+  }
+  const correctionRequest = await postServerFunction(
+    correctionRequestId,correctionRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if (correctionRequest.response.status>=500 || correctionRequest.okValue?.s!==2 || !correctionRequest.okValue?.v?.caseId) {
+    throw new Error("Authenticated non-owner correction request failed: "+correctionRequest.body.slice(0,1400));
+  }
+  const correctionCaseId=correctionRequest.okValue.v.caseId;
+  const correctionRequestReplay=await postServerFunction(
+    correctionRequestId,correctionRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(correctionRequestReplay.response.status>=500 || correctionRequestReplay.okValue?.s!==2
+    || correctionRequestReplay.okValue?.v?.caseId!==correctionCaseId) {
+    throw new Error("Correction request replay was not idempotent: "+correctionRequestReplay.body.slice(0,1200));
+  }
+  const correctionChangedReplay=await postServerFunction(
+    correctionRequestId,{...correctionRequestPayload,correctionAmountText:"2"},
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(correctionChangedReplay.response.status>=500 || correctionChangedReplay.okValue?.s!==3) {
+    throw new Error("Changed correction request payload reused an idempotency key: "+correctionChangedReplay.body.slice(0,1200));
+  }
+  const nonOwnerCorrectionApproval=await postServerFunction(
+    correctionApprovalId,
+    {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"c59b5e5f-90e3-4c33-b051-9d807f6e5c43",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
+    {cookie:"swenetr_session=rpc-session-merchant-b"},
+  );
+  if(nonOwnerCorrectionApproval.response.status>=500 || nonOwnerCorrectionApproval.okValue?.s!==3) {
+    throw new Error("Non-owner account was able to approve a Budget Surplus correction: "+nonOwnerCorrectionApproval.body.slice(0,1200));
+  }
+  const concurrentCorrectionApprovals=await Promise.all([
+    postServerFunction(correctionApprovalId,
+      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"d60c6f60-a1f4-4d44-c162-ae9180716d54",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
+      {cookie:"swenetr_session=rpc-session-owner-policy"}),
+    postServerFunction(correctionApprovalId,
+      {caseId:correctionCaseId,approvalReason:"Independent owner approval regression",idempotencyKey:"e71d7071-b205-4e55-d273-bf0291827e65",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"},
+      {cookie:"swenetr_session=rpc-session-owner-policy"}),
+  ]);
+  const concurrentCorrectionSuccesses=concurrentCorrectionApprovals.filter(x=>x.response.status<500 && x.okValue?.s===2).length;
+  const concurrentCorrectionDenials=concurrentCorrectionApprovals.filter(x=>x.response.status<500 && x.okValue?.s===3).length;
+  if(concurrentCorrectionSuccesses!==1 || concurrentCorrectionDenials!==1) {
+    throw new Error("Concurrent correction approvals did not converge to exactly one approval: "+concurrentCorrectionApprovals.map(x=>x.body.slice(0,700)).join(" | "));
+  }
+  const correctionLedgerState=runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",configPath,"--command",
+    "SELECT (SELECT COUNT(*) FROM budget_surplus_correction_approvals WHERE case_id='"+correctionCaseId+"')||'|'||(SELECT COUNT(*) FROM budget_surplus_correction_reversal_entries WHERE case_id='"+correctionCaseId+"')||'|'||(SELECT COUNT(*) FROM budget_surplus_correction_events WHERE case_id='"+correctionCaseId+"' AND event_type='reversed')||'|'||(SELECT CAST(amount_minor AS TEXT) FROM budget_surplus_entries WHERE id='"+correctionSourceId+"')||'|'||(SELECT amount_text FROM budget_surplus_correction_reversal_entries WHERE case_id='"+correctionCaseId+"' LIMIT 1);",
+  ]);
+  if(!correctionLedgerState.includes("1|1|1|"+correctionSourceAmount+"|1")) {
+    throw new Error("Concurrent correction approval changed the source row or produced an inconsistent reversal ledger: "+correctionLedgerState);
+  }
+
+  // Force a failure inside the atomic approval/reversal/event batch. All three
+  // writes must roll back, after which the same approval key must be retryable.
+  const rollbackRequestPayload={...correctionRequestPayload,idempotencyKey:"f82e8182-c316-4f66-e384-c01392838f76"};
+  const rollbackRequest=await postServerFunction(
+    correctionRequestId,rollbackRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(rollbackRequest.response.status>=500 || rollbackRequest.okValue?.s!==2 || !rollbackRequest.okValue?.v?.caseId) {
+    throw new Error("Could not create isolated rollback correction request: "+rollbackRequest.body.slice(0,1200));
+  }
+  const rollbackCaseId=rollbackRequest.okValue.v.caseId;
+  const rollbackApprovalPayload={caseId:rollbackCaseId,approvalReason:"Atomic rollback correction regression",idempotencyKey:"091f9293-d427-4077-f495-d124a9498f87",confirmationPhrase:"اعتماد تصحيح فائض الميزانية"};
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,"--command",
+    "CREATE TRIGGER rpc_force_budget_surplus_correction_rollback BEFORE INSERT ON budget_surplus_correction_reversal_entries WHEN NEW.case_id='"+rollbackCaseId+"' BEGIN SELECT RAISE(ABORT,'forced isolated correction rollback'); END;"]);
+  const forcedCorrectionFailure=await postServerFunction(
+    correctionApprovalId,rollbackApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(forcedCorrectionFailure.response.status>=500 || forcedCorrectionFailure.okValue?.s!==3) {
+    throw new Error("Forced correction batch failure was not returned as a controlled denial: "+forcedCorrectionFailure.body.slice(0,1200));
+  }
+  const correctionRollbackState=runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",configPath,"--command",
+    "SELECT (SELECT COUNT(*) FROM budget_surplus_correction_approvals WHERE case_id='"+rollbackCaseId+"')||'|'||(SELECT COUNT(*) FROM budget_surplus_correction_reversal_entries WHERE case_id='"+rollbackCaseId+"')||'|'||(SELECT COUNT(*) FROM budget_surplus_correction_events WHERE case_id='"+rollbackCaseId+"' AND event_type IN ('approved','reversed'));",
+  ]);
+  if(!correctionRollbackState.includes("0|0|0")) {
+    throw new Error("Failed correction batch left partial approval/reversal/terminal evidence: "+correctionRollbackState);
+  }
+  runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",configPath,"--command",
+    "DROP TRIGGER rpc_force_budget_surplus_correction_rollback;"]);
+  const correctionRollbackRetry=await postServerFunction(
+    correctionApprovalId,rollbackApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(correctionRollbackRetry.response.status>=500 || correctionRollbackRetry.okValue?.s!==2) {
+    throw new Error("Correction approval did not recover after confirmed atomic rollback: "+correctionRollbackRetry.body.slice(0,1200));
+  }
+  const requesterCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-a"});
+  const crossAccountCorrectionStatus=await getServerFunction(myCorrectionRequestsId,{cookie:"swenetr_session=rpc-session-merchant-b"});
+  if(requesterCorrectionStatus.response.status>=500 || requesterCorrectionStatus.okValue?.s!==2
+    || !Array.isArray(requesterCorrectionStatus.okValue?.v?.requests)
+    || requesterCorrectionStatus.okValue.v.requests.length!==2
+    || crossAccountCorrectionStatus.response.status>=500 || crossAccountCorrectionStatus.okValue?.s!==2
+    || !Array.isArray(crossAccountCorrectionStatus.okValue?.v?.requests)
+    || crossAccountCorrectionStatus.okValue.v.requests.length!==0) {
+    throw new Error("Correction request status was not scoped to the authenticated requester: "+requesterCorrectionStatus.body.slice(0,1000)+" | "+crossAccountCorrectionStatus.body.slice(0,1000));
+  }
+  console.log("[http-rpc-security] Budget Surplus correction RPC passed non-owner intake, owner/non-owner authorization, request replay/conflict, concurrent single-winner approval, immutable source preservation, atomic batch rollback/retry, and requester-scoped status checks.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
