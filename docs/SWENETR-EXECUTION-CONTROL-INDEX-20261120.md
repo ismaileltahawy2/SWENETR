@@ -303,3 +303,17 @@ Additional source trace confirms the current merchant product lifecycle is incom
 **Decision boundary:** do not add restore or destructive cleanup yet. Restore must explicitly define whether stock, status, canonical identity verification, active stockout routes and order history can be reinstated. Product edits must preserve existing order price/currency/precision snapshots and cannot rewrite historical order facts.
 
 **State:** delete path SOURCE-INSPECTED; update/restore path NOT LOCATED in the inspected API module; retention and restoration invariants NOT DESIGNED/VERIFIED. G-04 remains OPEN.
+
+
+## 25. G-04 merchant product editing — current-offer update with immutable order history (2026-11-20)
+
+Added `updateMerchantProduct` as a merchant-owned, first-primary write path:
+- The command accepts only product ID, title, description, category and positive EGP price. It does not accept owner, currency, currency precision, canonical identity, stock, status or deletion fields.
+- The UPDATE is scoped to the authenticated merchant and excludes soft-deleted products. Currency and precision remain the existing EGP snapshot; stock continues to be changed only through the inventory authority.
+- The handler reads the product back from first-primary and reports success only when owner, active record state, requested content, exact minor-unit price, EGP code and two-digit precision match.
+- An ambiguous write is reconciled by exact readback. An unavailable or mismatching readback returns a controlled non-success response.
+- Existing order commercial facts remain protected by migrations 0062/0098 and product/order currency precision by 0184. The edit changes only the current product offer; it does not update historical orders.
+
+A static regression test asserts owner scoping, allowed columns and exclusion of currency/precision, canonical identity, stock and deletion mutations. Test authored but NOT EXECUTED.
+
+**Remaining G-04:** no restore operation is introduced; soft-delete retention, canonical identity orphan/review/merge lifecycle and full DB failure-injection tests remain open. G-04 remains OPEN.
