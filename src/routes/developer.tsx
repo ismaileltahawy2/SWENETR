@@ -84,6 +84,7 @@ function DeveloperBudgetSurplusPage() {
   const [tahawyApprovalReasons, setTahawyApprovalReasons] = useState<Record<string,string>>({});
   const [tahawyApprovalConfirmations, setTahawyApprovalConfirmations] = useState<Record<string,string>>({});
   const [tahawyApprovalKeys, setTahawyApprovalKeys] = useState<Record<string,string>>({});
+  const [tahawyApprovalNeedsRefresh, setTahawyApprovalNeedsRefresh] = useState<Record<string,boolean>>({});
   const [tahawyApprovalBusy, setTahawyApprovalBusy] = useState<string | null>(null);
   const [tahawyApprovalFeedback, setTahawyApprovalFeedback] = useState<string | null>(null);
 
@@ -111,7 +112,9 @@ function DeveloperBudgetSurplusPage() {
     if (tahawyCompensationRefreshing) return;
     setTahawyCompensationRefreshing(true);
     try {
-      setTahawyCompensationQueue(await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } }));
+      const response = await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } });
+      setTahawyCompensationQueue(response);
+      if (response.ok) setTahawyApprovalNeedsRefresh({});
     } catch {
       setTahawyCompensationQueue(null);
     } finally {
@@ -160,10 +163,13 @@ function DeveloperBudgetSurplusPage() {
       );
       await refreshTahawyCompensationQueue();
     } catch {
-      // Keep the idempotency key and drafts when the response is ambiguous.
-      setTahawyApprovalFeedback("تعذر إثبات نتيجة الاعتماد. احتفظنا بمفتاح التكرار؛ حدّث القائمة قبل أي محاولة جديدة.");
+      // Keep the idempotency key and drafts; require a successful fresh read before retry.
+      setTahawyApprovalNeedsRefresh((current) => ({ ...current, [caseId]: true }));
+      setTahawyApprovalFeedback("تعذر إثبات نتيجة الاعتماد. احتفظنا بمفتاح التكرار والنص؛ حدّث القائمة وتحقق من حالة الطلب قبل إعادة المحاولة.");
       try {
-        setTahawyCompensationQueue(await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } }));
+        const refreshed = await getOwnerTahawyAggregationCompensationQueue({ data: { limit: 50 } });
+        setTahawyCompensationQueue(refreshed);
+        if (refreshed.ok) setTahawyApprovalNeedsRefresh({});
       } catch {
         setTahawyCompensationQueue(null);
       }
@@ -570,14 +576,18 @@ function DeveloperBudgetSurplusPage() {
                     onChange={(event) => setTahawyApprovalConfirmations((current) => ({ ...current, [item.id]: event.currentTarget.value }))}
                   />
                   <button type="button" className="sw-nav-cta"
-                    disabled={tahawyApprovalBusy !== null
+                    disabled={tahawyApprovalBusy !== null || tahawyApprovalNeedsRefresh[item.id] === true
                       || (tahawyApprovalReasons[item.id] ?? "").trim().length < 10
                       || (tahawyApprovalConfirmations[item.id] ?? "").trim() !== "اعتماد تعويض تجميع الطحاوي"}
                     onClick={() => void approveTahawyCompensation(item.id)}>
                     {tahawyApprovalBusy === item.id ? "جارٍ التحقق من الاعتماد…" : "اعتماد مستقل وتسجيل القيد العكسي"}
                   </button>
                   {tahawyApprovalKeys[item.id] ? (
-                    <small>نتيجة المحاولة السابقة غير محسومة؛ أُبقي مفتاح التكرار والنص كما هما. حدّث القائمة قبل أي إجراء آخر.</small>
+                    <small>
+                      {tahawyApprovalNeedsRefresh[item.id]
+                        ? "نتيجة المحاولة السابقة غير محسومة؛ أُبقي مفتاح التكرار والنص كما هما. يجب نجاح تحديث القائمة قبل إعادة المحاولة."
+                        : "تم الإبقاء على مفتاح التكرار نفسه؛ أي إعادة محاولة ستستخدم السبب والمفتاح نفسيهما."}
+                    </small>
                   ) : null}
                 </div>
               </article>
