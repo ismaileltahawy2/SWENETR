@@ -1253,18 +1253,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 
 
 /** Legacy compatibility endpoint: FX is display-only, not a financial reporting conversion. */
-export const createOrderReportingConversion = createServerFn({ method: "POST" }).validator(z.object({
-  orderId: z.string().trim().min(1).max(120),
-  rateSnapshotId: z.string().trim().min(1).max(120),
-})).handler(async () => {
-  return {
-    ok: false as const,
-    message: "تحويلات أسعار الصرف للتقارير المالية متوقفة؛ أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط.",
-  };
-});
-
-/** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
-export { reviewCanonicalProductIdentity } from "./product.functions";
+export { createOrderReportingConversion } from "./fx-display.functions";
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
   const ip = requestIp();
