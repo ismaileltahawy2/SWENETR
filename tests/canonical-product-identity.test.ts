@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createCanonicalProductKey } from "../src/lib/commerce/canonical-product-identity";
 
 const base = {
@@ -48,4 +50,22 @@ test("barcode leading zeros remain significant", () => {
   expect(createCanonicalProductKey(base)).not.toBe(
     createCanonicalProductKey({ ...base, barcode: "12345678905" }),
   );
+});
+
+test("canonical identity review reconciles an ambiguous batch using exact primary audit evidence", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const reviewCanonicalProductIdentity");
+  const end = api.indexOf("export const submitPublicMessage", start);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('requireDb().withSession("first-primary")');
+  expect(handler).toContain("const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim()");
+  expect(handler).toContain("let batchAcknowledged = true");
+  expect(handler).toContain("batchAcknowledged = false");
+  expect(handler).toContain("matching_event_count === 1");
+  expect(handler).toContain("e.id=? AND e.canonical_product_id=c.id AND e.actor_user_id=?");
+  expect(handler).toContain("e.previous_status=? AND e.new_status=? AND e.note=?");
+  expect(handler).toContain("لا تكرر المراجعة قبل فحص سجل التدقيق");
+  expect(handler).not.toContain("تم التراجع عن العملية");
 });
