@@ -1084,3 +1084,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 ## 2026-11-20 — TAHAWY aggregation-choice bounded context
 
 - Moved the account-scoped TAHAWY aggregation-choice command into the TAHAWY API module while preserving the commerce compatibility export and its held-entitlement/idempotency safeguards. Source-level checks passed; runtime verification remains pending.
+
+
+## 2026-11-20 — TAHAWY compensation workflow bounded context
+
+- Consolidated compensation request and owner approval endpoints with their shared evidence loader in the TAHAWY API module. Legacy exports remain; linked reversal and return-entry safeguards are unchanged. Source checks passed; runtime validation remains pending.
