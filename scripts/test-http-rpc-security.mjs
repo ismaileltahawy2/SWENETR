@@ -2713,12 +2713,45 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Concurrent cancellation/fulfillment returned an unexpected HTTP/RPC result: " + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
   }
   const winners = terminalResults.filter((result) => result.okValue?.s === 2).length;
-  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race')||'|'||(SELECT stock FROM products WHERE id='rpc-product-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-race') AS state FROM orders WHERE id='rpc-order-race';"]);
+  const raceStateQuery = "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race')||'|'||(SELECT stock FROM products WHERE id='rpc-product-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race')||'|'||COALESCE((SELECT commission_minor||':'||project_share_minor||':'||referral_tree_share_minor||':'||transaction_referral_share_minor||':'||association_pool_minor FROM commission_allocations WHERE order_id='rpc-order-race' LIMIT 1),'none')||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-race')||'|'||(SELECT COALESCE(SUM(cr.amount_minor),0) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-race')||'|'||COALESCE((SELECT MAX(cr.reason) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-race'),'none')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM association_pool_rewards WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM association_reward_tahawy WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race' AND component_key='project')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race' AND component_key='referral_tree')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race' AND component_key='transaction_referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race' AND component_key='association')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race' AND (status<>'held' OR idempotency_key NOT LIKE 'commission:%')) AS state FROM orders o WHERE id='rpc-order-race';";
+  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
   const cancelWon = raceState.includes("cancelled|1|5|0|0|0");
   const fulfillWon = raceState.includes("fulfilled|1|4|1|4|");
   if (winners !== 1 || (!cancelWon && !fulfillWon)) {
     throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
+  const raceSnapshot = raceState.match(/(?:cancelled|fulfilled)\\|[^\\r\\n]+/)?.[0];
+  if (!raceSnapshot) throw new Error("Could not parse the persisted cancellation/fulfillment race snapshot: " + raceState);
+  const terminalRaceRetry = cancelWon
+    ? await postServerFunction(id, { orderId: "rpc-order-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" })
+    : await postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  const expectedRaceRetryStatus = cancelWon ? 3 : 2;
+  if (terminalRaceRetry.response.status >= 500 || !(terminalRaceRetry.okValue?.t === 2 && terminalRaceRetry.okValue?.s === expectedRaceRetryStatus)) {
+    throw new Error("Terminal replay after cancellation/fulfillment race did not follow the expected idempotency contract: "
+      + JSON.stringify({ cancelWon, status: terminalRaceRetry.response.status, body: terminalRaceRetry.body.slice(0, 900), ok: terminalRaceRetry.okValue }));
+  }
+  const raceStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", raceStateQuery]);
+  const raceSnapshotAfterRetry = raceStateAfterRetry.match(/(?:cancelled|fulfilled)\\|[^\\r\\n]+/)?.[0];
+  if (!raceSnapshotAfterRetry || raceSnapshotAfterRetry !== raceSnapshot) {
+    throw new Error("Cancellation/fulfillment retry changed terminal, inventory, commission, reserve, accrual, referral, Association, or Budget Surplus facts: before="
+      + raceSnapshot + "; after=" + raceSnapshotAfterRetry + "; raw=" + raceStateAfterRetry);
+  }
+  const raceFields = raceSnapshot.split("|");
+  if (cancelWon) {
+    if (raceFields[0] !== "cancelled" || raceFields[1] !== "1" || raceFields[2] !== "5"
+      || raceFields.slice(3).some((value, index) => index !== 2 && value !== "0" && value !== "none")) {
+      throw new Error("Cancellation winner unexpectedly retained financial allocation/reserve/reward facts: " + raceSnapshot);
+    }
+  } else {
+    const componentCounts = raceFields.slice(21, 25).map((value) => Number.parseInt(value, 10));
+    if (raceFields[0] !== "fulfilled" || raceFields[1] !== "1" || raceFields[2] !== "4"
+      || raceFields[3] !== "1" || raceFields[4] !== "4" || raceFields[9] !== "1"
+      || componentCounts.length !== 4 || componentCounts.some((count) => count !== 1)
+      || raceFields[25] !== "0") {
+      throw new Error("Fulfillment winner did not preserve exactly one allocation/event and one valid accrual per commission component: " + raceSnapshot);
+    }
+  }
+  console.log("[http-rpc-security] cancellation/fulfillment terminal replay preserved the original order, stock, allocation, accrual, reserve, reward and surplus snapshot.");
   console.log("[http-rpc-security] cancellation/fulfillment race passed with one consistent terminal result: " + raceState.trim());
 
   // Acceptance and cancellation may both commit only as the valid ordered
