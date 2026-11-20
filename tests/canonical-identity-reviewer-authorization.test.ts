@@ -49,3 +49,18 @@ test("adjudication endpoint checks candidate ownership and active reviewer grant
   expect(handler).toContain("canonical_product_identity_duplicate_adjudications");
   expect(handler).not.toMatch(/\b(?:UPDATE|DELETE)\s+(?:products|orders|canonical_product_identities)\b/i);
 });
+
+test("reviewer grant/revoke insert acknowledgement is reconciled by immutable event ID", () => {
+  const handler = bodyOf("setCanonicalIdentityReviewerAuthorization");
+  expect(handler).toContain("Verify by immutable event ID");
+  expect(handler).toContain("WHERE id=?");
+  expect(handler).toContain("saved.actor_admin_user_id !== actor.id");
+  expect(handler).toContain("saved.reason !== data.reason");
+});
+
+test("adjudication ambiguous insert acknowledgement is reconciled by immutable ID", () => {
+  const handler = bodyOf("adjudicateCanonicalProductIdentityDuplicate");
+  expect(handler).toContain("Resolve ambiguous acknowledgements");
+  expect(handler).toContain("WHERE id=?");
+  expect(handler).toContain("saved.rationale !== data.rationale");
+});
