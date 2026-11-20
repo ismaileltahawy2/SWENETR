@@ -7,6 +7,8 @@ function buildPlan(input: {
   eligibleMerchantIds: string[];
   rewards?: Array<{ merchantId: string; amountMinor: number }>;
   identityNeedsReview?: boolean;
+  identityVerificationStatus?: string | null;
+  identityVerifiedAt?: string | null;
   missingProductMerchantIds?: string[];
 }) {
   const prepared: Array<{ sql: string; values: unknown[] }> = [];
@@ -38,6 +40,8 @@ function buildPlan(input: {
     rewards: input.rewards ?? [],
     matchedProductByMerchant,
     identityNeedsReview: input.identityNeedsReview ?? false,
+    identityVerificationStatus: input.identityVerificationStatus ?? (input.identityNeedsReview ? "unverified" : "verified"),
+    identityVerifiedAt: input.identityVerifiedAt ?? (input.identityNeedsReview ? null : "2026-10-25T00:00:00Z"),
     createId: () => "generated-" + (++id),
   });
   return { plan, prepared };
@@ -136,11 +140,13 @@ test("records a zero-value review marker when TAHAWY is positive but the minor p
     eligibleMerchantIds: [],
     identityNeedsReview: true,
   });
-  const reserve = prepared.find((statement) => statement.sql.includes("INSERT INTO commission_reserves"));
-  expect(reserve?.values).toContain(0);
-  expect(reserve?.values).toContain("allocation-association-plan");
+  const reviewHold = prepared.find((statement) => statement.sql.includes("INSERT INTO association_tahawy_review_holds"));
+  expect(reviewHold?.values).toContain("unverified");
+  expect(reviewHold?.values).toContain("allocation-association-plan");
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO commission_reserves"))).toBe(false);
   expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
   expect(plan.associationRemainderTahawy).toBe(0n);
+  expect(plan.expectedAssociationReviewHoldCount).toBe(1);
 });
 
 test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical identity needs review", () => {
