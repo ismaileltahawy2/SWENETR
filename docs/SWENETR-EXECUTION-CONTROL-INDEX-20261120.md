@@ -250,3 +250,15 @@ The command ownership matrix section 29 now records the 0209/0210 migration sour
 - Correction worklist/execution/audit RPCs remain deliberately fail-closed. Do not substitute ordinary user identities for dedicated accounting executor/auditor principals.
 
 **State:** source/migration trace ADVANCED; migration replay, test execution, balance-reader integration and exact-head CI NOT VERIFIED. No financial correction execution or AI task execution is enabled.
+
+## 21. G-05 acceptance recovery — source implementation recorded (2026-11-20)
+
+The acceptance lost-acknowledgement gap identified in section 28 was addressed in source:
+- Acceptance replay now requires exactly one `accepted` audit event bound to the authenticated owning merchant.
+- The handler reads from the first-primary session and reconciles an ambiguous D1 batch rejection before returning success.
+- A concurrent state change with zero affected rows is reconciled by the same exact evidence predicate; duplicate acceptance events are not created.
+- Regression cases were added for commit-then-lost-ack, pre-commit failure, unavailable readback and incomplete/foreign/duplicate evidence.
+
+Migration crosswalk: baseline 0002 constrains the status vocabulary but does not itself enforce the transition graph or audit-event cardinality. Stock restoration is a direct product stock update in the cancellation batch; a dedicated stock movement audit and DB-level order transition graph remain open. Migration 0116 is a route-recipient role guard, not an order lifecycle trigger.
+
+**Verification:** source changes committed; tests authored but not run. Typecheck/build/D1 replay and exact-head CI remain unverified. G-05 remains OPEN.
