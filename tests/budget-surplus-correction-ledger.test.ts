@@ -509,3 +509,58 @@ test("executor and auditor identities must be separate from every prior correcti
     db.close();
   }
 });
+
+
+test("an exception audit remains immutable and a later independent re-audit controls the effective balance", async () => {
+  const db = createDatabase();
+  try {
+    const adapter = d1Adapter(db);
+    const request = await requestBudgetSurplusCorrection(adapter,
+      { id: "correction-requester", role: "merchant" }, requestInput);
+    expect(request.ok).toBe(true);
+    if (!request.ok) throw new Error("expected request");
+    await decideBudgetSurplusCorrection(adapter,
+      { id: "correction-owner", role: "merchant" }, "correction-owner", {
+        requestId: request.requestId,
+        decision: "approved",
+        decisionReason: "Reviewed source and evidence; approve the linked correction request.",
+        idempotencyKey: "budget-surplus-approval-re-audit",
+      });
+    const executed = await executeBudgetSurplusCorrection(adapter,
+      { id: "correction-executor", role: "merchant" }, "correction-executor",
+      request.requestId, "budget-surplus-execution-re-audit");
+    expect(executed.ok).toBe(true);
+    if (!executed.ok) throw new Error("expected execution");
+
+    const exception = await auditBudgetSurplusCorrection(adapter,
+      { id: "correction-auditor", role: "merchant" }, "correction-auditor", {
+        correctionEntryId: executed.correctionEntryId,
+        decision: "exception",
+        auditReason: "Supporting evidence is incomplete; retain the original balance.",
+        idempotencyKey: "budget-surplus-audit-exception",
+      });
+    expect(exception).toMatchObject({ ok: true, repeated: false, decision: "exception" });
+    expect(db.query("SELECT SUM(signed_amount_minor) AS balance FROM budget_surplus_effective_entries").get())
+      .toEqual({ balance: 400 });
+
+    const verified = await auditBudgetSurplusCorrection(adapter,
+      { id: "correction-auditor", role: "merchant" }, "correction-auditor", {
+        correctionEntryId: executed.correctionEntryId,
+        decision: "verified",
+        auditReason: "Additional evidence received and independently reconciled.",
+        idempotencyKey: "budget-surplus-audit-verified",
+      });
+    expect(verified).toMatchObject({ ok: true, repeated: false, decision: "verified" });
+    expect(db.query("SELECT audit_sequence,decision FROM budget_surplus_correction_audits ORDER BY audit_sequence")
+      .all()).toEqual([
+        { audit_sequence: 1, decision: "exception" },
+        { audit_sequence: 2, decision: "verified" },
+      ]);
+    expect(db.query("SELECT SUM(signed_amount_minor) AS balance FROM budget_surplus_effective_entries").get())
+      .toEqual({ balance: 0 });
+    expect(() => db.query("UPDATE budget_surplus_correction_audits SET decision='verified' WHERE audit_sequence=1").run())
+      .toThrow(/immutable/);
+  } finally {
+    db.close();
+  }
+});
