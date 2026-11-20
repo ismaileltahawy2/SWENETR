@@ -378,3 +378,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - The loader only prepares evidence and a guard statement; execution remains in the coordinator's existing single atomic D1 batch. The coordinator retains the customer-identity gate and fail-closed response.
 - Removed the now-unused direct horizontal-evidence function import from the API coordinator.
 - Source-level extraction only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 39. Referral V3 fulfillment preflight and source-pool preparation extraction — 2026-11-20
+
+- Added `src/lib/commerce/referral-v3-fulfillment-allocation-preparer.ts` to own the V3-only preflight gate and fulfillment-time source-pool preservation.
+- Preserved the activation condition (feature enabled and at least one positive minor-unit or TAHAWY referral source pool), customer-identity requirement, preflight loader inputs, fail-closed error messages, and all three authoritative-completeness checks.
+- Preserved the original behavior of retaining the base vertical and horizontal source pools in the fulfillment allocation while V3 evidence-driven transfers remain a settlement responsibility.
+- The coordinator still owns the feature-flag read, V2 evidence preparation, subsequent fulfillment plan, statement ordering, and the single atomic D1 batch. No database writes moved into the new helper.
+- No commission percentages, referral weighting, eligibility thresholds, settlement, reserve, or payout policy changed. This extraction has source-level verification only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
