@@ -109,6 +109,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   if (![input.settlementId, input.preparedByUserId, input.enrollmentId, input.evidenceSnapshotId, input.reserveId, input.allocationId, input.orderId]
     .every(clean) || !/^[A-Z]{3}$/.test(input.currency)
     || !/^[0-9a-f]{64}$/.test(input.evidenceSnapshotSha256)
+    || input.settlementId !== `referral-v3-settlement:${input.allocationId}`
     || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
     || input.minorPlan.ruleVersion !== input.policyVersion
     || input.tahawyPlan.ruleVersion !== input.policyVersion
