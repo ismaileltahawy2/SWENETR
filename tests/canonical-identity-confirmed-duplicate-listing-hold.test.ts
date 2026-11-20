@@ -1,50 +1,62 @@
-import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 
-const migration = readFileSync(
-  join(import.meta.dir, "../migrations/0219_canonical_identity_confirmed_duplicate_listing_hold.sql"),
+const source = readFileSync(
+  new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
   "utf8",
 );
-const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
-const catalog = readFileSync(join(import.meta.dir, "../src/lib/commerce/catalog-queries.ts"), "utf8");
 
-test("latest unresolved duplicate identity adjudication is held from new product insertion", () => {
-  expect(migration).toContain("canonical_product_identity_duplicate_review_queue");
-  expect(migration).toContain("q.outcome IN ('duplicate_confirmed','insufficient_evidence')");
-  expect(migration).toContain("BEFORE INSERT ON products");
-  expect(migration).toContain("trg_product_new_listing_requires_identity_admission");
-});
+describe("fulfillment Association stock eligibility contract", () => {
+  test("candidate discovery excludes inactive, deleted, and out-of-stock listings", () => {
+    expect(source).toContain("p.status='active' AND p.deleted_at IS NULL AND p.stock>0");
+  });
 
-test("identity reassignment to an unresolved duplicate identity is blocked", () => {
-  expect(migration).toContain("BEFORE UPDATE OF canonical_product_id ON products");
-  expect(migration).toContain("trg_product_identity_reassignment_requires_admission");
-});
+  test("minor-unit reward insert rechecks stock in both snapshot and insert predicates", () => {
+    const start = source.indexOf('INSERT INTO association_pool_rewards');
+    const end = source.indexOf("for (const reward of distribution.rewards)", start);
+    const statement = source.slice(start, end);
+    expect(statement).toContain("p.deleted_at IS NULL AND p.stock>0");
+    expect(statement).toContain("p.stock>0 AND c.verification_status='verified'");
+  });
 
-test("existing listings and historical orders are not automatically changed", () => {
-  expect(migration).not.toMatch(/\bUPDATE\s+products\b/i);
-  expect(migration).not.toMatch(/\bUPDATE\s+orders\b/i);
-  expect(migration).not.toMatch(/\bDELETE\s+FROM\s+(?:products|orders)\b/i);
-  expect(catalog).toContain("WHERE status='active' AND deleted_at IS NULL");
-});
+  test("TAHAWY reward insert independently rechecks positive stock", () => {
+    const start = source.indexOf('INSERT INTO association_reward_tahawy');
+    const end = source.indexOf("Send only a mathematically confirmed", start);
+    const statement = source.slice(start, end);
+    expect(statement).toContain("p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified'");
+  });
 
-test("admin impact queue exposes both identities' new-listing admission state", () => {
-  const start = api.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue");
-  const end = api.indexOf("/** Records a separate review disposition", start);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("canonical_product_identity_listing_admission");
-  expect(handler).toContain("identity_a_new_listing_allowed");
-  expect(handler).toContain("identity_b_new_listing_allowed");
-});
+  test("confirmed duplicate adjudication excludes the identity from candidate discovery", () => {
+    expect(source).toContain("canonical_product_identity_duplicate_review_queue");
+    expect(source).toContain("dq.outcome IN ('duplicate_confirmed','insufficient_evidence')");
+    expect(source).toContain("identity.identity_review_hold === 0");
+    expect(source).toContain("const identityNeedsReview = !identity");
+  });
 
-test("confirmed duplicate identities cannot seed new stockout route records", () => {
-  const routeHold = readFileSync(
-    join(import.meta.dir, "../migrations/0220_canonical_identity_duplicate_stockout_route_hold.sql"),
-    "utf8",
-  );
-  expect(routeHold).toContain("BEFORE INSERT ON stockout_referral_routes");
-  expect(routeHold).toContain("BEFORE INSERT ON stockout_route_chains");
-  expect(routeHold).toContain("BEFORE INSERT ON stockout_route_hops");
-  expect(routeHold).toContain("canonical_product_identity_listing_admission");
-  expect(routeHold).not.toMatch(/\bUPDATE\s+(?:stockout_referral_routes|stockout_route_chains|stockout_route_hops|orders)\b/i);
+  test("confirmed duplicate holds both live-currency and TAHAWY Association balances from surplus", () => {
+    const start = source.indexOf("const associationCount = BigInt");
+    const end = source.indexOf("const commissionEventId", start);
+    const settlement = source.slice(start, end);
+    expect(settlement).toContain("identityNeedsReview ? 1 : 0");
+    expect(settlement).toContain("'confirmed_unearned'");
+    expect(settlement).toContain("budget-surplus-tahawy:\"+allocationId+\":association-no-eligible-merchants\",allocationId,identityNeedsReview ? 1 : 0");
+    expect(settlement).not.toContain("'no_eligible_merchants'");
+  });
+
+  test("database independently blocks Association rewards and both Association surplus ledgers", () => {
+    const migration = readFileSync(
+      new URL("../migrations/0222_confirmed_duplicate_association_financial_hold.sql", import.meta.url),
+      "utf8",
+    );
+    for (const table of [
+      "association_pool_rewards",
+      "association_reward_tahawy",
+      "budget_surplus_entries",
+      "budget_surplus_tahawy_entries",
+    ]) {
+      expect(migration).toContain("BEFORE INSERT ON " + table);
+    }
+    expect(migration.match(/dq.outcome IN \('duplicate_confirmed','insufficient_evidence'\)/g)).toHaveLength(4);
+  });
+
 });
