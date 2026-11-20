@@ -43,4 +43,5 @@ test("loads Association held-for-review reserve evidence alongside the three rep
     status: "reserved",
   }]);
   expect(queries.some((sql) => sql.includes("bucket_key='association'"))).toBe(true);
+  expect(queries.some((sql) => sql.includes("eligibility_snapshot"))).toBe(true);
 });
