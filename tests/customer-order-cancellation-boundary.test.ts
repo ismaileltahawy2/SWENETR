@@ -47,6 +47,9 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("cancelled|4|1|cancelled|1");
     expect(harness).toContain("duplicateJourneyCancellation");
     expect(harness).toContain("duplicate retry was denied");
+    expect(harness).toContain("fulfilledRouteCancellation");
+    expect(harness).toContain("fulfilled|1|3|0|0|0");
+    expect(harness).toContain("post-fulfillment routed cancellation was rejected");
   });
 
   test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
