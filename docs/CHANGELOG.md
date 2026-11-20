@@ -880,3 +880,10 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Confirmed from migrations 0068 and 0069 that TAHAWY surplus source facts and Association TAHAWY reward amount/allocation facts reject updates and deletes. Migration 0080 additionally locks reversed Association reward terminal status.
 - Confirmed the insert-time canonical guards in migration 0261 are paired with immutable source facts; no update bypass was found.
 - No new code change was required. Runtime verification remains pending.
+
+
+## 2026-11-20 — Exact Budget Surplus reversal linkage in requester status
+
+- Hardened requester idempotency replay and read-only status so `reversed` requires both the terminal event actor to match the independent approver and the reversal row to match the complete approved source snapshot and amount.
+- Added disposable Worker/RPC regression coverage that corrupts the reversal amount and requires replay/status to remain `approved` with no reversal identifier.
+- Source changes are committed; the Worker/RPC harness and Bun/D1 runtime remain unexecuted. No runtime pass is claimed.
