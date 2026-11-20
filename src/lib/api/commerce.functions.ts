@@ -3483,13 +3483,13 @@ export const getCanonicalIdentityAssociationLedgerEvidence = createServerFn({ me
             if (row.amount_minor === null || !Number.isSafeInteger(row.amount_minor)) throw new Error("Unsafe Association ledger amount");
             item.liveConsumed += BigInt(String(row.amount_minor));
           } else if (row.ledger_entry_type === "tahawy_pool_snapshot") {
-            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY pool snapshot");
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY pool snapshot");
             item.tahawyPool = BigInt(row.amount_tahawy);
           } else if (row.ledger_entry_type === "tahawy_component_accrual") {
-            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY component accrual");
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY component accrual");
             item.pairedTahawyAccrual = BigInt(row.amount_tahawy);
           } else if (["tahawy_reward", "tahawy_surplus"].includes(row.ledger_entry_type)) {
-            if (row.amount_tahawy === null || !/^\\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY ledger amount");
+            if (row.amount_tahawy === null || !/^\d+$/.test(row.amount_tahawy)) throw new Error("Invalid TAHAWY ledger amount");
             item.tahawyConsumed += BigInt(row.amount_tahawy);
           }
         }
