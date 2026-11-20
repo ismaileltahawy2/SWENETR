@@ -1069,3 +1069,8 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Moved the read-only historical commission restatement batch preview into `commission.functions.ts`; retained the legacy `commerce.functions.ts` export.
 - Preserved eligibility/quarantine checks and the no-write financial boundary. Status: CODED / NOT TESTED.
+
+## 2026-11-20 — Commission restatement preview creation API extraction
+
+- Moved owner-only historical commission preview creation into `commission.functions.ts`, retaining the legacy `commerce.functions.ts` export.
+- Preserved idempotent preview evidence recording and reconciliation checks; no receivable, collection, payable, or settlement is enabled. Status: CODED / NOT TESTED.
