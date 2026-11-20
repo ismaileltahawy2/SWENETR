@@ -927,6 +927,21 @@ test("confirmed duplicate adjudication blocks new Association rewards and surplu
     .toThrow();
   db.query("UPDATE canonical_product_identities SET verification_status='verified' WHERE id='assoc-dup-a'").run();
 
+  // A later independent not_duplicate adjudication reopens new Association writes,
+  // but only while the canonical identity remains verified.
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='assoc-dup-allocation' AND bucket_key='association'").get())
+    .toEqual({ count: 1 });
+  db.query(
+    "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,'EGP','commission-split-v2-50-20-20-10','held',?)",
+  ).run("assoc-dup-released-tahawy-reward", "assoc-dup-allocation", "assoc-dup-order", "assoc-dup-merchant-two", "assoc-dup-product-two", "1", "{\\\"identity\\\":\\\"assoc-dup-a\\\"}");
+  db.query(
+    "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'association',?,'EGP','no_eligible_merchants',?)",
+  ).run("assoc-dup-released-live-surplus", "assoc-dup-allocation", 5, "assoc-dup:released-association-live-surplus");
+  expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy WHERE id='assoc-dup-released-tahawy-reward'").get())
+    .toEqual({ count: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='assoc-dup-released-live-surplus'").get())
+    .toEqual({ count: 1 });
+
   db.query(
     "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,'association','1','EGP','confirmed_unearned',?)",
   ).run("assoc-dup-released-tahawy-surplus", "assoc-dup-allocation", "assoc-dup:released-association-tahawy-surplus");
