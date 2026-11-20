@@ -3430,7 +3430,7 @@ export const adjudicateCanonicalProductIdentityDuplicate = createServerFn({ meth
       }
       return { ok: true as const, adjudicationId: saved.id, outcome: data.outcome, replayed: false as const };
     } catch {
-      return { ok: false as const, message: "تعذر حفظ أو تأكيد قرار التحكيم من قاعدة البيانات الأساسية." };
+      return { ok: false as const, message: "تعذر تأكيد قرار التحكيم؛ استخدم مفتاح العملية نفسه عند إعادة المحاولة." };
     }
   });
 
