@@ -1140,3 +1140,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 - Corrected the cashless compensation evidence object so settlement, hold, and hold-line are separate sibling sections; the owner queue now explicitly revalidates hold and hold-line IDs and displays both source mechanisms and exact hold identities.
 
 - Latest focused source-contract verification after snapshot-shape, hold-identity, and retry-gate changes: 12/12 checks passed. Isolated SQLite trigger logic remains 10/10 cases passed; no Bun runtime, full migration-chain, typecheck, lint, or CI pass is claimed.
+
+- Owner review completeness: expose and revalidate the exact reserve ID, show the claim entry and source IDs, separate cash and TAHAWY mechanisms, and label cashless claims as having no cash counterpart.
