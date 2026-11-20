@@ -1168,3 +1168,5 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 
 - Legacy TAHAWY-only claim conflict preservation: migration 0265 now prevents deletion or reclassification of a referral reserve when a pre-existing TAHAWY-only claim exists for the same allocation. The diagnostic view therefore cannot be made to hide such a conflict through reserve lifecycle mutation. Regression definitions added; Bun/full migration-chain execution remains pending.
+
+- Cashless parity lifecycle correction: migration 0265 now applies reserve conflict guards and diagnostic reporting only to unreversed TAHAWY-only claims. Reversed claims remain in the immutable audit ledger but no longer block legitimate reserve operations. Regression definitions added for both active and reversed claim states; Bun/full-chain runtime remains pending.
