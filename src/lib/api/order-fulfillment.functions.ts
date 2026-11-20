@@ -12,6 +12,7 @@ import { isAssociationRewardReplayDistributionValid } from "../commerce/associat
 import { loadAssociationRewardReplayRows } from "../commerce/association-reward-replay-reader";
 import { loadFulfilledOrderReplayIntegrity } from "../commerce/fulfilled-order-replay-integrity-reader";
 import { loadReferralV3ReplayEnrollment } from "../commerce/referral-v3-replay-enrollment-reader";
+import { loadReferralV3ReplayEvidenceSnapshots } from "../commerce/referral-v3-replay-evidence-reader";
 import { buildCommissionComponentAccrualStatements } from "../commerce/commission-component-accrual-writer";
 import { buildHorizontalEligibilityDecisionStatements } from "../commerce/horizontal-eligibility-decision-writer";
 import { buildAssociationRewardStatementPlan } from "../commerce/association-reward-statement-plan";
@@ -703,11 +704,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             || replayAllocation.transaction_referral_share_tahawy !== v3Pools.transactionReferralShareTahawy) {
             return { ok:false as const, message:"لقطة مصادر V3 لا تطابق توزيع العمولة الأصلي؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
           }
-          const evidenceSnapshots = await db.prepare(
-            "SELECT id FROM commission_referral_v3_evidence_snapshots WHERE enrollment_id=? AND allocation_id=? AND order_id=? LIMIT 2",
-          ).bind("referral-v3-enrollment:" + replayAllocation.id, replayAllocation.id, order.id)
-            .all<{id:string}>();
-          const evidenceRows = evidenceSnapshots.results ?? [];
+          const evidenceRows = await loadReferralV3ReplayEvidenceSnapshots(db as never, replayAllocation.id, order.id);
           if (evidenceRows.length !== 1 || evidenceRows[0]?.id !== "referral-v3-evidence:" + replayAllocation.id) {
             return { ok:false as const, message:"دليل التسوية المحفوظ لمسار V3 غير مكتمل؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
           }
