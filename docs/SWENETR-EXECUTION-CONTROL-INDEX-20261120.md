@@ -426,3 +426,15 @@ Added migration `0215_canonical_identity_duplicate_impact_inventory.sql`, API `g
 - Summary counts pending, confirmed, rejected, and insufficient-evidence cases.
 
 **Boundary:** this is impact assessment only. A confirmed duplicate does not merge or redirect identities; no product/order/route/commission snapshot is rewritten. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
+
+
+## 35. Duplicate case disposition governance (2026-11-20)
+
+Added `migrations/0216_canonical_identity_duplicate_disposition_governance.sql`, API `recordCanonicalIdentityDuplicateDisposition`, and `tests/canonical-identity-duplicate-disposition.test.ts`.
+- A disposition is a separate append-only record after an adjudication: `close_no_change`, `request_more_evidence`, or `requires_separate_migration`.
+- The disposition reviewer must be active and distinct from both the original submitter and the adjudicator.
+- Database guard requires the exact latest adjudication for that candidate. A separate-migration referral is allowed only after `duplicate_confirmed`.
+- API verifies the exact first-primary readback, including after an ambiguous insert acknowledgement.
+- Case-state view exposes the latest disposition; it does not execute it.
+
+**Hard boundary:** no identity merge, canonical-key rewrite, product/order reassignment, route rewrite, commission rewrite, or historical snapshot mutation. A migration referral is only a governance hand-off requiring a separately reviewed migration. Test authored, NOT EXECUTED; migration runtime NOT VERIFIED; CI pending. G-04 remains OPEN.
