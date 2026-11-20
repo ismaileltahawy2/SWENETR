@@ -979,3 +979,11 @@ Add subsequent entries newest-first, with date, decision, affected bounded conte
 
 - Began bounded-context decomposition in code by extracting shared server identity/session primitives into `src/lib/server/identity-context.server.ts` and routing commerce API access through that module. This is a structural refactor only; no business-policy or financial behavior was intentionally changed.
 - Verification status: coded, not yet runtime-tested. See `EXECUTION-REGISTER.md` and `ARCHITECTURE-EXECUTION-ORDER.md`.
+
+## 2026-11-20 — Identity and product/store boundaries
+
+- Added server-side identity/session and request-security modules.
+- Moved login/logout/current-account server functions into the identity API module while preserving commerce-module exports for existing route imports.
+- Moved public product listing, merchant product creation, and merchant product soft deletion into the product API module while preserving compatibility exports.
+- Registration remains in the façade until referral ancestry writes are moved behind a dedicated referral-domain command; restock remains until inventory extraction.
+- Verification: source-level only; runtime and CI remain unverified.
