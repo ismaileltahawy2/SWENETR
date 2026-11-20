@@ -215,3 +215,11 @@ test("TAHAWY Association and paired component ledgers reject unreviewed reversal
   expect(guards.match(/WHEN NEW\.status = 'reversed'/g)?.length).toBe(3);
   expect(guards).toContain("AND OLD.status IS NOT NEW.status");
 });
+
+
+test("TAHAWY decimal validation uses a digit-only regex before BigInt parsing", () => {
+  const start = source.indexOf("export const getCanonicalIdentityAssociationLedgerEvidence");
+  const end = source.indexOf("export const getCanonicalProductIdentityDuplicateImpactQueue", start);
+  const endpoint = source.slice(start, end);
+  expect(endpoint).toContain("!/^\\\\d+$/.test(row.amount_tahawy)");
+});
