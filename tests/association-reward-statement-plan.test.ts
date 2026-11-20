@@ -129,6 +129,20 @@ test("records only the exact floor-division remainder when each eligible merchan
 });
 
 
+test("records a zero-value review marker when TAHAWY is positive but the minor pool is zero", () => {
+  const { plan, prepared } = buildPlan({
+    associationPoolMinor: 0,
+    associationPoolTahawy: 250000n,
+    eligibleMerchantIds: [],
+    identityNeedsReview: true,
+  });
+  const reserve = prepared.find((statement) => statement.sql.includes("INSERT INTO commission_reserves"));
+  expect(reserve?.values).toContain(0);
+  expect(reserve?.values).toContain("allocation-association-plan");
+  expect(prepared.some((statement) => statement.sql.includes("INSERT INTO budget_surplus_tahawy_entries"))).toBe(false);
+  expect(plan.associationRemainderTahawy).toBe(0n);
+});
+
 test("keeps the TAHAWY pool out of confirmed-unearned surplus while canonical identity needs review", () => {
   const { plan, prepared } = buildPlan({
     associationPoolMinor: 25,
