@@ -229,6 +229,22 @@ test("rejects a positive no-recipient Association pool when its TAHAWY surplus e
   })).toBe(false);
 });
 
+test("accepts a full fractional remainder when the TAHAWY share has no minor-unit recipients", () => {
+  expect(isAssociationRewardReplayDistributionValid({
+    ...base,
+    associationPoolMinor: 0,
+    associationTahawy: 1n,
+    rewardRows: [],
+    surplusRows: [{
+      amount_tahawy: "1",
+      currency: "EGP",
+      reason: "fractional_settlement_remainder",
+      idempotency_key: "budget-surplus-tahawy:allocation-replay:association-floor-remainder",
+    }],
+    minorRewardRows: [],
+  })).toBe(true);
+});
+
 test("rejects a minor-only fractional replay that names the seller as a beneficiary", () => {
   expect(isAssociationRewardReplayDistributionValid({
     ...base,
