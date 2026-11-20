@@ -38,11 +38,11 @@ import { REFERRAL_CHANNEL_RULE_VERSION_V1, REFERRAL_CHANNEL_RULE_VERSION_V2, REF
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "../commerce/horizontal-referral-eligibility";
 
 import { loadReferralV2VerticalEvidenceSnapshot } from "../commerce/referral-v2-vertical-evidence";
-import { buildReferralV2FulfillmentEvidencePlan } from "../commerce/referral-v2-fulfillment-evidence-plan";
+import { loadReferralV2FulfillmentEvidence } from "../commerce/referral-v2-fulfillment-evidence-loader";
 
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveAndValidateReferralV3ReplayAllocation } from "../commerce/referral-v3-replay-allocation";
-import { resolveHorizontalReferralEligibilityEvidence, type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
+import { type HorizontalReferralEligibilityDecision } from "../commerce/horizontal-referral-eligibility-evidence";
 import { loadOrderReferralChannelAvailability } from "../commerce/order-referral-channel-availability-loader";
 import { loadVerifiedReferralV3RoleAncestry } from "../commerce/referral-v3-role-ancestry-loader";
 import { cancelMerchantOrderAtomically } from "./order-cancellation.functions";
@@ -250,22 +250,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!order.customer_user_id) {
           return { ok:false as const, message:"لا يمكن تثبيت لقطة الإحالة الرأسية لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
         }
-        const [merchantPath, customerPath] = await Promise.all([
-          loadVerifiedReferralV3RoleAncestry(db, order.id, user.id, "merchant", "accepted"),
-          loadVerifiedReferralV3RoleAncestry(db, order.id, order.customer_user_id, "customer", "accepted"),
-        ]);
-        referralV2FulfillmentEvidence = await buildReferralV2FulfillmentEvidencePlan({
-          db: db as never,
-          orderId: order.id,
-          allocationId,
-          merchantId: user.id,
-          customerId: order.customer_user_id,
-          actorId: user.id,
-          treeRuleVersion: order.referral_tree_rule_version,
-          distributionPolicyVersion: REFERRAL_DISTRIBUTION_POLICY_V2,
-          merchantPath,
-          customerPath,
-        });
+        referralV2FulfillmentEvidence = await loadReferralV2FulfillmentEvidence(
+          db, {
+            orderId: order.id,
+            allocationId,
+            merchantId: user.id,
+            customerId: order.customer_user_id,
+            actorId: user.id,
+            treeRuleVersion: order.referral_tree_rule_version,
+          },
+        );
         if (!referralV2FulfillmentEvidence) {
           return { ok:false as const, message:"تعذر تثبيت أدلة مساري الإحالة الرأسية وحارس ثباتها وقت إتمام الطلب؛ أوقفنا العملية دون إنشاء قيود مالية." };
         }
