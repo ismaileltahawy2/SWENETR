@@ -1792,6 +1792,8 @@ export const getBudgetSurplusCorrectionWorklist = createServerFn({ method: "GET"
             au.audit_sequence,au.auditor_user_id,au.decision AS audit_decision,
             au.audit_reason,au.created_at AS audited_at
      FROM budget_surplus_correction_requests r
+     JOIN commission_allocations ca ON ca.id=r.allocation_id
+     JOIN orders o ON o.id=ca.order_id
      LEFT JOIN budget_surplus_correction_approvals a ON a.request_id=r.id
      LEFT JOIN budget_surplus_correction_entries c ON c.request_id=r.id
      LEFT JOIN budget_surplus_correction_audits au ON au.correction_entry_id=c.id
