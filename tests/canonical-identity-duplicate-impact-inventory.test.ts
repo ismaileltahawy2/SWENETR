@@ -93,3 +93,32 @@ test("financial impact labels overlapping identity cases to prevent cross-case d
   expect(handler).toContain("identity_a_new_listing_allowed:number|null");
   expect(handler).toContain("identity_b_new_listing_allowed:number|null");
 });
+
+
+test("Association impact exposes allocation-grain evidence without mixing live minor units and exact TAHAWY", () => {
+  const evidence = readFileSync(
+    join(import.meta.dir, "../migrations/0225_association_allocation_grain_ledger_evidence.sql"),
+    "utf8",
+  );
+  expect(evidence).toContain("canonical_product_identity_association_ledger_evidence");
+  for (const entryType of [
+    "live_pool",
+    "live_reward",
+    "live_reserve",
+    "live_surplus",
+    "tahawy_pool",
+    "tahawy_reward",
+    "tahawy_surplus",
+  ]) {
+    expect(evidence).toContain(`'${entryType}'`);
+  }
+  expect(evidence).toContain("UNION ALL");
+  expect(evidence).toContain("amount_tahawy");
+  expect(evidence).toContain("association_share_tahawy");
+  expect(evidence).toContain("latest_outcome");
+  expect(evidence).not.toMatch(/SUM\\s*\\(|CAST\\s*\\(|REAL/i);
+  expect(evidence).toContain("LEFT JOIN canonical_product_identity_duplicate_review_queue");
+  expect(evidence).toContain("r.bucket_key='association'");
+  expect(evidence).toContain("b.bucket_key='association'");
+  expect(evidence).toContain("b.component_key='association'");
+});
