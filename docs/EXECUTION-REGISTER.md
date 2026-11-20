@@ -7512,3 +7512,10 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - [x] Added a regression proving legacy snapshots without matching minor-unit evidence are rejected while exact paired historical rows remain verifiable.
 - [ ] Await focused Bun and full CI results.
 - **Status:** CODED / RUNTIME NOT VERIFIED. Historical ledger rows were not rewritten.
+
+## 2026-11-20 — Association verified-at database boundary
+
+- [x] Added migration `0267_association_reward_verified_timestamp_guard.sql` so direct writes to either Association ledger cannot rely on a `verified` status without a nonblank verification timestamp.
+- [x] Added SQLite regressions for both minor-unit and TAHAWY reward tables with `verified_at=NULL`.
+- [ ] Run the new migrations and focused Bun/SQLite suite; CI is pending.
+- **Status:** CODED / RUNTIME NOT VERIFIED. No production migration was applied.
