@@ -1,13 +1,7 @@
 import { loadReferralV3FulfillmentPreflights } from "./referral-v3-fulfillment-batch-plan";
+import { buildCommissionFulfillmentPlan } from "./commission-fulfillment-plan";
 
-type FulfillmentAllocation = {
-  referralTreeShareMinor: number;
-  transactionReferralShareMinor: number;
-};
-type FulfillmentTahawyAllocation = {
-  referralTreeTahawy: bigint;
-  transactionReferralTahawy: bigint;
-};
+type FulfillmentPlan = ReturnType<typeof buildCommissionFulfillmentPlan>;
 
 export async function prepareReferralV3FulfillmentAllocation(input: {
   db: never;
@@ -15,12 +9,12 @@ export async function prepareReferralV3FulfillmentAllocation(input: {
   orderId: string;
   merchantId: string;
   customerId: string | null;
-  allocation: FulfillmentAllocation;
-  baseAllocation: FulfillmentAllocation;
-  tahawyAllocation: FulfillmentTahawyAllocation;
-  baseTahawyAllocation: FulfillmentTahawyAllocation;
+  allocation: FulfillmentPlan["allocation"];
+  baseAllocation: FulfillmentPlan["baseAllocation"];
+  tahawyAllocation: FulfillmentPlan["tahawyAllocation"];
+  baseTahawyAllocation: FulfillmentPlan["baseTahawyAllocation"];
 }): Promise<
-  | { ok: true; allocation: FulfillmentAllocation; tahawyAllocation: FulfillmentTahawyAllocation }
+  | { ok: true; allocation: FulfillmentPlan["allocation"]; tahawyAllocation: FulfillmentPlan["tahawyAllocation"] }
   | { ok: false; message: string }
 > {
   const hasReferralShare = input.allocation.referralTreeShareMinor
