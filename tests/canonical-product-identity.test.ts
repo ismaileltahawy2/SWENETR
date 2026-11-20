@@ -98,6 +98,10 @@ test("merchant product creation retries reuse one exact payload key and cannot c
     join(import.meta.dir, "../migrations/0231_product_creation_idempotency.sql"),
     "utf8",
   );
+  const payloadMigration = readFileSync(
+    join(import.meta.dir, "../migrations/0232_product_creation_payload_fingerprint.sql"),
+    "utf8",
+  );
   const start = api.indexOf("export const createProduct = createServerFn");
   const end = api.indexOf("export const updateMerchantProduct", start);
   const handler = api.slice(start, end);
@@ -106,6 +110,8 @@ test("merchant product creation retries reuse one exact payload key and cannot c
   expect(migration).toContain("creation_idempotency_key TEXT");
   expect(migration).toContain("ON products(owner_id,creation_idempotency_key)");
   expect(migration).toContain("WHERE creation_idempotency_key IS NOT NULL");
+  expect(payloadMigration).toContain("ALTER TABLE products");
+  expect(payloadMigration).toContain("creation_payload_hash TEXT");
   expect(handler).toContain("idempotencyKey: z.string().uuid()");
   expect(handler).toContain("WHERE p.owner_id=? AND p.creation_idempotency_key=?");
   expect(handler).toContain("creation_idempotency_key)");
