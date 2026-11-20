@@ -46,5 +46,5 @@ LEFT JOIN canonical_product_identity_duplicate_adjudications a
   ON a.id=(
     SELECT x.id FROM canonical_product_identity_duplicate_adjudications x
     WHERE x.candidate_id=c.id
-    ORDER BY x.created_at DESC,x.id DESC LIMIT 1
+    ORDER BY x.rowid DESC LIMIT 1
   );
