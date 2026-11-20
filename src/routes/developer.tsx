@@ -350,7 +350,7 @@ function DeveloperBudgetSurplusPage() {
                 <article key={request.id} className="sw-owner-module">
                   <h3>طلب {request.id}</h3>
                   <p>القيد الأصلي: <code>{request.original_entry_id}</code></p>
-                  <p>المبلغ الكامل: {formatBudgetSurplusMinor(request.amount_minor, request.currency, result.entries.find((entry) => entry.id === request.original_entry_id)?.currency_minor_digits)}</p>
+                  <p>المبلغ الكامل: {formatBudgetSurplusMinor(request.amount_minor, request.currency, request.currency_minor_digits)}</p>
                   <p>مقدم الطلب: <code>{request.requester_user_id}</code> · الحالة: <strong>{request.status}</strong></p>
                   <p>السبب: {request.reason_code} — {request.reason_text}</p>
                   {request.approval_id && <p>قرار المالك: {request.approval_decision} · <code>{request.approver_user_id}</code> · {request.decision_reason}</p>}
