@@ -50,6 +50,10 @@ describe("order cancellation authority and inventory boundary", () => {
     expect(harness).toContain("fulfilledRouteCancellation");
     expect(harness).toContain("fulfilled|1|3|0|0|0");
     expect(harness).toContain("post-fulfillment routed cancellation was rejected");
+    expect(harness).toContain("rpc-order-accept-cancel-race");
+    expect(harness).toContain("acceptanceCancellationAttempts");
+    expect(harness).toContain("expectedAcceptedEvents");
+    expect(harness).toContain("pending -> [accepted ->] cancelled ordering");
   });
 
   test("customer order history and detail remain read-only; no customer cancel command is exposed", () => {
