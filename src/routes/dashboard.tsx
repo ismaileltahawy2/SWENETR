@@ -79,6 +79,8 @@ function DashboardPage() {
   const referralIdempotencyKeys = useRef(new Map<string, string>());
   const restockIdempotencyKeys = useRef(new Map<string, string>());
   const productCreationIdempotencyKeys = useRef(new Map<string, string>());
+  const productUpdateIdempotencyKeys = useRef(new Map<string, string>());
+  const productDeleteIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -224,41 +226,73 @@ function DashboardPage() {
       setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
       return;
     }
+    const payload = {
+      productId,
+      title: String(form.get("title") || ""),
+      description: String(form.get("description") || ""),
+      category: String(form.get("category") || ""),
+      price,
+    };
+    const signature = JSON.stringify(payload);
+    const storageKey = `sw-enetr:product-update:${signature}`;
+    let idempotencyKey = productUpdateIdempotencyKeys.current.get(signature);
+    if (!idempotencyKey) {
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      productUpdateIdempotencyKeys.current.set(signature,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
+    }
     setBusy(true);
     setMessage("");
     try {
-      const result = await updateMerchantProduct({
-        data: {
-          productId,
-          title: String(form.get("title") || ""),
-          description: String(form.get("description") || ""),
-          category: String(form.get("category") || ""),
-          price,
-        },
-      });
+      const result = await updateMerchantProduct({ data: { ...payload,idempotencyKey } });
       if (result.ok) {
+        productUpdateIdempotencyKeys.current.delete(signature);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
         setEditingProductId(null);
-        setMessage("تم تحديث بيانات العرض. الطلبات السابقة تحتفظ بأسعارها وبيانات عملتها الأصلية.");
+        setMessage(result.replayed
+          ? "تم تأكيد التعديل السابق دون تكرار العملية."
+          : "تم تحديث بيانات العرض. الطلبات السابقة تحتفظ بأسعارها وبيانات عملتها الأصلية.");
         await refresh();
       } else {
         setMessage(result.message);
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر تأكيد تعديل المنتج.");
+      setMessage(err instanceof Error ? err.message : "تعذر تأكيد تعديل المنتج. أعد المحاولة بالبيانات نفسها.");
     } finally {
       setBusy(false);
     }
   }
   async function removeProduct(id: string, title: string) {
     if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
+    const storageKey = `sw-enetr:product-delete:${id}`;
+    let idempotencyKey = productDeleteIdempotencyKeys.current.get(id);
+    if (!idempotencyKey) {
+      try {
+        const saved = window.sessionStorage.getItem(storageKey);
+        if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved)) idempotencyKey = saved;
+      } catch { /* retain in-memory retry protection */ }
+      idempotencyKey ??= crypto.randomUUID();
+      productDeleteIdempotencyKeys.current.set(id,idempotencyKey);
+      try { window.sessionStorage.setItem(storageKey,idempotencyKey); } catch { /* memory fallback */ }
+    }
     setBusy(true);
     setMessage("");
     try {
-      const r = await deleteMerchantProduct({ data: { productId: id } });
-      setMessage(r.ok ? "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض." : r.message);
-      if (r.ok) await refresh();
+      const r = await deleteMerchantProduct({ data: { productId:id,idempotencyKey } });
+      if (r.ok) {
+        productDeleteIdempotencyKeys.current.delete(id);
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* stale key is harmless */ }
+        setMessage(r.replayed
+          ? "تم تأكيد الحذف السابق دون تكرار العملية."
+          : "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض.");
+        await refresh();
+      } else setMessage(r.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج.");
+      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج. أعد المحاولة للعملية نفسها.");
     } finally {
       setBusy(false);
     }
