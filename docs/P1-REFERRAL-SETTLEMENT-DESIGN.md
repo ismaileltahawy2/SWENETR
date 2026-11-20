@@ -996,3 +996,7 @@ Regression tests cover payload binding, owner-to-orchestrator propagation, persi
 ## 55. Canonical V3 settlement identity guard (2026-11-20)
 
 A consistency defect was found between the V3 payload builder and persistence writer: the builder could emit a caller-supplied settlement ID that did not equal the allocation-derived idempotency key, leaving the writer to reject the otherwise generated payload. The builder now fails at construction unless the settlement ID is exactly `referral-v3-settlement:<allocationId>`. Writer and payload fixtures now use the same deterministic identity, including transfer keys. This prevents malformed plans from progressing to persistence and makes the mismatch visible at the earliest boundary.
+
+## 56. V3 / legacy settlement dispatch isolation (2026-11-20)
+
+The owner-only legacy `materializeOwnerReferralEntitlements` endpoint now checks V3 enrollment cardinality before building any legacy materialization. Duplicate/ambiguous enrollment fails closed; one V3 enrollment returns `v3_settlement_requires_v3_endpoint`. This makes the separate V3 endpoint the only supported plan-preparation path for enrolled allocations and avoids relying solely on downstream legacy-writer SQL triggers to reject a mismatched policy. A source-boundary test pins the guard before the legacy writer call.
