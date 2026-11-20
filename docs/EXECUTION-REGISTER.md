@@ -7107,3 +7107,12 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Isolated Python SQLite predicate check verified that once a malformed legacy TAHAWY source exists, both subsequent valid surplus inserts and valid Association reward inserts fail closed. This is an isolated guard-predicate check; full migration 0261 and D1 runtime remain pending.
 
 - Additional migration references: `0260_budget_surplus_source_no_replace_guards.sql` — `b73179035f087b192daf6659652d5f94bb6275f9`; `0261_tahawy_surplus_canonical_pool_amounts.sql` — `9dbe11a5497dbccfb0178b7629d42a9b039e281d` (follow-up scope correction `d033d0b8e97d473faf7f996daaf6ac4257f13e2b)). The current focused correction migration test inventory is 15 authored cases plus 4 net calculator cases; execution remains pending.
+
+## 2026-11-20 — Architecture implementation started
+
+- Owner direction: stop extending review-only cycles and proceed with actual target-architecture implementation.
+- Implemented first bounded-context foundation on `fix/commission-reserve-terminal-states`: added `src/lib/server/identity-context.server.ts` to own shared server identity/session primitives (`PublicUser`, session-cookie read/write, D1 binding access, authenticated current-user resolution).
+- Updated `src/lib/api/commerce.functions.ts` to import the shared context instead of defining those primitives locally. Existing call sites were retained (44 `requireDb` references and 35 `currentUser` references in the source snapshot before extraction).
+- Commits: `943395a8e83f079235ec42fedca95a1e51f6640f` (new server context), `6c76838a9173d275074a4446026256b928a6a84c` (commerce API integration).
+- Classification: **CODED / NOT TESTED**. No claim of TypeScript, Bun, Worker, D1, or browser verification. No database, customer, financial, or production state changed.
+- Next implementation slice: identity API operations, keeping registration/referral ancestry writes behind an explicit referral-domain command; then product/store and inventory service boundaries.
