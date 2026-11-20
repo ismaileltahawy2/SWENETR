@@ -7246,3 +7246,11 @@ The evidence table is a database guardrail, not proof that a verifier is trustwo
 - Moved the owner-only, read-only `getOwnerCommissionRateRestatementBatchPreview` endpoint into `src/lib/api/commission.functions.ts`.
 - Preserved pagination bounds, legacy 1% source-version filtering, fulfilled-order and finalized-allocation gates, source-snapshot quarantine, preview calculation, currency-context summary, and explicit no-write/no-receivable/no-collection/no-settlement boundary.
 - Preserved the `commerce.functions.ts` compatibility export. No historical allocation or commission policy was modified.
+
+## 2026-11-20 — Commission restatement preview creation API extraction
+
+- Status: CODED / NOT TESTED.
+- Moved the owner-only `createOwnerCommissionRateRestatementPreview` endpoint into `src/lib/api/commission.functions.ts`.
+- Preserved source allocation lookup, fulfilled-order and finalized-allocation gates, the legacy 1% source snapshot validator, and idempotent source/target preview identity.
+- Preserved the preview record and component evidence batch plus post-write reconciliation verification; this is an audit-preview write only, not a financial posting.
+- Kept buyer receivable creation, cash collection, beneficiary payable creation, and settlement explicitly disabled. Retained the legacy `commerce.functions.ts` export and removed the moved calculator/summary imports from the façade.
