@@ -2,7 +2,7 @@
 
 **Decision:** Owner-approved on 2026-11-19  
 **Implementation checkpoint:** 2026-11-20  
-**Status:** Schema and database guards authored; server workflows and read-model integration not yet implemented or verified  
+**Status:** Schema, database guards and owner read-model integration authored; request/approval/execution/audit server workflows and UI integration remain unimplemented or unverified  
 **Branch:** `feat/budget-surplus-linked-corrections-20261120`
 
 ## 1. Approved policy
@@ -40,7 +40,7 @@ The database cannot resolve deployment bindings. Before any approval endpoint is
 
 ## 4. Read-model integration still required
 
-The current `getOwnerBudgetSurplusLedger` reads raw `budget_surplus_entries` and its gross totals. It has not yet been changed to read `budget_surplus_effective_entries`. Until that integration is complete, the current UI must not present gross totals as correction-adjusted balances. The API should expose original entries, correction links, approval status, audit status, gross, verified reversals and net totals distinctly. TAHAWY Budget Surplus remains a separate ledger and must not be mixed into this fiat correction view.
+The `getOwnerBudgetSurplusLedger` server read now exposes correction links and the request/approval/execution/audit chain. Its totals query reads `budget_surplus_effective_entries` and returns net, gross and verified-reversal amounts separately. This is API-layer integration only; the owner UI still needs to render the added correction data and must not label gross amounts as net. TAHAWY Budget Surplus remains a separate ledger and is not mixed into this fiat correction view.
 
 ## 5. Acceptance matrix
 
@@ -59,4 +59,4 @@ The current `getOwnerBudgetSurplusLedger` reads raw `budget_surplus_entries` and
 
 ## 6. Explicit non-authorization
 
-This branch adds schema and tests only. It does not add server request/approval/execution endpoints, does not alter the existing Budget Surplus API or UI totals, and does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
+This branch adds schema, tests and owner read-model exposure. It does not add server request/approval/execution/audit endpoints or UI controls, and it does not enable correction execution, payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
