@@ -91,3 +91,19 @@ test("owner compensation approval requires a reason and typed confirmation and b
   expect(handler).toContain("completed.approval_reason===data.approvalReason");
   expect(handler).toContain("completed.evidence_snapshot_sha256===existingApproval.evidence_snapshot_sha256");
 });
+
+const aggregationChoiceSource = await Bun.file(
+  new URL("../src/lib/api/tahawy.functions.ts", import.meta.url),
+).text();
+
+test("TAHAWY-only aggregation choice excludes allocations with a referral cash reserve", () => {
+  const start = aggregationChoiceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = aggregationChoiceSource.indexOf("type TahawyV3CompensationSource", start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  const handler = aggregationChoiceSource.slice(start, end);
+  expect(handler).toContain("commission_referral_v3_tahawy_only_settlement_lines");
+  expect(handler).toContain("NOT EXISTS (");
+  expect(handler).toContain("SELECT 1 FROM commission_reserves cr");
+  expect(handler).toContain("cr.allocation_id=s.allocation_id AND cr.bucket_key='referral'");
+});
