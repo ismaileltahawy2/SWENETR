@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
+import { cookieValue, currentUser, requireDb, setSessionCookie, type PublicUser } from "../server/identity-context.server";
 import { digestKey, incrementRateLimit, passwordHash, requestIp } from "../server/request-security.server";
 
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
@@ -32,7 +32,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
 });
 
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
-  const token = (await import("../server/identity-context.server")).cookieValue();
+  const token = cookieValue();
   if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
   setSessionCookie("", 0);
   return { ok: true };
