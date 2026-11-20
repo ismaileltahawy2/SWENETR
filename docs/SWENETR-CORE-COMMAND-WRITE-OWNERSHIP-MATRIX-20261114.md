@@ -775,3 +775,31 @@ Helper trace now covers the referral reserve's source, merchant-only ancestry, r
 **G-04 initial source trace:** public catalog, merchant inventory, create/restock/soft-delete and canonical identity source inspected. **Not closed:** trigger/migration crosswalk, product identity review lifecycle, failed-create orphan handling, restore/retention, price/currency snapshot update policy, and inventory-vs-product physical ownership decision.
 
 **G-05 initial source trace:** order placement and reservation path source-inspected. **Not closed:** full status transition helper/trigger map, cancellation/fulfillment cross-domain evidence, contact-data access purpose/retention, and migration/replay/concurrency tests. No tests or runtime acceptance are claimed.
+
+## 28. G-05 order lifecycle transitions — accept, cancel, fulfill and held settlement (2026-11-20)
+
+**Source ref:** PR #78 head `1a2e537499435313fd7619257d9b9c687771878e`; `src/lib/api/commerce.functions.ts`, `fulfillment-batch-recovery.ts`, `order-placement-idempotency.ts`, and `referral-settlement-writer.ts`. This is a source trace, not runtime acceptance.
+
+### 28.1 State transition authority
+
+| Transition | Preconditions and writer | Durable evidence / recovery | Residual risk |
+|---|---|---|---|
+| pending → accepted | Authenticated merchant session; order must belong to that merchant and still be `pending`. Conditional status update is followed by one `accepted` event. A sentinel insert forces batch failure unless exactly one event by the same actor and the expected state exist. | D1 batch groups state and event writes. | The catch path returns a rollback-style failure without primary readback. A lost acknowledgement after commit is therefore not distinguished from a pre-commit failure. Acceptance needs the same ambiguous-commit reconciliation discipline used by cancellation and fulfillment. |
+| pending/accepted → cancelled | Authenticated owning merchant; only `pending` or `accepted` can be cancelled. Referral commission status is cancelled when a referral code exists. Stock is restored from the persisted order quantity only after the order update succeeds; one cancellation event is inserted and a sentinel enforces exact state/event/actor evidence. | Prior cancellation replay requires status `cancelled`, exactly one cancellation event and exact actor ownership. `executeD1BatchWithReadback` reconciles the first-primary state after an ambiguous batch result; it does not blindly restore stock twice. | The stock mutation is a direct `products.stock` update, not a restock event. Its relationship to stock constraints/triggers and inventory audit policy still needs migration-level review. |
+| accepted → fulfilled | Authenticated owning merchant; fulfillment rejects every state except `accepted`. It derives the commission basis, currency and precision from the stored order snapshot; computes the approved 2.5% commission and four component shares; inserts one allocation before the conditional status update. | The same batch creates four held component-accrual rows and route-fulfillment evidence where applicable. Sentinel/readback logic checks allocation, transition, event, route and accounting conservation. On ambiguous acknowledgement, `executeFulfillmentBatchWithRecovery` reads complete evidence on the primary and retries only held referral settlement when required. | The exact migration/trigger constraints governing legal state edges, allocation uniqueness and stock/order consistency are not yet cross-walked. No payout is performed. |
+
+### 28.2 Fulfillment accounting and replay boundary
+
+- The handler calculates commission from the persisted `commission_basis_minor` and stored currency precision; client input contains only order ID and requested state.
+- One allocation is keyed to the order and captures gross basis, commission amount/rate version, currency, component split and TAHAWY rule snapshot. Four component accruals are expected: project, referral tree, transaction referral and Association; all are created as `held`.
+- Referral and Association destinations are checked for exact minor-unit conservation against their allocation shares. Stockout route intents and immutable route snapshots require corresponding fulfillment evidence bound to the same order/allocation and terminal merchant/product.
+- A repeated fulfilled request is not accepted from the order status alone. It requires one matching commission event, four matching component accruals, conserved referral and Association destinations, and complete route evidence where a route was recorded.
+- Referral settlement is a separate held-ledger operation. Its writer derives attribution from the fulfilled order and reserve, requires the authenticated merchant to own the order, verifies destination/readback conservation and records rewards as held. The source does not authorize cash payout or reserve release.
+
+### 28.3 Lifecycle disposition
+
+**Source-inspected:** merchant ownership and state guards for acceptance/cancellation/fulfillment; cancellation stock restoration and exact-event replay; fulfillment allocation/accrual/route evidence; ambiguous-commit recovery for cancellation and fulfillment; held referral settlement boundary.
+
+**Open:** acceptance lost-acknowledgement readback; migration/trigger crosswalk for order status, stock, allocation uniqueness and event cardinality; explicit stock-restoration audit/epoch policy; full cancellation/fulfillment failure-injection and concurrent transition tests; customer-contact purpose/retention; exact-head test/build/CI evidence.
+
+**State:** G-05 lifecycle source trace ADVANCED, NOT CLOSED. Source tests and helper contracts are not proof of execution. No tests, build, D1 migration replay, runtime acceptance, payout, merge or deployment are claimed.
