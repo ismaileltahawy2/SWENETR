@@ -360,3 +360,12 @@ Source checks verify both base and resolved minor-unit/TAHAWY components remain 
 - Preserved the fulfilled-replay branch (immutable allocation snapshot hash, bounded decision-row query, exact row/snapshot/referrer comparisons, legacy no-decision guard) and the pending-fulfillment branch (verified canonical identity, stock/sales/stockout/entitlement reads, eligibility resolution, deterministic snapshot and digest).
 - Preserved the original query text, ordering, parameters, fail-closed catch behavior, eligibility rule versions, and returned evidence fields. The coordinator still owns route loading, orchestration, and the atomic financial batch.
 - This is a source-level extraction only. Runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
+
+
+## 37. Referral-channel and stockout-route evidence loader extraction — 2026-11-20
+
+- Added `src/lib/commerce/order-referral-channel-availability-loader.ts` and moved the complete order-scoped channel-availability orchestration out of the API coordinator.
+- Preserved V2 role-bound ancestry loading, legacy ancestry loading, the no-referral semantics, and the combined ancestry validity/tree-availability results.
+- Preserved the paired route-intent/orphan-evidence reads, fulfilled-event and evidence cardinality checks, immutable route-intent/session/evidence linkage checks, ordered hop-chain continuity checks, terminal merchant/product checks, canonical snapshot serialization and SHA-256 verification.
+- The loader delegates horizontal eligibility evidence to the dedicated evidence module and retains the same fail-closed outputs. The coordinator still controls when this read boundary is invoked and continues to own fulfillment planning and the single atomic D1 write batch.
+- This is a source-level extraction only; runtime typecheck, lint, Bun tests, and populated-D1 integration tests remain unexecuted.
