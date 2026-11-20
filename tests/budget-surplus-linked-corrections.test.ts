@@ -302,6 +302,13 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('replace-protected','cash_minor','cash-source','allocation-1','referral','EGP',
         '500','9','reviewer','replacement must not alter the original request','replace-case-key')
     `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_correction_cases
+        (id,source_kind,source_entry_id,allocation_id,component_key,currency,
+         source_amount_text,correction_amount_text,requester_user_id,request_reason,idempotency_key)
+      VALUES ('replacement-case-id','cash_minor','cash-source','allocation-1','referral','EGP',
+        '500','9','reviewer','idempotency collision must not replace the original request','request-replace-protected')
+    `).run()).toThrow(/cannot be replaced/);
     approveAndReverse("replace-protected","cash_minor","cash-source","10");
     expect(() => db.query(`
       INSERT OR REPLACE INTO budget_surplus_correction_approvals
@@ -330,10 +337,22 @@ describe("Budget Surplus linked correction ledger", () => {
         'no_referral_attribution','replacement-cash-key')
     `).run()).toThrow(/cannot be replaced/);
     expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES ('replacement-cash-allocation-bucket','allocation-1','referral',499,'EGP',
+        'no_referral_attribution','replacement-cash-allocation-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
       INSERT OR REPLACE INTO budget_surplus_tahawy_entries
         (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
       VALUES ('tahawy-source','allocation-1','association','999','EGP',
         'fractional_settlement_remainder','replacement-tahawy-key')
+    `).run()).toThrow(/cannot be replaced/);
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+        (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key)
+      VALUES ('replacement-tahawy-component-reason','allocation-1','association','999','EGP',
+        'fractional_settlement_remainder','replacement-tahawy-component-key')
     `).run()).toThrow(/cannot be replaced/);
     expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='cash-source'").get())
       .toEqual({ amount_minor: 500 });
@@ -366,6 +385,8 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('cash-wrong-terminal-approval','cash-wrong-terminal-actor','owner',
         'independent approval before terminal actor mismatch test','cash-wrong-terminal-approval-key')
     `).run();
+    expect(() => db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-approved-event','cash-wrong-terminal-actor','approved','unrelated-actor')").run())
+      .toThrow(/approval event actor must match the independent approver/);
     db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-terminal-approved','cash-wrong-terminal-actor','approved','owner')").run();
     db.query(`
       INSERT INTO budget_surplus_correction_reversal_entries
@@ -373,6 +394,8 @@ describe("Budget Surplus linked correction ledger", () => {
       VALUES ('cash-wrong-terminal-reversal','cash-wrong-terminal-actor','cash_minor','cash-source',
         'allocation-1','referral','EGP','200','cash-wrong-terminal-reversal-key')
     `).run();
+    expect(() => db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-terminal-event-guarded','cash-wrong-terminal-actor','reversed','unrelated-actor')").run())
+      .toThrow(/cannot complete without its independently approved exact linked reversal/);
     db.query("DROP TRIGGER trg_budget_surplus_correction_reversed_event_guard").run();
     db.query("INSERT INTO budget_surplus_correction_events (id,case_id,event_type,actor_user_id) VALUES ('cash-wrong-terminal-event','cash-wrong-terminal-actor','reversed','unrelated-actor')").run();
     expect(db.query("SELECT amount_minor FROM budget_surplus_cash_net_by_allocation_bucket WHERE allocation_id='allocation-1' AND bucket_key='referral'").get())
