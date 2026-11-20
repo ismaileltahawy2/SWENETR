@@ -1016,3 +1016,11 @@ The TAHAWY compensation source loader now includes the original V3 settlement pr
 ## 59. Cashless settlement header read-back completeness (2026-11-20)
 
 A source review found that the TAHAWY-only writer's canonical persisted header included `enrollment_id` in the database read but omitted it from the expected in-memory header used for exact JSON read-back comparison. This caused the header comparison to fail closed even when the settlement rows were otherwise correct. The writer now includes the enrollment identity in the expected header in the same field order as the read-back query. Regression assertions now verify the persisted preparer, hold, enrollment, committed status, and source pools. Runtime execution remains pending; do not mark this correction tested until the Bun writer and integration suites run on the exact branch head.
+
+## 60. Owner compensation review queue and reason-bound approval (2026-11-20)
+
+The owner now has a bounded, read-only TAHAWY compensation queue on `/developer`. The GET endpoint is owner-gated, private/no-store, returns the oldest pending requests first, and revalidates each request against the current source line, settlement, reserve/hold and evidence digest before exposing it. Any mismatch fails the queue closed.
+
+Approval now requires a written reason (10–500 characters) and the exact typed phrase `اعتماد تعويض تجميع الطحاوي`. The reason and source evidence digest are recorded in both the approved and completed case events. Idempotent replay is accepted only when the same approver, idempotency key, reason and evidence digest match. Migration 0264 enforces reason length, approval actor, and approved-to-completed reason/digest continuity at the database event boundary. The owner UI retains the same idempotency key and draft if the response is ambiguous.
+
+This workflow records only a linked claim reversal and exact source return entries after independent approval. It does not release a cash reserve or TAHAWY hold, move live currency, pay out, issue SWENETR, or alter Budget Surplus. API, UI and SQLite regression tests are authored; Bun and full-chain runtime execution remain NOT EXECUTED.
