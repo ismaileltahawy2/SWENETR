@@ -74,3 +74,9 @@ The `getOwnerBudgetSurplusLedger` server read exposes correction links and the r
 ## 7. Explicit non-authorization
 
 This branch adds schema, internal correction execution/audit ledger functions, merchant request and owner decision endpoints, and owner read-model exposure. The public execution/audit RPCs and worklist remain deliberately disabled; no correction can be executed through the UI. It does not enable payout, reserve release, transfer, deployment, merge or production activation. Migration and tests have not been executed in this authoring environment; CI evidence is pending until the PR runs.
+
+## 8. Verification harness hardening — 2026-11-20
+
+A source inspection found that the focused Bun test fixture used an over-escaped migration filename regular expression. It therefore would not have discovered the checked-in SQL migrations when constructing its in-memory database. The expression was corrected to match numbered SQL migration filenames. The focused suite currently contains 13 tests; they remain authored, not executed, until exact-head CI completes.
+
+The local-only D1 migration harness now additionally checks that all four correction tables, all 13 correction immutability/eligibility triggers, and the budget_surplus_effective_entries view exist after a clean migration replay. It also checks that the balance view filters on the latest audit sequence and only includes a verified reversal. These checks are authored but have not been run locally in this environment.
