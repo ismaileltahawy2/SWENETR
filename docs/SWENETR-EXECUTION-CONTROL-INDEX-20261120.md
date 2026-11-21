@@ -1771,3 +1771,12 @@ The PR #77 CircleCI configuration includes UI/adaptation checks, ISO artifact va
 - The follow-up documentation commit `7665e2fbf992c005d3d5f776807b8968473b8eef` also passed `ci/circleci: verify`. No production migration, ledger write, settlement, payout, deployment or merge occurred.
 
 **This index update is a new documentation commit.** Check its resulting SHA independently; neither preceding exact-head CI success transfers automatically to the new SHA.
+
+
+## Owner decision gate — vertical referral path grain (2026-11-21)
+
+**BLOCKED before financial writer acceptance.** The owner-approved policy separates vertical registration ancestry from horizontal stockout transaction routing; horizontal route order must not change vertical referral weights. The active geometric weights are root-to-deepest `1:2:4:8…`, merchant-only, with customer rewards excluded.
+
+The current implementation resolves merchant registration ancestry for every merchant in the horizontal route and divides the 20% vertical pool across all active merchant ancestry paths. This makes the vertical pool allocation dependent on the number of route merchants. The implementation and tests encode this behavior, but the retrieved owner decisions do not explicitly approve this path grain.
+
+The likely route-independent interpretation is to allocate the vertical pool only through the final executing merchant's registration ancestry; the horizontal route continues to determine only the transaction-referral beneficiaries. This interpretation is documented as a proposal, not an approved or implemented change. Do not modify the writer/schema or mark referral settlement policy closed until the owner confirms the subject of the vertical registration chain.
