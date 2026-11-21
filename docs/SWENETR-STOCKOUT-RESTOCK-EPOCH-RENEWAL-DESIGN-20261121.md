@@ -193,3 +193,31 @@ The exact DDL review confirms the four direct legacy-route dependents are not in
 - `stockout_horizontal_entitlements`: route, chain, hop, order, allocation, reward, snapshot and fulfillment-evidence FKs; immutable/no-delete/no-replace guards; per-beneficiary/canonical/epoch cap and exact proof joins (0174/0176).
 
 The settlement commit guard in 0178 traverses entitlement → fulfillment evidence → snapshot → snapshot hops → hop → legacy link → legacy route and cross-checks the route participant snapshot. A route-table rebuild must therefore preserve both direct FKs and the transitive proof graph, including every trigger and unique index. It is unsafe to temporarily weaken entitlement or settlement triggers to make the migration pass.
+
+
+## Implementation status superseding the original design-only findings — 2026-11-21
+
+**Status: implemented in the current control-branch source/migration chain; production authorization remains separate.** The original findings above accurately describe the pre-renewal state, but they are superseded by migrations 0221 and 0222 and the current API/query implementation.
+
+### Implemented source and schema changes
+
+1. `0221_stockout_route_chain_membership_restock_epochs.sql` adds nullable `root_restock_epoch` to route chains and nullable `receiving_restock_epoch` to route hops. New chain roots and receiving endpoints must match the current durable epoch derived from merchant + canonical product identity. Legacy NULL epoch records remain unknown/non-renewable. Chain exclusivity and cross-chain participation are scoped to the relevant merchant/product epoch.
+2. `0222_stockout_route_attempts_scoped_to_restock_epoch.sql` rebuilds the legacy route table and dependent route evidence while preserving existing IDs and row content. New route attempts are unique/sequential within source product + source restock epoch; legacy NULL epochs retain their separate uniqueness boundary. It restores route status, notification, intent, fulfilled-evidence, compatibility-link and horizontal-entitlement guards.
+3. `createStockoutReferral` reads the source merchant's current epoch and the receiving merchant's current epoch independently, verifies at least three fulfilled sales for both merchants against the exact canonical identity, and snapshots both epochs on the hop and legacy route.
+4. `listStockoutReferralCandidates` scopes source attempt count and receiver participation to the current durable epoch, blocks unknown legacy epochs from renewal, requires three fulfilled sales for the receiver, and permits continuation of the active incoming chain without permitting a parallel/forked chain.
+5. The per-beneficiary horizontal entitlement cap remains a separate invariant: at most three committed entitlements per beneficiary merchant + canonical identity + that merchant's source restock epoch. It is not the same as the per-chain three-hop/reroute limit.
+
+### Regression evidence present
+
+- `tests/stockout-referral-eligibility.test.ts` covers epoch-scoped route count, renewed source epoch, active incoming chain continuation, root/source/receiver epoch snapshots, receiver membership scoped to current epoch, and fail-closed treatment of unknown legacy epochs. Its SQL-focused regression executes the lineage predicate against an in-memory SQLite fixture.
+- `tests/stockout-referral-routes-migration.test.ts` is the migration-chain/populated route evidence suite, including the route/hop/order/allocation/fulfillment rebuild checks recorded in the execution-control index.
+- Exact control-branch head `94745c1fbbce18f7c734aa86f3fb94422e7b0ce4` reports `ci/circleci: verify = success`. This is CI evidence for the configured suite, not proof of a production D1 migration rehearsal or deployed behavior.
+
+### Remaining release boundary
+
+- No hosted or production D1 migration has been run or authorized here.
+- No production route records, entitlement records, reserves or payouts were changed.
+- Historical rows with NULL epoch remain unknown; do not backfill them from current stock or timestamps.
+- The vertical-referral path-grain policy gate documented in the referral settlement review is independent and remains unresolved; this restock-epoch implementation does not decide it.
+
+This addendum supersedes only the earlier statements that epoch renewal, receiver-epoch capture and epoch-scoped route attempt uniqueness were still unimplemented. It does not authorize merge, deployment or production migration.
