@@ -109,3 +109,6 @@ Conversion recording is not money movement. A conversion row with a settlement p
 7. Require evidence-backed tests and successful CI for the exact branch head before implementation or release gates are changed.
 
 This document states current owner-approved commercial policy and implementation gaps. It does not itself authorize historical ledger writes, buyer-fee collection, payout, settlement conversion, currency expansion, deployment or public release.
+
+
+**Database compatibility clarification:** migration `0151` retains its original 100bp/v1 column defaults because migration history is immutable. This is not an active 1% policy or an allowed new-allocation path: migration `0171` strictly rejects every new allocation unless it explicitly carries 250bp, `commission-rate-v2-250bp`, and `commission-split-v2-50-20-20-10`. The local D1 smoke harness asserts the exact admission trigger and predicates. Do not rewrite historical migrations or weaken the strict admission guard merely to remove an inert legacy default.
