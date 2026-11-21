@@ -165,3 +165,7 @@ CircleCI `ci/circleci: verify` succeeded on PR #77 exact HEAD `11ff5a549b702483a
 ### Merchant-bound stockout lineage guard — 2026-11-21
 
 Create-route and candidate-discovery guards now both require the last receiving product and receiving merchant to match the current merchant context. The SQLite fixture explicitly models a two-hop active incoming chain and merchant handoff. Evidence: `2b6dd4f0e267ba3846b4a9c0376af6506efd5d52`, `7984fec332ca73cfa952d72750815c424f96646d`, `992d6cd98e9024f9fe2ab4483ad9085ce04afed3`. Exact latest-head CI is pending.
+
+### Final CI result for stockout lineage hardening — 2026-11-21
+
+CircleCI combined status is **success** for code/test SHA `66da8f321da098bd29c44b990bed93a0c264ef2ad`; PR #77 was open and mergeable at that check. An earlier attempt failed, then subsequent runs succeeded. Hosted D1 and browser acceptance remain unverified.
