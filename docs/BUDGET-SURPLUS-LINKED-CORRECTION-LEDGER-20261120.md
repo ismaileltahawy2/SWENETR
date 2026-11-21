@@ -97,3 +97,7 @@ A review identified that a globally unique approval key reused against a differe
 ## Credential revocation chronology guard — 2026-11-21
 
 The service-principal review found that credential revocation rows were append-only and unique per credential, but their timestamp was not bound to the credential's persisted creation time. A backdated revocation could therefore be accepted as audit evidence even though it predates issuance. Migration 0210 now rejects a revocation whose `revoked_at` precedes the referenced credential's `created_at`. A regression test verifies rejection and confirms no revocation row is persisted, using a timestamp strictly earlier than the credential creation time. CircleCI `ci/circleci: verify` passed for PR #78 HEAD `09b3a6d8bcdc0dc81525c9112522fe9714149188`. The change is fail-closed and does not activate credential issuance, rotation, or financial execution.
+
+## Service-principal status-event chronology guard — 2026-11-21
+
+The status-event sequence was contiguous, but the database did not require `occurred_at` to be nondecreasing across a principal's sequence. Migration 0210 now rejects a status event whose timestamp predates the latest persisted event for that principal. A regression test attempts to append a suspended event one second before the existing active event and verifies the insert is rejected without adding an event. This preserves append-only status history and prevents backdated status evidence; it does not change the ability to suspend/reactivate an identity or make revocation terminal.
