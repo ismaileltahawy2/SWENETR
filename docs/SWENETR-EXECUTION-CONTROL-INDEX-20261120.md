@@ -1624,3 +1624,13 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Commit `930dca60ef431ffbd981624a4d3ffb4353d9f705` reports `ci/circleci: verify = success` at 2026-11-21T04:54:44Z.
 - This exact commit includes all current List One artifact, validator, review-manifest, Python regression, immutable-release resolver, historical resolver, resolver tests and documentation updates.
 - PR #77 remains open, draft and unmerged. No production registry seed/activation, hosted D1 deployment, merge or public launch.
+
+
+## 65. Offline review-manifest → typed candidate adapter — 2026-11-21
+
+- Added `src/lib/commerce/currency-definition-candidate.ts` and `tests/currency-definition-candidate.test.ts`.
+- The strict adapter validates the pinned List One manifest and emits a review-only typed candidate, not a `CurrencyRegistrySnapshot` or operational release. No release ID, purpose policy, approval event, activation event, DB write or production call site is possible through this adapter.
+- It verifies artifact provenance shape, calendar date, manifest state, source row-count reconciliation, distinct alphabetic/numeric codes, EGP numeric 818/exponent 2, sorted country provenance, and all activation flags remain false. It preserves zero and source exponents above the current operational range without coercion; N.A./missing precision remains NULL with source classification retained.
+- Regression cases cover successful normalization, 0 precision, N.A. classification, source exponent 5, activation-claim rejection, row-count drift, duplicate numeric mappings, invalid EGP provenance, path traversal and accessor-backed properties.
+- CI for exact commit `f04703ea6e0da788e208694b4bb2a0b6b775ce23` was pending at initial status check. Do not claim tests pass until exact-head status reports success.
+- No migration, schema, release seed, currency enablement, historical backfill, financial behavior, commission policy, merge or deployment changed.
