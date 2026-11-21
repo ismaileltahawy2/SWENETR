@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,6 +54,55 @@ def manifests() -> tuple[dict, dict]:
 
 
 class IsoCldrPrecisionReconciliationTests(unittest.TestCase):
+    def test_pinned_repository_artifacts_have_expected_cross_source_differences(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            iso_path = root / "iso.json"
+            cldr_path = root / "cldr.json"
+            iso_result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "validate-iso4217-list-one.py"),
+                    str(ROOT / "data" / "reference" / "iso-4217" / "list-one.xml"),
+                    "--expected-sha256",
+                    "33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff",
+                    "--expected-publication-date",
+                    "2026-09-17",
+                    "--manifest-output",
+                    str(iso_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(iso_result.returncode, 0, iso_result.stderr)
+            cldr_result = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "validate-cldr49-currency-data.py"),
+                    str(ROOT / "data" / "reference" / "cldr-49" / "currencyData.json"),
+                    "--manifest-output",
+                    str(cldr_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(cldr_result.returncode, 0, cldr_result.stderr)
+            report = MODULE.reconcile(
+                json.loads(iso_path.read_text(encoding="utf-8")),
+                json.loads(cldr_path.read_text(encoding="utf-8")),
+            )
+            self.assertEqual(report["counts"]["iso_candidate_currency_count"], 155)
+            self.assertEqual(report["counts"]["matching_iso_candidates"], 140)
+            self.assertEqual(report["counts"]["mismatching_iso_candidates"], 15)
+            self.assertEqual(
+                [row["currency_code"] for row in report["mismatches"]],
+                ["AFN", "ALL", "COP", "HUF", "IDR", "IRR", "IQD", "KPW", "LAK", "LBP", "MGA", "MMK", "SOS", "SYP", "YER"],
+            )
+            self.assertEqual(report["counts"]["cldr_codes_outside_iso_candidate_set"], 19)
+            self.assertFalse(report["activation"]["active"])
+
     def test_surfaces_mismatch_without_overriding_iso_or_activating_currency(self) -> None:
         iso, cldr = manifests()
         report = MODULE.reconcile(iso, cldr)
