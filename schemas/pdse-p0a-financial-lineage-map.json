@@ -1341,6 +1341,12 @@
           "to": "storefront-selected-render",
           "relation": "selected product currency and precision snapshot displayed before order request",
           "status": "source_verified"
+        },
+        {
+          "from": "storefront-card-render",
+          "to": "storefront-test",
+          "relation": "catalog_precision_projection_and_shared_formatter_wiring_source_contract_tested_not_rendered",
+          "status": "partial_coverage"
         }
       ],
       "limitations": [
