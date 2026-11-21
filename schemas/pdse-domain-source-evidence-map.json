@@ -106,7 +106,9 @@
         "TEST-ORDER-PLACEMENT",
         "MIG-0050-COMMERCE-CURRENCY-CODE-SHAPE",
         "SRC-PUBLIC-CATALOG-QUERIES",
-        "SRC-MERCHANT-DASHBOARD-QUERIES"
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "limitations": [
         "Product/order/stock handlers are present in the API module; this index does not prove every commerce writer or invariant."
@@ -250,7 +252,8 @@
         "TEST-MERCHANT-DASHBOARD",
         "TEST-BUDGET-SURPLUS",
         "SRC-PUBLIC-CATALOG-QUERIES",
-        "SRC-MERCHANT-DASHBOARD-QUERIES"
+        "SRC-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-MERCHANT-DASHBOARD-QUERIES"
       ],
       "limitations": [
         "Selected API read handlers and tests are indexed; complete DTO/query/role-tenant/currency-release read-model coverage is not established."
@@ -265,7 +268,8 @@
         "UI-MERCHANT-DASHBOARD",
         "UI-OWNER-DEVELOPER",
         "SRC-CURRENCY-FORMATTER",
-        "TEST-FORMAT-MINOR-CURRENCY"
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "limitations": [
         "These are inspected route consumers, not a complete route, component, localization, accessibility or design-token inventory."
@@ -288,7 +292,9 @@
         "TEST-TAHAWY-CURRENCY",
         "TEST-D1-LOCAL-MIGRATION-HARNESS",
         "CI-CIRCLECI",
-        "TEST-FORMAT-MINOR-CURRENCY"
+        "TEST-FORMAT-MINOR-CURRENCY",
+        "TEST-MERCHANT-DASHBOARD-QUERIES",
+        "TEST-PUBLIC-CATALOG-CURRENCY"
       ],
       "limitations": [
         "Tests are mapped to source families but coverage gaps and hosted D1 behavior remain separate evidence requirements."
@@ -1046,6 +1052,36 @@
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
       ],
       "scope": "Shared minor-unit formatter unit tests: zero/two/three-digit currency formatting, precision bounds, null/invalid inputs, Intl failure handling and BigInt exact totals; does not test route integration."
+    },
+    {
+      "file_id": "TEST-MERCHANT-DASHBOARD-QUERIES",
+      "path": "tests/merchant-dashboard-queries.test.ts",
+      "git_blob_sha": "c4d12d9f164c9eb38d4eeb828b1fb5ea8b658c1f",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L9",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Merchant dashboard read-model tests verify product precision projection, exact paged lifetime sales totals grouped separately by currency and precision, and SQLite owner-scoped read behavior; no React route rendering test."
+    },
+    {
+      "file_id": "TEST-PUBLIC-CATALOG-CURRENCY",
+      "path": "tests/public-catalog-currency-precision-contract.test.ts",
+      "git_blob_sha": "e81b1f99b0cae0dc63836a5b8c95d4ca335d1085",
+      "evidence_kind": "test_source",
+      "layer_ids": [
+        "L2",
+        "L10",
+        "L11"
+      ],
+      "evidence_refs": [
+        "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#27-currency-read-display-lineage"
+      ],
+      "scope": "Static source-contract tests verify public catalog precision projection and storefront formatter wiring; no React route rendering test."
     }
   ]
 }
