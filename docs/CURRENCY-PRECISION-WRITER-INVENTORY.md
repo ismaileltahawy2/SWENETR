@@ -3357,3 +3357,10 @@ The helper itself is `src/lib/commerce/currency-minor-units.ts`; its tests exerc
 Added `src/lib/commerce/currency-definition-candidate.ts` to validate and normalize the pinned offline review manifest into a typed candidate object. This closes the manifest-to-domain-review-candidate boundary without minting an operational release ID or purpose policy. The adapter preserves source precision exactly (including zero, N.A./missing as NULL, and values above the operational precision range), verifies row-count reconciliation and EGP 818/2 provenance, and fails closed on activation claims or malformed source metadata. Tests are in `tests/currency-definition-candidate.test.ts`.
 
 No registry database row, release, purpose eligibility, approval/activation event, seed, migration, product/order writer integration or new currency enablement is created. Exact-head CircleCI remains the verification gate.
+
+
+### Actual manifest adapter CI evidence — 2026-11-21
+
+The CircleCI job now validates the generated real List One manifest through `parseCurrencyDefinitionReviewCandidate` after the Python source validator emits it. This closes the integration gap between the actual 280-row/178-definition manifest and the typed review-only candidate adapter; it is not limited to synthetic TypeScript fixtures. Unit tests also cover unassigned source rows and reject malformed unassigned-row provenance. Exact commit `737eca6ecf30e06907abe3787c74e01153946d98` passed CircleCI verify at 2026-11-21T05:03:44Z.
+
+Still no registry release ID, database seed, purpose eligibility, approval/activation event, schema migration or production call site.
