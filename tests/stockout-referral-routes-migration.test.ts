@@ -2907,3 +2907,44 @@ test("database requires three real fulfilled canonical-product sales for both me
     db.close();
   }
 });
+
+test("legacy route attempt uniqueness still blocks a legitimate new restock epoch", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db, {
+      id: "route-epoch-zero",
+      attemptNo: 1,
+      sourceRestockEpoch: 0,
+      idempotencyKey: "route-epoch-zero-key",
+    });
+
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('origin-restock-epoch-one','origin-product','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'origin-restock-epoch-one-key')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
+
+    // The epoch-aware API computes attempt 1 for this new window, but
+    // migration 0108 still has UNIQUE(original_product_id, attempt_no).
+    // This proves the database cannot yet accept the renewal that discovery
+    // and application preflight are intended to allow.
+    expect(() => insertRoute(db, {
+      id: "route-epoch-one",
+      attemptNo: 1,
+      sourceRestockEpoch: 1,
+      idempotencyKey: "route-epoch-one-key",
+    })).toThrow(/UNIQUE constraint failed: stockout_referral_routes.original_product_id, stockout_referral_routes.attempt_no/);
+
+    expect(db.query(
+      "SELECT id,source_restock_epoch,attempt_no FROM stockout_referral_routes ORDER BY id",
+    ).all()).toEqual([
+      { id: "route-epoch-zero", source_restock_epoch: 0, attempt_no: 1 },
+    ]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
