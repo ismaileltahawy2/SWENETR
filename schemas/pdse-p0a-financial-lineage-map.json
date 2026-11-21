@@ -1778,7 +1778,6 @@
       ],
       "source_file_ids": [
         "SRC-COMMERCE-API",
-        "SRC-CURRENCY-FORMATTER",
         "SRC-PUBLIC-CATALOG-QUERIES",
         "SRC-MERCHANT-DASHBOARD-QUERIES",
         "UI-STOREFRONT",
@@ -1803,7 +1802,7 @@
         },
         {
           "node_id": "catalog-products-query",
-          "kind": "read_model_query",
+          "kind": "api_projection",
           "file_id": "SRC-PUBLIC-CATALOG-QUERIES",
           "symbol": "listPublicCatalogOffers selects price_minor, currency and currency_minor_digits from active products",
           "line_start": 1,
@@ -1864,7 +1863,7 @@
         },
         {
           "node_id": "merchant-dashboard-query",
-          "kind": "read_model_query",
+          "kind": "api_projection",
           "file_id": "SRC-MERCHANT-DASHBOARD-QUERIES",
           "symbol": "product/order precision projection and exact sales aggregation grouped by currency and precision",
           "line_start": 87,
@@ -1939,22 +1938,6 @@
           ]
         },
         {
-          "node_id": "minor-currency-presentation-helper",
-          "kind": "implementation_source",
-          "file_id": "SRC-CURRENCY-FORMATTER",
-          "symbol": "formatMinorCurrency and formatMinorCurrencyExact; presentation only, null for unknown precision",
-          "line_start": 1,
-          "line_end": 61,
-          "layer_ids": [
-            "L3",
-            "L10"
-          ],
-          "status": "source_verified",
-          "evidence_refs": [
-            "src/lib/commerce/format-minor-currency.ts"
-          ]
-        },
-        {
           "node_id": "currency-release-read-display-gap",
           "kind": "unverified_gap",
           "file_id": null,
@@ -2011,36 +1994,6 @@
           "from": "owner-budget-ledger-api",
           "to": "owner-budget-currency-display",
           "relation": "owner_only_budget_surplus_read_rows_and_totals_include_currency_precision",
-          "status": "source_verified"
-        },
-        {
-          "from": "storefront-product-card-price",
-          "to": "minor-currency-presentation-helper",
-          "relation": "formats_amount_using_supplied_numeric_precision_only",
-          "status": "source_verified"
-        },
-        {
-          "from": "storefront-selected-product-price",
-          "to": "minor-currency-presentation-helper",
-          "relation": "formats_selected_product_amount_using_supplied_precision",
-          "status": "source_verified"
-        },
-        {
-          "from": "merchant-sales-currency-display",
-          "to": "minor-currency-presentation-helper",
-          "relation": "exact_minor_total_presentation_uses_supplied_precision",
-          "status": "source_verified"
-        },
-        {
-          "from": "merchant-inventory-currency-display",
-          "to": "minor-currency-presentation-helper",
-          "relation": "inventory_price_presentation_uses_supplied_precision",
-          "status": "source_verified"
-        },
-        {
-          "from": "owner-budget-currency-display",
-          "to": "minor-currency-presentation-helper",
-          "relation": "budget_surplus_amount_presentation_uses_supplied_precision",
           "status": "source_verified"
         }
       ],
