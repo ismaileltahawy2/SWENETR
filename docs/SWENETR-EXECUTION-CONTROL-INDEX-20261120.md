@@ -998,3 +998,18 @@ Refined the duplicate-case history read model to return the **latest 100** adjud
 - Refreshed decision index, core matrix and execution register source pointers: `9cfe9a0872795fd3070479b51b5a805c86efd902`, `91dbf9e0289ccbff0fc9cb3dc17f19560a286714`, `688615807392ec0352537a1707ea3ff6291425ab`.
 
 The current history implementation and regression tests are included in PR #77 HEAD `479ba31afae0786d9918899c70fa7e6a59c07a7e`; CircleCI `ci/circleci: verify` reports **success** for that exact SHA, and GitHub reports the PR open and mergeable at the time of verification. This verifies the configured CI job only; it does not establish hosted D1 migration replay, production deployment or manual browser acceptance.
+
+
+## 81. Merchant inventory restock-epoch read model surfaced in workspace — 2026-11-21
+
+Extended the merchant dashboard product read model with the latest restock epoch, event kind and event timestamp for the merchant + canonical-product identity scope. The query uses the same scope as migration 0172 and `INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL`; it selects the latest append-only event by rowid, while retaining the dashboard's merchant-owned, non-deleted product filter. The merchant inventory UI now labels the shared canonical identity epoch and distinguishes a zero-to-positive restock-epoch start from an ordinary positive-stock replenishment.
+
+Regression coverage was added to the existing SQLite-backed `tests/merchant-dashboard-queries.test.ts`: a newer event on a deleted duplicate listing in the same merchant/canonical identity group must be reflected on the remaining active listing, while a newer event from another merchant must not leak into that read model. `tests/merchant-inventory-restock-ui.test.ts` verifies the UI labels and fields.
+
+- Read-model implementation: `06d78c1fbf2e40e1c3d03a2746622cfebf8fc728`.
+- Inventory UI: `03dd013819abf446d32216957b5280acc1f6f624`.
+- SQLite read-model regression: `7c687d44f571ac469006442e676e8d44b0c2deff`.
+- UI regression: `01d41e92ca37636abe43225a17796c70e317c155`.
+- Removed redundant static-only test after folding coverage into the existing SQLite suite: `b087b939f4fc8eded418b96e1ee161e31900f5cb`.
+
+At the time of this entry, CircleCI verification for the latest PR #77 HEAD is pending. No schema migration or write-path behavior was changed; this is a read-model/UI projection of existing append-only restock evidence. Hosted D1 and browser acceptance remain separate.
