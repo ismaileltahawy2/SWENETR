@@ -144,3 +144,12 @@ The earlier proposal to use only the final executing merchant's registration anc
 5. Add deterministic tests for two-stage equal split, independent 1:2:4 weighting, no-ancestry share to surplus, first-stage remainder, terminal-executor exclusion, and no eligible cohort.
 6. Run focused plan/writer tests and the full exact-head CI suite before marking runtime verification complete.
 
+
+
+## Implementation and CI acceptance follow-up — 2026-11-21
+
+The approved two-stage vertical allocation is implemented in the pure planner and connected to the settlement writer. The writer derives the vertical cohort from distinct original/source merchants in the verified route, independent of the horizontal entitlement cap; when no stockout route exists, the fulfilled seller is the sole vertical subject. The terminal executor is not included unless it also appears as a source merchant in an earlier hop. Each cohort member's first-stage share remains isolated to that merchant's ancestry; missing ancestry and indivisible remainders are routed to the corresponding referral Budget Surplus reason.
+
+Regression coverage includes equal first-stage split and remainder, independent per-merchant geometric allocation, a merchant with no ancestry retaining its share in surplus, vertical eligibility remaining independent of the horizontal three-entitlement cap, ordinary seller-only ancestry, and terminal-executor exclusion. Exact implementation checkpoint `573130614c4a8afbeb72fd0fe86a06e67907a683` reports `ci/circleci: verify = success`. The checked-in CircleCI workflow runs the complete Bun test suite without selective skipping, local D1 migration smoke tests, lint, typecheck, UI contract checks and production build.
+
+This closes the owner-policy grain gate and verifies the configured CI suite at that exact implementation checkpoint. It does not establish hosted/production D1 acceptance, legal/payment approval, payout, reserve release, deployment or merge. No local Bun run is claimed. PR #77 remains draft/open/unmerged.
