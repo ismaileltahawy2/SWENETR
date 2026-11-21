@@ -1644,3 +1644,10 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Added regression coverage for unassigned row preservation and malformed unassigned-row evidence.
 - Exact commit `737eca6ecf30e06907abe3787c74e01153946d98` reports CircleCI `ci/circleci: verify = success` at 2026-11-21T05:03:44Z. This includes the actual manifest adapter step, Python validator suite, Bun test suite, lint, typecheck and configured local migration/build checks.
 - No currency registry DB schema/seed/release activation, historical backfill, product/order/FX/TAHAWY runtime wiring, commission or order lifecycle change, merge or deployment.
+
+
+## 67. Pinned source provenance checked end-to-end in CI — 2026-11-21
+
+- Extended the real-manifest adapter check to pin the exact source path, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, byte length 47,491 and publication date 2026-09-17.
+- Exact commit `1098720135e9602f8ce4860e320b9999460af14c` reports CircleCI `ci/circleci: verify = success` at 2026-11-21T05:04:55Z. This validates the full chain: pinned raw XML → offline validator → generated review manifest → strict typed review candidate.
+- No operational release, purpose eligibility, approval/activation, DB migration/seed, runtime currency behavior, commission behavior, merge or deployment.
