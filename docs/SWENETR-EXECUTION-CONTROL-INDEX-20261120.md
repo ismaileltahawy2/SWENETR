@@ -829,3 +829,16 @@ The merchant mutation `updateMerchantProduct` is imported by `src/routes/dashboa
 - Core matrix refinement commit: `935833680be651e9621deea6a78728181d74fb87`.
 - Actor map route-scan refinement commit: `e91bd346fc0e9a13d3fab076cd4a9e218146fdd5`.
 - No UI, route, source, schema or policy changes were made.
+
+
+## 68. Canonical governance document pointer reconciliation — 2026-11-21
+
+Reconciled two cumulative governance documents with the active execution/evidence pointers:
+- `docs/ERROR-TRIAGE.md` now labels its 2026-10-28 branch/head/status rows as historical snapshots and directs current branch/CI/priority lookup to the execution-control index and current gap matrix.
+- `docs/SWENETR-MASTER-PLAN.md` now links the current execution-control index, controlling Phase A–G inventory, G-01–G-11 gap matrix, architecture execution order, execution register and error triage. It reiterates the existing no-public-release authorization boundary.
+
+Commits:
+- Error-triage pointer reconciliation: `d290287b813ef6dea4f3b529e865b273f4905dce`.
+- Master-plan current evidence pointer: `bb1197d560fe8d8c31099245c013b3fc8a79ac94`.
+
+No historical decisions or milestone dates were deleted or rewritten. No runtime, source, schema, financial or UI behavior was changed.
