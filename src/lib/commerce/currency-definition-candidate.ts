@@ -224,7 +224,7 @@ export function parseCurrencyDefinitionReviewCandidate(
   const artifactPathSegments = artifactPath.split("/");
   if (
     artifactPath.startsWith("/") ||
-    artifactPath.includes("\\\\") ||
+    artifactPath.includes("\\") ||
     artifactPathSegments.some((segment) => segment === "" || segment === "." || segment === "..")
   ) {
     throw new TypeError("manifest source artifact path must be repository-relative and canonical");
