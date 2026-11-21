@@ -693,3 +693,20 @@ The evidence supports free use of ISO currency-code values and identifies SIX as
 4. Only after those gates may the registry schema/seed/release workflow advance to owner review. No operational release ID, activation, extra transaction currency, legacy backfill or settlement conversion is authorized by this research.
 
 The currency contract was updated with this source-rights checkpoint. The exact-head CircleCI result for the current documentation head must be checked independently; the preceding successful result on `474c7fa` does not validate the later PDSE and source-rights documentation commits.
+
+
+## 30. Currency registry persistence contract refinement
+
+The pure resolver in `src/lib/commerce/currency-definition-registry.ts` already models five immutable data families: release headers, release definitions, purpose policies, release review events, and purpose-scoped activation events. Its current event value types contain sequence/release/type/action/approval references but do not themselves carry actor, timestamp, reason or request identity. Those authorization/audit facts must be retained and enforced by the future persistence/write boundary; the pure resolver alone is not owner authorization.
+
+The currency precision contract now records the corresponding DB design requirements:
+
+- immutable release header and definition rows keyed by release ID and currency code;
+- purpose-scoped eligibility for commerce transaction, reporting display, FX source display and FX target display;
+- append-only owner review and purpose activation events, with activation tied to the exact approval event;
+- actor/time/reason/idempotency evidence for every owner action, plus UPDATE/DELETE/REPLACE-resistant database controls;
+- trusted primary-database snapshot loading with deterministic ordering and fail-closed validation;
+- source-to-order-to-allocation/reward/reserve/surplus propagation, independent FX source/target release identities, and TAHAWY claim equality against source entitlement identity;
+- preservation of legacy numeric precision with NULL release identity rather than fabricated historical backfill.
+
+This remains a design contract only. No registry migration, seed, owner activation, writer cutover, new transaction-currency admission or settlement conversion was introduced. The exact source artifact and field-level commercial reuse basis remain upstream gates. The currency contract document was updated at commit `b89f59e9f2478eea768c8d6ccb9a780e395c4fcf`.
