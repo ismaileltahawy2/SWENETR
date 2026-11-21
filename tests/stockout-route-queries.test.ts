@@ -231,6 +231,28 @@ test("order route intent accepts only the exact verified and contiguous route ch
   }
 });
 
+test("order route intent rejects source or receiving epoch snapshots that differ from the linked hop", async () => {
+  const { sqlite, adapter } = createRouteFixture("hop-1");
+  try {
+    sqlite.query(
+      "UPDATE stockout_referral_routes SET source_restock_epoch=1 WHERE id='route-2'",
+    ).run();
+    expect(await findValidStockoutRouteIntent(adapter, "route-2")).toBeNull();
+
+    sqlite.query(
+      "UPDATE stockout_referral_routes SET source_restock_epoch=0,receiving_restock_epoch=NULL WHERE id='route-2'",
+    ).run();
+    expect(await findValidStockoutRouteIntent(adapter, "route-2")).toBeNull();
+
+    sqlite.query(
+      "UPDATE stockout_referral_routes SET receiving_restock_epoch=1 WHERE id='route-2'",
+    ).run();
+    expect(await findValidStockoutRouteIntent(adapter, "route-2")).toBeNull();
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("order route intent rejects a broken chain even when route and receiver rows exist", async () => {
   const { sqlite, adapter } = createRouteFixture(
     "hop-1", true, "product-0", "merchant-0", "broken-product", "merchant-1",
