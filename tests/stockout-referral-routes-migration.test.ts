@@ -2897,13 +2897,14 @@ test("database requires three real fulfilled canonical-product sales for both me
   }
 });
 
-test("legacy route attempt uniqueness still blocks a legitimate new restock epoch", () => {
+test("route attempts restart at one only after both source and receiver restock epochs advance", () => {
   const db = createDatabase();
   try {
     insertRoute(db, {
       id: "route-epoch-zero",
       attemptNo: 1,
       sourceRestockEpoch: 0,
+      receivingRestockEpoch: 0,
       idempotencyKey: "route-epoch-zero-key",
     });
 
@@ -2916,21 +2917,28 @@ test("legacy route attempt uniqueness still blocks a legitimate new restock epoc
     `).run();
     db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
 
-    // The epoch-aware API computes attempt 1 for this new window, but
-    // migration 0108 still has UNIQUE(original_product_id, attempt_no).
-    // This proves the database cannot yet accept the renewal that discovery
-    // and application preflight are intended to allow.
-    expect(() => insertRoute(db, {
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('receiver-restock-epoch-one','receiver-product','merchant-b','merchant-b','canonical-1',
+              0,5,5,'restock_epoch_started',1,'receiver-restock-epoch-one-key')
+    `).run();
+
+    insertRoute(db, {
       id: "route-epoch-one",
       attemptNo: 1,
       sourceRestockEpoch: 1,
+      receivingRestockEpoch: 1,
       idempotencyKey: "route-epoch-one-key",
-    })).toThrow(/UNIQUE constraint failed: stockout_referral_routes.original_product_id, stockout_referral_routes.attempt_no/);
+    });
 
     expect(db.query(
-      "SELECT id,source_restock_epoch,attempt_no FROM stockout_referral_routes ORDER BY id",
+      "SELECT id,source_restock_epoch,receiving_restock_epoch,attempt_no FROM stockout_referral_routes ORDER BY id",
     ).all()).toEqual([
-      { id: "route-epoch-zero", source_restock_epoch: 0, attempt_no: 1 },
+      { id: "route-epoch-one", source_restock_epoch: 1, receiving_restock_epoch: 1, attempt_no: 1 },
+      { id: "route-epoch-zero", source_restock_epoch: 0, receiving_restock_epoch: 0, attempt_no: 1 },
     ]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
@@ -2938,7 +2946,7 @@ test("legacy route attempt uniqueness still blocks a legitimate new restock epoc
   }
 });
 
-test("route-chain schema exposes the remaining cross-epoch blockers explicitly", () => {
+test("route and chain schemas scope membership and attempt uniqueness to restock epochs", () => {
   const db = createDatabase();
   try {
     const chainColumns = db.query("PRAGMA table_info(stockout_route_chains)").all() as Array<{ name: string }>;
@@ -2956,7 +2964,11 @@ test("route-chain schema exposes the remaining cross-epoch blockers explicitly",
     const globalRootConstraint = db.query(
       "SELECT sql FROM sqlite_schema WHERE type='table' AND name='stockout_referral_routes'",
     ).get() as { sql: string };
-    expect(globalRootConstraint.sql).toContain("UNIQUE (original_product_id, attempt_no)");
+    expect(globalRootConstraint.sql).not.toContain("UNIQUE (original_product_id, attempt_no)");
+    expect(db.query("SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_stockout_routes_product_epoch_attempt'").get()).toBeTruthy();
+    expect(db.query("SELECT sql FROM sqlite_schema WHERE type='index' AND name='idx_stockout_routes_legacy_product_attempt'").get()).toBeTruthy();
+    expect(db.query("PRAGMA table_info(stockout_referral_routes)").all().map((column: any) => column.name))
+      .toContain("receiving_restock_epoch");
   } finally {
     db.close();
   }
