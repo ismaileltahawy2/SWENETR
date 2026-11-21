@@ -1976,3 +1976,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Exact current-head GitHub status: `ci/circleci: verify = success`. The configured verify job runs the full `bun run test` suite, local D1 migration smoke, lint, typecheck, UI/adaptation checks and build.
 - This supersedes the earlier pending-status note for the test checkpoint. No local Bun execution is claimed; CircleCI's local D1 emulator is not hosted/production D1 acceptance.
 - PR #77 remains Draft/Open/Unmerged. No production migration, ledger write, reserve release, payout, merge, deployment or publication occurred.
+
+
+## 2026-11-21 — Merchant dashboard exact-total pagination regression
+
+- Added a 501-row mock regression in `tests/merchant-dashboard-queries.test.ts` to cross the 500-row page boundary.
+- The test asserts both bounded page calls use the same captured rowid ceiling and that the final exact EGP total includes all 501 rows (`507` minor units).
+- Exact source/test commit `04303c38848ac6b41d825176333940dbcdf729ec`: `ci/circleci: verify = success`.
+- No query semantics, production data, currency definition or financial writer changed. No local Bun execution or hosted/production D1 acceptance is claimed.
