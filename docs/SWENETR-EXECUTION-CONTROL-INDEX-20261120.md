@@ -1560,3 +1560,12 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Added `tests/currency-definition-registry.test.ts` for active resolution, release supersession, suspension/re-approval, deactivation, fund/N.A. exclusion, zero-digit currency, invalid calendar date, numeric collision and accessor safety.
 - No DB schema, migration, seed, activation writer, product/order integration, historical backfill, FX settlement, TAHAWY cash settlement, payout, commission change, deployment or merge occurred. Existing EGP-only behavior and 2.5% commission remain unchanged.
 - Exact-head CircleCI must pass before treating the new Bun tests and resolver as verified. Local Bun execution is unavailable in this environment.
+
+
+## 57. Exact-head CI verification for currency artifact pipeline and resolver — 2026-11-21
+
+- Exact commit tested: `d6a65bbfcb91f1be3bfe64d83f7dfd784d204b35`.
+- GitHub commit status: `ci/circleci: verify = success`, updated 2026-11-21T04:46:57Z. The successful verify job includes the pinned ISO XML validation + review-manifest generation, Python unittest regression suite, Bun test suite (including the new resolver tests), lint, typecheck, local D1 migration smoke test, and configured build/transport checks.
+- This exact-head CI success verifies the code and configuration at SHA `d6a65...`. Subsequent documentation-only commits below are not yet CI-verified until the current HEAD receives its own status.
+- CI success does not prove a hosted/deployed D1 migration, production registry release, production currency activation, external deployment or public launch.
+- PR #77 remains open, draft and unmerged. No merge/deploy/activation was performed.
