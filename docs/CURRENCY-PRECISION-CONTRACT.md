@@ -159,3 +159,45 @@ The official ISO statement supports free use of ISO currency-code values. It doe
 4. Do not create an operational release ID, seed/activate the registry, enable additional transaction currencies, or backfill legacy rows from current Intl/ICU output as a result of this source research.
 
 This checkpoint improves the evidence record only. The initial registry's exact field-level source/reuse basis, official artifact bytes and hash, and owner activation remain separate open gates.
+
+
+## Registry persistence and approval boundary — design refinement (2026-11-21)
+
+The existing pure resolver's input model provides a concrete persistence target. This section refines that target; it does not authorize a migration, seed, activation or writer switch.
+
+### Immutable data families
+
+1. **Release header:** immutable release ID, registry/source key, exact source-artifact SHA-256 and source publication date. The hash identifies captured bytes, not a URL or a claimed publication label.
+2. **Release definitions:** one row per `(release_id, currency_code)`, preserving numeric code as three-character text, source currency name, minor digits (nullable only for classifications where precision is not applicable or unavailable), and explicit classification. Enforce the supported 0..4 storage range for precision-bearing commerce currencies without coercing special-purpose, fund or metal rows into ordinary currencies.
+3. **Purpose policy:** one row per `(release_id, currency_code, purpose)`; the current pure contract distinguishes `commerce_transaction`, `reporting_display`, `fx_source_display`, and `fx_target_display`. Eligibility is purpose-scoped, not a global “currency supported” boolean.
+4. **Release review events:** append-only submitted/approved/rejected/suspended/retired events. Approval must be tied to an authenticated owner-review action and its immutable audit evidence.
+5. **Purpose activation events:** append-only activate/deactivate events, each scoped to one purpose and one release. An activation must reference the exact approval event for the same release; a deactivation has no approval-event reference. Re-approval after suspension/rejection requires a new explicit activation event.
+
+The database layer must retain actor ID, timestamp, reason, and idempotency/request identity for every owner review and activation action. Those audit fields are intentionally outside the current pure resolver's minimal value model; a trusted loader may project the validated fields into that resolver only after the DB constraints and authorization evidence have been checked.
+
+### Database invariants required before writer integration
+
+- Unique release IDs; unique currency definitions per release/code; unique purpose policies per release/code/purpose; unique event sequence within each event family.
+- Foreign keys must bind definitions and purpose policies to their exact release, and purpose policies to an existing definition. Activation approval references must bind to an approved event for the same release, not merely any approval sequence.
+- Release headers, definitions, policies and event ledgers are immutable/append-only. Reject UPDATE, DELETE and SQLite `INSERT OR REPLACE` replacement semantics; corrections require a new release and new events.
+- The trusted snapshot loader reads from the authoritative primary database, returns deterministic event ordering, and fails closed on missing, duplicate, malformed, inactive or inconsistent rows. No client-supplied registry snapshot, release ID or precision is authoritative.
+- Activation is independent for each purpose. Activating a release for `reporting_display` must not activate it for `commerce_transaction` or either FX direction.
+
+### Required propagation tuple
+
+For every new precision-dependent source record, the invariant is:
+
+`(currency_code, amount_minor, minor_digits, currency_definition_release_id, purpose)`
+
+- Product creation resolves the active `commerce_transaction` release on the server and persists code/digits/release ID atomically.
+- Order creation copies the exact product tuple; order replay and stock reservation compare the complete tuple. Product edits affect only new orders and must not rewrite historical order snapshots.
+- Commission allocation, Association/referral rewards, reserve reclassification and Budget Surplus entries inherit the order/allocation release ID and digits. No descendant re-resolves historical precision through Intl.
+- Reporting/comparison conversion persists independent source and target release IDs, each resolved for its own purpose, in addition to the existing rate snapshot and conversion-rule identity. The settlement-purpose guard remains in force.
+- TAHAWY aggregation claims match the exact source release ID, currency and digits of every contributing entitlement; identical code/digits under different releases remain separate groups.
+- Read models group live-currency minor-unit values by at least currency, digits and release ID. UI formatting remains presentation-only and must not infer or manufacture a release ID.
+
+### Legacy and rollout boundary
+
+Existing EGP rows with evidence-backed numeric precision from migration 0184 may keep `currency_minor_digits=2` while their release ID remains NULL/provenance-unknown. Existing non-EGP precision-null rows remain unchanged. No migration may infer a release ID from EGP, ISO code, two digits, runtime Intl, ICU version, or an FX rate snapshot. New writer admission must not be switched to a registry release until an exact source artifact, field-level reuse basis, populated registry, owner approval/activation, and complete source-to-descendant migration/test evidence are all present.
+
+This design refinement preserves the current no-settlement-conversion rule and does not alter the 2.5% commission policy or any existing financial allocation.
