@@ -1593,3 +1593,11 @@ Marked `docs/CURRENCY-DATASET-LICENCE-CLARIFICATION-REQUEST-DRAFT-20261121.md` a
 - Historical lookup deliberately continues to interpret records after release suspension, retirement, supersession or deactivation. New-write resolution remains fail-closed unless the latest purpose activation is active and references the latest approval event.
 - Added tests proving historical interpretation survives suspension/retirement/deactivation, while the active resolver rejects the same release for new writes; tests also reject missing approval or activation evidence.
 - No DB adapter, schema/migration, release seed, activation writer, production call site, backfill or currency enablement was added.
+
+
+## 61. Historical currency resolver CI verification — 2026-11-21
+
+- The active and historical resolver paths plus their lifecycle tests are included in `c44985ee4da12c19ba0b01458ee6c8752f63967f`.
+- CircleCI `ci/circleci: verify` succeeded on that exact SHA at 2026-11-21T04:51:53Z. This includes the validator/manifest generation, Python regression suite, Bun tests for active and historical resolver behavior, lint, typecheck and configured local migration/build checks.
+- Historical resolver tests prove a retired/deactivated release remains interpretable for an existing persisted tuple while the active resolver rejects it for new writes.
+- No production database schema, release seed, activation writer, product/order integration, historical backfill, hosted D1 operation, merge or deployment.
