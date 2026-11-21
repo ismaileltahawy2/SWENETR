@@ -123,6 +123,17 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       file_id: "CI-CIRCLECI",
       status: "source_verified",
     });
+    expect(registry.nodes.find((node) => node.node_id === "cldr49-currency-precision-candidate")).toMatchObject({
+      kind: "reference_artifact",
+      file_id: "ARTIFACT-CLDR49-CURRENCY-DATA",
+      status: "candidate_only",
+    });
+    expect(registry.nodes.find((node) => node.node_id === "cldr49-currency-precision-validator")).toMatchObject({
+      kind: "pure_validator",
+      file_id: "SRC-CLDR49-CURRENCY-VALIDATOR",
+      status: "source_verified",
+    });
+    expect(registry.limitations.join(" ")).toMatch(/not the ISO 4217 Maintenance Agency/);
     expect(registry.limitations.join(" ")).toMatch(/does not prove direct capture from the official SIX endpoint/);
     expect(registry.limitations.join(" ")).toMatch(/field-level commercial reuse rights remain separate open gates/);
   });
