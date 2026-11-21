@@ -30,7 +30,7 @@ Added to `tests/commission-reserve-terminal-states.test.ts`:
 - `0157 and 0179 install source-family-specific reversal transition guards`: asserts Association paired-projection guard and Referral Tree/Transaction Referral direct-insert, first-transition and terminal-immutability trigger definitions.
 - `0227 installs explicit fail-closed Association and component reversal guards`: asserts the three 0227 trigger names and their SQL predicates/messages after the complete numbered migration chain.
 
-The test-source change is committed at `3b2b23b9e4c59208487751a0914e50ad772d07ba`; exact-head CircleCI is pending at the time of this document creation. Do not mark this new regression passed until that exact code SHA reports success.
+The test-source change is committed at `8d7917e1e4c22abd981091acf4130afbaf582156`; CircleCI `ci/circleci: verify` reports **success** for exact code SHA `8d7917e1e4c22abd981091acf4130afbaf582156` at 2026-11-21T04:03:30Z: https://app.circleci.com/workflow/a82c4ab8-3a96-4d4c-bd67-e23707a4c46b/job/313c9078-f326-4d85-85c6-dbad78977536.
 
 ## Ordered technical sequence
 
