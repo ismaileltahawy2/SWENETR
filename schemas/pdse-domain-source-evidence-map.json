@@ -2,7 +2,7 @@
   "map_id": "SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP",
   "version": "1.0.0",
   "status": "audited_partial",
-  "source_revision": "7380c101df9d3933dcb9c5a28387f33fd68c4cf4",
+  "source_revision": "1ba8b02162f17da66cfc661aca1578327d1b7395",
   "policy": {
     "execution_authorized": false,
     "writes_authorized": false,
@@ -335,7 +335,9 @@
         "L12"
       ],
       "evidence_refs": [
-        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix"
+        ".circleci/config.yml:26-44",
+        "scripts/validate-iso4217-list-one.py",
+        "scripts/test-currency-review-manifest-adapter.ts"
       ],
       "scope": "CircleCI verify runs pinned ISO List One SHA-256/XML validation, stores review-only manifest, runs Python validator tests, passes input and output paths to the typed candidate adapter, and tests populated precision-migration compatibility; still no registry activation."
     },
@@ -1161,7 +1163,7 @@
         "docs/CURRENCY-PRECISION-CONTRACT.md#repository-candidate-artifact-provenance-audit--2026-11-21",
         "docs/SWENETR-CURRENT-HEAD-WRITER-OWNERSHIP-RECONCILIATION-20261121.md#31-iso-list-one-repository-artifact-provenance-audit"
       ],
-      "scope": "Repository-held supplied ISO 4217 List One XML candidate (publication attribute 2026-09-17); exact-matches the unitsml secondary mirror, but direct official SIX response provenance and field-level commercial reuse rights remain unverified. Git blob SHA-1 is repository integrity evidence only; not a release SHA-256."
+      "scope": "Repository-held supplied ISO 4217 List One XML candidate; SHA-256 33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff, 47,491 UTF-8 bytes, publication attribute 2026-09-17; exact-matches the unitsml secondary mirror, but direct official SIX response provenance and field-level commercial reuse rights remain unverified. Git blob SHA-1 is repository integrity evidence only."
     },
     {
       "file_id": "SRC-ISO4217-LIST-ONE-VALIDATOR",
