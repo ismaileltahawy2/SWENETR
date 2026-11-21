@@ -59,7 +59,7 @@ SQL
 run_local_d1() {
   for arg in "$@"; do
     case "$arg" in
-      --remote|--preview)
+      --remote*|--preview*)
         echo "Refusing unsafe Wrangler D1 flag: $arg" >&2
         return 1
         ;;
