@@ -64,3 +64,16 @@ This is a bounded source inspection of the agent execution/evidence path, not a 
 **Conclusion:** no agent-side direct commerce/financial writer was found in the inspected files. This supports the default-closed commission gate but is not proof that no external worker, separately deployed service, dynamically constructed SQL path, or future adapter exists. Keep agent-driven commerce/finance effects disabled until the domain-owned command boundary and its tests exist.
 
 **Evidence status:** source inspection only; no worker, provider, order, ledger, test, migration, merge, or deployment was executed by this cross-check.
+
+
+## Financial API surface cross-check — 2026-11-21
+
+A further bounded inspection covered `commission.functions.ts`, `referral-settlement.functions.ts`, `budget-surplus.functions.ts`, and `tahawy.functions.ts`, plus the referral settlement writer and V3 fulfillment-settlement coordinator.
+
+- `commission.functions.ts` exposes historical-rate restatement preview/readback and preview-recording only. Its write targets are the preview and preview-component tables; its response explicitly reports no receivable, cash collection, beneficiary payable, or settlement enabled.
+- The owner referral materialization endpoint validates a fulfilled order, its single matching commission allocation, four held component accruals, reserve identity/amount, immutable policy versions, and route/referral evidence before writing held reward/reclassification records. The writer does not release the source reserve, change accrual payout states, move money, or enable payouts.
+- The V3 referral endpoint prepares evidence and a settlement plan for a fulfilled enrolled order; its explicit boundary keeps referral reserve release, reward payout, SWENETR issuance, and live-currency movement disabled.
+- The inspected TAHAWY account-choice path records a claim/route-choice book entry only; direct live-currency choice is rejected, and issuance/live-currency settlement remain disabled. The compensation endpoints operate on controlled compensation cases/return entries, not an enabled cash-transfer rail.
+- Budget-surplus correction endpoints are owner/reviewer correction workflow records. No enabled cash collection or payout operation was identified in these inspected API surfaces.
+
+**Conclusion:** the inspected owner settlement APIs can materialize held accounting entitlements from already fulfilled, snapshot-backed orders, but they do not establish a live cash collection or payout path. They cannot manufacture a qualifying fulfilled order from a snapshotless pre-launch order. This is source inspection only; it does not certify every external integration or future code path.
