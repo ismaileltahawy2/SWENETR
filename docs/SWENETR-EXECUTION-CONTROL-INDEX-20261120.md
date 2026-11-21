@@ -954,6 +954,12 @@ The endpoint uses the same latest-event ordering as the active-reviewer view and
 
 ## 77. Reviewer roster read-model security regression strengthened — 2026-11-21
 
+## 78. Identity-review workspace exact-HEAD CI acceptance — 2026-11-21
+
+CircleCI `ci/circleci: verify` reports **success** for PR #77 HEAD `2e93f358fcbb28628fc71363fda22912b6259979`. GitHub reports PR #77 open and mergeable at the time of this check.
+
+This verifies the repository's configured CircleCI job for that exact HEAD, including the newly added identity-review route and regression source as included in the commit graph. It does not independently prove hosted D1 state, production route deployment, browser-level manual interaction or external financial behavior. No merge or deployment was performed.
+
 Extended the identity-review route test to assert that the reviewer roster endpoint:
 - explicitly enforces the configured owner-admin identity;
 - is read-only (no INSERT/UPDATE/DELETE statement);
