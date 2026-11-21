@@ -3064,11 +3064,11 @@ test("populated route, hop, legacy link, order intent and order snapshot survive
               'receiver-product','merchant-b','canonical-1','2025',
               'merchant-a','manual','rebuild-hop-key',0)
     `).run();
+    markRouteNotified(db, "route-1");
     db.query(`
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('route-1','rebuild-chain','rebuild-hop')
     `).run();
-    markRouteNotified(db, "route-1");
 
     db.query(`
       INSERT INTO orders
