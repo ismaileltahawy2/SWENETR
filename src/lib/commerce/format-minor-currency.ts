@@ -20,15 +20,7 @@ export function formatMinorCurrency(
   try {
     // Positive minor-unit amounts can be rendered exactly through the BigInt
     // formatter; dividing a large safe integer by 10^digits can still lose cents.
-    if (amountMinor >= 0) {
-      return formatMinorCurrencyExact(String(amountMinor), currency, minorDigits, locale);
-    }
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: minorDigits,
-      maximumFractionDigits: minorDigits,
-    }).format(amountMinor / (10 ** minorDigits!));
+    return formatMinorCurrencyExact(String(amountMinor), currency, minorDigits, locale);
   } catch {
     // A three-letter shape is not proof of runtime currency support.
     return null;
@@ -51,7 +43,9 @@ export function formatMinorCurrencyExact(
   if (!/^[A-Z]{3}$/.test(currency)) return null;
 
   try {
-    const amount = BigInt(amountMinorExact);
+    const signedAmount = BigInt(amountMinorExact);
+    const isNegative = signedAmount < 0n;
+    const amount = isNegative ? -signedAmount : signedAmount;
     const divisor = 10n ** BigInt(minorDigits!);
     const whole = amount / divisor;
     const remainder = amount % divisor;
@@ -69,7 +63,7 @@ export function formatMinorCurrencyExact(
       }).format(Number(digit)))
       .join("");
 
-    return formatter.formatToParts(whole)
+    return formatter.formatToParts(isNegative ? -whole : whole)
       .map((part) => part.type === "fraction" ? localizedFraction : part.value)
       .join("");
   } catch {
