@@ -82,7 +82,7 @@ The following amendments supersede conflicting earlier statements in this docume
 ### Current commission rule — launch-only activation (2026-11-21 clarification)
 
 - The owner-approved rate for future qualifying transactions is **2.5% (250 basis points)** of eligible gross sale value, replacing the former 1% rate.
-- The component split is **50% project / 20% registration referral tree / 20% merchant transaction referral / 10% Association**, applied to the 2.5% total.
+- The component split is **50% project / 20% registration referral tree / 20% merchant transaction referral / 10% Association**, applied to the 2.5% total. This rate-only correction preserves the existing implementation and versioned snapshots; the separate referral-pool conflict in `docs/SWENETR-OWNER-POLICY-RECONCILIATION-ADDENDUM-20261117.md` remains open and is not resolved or reallocated here.
 - This is a policy/configuration replacement only. SWENETR is not launched; no qualifying sales/completed transactions have occurred and no commission has been collected. No historical restatement, correction entry, receivable, reserve, buyer price difference, project charge, or backdated entitlement is due or authorized.
 - The buyer-pays-separate-commission choice is dormant until explicit launch. Before launch, do not add a commission to checkout or merchant-listed price, charge the buyer, or create any commission-related financial entry. After launch, the buyer-pays rule may be applied through the already-approved order snapshot architecture.
 - Controlling implementation/policy references: `docs/MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md`, `docs/COMMISSION-ENTITLEMENT-CORE.md`, and `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`.
