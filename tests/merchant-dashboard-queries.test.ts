@@ -112,6 +112,11 @@ function createMerchantDashboardSqliteFixture() {
       currency TEXT, currency_minor_digits INTEGER, status TEXT,
       created_at TEXT, canonical_product_id TEXT
     );
+    CREATE TABLE product_inventory_restock_events (
+      id TEXT PRIMARY KEY, product_id TEXT, merchant_id TEXT,
+      canonical_product_id TEXT, event_kind TEXT, restock_epoch INTEGER,
+      created_at TEXT
+    );
   `);
   sqlite.query("INSERT INTO canonical_product_identities VALUES (?,?,?)")
     .run("canonical-1", "verified", JSON.stringify(["brand", "model", "2024"]));
@@ -121,6 +126,15 @@ function createMerchantDashboardSqliteFixture() {
   sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("product-2", "merchant-2", "Other Merchant Product", "description", "category",
       2500, "USD", 2, 7, "active", "2026-11-13 08:00:00", "canonical-1", null);
+  sqlite.query("INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("product-3", "merchant-1", "Deleted Duplicate Listing", "description", "category",
+      1000, "EGP", 2, 0, "paused", "2026-11-13 07:00:00", "canonical-1", "2026-11-14 00:00:00");
+  sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
+    .run("restock-1", "product-1", "merchant-1", "canonical-1", "restock_epoch_started", 1, "2026-11-13 08:10:00");
+  sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
+    .run("restock-2", "product-3", "merchant-1", "canonical-1", "inventory_replenished", 2, "2026-11-13 08:20:00");
+  sqlite.query("INSERT INTO product_inventory_restock_events VALUES (?,?,?,?,?,?,?)")
+    .run("restock-foreign", "product-2", "merchant-2", "canonical-1", "restock_epoch_started", 9, "2026-11-13 08:30:00");
   sqlite.query("INSERT INTO orders VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     .run("order-1", "product-1", "merchant-1", "Customer One", "private-phone",
       "private-address", 2, 15000, 30000, "EGP", 2, "fulfilled",
@@ -165,6 +179,9 @@ test("SQLite merchant dashboard executes owner-scoped product, order and currenc
       fulfilled_sales: 1,
       identity_verification_status: "verified",
       manufacturing_year: "2024",
+      latest_restock_epoch: 2,
+      latest_restock_event_kind: "inventory_replenished",
+      latest_restock_at: "2026-11-13 08:20:00",
     });
     expect(result.orders).toHaveLength(2);
     expect(result.orders.every((order) => order.merchant_id === "merchant-1")).toBe(true);
