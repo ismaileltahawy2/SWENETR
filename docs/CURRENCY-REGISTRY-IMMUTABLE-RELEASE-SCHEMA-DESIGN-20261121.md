@@ -94,10 +94,11 @@ A release is review-approved only if the latest valid review event says so. Even
 - `purpose`: closed server-side enum.
 - `release_id` foreign key.
 - `action`: `activate` or `deactivate`.
+- `approval_event_id INTEGER NULL REFERENCES currency_definition_release_events(event_id)`: required for `activate`, NULL for `deactivate`; binds activation to the exact approval evidence that existed when the event was written.
 - `actor_user_id`, `reason_code`, `evidence_ref`, `idempotency_key`, `created_at`.
 - unique idempotency key; no update/delete.
 
-The current active release for a purpose is derived from the latest event for that purpose, and is valid only if it is an `activate` event and the referenced release has a valid review approval. The event writer must serialize activation per purpose, reject stale expected-sequence values (CAS), reject unapproved releases, and atomically append the event. A later release supersedes the prior active release for new writes only. Existing products/orders keep their pinned tuple.
+The current active release for a purpose is derived from the latest event for that purpose, and is valid only if it is an `activate` event and the referenced release has a valid review approval. The activation must reference the exact latest `review_approved` event for that release. If a release is suspended and later re-approved, its old activation event remains stale; a new explicit activation event is required. The event writer must serialize activation per purpose, reject stale expected-sequence values (CAS), reject unapproved releases, bind the exact approval event, and atomically append the event. A later release supersedes the prior active release for new writes only. Existing products/orders keep their pinned tuple.
 
 Suspension/retirement must be represented as an event and affect new writes only; it must not invalidate historical tuple interpretation or rewrite old records. Whether an explicit deactivate event is required before a new activation is a release-policy decision to finalize before migration.
 
