@@ -7839,3 +7839,14 @@ GitHub compare at active branch code/documentation checkpoint `9905cd2fb4c6ff7c6
 - **Status:** LAUNCH GATE SOURCE-CONFIRMED / ISOLATED WORKER TEST HARNESS ALIGNED / EXACT CODE-HEAD CIRCLECI SUCCESS / DOC-ONLY HEAD CI PENDING / BRANCH LINEAGE RECONCILIATION OPEN.
 - **Evidence commit:** `dcb21054e04b3e9510ea9794a444949667493f71` — https://github.com/ismaileltahawy2/SWENETR/commit/dcb21054e04b3e9510ea9794a444949667493f71
 - **Safety:** no production binding, database, order, financial ledger, reserve, payout, deployment, public release, or branch history was changed.
+
+## 2026-11-21 — Identity registration / referral-domain boundary extraction
+
+- [x] Moved `registerAccount` from `commerce.functions.ts` into `identity.functions.ts`; the existing commerce facade re-exports it to preserve current consumers.
+- [x] Extracted registration-code lookup and verified referral-edge/rollback-guard statement preparation into `src/lib/commerce/registration-referral-command.ts`.
+- [x] Preserved the original D1 atomic batch: account, initial 30-day session, referral edge, and fail-closed edge guard commit or roll back together.
+- [x] Preserved the existing IP registration rate limit, email normalization and duplicate check, password hashing, customer/merchant role set, referral-code case-insensitive active lookup, and registration-code ancestry evidence.
+- [x] Added three focused tests for no referral code, invalid/inactive code, and verified ancestry plus rollback-guard construction.
+- [x] Exact code/test commit `371082bd46e653ab9e7eea28a3211d43ba37e762`: CircleCI `ci/circleci: verify = success` — https://app.circleci.com/workflow/3766a633-f66b-4494-8ae1-077d4156b33e/job/8f033b12-cab7-46f7-bc5f-6f0a81be4cd3.
+- **Boundary:** structural decomposition only. No referral eligibility/weighting, commission rate or allocation, account role, session duration, migration, payment, ledger, reserve, payout, deployment, or launch behavior changed.
+- **Next:** inspect and extract the next identity-owned operation only where its existing authorization, session, rate-limit, and write-atomicity semantics can be preserved.
