@@ -167,3 +167,18 @@ The controlling owner instruction is that no commission or buyer/project price d
 **Implementation gap:** the current branch does not yet contain a launch-state feature gate around that preview/snapshot path. The policy documents now say the fee is dormant before launch, but the branch code would show/calculate it if this checkout path were exposed or used in a pre-launch environment.
 
 No code change was made in this audit because adding a launch gate would change checkout/order activation behavior beyond the requested rate-only policy replacement. Before any preview/public exposure or launch, obtain the owner's explicit decision whether to add a default-off launch gate that hides the fee and prevents commission snapshot creation until activation. Until then, do not deploy or expose this branch checkout as a live ordering surface.
+
+
+## Corrective source audit — pre-launch commission gate is present, 2026-11-21
+
+The earlier section titled **“Pre-launch activation audit — open discrepancy”** is superseded by this source-level reinspection. The current working-branch files do contain a default-off launch gate:
+
+- `src/lib/commerce/commission-launch-gate.ts` enables the fee only when the protected server binding `SWENETR_COMMISSION_LAUNCH_ENABLED` is exactly the string `"true"`. Missing, malformed, differently-cased, or whitespace-padded values remain disabled.
+- `src/lib/bindings.server.ts` declares the launch switch as a server/Worker binding, not a client-controlled setting.
+- `src/lib/api/product.functions.ts` exposes a private/no-store read of the server-derived launch status. The storefront uses this value to suppress the fee preview while the switch is off.
+- `src/lib/api/order.functions.ts` independently reads the protected server binding. It does not trust the client flag: a stale/mismatched client value is rejected. With the gate off, the order keeps the merchant-listed gross total, sets `commission_snapshot_required=0`, and leaves all buyer-fee snapshot fields null. The 250bp calculation is invoked only when the protected launch switch is on.
+- The storefront's pre-launch message states that no fee is added and no commission snapshot is stored. The ordinary order remains an unpaid order request; this gate does not enable payment collection.
+
+The pure gate regression in `tests/commission-launch-gate.test.ts` verifies fail-closed behavior for absent, false, malformed, differently-cased, and whitespace-padded values, and accepts only exact `"true"`.
+
+**Disposition:** the previously recorded source-level implementation gap is resolved in the current branch source; no new launch-gate code change is required. The owner's policy remains controlling: 2.5% applies only after explicit launch, with no pre-launch buyer/project fee, price uplift, collection, or historical restatement. The launch switch must remain unset/false until the owner explicitly authorizes launch. A deployment environment's actual secret/variable value and an exact-head Worker/D1 regression proving the disabled path are not independently verified by this source inspection; keep those as open verification items. No production setting, transaction, commission record, reserve, payout, or deployment was changed by this audit.
