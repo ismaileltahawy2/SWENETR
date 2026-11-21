@@ -36,3 +36,13 @@ test("merchant inventory connects the snapshot-safe product offer editor", () =>
   expect(dashboard).toContain("editingProductId === p.id");
   expect(api).toContain("export const updateMerchantProduct");
 });
+
+test("merchant inventory displays the shared canonical restock epoch and latest event", () => {
+  const dashboard = readFileSync(join(import.meta.dir, "../src/routes/dashboard.tsx"), "utf8");
+  expect(dashboard).toContain("حقبة المخزون المشتركة للهوية");
+  expect(dashboard).toContain("بدء حقبة بعد نفاد المخزون");
+  expect(dashboard).toContain("لم يُسجل حدث إعادة تخزين بعد");
+  expect(dashboard).toContain("latest_restock_epoch");
+  expect(dashboard).toContain("latest_restock_event_kind");
+  expect(dashboard).toContain("latest_restock_at");
+});
